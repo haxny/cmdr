@@ -2,14 +2,13 @@
  * File-action handlers: the viewer / rename / copy / move / new-folder/file /
  * delete dialog openers, the dialog-less Duplicate, the MCP `dialog.confirm`, and the
  * get-entry-under-cursor-then-act arms (edit / show in Finder / copy filename /
- * get info / the cloud offline pair). The repeated "read the entry under the
+ * get info / tell me about this / the cloud offline pair). The repeated "read the entry under the
  * cursor, act on it if present" shape is the `withEntryUnderCursor` helper, so the
  * cursor read happens once per arm. The copy-path and copy-filename arms sit
  * outside it: they act on the whole SELECTION first (`copySelectionOr`), and
  * copy-path accepts the `..` row (as the pane's own directory).
  */
 import {
-  showInFinder,
   copyToClipboard,
   quickLookOpen,
   quickLookClose,
@@ -19,13 +18,15 @@ import {
   openExternalUrl,
 } from '#lib/tauri-commands/index.js'
 import { quickLookState } from '#lib/file-explorer/quick-look/quick-look-state.svelte.js'
+import { showInFileManagerOrExplain } from '#lib/file-explorer/file-manager-reveal.js'
 import { addToast } from '#lib/ui/toast/index.js'
 import CopiedPathToastContent from '#lib/file-explorer/CopiedPathToastContent.svelte'
 import { getFocusedPanePath, getFocusedPaneVolumeId } from '#lib/file-explorer/pane/focused-pane-reads.js'
-import { capabilitiesFor } from '#lib/file-explorer/pane/volume-capabilities.js'
+import { capabilitiesFor, capabilitiesForPane } from '#lib/file-explorer/pane/volume-capabilities.js'
 import { pathInsideArchive } from '#lib/file-explorer/pane/archive-paths.js'
 import { openInEditorOrExplain } from '#lib/file-explorer/pane/editor-open.js'
 import { openGetInfoOrExplain } from '#lib/file-explorer/pane/get-info-open.js'
+import { openAboutThisFor } from './about-this-opener'
 import { resolveTerminalFolder } from '#lib/open-terminal/terminal-target.js'
 import { getShowVirtualGitPortal } from '#lib/settings/reactive-settings.svelte.js'
 import { openTerminalHereForFolder } from '#lib/open-terminal/open-terminal-here.js'
@@ -34,11 +35,12 @@ import { copiedPath, displayPath } from '#lib/utils/display-path.js'
 import { formatNumber } from '#lib/file-explorer/selection/selection-info-utils.js'
 import { extractFilename } from '#lib/file-explorer/operations/selection-adjustment.js'
 import { trackEvent } from '#lib/tauri-commands/index.js'
-import { editServerInView } from '#lib/file-explorer/network/servers-hub-actions.js'
+import { editServerInView } from '#lib/file-explorer/network/servers-list-actions.js'
 import { forgetResticPassword } from '#lib/file-explorer/restic/forget-password.js'
 import type { CommandArgs } from '#lib/commands/index.js'
 import { detached } from './detached'
 import { openTagsForSelection } from '#lib/multi-rename/tag-editor/open-tags.js'
+import { forgetServerInView, openAddServer } from './servers-handlers'
 import { confirmDialogForMcp } from '../mcp-dialog-confirm'
 import type { CommandHandlerContext, CommandHandlerRecord } from './types'
 
@@ -51,7 +53,7 @@ import type { CommandHandlerContext, CommandHandlerRecord } from './types'
 const PRESSED_BY_A_PERSON = { initiator: 'user' } as const
 
 /** The file entry the focused pane's cursor sits on (path + filename). */
-type EntryUnderCursor = { path: string; filename: string }
+type EntryUnderCursor = { path: string; filename: string; iconId: string; isDirectory: boolean }
 
 /**
  * Reads the entry under the focused pane's cursor ONCE and, when present, runs
@@ -147,9 +149,37 @@ async function copySelectionOr(
   return onCursor()
 }
 
-/** What the Servers volume shows: the hub row under the cursor, or the host whose share list is up. */
-function serverInView(explorer: NonNullable<CommandHandlerContext['explorerRef']>) {
-  return { row: explorer.getFocusedPaneHubRow(), host: explorer.getFocusedPaneNetworkHost() }
+/** What the Servers volume shows: the Servers row under the cursor, or the host whose share list is up. */
+async function serverInView(explorer: NonNullable<CommandHandlerContext['explorerRef']>) {
+  const row = await explorer.getFocusedPaneServerRow()
+  const path = getFocusedPanePath()
+  return { row, shareListPath: capabilitiesForPane(getFocusedPaneVolumeId(), path).kind === 'share-list' ? path : null }
+}
+
+/** Whether the focused pane is the Servers list (`network` at `smb://`), by its kind. */
+function onServersList(): boolean {
+  return capabilitiesForPane(getFocusedPaneVolumeId(), getFocusedPanePath()).kind === 'network'
+}
+
+/**
+ * `withEntryUnderCursor` for the verbs that act on a FILE (Get info, Tell me about this, Show
+ * in Finder): on the Servers list, whose rows are servers, the row says so instead, ❌ never
+ * handing a server's place path (`sftp://…`) to a file verb, which could dial it.
+ */
+async function withFileUnderCursor(
+  hctx: CommandHandlerContext,
+  fn: (entry: EntryUnderCursor) => void | Promise<void>,
+): Promise<void> {
+  await withEntryUnderCursor(hctx, async (entry) => {
+    if (onServersList()) {
+      addToast(tString('fileExplorer.network.servers.notAFile', { name: entry.filename }), {
+        level: 'info',
+        id: 'servers-not-a-file',
+      })
+      return
+    }
+    await fn(entry)
+  })
 }
 
 export const fileHandlers = {
@@ -167,22 +197,28 @@ export const fileHandlers = {
   },
 
   'file.rename': ({ explorerRef, dispatchArgs }) => {
+    const args = dispatchArgs as CommandArgs['file.rename'] | undefined
     // On the Servers volume, Rename is "Edit server…": the name is what a server has to
     // rename. ❗ Opened, ❌ never awaited: the sheet stays up as long as the user types.
-    if (explorerRef && getFocusedPaneVolumeId() === 'network') {
-      detached(editServerInView(serverInView(explorerRef)))
+    // ❗ Except MCP `rename` on a share list, which names a ROW to rename: Edit server
+    // would open a sheet the agent never asked for, so the rename refuses it, typed.
+    const mcpRenameOnShareList =
+      args?.mcpRequestId !== undefined &&
+      capabilitiesForPane(getFocusedPaneVolumeId(), getFocusedPanePath()).kind === 'share-list'
+    if (explorerRef && getFocusedPaneVolumeId() === 'network' && !mcpRenameOnShareList) {
+      detached(serverInView(explorerRef).then(editServerInView))
       return
     }
     // Arg-less from F2 / the palette (seed the current name); the MCP `rename`
     // tool passes `{ initialName, expectedName }` to seed a proposed name and pin
     // activation to the target row.
-    explorerRef?.startRename(dispatchArgs as CommandArgs['file.rename'] | undefined)
+    explorerRef?.startRename(args)
   },
 
   'file.edit': (hctx) => {
     // On the Servers volume, Edit is "Edit server…", the same as Rename there.
     if (hctx.explorerRef && getFocusedPaneVolumeId() === 'network') {
-      detached(editServerInView(serverInView(hctx.explorerRef)))
+      detached(serverInView(hctx.explorerRef).then(editServerInView))
       return
     }
     return withEntryUnderCursor(hctx, async (entry) => {
@@ -225,6 +261,12 @@ export const fileHandlers = {
     // to target a specific pane, plus `{ initiator }` to tag provenance. (With a name it
     // creates directly, never reaching here.)
     const args = (dispatchArgs ?? PRESSED_BY_A_PERSON) as CommandArgs['file.newFolder']
+    // On the Servers list, F7 is "Add server": the new item a list of servers takes. An
+    // agent's `mkdir` there keeps the folder road and its refusal (it names a folder).
+    if (onServersList() && args.mcpRequestId === undefined) {
+      detached(openAddServer(explorerRef))
+      return
+    }
     detached(explorerRef?.openNewFolderDialog(args))
   },
 
@@ -237,6 +279,12 @@ export const fileHandlers = {
     // The MCP `delete` tool may pass `permanent` (from its `mode`); F8 omits it
     // (trash-default). The dialog still clamps to permanent on no-trash volumes.
     const deleteArgs = (dispatchArgs ?? PRESSED_BY_A_PERSON) as CommandArgs['file.delete']
+    // On the Servers list, F8 is "Forget": the server under the cursor, after asking. An
+    // agent's `delete` there keeps the delete road and its refusal.
+    if (onServersList() && deleteArgs.mcpRequestId === undefined) {
+      detached(forgetServerInView(explorerRef))
+      return
+    }
     detached(
       explorerRef?.openDeleteDialog({
         pane: deleteArgs.pane,
@@ -249,6 +297,11 @@ export const fileHandlers = {
   },
 
   'file.deletePermanently': ({ explorerRef }) => {
+    // On the Servers list, ⇧F8 is F8's Forget: forgetting a server is already for good.
+    if (onServersList()) {
+      detached(forgetServerInView(explorerRef))
+      return
+    }
     detached(explorerRef?.openDeleteDialog({ permanent: true, initiator: 'user' }))
   },
 
@@ -267,7 +320,10 @@ export const fileHandlers = {
     )
   },
 
-  'file.showInFinder': (hctx) => withEntryUnderCursor(hctx, (entry) => showInFinder(entry.path)),
+  'file.showInFinder': (hctx) =>
+    withFileUnderCursor(hctx, async (entry) => {
+      await showInFileManagerOrExplain(entry.path)
+    }),
 
   'file.openTerminalHere': async ({ explorerRef }) => {
     // Not `withEntryUnderCursor`: this acts on a FOLDER, and every cursor state
@@ -347,6 +403,15 @@ export const fileHandlers = {
       detached(trackEvent('quick_look_used', { outcome: 'insideArchive' }))
       return
     }
+    // A Servers row is a server, ❌ never a file to preview: its path (`smb://<server>`, a
+    // place's `sftp://…`) would reach macOS as one. Said, like Get info's.
+    if (onServersList()) {
+      addToast(tString('fileExplorer.network.servers.notAFile', { name: entryUnderCursor.filename }), {
+        level: 'info',
+        id: 'servers-not-a-file',
+      })
+      return
+    }
     const volumeId = getFocusedPaneVolumeId()
     // Optimistically flip `isOpen` before the IPC: AppKit returns from
     // `makeKeyAndOrderFront:` synchronously and the panel is up by the time
@@ -365,7 +430,16 @@ export const fileHandlers = {
     await explorerRef?.openContextMenuAtCursor()
   },
 
-  'file.getInfo': (hctx) => withEntryUnderCursor(hctx, (entry) => openGetInfoOrExplain(entry.path)),
+  'file.getInfo': (hctx) => withFileUnderCursor(hctx, (entry) => openGetInfoOrExplain(entry.path)),
+
+  // The card is about the cursor entry, as Get info is, whatever the selection holds.
+  'file.tellMeAbout': (hctx) =>
+    withFileUnderCursor(hctx, (entry) => {
+      // A page bar's pick is the menu bar's to the analytics vocabulary, as a native bar's click is.
+      const { source } = hctx.ctx
+      const trigger = source === 'barClick' || source === 'barKeyInTextField' ? 'menu' : source
+      openAboutThisFor(hctx.explorerRef, entry, trigger)
+    }),
 
   'cloud.makeOffline': (hctx) =>
     withEntryUnderCursor(hctx, async (entry) => {

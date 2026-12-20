@@ -19,7 +19,7 @@
 //! this is the app proving ITS backend works with the index's scanner — a test
 //! between the two, which belongs on the side that can build both halves.
 
-use std::path::{Path, PathBuf};
+use cmdr_fs::app_path::AppPath;
 use std::sync::Arc;
 
 use cmdr_fs::volume::{Volume, smb_volume_id};
@@ -78,19 +78,24 @@ fn unique_base() -> String {
     )
 }
 
+/// A canonical path on the share, as the cells spell it.
+fn typed(text: &str) -> &AppPath {
+    AppPath::from_normalized(text).expect("a canonical share path")
+}
+
 async fn rm_rf(vol: &dyn Volume, dir: &str) {
-    if vol.exists(Path::new(dir)).await
-        && let Ok(entries) = vol.list_directory(Path::new(dir), None).await
+    if vol.exists(typed(dir)).await
+        && let Ok(entries) = vol.list_directory(typed(dir), None).await
     {
         for e in entries {
             let child = format!("{dir}/{}", e.name);
             if e.is_directory {
                 Box::pin(rm_rf(vol, &child)).await;
             } else {
-                let _ = vol.delete(Path::new(&child)).await;
+                let _ = vol.delete(typed(&child)).await;
             }
         }
-        let _ = vol.delete(Path::new(dir)).await;
+        let _ = vol.delete(typed(dir)).await;
     }
 }
 
@@ -108,15 +113,15 @@ async fn smb_integration_volume_scan_indexes_share() {
     //   <base>/top.txt        (5 bytes)
     let base = unique_base();
     rm_rf(vol.as_ref(), &base).await;
-    vol.create_directory(Path::new(&base))
+    vol.create_directory(typed(&base))
         .await
         .expect("create base dir on share");
     let sub = format!("{base}/sub");
-    vol.create_directory(Path::new(&sub)).await.expect("create sub dir");
-    vol.create_file(Path::new(&format!("{sub}/leaf.txt")), b"hello world")
+    vol.create_directory(typed(&sub)).await.expect("create sub dir");
+    vol.create_file(typed(&format!("{sub}/leaf.txt")), b"hello world")
         .await
         .expect("create leaf.txt");
-    vol.create_file(Path::new(&format!("{base}/top.txt")), b"hello")
+    vol.create_file(typed(&format!("{base}/top.txt")), b"hello")
         .await
         .expect("create top.txt");
 
@@ -131,7 +136,7 @@ async fn smb_integration_volume_scan_indexes_share() {
     let cancelled = tokio_util::sync::CancellationToken::new();
     let summary = scan_volume_via_trait(
         Arc::clone(&vol),
-        PathBuf::from(&base),
+        cmdr_fs::app_path::AppPathBuf::parse(&base, cmdr_fs::app_path::PathFlavor::Posix).expect("an app path"),
         writer.clone(),
         progress(),
         cancelled,
@@ -179,15 +184,15 @@ async fn smb_integration_volume_scan_via_connection_pool() {
     // Same seeded subtree shape as the plain-scan test.
     let base = unique_base();
     rm_rf(vol.as_ref(), &base).await;
-    vol.create_directory(Path::new(&base))
+    vol.create_directory(typed(&base))
         .await
         .expect("create base dir on share");
     let sub = format!("{base}/sub");
-    vol.create_directory(Path::new(&sub)).await.expect("create sub dir");
-    vol.create_file(Path::new(&format!("{sub}/leaf.txt")), b"hello world")
+    vol.create_directory(typed(&sub)).await.expect("create sub dir");
+    vol.create_file(typed(&format!("{sub}/leaf.txt")), b"hello world")
         .await
         .expect("create leaf.txt");
-    vol.create_file(Path::new(&format!("{base}/top.txt")), b"hello")
+    vol.create_file(typed(&format!("{base}/top.txt")), b"hello")
         .await
         .expect("create top.txt");
 
@@ -202,7 +207,7 @@ async fn smb_integration_volume_scan_via_connection_pool() {
     let cancelled = tokio_util::sync::CancellationToken::new();
     let summary = scan_volume_via_trait(
         Arc::clone(&vol),
-        PathBuf::from(&base),
+        cmdr_fs::app_path::AppPathBuf::parse(&base, cmdr_fs::app_path::PathFlavor::Posix).expect("an app path"),
         writer.clone(),
         progress(),
         cancelled,
@@ -248,10 +253,10 @@ async fn smb_integration_watch_event_updates_index() {
     // Seed and scan a known subtree (same shape as the scan test).
     let base = unique_base();
     rm_rf(vol.as_ref(), &base).await;
-    vol.create_directory(Path::new(&base))
+    vol.create_directory(typed(&base))
         .await
         .expect("create base dir on share");
-    vol.create_file(Path::new(&format!("{base}/top.txt")), b"hello")
+    vol.create_file(typed(&format!("{base}/top.txt")), b"hello")
         .await
         .expect("create top.txt");
 
@@ -263,7 +268,7 @@ async fn smb_integration_watch_event_updates_index() {
     let cancelled = tokio_util::sync::CancellationToken::new();
     scan_volume_via_trait(
         Arc::clone(&vol),
-        PathBuf::from(&base),
+        cmdr_fs::app_path::AppPathBuf::parse(&base, cmdr_fs::app_path::PathFlavor::Posix).expect("an app path"),
         writer.clone(),
         progress(),
         cancelled,
@@ -275,10 +280,10 @@ async fn smb_integration_watch_event_updates_index() {
 
     // ── Mutation 1: add a file. The watcher would stat it and emit Added. ──
     let added_path = format!("{base}/added.txt");
-    vol.create_file(Path::new(&added_path), b"twelve bytes")
+    vol.create_file(typed(&added_path), b"twelve bytes")
         .await
         .expect("create added.txt on share");
-    let added_meta = vol.get_metadata(Path::new(&added_path)).await.expect("stat added.txt");
+    let added_meta = vol.get_metadata(typed(&added_path)).await.expect("stat added.txt");
 
     // The watcher delivers a mount-absolute parent path; the index ROOT_ID is the
     // scan root (`base`), so `resolve_and_send_for_test` strips `base` to `/`.
@@ -315,7 +320,7 @@ async fn smb_integration_watch_event_updates_index() {
     }
 
     // ── Mutation 2: delete top.txt. The watcher emits Removed by name. ──
-    vol.delete(Path::new(&format!("{base}/top.txt")))
+    vol.delete(typed(&format!("{base}/top.txt")))
         .await
         .expect("delete top.txt on share");
     {
@@ -368,15 +373,15 @@ async fn smb_integration_enrich_listing_shows_sizes() {
     //                        <base>/top.txt (5 bytes)
     let base = unique_base();
     rm_rf(vol.as_ref(), &base).await;
-    vol.create_directory(Path::new(&base))
+    vol.create_directory(typed(&base))
         .await
         .expect("create base dir on share");
     let sub = format!("{base}/sub");
-    vol.create_directory(Path::new(&sub)).await.expect("create sub dir");
-    vol.create_file(Path::new(&format!("{sub}/leaf.txt")), b"hello world")
+    vol.create_directory(typed(&sub)).await.expect("create sub dir");
+    vol.create_file(typed(&format!("{sub}/leaf.txt")), b"hello world")
         .await
         .expect("create leaf.txt");
-    vol.create_file(Path::new(&format!("{base}/top.txt")), b"hello")
+    vol.create_file(typed(&format!("{base}/top.txt")), b"hello")
         .await
         .expect("create top.txt");
 
@@ -388,7 +393,7 @@ async fn smb_integration_enrich_listing_shows_sizes() {
     let cancelled = tokio_util::sync::CancellationToken::new();
     scan_volume_via_trait(
         Arc::clone(&vol),
-        PathBuf::from(&base),
+        cmdr_fs::app_path::AppPathBuf::parse(&base, cmdr_fs::app_path::PathFlavor::Posix).expect("an app path"),
         writer.clone(),
         progress(),
         cancelled,

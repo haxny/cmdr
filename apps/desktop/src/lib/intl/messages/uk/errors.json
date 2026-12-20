@@ -755,6 +755,18 @@
   "@errors.listing.archiveUnreadable.suggestion": {
     "sourceHash": "67b7e70"
   },
+  "errors.listing.nestedArchive.title": "Cmdr поки не вміє відкривати архіви всередині архівів",
+  "@errors.listing.nestedArchive.title": {
+    "sourceHash": "7ede157"
+  },
+  "errors.listing.nestedArchive.explanation": "Цей файл запаковано в інший архів. Cmdr відкриває архіви, що лежать на диску або сервері, а відкривати архіви всередині інших архівів поки що лише в планах.",
+  "@errors.listing.nestedArchive.explanation": {
+    "sourceHash": "e838896"
+  },
+  "errors.listing.nestedArchive.suggestion": "Скопіюйте його з цього архіву в папку, а тоді відкрийте копію.",
+  "@errors.listing.nestedArchive.suggestion": {
+    "sourceHash": "11d55a6"
+  },
   "errors.listing.archiveNeedsPassword.title": "Для цього архіву потрібен пароль",
   "@errors.listing.archiveNeedsPassword.title": {
     "sourceHash": "d6d0ad4"
@@ -1551,7 +1563,7 @@
   },
   "errors.write.nameTooLong.message": "Назва файлу задовга для місця призначення.",
   "@errors.write.nameTooLong.message": {
-    "sourceHash": "03258f0"
+    "sourceHash": "91a01a0"
   },
   "errors.write.nameTooLong.suggestion": "Спробуйте перейменувати файл, щоб назва стала коротшою.",
   "@errors.write.nameTooLong.suggestion": {
@@ -1631,7 +1643,7 @@
   },
   "errors.write.invalidName.title": "Неприпустима назва файлу",
   "@errors.write.invalidName.title": {
-    "sourceHash": "1fb1e45"
+    "sourceHash": "0af3e69"
   },
   "errors.write.invalidName.message": "Назву файлу «{path}» неможливо зберегти в місці призначення.",
   "@errors.write.invalidName.message": {
@@ -1669,6 +1681,10 @@
   "@errors.write.trashRefused.message.noTrashForVolume": {
     "sourceHash": "07e7834"
   },
+  "errors.write.trashRefused.message.inUse": "Вибрані елементи (кількість: {count}) відкрито в іншій програмі, тож вони лишилися на місці.",
+  "@errors.write.trashRefused.message.inUse": {
+    "sourceHash": "133593e"
+  },
   "errors.write.trashRefused.message.other": "{platform, select, macos {macOS не перемістила вибрані елементи (кількість: {count}) у Смітник.} windows {Windows не перемістила вибрані елементи (кількість: {count}) у Кошик.} other {Cmdr не вдалося перемістити вибрані елементи (кількість: {count}) у Смітник.}}",
   "@errors.write.trashRefused.message.other": {
     "sourceHash": "cdd735e"
@@ -1689,13 +1705,13 @@
   "@errors.write.trashRefused.suggestion.ownedByAnotherUser": {
     "sourceHash": "b2708c6"
   },
-  "errors.write.trashRefused.suggestion.trashNotWritableWithKey": "{platform, select, macos {Таке буває, коли змінюються привілеї папки Смітника, наприклад після переходу на новий Mac. Ви все одно можете видалити ці елементи остаточно, натиснувши {deletePermanentlyKey}.} windows {Таке буває, коли змінюються дозволи Кошика, наприклад після переходу на новий ПК. Ви все одно можете видалити ці елементи остаточно, натиснувши {deletePermanentlyKey}.} other {Таке буває, коли змінюються права доступу до папки Смітника, наприклад після переходу на новий компʼютер. Ви все одно можете видалити ці елементи остаточно, натиснувши {deletePermanentlyKey}.}}",
+  "errors.write.trashRefused.suggestion.trashNotWritableWithKey": "{platform, select, macos {Таке буває, коли змінюються привілеї папки Смітника, наприклад після переходу на новий Mac. Щоб це виправити, знову зробіть свій обліковий запис користувача власником папки Смітника з доступом на читання і запис. На основному диску Mac це прихована папка .Trash у вашій домашній папці. Ви все одно можете видалити ці елементи остаточно, натиснувши {deletePermanentlyKey}.} windows {Таке буває, коли змінюються дозволи Кошика, наприклад після переходу на новий ПК. Ви все одно можете видалити ці елементи остаточно, натиснувши {deletePermanentlyKey}.} other {Таке буває, коли змінюються права доступу до папки Смітника, наприклад після переходу на новий компʼютер. Щоб це виправити, знову зробіть свій обліковий запис користувача власником папки Смітника з доступом на читання і запис. Ви все одно можете видалити ці елементи остаточно, натиснувши {deletePermanentlyKey}.}}",
   "@errors.write.trashRefused.suggestion.trashNotWritableWithKey": {
-    "sourceHash": "0025847"
+    "sourceHash": "d7766ac"
   },
-  "errors.write.trashRefused.suggestion.trashNotWritableWithoutKey": "{platform, select, macos {Таке буває, коли змінюються привілеї папки Смітника, наприклад після переходу на новий Mac. Ви все одно можете видалити ці елементи командою «Видалити остаточно».} windows {Таке буває, коли змінюються дозволи Кошика, наприклад після переходу на новий ПК. Ви все одно можете видалити ці елементи командою «Видалити остаточно».} other {Таке буває, коли змінюються права доступу до папки Смітника, наприклад після переходу на новий компʼютер. Ви все одно можете видалити ці елементи командою «Видалити остаточно».}}",
+  "errors.write.trashRefused.suggestion.trashNotWritableWithoutKey": "{platform, select, macos {Таке буває, коли змінюються привілеї папки Смітника, наприклад після переходу на новий Mac. Щоб це виправити, знову зробіть свій обліковий запис користувача власником папки Смітника з доступом на читання і запис. На основному диску Mac це прихована папка .Trash у вашій домашній папці. Ви все одно можете видалити ці елементи командою «Видалити остаточно».} windows {Таке буває, коли змінюються дозволи Кошика, наприклад після переходу на новий ПК. Ви все одно можете видалити ці елементи командою «Видалити остаточно».} other {Таке буває, коли змінюються права доступу до папки Смітника, наприклад після переходу на новий компʼютер. Щоб це виправити, знову зробіть свій обліковий запис користувача власником папки Смітника з доступом на читання і запис. Ви все одно можете видалити ці елементи командою «Видалити остаточно».}}",
   "@errors.write.trashRefused.suggestion.trashNotWritableWithoutKey": {
-    "sourceHash": "e92ef8a"
+    "sourceHash": "5425b4b"
   },
   "errors.write.trashRefused.suggestion.noTrashForVolumeWithKey": "{platform, select, windows {Деякі місця не мають власного Кошика, зокрема хмарні папки й більшість мережевих дисків. Ви все одно можете видалити ці елементи остаточно, натиснувши {deletePermanentlyKey}.} other {Деякі місця не мають власного Смітника, зокрема хмарні папки й більшість мережевих дисків. Ви все одно можете видалити ці елементи остаточно, натиснувши {deletePermanentlyKey}.}}",
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithKey": {
@@ -1704,6 +1720,10 @@
   "errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": "{platform, select, windows {Деякі місця не мають власного Кошика, зокрема хмарні папки й більшість мережевих дисків. Ви все одно можете видалити ці елементи командою «Видалити остаточно».} other {Деякі місця не мають власного Смітника, зокрема хмарні папки й більшість мережевих дисків. Ви все одно можете видалити ці елементи командою «Видалити остаточно».}}",
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": {
     "sourceHash": "d582f73"
+  },
+  "errors.write.trashRefused.suggestion.inUse": "Закрийте їх у цій програмі, а тоді спробуйте ще раз.",
+  "@errors.write.trashRefused.suggestion.inUse": {
+    "sourceHash": "5254176"
   },
   "errors.write.trashRefused.suggestion.other": "{platform, select, macos {Перевірте розділ «Технічні деталі» нижче: там видно, що саме повідомила macOS.} windows {Перевірте розділ «Технічні деталі» нижче: там видно, що саме повідомила Windows.} other {Перевірте розділ «Технічні деталі» нижче: там видно точну причину.}}",
   "@errors.write.trashRefused.suggestion.other": {
@@ -1764,6 +1784,10 @@
   "errors.write.permissionDenied.message.delete": "У вас немає привілеїв, щоб видаляти файли тут.",
   "@errors.write.permissionDenied.message.delete": {
     "sourceHash": "0c03fc4"
+  },
+  "errors.write.permissionDenied.deletedSoFar": "До зупинки Cmdr встиг видалити частину файлів: видалено {done} з {total}.",
+  "@errors.write.permissionDenied.deletedSoFar": {
+    "sourceHash": "4bee284"
   },
   "errors.write.permissionDenied.message.trash": "{platform, select, windows {У вас немає дозволів, щоб переміщувати звідси файли в Кошик.} other {У вас немає привілеїв, щоб переміщувати звідси файли в Смітник.}}",
   "@errors.write.permissionDenied.message.trash": {
@@ -1957,6 +1981,30 @@
   "@errors.write.sourceInColdStorage.suggestion": {
     "sourceHash": "f279603"
   },
+  "errors.write.folderHoldsUnlistedItems.title": "У цій папці ще є приховані елементи",
+  "@errors.write.folderHoldsUnlistedItems.title": {
+    "sourceHash": "11b4b1f"
+  },
+  "errors.write.folderHoldsUnlistedItems.message": "Папка {path} здається порожньою, але сховище зберігає в ній елементи з назвами, які Cmdr не може показати, тому папка лишається на місці.",
+  "@errors.write.folderHoldsUnlistedItems.message": {
+    "sourceHash": "2b301e3"
+  },
+  "errors.write.folderHoldsUnlistedItems.suggestion": "Видаліть ці елементи в консолі свого постачальника сховища або в іншій програмі для S3, а тоді спробуйте ще раз.",
+  "@errors.write.folderHoldsUnlistedItems.suggestion": {
+    "sourceHash": "b3e259b"
+  },
+  "errors.write.cantTellIfSameFile.title": "Можливо, це той самий файл, який ви копіюєте",
+  "@errors.write.cantTellIfSameFile.title": {
+    "sourceHash": "80f2303"
+  },
+  "errors.write.cantTellIfSameFile.message": "Цей диск не повідомляє, чи збігається файл {path} з тим файлом, який ви копіюєте, просто доступним іншим шляхом. Заміна могла знищити ваш оригінал, тому Cmdr зупинив копіювання на цьому місці й не чіпав цей файл.",
+  "@errors.write.cantTellIfSameFile.message": {
+    "sourceHash": "358ef5a"
+  },
+  "errors.write.cantTellIfSameFile.suggestion": "Якщо ви точно знаєте, що це два різні файли, видаліть той, що в місці призначення, і скопіюйте ще раз. Або скопіюйте в іншу папку чи залиште обидва файли під різними назвами.",
+  "@errors.write.cantTellIfSameFile.suggestion": {
+    "sourceHash": "c5c76a7"
+  },
   "errors.write.mountedVolumeInside.title": "Заважає змонтований диск",
   "@errors.write.mountedVolumeInside.title": {
     "sourceHash": "eedcbbc"
@@ -2072,6 +2120,18 @@
   "errors.write.landingNotRecorded.suggestion": "{platform, select, macos {Спробуйте ще раз. Якщо це повторюватиметься, перевірте, чи є вільне місце на диску вашого Mac, а тоді перезапустіть Cmdr.} windows {Спробуйте ще раз. Якщо це повторюватиметься, перевірте, чи є вільне місце на вашому ПК, а тоді перезапустіть Cmdr.} other {Спробуйте ще раз. Якщо це повторюватиметься, перевірте, чи є вільне місце на диску вашого компʼютера, а тоді перезапустіть Cmdr.}}",
   "@errors.write.landingNotRecorded.suggestion": {
     "sourceHash": "98864f9"
+  },
+  "errors.write.linksNotSupported.title": "Цей диск не може зберігати посилання",
+  "@errors.write.linksNotSupported.title": {
+    "sourceHash": "d084f5e"
+  },
+  "errors.write.linksNotSupported.message": "Файлова система місця призначення не може зберігати символічні посилання, тож Cmdr не скопіював посилання за шляхом {path}. Там нічого не змінилося.",
+  "@errors.write.linksNotSupported.message": {
+    "sourceHash": "bb2d53a"
+  },
+  "errors.write.linksNotSupported.suggestion": "{platform, select, macos {Скопіюйте на диск у форматі APFS чи Mac OS Extended або приберіть посилання з того, що копіюєте.} windows {У Windows Cmdr поки не вміє створювати посилання. Приберіть посилання з того, що копіюєте, або скопіюйте елемент, на який воно вказує.} other {Скопіюйте на диск із файловою системою Linux, як-от ext4, або приберіть посилання з того, що копіюєте.}}",
+  "@errors.write.linksNotSupported.suggestion": {
+    "sourceHash": "8e0a0f7"
   },
   "errors.write.newDataKeptAt.title": "Ваш новий файл має іншу назву",
   "@errors.write.newDataKeptAt.title": {
@@ -2277,6 +2337,10 @@
   "@errors.volume.isADirectory": {
     "sourceHash": "224ae5e"
   },
+  "errors.volume.nestedArchive": "«{path}» — архів усередині іншого архіву, а такі архіви Cmdr поки не вміє відкривати.",
+  "@errors.volume.nestedArchive": {
+    "sourceHash": "d648960"
+  },
   "errors.volume.notADirectory": "За шляхом «{path}» є файл, а там має бути папка.",
   "@errors.volume.notADirectory": {
     "sourceHash": "2f66bc8"
@@ -2300,6 +2364,10 @@
   "errors.volume.coldStorage": "Файл «{path}» в архівному сховищі. Спершу відновіть його в консолі свого постачальника сховища.",
   "@errors.volume.coldStorage": {
     "sourceHash": "c742f7c"
+  },
+  "errors.volume.holdsUnlistedItems": "Папка «{path}» здається порожньою, але сховище зберігає в ній елементи з назвами, які Cmdr не може показати. Спершу видаліть їх в іншій програмі для S3.",
+  "@errors.volume.holdsUnlistedItems": {
+    "sourceHash": "8cfaa58"
   },
   "errors.volume.sourceChanged": "Файл «{path}» змінився, поки Cmdr його копіював, тож Cmdr нічого не зберіг. Спробуйте ще раз, щоб скопіювати нову версію.",
   "@errors.volume.sourceChanged": {
@@ -2436,6 +2504,10 @@
   "errors.eject.unmountRefusedByCmdr": "Сам Cmdr досі щось там використовує. Зачекайте трохи й спробуйте ще раз, а якщо це повторюється, надішліть звіт.",
   "@errors.eject.unmountRefusedByCmdr": {
     "sourceHash": "1f682f4"
+  },
+  "errors.eject.needsAdministrator": "Для цього потрібні права адміністратора. Попросіть адміністратора вийняти диск або ввійдіть як адміністратор і спробуйте ще раз.",
+  "@errors.eject.needsAdministrator": {
+    "sourceHash": "0a3d436"
   },
   "errors.eject.timedOut": "Диск ще не відповів, тож він, можливо, ще вийметься сам.",
   "@errors.eject.timedOut": {
@@ -2645,9 +2717,9 @@
   "@errors.listing.smbEncryptionRequired.explanation": {
     "sourceHash": "5eeef51"
   },
-  "errors.listing.smbEncryptionRequired.suggestion": "Що можна спробувати:\n- Увійдіть з обліковим записом: гостьові підʼєднання не можна зашифрувати\n- Увімкніть шифрування SMB на сервері\n- Вимкніть «Завжди вимагати шифрування SMB» в Параметрах, якщо вам це не потрібно",
+  "errors.listing.smbEncryptionRequired.suggestion": "{platform, select, windows {Що можна спробувати:\n- Увійдіть з обліковим записом: гостьові підʼєднання не можна зашифрувати\n- Увімкніть шифрування SMB на сервері\n- Вимкніть «Завжди вимагати шифрування SMB» в Параметрах, якщо вам це не потрібно} linuxGnome {Що можна спробувати:\n- Увійдіть з обліковим записом: гостьові підʼєднання не можна зашифрувати\n- Увімкніть шифрування SMB на сервері\n- Вимкніть «Завжди вимагати шифрування SMB» в Налаштуваннях, якщо вам це не потрібно} linuxKde {Що можна спробувати:\n- Увійдіть з обліковим записом: гостьові підʼєднання не можна зашифрувати\n- Увімкніть шифрування SMB на сервері\n- Вимкніть «Завжди вимагати шифрування SMB» у вікні «Налаштувати Cmdr», якщо вам це не потрібно} other {Що можна спробувати:\n- Увійдіть з обліковим записом: гостьові підʼєднання не можна зашифрувати\n- Увімкніть шифрування SMB на сервері\n- Вимкніть «Завжди вимагати шифрування SMB» в Параметрах, якщо вам це не потрібно}}",
   "@errors.listing.smbEncryptionRequired.suggestion": {
-    "sourceHash": "f16274b"
+    "sourceHash": "c91f084"
   },
   "errors.volume.encryptionRequired": "Підʼєднання до цієї спільної папки не можна зашифрувати, а в Cmdr увімкнено «Завжди вимагати шифрування SMB».",
   "@errors.volume.encryptionRequired": {
@@ -2669,9 +2741,9 @@
   "@errors.write.smbEncryptionRequired.message": {
     "sourceHash": "ec53744"
   },
-  "errors.write.smbEncryptionRequired.suggestion": "Увійдіть з обліковим записом, а не як гість, або ввімкніть шифрування SMB на сервері. Також можна вимкнути «Завжди вимагати шифрування SMB» в Параметрах.",
+  "errors.write.smbEncryptionRequired.suggestion": "{platform, select, windows {Увійдіть з обліковим записом, а не як гість, або ввімкніть шифрування SMB на сервері. Також можна вимкнути «Завжди вимагати шифрування SMB» в Параметрах.} linuxGnome {Увійдіть з обліковим записом, а не як гість, або ввімкніть шифрування SMB на сервері. Також можна вимкнути «Завжди вимагати шифрування SMB» в Налаштуваннях.} linuxKde {Увійдіть з обліковим записом, а не як гість, або ввімкніть шифрування SMB на сервері. Також можна вимкнути «Завжди вимагати шифрування SMB» у вікні «Налаштувати Cmdr».} other {Увійдіть з обліковим записом, а не як гість, або ввімкніть шифрування SMB на сервері. Також можна вимкнути «Завжди вимагати шифрування SMB» в Параметрах.}}",
   "@errors.write.smbEncryptionRequired.suggestion": {
-    "sourceHash": "20a90d4"
+    "sourceHash": "a7fe1d2"
   },
   "errors.listing.smbNegotiationInvalid.title": "Сервер не підтвердив це підʼєднання",
   "@errors.listing.smbNegotiationInvalid.title": {

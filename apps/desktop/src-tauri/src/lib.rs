@@ -8,6 +8,25 @@
 // platform-specific cfg mismatches, and the `use foo as _;` markers it needs
 // live in `crate_deps.rs`.
 #![warn(unused_crate_dependencies)]
+// Windows, while its port is in progress: code that only the macOS and Linux arms call today, and
+// a Windows arm will once it lands, is dead there. Exactly two features, each a stub in
+// `docs/specs/windows-port-plan.md` § "Windows build state": stored favorites in the switcher
+// (`favorites::target::{on_disk, FavoriteTarget::discovered}`), and the native-crash report's
+// conversion (`next_launch::to_iso8601`, `symbolicate`; the minidumps task). `expect`, so the
+// build says when it can go.
+#![cfg_attr(
+    target_os = "windows",
+    expect(
+        dead_code,
+        reason = "Windows arms still missing: stored favorites, native-crash reports"
+    )
+)]
+// The test build on Windows also carries imports only the macOS and Linux cells use, which this
+// held hidden alongside the unmount watcher's: they want sorting per cell, a cleanup of its own.
+#![cfg_attr(
+    all(target_os = "windows", test),
+    expect(unused_imports, reason = "test imports only the macOS and Linux cells use")
+)]
 
 // An unknown target is one outside macOS, Linux, and Windows (`cmdr_host`, set by `build.rs`
 // through `cmdr-platform-cfg`). Windows is known: it fails, if it fails, at each platform seam
@@ -29,11 +48,15 @@ mod ipc;
 
 mod logging;
 
+/// "Tell me about this": gathers a file or folder's fact card. See its `CLAUDE.md`.
+mod about;
 mod adb;
 pub mod agent;
 mod ai;
 mod analytics;
 mod app_lifecycle;
+/// App-path text (a row, a stored path) read typed and crossed to its native file.
+mod app_text;
 mod bundle_identity;
 // Core Foundation property lists as `plist::Value`, shared by every CFPreferences reader.
 /// Test-only: invariants over the `capabilities/` manifests, which no other
@@ -111,6 +134,7 @@ mod mtp;
 mod multi_rename;
 #[cfg(target_os = "macos")]
 mod native_drag;
+mod native_text;
 mod net;
 mod network;
 mod notifications;
@@ -153,6 +177,8 @@ pub mod services_menu;
 mod settings;
 // The saved-and-live SFTP and WebDAV servers, as volume rows.
 mod server_volumes;
+// The queue's progress on the Dock tile, the taskbar button, or the launcher entry.
+mod shell_progress;
 mod short_id;
 mod space_poller;
 /// Ask Spotlight which folders this user has been working in. One narrow question,
@@ -176,12 +202,13 @@ pub mod test_mode;
 /// The sanctioned way to wait for background work in a Rust test. See `docs/testing.md`.
 #[cfg(test)]
 pub(crate) mod test_support;
+// The exact timestamp bytes Cmdr writes (RFC 3339, the log stamp) and the one RFC 3339 parser.
+mod timestamps;
 pub mod tools;
 mod ui_state;
 /// Why a volume id has no registered volume: not connected yet, or gone.
 mod unregistered_volumes;
 mod update_schedule;
-#[cfg(target_os = "macos")]
 mod updater;
 mod usage;
 mod usb_speed;
@@ -223,6 +250,11 @@ pub fn run() {
     // Before anything in this crate can panic. It can't write a crash file until
     // `crash_reporter::init` resolves the data dir; see `crash_reporter/CLAUDE.md`.
     crash_reporter::install_panic_hook();
+
+    // Before anything opens a file: a Dock-launched macOS app's soft open-file limit is
+    // usually 256, which SQLite, watchers, sessions, and walks together outgrow. Logged once
+    // the logger is up, below. See `cmdr_fs::open_file_limit`.
+    let open_file_limit = cmdr_fs::open_file_limit::raise();
 
     // Every OS-default dir hangs off the build's own identifier (#820): record it first.
     let context = tauri::generate_context!();
@@ -273,6 +305,9 @@ pub fn run() {
             // Its runtime is the volume host's, so after it; unconditional, so a
             // data-dir failure still leaves an app that can copy. Mirror of
             // `cmdr_operations::host`.
+            // The OS shell's progress bar, before the engine whose facts feed it.
+            shell_progress::install(app.handle());
+
             operations_host::install(app.handle(), operation_log.clone());
 
             // Mount the typed `tauri-specta` events onto the app. Required before any
@@ -300,6 +335,7 @@ pub fn run() {
 
             logging::startup::init();
             claim.log(); // what the claim found, now that a logger can record it
+            open_file_limit.log(); // the raise at the top of `run`
 
             // With a PAC file configured, run its slow first evaluation now, in the background,
             // so the launch's first requests (heartbeat, license, update check) don't miss its
@@ -406,6 +442,10 @@ pub fn run() {
             // through the volume host's event seam, wired in `volume_host`.
             network::os_mount_notice::set_app_handle(app.handle().clone());
 
+            // The `network` volume: the Servers list and each server's share list. It lists
+            // nothing until a pane opens a share list, so registering it dials nothing.
+            network::share_list_volume::register(app.handle());
+
             // Network discovery (mDNS) startup is deferred. See the post-`load_settings`
             // block below. Starting mDNS here would trigger macOS's "Cmdr wants to find devices
             // on local networks" prompt at app launch even on first install before the user has
@@ -432,7 +472,6 @@ pub fn run() {
             // `volumes-ejecting-changed`, the twin of the write engine's
             // `volumes-busy-changed`: which Eject controls show an eject still
             // running. Before the frontend can ask for one.
-            #[cfg(any(target_os = "macos", target_os = "linux"))]
             file_system::volume::eject::init_ejecting_volume_emitter(app.handle());
 
             // The status-corner indicator subscribes to this rather than polling `main.db`.
@@ -480,13 +519,12 @@ pub fn run() {
                 os_fda_granted_for_gate,
             ));
 
-            // Start the Downloads watcher if the FDA gate is open. The
+            // Start the Downloads watcher if the FDA gate is open. It arms on
+            // its own thread, so launch never waits on it (#1538). The
             // window-focus listener (registered below in `on_window_event`)
-            // re-runs this on every transition, so a missed start here
+            // re-runs this on every transition, so a failed start here
             // recovers as soon as the user focuses the main window.
-            if let Err(err) = downloads::refresh_runtime(app.handle()) {
-                log::warn!(target: "downloads::watcher", "Initial start failed: {err}");
-            }
+            downloads::refresh_runtime(app.handle());
 
             // Register the global go-to-latest-download shortcut (default
             // ⌃⌥⌘J). FDA-gated: `apply_global_go_to_latest_shortcut` no-ops when
@@ -648,6 +686,13 @@ pub fn run() {
             #[cfg(any(target_os = "macos", target_os = "linux"))]
             file_system::upgrade_existing_smb_mounts();
 
+            // Every server a share is mounted from joins the Servers list and stays there:
+            // the mount table and the stores only, no network. An E2E run leaves the
+            // developer's own mounts alone (`may_adopt_preexisting_network_mounts`).
+            if test_mode::may_adopt_preexisting_network_mounts() {
+                tauri::async_runtime::spawn_blocking(network::manual_servers::remember_mounted_servers);
+            }
+
             menu::install::at_startup(app, &saved_settings)?;
 
             // Before the first status check: an older version may have left the license key in
@@ -665,7 +710,7 @@ pub fn run() {
             let launch = after_update::init(app.handle());
             #[cfg(target_os = "macos")]
             if launch == after_update::LaunchKind::FirstAfterUpdate {
-                updater::local_network_refresh::spawn_after_update();
+                updater::platform::local_network_refresh::spawn_after_update();
             }
             #[cfg(not(target_os = "macos"))]
             let _ = launch;
@@ -679,6 +724,11 @@ pub fn run() {
             // In-session position cache for Settings + Debug windows. See
             // `child_window_state.rs` for the why.
             app.manage(child_window_state::ChildWindowRectStore::new());
+
+            // The updater's offer, download, and staged update, shared by its commands and the
+            // Restart hand-off (`updater/`).
+            app.manage(updater::UpdateState::new());
+            updater::handoff::sweep_at_launch();
 
             // The UI state mirror that tools and `cmdr://` resources read.
             app.manage(ui_state::PaneStateStore::new());
@@ -779,6 +829,18 @@ pub fn run() {
             // consumers; opening here runs the migration ladder at startup and keeps the
             // DB current.
             agent::start(app.handle());
+
+            // The backend's gates read `settings.json` fresh, and each window's disk save is
+            // debounced, so a fresh-read key saves the moment it reaches the shared store, then
+            // its owner re-reads. After `agent::start`: the wake loop and its readiness exist.
+            match config::resolved_app_data_dir(app.handle()) {
+                Ok(data_dir) => settings::store_watch::watch(
+                    app.handle(),
+                    data_dir.join("settings.json"),
+                    agent::follow_settings_move,
+                ),
+                Err(e) => log::warn!("the settings store watcher isn't wired: {e}"),
+            }
 
             // Restore the main window's saved position and size. Placement
             // only: the window is still hidden here. The frontend shows it once

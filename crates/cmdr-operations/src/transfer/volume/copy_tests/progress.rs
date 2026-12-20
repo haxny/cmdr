@@ -4,15 +4,17 @@
 
 use super::*;
 use crate::testing::TestOperations;
+use cmdr_fs::app_path;
+use std::path::Path;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn test_multi_file_copy_all_files_arrive() {
     let engine = TestOperations::new();
     let (source, dest) = make_volumes();
 
-    source.create_file(Path::new("/a.txt"), b"alpha").await.unwrap();
-    source.create_file(Path::new("/b.txt"), b"bravo").await.unwrap();
-    source.create_file(Path::new("/c.txt"), b"charlie").await.unwrap();
+    source.create_file(app_path!("/a.txt"), b"alpha").await.unwrap();
+    source.create_file(app_path!("/b.txt"), b"bravo").await.unwrap();
+    source.create_file(app_path!("/c.txt"), b"charlie").await.unwrap();
 
     let events = Arc::new(CollectorEventSink::new());
     let state = make_state(&engine);
@@ -23,13 +25,13 @@ async fn test_multi_file_copy_all_files_arrive() {
         "test-op-1",
         &state,
         Arc::clone(&source),
-        &[
+        &crate::testing::app_paths_of(&[
             PathBuf::from("/a.txt"),
             PathBuf::from("/b.txt"),
             PathBuf::from("/c.txt"),
-        ],
+        ]),
         Arc::clone(&dest),
-        Path::new("/"),
+        &crate::testing::app_path_of(Path::new("/")),
         &config,
     )
     .await;
@@ -37,11 +39,11 @@ async fn test_multi_file_copy_all_files_arrive() {
     assert!(result.is_ok(), "copy should succeed: {:?}", result);
 
     // All 3 files at destination with correct content
-    let mut stream_a = dest.open_read_stream(Path::new("/a.txt")).await.unwrap();
+    let mut stream_a = dest.open_read_stream(app_path!("/a.txt")).await.unwrap();
     assert_eq!(stream_a.next_chunk().await.unwrap().unwrap(), b"alpha");
-    let mut stream_b = dest.open_read_stream(Path::new("/b.txt")).await.unwrap();
+    let mut stream_b = dest.open_read_stream(app_path!("/b.txt")).await.unwrap();
     assert_eq!(stream_b.next_chunk().await.unwrap().unwrap(), b"bravo");
-    let mut stream_c = dest.open_read_stream(Path::new("/c.txt")).await.unwrap();
+    let mut stream_c = dest.open_read_stream(app_path!("/c.txt")).await.unwrap();
     assert_eq!(stream_c.next_chunk().await.unwrap().unwrap(), b"charlie");
 
     // Completion event emitted
@@ -55,8 +57,8 @@ async fn test_multi_file_copy_progress_tracking() {
     let engine = TestOperations::new();
     let (source, dest) = make_volumes();
 
-    source.create_file(Path::new("/x.bin"), &[0; 100_000]).await.unwrap();
-    source.create_file(Path::new("/y.bin"), &[0; 50_000]).await.unwrap();
+    source.create_file(app_path!("/x.bin"), &[0; 100_000]).await.unwrap();
+    source.create_file(app_path!("/y.bin"), &[0; 50_000]).await.unwrap();
 
     let events = Arc::new(CollectorEventSink::new());
     let state = make_state(&engine);
@@ -70,9 +72,9 @@ async fn test_multi_file_copy_progress_tracking() {
         "test-op-2",
         &state,
         Arc::clone(&source),
-        &[PathBuf::from("/x.bin"), PathBuf::from("/y.bin")],
+        &crate::testing::app_paths_of(&[PathBuf::from("/x.bin"), PathBuf::from("/y.bin")]),
         Arc::clone(&dest),
-        Path::new("/"),
+        &crate::testing::app_path_of(Path::new("/")),
         &config,
     )
     .await;
@@ -105,8 +107,8 @@ async fn test_cross_volume_copy_serial_emits_intra_file_progress() {
     let engine = TestOperations::new();
     let (source, dest) = make_volumes();
     let payload: Vec<u8> = vec![0u8; 1_048_576];
-    source.create_file(Path::new("/a.bin"), &payload).await.unwrap();
-    source.create_file(Path::new("/b.bin"), &payload).await.unwrap();
+    source.create_file(app_path!("/a.bin"), &payload).await.unwrap();
+    source.create_file(app_path!("/b.bin"), &payload).await.unwrap();
     let total_bytes = (payload.len() * 2) as u64;
 
     let events = Arc::new(CollectorEventSink::new());
@@ -121,9 +123,9 @@ async fn test_cross_volume_copy_serial_emits_intra_file_progress() {
         "op-copy-serial-intra",
         &state,
         Arc::clone(&source),
-        &[PathBuf::from("/a.bin"), PathBuf::from("/b.bin")],
+        &crate::testing::app_paths_of(&[PathBuf::from("/a.bin"), PathBuf::from("/b.bin")]),
         Arc::clone(&dest),
-        Path::new("/"),
+        &crate::testing::app_path_of(Path::new("/")),
         &config,
     )
     .await;
@@ -195,11 +197,11 @@ async fn test_cross_volume_copy_serial_emits_intra_file_progress() {
 async fn test_cross_volume_copy_directory_source_progress_is_leaf_granular() {
     let engine = TestOperations::new();
     let (source, dest) = make_volumes();
-    source.create_directory(Path::new("/folder")).await.unwrap();
+    source.create_directory(app_path!("/folder")).await.unwrap();
     let one_mb: Vec<u8> = vec![0u8; 1_048_576];
-    source.create_file(Path::new("/folder/a.bin"), &one_mb).await.unwrap();
-    source.create_file(Path::new("/folder/b.bin"), &one_mb).await.unwrap();
-    source.create_file(Path::new("/folder/c.bin"), &one_mb).await.unwrap();
+    source.create_file(app_path!("/folder/a.bin"), &one_mb).await.unwrap();
+    source.create_file(app_path!("/folder/b.bin"), &one_mb).await.unwrap();
+    source.create_file(app_path!("/folder/c.bin"), &one_mb).await.unwrap();
     let one_file = one_mb.len() as u64;
     let total_bytes = one_file * 3;
 
@@ -215,9 +217,9 @@ async fn test_cross_volume_copy_directory_source_progress_is_leaf_granular() {
         "op-copy-dir-leaf",
         &state,
         Arc::clone(&source),
-        &[PathBuf::from("/folder")],
+        &crate::testing::app_paths_of(&[PathBuf::from("/folder")]),
         Arc::clone(&dest),
-        Path::new("/"),
+        &crate::testing::app_path_of(Path::new("/")),
         &config,
     )
     .await;
@@ -289,7 +291,10 @@ async fn test_cross_volume_copy_concurrent_emits_intra_file_progress() {
     let payload: Vec<u8> = vec![0u8; 524_288]; // 512 KB × 5 sources = 2.5 MB
     for i in 0..5 {
         source
-            .create_file(Path::new(&format!("/big_{}.bin", i)), &payload)
+            .create_file(
+                &AppPath::legacy_unchecked(Path::new(&format!("/big_{}.bin", i))),
+                &payload,
+            )
             .await
             .unwrap();
     }
@@ -308,9 +313,9 @@ async fn test_cross_volume_copy_concurrent_emits_intra_file_progress() {
         "op-copy-concurrent-intra",
         &state,
         Arc::clone(&source),
-        &sources,
+        &crate::testing::app_paths_of(&sources),
         Arc::clone(&dest),
-        Path::new("/"),
+        &crate::testing::app_path_of(Path::new("/")),
         &config,
     )
     .await;
@@ -360,7 +365,7 @@ async fn test_cross_volume_copy_serial_reaches_files_done_n() {
     let engine = TestOperations::new();
     let (source, dest) = make_volumes();
     let payload: Vec<u8> = vec![0u8; 1_048_576];
-    source.create_file(Path::new("/big.bin"), &payload).await.unwrap();
+    source.create_file(app_path!("/big.bin"), &payload).await.unwrap();
 
     let events = Arc::new(CollectorEventSink::new());
     let state = Arc::new(engine.new_operation_state(Duration::from_millis(0)));
@@ -374,9 +379,9 @@ async fn test_cross_volume_copy_serial_reaches_files_done_n() {
         "op-copy-serial-files-n",
         &state,
         Arc::clone(&source),
-        &[PathBuf::from("/big.bin")],
+        &crate::testing::app_paths_of(&[PathBuf::from("/big.bin")]),
         Arc::clone(&dest),
-        Path::new("/"),
+        &crate::testing::app_path_of(Path::new("/")),
         &config,
     )
     .await;
@@ -415,7 +420,10 @@ async fn test_cross_volume_copy_concurrent_reaches_files_done_n() {
     let payload: Vec<u8> = vec![0u8; 524_288];
     for i in 0..5 {
         source
-            .create_file(Path::new(&format!("/big_{}.bin", i)), &payload)
+            .create_file(
+                &AppPath::legacy_unchecked(Path::new(&format!("/big_{}.bin", i))),
+                &payload,
+            )
             .await
             .unwrap();
     }
@@ -433,9 +441,9 @@ async fn test_cross_volume_copy_concurrent_reaches_files_done_n() {
         "op-copy-concurrent-files-n",
         &state,
         Arc::clone(&source),
-        &sources,
+        &crate::testing::app_paths_of(&sources),
         Arc::clone(&dest),
-        Path::new("/"),
+        &crate::testing::app_path_of(Path::new("/")),
         &config,
     )
     .await;

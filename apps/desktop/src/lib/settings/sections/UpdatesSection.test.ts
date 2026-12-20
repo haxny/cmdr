@@ -79,7 +79,6 @@ vi.mock('#lib/settings/settings-store.js', () => ({
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
 vi.mock('@tauri-apps/api/app', () => ({ getVersion: vi.fn(() => Promise.resolve('1.2.3')) }))
-vi.mock('@tauri-apps/plugin-updater', () => ({ check: vi.fn() }))
 vi.mock('#lib/ui/toast/index.js', () => ({
   addToast: vi.fn(),
   dismissToast: vi.fn(),
@@ -362,7 +361,7 @@ describe('UpdatesSection under an organization’s policy', () => {
   it('shows the ceiling sentence a check held back, with the button still live', async () => {
     onTestFinished(withPlatform('macos'))
     managedPolicy.view = managedView({ updates: { kind: 'enabled', automaticChecks: true, ceiling: '0.52' } })
-    realUpdateState.managed = { kind: 'heldByPolicy', available: '0.53.0', ceiling: '0.52' }
+    realUpdateState.managed = { kind: 'heldByPolicy', available: '0.53.0', ceiling: '0.52', stagedWithdrawn: false }
     const target = render()
     await tick()
 

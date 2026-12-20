@@ -186,11 +186,14 @@ fn smb_mount_classifies_without_blocking_enrichment() {
         Some("testshare"),
         "a tab at its root says the share"
     );
-    // ❗ The account the mount signed in as, which the hub shows while it's connected.
+    // ❗ The account the mount signed in as, which the Servers list shows while it's connected.
     assert_eq!(loc.mount_account.as_deref(), Some("test_user_3"));
     assert_eq!(loc.fs_type.as_deref(), Some("smbfs"));
     assert_eq!(loc.category, LocationCategory::AttachedVolume);
-    assert!(!loc.is_ejectable, "network mounts take the safe non-blocking default");
+    assert!(
+        loc.is_ejectable,
+        "a share ejects the way Finder ejects it, so the switcher offers it"
+    );
     assert!(loc.icon.is_none());
     assert!(!loc.is_disk_image);
 }
@@ -203,6 +206,7 @@ fn nfs_mount_classifies_without_blocking_enrichment() {
     assert_eq!(loc.name, "export");
     assert!(loc.mount_is_read_only, "MNT_RDONLY flag propagates from getfsstat");
     assert_eq!(loc.fs_type.as_deref(), Some("nfs"));
+    assert!(loc.is_ejectable, "an NFS mount ejects like an SMB one: it unmounts");
 }
 
 #[test]
@@ -408,7 +412,7 @@ fn mount_under_picks_the_deepest_whole_component_mount() {
         ),
         mount("/Volumes/testshare-1", "exfat", "/dev/disk6s1", false),
     ];
-    let fs_type = |path: &str| mount_under(&mounts, Path::new(path)).map(|m| m.fs_type.as_str());
+    let fs_type = |path: &str| mount_under(&mounts, crate::volumes::os_mount_path(path)).map(|m| m.fs_type.as_str());
     assert_eq!(fs_type("/Volumes/testshare/photos/2024"), Some("smbfs"));
     assert_eq!(fs_type("/Volumes/testshare"), Some("smbfs"));
     // A sibling whose name extends the share's is its own mount, not the share's subfolder.
@@ -432,7 +436,7 @@ fn network_mount_in_names_the_share_and_skips_local_disks() {
         mount("/Volumes/testshare/nested", "nfs", "192.0.2.10:/export", false),
         mount("/Volumes/testshare-1", "exfat", "/dev/disk6s1", false),
     ];
-    let network = |path: &str| network_mount_in(&mounts, Path::new(path));
+    let network = |path: &str| network_mount_in(&mounts, crate::volumes::os_mount_path(path));
 
     let share = network("/Volumes/testshare/photos").expect("a folder on the share is on a network mount");
     assert_eq!(share.mount_point, "/Volumes/testshare");

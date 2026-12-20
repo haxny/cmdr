@@ -33,7 +33,7 @@ use crate::indexing::watch::watcher::{self, DriveWatcher, FsChangeEvent};
 use crate::indexing::writer::{IndexWriter, WriteMessage};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_error::LogError;
-use cmdr_fs::pluralize::pluralize;
+use cmdr_fs::pluralize::pluralize_with;
 
 /// A manager's "a branch watch start is in flight" mark, cleared when the start
 /// ends however it ends: installed, refused, failed, or unwound.
@@ -192,13 +192,15 @@ impl IndexManager {
         if branches.is_empty() {
             return None;
         }
+        // A branch watch is the local watcher, so only a root the OS opens has one.
+        let volume_root = self.native_root.clone()?;
         if self.branch_watch_starting.swap(true, Ordering::AcqRel) {
             return None;
         }
         Some(BranchWatchStart {
             in_flight: InFlight(Arc::clone(&self.branch_watch_starting)),
             volume_id: self.volume_id.clone(),
-            volume_root: self.volume_root.clone(),
+            volume_root,
             db_path: self.db_path().to_path_buf(),
             writer: self.writer.clone(),
             paths: branches.branch_paths().into_iter().map(PathBuf::from).collect(),
@@ -228,6 +230,7 @@ impl IndexManager {
         } = started;
 
         let watcher_overflow = Some(watcher.overflow_flag());
+        let watch_ended = Some(watcher.ended_flag());
         // A branch a walk began while the stream was starting isn't in `paths`. A
         // watcher that watches branch by branch (inotify) has to be told about it;
         // one that watches the volume root already carries it.
@@ -243,7 +246,7 @@ impl IndexManager {
         log::info!(
             "Branch watch: '{}' is watching {} (since_event_id={since_event_id})",
             self.volume_id,
-            pluralize(paths.len() as u64, "walked branch"),
+            pluralize_with(paths.len() as u64, "walked branch", "walked branches"),
         );
 
         let space = self.path_space();
@@ -271,6 +274,7 @@ impl IndexManager {
                     volume_id: volume_id.clone(),
                     space,
                     watcher_overflow,
+                    watch_ended,
                     scope,
                     history_check,
                 },

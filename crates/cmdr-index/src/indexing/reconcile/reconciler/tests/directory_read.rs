@@ -55,6 +55,10 @@ fn read_test_tree() -> tempfile::TempDir {
 /// DELETED from the index.
 #[test]
 fn the_reconcile_read_matches_a_per_entry_stat() {
+    // A link needs Developer Mode or elevation on Windows.
+    if cmdr_fs::testing::skip_without_symlinks() {
+        return;
+    }
     let dir = read_test_tree();
     let root = dir.path();
     std::fs::write(root.join("empty.bin"), b"").unwrap();
@@ -74,6 +78,7 @@ fn the_reconcile_read_matches_a_per_entry_stat() {
     std::fs::create_dir(root.join(".Spotlight-V100")).unwrap();
     // A named pipe: a type the bulk reader carries no inline size for, so it must
     // take the per-entry stat fallback and land on the same values.
+    #[cfg(unix)]
     cmdr_fs::testing::make_fifo(&root.join("pipe"))
         .expect("the fifo is what covers the no-inline-stat fallback; without it this test silently stops testing it");
 
@@ -104,6 +109,8 @@ fn the_reconcile_read_matches_a_per_entry_stat() {
     );
     assert!(bulk.contains_key("link.txt") && bulk.contains_key("broken_link"));
     assert!(bulk.contains_key("small_alias.txt"), "the hardlink is listed");
+    // The fifo exists only where it was made: Unix.
+    #[cfg(unix)]
     assert!(
         bulk.contains_key("pipe"),
         "an entry with no inline stat is still listed, not dropped"

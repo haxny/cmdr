@@ -22,10 +22,26 @@
         unit?: string
         /** Id of an element that explains the field, for example why it's disabled. */
         ariaDescribedBy?: string
+        /**
+         * `regular` (the default) matches a text field's height. `compact` matches a line of
+         * `--font-size-sm` text, for a stepper sitting inline with a radio option or a label,
+         * where the full field would tower over the words beside it.
+         */
+        size?: 'regular' | 'compact'
     }
 
-    const { value, onChange, min, max, step = 1, disabled = false, ariaLabel, unit = '', ariaDescribedBy }: Props =
-        $props()
+    const {
+        value,
+        onChange,
+        min,
+        max,
+        step = 1,
+        disabled = false,
+        ariaLabel,
+        unit = '',
+        ariaDescribedBy,
+        size = 'regular',
+    }: Props = $props()
 
     function handleValueChange(details: NumberInputValueChangeDetails): void {
         // An emptied field parses as `NaN`. Swallow it rather than committing a broken
@@ -35,7 +51,7 @@
     }
 </script>
 
-<div class="ni-wrapper">
+<div class="ni-wrapper" class:compact={size === 'compact'}>
     <NumberInput.Root value={String(value)} onValueChange={handleValueChange} {min} {max} {step} {disabled}>
         <NumberInput.Control class="ni-control">
             <NumberInput.DecrementTrigger class="ni-btn" aria-label={tString('ui.numberInput.decrease', { label: ariaLabel })}
@@ -71,6 +87,7 @@
         display: flex;
         align-items: stretch;
         border: 1px solid var(--color-field-border);
+        border-bottom-color: var(--color-field-border-bottom);
         border-radius: var(--radius-input);
         overflow: hidden;
         transition:
@@ -102,7 +119,7 @@
         border: none;
         border-left: 1px solid var(--color-border);
         border-right: 1px solid var(--color-border);
-        background: var(--color-bg-primary);
+        background: var(--color-field-bg);
         color: var(--color-text-primary);
         font-size: var(--font-size-input);
         line-height: var(--font-line-height-tight);
@@ -114,8 +131,9 @@
     }
 
     :global(.ni-control:focus-within) {
-        border-color: var(--color-accent);
-        box-shadow: var(--shadow-focus-solid);
+        border-color: var(--color-field-border-focus);
+        border-bottom-color: var(--color-field-border-bottom-focus);
+        box-shadow: var(--shadow-field-focus);
     }
 
     :global(.ni-btn:focus-visible) {
@@ -128,6 +146,25 @@
     :global(.ni-input[data-disabled]) {
         opacity: 0.5;
         cursor: not-allowed;
+    }
+
+    /* `compact`: the field shrinks to a `--font-size-sm` line plus a hairline of padding, about
+       the height of the radio option or label it sits beside. Everything else (frame, focus
+       ring, steppers) stays the regular field's, with the smaller corner `TextInput`'s
+       `compact` takes too (`app-field.css`). */
+    .ni-wrapper.compact :global(.ni-control) {
+        border-radius: var(--radius-field-md);
+    }
+
+    .ni-wrapper.compact :global(.ni-btn) {
+        width: 20px;
+        font-size: var(--font-size-sm);
+    }
+
+    .ni-wrapper.compact :global(.ni-input) {
+        width: 48px;
+        padding: var(--spacing-xxs) var(--spacing-xs);
+        font-size: var(--font-size-sm);
     }
 
     .ni-unit {

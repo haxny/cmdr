@@ -3,14 +3,23 @@
 Pull-tier docs for `src-tauri/src/menu/`: architecture, flows, and decision rationale. Must-know invariants and
 gotchas live in `CLAUDE.md`.
 
-Native menu bar for macOS and Linux. Builds platform-specific menus from scratch, handles menu
-events, syncs accelerator labels with user-customized shortcuts, and enables/disables items based on
-window focus context.
+macOS's native menu bar, every native right-click popup, and the backend half of the menus a page draws. Builds the
+native menus from scratch, handles menu events, syncs accelerator labels with user-customized shortcuts, and
+enables/disables items based on window focus context.
+
+**Only macOS builds a native bar** (D5, task 63 of `docs/specs/windows-port-plan.md`): `install::at_startup` asks
+`builds_native_bar()`, which reads the `menuModel` convention (`SystemMenuBar` on macOS alone). On Windows and Linux the
+main window and the viewer draw the bar in the page ("The bar a page draws"), so `MenuState` holds the facts and no muda
+handle: every native-item write (`set_item_label`, `update_menu_item_accelerator`, `rebuild_view_mode_items`, the pin
+label, the Show hidden check) stops after storing its fact (`MenuState::has_native_bar`), and a language change rebuilds
+nothing, since a page resolves its labels itself. The rest of this doc's bar mechanics (accelerators,
+display-only keys, swaps) are the native bar's, so macOS's; the rows themselves are every platform's
+(`crates/cmdr-menu/DETAILS.md`).
 
 ## File layout
 
 - `mod.rs`: shared types (`MenuState`, `MenuItems`, `MenuItemEntry`, `MenuContext`,
-  `NetworkHostMenuContext`), re-exports of the public API exposed by the submodules below, plus a glob re-export of
+  `VolumeRowMenuContext`), re-exports of the public API exposed by the submodules below, plus a glob re-export of
   `cmdr_menu::ids` so the menu IDs and mapping functions stay reachable at `crate::menu::…`, and `cmdr_menu::bar` /
   `cmdr_menu::spec` under their old names `menu_bar` / `menu_spec`.
 - **The bar as data is `cmdr-menu`** (`crates/cmdr-menu/CLAUDE.md`): the item ids and command map (`ids.rs`),
@@ -20,8 +29,8 @@ window focus context.
   keys (`labels.rs`), and the accelerator conversion (`accelerators.rs`). Why a crate: the browser demo draws the same
   bar (`apps/desktop/src/lib/demo/DETAILS.md`). Why it's data: the menu-bar Decision under "Key
   decisions".
-- `menu_bar_builder.rs`: `build_menu`, which builds `MENU_BAR` for `Platform::current()`, allocates the mnemonics,
-  registers the tracked items, and hands back `MenuItems`.
+- `menu_bar_builder.rs`: `build_menu`, which builds `MENU_BAR` for `Platform::current()`,
+  registers the tracked items, and hands back `MenuItems`. Called only where the bar is native (`builds_native_bar`).
 - `display_accelerators.rs` (macOS): `set_display_accelerators`, the pass that draws a shortcut the bar can't register
   as a right-aligned, dimmed run on an item's attributed title. See "Display-only accelerators" below.
 - `menu_items.rs`: small shared pieces: `APP_MENU_TITLE`, `resolve` (a crate `LabelText` through `menu_t`),
@@ -31,14 +40,15 @@ window focus context.
   `smb-` id: `menu.volume.detachShare`, macOS "Eject", Windows "Disconnect", Linux "Unmount").
 - **Every context menu is data in `cmdr-menu`** (`crates/cmdr-menu/DETAILS.md` § Context menus): its rows for a set of
   facts, their labels, accelerator sources, and enabled state, and what a pick asks for (`context_click`). The demo
-  draws the same rows. A volume switcher row's, a favorite's, and a servers-hub place's actions are NOT among them:
+  draws the same rows. A volume switcher row's, a favorite's, and a Servers row's actions are NOT among them:
   they're the in-app `Menu`'s, one list in `apps/desktop/src/lib/file-explorer/navigation/row-menu.ts`.
 - `context_rows.rs`: rows into muda: `build_popup` for every popup with no OS-filled group, and `append_rows` with a
   slot filler for the file menu. The header row becomes the disabled `CONTEXT_MENU_TARGET_ID` item.
 - `file_context_menu.rs`: the file context menu (`build_context_menu`): the crate's `file_menu` rows with each macOS
   `Slot` filled from `FileContextInfo` (`fill_slot`), plus `ContextMenuResult`, the empty non-macOS `FileContextInfo`,
   and `append_tag_color_group`.
-- `menu_structure.rs`: the viewer-window menu bar (`build_viewer_menu`).
+- `menu_structure.rs` (macOS): the viewer window's native menu bar (`build_viewer_menu`, `ViewerMenuItems`). Elsewhere
+  the viewer page draws its bar from `get_viewer_menu_bar`.
 - `date_sort_menu.rs`: the header Sort by popup's pick event, `DateSortMenuPick` (the popup's rows are the crate's
   `date_sort_menu`, with pane-carrying ids).
 - `install.rs`: `at_startup`, the single call `lib.rs` makes in `setup`: pin the UI language, build the bar,
@@ -52,7 +62,8 @@ window focus context.
 - `menu_handlers.rs`: `handle_menu_event`, the `.on_menu_event` dispatcher (a bar row's view-mode and sort lanes come
   from `cmdr_menu::click::bar_click`), plus the macOS
   post-construction wrappers `cleanup_macos_menus` / `set_macos_menu_icons` and
-  `send_native_edit_action` over the pure `native_edit_selector_for` (the per-OS edit lives in `focused_field_edit/`)
+  `edit_road` (where an Edit row's pick goes: the main window's command, the queue's rows, or the focused field;
+  macOS runs a field's edit through `focused_field_edit/`, a page bar gets it back as `BarPickOutcome::TextEdit`)
   and `focused_viewer_label` / `viewer_edit_action_for`, which route the viewer bar's own items to the viewer in front.
 - `accelerators.rs`: `frontend_shortcut_to_accelerator` (the crate's bar conversion for
   this platform), `update_menu_item_accelerator` (swapping one on a live item), and the muda-parsing tests.
@@ -75,11 +86,13 @@ window focus context.
   submenus, `SlotGroup` rows, revealed by the live menu), plus `find_title_run`, which both a `SlotGroup` and
   `context_menu_icons.rs` use to find their rows in the live `NSMenu`. A leaf below the sub-builders and the live menu,
   so none of them cycles through another.
-- `open_with.rs` (macOS): `build_open_with_submenu` for the file context menu's "Open with"
-  submenu (`OPEN_WITH_SUBMENU_ID`). Returns the submenu plus a `bundle_id → app_path` map that callers stash in
-  `MenuState.context.open_with_apps` so `on_menu_event` can resolve dynamic `open-with:<bundle-id>`
-  click targets. `build_pending_open_with_submenu` / `fill_open_with_submenu` are the late pair, and `launch_with` runs
-  a click.
+- `open_with/` (macOS and Windows): the file menu's "Open with". `mod.rs` runs a pick (`handle_pick`, `launch_with`)
+  for both; `platform/` draws it per OS and says what "Other…" is (`OpenWithTarget`, `other_target`). macOS's arm builds
+  the native submenu (`OPEN_WITH_SUBMENU_ID`; `build_pending_open_with_submenu` / `fill_open_with_submenu` are the late
+  pair), Windows' the page rows (`page_open_with_submenu`). Each answers the `id → app path` map stashed in
+  `MenuState.context.open_with_apps`, so a pick resolves its `open-with:<id>` target without a path in the id.
+- `page_slots/`: the OS-filled slots of a page-drawn right-click menu, a platform seam: Windows reads and draws "Open
+  with", macOS and Linux fill nothing (their menus are native).
 - `share_submenu.rs` (macOS): `build_share_submenu` for the file context menu's `Share` (`SHARE_SUBMENU_ID`), one
   plain item per service in `FileContextInfo::share_services`, plus the `share-service:<index>` id
   pair (`share_service_id` / `share_service_index`). `build_pending_share_submenu` / `fill_share_submenu` are the late
@@ -104,10 +117,10 @@ window focus context.
   draws them, and `loan.rs` `lend_tag_row`, which installs the row on the tracking notification. See "The tag row".
 - `tag_icons.rs` (macOS): the circle PNGs for the seven plain tag items, the look the row falls back to.
 - `rebuild.rs`: `rebuild_menu_bar`, which throws the bar away and builds a new one in the current UI language.
-- `mnemonics.rs`: `Mnemonics`, the per-submenu allocator for the Linux underline letter.
-- `mnemonic_mask/`: `set_window_mnemonics_suspended` (the IPC command `set_menu_mnemonics_suspended` calls it), which
-  turns a window's mnemonics off while a modal surface owns its keyboard; `mnemonic_modifier` is the pure decision and
-  `platform/` the GTK call (Linux) or a no-op. See "A modal surface takes the mnemonics away".
+- `page_bar.rs`: the main bar for a page that draws it (`get_menu_bar`, `menu-bar-changed`, `pick_menu_bar_item`):
+  `bar_inputs` reads `MenuState` into `cmdr_menu::page::BarInputs`. See "The bar a page draws".
+- `page_context.rs`: the right-click menus for a page that draws them (`open_context_menu_in_page`,
+  `pick_context_menu_item`): the token a pick names, and `note_native_popup`. See "Right-click menus a page draws".
 
 ## Labels come from the message catalog
 
@@ -138,8 +151,7 @@ Three shapes are worth knowing here:
 
 ### Rebuilding on a language change
 
-`rebuild_menu_bar` builds the whole bar again rather than retitling it in place. Every label moves at once, the Linux
-mnemonics have to be reallocated from the new words (below), and `PredefinedMenuItem`s carry text of their own, so a
+`rebuild_menu_bar` builds the whole bar again rather than retitling it in place. Every label moves at once, and `PredefinedMenuItem`s carry text of their own, so a
 walk that retitled each item would be the build, minus the guarantee that it covered everything. Two callers: the `set_ui_language`
 command (the user picked a language in Settings) and `intl/live_locale.rs`'s emit site (the OS moved under a `'system'`
 setting). Both first ask `refresh_active_locale` whether the answer actually MOVED, because a rebuild is a visible
@@ -160,42 +172,6 @@ moved: the event is rare, and a missed re-push is invisible until a user reaches
 needs no re-push of its own: its verdict is stored in `MenuState` and re-applied by the `activate_window_menu('main')`
 that handler already makes.
 
-### Linux mnemonics are allocated, not authored
-
-A GTK mnemonic has to be unique within its submenu, and which letters are free depends on the words in the menu — so it
-depends on the LANGUAGE. A hand-picked English set couldn't survive nine translations, and a translator can't be handed
-a per-submenu uniqueness puzzle on top of translating. So `mnemonics::Mnemonics` allocates them at build time from the
-translated labels, in menu order: word-initial letters first (what people scan for), then any other letter or digit,
-then no marker at all if everything is taken (which costs one keystroke and nothing else). The menu bar's own titles get
-one allocator; each submenu gets its own. The builder runs every label through it on every platform (a no-op on macOS),
-so no row in `cmdr_menu::bar` names a mnemonic, and a new item can't get one on one platform and not the other.
-
-### A modal surface takes the mnemonics away (`mnemonic_mask/`)
-
-GTK takes a bar TITLE's `Alt+<letter>` (English: F, E, S, V, G, T, H; other languages differ) before WebKit sees the
-keydown, so `preventDefault` can't help: the search dialog's `Alt+F`, `Alt+S`, and `Alt+V` would open menus. Item
-mnemonics are inert while their menu is closed. A native modal blocks its parent's bar; Cmdr's dialogs are web content,
-so the window does it by hand: `set_menu_mnemonics_suspended` sets the CALLING window's `GtkWindow` mnemonic modifier to
-every GDK modifier at once (nobody presses that), and back to Alt. The modifier is a property of the window, so a bar
-rebuild keeps it. A click on the bar still opens a menu. Verified with real X key events in the Linux E2E lane
-(`apps/desktop/test/e2e-playwright/menu-mnemonic-mask.spec.ts`, through `xdotool`). macOS has no mnemonics and Windows has none yet,
-so both answer without touching anything.
-
-- **Main window**: `routes/(main)/menu-dialog-gate.svelte.ts` sends the gate's own "something is open" bit (a dialog, an
-  explorer overlay, or the palette), as its own call beside the refused list: the list only mirrors the bit while
-  `REFUSED_OVER_DIALOGS` is non-empty. Stacked surfaces hold the mask until the last one closes, and a reload or HMR
-  pushes the real state first. Inline rename and the palette count as modal input here, so `Alt+F` can't open the File
-  menu mid-rename; intended.
-- **Every other window without a menu of its own wears the main bar on Linux** (Tauri hands the app-wide menu to every
-  window built without one, `AppHandle::set_menu`): Settings, the operation queue, the Keyboard shortcuts window, and
-  Debug. The viewer sets its own bar, which has no mnemonics. Settings is the one that captures combos, so its shortcut
-  recorder, its key filter, and the global go-to-latest recorder hold the mask while they listen
-  (`apps/desktop/src/lib/shortcuts/menu-mnemonics-capture.svelte.ts`, claims counted per window; a fresh load there pushes
-  the mnemonics back on once, since a reload mid-capture resets the count but not the window's mask).
-- **A key the user records outside a modal surface stays the bar's**: Settings warns when a recorded `Alt+<letter>` is a
-  title mnemonic in the UI language (`get_menu_bar_title_mnemonics`, from the same `bar_titles` the builder labels the
-  titles with, so the two can't disagree) and the command's scope wears a live bar.
-
 ## Key concepts
 
 ### Unified dispatch
@@ -204,7 +180,11 @@ Menu clicks route through a single `"execute-command"` Tauri event. `handle_menu
 `menu_handlers.rs`, wired into the Tauri builder via `.on_menu_event(menu::handle_menu_event)`)
 looks up the clicked menu item ID via `menu_id_to_command()`, which returns the command registry ID
 and a `CommandScope` (App or FileScoped). File-scoped commands check `main_window.is_focused()`
-before emitting. The frontend has one listener that calls `handleCommandExecute(commandId)`.
+before emitting (`emit_command`). The frontend has one listener that calls `handleCommandExecute(commandId)`.
+`ExecuteCommand` carries a `road`: `relay` for the bar (a click or its accelerator, which the menu event can't tell
+apart), the Dock menu, MCP, and other windows; `contextMenu` for a context row with its own id
+(`ContextClick::RowCommand`, today only `TELL_ME_ABOUT_CONTEXT_ID`). A context row sharing the bar's id is
+`ContextClick::Command` and can't say it came from a right-click; giving a row its own id is how it learns to.
 
 Exceptions that do NOT use `"execute-command"`. Every context-menu lane among them is read off the id by
 `cmdr_menu::context::click::context_click` (the answer the browser demo's context menu gets too) and run by
@@ -327,11 +307,122 @@ Shared state managed via `tauri::State<MenuState<Wry>>`. Holds:
   `filename`, `paths` (full selection if the right-clicked file is part of it, else `[path]`),
   and (macOS) `open_with_apps` (`bundle_id → app_path` map populated when "Open with" submenu
   is built, consumed by `on_menu_event` on click)
+- The pushed facts a page bar draws that the native items keep only inside muda: `show_hidden_checked`,
+  `pin_tab_pinned`, `same_kind_target`, `undo_trash_target` (also the Undo item's enabled input), and
+  `pushed_shortcuts` (every rebind as pushed). `page_bar` holds the page bar's feed. See "The bar a page draws".
 
 The search-results-only “Show in folder” row is gated by `ContextMenuPaneFacts::can_show_in_folder`, independently of
 `restrict_destination_actions`. Its handler emits `ShowSearchResultInFolder { path }` from `MenuContext.path`; it must
 not use `MenuContext.paths`, because that is the selection when the popup opened and the action names the primary
 right-clicked row itself. Its accelerator label is the live `nav.parent` binding looked up through `GO_PARENT_ID`.
+
+### The bar a page draws
+
+Off macOS the bar moves into the page (D5, task 63 of `docs/specs/windows-port-plan.md`). The page asks the backend for
+it, so every row still comes from `cmdr-menu` (`crates/cmdr-menu/DETAILS.md` § "The menus as a page draws them") and no
+row is decided here or in the frontend.
+
+- **`get_menu_bar`** answers `MenuBarAnswer { revision, menus }`, every menu of this platform's bar with each row's
+  catalog-key label, shown key, `aria-keyshortcuts`, enabled and checked state, and check kind. It reads
+  `page_bar::bar_inputs(MenuState)`, the same fields `apply_menu_item_states` and the native builders read, so the
+  page and the native bar can't disagree.
+- **`menu-bar-changed`** `{ revision, rows, menus }`: after every push (`commands/menu_state.rs`'s commands,
+  `update_menu_accelerator`, `set_menu_context`, a click's own check flip), `notify_bar_changed` redraws, diffs against
+  the last answer sent, and emits only when a row moved: `rows` holds the moved rows' states by id, or `menus` the whole
+  bar when its shape moved. Nothing is drawn or emitted until the first `get_menu_bar` (macOS never asks).
+- **Ordering contract** (the event-versus-answer race this codebase has been bitten by): only an event moves the
+  revision on. `take_change` (the redraw, the bump, and `last`) and the emit happen under the one `page_bar` lock, and
+  `get_menu_bar` answers `last` at its revision under the same lock, never a fresher bar of its own. So an answer taken
+  between a push storing its fact and that push's `notify_bar_changed` is the bar as last announced, and the push's
+  event reaches every follower as its next revision, however many follow (pinned by
+  `an_answer_between_a_push_and_its_event_leaves_no_follower_stale`). Only the first answer computes the bar, since
+  nothing was announced before it. ❗ So every write to a `bar_inputs` field must be followed by a
+  `notify_bar_changed`, or no page sees it. A page subscribes to `menu-bar-changed` first, then calls `get_menu_bar`,
+  keeps the answer's revision, drops any event at or below it, applies one at exactly the next revision, and on a gap
+  (an event further ahead) asks `get_menu_bar` again. An event that lands while the ask is in flight is buffered by
+  that rule; `followMenuBar` retries a failed ask with backoff.
+- **The subscription is sticky**: once any page asks, every push for the rest of the session redraws the whole bar,
+  diffs it, and emits to every window (`update_select_same_kind_menu` runs per cursor move). Off macOS the main window
+  asks at mount (`apps/desktop/src/routes/(main)/main-menus.svelte.ts`), where that cost is the design point; on macOS only the dev Debug >
+  Components page does. No unsubscribe: a window's bar follows for the window's life.
+- **Who draws it**: the main window (`MainMenuBar.svelte`, inert under a dialog, an explorer overlay, or the palette) and
+  the viewer (`apps/desktop/src/routes/viewer/ViewerMenuBar.svelte`, from its own state), wherever `pageDrawsMenuBar()` says so
+  (`apps/desktop/src/lib/platform/conventions.ts`: every menu model but macOS's), as a bar or in a main-menu button
+  (`apps/desktop/src/lib/ui/command-menu/menu-layout.ts`; both draw the same answer, and both pick through
+  `pick_menu_bar_item`). Settings, the queue, the Keyboard shortcuts window, and Debug wear no bar, yet
+  keep every Ctrl or Alt chord the main bar shows (never a bare key like Tab or F5): each follows the bar and picks a row by its key
+  (`apps/desktop/src/lib/ui/DETAILS.md` § Command menus), so `CLOSE_TAB_ID`'s "close the focused non-main window" lane
+  and the other app-wide rows still run there.
+  On Windows each window's `SC_KEYMENU` guard keeps a lone Alt and F10 the page's
+  (`apps/desktop/src-tauri/src/platform/windows/keymenu.rs`).
+- **Live labels** come from the same pushes the native items get (`update_select_same_kind_menu`,
+  `update_undo_trash_menu`, `update_pin_tab_menu`). ❗ The right-click Selection submenu's "same kind" label stays the
+  caller's live value (`show_file_context_menu`'s `same_kind`), never this one, which the frontend debounces.
+- **`pick_menu_bar_item(menuId, via, origin)`** answers `BarPickOutcome::{Ran, NotLive, TextEdit}`: a greyed row, or an id the bar doesn't
+  build, runs nothing. A live one runs `menu_handlers::handle_menu_pick`, the handler a native click reaches
+  (`handle_menu_event` is a thin wrapper over it), after doing what a native check item does by itself: Show hidden
+  files flips its stored check (and the native item, where one is built) first, since the handler reads the new state
+  off it. The view-mode and sort lanes need no flip: they write every check from the stored state.
+  `via` (`BarPickVia`) says how the page reached the row: `click` (a pointer click, on the bar or its main-menu button)
+  sends a plain command down the `BarClick` road, which the main window's text-field gate lets through; `key` (the
+  open menu's own keys, or a chord a window without a bar fires) sends it down `Relay`, as a native accelerator, which
+  the gate refuses for a file-moving row while a text field has focus. Regression anchor (review of #1281): a stray
+  Alt, then `f`, then `l` in a text field opened File > Delete while the menu's keys still counted as a click.
+  `origin` (`BarPickOrigin`) is where focus was when the bar or menu took the keyboard: `textField` when it left focus
+  in a field (`MenuBarController.fieldHolder`, `MainMenuButton`'s `focusHolder`), else `elsewhere`. It's the pick's
+  target, decided as the menu opened, ❌ never re-read from focus later: from a text field, an Edit row answers
+  `TextEdit` in every window, main included (the page edits that field, only while it still holds focus, ❌ never the
+  file clipboard), and a key's plain command takes the `BarKeyInTextField` road, which the gate refuses for a
+  `FILE_MOVING_COMMAND_IDS` row whatever has focus on arrival. Every other row still runs on the cursor file (a key's
+  Duplicate, Compress, Make offline, Rename, New folder, Open; a click on File > Delete, by design): the gate's set
+  is `apps/desktop/src/routes/(main)/DETAILS.md`'s to state. Regression anchor (#1464): an explorer effect pulled
+  focus from the field into the file list while the menu was open, so Edit > Cut cut the file and File > Delete
+  trashed it.
+  The calling window stands in for focus everywhere a row is window-bound (`menu_handlers::PickWindow`): a file-scoped
+  row runs only from the main window's page, an Edit row asks `edit_road` about the page that sent it (so a Ctrl+V in
+  the queue edits the queue's field, never the main window's files), Close closes the window that fired it, and the
+  viewer's rows act on the viewer that drew them. Only a native pick, whose event names no window, reads focus.
+  `pick_context_menu_item` names its window the same way. Regression anchors: an X session with no window manager
+  (the Linux E2E lane) reports focus wrong, so every file-scoped page pick did nothing there, and a queue Ctrl+V read
+  against a stale "main is focused" pasted files into the main pane (review of #1281).
+- **The viewer's bar** is `get_viewer_menu_bar(inputs)`, a pure answer from the viewer page's own state
+  (`cmdr_menu::page::viewer`): no store, no event. Its picks go through `pick_menu_bar_item` too, to the lanes of the viewer that sent
+  them; File > Close is `VIEWER_CLOSE_ID`, a lane only a page reaches (the native Close is the OS's own item).
+- A sync command runs on the main thread, as `on_menu_event` does, so a page's pick runs where a native one would.
+
+### Right-click menus a page draws
+
+On Windows the right-click menus move into the page too (D5; the `contextMenus` convention reads `inPage` there, and
+`native` on macOS and every Linux desktop, which keep muda's popups). The frontend asks the convention, ❌ never the
+platform, and calls `open_context_menu_in_page` (`apps/desktop/src-tauri/src/commands/menu_in_page.rs`) instead of the `show_*` command:
+each `show_*` wrapper forks in `popContextMenu`, and the window draws and picks (`apps/desktop/src/lib/context-menu/DETAILS.md`).
+
+- **One request, eight menus**: `InPageContextMenuRequest` is tagged by `menu` (`file`, `breadcrumb`, `parentRow`, `tab`,
+  `dateSort`, `functionKeyBar`, `viewer`, `queueRow`), each variant carrying its `show_*` command's own
+  arguments. The in-page path stashes the same `MenuState` facts through the same helpers the native path uses
+  (`stash_file_context`, `breadcrumb_rows`, `parent_row_rows` in `commands/menu.rs`), BEFORE the
+  rows go out, so a pick finds them exactly as a native pick does. The file menu's "same kind" label is the caller's
+  live value, as the native command's.
+- **The answer** is `InPageContextMenu { token, rows, anchor }`: `cmdr_menu::page::context::page_rows_with` over the
+  same `ContextRow`s, OS slots left out except the one Windows fills, and the caller's anchor handed back (a
+  keyboard-opened menu opens at the row, Shift+F10 and the Menu key included; `None` opens at the pointer).
+- **Windows' "Open with" is the one slot a page fills** (`page_slots/`): the command waits (at most 1.5 s, `read`) for
+  the Shell's handlers (`file_system/DETAILS.md` § "Open with on Windows"), and `page_context::open` draws them through
+  `PageSlots::fill`, which calls `open_with::platform::page_open_with_submenu`: one row per app with its icon (`Row::Item.icon`, a data URL), the default
+  marked, then "Choose another app" (`open-with-other`). `PageSlots::keep` stores the `id → app` map in
+  `MenuState.context.open_with_apps` after the stash, so a pick runs `open_with::handle_pick` exactly as a native one
+  does.
+- **An ask a newer one overtook stashes nothing** (`page_context::begin_ask` / `is_newest_ask`): the slot read awaits
+  before the stash, so without it a slow first right-click would land after a fast second one, restash `MenuState`,
+  and move the token past the menu the page drew (every pick from it then `Stale`). The stale ask answers no rows,
+  which the page drops anyway (`popContextMenu` draws only its newest answer).
+- **A pick names its menu**: `pick_context_menu_item(token, menuId)` answers `ContextPickOutcome::{Ran, Stale}`. Every
+  menu that opens, native (`note_native_popup` at the top of each `show_*`) or page, moves the token and replaces the
+  pickable ids, so a pick from a menu another right-click replaced (its facts are gone from `MenuState`) runs nothing,
+  and neither does a greyed row. A live one runs `handle_menu_pick`, the same handler and the same `contextMenu` road a
+  native pick takes, once (the menu closes on its pick).
+- Opening focuses the window the menu went up over, as `focus_for_context_menu` does for a native one: the file-scoped
+  guard in `emit_command` asks whether the main window has focus.
 
 ### Accelerator sync
 
@@ -417,8 +508,7 @@ nothing on that platform: the F-key rows, `Tab`, the zoom pair, Go to parent's `
 `Ctrl+Shift+V` off macOS), so a row can't register and display a shortcut at once (`cmdr-menu`'s `bar_test.rs` pins
 that too). `display_accelerator_label` is where they part:
 
-- **Linux** spells it into the label (`Invert selection (⇧8)`). GTK offers no other hook. The mnemonic is allocated on
-  the bare label first, so no underline lands inside the parens.
+- **Linux** (a GTK popup) spells it into the label (`Invert selection (⇧8)`). GTK offers no other hook.
 - **macOS** leaves the label alone and `display_accelerators.rs` sets an attributed title shaped `"{label}\t{glyph}"`:
   a right `NSTextTab` puts the glyph in the key-equivalent column, and `secondaryLabelColor` on that run alone dims it
   while the label keeps its own color. The font attribute is load-bearing — an attributed title with no
@@ -597,10 +687,10 @@ menu is swapped wholesale via `app.set_menu()`:
   - Its **Edit** submenu is a deliberate mix, because the two halves act on different things.
     - **Cut and Paste belong to the search box**, the only editable field in a viewer window. On macOS they're Custom
       items (`VIEWER_EDIT_CUT_ID` / `VIEWER_EDIT_PASTE_ID`) that forward the native `cut:` / `paste:` selectors down
-      the responder chain themselves, through the same `send_native_edit_action` the main bar's Edit items use outside
-      the main window. ❗ Everywhere else they stay `PredefinedMenuItem`s: the responder chain is macOS-only, so a
-      Custom item off macOS would leave ⌘X / ⌘V dead in the viewer's search field, which is exactly what trimming them
-      did once. ❌ Whatever else changes about these two, don't break that: `native_edit_selector_for` pins the
+      the responder chain themselves, through `edit_road`'s field road, the one the main bar's Edit items take outside the main window. Off
+      macOS no native viewer bar exists: the page bar's pick of either comes back as `BarPickOutcome::TextEdit`, and the
+      page runs it on the search box (`apps/desktop/src/lib/tauri-commands/in-page-menus.ts` `pickMenuBarItem`), which
+      keeps them live while their menu is open through the bar's focus origin (`ViewerMenuBar.svelte`). ❌ Whatever else changes about these two, don't break that: `native_edit_selector_for` pins the
       mapping.
     - **Decision/Why they're Custom at all:** so `apply_menu_item_states` can grey them out while the search box
       doesn't have focus (§ "Dialog refusals, and the one writer of an item's enabled state"). Always-live items that
@@ -624,15 +714,19 @@ menu is swapped wholesale via `app.set_menu()`:
       alone; reusing them would make one click mean two things. The viewer's items had no ids at all while they were
       Predefined, which is why the collision never existed before.
 - `MenuState.active_menu_kind` tracks which menu is installed, so a same-kind focus event (viewer →
-  viewer, main → main) skips the swap entirely.
+  viewer, main → main) skips the swap entirely. `viewer_bar_installed` reads it so the Services adoption and the
+  display accelerators skip the viewer's bar (no app, Select, or Go menu) instead of warning on every main-window push
+  that lands while a viewer is in front; the swap back re-runs both.
 - `"main"` and `"other"` install the main menu; `"viewer"` installs the viewer menu. After any swap
   we re-run `cleanup_macos_menus` (macOS re-injects Edit items on every `set_menu`), and on a
   swap-back to the main menu we also re-apply `set_macos_menu_icons` (SF Symbols don't survive
   `app.set_menu()`). Both run on the main thread via `run_on_main_thread`, queued FIFO after Tauri's
   own main-thread menu install, so ordering is install → cleanup → icons.
 
-On Linux `activate_window_menu` skips the swap (viewer windows carry their own per-window menu set by
-`viewer_setup_menu` / `window.set_menu()`) and only does the enable/disable step.
+Off macOS `activate_window_menu` has no bar to swap (the viewer page draws its own), and `"other"` greys nothing: the
+page bar is the main window's own, not a bar shared with the window in front, so its file-scoped rows stay live while
+Settings or the queue has focus (a click on the bar focuses the main window first, which `emit_command`'s guard asks).
+Only `"main"` does the enable/disable step there.
 
 The enable/disable step is the private `set_menu_context("explorer" | "other")` helper: it stores whether the explorer
 owns the menu and recomputes every item (`"main"` → file-scoped items enabled, `"other"` → greyed). This is a visual
@@ -1129,6 +1223,8 @@ freed when `show_file_context_menu` returned (0.20 holds an `Rc` to it).
 ## Platform differences
 
 Every difference is marked on its row in `cmdr_menu::bar`, and `cmdr-menu`'s `bar_test.rs` spells out each bar in full.
+Off macOS the page draws the rows (no muda bar), so below, "registered" there means a key the row SHOWS and the page's
+keydown runs, and the GTK item (the label-spelled display key) describes the Linux popups only.
 The Windows bar has the Linux bar's rows and keys until the Windows menu model is decided (`crates/cmdr-menu/DETAILS.md`
 § "Three platforms"), so "Linux" below reads "Windows and Linux" for the bar's data; the GTK specifics are Linux's.
 
@@ -1147,8 +1243,8 @@ The Windows bar has the Linux bar's rows and keys until the Windows menu model i
   platform's own spelling (`Ctrl+Shift+P`), which `frontend_shortcut_to_accelerator` registers as typed; it converts
   nothing between platforms (`crates/cmdr-menu/DETAILS.md` § "Accelerators"). `bar_parity_test.rs` keeps every row's
   default equal to the registry's first key, or excused with its reason.
-- **Mnemonics**: macOS doesn't use them. Linux gives `&` prefixes for GTK keyboard navigation, unique per submenu, and
-  turns them off while a dialog or a shortcut recorder owns the keyboard.
+- **Access keys**: macOS has none. Off macOS the in-page bar allocates its letters from the rendered labels
+  (`apps/desktop/src/lib/ui/access-keys.ts`), so no row names one.
 - **Help search**: macOS has the native NSMenu search field via `setHelpMenu:`. Linux has none.
 - **System cleanup**: on macOS, objc2 strips the injected Edit items. Linux needs none.
 - **Menu icons**: macOS sets every image via objc2 through `set_menu_item_image` (SF Symbols on the bar and context
@@ -1167,7 +1263,7 @@ carries no ellipsis because it picks nothing: it copies the selection into the f
 backend resolves the self-collision per item. The context menu (`file_context_menu.rs`) offers it only when
 `restrict_destination_actions` is false, so it is absent on the search-results virtual pane alongside `Rename`: each
 selected item would have to land in its own real folder, which one transfer can't express. Its macOS SF Symbol is
-`plus.square.on.square`, the Linux mnemonic is `D&uplicate`. What the command does once dispatched:
+`plus.square.on.square`. What the command does once dispatched:
 `apps/desktop/src/lib/file-explorer/pane/DETAILS.md`. The file context menu runs the same group in the same order, with
 `Rename` after `Compress…`; `Compress…` stays on the search-results pane because, like Copy and Move, it writes into
 the other pane. Its ⌥F5 label comes from the registry through its row's `Shortcut`, like every other row.
@@ -1229,9 +1325,7 @@ separator, `Go to path…` (⌘G), `Go to latest download` (⌘J), separator, `A
 `nav.goToPath` and `GO_LATEST_DOWNLOAD_ID` (`"go_latest_download"`) → `downloads.goToLatest`, both `FileScoped` so they
 grey out in the viewer/settings windows. `Go to path…` carries the macOS ellipsis (it opens the Go-to-path dialog);
 `Go to latest download` has none (direct action). On macOS the SF Symbols are `arrow.right.to.line` (Go to path…) and
-`arrow.down.circle` (Go to latest download), keyed by item ID in `MENU_BAR_ICONS`. On Linux the mnemonics are
-`Go &to path…` and
-`Go to &latest download` (B/F/P are claimed by Back/Forward/Parent).
+`arrow.down.circle` (Go to latest download), keyed by item ID in `MENU_BAR_ICONS`.
 
 **Double-dispatch (⌘G / ⌘J).** A key combo matching a menu accelerator fires BOTH the native menu (`execute-command`)
 AND the JS keydown dispatch on macOS (see `shortcuts/DETAILS.md` § "Modifier-key accelerators may fire twice"). This is
@@ -1243,7 +1337,7 @@ The **server items** have no menu of their own: they close Go as a pair below a 
 `SERVERS_SHOW_ID` → `servers.show`, key `menu.go.showServers`). Go is where Finder keeps ⌘K "Connect to Server…", so a
 Mac user looks there first. Two items don't earn a top-level menu, and the menu bar is the discoverable door the `⌥F1`
 volume selector's bottom row alone wasn't. Both are menu faces of existing palette commands, `FileScoped` because each
-acts in the main window: the first opens the add-server sheet, the second takes the focused pane to the servers hub.
+acts in the main window: the first opens the add-server sheet, the second takes the focused pane to the Servers list.
 macOS SF Symbols are `network` and `server.rack`, both in the Go icon list. What the commands do:
 `apps/desktop/src/routes/(main)/command-handlers/servers-handlers.ts`.
 
@@ -1253,8 +1347,7 @@ no separator after `Keyboard shortcuts`). `What's new`
 (`HELP_WHATS_NEW_ID` (`"help_whats_new"`) → `help.whatsNew`, `App`-scoped) opens the post-update changelog popup (see
 `apps/desktop/src/lib/whats-new/CLAUDE.md`); it has no default shortcut but is registered in `MenuState.items` so a
 future custom binding still flows into the menu. Its macOS SF Symbol is `sparkles` (the symbol map matches by exact
-title, so `What's new` must stay byte-identical); the Linux mnemonic is `&What's new` (`W` is free; `A`/`K`/`f`/`S` are
-claimed by the other Help items).
+title, so `What's new` must stay byte-identical).
 
 A **second** entry point opens the same popup: `Changelog…` (`CHANGELOG_ID` (`"changelog"`)), placed directly below
 `Check for updates…` (macOS cmdr menu; Linux: bottom of the Edit menu). It maps to the same `help.whatsNew` command, so
@@ -1360,17 +1453,15 @@ class of bug.
   Select all. In `handle_menu_event`, these are handled specially: if the main window is focused,
   they route through `execute-command` so the frontend can decide between file and text semantics
   (via `document.activeElement` check). If a non-main window is focused,
-  `send_native_edit_action()` in `menu_handlers.rs` runs the text edit in that window's focused field
-  (`focused_field_edit/`): on macOS the native `copy:`/`cut:`/`paste:`/`selectAll:` selector through the
-  responder chain via `NSApplication.sendAction:to:from:`, replicating what PredefinedMenuItems do
-  internally; on Linux WebKitGTK's `execute_editing_command` on the focused window's view, since GTK
-  takes the bar's `Ctrl+X` / `Ctrl+C` / `Ctrl+V` before the page sees them (real X keys in a Settings field
-  reached no keydown and cut nothing without it: `menu-mnemonic-mask.spec.ts`, 2026-11-12). This ensures text
-  clipboard and text select-all work natively in all windows. Undo and Redo remain
+  `edit_road` in `menu_handlers.rs` sends the text edit to that window's focused field: on macOS the native
+  `copy:`/`cut:`/`paste:`/`selectAll:` selector through the responder chain via `NSApplication.sendAction:to:from:`
+  (`focused_field_edit/`), replicating what PredefinedMenuItems do internally. Off macOS no native bar takes a key, so
+  the browser edits a field itself, and a page bar's pick of an Edit row comes back as `BarPickOutcome::TextEdit` for
+  the page to run (WebView2 has no editing command a host can send). Undo and Redo remain
   PredefinedMenuItems since they only apply to text fields. ❗ In practice the native branch serves Settings and the
   other main-bar windows: a focused VIEWER has swapped the viewer bar in, and all four of its items carry their own ids
-  and their own lanes (§ "Per-window menu activation"). The viewer's Cut / Paste land in the same
-  `send_native_edit_action`, off their own branch and unconditionally: `native_edit_selector_for` maps both bars' ids,
+  and their own lanes (§ "Per-window menu activation"). The viewer's Cut / Paste take the same field
+  road, unconditionally: `native_edit_selector_for` maps both bars' ids,
   and the main-bar branch asks a question ("is the MAIN window focused?") that a viewer click would answer right by
   accident rather than by rule.
 - **⌘A dual routing**: "Select all" uses ⌘A as a native menu accelerator (so it's visible in the
@@ -1378,9 +1469,9 @@ class of bug.
   above). Since macOS intercepts it before the webview, the keystroke must be re-routed per focus:
   main window → `execute-command`, where the frontend's `handleCommandExecute` checks
   `document.activeElement` (input/textarea → `.select()` for text, otherwise select files);
-  non-main window → native `selectAll:` via `send_native_edit_action()` (without this branch ⌘A is
+  non-main window → native `selectAll:` through `edit_road`'s field road (without this branch ⌘A is
   dead in settings text fields — the `FileScoped` focus guard would silently drop it); the operation queue window →
-  `queue-select-all`, ahead of that branch, because the queue's ⌘A checks every row for "Cancel selected" and a native
+  `queue-select-all`, ahead of the field road, because the queue's ⌘A checks every row for "Cancel selected" and a native
   `selectAll:` would only highlight its text (`apps/desktop/src/lib/file-operations/queue/DETAILS.md` § Keyboard). This avoids
   PredefinedMenuItem::select_all which would conflict with the custom MenuItem. Deselect all (⌘⇧A)
   stays on the plain `FileScoped` path: AppKit has no standard "deselect all" responder action for

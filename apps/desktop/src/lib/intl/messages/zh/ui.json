@@ -15,6 +15,10 @@
   "@ui.menuBar.label": {
     "sourceHash": "2d9de7e"
   },
+  "ui.mainMenu.label": "主菜单",
+  "@ui.mainMenu.label": {
+    "sourceHash": "45c892d"
+  },
   "ui.demoDrop.overBudget": "这个在线演示每次访问最多容纳你 {budgetText} 的文件，所以有 {countText} 个{count, plural, other {项目}}没放进来。",
   "@ui.demoDrop.overBudget": {
     "sourceHash": "9a11992"
@@ -22,6 +26,34 @@
   "ui.demoArchive.notBrowsable": "这个在线演示无法进入压缩文件。在真正的 App 里，你可以浏览、编辑和解压压缩文件，还能把文件压缩起来。",
   "@ui.demoArchive.notBrowsable": {
     "sourceHash": "760091f"
+  },
+  "ui.demoDesktopOnly.filePicker": "这个在线演示无法打开你电脑上的文件选择器。在真正的 App 里，这里会打开一个，让你选择文件或文件夹。",
+  "@ui.demoDesktopOnly.filePicker": {
+    "sourceHash": "8a28292"
+  },
+  "ui.demoDesktopOnly.revealFolder": "这个在线演示无法打开你电脑上的文件夹。在真正的 App 里，这会在你的文件管理器中显示该文件夹。",
+  "@ui.demoDesktopOnly.revealFolder": {
+    "sourceHash": "27ef83e"
+  },
+  "ui.demoDesktopOnly.quit": "这个在线演示运行在浏览器标签页中，所以无法退出。完成后关闭这个标签页即可。",
+  "@ui.demoDesktopOnly.quit": {
+    "sourceHash": "c971af5"
+  },
+  "ui.demoQuestion.no": "否",
+  "@ui.demoQuestion.no": {
+    "sourceHash": "1ea442a"
+  },
+  "ui.demoQuestion.yes": "是",
+  "@ui.demoQuestion.yes": {
+    "sourceHash": "85a39ab"
+  },
+  "ui.demoWindow.maximize": "最大化",
+  "@ui.demoWindow.maximize": {
+    "sourceHash": "fba6c2c"
+  },
+  "ui.demoWindow.restore": "向下还原",
+  "@ui.demoWindow.restore": {
+    "sourceHash": "a76e13b"
   },
   "ui.popover.defaultAriaLabel": "选项",
   "@ui.popover.defaultAriaLabel": {

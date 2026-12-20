@@ -5,6 +5,8 @@
 //! and fails these cells: the stamp has to come after the last child (post-order).
 //! The contract: `DETAILS.md` § "Copies keep the source's metadata".
 
+use cmdr_fs::app_path;
+use cmdr_fs::app_path::AppPath;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -32,15 +34,22 @@ fn make_state(engine: &TestOperations) -> Arc<WriteOperationState> {
 /// `/<name>` holding a file and `inner/` (with a file of its own), both folders
 /// dated after their contents landed, the way a real old folder lists.
 async fn seed_dated_folder(source: &InMemoryVolume, name: &str) -> PathBuf {
-    let root = PathBuf::from(format!("/{name}"));
-    let inner = root.join("inner");
-    source.create_directory(&root).await.unwrap();
-    source.create_directory(&inner).await.unwrap();
-    source.create_file(&root.join("photo.bin"), b"photo").await.unwrap();
-    source.create_file(&inner.join("deep.bin"), b"deep").await.unwrap();
-    source.set_modified_at(&inner, Some(INNER_FOLDER_DATE));
-    source.set_modified_at(&root, Some(FOLDER_DATE));
-    root
+    // Spelled as app text: a `std::path` join puts Windows' `\` into it, one name on the double.
+    let at = |text: &str| AppPath::from_normalized(text).expect("a canonical path").to_owned();
+    let (top, inner) = (format!("/{name}"), format!("/{name}/inner"));
+    source.create_directory(&at(&top)).await.unwrap();
+    source.create_directory(&at(&inner)).await.unwrap();
+    source
+        .create_file(&at(&format!("{top}/photo.bin")), b"photo")
+        .await
+        .unwrap();
+    source
+        .create_file(&at(&format!("{inner}/deep.bin")), b"deep")
+        .await
+        .unwrap();
+    source.set_modified_at(Path::new(&inner), Some(INNER_FOLDER_DATE));
+    source.set_modified_at(Path::new(&top), Some(FOLDER_DATE));
+    PathBuf::from(top)
 }
 
 fn volumes() -> (Arc<InMemoryVolume>, Arc<InMemoryVolume>) {
@@ -52,7 +61,7 @@ fn volumes() -> (Arc<InMemoryVolume>, Arc<InMemoryVolume>) {
 
 async fn listed_date(volume: &InMemoryVolume, path: &str) -> Option<u64> {
     volume
-        .get_metadata(Path::new(path))
+        .get_metadata(AppPath::from_normalized(path).expect("a canonical path"))
         .await
         .unwrap_or_else(|e| panic!("{path} must exist, got {e:?}"))
         .modified_at
@@ -70,9 +79,9 @@ async fn copy(
         op,
         &make_state(engine),
         Arc::clone(source) as Arc<dyn Volume>,
-        paths,
+        &crate::testing::app_paths_of(paths),
         dest,
-        Path::new("/inbox"),
+        &crate::testing::app_path_of(Path::new("/inbox")),
         &VolumeCopyConfig::default(),
     )
     .await
@@ -85,7 +94,7 @@ async fn copy(
 async fn a_copied_folder_keeps_its_date_and_so_does_the_folder_inside_it() {
     let engine = TestOperations::new();
     let (source, dest) = volumes();
-    dest.create_directory(Path::new("/inbox")).await.unwrap();
+    dest.create_directory(app_path!("/inbox")).await.unwrap();
     let album = seed_dated_folder(&source, "album").await;
 
     copy(
@@ -107,7 +116,7 @@ async fn a_copied_folder_keeps_its_date_and_so_does_the_folder_inside_it() {
 async fn copied_folders_keep_their_dates_through_the_concurrent_driver() {
     let engine = TestOperations::new();
     let (source, dest) = volumes();
-    dest.create_directory(Path::new("/inbox")).await.unwrap();
+    dest.create_directory(app_path!("/inbox")).await.unwrap();
     let mut sources = Vec::new();
     for name in ["one", "two", "three"] {
         sources.push(seed_dated_folder(&source, name).await);
@@ -139,8 +148,8 @@ async fn copied_folders_keep_their_dates_through_the_concurrent_driver() {
 async fn a_merge_leaves_the_existing_folders_date_alone() {
     let engine = TestOperations::new();
     let (source, dest) = volumes();
-    dest.create_directory(Path::new("/inbox")).await.unwrap();
-    dest.create_directory(Path::new("/inbox/album")).await.unwrap();
+    dest.create_directory(app_path!("/inbox")).await.unwrap();
+    dest.create_directory(app_path!("/inbox/album")).await.unwrap();
     let album = seed_dated_folder(&source, "album").await;
 
     copy(
@@ -165,7 +174,7 @@ async fn a_merge_leaves_the_existing_folders_date_alone() {
 async fn a_copy_that_fails_partway_dates_no_folder() {
     let engine = TestOperations::new();
     let (source, dest_inner) = volumes();
-    dest_inner.create_directory(Path::new("/inbox")).await.unwrap();
+    dest_inner.create_directory(app_path!("/inbox")).await.unwrap();
     let album = seed_dated_folder(&source, "album").await;
     let dest = FaultyVolume::wrapping(Arc::clone(&dest_inner))
         .failing_call(
@@ -193,7 +202,10 @@ async fn a_copy_that_fails_partway_dates_no_folder() {
     );
     assert!(result.is_err(), "the second file's write failing fails the copy");
     for folder in ["/inbox/album", "/inbox/album/inner"] {
-        if dest_inner.exists(Path::new(folder)).await {
+        if dest_inner
+            .exists(AppPath::from_normalized(folder).expect("a canonical path"))
+            .await
+        {
             let listed = listed_date(&dest_inner, folder).await;
             assert!(
                 listed != Some(FOLDER_DATE) && listed != Some(INNER_FOLDER_DATE),
@@ -220,7 +232,7 @@ async fn copied_folders_keep_their_creation_dates_through_both_drivers() {
         ("op-folder-birth-concurrent", vec!["one", "two", "three"]),
     ] {
         let (source, dest) = volumes();
-        dest.create_directory(Path::new("/inbox")).await.unwrap();
+        dest.create_directory(app_path!("/inbox")).await.unwrap();
         let mut sources = Vec::new();
         for name in &names {
             let root = seed_dated_folder(&source, name).await;
@@ -236,7 +248,12 @@ async fn copied_folders_keep_their_creation_dates_through_both_drivers() {
         for name in &names {
             let created = |path: String| {
                 let dest = Arc::clone(&dest);
-                async move { dest.get_metadata(Path::new(&path)).await.unwrap().created_at }
+                async move {
+                    dest.get_metadata(AppPath::from_normalized(&path).expect("a canonical path"))
+                        .await
+                        .unwrap()
+                        .created_at
+                }
             };
             assert_eq!(
                 created(format!("/inbox/{name}")).await,
@@ -267,7 +284,7 @@ async fn copy_onto_a_share(
     Result<(), crate::types::WriteOperationError>,
 ) {
     let (source, dest_inner) = volumes();
-    dest_inner.create_directory(Path::new("/inbox")).await.unwrap();
+    dest_inner.create_directory(app_path!("/inbox")).await.unwrap();
     let album = seed_dated_folder(&source, "album").await;
     let share = OutageVolume::wrap(Arc::clone(&dest_inner), op);
     arm(&share);
@@ -296,9 +313,9 @@ async fn copy_onto_a_share(
         registered.id().as_str(),
         &state,
         Arc::clone(&source) as Arc<dyn Volume>,
-        &[album],
+        &crate::testing::app_paths_of(&[album]),
         Arc::clone(&share) as Arc<dyn Volume>,
-        Path::new("/inbox"),
+        &crate::testing::app_path_of(Path::new("/inbox")),
         &VolumeCopyConfig::default(),
     )
     .await

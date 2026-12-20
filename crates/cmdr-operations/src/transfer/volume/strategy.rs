@@ -7,6 +7,7 @@
 //! Directories are walked (recursively, in `merge.rs`) so the user can cancel
 //! between files. Per-file transfers go through `stream_pipe.rs`.
 
+use cmdr_fs::app_path::AppPath;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -15,6 +16,7 @@ use super::super::super::state::WriteOperationState;
 // this module's API) name the staging choice without a second import path.
 pub(super) use super::super::staged_write::{LandingName, Replaces, WriteStaging, resolve_staging, staging_for};
 use super::super::transfer_driver::{LeafProgressLedger, SourceProgress};
+use super::listed_name::{on_volume, std_of};
 use super::merge::copy_directory_streaming;
 use super::merge_ctx::{CreatedPaths, MergeCtx};
 use super::preflight::SourceFileFacts;
@@ -39,7 +41,7 @@ use cmdr_fs::volume::{Volume, VolumeError};
 /// which the caller surfaces as that source's failure rather than guessing.
 pub(super) async fn resolve_source_is_directory(
     source_volume: &Arc<dyn Volume>,
-    source_path: &Path,
+    source_path: &AppPath,
     hint: Option<bool>,
 ) -> Result<bool, VolumeError> {
     match hint {
@@ -65,11 +67,11 @@ pub(super) async fn resolve_source_is_directory(
 )]
 pub(super) async fn copy_single_path(
     source_volume: &Arc<dyn Volume>,
-    source_path: &Path,
+    source_path: &AppPath,
     source_is_directory: Option<bool>,
     source_facts: SourceFileFacts,
     dest_volume: &Arc<dyn Volume>,
-    dest_path: &Path,
+    dest_path: &AppPath,
     state: &Arc<WriteOperationState>,
     created: &CreatedPaths,
     // This source's view of the operation's leaf accounting. Every file that
@@ -95,14 +97,19 @@ pub(super) async fn copy_single_path(
     if state.work_stopped() {
         return Err(VolumeError::Cancelled("Operation cancelled by user".into())).at_source(source_path);
     }
-
+    // A name the destination refuses is refused before anything is written for
+    // it (`crate::name_rules::DestinationNames`): the caller asks about it like
+    // a landing's refusal.
+    if super::landing::destination_refuses(state, dest_path) {
+        return Err(super::refused_item::name_refused_at(dest_path));
+    }
     // A selected link this copy carries is a leaf, whatever the scan or a hint
     // says it points at. It joins the source's ledger like a walked leaf (a
     // file source records nothing here otherwise), because a link's identity is
     // its target, ❌ never a byte count.
     if let Some(target) = merge
         .and_then(|ctx| ctx.links)
-        .and_then(|links| links.selected_target(source_path))
+        .and_then(|links| links.selected_target(&std_of(source_path)))
     {
         let leaf = progress.begin_leaf(progress.node());
         land_link(
@@ -115,7 +122,7 @@ pub(super) async fn copy_single_path(
             staging,
         )
         .await?;
-        created.record_link(dest_path.to_path_buf(), target.to_path_buf());
+        created.record_link(dest_path.to_owned(), target.to_path_buf());
         leaf.complete(0);
         return Ok(0);
     }
@@ -172,7 +179,7 @@ pub(super) async fn copy_single_path(
         let leaf = progress.begin_leaf(progress.node());
         let on_chunk = |file_bytes_done: u64, _file_bytes_total: u64| leaf.on_chunk(file_bytes_done);
         // A top-level file's landed time is read back with `get_metadata`, the
-        // undo's own recheck (`journal::LandedTimes`), so only its bytes go up.
+        // undo's own recheck (`journal_landed::LandedReadBack`), so only its bytes go up.
         let bytes = stream_pipe_file(
             source_volume,
             source_path,
@@ -214,7 +221,7 @@ pub(crate) async fn pull_path_to_local(
     let progress = LeafProgressLedger::silent_source(Arc::clone(state));
     copy_single_path(
         source_volume,
-        source_path,
+        &on_volume(source_path),
         // The caller probed the source itself, so this is a known answer.
         Some(source_is_directory),
         // Nothing known about the file: the stream reports the REAL length, so a
@@ -223,7 +230,7 @@ pub(crate) async fn pull_path_to_local(
         // anyone, so its modes carry nothing.
         SourceFileFacts::default(),
         dest_volume,
-        dest_path,
+        &on_volume(dest_path),
         state,
         &created,
         &progress,

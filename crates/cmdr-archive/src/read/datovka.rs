@@ -22,6 +22,7 @@ use std::sync::{Arc, Mutex};
 
 use cmdr_datovka_db::{DatovkaDb, DbError, Limits, MessageList, ZfoEntry};
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::rt::Runtime;
 
 use super::error::ArchiveError;
 use super::index::ArchiveNode;
@@ -386,10 +387,15 @@ impl DatovkaStore {
 
     /// Streams the entry at `inner` (`About text` at the root, or `folder/entry`) in
     /// chunks, decoding the one message on the blocking pool.
-    pub(super) fn open_read(self: &Arc<Self>, inner: &str, total: u64) -> Result<ArchiveEntryReader, ArchiveError> {
+    pub(super) fn open_read(
+        self: &Arc<Self>,
+        inner: &str,
+        total: u64,
+        runtime: &Runtime,
+    ) -> Result<ArchiveEntryReader, ArchiveError> {
         let target = inner.to_string();
         let store = Arc::clone(self);
-        Ok(ArchiveEntryReader::spawn_with(total, move |tx| {
+        Ok(ArchiveEntryReader::spawn_with(runtime, total, move |tx| {
             let bytes = if let Some(bytes) = store.root_files.get(&target) {
                 bytes.clone()
             } else if let Some((folder, name)) = target.split_once('/')

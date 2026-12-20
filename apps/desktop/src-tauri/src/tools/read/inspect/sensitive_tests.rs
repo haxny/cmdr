@@ -61,7 +61,11 @@ fn literal(query: &str) -> TextAsk {
 }
 
 fn inspect(path: &Path, ask: &TextAsk) -> FileRow {
-    inspect_path(path.to_str().unwrap(), ask, &AtomicBool::new(false))
+    inspect_path(
+        crate::test_support::native_app_path(path).as_str(),
+        ask,
+        &AtomicBool::new(false),
+    )
 }
 
 #[track_caller]
@@ -117,7 +121,9 @@ async fn a_private_key_in_a_plain_folder_is_logged_with_its_reason() {
     let dir = TestDir::new("inspect-key-logged");
     let copy = write(&dir, "backup.txt", key(3));
 
-    run(&json!({ "paths": [copy.to_str().unwrap()] })).await.unwrap();
+    run(&json!({ "paths": [crate::test_support::native_app_path(&copy).as_str()] }))
+        .await
+        .unwrap();
 
     assert_eq!(
         capture.events(),
@@ -130,11 +136,14 @@ async fn a_private_key_in_a_plain_folder_is_logged_with_its_reason() {
 
 #[test]
 fn a_symlink_into_a_protected_folder_is_refused_with_no_read() {
+    if cmdr_fs::testing::skip_without_symlinks() {
+        return;
+    }
     let dir = TestDir::new("inspect-symlink");
     std::fs::create_dir(dir.join(".ssh")).unwrap();
     write(&dir, ".ssh/id_rsa", "ordinary words");
     let link = dir.join("notes.txt");
-    std::os::unix::fs::symlink(dir.join(".ssh/id_rsa"), &link).unwrap();
+    cmdr_fs::testing::symlink(dir.join(".ssh/id_rsa"), &link).unwrap();
 
     assert_refused(&inspect(&link, &window(1, 200)), Protected::Credentials);
 }
@@ -154,7 +163,7 @@ fn an_archive_path_is_refused_before_it_materializes() {
     };
 
     let row = inspect_path_with(
-        inner.to_str().unwrap(),
+        crate::test_support::native_app_path(inner).as_str(),
         &window(1, 200),
         &AtomicBool::new(false),
         &extract,
@@ -167,14 +176,7 @@ fn an_archive_path_is_refused_before_it_materializes() {
 fn a_key_inside_an_archive_entry_refuses_the_entry() {
     let dir = TestDir::new("inspect-archive-key");
     let zip = write(&dir, "foo.zip", build_zip(&[stored("backup.txt", key(3).into_bytes())]));
-    get_volume_manager().register_if_absent(
-        "root",
-        Arc::new(cmdr_local::LocalPosixVolume::local_folder(
-            "Test root",
-            "/",
-            crate::volume_host::host(),
-        )),
-    );
+    crate::test_support::ensure_scratch_root_volume();
 
     assert_refused(
         &inspect(&zip.join("backup.txt"), &window(1, 200)),
@@ -258,7 +260,11 @@ fn a_find_whose_prescan_was_stopped_returns_no_hit_past_it() {
     let copy = write(&dir, "backup.txt", format!("some words\n{}", key(50)));
     let out_of_time = AtomicBool::new(true);
 
-    let row = inspect_path(copy.to_str().unwrap(), &literal(BODY_FRAGMENT), &out_of_time);
+    let row = inspect_path(
+        crate::test_support::native_app_path(copy).as_str(),
+        &literal(BODY_FRAGMENT),
+        &out_of_time,
+    );
 
     let FileRow::Ok(file) = row else {
         panic!("a stopped scan isn't a refusal: it found nothing yet, got {row:?}")
@@ -393,7 +399,11 @@ fn a_window_whose_prescan_was_stopped_shows_nothing_unchecked() {
     let copy = write(&dir, "backup.txt", format!("some words\n{}", key(50)));
     let out_of_time = AtomicBool::new(true);
 
-    let row = inspect_path(copy.to_str().unwrap(), &window(3, 5), &out_of_time);
+    let row = inspect_path(
+        crate::test_support::native_app_path(copy).as_str(),
+        &window(3, 5),
+        &out_of_time,
+    );
 
     let FileRow::Ok(file) = row else {
         panic!("a stopped scan isn't a refusal: it found nothing yet, got {row:?}")

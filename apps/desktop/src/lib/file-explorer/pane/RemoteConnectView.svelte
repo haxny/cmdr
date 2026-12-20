@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { onDestroy } from 'svelte'
+    import { onDestroy, tick as settled } from 'svelte'
     import { dependOn } from '#lib/utils/reactivity.js'
     import Button from '#lib/ui/Button.svelte'
     import Icon from '#lib/ui/Icon.svelte'
@@ -8,6 +8,7 @@
     import { tooltip } from '#lib/tooltip/tooltip.js'
     import { tString } from '#lib/intl/messages.svelte.js'
     import type { RemoteConnectState } from './remote-connect-state'
+    import { WAIT_REVEAL_AFTER_MS, waitRevealStyle } from '#lib/ui/wait-reveal.js'
 
     /**
      * The pane, while a remote place is on its way in or has stopped short.
@@ -53,8 +54,46 @@
     // `$state(...)` in this file read as a store subscription instead of a rune.
     const { name, address = null, server = null, state: connectState }: Props = $props()
 
+    let signedOutActions: HTMLDivElement | undefined = $state()
+
+    /**
+     * Puts keyboard focus on the sign-in state's Sign in, where a cancelled share-mount sign-in
+     * leaves the pane (`share-mount.svelte.ts`): Enter asks again. Waits a tick so the sheet that
+     * just closed has unmounted. False when this state offers no Sign in.
+     */
+    export async function focusSignIn(): Promise<boolean> {
+        await settled()
+        // Sign in leads the row whenever it's offered.
+        const signInButton =
+            connectState.kind === 'signed_out' && connectState.signIn ? signedOutActions?.querySelector('button') : null
+        if (!signInButton) return false
+        signInButton.focus()
+        return true
+    }
+
     /** The line above the heading: the place, and the server it's on when that's worth saying. */
     const identity = $derived(server ? tString('servers.paneState.placeOnServer', { name, server }) : name)
+
+    /**
+     * ❗ A wait shows nothing until `WAIT_REVEAL_AFTER_MS`, then fades in: the one reveal rule
+     * the slow folder's loading view follows too (`#lib/ui/wait-reveal.ts`), so a connect that
+     * lands inside it never flashes a spinner. Its words and Cancel MOUNT only then, so nothing
+     * invisible can be clicked or announced. Counted from when the view mounts, which is when
+     * the wait began: a wait that turns into another wait (a dial into a backoff loop) keeps
+     * showing. A state that isn't a wait (a refusal, a sign-in) speaks at once: there's
+     * something to read and act on.
+     */
+    let graceOver = $state(false)
+    $effect(() => {
+        const timer = setTimeout(() => {
+            graceOver = true
+        }, WAIT_REVEAL_AFTER_MS)
+        return () => {
+            clearTimeout(timer)
+        }
+    })
+    const isWait = $derived(connectState.kind === 'connecting' || connectState.kind === 'waiting_for_device')
+    const showsContent = $derived(graceOver || !isWait)
 
     /** The backoff loop's face, when a loop is what's running. */
     const cycle = $derived(connectState.kind === 'connecting' ? connectState.cycle : undefined)
@@ -94,8 +133,15 @@
     })
 </script>
 
+<!-- The live region stays mounted through the quiet start, so the words that follow it are announced. -->
 <div class="remote-connect" role="status" aria-live="polite">
-    <div class="content">
+    {#if showsContent}
+    <!-- A wait's face fades in like the loading view's; it mounts at the reveal point, so no delay is left. -->
+    <div
+        class="content"
+        class:wait-reveal={isWait}
+        style={isWait ? waitRevealStyle(WAIT_REVEAL_AFTER_MS) : undefined}
+    >
         <div class="place-name">{identity}</div>
         {#if address}
             <div class="place-address">{address}</div>
@@ -164,15 +210,28 @@
             </div>
         {:else if connectState.kind === 'signed_out'}
             <span class="refusal-icon"><Icon name="lock" size={32} aria-hidden="true" /></span>
-            <h2 class="title">{tString('servers.paneState.signedOut', { name })}</h2>
-            {#if connectState.signIn}
-                <div class="actions">
-                    <Button variant="primary" size="mini" onclick={connectState.signIn}>
-                        {tString('servers.paneState.signIn')}
-                    </Button>
+            <h2 class="title">{connectState.title ?? tString('servers.paneState.signedOut', { name })}</h2>
+            {#if connectState.hint}
+                <p class="hint">{connectState.hint}</p>
+            {/if}
+            {#if connectState.signIn || connectState.back}
+                <!-- Pane chrome (`pane-chrome.ts`), as `ErrorPane`'s row: a cancelled share-mount sign-in
+                     puts focus on Sign in here (`focusSignIn`), and it keeps Enter there. -->
+                <div class="actions" bind:this={signedOutActions} data-pane-chrome>
+                    {#if connectState.signIn}
+                        <Button variant="primary" size="mini" onclick={connectState.signIn}>
+                            {tString('servers.paneState.signIn')}
+                        </Button>
+                    {/if}
+                    {#if connectState.back}
+                        <Button variant="secondary" size="mini" onclick={connectState.back}>
+                            {tString('servers.paneState.goBack')}
+                        </Button>
+                    {/if}
                 </div>
-            {:else}
-                <!-- ❌ No button: the backend's shape says there is no secret a
+            {/if}
+            {#if !connectState.signIn}
+                <!-- ❌ No sign-in button: the backend's shape says there is no secret a
                      person could type that would bring this session back. -->
                 <p class="hint">{tString('servers.paneState.signedOutNothingToAsk')}</p>
             {/if}
@@ -219,7 +278,7 @@
             <h2 class="title">{connectState.refusal}</h2>
             <!-- ❗ The row is absent, not empty, when nothing can be offered: a
                  refusal with no move left says its sentence and stops there. -->
-            {#if connectState.retry || connectState.openSettings || connectState.disconnect}
+            {#if connectState.retry || connectState.openSettings || connectState.disconnect || connectState.back}
                 <div class="actions">
                     {#if connectState.retry}
                         <Button variant="primary" size="mini" onclick={connectState.retry}>
@@ -236,10 +295,16 @@
                             {tString('servers.paneState.disconnect')}
                         </Button>
                     {/if}
+                    {#if connectState.back}
+                        <Button variant="secondary" size="mini" onclick={connectState.back}>
+                            {tString('servers.paneState.goBack')}
+                        </Button>
+                    {/if}
                 </div>
             {/if}
         {/if}
     </div>
+    {/if}
 </div>
 
 <style>

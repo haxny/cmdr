@@ -44,7 +44,7 @@ const PERSIST_TIMEOUT: Duration = Duration::from_secs(5);
 #[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum AddFavoriteError {
     /// `path` isn't a folder on a disk, a share, a server, or a phone: an archive-inner or
-    /// `.git`-portal path, a search-results snapshot, the servers hub, or a path no volume
+    /// `.git`-portal path, a search-results snapshot, the Servers list, or a path no volume
     /// contains. See [`favorite_volume_for`].
     NotAPlace,
     /// `path` is on a saved place (a server, a phone) that isn't connected right now. Cmdr only
@@ -83,7 +83,7 @@ impl std::fmt::Display for AddFavoriteError {
 impl std::error::Error for AddFavoriteError {}
 
 /// Adds a favorite for `path`, on the volume the add gate names. When `name` is omitted, the label
-/// defaults to the path's file name. A re-add of the same folder on the same volume moves the
+/// defaults to the path's filename. A re-add of the same folder on the same volume moves the
 /// existing favorite rather than adding a second.
 ///
 /// Refuses a path a favorite can't point at ([`favorite_volume_for`]). The frontend greys its add
@@ -129,14 +129,14 @@ pub async fn add_favorite(path: String, name: Option<String>) -> Result<(), AddF
 /// 2. A folder on a network mount the registry holds at that mount point is answered there, with
 ///    no round trip to the server ([`favorite_volume_on_network_mount`]). Anything else goes on.
 /// 3. The canonical path→volume resolver, protocol arms first (`mtp://`, `adb://`, `sftp://`,
-///    `webdav://`, `s3://`, `smb://` → the servers hub), the mount table otherwise. A timeout is
+///    `webdav://`, `s3://`, `smb://` → the Servers list), the mount table otherwise. A timeout is
 ///    UNKNOWN, ❌ never a refusal.
 /// 4. The volume must CONTAIN the path, by whole segments. A scheme with no protocol arm
 ///    (`search-results://`) reaches the mount table, which walks UP to `/`, which doesn't contain
 ///    it; that's what refuses the next unarmed scheme too, with no list to extend.
 /// 5. The volume must be REGISTERED, which means the folder was seen live, and its backend admitted
 ///    by [`backend_holds_favorites`]. An unregistered saved place or listed device is
-///    [`AddFavoriteError::PlaceNotConnected`]; anything else unregistered (the servers hub) is
+///    [`AddFavoriteError::PlaceNotConnected`]; anything else unregistered (the Servers list) is
 ///    [`AddFavoriteError::NotAPlace`].
 ///
 /// `path` is the pane's own path, so this costs one resolver call on the add path and nothing
@@ -166,14 +166,15 @@ async fn favorite_volume_for_with<R: Future<Output = PathVolumeResolution>>(
     network_mount_under: impl FnOnce(&Path) -> Option<NetworkMount>,
     resolve: impl FnOnce(String) -> R,
 ) -> Result<FavoriteVolume, AddFavoriteError> {
-    if crate::file_system::volume::manager::path_routes_over_its_parent(Path::new(path)) {
+    if crate::commands::wire_path::routes_over_its_parent(path) {
         return Err(AddFavoriteError::NotAPlace);
     }
     let manager = crate::file_system::volume::manager::get_volume_manager();
     let on_a_connected_share = path
         .starts_with('/')
-        .then(|| network_mount_under(Path::new(path)))
+        .then(|| crate::commands::wire_path::native(path).ok())
         .flatten()
+        .and_then(|native| network_mount_under(&native))
         .and_then(|mount| {
             favorite_volume_on_network_mount(path, mount, |root| {
                 manager
@@ -270,12 +271,12 @@ fn backend_holds_favorites(kind: BackendKind) -> bool {
         | BackendKind::Nfs
         | BackendKind::Mtp
         | BackendKind::Adb => true,
-        BackendKind::Archive | BackendKind::GitPortal | BackendKind::Restic => false,
+        BackendKind::Archive | BackendKind::GitPortal | BackendKind::Restic | BackendKind::ShareList => false,
     }
 }
 
 /// Whether an unregistered resolved row is a place that becomes a volume once connected: a saved
-/// share or server (it carries a session state) or a listed device. The servers hub is neither.
+/// share or server (it carries a session state) or a listed device. The Servers list is neither.
 fn is_a_place_to_connect(volume: &LocationInfo) -> bool {
     volume.connection_state.is_some() || volume.category == LocationCategory::MobileDevice
 }
@@ -375,11 +376,12 @@ async fn persist(f: impl FnOnce() -> Result<(), DeadlineError> + Send + 'static)
 /// The add gate. ❗ Every refusing case stops before [`persist`], so none of these touches the
 /// real `favorites.json`; the accepting cases ask the gate, never the command.
 #[cfg(test)]
+#[cfg(unix)] // POSIX-only: `LocalPosixVolume`, modes, `libc`, or `std::os::unix` (windows-port plan).
 mod add_gate_tests {
     use super::*;
     use crate::file_system::volume::manager::get_volume_manager;
     use cmdr_fs::volume::ConnectionState;
-    use cmdr_local::LocalPosixVolume;
+    use cmdr_local::LocalVolume;
     use std::sync::Arc;
 
     /// Correctness tests must not inherit the production scheduling deadline. The mount-table read
@@ -392,11 +394,7 @@ mod add_gate_tests {
     fn ensure_root_volume() {
         get_volume_manager().register_if_absent(
             "root",
-            Arc::new(LocalPosixVolume::local_folder(
-                "Test root",
-                "/",
-                crate::volume_host::host(),
-            )),
+            Arc::new(LocalVolume::local_folder("Test root", "/", crate::volume_host::host())),
         );
     }
 
@@ -495,13 +493,13 @@ mod add_gate_tests {
         ));
     }
 
-    /// The servers hub (`smb://`) isn't registered and isn't a place: a favorite there would name
+    /// The Servers list (`smb://`) isn't registered and isn't a place: a favorite there would name
     /// no volume at all.
     #[test]
-    fn the_servers_hub_is_not_a_place() {
-        let hub = row("network", "smb://", LocationCategory::Network, None);
+    fn the_servers_list_is_not_a_place() {
+        let servers_list = row("network", "smb://", LocationCategory::Network, None);
         assert!(matches!(
-            favorite_volume_from("smb://nas/share", resolved(hub), |_| None),
+            favorite_volume_from("smb://nas/share", resolved(servers_list), |_| None),
             Err(AddFavoriteError::NotAPlace)
         ));
     }
@@ -533,11 +531,7 @@ mod add_gate_tests {
     fn register_share(id: &str, root: &str) {
         get_volume_manager().register_if_absent(
             id,
-            Arc::new(LocalPosixVolume::local_folder(
-                "Share",
-                root,
-                crate::volume_host::host(),
-            )),
+            Arc::new(LocalVolume::local_folder("Share", root, crate::volume_host::host())),
         );
     }
 
@@ -691,7 +685,12 @@ mod add_gate_tests {
     /// A view inside a drive has no folder of its own a favorite could reopen.
     #[test]
     fn an_archive_or_git_portal_backend_is_refused() {
-        for kind in [BackendKind::Archive, BackendKind::GitPortal, BackendKind::Restic] {
+        for kind in [
+            BackendKind::Archive,
+            BackendKind::GitPortal,
+            BackendKind::Restic,
+            BackendKind::ShareList,
+        ] {
             let volume = row("routed-1", "/Users/me/a.zip", LocationCategory::AttachedVolume, None);
             assert!(matches!(
                 favorite_volume_from("/Users/me/a.zip/docs", resolved(volume), |_| Some(kind)),

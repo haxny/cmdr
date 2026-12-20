@@ -68,9 +68,8 @@ export const EXEMPT_IDS = [
   'operationLog.selectAll',
   'operationLog.deselectAll',
   'operationLog.rollBack',
-  'network.selectHost',
+  'aboutThis.stopVerdict',
   'share.back',
-  'share.selectShare',
   'queue.cursorUp',
   'queue.cursorDown',
   'queue.cursorFirst',
@@ -193,12 +192,10 @@ export function makeExplorerSpy(): Record<string, ReturnType<typeof vi.fn>> {
     'openContextMenuAtCursor',
     'moveCursor',
     'scrollTo',
-    'refreshNetworkHosts',
     'showServersInFocusedPane',
     'openSmbHandOffInFocusedPane',
+    'selectAddedServerInFocusedPane',
     'getFocusedPaneServerRow',
-    'getFocusedPaneHubRow',
-    'getFocusedPaneNetworkHost',
     'selectVolumeByName',
     'setSortColumn',
     'setSortOrder',
@@ -553,13 +550,7 @@ export const DELEGATE_ROWS: DelegateRow[] = [
     },
   },
 
-  // --- Network / volume ---
-  {
-    id: 'network.refresh',
-    expect: (e) => {
-      expect(e.refreshNetworkHosts).toHaveBeenCalledOnce()
-    },
-  },
+  // --- Volume ---
   {
     id: 'volume.selectByName',
     args: { pane: 'right', name: 'Macintosh HD' },

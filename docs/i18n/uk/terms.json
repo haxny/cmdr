@@ -389,7 +389,10 @@
     "accept": ["вкладен", "вклас", "вкладі", "вкладе", "дода"],
     "confidence": "high",
     "sources": "macOS live Notes (Attachment → Вкладення, Attach → Вкласти), Feedback Assistant (Attachments → Вкладення); MS (attachment → вкладення)",
-    "note": "Added «дода» (b05): attaching an email address reads «додати е‑адресу» (common.attachEmailPrompt, errorReporter.amend.description); «вкласти» stays for attaching files and logs (crashReporter.sentToast.sendLog «Вкласти журнали»)."
+    "note": "Added «дода» (b05): attaching an email address reads «додати е‑адресу» (common.attachEmailPrompt, errorReporter.amend.description); «вкласти» stays for attaching files and logs (crashReporter.sentToast.sendLog «Вкласти журнали»).",
+    "exceptions": {
+      "ai.cloudConsent.aboutThis.item.appAndSigner": "A notarization ticket stapled to an app, not a file attached to a question: «прикріплено квитанцію нотаризації», as aboutThis.signature.ticketPresent says."
+    }
   },
   "attribute": {
     "chosen": "атрибут",
@@ -2149,7 +2152,7 @@
     "confidence": "high",
     "sources": "macOS Finder LocalizableMerged (About an hour → близько години); live Installer (%d hours → %d год; %d minutes → %d хв); Double Commander (Hour, Minute → Година, Хвилина)",
     "exceptions": {
-      "settings.network.customTimeoutUnit": "a unit suffix after a free number input: the count is unknown, so a spelled-out unit can't agree with it; uses the short unit «с», as the timeout option descriptions write «15 с»"
+      "settings.network.timeoutUnit": "a unit suffix after a free number input: the count is unknown, so a spelled-out unit can't agree with it; uses the short unit «с», as the timeout option descriptions write «15 с»"
     }
   },
   "icloud-drive": {
@@ -2342,7 +2345,7 @@
     "chosen": "Вʼязка ключів",
     "accept": ["вʼязк", "Ключар", "вʼязц"],
     "forms": "the store: Вʼязка ключів (short: вʼязка; locative у Вʼязці ключів); the Keychain Access app: «Ключар»; the remember checkbox: «Зберегти пароль у Вʼязці ключів» (macOS: «Зберегти пароль у вʼязці»)",
-    "note": "The apostrophe is U+02BC. Apple names the app «Ключар», not a literal of Keychain Access. «вʼязц» covers the locative «у Вʼязці» (к→ц alternation), which «вʼязк» misses.",
+    "note": "The apostrophe is U+02BC. Apple names the app «Ключар», not a literal of Keychain Access. «вʼязц» covers the locative «у Вʼязці» (к→ц alternation), which «вʼязк» misses. KDE Wallet → торбинка KDE, as KDE's own Ukrainian catalog names it (kwalletd6.po: Use the KDE wallet to store sensitive information → Використати торбинку KDE для зберігання конфіденційної інформації; KDE Wallet Service → Служба торбинок KDE; read-only from websvn.kde.org trunk/l10n-kf6 uk, 2026-11-18); feminine, declines: торбинка KDE не надала доступу, у торбинці KDE, із торбинки KDE, відкрито торбинку KDE. KWalletManager stays a Latin name (у програмі KWalletManager).",
     "confidence": "high",
     "sources": "macOS live Keychain Access.app Localizable (Keychain Access → Ключар; Keychain: %@ → Вʼязка: %@); Resources (KeyChain → Вʼязка ключів); iCloudSettings (Keychain → Вʼязка); AMPDevices + DiskImages2 (Remember password in my keychain → Зберегти пароль у вʼязці)",
     "windows": {
@@ -2473,7 +2476,10 @@
     "chosen": "список",
     "accept": ["списк", "список"],
     "confidence": "high",
-    "sources": "macOS AppKit Accessibility (List → Список); MS (list → список)"
+    "sources": "macOS AppKit Accessibility (List → Список); MS (list → список)",
+    "exceptions": {
+      "fileOperations.validation.notPortable.reservedName": "Verb sense: the share may list the item under another name → показувати; not the noun список."
+    }
   },
   "listing": {
     "chosen": "читання",
@@ -2546,10 +2552,11 @@
   },
   "look-inside": {
     "chosen": "глянути всередину",
-    "accept": ["всередин", "гляну", "зазира", "зазирн"],
+    "accept": ["всередин", "гляну", "зазира", "зазирн", "усередин"],
     "forms": "habitual: зазирає у файл лише тоді, коли…",
     "confidence": "tentative",
-    "sources": "macOS live Maps (Look Inside → Глянути всередину); no file-manager source names AI content reading"
+    "sources": "macOS live Maps (Look Inside → Глянути всередину); no file-manager source names AI content reading",
+    "note": "«усередину» is the same word after a consonant (короткий погляд усередину файлу); both spellings pass."
   },
   "mac-manager": {
     "chosen": "хто керує цим Mac",
@@ -2842,7 +2849,10 @@
     "chosen": "нотатка",
     "accept": ["нотат", "примітк"],
     "confidence": "high",
-    "sources": "macOS live Preview (Note → Нотатка), Resources Schema (note → нотатка); MS (note → нотатка)"
+    "sources": "macOS live Preview (Note → Нотатка), Resources Schema (note → нотатка); MS (note → нотатка)",
+    "exceptions": {
+      "settings.securityLog.enabled.description": "English «It notes» is the verb (records), not a user-written note: «Записує зміни й відмови…»."
+    }
   },
   "notification": {
     "chosen": "сповіщення",
@@ -3154,11 +3164,12 @@
     "sources": "macOS live AirPort Utility (Port → Порт); MS (port → порт)"
   },
   "preferences": {
-    "chosen": "Параметри",
-    "accept": ["параметр", "налаштуван"],
-    "note": "Quote the label the user's device actually shows; Android may say «Налаштування USB».",
-    "confidence": "tentative",
-    "sources": "macOS AppKit MenuCommands (Preferences → Параметри); MS (Preferences → Параметри). No Android source in the pile"
+    "chosen": "Налаштування",
+    "accept": ["налаштуван"],
+    "note": "GNOME's name for Cmdr's settings window in the linuxGnome branch; Android's label is the usb-preferences concept.",
+    "confidence": "high",
+    "sources": "GNOME nautilus.po (_Preferences → _Налаштування)",
+    "forms": "title «Налаштування»; prose «у Налаштуваннях»; button «Відкрити налаштування»; sections «Розділи налаштувань»"
   },
   "preset": {
     "chosen": "набір параметрів",
@@ -3954,6 +3965,16 @@
     ],
     "exceptions": {
       "settings.fileOperations.mtpEnabled.description": "quotes the phone's own Android Settings app, which Ukrainian Android names «Налаштування»; quoting the device label wins over the Cmdr/macOS ruling"
+    },
+    "other": {
+      "chosen": "Параметри",
+      "accept": ["параметр", "Налаштуван", "налаштуван", "Налаштувати Cmdr", "Налаштовування – Cmdr"],
+      "note": "Linux desktop branches name the window the way that desktop does: GNOME → Налаштування (nautilus.po _Preferences → _Налаштування), so «в Налаштуваннях > ШІ», button «Відкрити налаштування»; KDE → window title «Налаштовування – Cmdr» (dolphin.po Configure @title:window → Налаштовування), menu «Налаштувати Cmdr…» (Configure… → Налаштувати…), pointers «у вікні «Налаштувати Cmdr»», paths «у розділі «Налаштувати Cmdr > ШІ»», button «Налаштувати Cmdr». Title and menu share the root as KDE's own Dolphin does. Other Linux desktops keep Параметри; the avoid on Налаштування holds for the macOS and Windows branches only."
+    },
+    "windows": {
+      "chosen": "Параметри",
+      "accept": ["параметр"],
+      "note": "Windows names an app's settings «Параметри», the same word as macOS (MS TBX Settings, “The feature in an app that allows users to change its properties or behavior” → Параметри), so the windows branch reads like the macOS one: title «Параметри», «у Параметрах», button «Відкрити параметри». The Windows Settings app itself is «Налаштування» (MS TBX), so a path into Windows' own Settings app quotes that."
     }
   },
   "share-link": {
@@ -4419,7 +4440,10 @@
         "form": "мітка",
         "why": "Dolphin's word; Finder says тег"
       }
-    ]
+    ],
+    "exceptions": {
+      "aboutThis.imageContents.nothing": "The image index's recognized labels, not Finder color tags: «позначки», as aboutThis.imageContents.tags and ai.cloudConsent.aboutThis.item.imageIndex say."
+    }
   },
   "tail": {
     "chosen": "стеження",
@@ -4533,7 +4557,12 @@
         "form": "ескіз",
         "why": "MS and TC wording; macOS says мініатюра"
       }
-    ]
+    ],
+    "windows": {
+      "chosen": "ескіз",
+      "accept": ["ескіз"],
+      "note": "Windows branch: Microsoft's word (UKRAINIAN.tbx thumbnail → ескіз), as in settings.fileOperations.osJunkFiles.label."
+    }
   },
   "time-ago": {
     "chosen": "тому",
@@ -4983,7 +5012,12 @@
     "accept": ["запис"],
     "forms": "verb «записати»; half-written → «частково записаний»",
     "confidence": "high",
-    "sources": "macOS live CoreTypes writing → «запис»; Finder burn Write → «Записати»; DC Write → «Запис»; MS write → «записування»"
+    "sources": "macOS live CoreTypes writing → «запис»; Finder burn Write → «Записати»; DC Write → «Запис»; MS write → «записування»",
+    "exceptions": {
+      "aboutThis.verdict.writing": "An AI composing text, not data landing on a drive: «Написання короткого коментаря…».",
+      "aboutThis.verdict.problem.noAnswer": "An AI composing text, not data landing on a drive: «ШІ нічого не написав».",
+      "settings.aboutThis.aiVerdict.description": "An AI composing text, not data landing on a drive: «ШІ пише два-три речення»."
+    }
   },
   "zip": {
     "chosen": "zip-архів",
@@ -5082,5 +5116,22 @@
     "confidence": "tentative",
     "sources": "shipped macOS branches of onboarding.stepOptional.networking.summary/.desc («дозвіл «Локальна мережа»»); macOS consent alerts ask to «дозволити»",
     "note": "An app's consent from the OS: Ukrainian macOS phrases it as access granted («надати доступ», «Повний доступ до диска») or a named «дозвіл». File-system rights stay привілеї (the permission concept)."
+  },
+  "usb-preferences": {
+    "chosen": "Налаштування USB",
+    "accept": ["Налаштування USB"],
+    "confidence": "tentative",
+    "sources": "no Android source in the pile; settings.fileOperations.mtpEnabled.description quotes «Налаштування USB», in line with Ukrainian Android's «Налаштування» for its Settings app",
+    "note": "Quote the label the user's phone shows."
+  },
+  "mac-os-extended": {
+    "chosen": "Mac OS Extended",
+    "confidence": "high",
+    "sources": "Disk Utility format menu: StorageKit Localizable.loctable, key HFS Not Journaled (verified on macOS 27.0.1 (26A434), plutil, 2026-11-19)"
+  },
+  "main-menu": {
+    "chosen": "Головне меню",
+    "confidence": "high",
+    "sources": "GNOME Nautilus and gnome-control-center (Main Menu)"
   }
 }

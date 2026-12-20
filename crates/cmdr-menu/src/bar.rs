@@ -21,8 +21,8 @@
 //! - `split(…)` accelerators, spelled per platform. Labels never are: a label that reads
 //!   differently per OS is one catalog key whose value carries a branch per OS.
 //! - Top-level menu IDs, which reach macOS alone (`spec::menu`).
-//! - GTK `&` mnemonics on Linux, allocated per submenu from the translated labels (the desktop's
-//!   `menu/mnemonics.rs`), so no row names one.
+//! - Access keys off macOS: the in-page bar allocates them from the rendered labels
+//!   (`apps/desktop/src/lib/ui/access-keys.ts`), so no row names one.
 //!
 //! ❗ Every accelerator here is a string muda parses, and a token it doesn't know is DISCARDED
 //! rather than reported (`tauri::menu::MenuItem::new` is `.parse().ok()`), so the item comes up
@@ -50,10 +50,10 @@ use crate::ids::{
     OPEN_ONBOARDING_ID, OPEN_TERMINAL_HERE_ID, OPERATION_LOG_ID, PIN_TAB_MENU_ID, PREV_TAB_ID, QUEUE_SHOW_ID,
     QUICK_LOOK_ID, QUIT_ID, RENAME_ID, REOPEN_CLOSED_TAB_ID, SEARCH_FILES_ID, SELECT_ALL_ID, SELECT_FILES_ID,
     SELECT_MENU_ID, SELECT_SAME_KIND_ID, SERVERS_CONNECT_ID, SERVERS_SHOW_ID, SETTINGS_ID, SHOW_HIDDEN_FILES_ID,
-    SHOW_IN_FINDER_ID, SORT_ASCENDING_ID, SORT_BY_ADDED_ID, SORT_BY_CREATED_ID, SORT_BY_EXTENSION_ID, SORT_BY_MENU_ID,
-    SORT_BY_MODIFIED_ID, SORT_BY_NAME_ID, SORT_BY_SIZE_ID, SORT_DESCENDING_ID, SUGGESTED_OPS_ID, SWAP_PANES_ID,
-    SWITCH_PANE_ID, SYNC_FOLDERS_ID, TAB_MENU_ID, UNDO_TRASH_ID, VIEW_FULL_SCREEN_ID, VIEW_MENU_ID,
-    VIEW_MODE_BRIEF_LEFT_ID, VIEW_MODE_BRIEF_RIGHT_ID, VIEW_MODE_FULL_LEFT_ID, VIEW_MODE_FULL_RIGHT_ID,
+    SHOW_IN_FINDER_ID, SHOW_MENU_BAR_ID, SORT_ASCENDING_ID, SORT_BY_ADDED_ID, SORT_BY_CREATED_ID, SORT_BY_EXTENSION_ID,
+    SORT_BY_MENU_ID, SORT_BY_MODIFIED_ID, SORT_BY_NAME_ID, SORT_BY_SIZE_ID, SORT_DESCENDING_ID, SUGGESTED_OPS_ID,
+    SWAP_PANES_ID, SWITCH_PANE_ID, SYNC_FOLDERS_ID, TAB_MENU_ID, TELL_ME_ABOUT_ID, UNDO_TRASH_ID, VIEW_FULL_SCREEN_ID,
+    VIEW_MENU_ID, VIEW_MODE_BRIEF_LEFT_ID, VIEW_MODE_BRIEF_RIGHT_ID, VIEW_MODE_FULL_LEFT_ID, VIEW_MODE_FULL_RIGHT_ID,
     VIEW_ZOOM_75_ID, VIEW_ZOOM_100_ID, VIEW_ZOOM_125_ID, VIEW_ZOOM_150_ID, VIEW_ZOOM_IN_ID, VIEW_ZOOM_OUT_ID,
     WINDOW_MENU_ID,
 };
@@ -61,8 +61,9 @@ use crate::spec::SortCheck::{self, Column, Order};
 use crate::spec::ViewMode;
 use crate::spec::{
     Accelerator, BarMenu, CheckRole, Entry, EntryKind, Label, NONE, Pane, Platform, Predefined, SEPARATOR, SubmenuRole,
-    SubmenuSpec, check, cmd_or_ctrl, displayed_item, item, labeled_item, macos, macos_menu, macos_only, menu,
-    predefined, same_on_all, shown_off_macos, shown_on_all, shown_split, split, submenu, windows_and_linux,
+    SubmenuSpec, check, cmd_or_ctrl, displayed_item, item, labeled_item, macos, macos_and_windows, macos_menu,
+    macos_only, menu, predefined, same_on_all, shown_off_macos, shown_on_all, shown_split, split, submenu,
+    windows_and_linux,
 };
 use cmdr_sort::{SortColumn, SortOrder};
 
@@ -322,14 +323,24 @@ pub const MENU_BAR: &[BarMenu] = &[
                 SHOW_IN_FILE_MANAGER_KEY,
                 SHOW_IN_FILE_MANAGER_ACCELERATOR,
             ),
-            // Next to Show in Finder: the same gesture aimed at another app. macOS only, like the
-            // launch module behind it. Built enabled; `set_open_terminal_here_enabled` greys it out
-            // while the focused pane sits somewhere a shell can't `cd` into.
-            macos_only(item(OPEN_TERMINAL_HERE_ID, "menu.file.openTerminalHere", macos("F9"))),
+            // Next to Show in Finder: the same gesture aimed at another app. macOS and Windows, like
+            // the launch module behind it. Built enabled; `set_open_terminal_here_enabled` greys it
+            // out while the focused pane sits somewhere a shell can't `cd` into.
+            macos_and_windows(item(
+                OPEN_TERMINAL_HERE_ID,
+                "menu.file.openTerminalHere",
+                same_on_all("F9"),
+            )),
             // Get info and Quick Look open macOS's own panels, so they're macOS only, like the
             // `get_info` and `quick_look` capabilities (the app's `menu/capability_rows_test.rs`
             // keeps the two in step).
             macos_only(item(GET_INFO_ID, "menu.file.getInfo", cmd_or_ctrl!("I"))),
+            // Cmdr's own card, so on every OS, unlike the two macOS panels around it.
+            item(
+                TELL_ME_ABOUT_ID,
+                "menu.file.tellMeAbout",
+                split("Cmd+Shift+I", "Ctrl+Shift+Enter", "Ctrl+Shift+Enter"),
+            ),
             // Shift+Space, not plain Space: AppKit consumes modifier accelerators before the webview
             // can, so the menu fires. Plain Space was dead, eaten by the webview's selection toggle
             // before AppKit's menu dispatcher saw it.
@@ -421,13 +432,15 @@ pub const MENU_BAR: &[BarMenu] = &[
                     check(
                         VIEW_MODE_FULL_LEFT_ID,
                         "menu.view.fullView",
-                        cmd_or_ctrl!("1"),
+                        // Windows shows TC's Ctrl+F2 first, its registry's first key; Linux keeps Ctrl+1,
+                        // since KDE and Xfce take Ctrl+F1 / Ctrl+F2.
+                        split("Cmd+1", "Ctrl+F2", "Ctrl+1"),
                         CheckRole::ViewMode(Pane::Left, ViewMode::Full),
                     ),
                     check(
                         VIEW_MODE_BRIEF_LEFT_ID,
                         "menu.view.briefView",
-                        cmd_or_ctrl!("2"),
+                        split("Cmd+2", "Ctrl+F1", "Ctrl+2"),
                         CheckRole::ViewMode(Pane::Left, ViewMode::Brief),
                     ),
                 ],
@@ -549,6 +562,14 @@ pub const MENU_BAR: &[BarMenu] = &[
                 "menu.view.fullScreen",
                 shown_on_all("F11"),
             )),
+            // Win32 guide: hide the bar rather than remove it, and bring it back from a View check
+            // (`docs/notes/windows-port/menu-model.md`). Only a page draws it, so macOS has none.
+            windows_and_linux(check(
+                SHOW_MENU_BAR_ID,
+                "menu.view.showMenuBar",
+                NONE,
+                CheckRole::ShowMenuBar,
+            )),
             SEPARATOR,
             // Tab conflicts with GTK's own keyboard navigation, so Windows and Linux show it and
             // leave it to keydown dispatch.
@@ -605,8 +626,7 @@ pub const MENU_BAR: &[BarMenu] = &[
             SEPARATOR,
             // Shown, never registered, so keydown dispatch runs it and the page keeps the key
             // (`page_owned_keys.tsv`): on macOS `⌘↑` is a text field's caret to the start, and on
-            // Windows and Linux the operation queue window wears this bar, where `Alt+↑` is Move
-            // earlier.
+            // Windows and Linux `Alt+↑` is the operation queue window's Move earlier.
             displayed_item(
                 GO_PARENT_ID,
                 "menu.go.parentFolder",

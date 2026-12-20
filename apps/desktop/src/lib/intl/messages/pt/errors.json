@@ -755,6 +755,18 @@
   "@errors.listing.archiveUnreadable.suggestion": {
     "sourceHash": "67b7e70"
   },
+  "errors.listing.nestedArchive.title": "O Cmdr ainda não consegue abrir arquivos compactados dentro de outros",
+  "@errors.listing.nestedArchive.title": {
+    "sourceHash": "7ede157"
+  },
+  "errors.listing.nestedArchive.explanation": "Este arquivo está dentro de outro arquivo compactado. O Cmdr abre arquivos compactados que estão em um disco ou servidor, e abrir os que estão dentro de outros arquivos compactados ainda está nos planos.",
+  "@errors.listing.nestedArchive.explanation": {
+    "sourceHash": "e838896"
+  },
+  "errors.listing.nestedArchive.suggestion": "Copie-o deste arquivo compactado para uma pasta e depois abra a cópia.",
+  "@errors.listing.nestedArchive.suggestion": {
+    "sourceHash": "11d55a6"
+  },
   "errors.listing.archiveNeedsPassword.title": "Este arquivo compactado precisa de uma senha",
   "@errors.listing.archiveNeedsPassword.title": {
     "sourceHash": "d6d0ad4"
@@ -1551,7 +1563,7 @@
   },
   "errors.write.nameTooLong.message": "O nome do arquivo é longo demais para o destino.",
   "@errors.write.nameTooLong.message": {
-    "sourceHash": "03258f0"
+    "sourceHash": "91a01a0"
   },
   "errors.write.nameTooLong.suggestion": "Tente renomear o arquivo para usar um nome mais curto.",
   "@errors.write.nameTooLong.suggestion": {
@@ -1631,7 +1643,7 @@
   },
   "errors.write.invalidName.title": "Nome de arquivo inválido",
   "@errors.write.invalidName.title": {
-    "sourceHash": "1fb1e45"
+    "sourceHash": "0af3e69"
   },
   "errors.write.invalidName.message": "{path} tem um nome que o destino não consegue armazenar.",
   "@errors.write.invalidName.message": {
@@ -1669,6 +1681,10 @@
   "@errors.write.trashRefused.message.noTrashForVolume": {
     "sourceHash": "07e7834"
   },
+  "errors.write.trashRefused.message.inUse": "O Cmdr deixou no lugar {count} dos itens que você escolheu, porque eles estão abertos em outro app.",
+  "@errors.write.trashRefused.message.inUse": {
+    "sourceHash": "133593e"
+  },
   "errors.write.trashRefused.message.other": "{platform, select, macos {O macOS não moveu para o Lixo {count} dos itens que você escolheu.} windows {O Windows não moveu para a Lixeira {count} dos itens que você escolheu.} other {O Cmdr não conseguiu mover para a Lixeira {count} dos itens que você escolheu.}}",
   "@errors.write.trashRefused.message.other": {
     "sourceHash": "cdd735e"
@@ -1689,13 +1705,13 @@
   "@errors.write.trashRefused.suggestion.ownedByAnotherUser": {
     "sourceHash": "b2708c6"
   },
-  "errors.write.trashRefused.suggestion.trashNotWritableWithKey": "{platform, select, macos {Isso pode acontecer quando as permissões da pasta do Lixo mudam, por exemplo, depois de passar para um Mac novo. Você ainda pode apagar os itens permanentemente com {deletePermanentlyKey}.} windows {Isso pode acontecer quando as permissões da Lixeira mudam, por exemplo, depois de passar para um PC novo. Você ainda pode apagar os itens permanentemente com {deletePermanentlyKey}.} other {Isso pode acontecer quando as permissões da pasta da Lixeira mudam, por exemplo, depois de passar para um computador novo. Você ainda pode apagar os itens permanentemente com {deletePermanentlyKey}.}}",
+  "errors.write.trashRefused.suggestion.trashNotWritableWithKey": "{platform, select, macos {Isso pode acontecer quando as permissões da pasta do Lixo mudam, por exemplo, depois de passar para um Mac novo. Para corrigir, defina sua conta de usuário de novo como dono da pasta do Lixo, com acesso de leitura e gravação. No disco principal do seu Mac, é a pasta oculta .Trash na sua pasta pessoal. Você ainda pode apagar os itens permanentemente com {deletePermanentlyKey}.} windows {Isso pode acontecer quando as permissões da Lixeira mudam, por exemplo, depois de passar para um PC novo. Você ainda pode apagar os itens permanentemente com {deletePermanentlyKey}.} other {Isso pode acontecer quando as permissões da pasta da Lixeira mudam, por exemplo, depois de passar para um computador novo. Para corrigir, defina sua conta de usuário de novo como dono da pasta da Lixeira, com acesso de leitura e gravação. Você ainda pode apagar os itens permanentemente com {deletePermanentlyKey}.}}",
   "@errors.write.trashRefused.suggestion.trashNotWritableWithKey": {
-    "sourceHash": "0025847"
+    "sourceHash": "d7766ac"
   },
-  "errors.write.trashRefused.suggestion.trashNotWritableWithoutKey": "{platform, select, macos {Isso pode acontecer quando as permissões da pasta do Lixo mudam, por exemplo, depois de passar para um Mac novo. Você ainda pode apagar os itens com o comando “Apagar permanentemente”.} windows {Isso pode acontecer quando as permissões da Lixeira mudam, por exemplo, depois de passar para um PC novo. Você ainda pode apagar os itens com o comando “Apagar permanentemente”.} other {Isso pode acontecer quando as permissões da pasta da Lixeira mudam, por exemplo, depois de passar para um computador novo. Você ainda pode apagar os itens com o comando “Apagar permanentemente”.}}",
+  "errors.write.trashRefused.suggestion.trashNotWritableWithoutKey": "{platform, select, macos {Isso pode acontecer quando as permissões da pasta do Lixo mudam, por exemplo, depois de passar para um Mac novo. Para corrigir, defina sua conta de usuário de novo como dono da pasta do Lixo, com acesso de leitura e gravação. No disco principal do seu Mac, é a pasta oculta .Trash na sua pasta pessoal. Você ainda pode apagar os itens com o comando “Apagar permanentemente”.} windows {Isso pode acontecer quando as permissões da Lixeira mudam, por exemplo, depois de passar para um PC novo. Você ainda pode apagar os itens com o comando “Apagar permanentemente”.} other {Isso pode acontecer quando as permissões da pasta da Lixeira mudam, por exemplo, depois de passar para um computador novo. Para corrigir, defina sua conta de usuário de novo como dono da pasta da Lixeira, com acesso de leitura e gravação. Você ainda pode apagar os itens com o comando “Apagar permanentemente”.}}",
   "@errors.write.trashRefused.suggestion.trashNotWritableWithoutKey": {
-    "sourceHash": "e92ef8a"
+    "sourceHash": "5425b4b"
   },
   "errors.write.trashRefused.suggestion.noTrashForVolumeWithKey": "{platform, select, windows {Alguns lugares não têm uma Lixeira própria, entre eles as pastas na nuvem e a maioria das unidades de rede. Você ainda pode apagar os itens permanentemente com {deletePermanentlyKey}.} other {Alguns lugares não têm um Lixo próprio, entre eles as pastas na nuvem e a maioria dos discos de rede. Você ainda pode apagar os itens permanentemente com {deletePermanentlyKey}.}}",
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithKey": {
@@ -1704,6 +1720,10 @@
   "errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": "{platform, select, windows {Alguns lugares não têm uma Lixeira própria, entre eles as pastas na nuvem e a maioria das unidades de rede. Você ainda pode apagar os itens com o comando “Apagar permanentemente”.} other {Alguns lugares não têm um Lixo próprio, entre eles as pastas na nuvem e a maioria dos discos de rede. Você ainda pode apagar os itens com o comando “Apagar permanentemente”.}}",
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": {
     "sourceHash": "d582f73"
+  },
+  "errors.write.trashRefused.suggestion.inUse": "Feche os itens nesse app, depois tente de novo.",
+  "@errors.write.trashRefused.suggestion.inUse": {
+    "sourceHash": "5254176"
   },
   "errors.write.trashRefused.suggestion.other": "{platform, select, macos {Veja os detalhes técnicos abaixo para saber o que o macOS informou.} windows {Veja os detalhes técnicos abaixo para saber o que o Windows informou.} other {Veja os detalhes técnicos abaixo para saber o motivo exato.}}",
   "@errors.write.trashRefused.suggestion.other": {
@@ -1764,6 +1784,10 @@
   "errors.write.permissionDenied.message.delete": "Você não tem permissão para apagar arquivos aqui.",
   "@errors.write.permissionDenied.message.delete": {
     "sourceHash": "0c03fc4"
+  },
+  "errors.write.permissionDenied.deletedSoFar": "O Cmdr já tinha apagado {done} de {total} arquivos quando parou.",
+  "@errors.write.permissionDenied.deletedSoFar": {
+    "sourceHash": "4bee284"
   },
   "errors.write.permissionDenied.message.trash": "{platform, select, windows {Você não tem permissão para mover arquivos para a Lixeira aqui.} other {Você não tem permissão para mover arquivos para o Lixo aqui.}}",
   "@errors.write.permissionDenied.message.trash": {
@@ -1957,6 +1981,30 @@
   "@errors.write.sourceInColdStorage.suggestion": {
     "sourceHash": "f279603"
   },
+  "errors.write.folderHoldsUnlistedItems.title": "Esta pasta ainda tem itens ocultos",
+  "@errors.write.folderHoldsUnlistedItems.title": {
+    "sourceHash": "11b4b1f"
+  },
+  "errors.write.folderHoldsUnlistedItems.message": "A pasta {path} parece vazia, mas o armazenamento guarda itens nela com nomes que o Cmdr não consegue mostrar, então a pasta continua lá.",
+  "@errors.write.folderHoldsUnlistedItems.message": {
+    "sourceHash": "2b301e3"
+  },
+  "errors.write.folderHoldsUnlistedItems.suggestion": "Apague esses itens no console do seu provedor de armazenamento ou em outra ferramenta de S3 e tente de novo.",
+  "@errors.write.folderHoldsUnlistedItems.suggestion": {
+    "sourceHash": "b3e259b"
+  },
+  "errors.write.cantTellIfSameFile.title": "Este pode ser o arquivo que você está copiando",
+  "@errors.write.cantTellIfSameFile.title": {
+    "sourceHash": "80f2303"
+  },
+  "errors.write.cantTellIfSameFile.message": "Este disco não informa se {path} é o mesmo arquivo que você está copiando, acessado por outro caminho. Substituir esse arquivo poderia ter apagado o seu original, então o Cmdr parou a cópia aqui e deixou o arquivo como estava.",
+  "@errors.write.cantTellIfSameFile.message": {
+    "sourceHash": "358ef5a"
+  },
+  "errors.write.cantTellIfSameFile.suggestion": "Se tiver certeza de que são dois arquivos diferentes, apague o que está no destino e copie de novo. Ou copie para outra pasta, ou mantenha os dois arquivos com nomes diferentes.",
+  "@errors.write.cantTellIfSameFile.suggestion": {
+    "sourceHash": "c5c76a7"
+  },
   "errors.write.mountedVolumeInside.title": "Há um disco montado no caminho",
   "@errors.write.mountedVolumeInside.title": {
     "sourceHash": "eedcbbc"
@@ -2072,6 +2120,18 @@
   "errors.write.landingNotRecorded.suggestion": "{platform, select, macos {Tente novamente. Se continuar acontecendo, confira se o disco do seu Mac tem espaço livre e depois reinicie o Cmdr.} windows {Tente novamente. Se continuar acontecendo, confira se o seu PC tem espaço livre e depois reinicie o Cmdr.} other {Tente novamente. Se continuar acontecendo, confira se o disco do seu computador tem espaço livre e depois reinicie o Cmdr.}}",
   "@errors.write.landingNotRecorded.suggestion": {
     "sourceHash": "98864f9"
+  },
+  "errors.write.linksNotSupported.title": "Este disco não pode armazenar links",
+  "@errors.write.linksNotSupported.title": {
+    "sourceHash": "d084f5e"
+  },
+  "errors.write.linksNotSupported.message": "O sistema de arquivos do destino não pode armazenar links simbólicos, então o Cmdr não copiou o link em {path}. Nada mudou ali.",
+  "@errors.write.linksNotSupported.message": {
+    "sourceHash": "bb2d53a"
+  },
+  "errors.write.linksNotSupported.suggestion": "{platform, select, macos {Copie para um disco formatado como APFS ou Mac OS Expandido, ou deixe o link de fora do que você copia.} windows {O Cmdr ainda não consegue criar links no Windows. Deixe o link de fora do que você copia, ou copie o item para o qual o link aponta.} other {Copie para um disco com um sistema de arquivos do Linux, como ext4, ou deixe o link de fora do que você copia.}}",
+  "@errors.write.linksNotSupported.suggestion": {
+    "sourceHash": "8e0a0f7"
   },
   "errors.write.newDataKeptAt.title": "Seu arquivo novo ficou com outro nome",
   "@errors.write.newDataKeptAt.title": {
@@ -2277,6 +2337,10 @@
   "@errors.volume.isADirectory": {
     "sourceHash": "224ae5e"
   },
+  "errors.volume.nestedArchive": "“{path}” é um arquivo compactado dentro de outro, e o Cmdr ainda não consegue abrir esse tipo de arquivo.",
+  "@errors.volume.nestedArchive": {
+    "sourceHash": "d648960"
+  },
   "errors.volume.notADirectory": "Há um arquivo em “{path}”, onde precisa haver uma pasta.",
   "@errors.volume.notADirectory": {
     "sourceHash": "2f66bc8"
@@ -2300,6 +2364,10 @@
   "errors.volume.coldStorage": "O arquivo “{path}” está arquivado. Restaure-o primeiro no console do seu provedor de armazenamento.",
   "@errors.volume.coldStorage": {
     "sourceHash": "c742f7c"
+  },
+  "errors.volume.holdsUnlistedItems": "A pasta “{path}” parece vazia, mas o armazenamento guarda itens nela com nomes que o Cmdr não consegue mostrar. Apague-os primeiro com outra ferramenta de S3.",
+  "@errors.volume.holdsUnlistedItems": {
+    "sourceHash": "8cfaa58"
   },
   "errors.volume.sourceChanged": "O arquivo “{path}” mudou enquanto o Cmdr o copiava, então o Cmdr não salvou nada. Tente de novo para copiar a nova versão.",
   "@errors.volume.sourceChanged": {
@@ -2436,6 +2504,10 @@
   "errors.eject.unmountRefusedByCmdr": "O próprio Cmdr ainda está usando algo lá. Espere um momento e tente de novo, ou envie um relatório se isso continuar acontecendo.",
   "@errors.eject.unmountRefusedByCmdr": {
     "sourceHash": "1f682f4"
+  },
+  "errors.eject.needsAdministrator": "Isso exige permissões de administrador. Peça a alguém com permissões de administrador para ejetar o disco, ou inicie a sessão com uma conta de administrador e tente de novo.",
+  "@errors.eject.needsAdministrator": {
+    "sourceHash": "0a3d436"
   },
   "errors.eject.timedOut": "O disco ainda não respondeu, então a ejeção ainda pode ser concluída sozinha.",
   "@errors.eject.timedOut": {
@@ -2645,9 +2717,9 @@
   "@errors.listing.smbEncryptionRequired.explanation": {
     "sourceHash": "5eeef51"
   },
-  "errors.listing.smbEncryptionRequired.suggestion": "Veja o que tentar:\n- Inicie a sessão com uma conta: conexões de convidado não podem ser criptografadas\n- Ative a criptografia SMB no servidor\n- Desative “Sempre exigir criptografia SMB” nos Ajustes, se não precisar desse ajuste",
+  "errors.listing.smbEncryptionRequired.suggestion": "{platform, select, windows {Veja o que tentar:\n- Entre com uma conta: conexões de convidado não podem ser criptografadas\n- Ative a criptografia SMB no servidor\n- Desative “Sempre exigir criptografia SMB” nas Configurações, se não precisar desse ajuste} linuxGnome {Veja o que tentar:\n- Inicie a sessão com uma conta: conexões de convidado não podem ser criptografadas\n- Ative a criptografia SMB no servidor\n- Desative “Sempre exigir criptografia SMB” nas Preferências, se não precisar desse ajuste} linuxKde {Veja o que tentar:\n- Inicie a sessão com uma conta: conexões de convidado não podem ser criptografadas\n- Ative a criptografia SMB no servidor\n- Desative “Sempre exigir criptografia SMB” em Configurar Cmdr, se não precisar desse ajuste} other {Veja o que tentar:\n- Inicie a sessão com uma conta: conexões de convidado não podem ser criptografadas\n- Ative a criptografia SMB no servidor\n- Desative “Sempre exigir criptografia SMB” nos Ajustes, se não precisar desse ajuste}}",
   "@errors.listing.smbEncryptionRequired.suggestion": {
-    "sourceHash": "f16274b"
+    "sourceHash": "c91f084"
   },
   "errors.volume.encryptionRequired": "A conexão com este compartilhamento não pode ser criptografada, e o ajuste “Sempre exigir criptografia SMB” está ativado no Cmdr.",
   "@errors.volume.encryptionRequired": {
@@ -2669,9 +2741,9 @@
   "@errors.write.smbEncryptionRequired.message": {
     "sourceHash": "ec53744"
   },
-  "errors.write.smbEncryptionRequired.suggestion": "Inicie a sessão com uma conta em vez de entrar como convidado, ou ative a criptografia SMB no servidor. Você também pode desativar “Sempre exigir criptografia SMB” nos Ajustes.",
+  "errors.write.smbEncryptionRequired.suggestion": "{platform, select, windows {Entre com uma conta, não como convidado, ou ative a criptografia SMB no servidor. Você também pode desativar “Sempre exigir criptografia SMB” nas Configurações.} linuxGnome {Inicie a sessão com uma conta em vez de entrar como convidado, ou ative a criptografia SMB no servidor. Você também pode desativar “Sempre exigir criptografia SMB” nas Preferências.} linuxKde {Inicie a sessão com uma conta em vez de entrar como convidado, ou ative a criptografia SMB no servidor. Você também pode desativar “Sempre exigir criptografia SMB” em Configurar Cmdr.} other {Inicie a sessão com uma conta em vez de entrar como convidado, ou ative a criptografia SMB no servidor. Você também pode desativar “Sempre exigir criptografia SMB” nos Ajustes.}}",
   "@errors.write.smbEncryptionRequired.suggestion": {
-    "sourceHash": "20a90d4"
+    "sourceHash": "a7fe1d2"
   },
   "errors.listing.smbNegotiationInvalid.title": "O servidor não confirmou esta conexão",
   "@errors.listing.smbNegotiationInvalid.title": {

@@ -1,0 +1,4 @@
+{
+  "$comment": "OS-gated test files and test modules that had no reason comment when `desktop-rust-os-test-gate-reason` landed (2026-11-21). It only shrinks: a local run drops an entry once its gate says why (a comment on the gate line or right above it) or is gone. Adding one needs David's OK (scripts/check/checks/DETAILS.md § Allowlist consent); give the gate its reason instead.",
+  "gates": {}
+}

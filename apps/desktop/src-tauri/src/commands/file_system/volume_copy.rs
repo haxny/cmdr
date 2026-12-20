@@ -5,18 +5,17 @@
 //! and destination-path resolution and the archive forks. That split is what lets
 //! a backend caller start the same transfer with its own injected sink.
 
+use crate::commands::wire_path;
 use crate::file_system::ScanConflict;
 use crate::operations_host::TauriEventSink;
 use crate::operations_host::{NotInstalled, operations, refuse_not_installed};
 use cmdr_operations::{
     CONFLICT_CHECK_BUDGET, OperationEventSink, Operations, SourceItemInput, VolumeCopyConfig, VolumeScanError,
-    WriteOperationError, WriteOperationStartResult, resolve_dest_path,
+    WriteOperationError, WriteOperationStartResult,
 };
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tokio::time::Duration;
 
-use crate::file_system::volume::manager::get_volume_manager;
 use cmdr_fs::deadline::{Deadline, timeout_detached_typed};
 use cmdr_operation_log::types::Initiator;
 
@@ -64,7 +63,10 @@ async fn copy_between_volumes_on(
 ) -> Result<WriteOperationStartResult, WriteOperationError> {
     // Before `install` there is no engine to start on: refuse, never write.
     let engine = engine.map_err(refuse_not_installed)?;
-    let sources: Vec<PathBuf> = source_paths.iter().map(PathBuf::from).collect();
+    // Read at the edge as app paths, like every start's rows: a `..` refuses.
+    let sources = wire_path::start_paths(source_paths.iter().map(String::as_str))?;
+    // A typed `..` resolves here, where the probes resolve it, so the engine gets none.
+    let dest_path = wire_path::transfer_destination(&dest_volume_id, dest_path).await?;
     let started = engine
         .start_volume_copy(
             events,
@@ -101,7 +103,9 @@ pub async fn move_between_volumes(
     // Before `install` there is no engine to start on: refuse, never write.
     let engine = operations().map_err(refuse_not_installed)?;
     let events: Arc<dyn OperationEventSink> = Arc::new(TauriEventSink::new(app));
-    let sources: Vec<PathBuf> = source_paths.iter().map(PathBuf::from).collect();
+    // Read at the edge as app paths, like every start's rows: a `..` refuses.
+    let sources = wire_path::start_paths(source_paths.iter().map(String::as_str))?;
+    let dest_path = wire_path::transfer_destination(&dest_volume_id, dest_path).await?;
     let started = engine
         .start_volume_move(
             events,
@@ -117,6 +121,8 @@ pub async fn move_between_volumes(
         .await?;
     // The dialog's Move on a promised drop (`drop_in/folders.rs`), same as a copy.
     let _ = crate::drop_in::folders::claim_for_operation(&started.operation_id, &sources);
+    // A paste of an Explorer cut owes Explorer a word once it lands (`clipboard/cut_paste.rs`).
+    let _ = crate::clipboard::cut_paste::claim_for_operation(&started.operation_id, &sources);
     Ok(started)
 }
 
@@ -142,7 +148,7 @@ pub async fn rename_by_move(
         .start_rename_by_move(
             events,
             volume_id,
-            vec![(PathBuf::from(source_path), new_name)],
+            vec![(wire_path::start_path(&source_path)?, new_name)],
             dest_path,
             config.unwrap_or_default(),
             initiator,
@@ -169,7 +175,9 @@ pub async fn compress_files(
     // Before `install` there is no engine to start on: refuse, never write.
     let engine = operations().map_err(refuse_not_installed)?;
     let events: Arc<dyn OperationEventSink> = Arc::new(TauriEventSink::new(app));
-    let sources: Vec<PathBuf> = source_paths.iter().map(PathBuf::from).collect();
+    // Read at the edge as app paths, like every start's rows: a `..` refuses.
+    let sources = wire_path::start_paths(source_paths.iter().map(String::as_str))?;
+    let dest_zip_path = wire_path::transfer_destination(&dest_volume_id, dest_zip_path).await?;
     let started = engine
         .start_volume_compress(
             events,
@@ -197,20 +205,30 @@ pub async fn compress_files(
 pub async fn destination_write_access(dest_volume_id: String, dest_path: String) -> cmdr_fs::volume::WriteAccess {
     use cmdr_fs::volume::WriteAccess;
 
-    let Some(dest_volume) = get_volume_manager()
-        .resolve(&dest_volume_id, Path::new(&dest_path))
-        .await
-        .volume
-    else {
+    let Some(dest_volume) = super::path_checks::box_volume(&dest_volume_id, &dest_path).await else {
         return WriteAccess::Unknown;
     };
-    let dest_path = resolve_dest_path(&dest_volume, dest_path);
-    // Detached, like the scan: dropping a probe mid-round-trip wedges an MTP phone.
+    // `resolve_dest_path`'s anchor, typed: a local `~` expands, and a trailing `/` goes.
+    let expanded = if dest_volume.local_path().is_some() {
+        cmdr_fs::tilde::expand_tilde(&dest_path)
+    } else {
+        dest_path
+    };
+    // Detached, like the scan: dropping a probe mid-round-trip wedges an MTP phone. A `..`
+    // the person typed resolves the way the write's will, inside the same 2 s; a place
+    // that names nothing on this volume shows nothing.
     timeout_detached_typed(
         Duration::from_secs(2),
         || WriteAccess::Unknown,
         |_| WriteAccess::Unknown,
-        async move { Ok::<_, WriteAccess>(dest_volume.write_access_at(&dest_path).await) },
+        async move {
+            let Ok((dest_volume, dest_path)) =
+                wire_path::probed_destination(&dest_volume_id, dest_volume, &expanded).await
+            else {
+                return Ok::<_, WriteAccess>(WriteAccess::Unknown);
+            };
+            Ok::<_, WriteAccess>(dest_volume.write_access_at(&dest_path).await)
+        },
     )
     .await
     .unwrap_or_else(|unknown| unknown)
@@ -238,15 +256,12 @@ pub struct DestinationRootEcho {
 #[tauri::command]
 #[specta::specta]
 pub async fn destination_root_echo(dest_volume_id: String, dest_path: String) -> Option<DestinationRootEcho> {
-    let dest_volume = get_volume_manager()
-        .resolve(&dest_volume_id, Path::new(&dest_path))
-        .await
-        .volume?;
-    let echo = cmdr_fs::volume::root_echo(dest_volume.root(), Path::new(&dest_path))?;
+    let dest_volume = super::path_checks::box_volume(&dest_volume_id, &dest_path).await?;
+    let echo = cmdr_fs::volume::root_echo_at(dest_volume.root(), &wire_path::as_sent_std_path(&dest_path))?;
     Some(DestinationRootEcho {
-        root_folder: echo.root_folder.to_string_lossy().into_owned(),
-        resolved: echo.resolved.to_string_lossy().into_owned(),
-        stripped: echo.stripped.to_string_lossy().into_owned(),
+        root_folder: echo.root_folder.as_std_legacy().to_string_lossy().into_owned(),
+        resolved: echo.resolved.as_std_legacy().to_string_lossy().into_owned(),
+        stripped: echo.stripped.as_std_legacy().to_string_lossy().into_owned(),
     })
 }
 
@@ -276,6 +291,16 @@ pub async fn scan_volume_for_conflicts(
     let Ok(engine) = operations() else {
         return Err(VolumeScanError::DestinationVolumeNotFound { volume_id });
     };
+    // The preview names the place the write will: a typed `..` resolves as the start's does.
+    let dest_path = match wire_path::box_destination(&volume_id, &dest_path).await {
+        Ok(Some(resolved)) => resolved,
+        Ok(None) => dest_path,
+        Err(refusal) => return Err(refusal.into_scan_error(dest_path)),
+    };
+    // The sources are only hints for the dialog (types and sizes, the self-collision
+    // filter): a set the edge refuses (a `..` no pane sends) falls back to the
+    // name-only check the caller's items already allow, ❌ never a failed scan.
+    let source_paths = source_paths.and_then(|texts| wire_path::start_paths(texts.iter().map(String::as_str)).ok());
     engine
         .scan_volume_for_conflicts_within(
             Deadline::new(CONFLICT_CHECK_BUDGET),

@@ -5,6 +5,7 @@
 //! the stack is shared by lease with other test binaries, worktrees, and
 //! sessions. The same shape as `crates/cmdr-webdav`'s twin.
 
+use cmdr_fs::app_path::AppPath;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
@@ -18,6 +19,7 @@ use cmdr_fs::volume::{ConnectionState, Volume, VolumeError, VolumeReadStream};
 use tokio_util::sync::CancellationToken;
 use url::Url;
 
+use super::test_support::at;
 use super::testing::*;
 use super::{S3Volume, connect_s3_volume};
 use crate::params::{S3ConnectionParams, S3Provider};
@@ -115,7 +117,7 @@ async fn a_server_that_goes_away_is_reported_down_and_comes_back_on_its_own() {
 /// `hole_after` bytes went out and saying so on `holed`.
 async fn write_holing_at(
     volume: &S3Volume,
-    path: &std::path::Path,
+    path: &AppPath,
     bytes: Vec<u8>,
     hole_after: Option<(u64, &TcpProxy, &tokio::sync::Notify)>,
 ) -> Result<u64, VolumeError> {
@@ -157,7 +159,7 @@ async fn a_put_cut_off_by_an_outage_leaves_nothing_for_the_retry_to_trip_over() 
     // rather than whenever the backoff probes.
     volume.set_auto_reconnect(false);
     let key = format!("{}cut-off.bin", scratch_prefix("cut-off-put"));
-    let path = volume.root().join(&key);
+    let path = at(&volume, &key);
     // One PUT (under the part floor), well past what the sockets on the way
     // take in once the hole opens.
     let bytes = self_describing_bytes(24 * 1024 * 1024, "cut-off");

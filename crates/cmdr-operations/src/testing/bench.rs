@@ -34,7 +34,6 @@ use crate::types::{
     WriteProgressEvent, WriteSettledEvent, WriteSourceItemDoneEvent,
 };
 use cmdr_fs::volume::{DEFAULT_VOLUME_ID, Volume};
-use cmdr_local::LocalPosixVolume;
 use cmdr_operation_log::OperationLog;
 use cmdr_operation_log::capture::WriterJournal;
 use cmdr_operation_log::store::{OperationLogStoreError, open_read_connection, read_operation_items};
@@ -126,11 +125,7 @@ impl BenchEngine {
     /// A local volume over `root`, the destination a cross-volume copy streams
     /// into, on the host the engine itself runs on.
     pub fn local_volume(&self, root: impl Into<PathBuf>) -> Arc<dyn Volume> {
-        Arc::new(LocalPosixVolume::local_folder(
-            "Transfer bench",
-            root,
-            self.engine.host().volume_host().clone(),
-        ))
+        crate::local_disk::folder_volume("Transfer bench", root, self.engine.host().volume_host().clone())
     }
 
     /// A cross-volume copy through `copy_volumes_with_progress`: the chunked
@@ -149,9 +144,9 @@ impl BenchEngine {
             &op_id,
             &fresh_state(&self.engine),
             source_volume,
-            sources,
+            &super::app_paths_of(sources),
             dest_volume,
-            dest_path,
+            &super::app_path_of(dest_path),
             &VolumeCopyConfig::default(),
         )
         .await
@@ -170,7 +165,7 @@ impl BenchEngine {
         let state = Arc::new(ScanPreviewState {
             cancelled: AtomicBool::new(false),
             progress_interval: Duration::from_millis(WriteOperationConfig::default().progress_interval_ms),
-            mac_only: cmdr_fs::mac_only_files::MacOnlyFiles::Include,
+            os_junk: cmdr_fs::os_junk_files::OsJunkFiles::Include,
         });
         let events: Arc<dyn ScanPreviewEventSink> = Arc::new(DiscardPreviewEvents);
         let watchdog = ScanWatchdog::start(

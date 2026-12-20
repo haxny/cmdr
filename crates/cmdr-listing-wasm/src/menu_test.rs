@@ -5,6 +5,8 @@ use std::collections::BTreeSet;
 use serde_json::{Value, json};
 
 use crate::events_test::{ts_keys, ts_type_of_event};
+use cmdr_menu::spec::Platform;
+
 use crate::menu::{BarMenuView, Click, DemoMenu, MENU_COMMANDS, Row, RowLabel};
 
 fn find<'a>(rows: &'a [Row], id: &str) -> Option<&'a Row> {
@@ -197,7 +199,10 @@ fn another_window_in_front_greys_the_explorer_and_sends_edits_natively() {
     push(&menu, "activate_window_menu", json!({ "kind": "main" }));
     assert_eq!(
         emitted(menu.click("edit_copy")),
-        ("execute-command".to_string(), json!({ "commandId": "edit.copy" }))
+        (
+            "execute-command".to_string(),
+            json!({ "commandId": "edit.copy", "road": "relay" })
+        )
     );
 }
 
@@ -205,7 +210,10 @@ fn another_window_in_front_greys_the_explorer_and_sends_edits_natively() {
 fn a_command_row_sends_execute_command() {
     assert_eq!(
         emitted(DemoMenu::new().click("go_home")),
-        ("execute-command".to_string(), json!({ "commandId": "nav.goHome" }))
+        (
+            "execute-command".to_string(),
+            json!({ "commandId": "nav.goHome", "road": "relay" })
+        )
     );
 }
 
@@ -290,6 +298,79 @@ fn every_command_answers_and_a_stranger_is_refused() {
             .invoke("activate_window_menu", json!({ "kind": "?" }))
             .is_err()
     );
+}
+
+/// A Windows or Linux visitor gets their own OS's bar (D5's in-window bar), with no app menu:
+/// File ends with Quit, and the shortcuts read the way that OS spells them.
+#[test]
+fn a_windows_or_linux_visitor_gets_their_own_bar() {
+    for platform in [Platform::Windows, Platform::Linux] {
+        let menu = DemoMenu::for_platform(platform);
+        let bar = menu.bar();
+        let ids: Vec<&str> = bar.iter().map(|menu| menu.id.as_str()).collect();
+        assert!(!ids.contains(&"menu_app"), "{platform:?} has no app menu: {ids:?}");
+        assert_eq!(ids.first(), Some(&"menu_file"), "{platform:?}");
+        let last_row = bar[0].rows.iter().rev().find(|row| !matches!(row, Row::Separator));
+        assert!(
+            matches!(last_row, Some(Row::System { label: RowLabel::Key { key, .. } }) if key == "menu.file.quit"),
+            "{platform:?}'s File menu ends with Quit, greyed: {last_row:?}"
+        );
+        assert_eq!(shortcut(&menu, "new_tab").as_deref(), Some("Ctrl+T"), "{platform:?}");
+    }
+}
+
+/// A page can't quit its tab, so a Windows or Linux visitor's File > Quit (Exit on Windows) draws
+/// greyed and a pick does nothing, as a Mac visitor's app-menu Quit (an OS row) does.
+#[test]
+fn quit_is_greyed_for_every_visitor() {
+    for platform in [Platform::Windows, Platform::Linux, Platform::MacOs] {
+        let menu = DemoMenu::for_platform(platform);
+        let quit_items = menu
+            .bar()
+            .iter()
+            .flat_map(|menu| menu.rows.iter())
+            .filter(|row| row.id() == Some("quit"))
+            .count();
+        assert_eq!(quit_items, 0, "{platform:?} offers no live Quit row");
+        assert!(matches!(menu.click("quit"), Click::Nothing), "{platform:?}");
+    }
+}
+
+/// View > Show menu bar is greyed for a Windows or Linux visitor, as Quit is: the demo's own bar
+/// doesn't follow the setting (it isn't the app's bar yet), so a live row would only flip its check,
+/// a dead end (review of #1281). A pick does nothing, and the setting's push still moves the check;
+/// a Mac visitor's bar has no such row.
+#[test]
+fn show_menu_bar_is_greyed_where_the_demos_bar_ignores_it() {
+    for platform in [Platform::Windows, Platform::Linux] {
+        let menu = DemoMenu::for_platform(platform);
+        let bar = menu.bar();
+        let row = bar.iter().find_map(|menu| find(&menu.rows, "show_menu_bar"));
+        assert!(
+            matches!(row, Some(Row::Check { enabled: false, .. })),
+            "{platform:?} greys it: {row:?}"
+        );
+        assert!(matches!(menu.click("show_menu_bar"), Click::Nothing), "{platform:?}");
+        push(&menu, "sync_menu_show_menu_bar", json!({ "checked": false }));
+        assert!(!checked(&menu, "show_menu_bar"), "{platform:?}");
+    }
+    let mac = DemoMenu::new().bar();
+    assert!(mac.iter().all(|menu| find(&menu.rows, "show_menu_bar").is_none()));
+}
+
+/// A click and a rebind read the visitor's own bar, not the Mac's.
+#[test]
+fn a_windows_bar_clicks_and_rebinds_its_own_rows() {
+    let menu = DemoMenu::for_platform(Platform::Windows);
+    push(
+        &menu,
+        "update_menu_accelerator",
+        json!({ "commandId": "tab.new", "shortcut": "Ctrl+Alt+T" }),
+    );
+    assert_eq!(shortcut(&menu, "new_tab").as_deref(), Some("Ctrl+Alt+T"));
+    let (event, payload) = emitted(menu.click("new_tab"));
+    assert_eq!(event, "execute-command");
+    assert_eq!(payload["commandId"], "tab.new");
 }
 
 /// The four events a click sends carry exactly the keys `bindings.ts` declares for them.

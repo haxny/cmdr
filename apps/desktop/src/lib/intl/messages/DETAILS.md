@@ -130,10 +130,24 @@ The shape:
 - `screenshot`: a filename in `screenshots/` showing the string in context. One screenshot may serve many keys; many
   keys can name the same file. A screenshot REPLACES the need to describe layout in prose. It's populated by the capture
   harness, not by hand (see Screenshots below); it's an optional aid, so a key without one is fine.
+- `visibility` (optional): how a string that never shows in a screenshot reaches the person: `"tooltip"` (on hover or
+  behind an ⓘ), `"screenReader"` (an accessible name, a screen-reader-only line, an announcement), or `"never"` (an
+  internal label nothing displays). Absent means drawn on screen, which the coupler's OCR check then verifies (§
+  OCR-verified coupling). Hand-authored with the key, typed (`VISIBILITIES` in
+  `apps/desktop/scripts/screenshot-placement.ts`), and validated by `message-screenshots-fresh`, which fails on any
+  other value. **Why a field and not the words:** a word heuristic over key names and descriptions flagged 928 keys,
+  about 180 of them visible labels whose descriptions merely mention a tooltip or a screen reader (2026-11-25 migration,
+  checked against the OCR text). Set it on a new aria, tooltip, or announcement key; leave it off anything drawn on
+  screen.
 - `screenshotNote`: a translator-facing note, present ONLY on a REPRESENTATIVE coupling (see Screenshots below), that
   explains how a stand-in screenshot maps to this key ("this shows a different error, but your string is the
   title/explanation in this same pane"). Absent on direct (captured) couplings. Like `screenshot`, it's harness-written,
   never hand-authored, and stripped before runtime/codegen.
+- `identicalBranches` (`en` only, optional): `{ "<branch>": "<why>" }`, the branches of a per-OS block that repeat
+  `other`'s English on purpose because translations split there. Every settings-window pointer carries
+  `{ "windows": "…" }`: English says "Settings" on macOS and Windows, but French Windows says `Paramètres` where macOS
+  says `Réglages`. It lets `desktop-i18n-platform-select` accept that branch, and it shrink-wraps: naming `other`, a
+  missing branch, or one that already differs fails the check (`src/lib/intl/DETAILS.md` § Platform variants).
 - `agreesWith` (`en` only, optional): the key of the LABEL this value sits beside and agrees with in gender and number,
   for a value word English writes identically across rows (the managed card's per-row "Off":
   `@settings.managed.summary.usageStatsOff` carries `"agreesWith": "settings.managed.summary.usageStats"`). It takes the
@@ -210,6 +224,12 @@ What's where, and what's tracked:
 - `screenshots/*.png`: the captured images. **Gitignored and regenerable** (`screenshots/.gitignore`): they're large and
   re-render byte-for-byte on every run. A checkout without them degrades gracefully (the `@key` descriptions are the
   primary translator aid). Don't commit PNGs.
+- **The main clone's `screenshots/` folder is the machine's one image store**, so the images outlive the worktree that
+  took them (`apps/desktop/scripts/screenshot-store.ts`). A capture that finishes green copies its PNGs there (a no-op
+  in the main clone itself), and a new worktree starts with a copy of it (`scripts/worktree-hooks/post-create`).
+  **Why:** a recapture run in a worktree once landed its report and couplings while its images went with the removed
+  worktree, so 67 couplings named PNGs that existed nowhere. Publish only on green, the same rule that keeps the run's
+  rewrite of the tracked report, so the store never holds half a run.
 - `screenshots/capture-report.json`: **tracked.** The surface → keys map the driver records; the coupler's input and the
   freshness check's source of truth. The spec writes it (and `capture-skipped.json`) with plain `JSON.stringify`, so
   `i18n-capture.ts` runs `oxfmt` over both once a run finishes green; without that every capture leaves the next
@@ -218,7 +238,7 @@ What's where, and what's tracked:
   captured screenshot) vs **representative** (a stand-in, see below) vs **uncoupled** (no screenshot yet). Direct and
   representative are counted separately so a stand-in is never mistaken for a precise capture. Coverage is partial until
   the driver covers the full inventory. Its "Surfaces to review" tail is per-SURFACE rather than per-key: which surfaces
-  contributed no unique key (candidates to prune, see § Keeping the surface set honest) and which were captured at a
+  are no key's screenshot (candidates to prune, see § Keeping the surface set honest) and which were captured at a
   reduced UI zoom (their text is smaller than a user sees). The coupler runs `oxfmt` over it before finishing: it's
   rendered from scratch, and its reflowed prose and padded tables are the formatter's call, so without that step every
   regeneration hands the next `pnpm check` a format failure in a file nobody hand-edited.
@@ -289,6 +309,16 @@ Two things happen between "the surface is ready" and "the PNG is on disk", both 
   limit, and a surface captured below 100 % records `uiZoom` in the report so the coverage report can say so. ❗ Opt-in,
   not automatic: some surfaces scroll BY DESIGN (the command palette lists every command), and growing a window until
   such a list fits produces a screen-tall window showing nothing useful.
+- **Paging** (automatic once fitting runs out): a fitted surface still taller than the display, at 100 % after the zoom
+  ladder failed, is photographed page by page. `startScrollPaging` (`i18n-capture-frame.ts`) picks the frame's tallest
+  scroller and scrolls it to the top for the first shot, then each later page scrolls one visible height less a 48 px
+  overlap and lands as `<surface>-page-<n>.png`, its own report entry carrying the surface's keys. **Why:** one shot of
+  a settings section, the shortcut list, or a long Ask Cmdr thread showed its top while claiming every key below it (the
+  shortcuts shot named 212 command labels it showed about 12 of).
+- **States a shot must be in**: a key that only shows in a transient state gets a surface held in that state. Ask Cmdr's
+  tool lines are photographed running (`ask-cmdr-every-tool-running`) through the E2E-only `hold_tool_calls` command,
+  which parks every call before it dispatches, and a closed dropdown gets a surface with it open
+  (`multi-rename-letter-case`).
 - **Cropping** (`ShotOptions.cropSelector`): the registry-driven soft dialogs, toasts, and the `indexing-tile-*` review
   images are cropped to their own element; everything else keeps its window ON PURPOSE, because the window is the
   context. The plugin's `screenshot()` takes only a path, so the crop happens on our bytes (`cropPng`). The rect is
@@ -300,21 +330,54 @@ Two things happen between "the surface is ready" and "the PNG is on disk", both 
 ### Keeping the surface set honest
 
 The set only ever grows on its own: a new dialog adds a gallery row, which adds a surface. Nothing removes one, so every
-run reports the surfaces that resolved no key another captured surface also has (`coverage-report.md` § Surfaces to
-review). Dropping one costs no coverage; its keys simply couple to whichever surface keeps them.
+run reports the surfaces whose image no coupling names (`buildSurfaceReview`, `coverage-report.md` § Surfaces to
+review). No translator sees those images, and dropping one costs no coverage: each of its keys already couples to
+another surface.
 
-It's a suggestion, not a verdict. A surface that adds no unique key can still be the clearest picture of a key several
-surfaces share, and being the clearest is reason enough to keep it. To act on it: remove the surface's staging in
-`test/e2e-playwright/`, or add a gallery state to `DROPPED_GALLERY_STATES` in `i18n-capture-gallery.ts` with the surface
-that covers it. The gallery's own novel-keys rule can't catch these, because each one WAS novel when it ran and only a
-later surface made it redundant — run order alone would decide which of an overlapping pair survives.
+**Why "no key's screenshot" and not "no unique key"**: with OCR-verified coupling, a surface whose keys all render
+elsewhere can still be the one image that SHOWS them (the open menu over a dialog that only looked its rows up), and the
+old rule listed exactly those pictures for pruning. It's still a suggestion, not a verdict. To act on it: remove the
+surface's staging in `test/e2e-playwright/`, or add a gallery state to `DROPPED_GALLERY_STATES` in
+`i18n-capture-gallery.ts` with the surface that covers it. The gallery's own novel-keys rule can't catch these, because
+each one WAS novel when it ran and only a later surface made it redundant — run order alone would decide which of an
+overlapping pair survives.
+
+### OCR-verified coupling
+
+The report records what each surface LOOKED UP, which isn't what it shows: a closed menu resolves its rows, a settings
+section every row below the fold, a tool line its running words while it's photographed finished. Coupled on first
+lookup, 567 of 1,743 keys (32.5 %) pointed at an image without their English (OCR over the 2026-10-31 set, catalogs at
+`430b237b21`). So the coupler asks the image:
+
+- **The text**: `apps/desktop/scripts/screenshot-ocr.ts` reads each screenshot with macOS Vision
+  (`screenshot-ocr.swift`, compiled once per source version into `~/Library/Caches/com.veszelovszki.cmdr-capture/ocr/`)
+  and keeps the lines in the TRACKED `screenshots/ocr-text.json`, keyed by image SHA-256. A coupling run re-reads only
+  images whose bytes moved; off macOS, with no `swiftc`, or with the PNG absent, it keeps the tracked entry. `--check`
+  never reads an image, so CI (Linux) judges against the same text. About 20 s for 250 images.
+- **The match**: `apps/desktop/scripts/screenshot-text-match.ts` turns the English (the macOS branch of a per-OS block)
+  into literal runs, with a plural or select as a choice of branches and a placeholder as a break; raw values drop their
+  markdown and `{token}`s. Runs under three characters are skipped while a longer one exists. Matching folds quotes,
+  dashes, and OCR look-alikes, allows about one edit per 12 characters, and accepts a long run the window wrapped when
+  85 % of its words show. It agreed with the one-off Go prototype on all 1,743 keys and with eyeballing on about 90–95
+  %; the misses are short common words matching another element and lines a frame cuts off.
+- **The policy** (`placeKeys` in `apps/desktop/scripts/screenshot-placement.ts`): a key takes the first surface whose
+  image shows it. An image with no OCR text, a key whose `@key.visibility` says no picture shows it, and a Settings
+  search keyword list (`isSearchKeywordsKey`) are trusted as before, since their words can't be checked and the
+  control's surface is the right context. A key no image shows goes to a representative rule if one reaches it, else to
+  the first surface that looked it up with `NOT_SHOWN_NOTE`, so a translator knows the picture shows the surroundings,
+  not the string. The coverage report counts those as **Not shown**. After the paged recapture (2026-11-23), 1,789 keys
+  couple to an image that shows them and 194 carry the note; the Go prototype re-run over the result finds no direct
+  mismatch, so what's left is the matcher's own 5–10 % error.
+- **Paged surfaces lean on it**: every page of a paged surface (§ How a surface is framed) carries all the surface's
+  keys, and the OCR is what puts each key on the page that shows it.
 
 ### Direct vs representative couplings
 
 The coupler writes screenshots in two passes:
 
 - **Direct**: a key that rendered on a captured surface gets that surface's screenshot (no note). It assigns each key
-  its FIRST surface in the report's order (surfaces ordered narrow-to-broad, so the most-specific surface wins).
+  its FIRST surface in the report's order (surfaces ordered narrow-to-broad, so the most-specific surface wins) whose
+  image shows the key's text (§ OCR-verified coupling).
 - **Representative**: for a key STILL uncoupled after the direct pass that matches a curated prefix in
   `REPRESENTATIVE_SCREENSHOTS` (in `scripts/representative-screenshots.ts`), the coupler writes a STAND-IN screenshot (a
   real capture of the same panel/toast/dialog where the string appears), plus a `@key.screenshotNote` explaining the

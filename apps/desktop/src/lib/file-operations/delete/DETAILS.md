@@ -107,6 +107,10 @@ read as "already deleting" while the scan was still counting.
 
 - **Dangling symlinks**: `symlink_metadata()` instead of `path.exists()`. A dangling symlink (target deleted) is still a
   valid item to trash/delete.
+- **A link to a folder** (a macOS symlink, a Windows junction) lists as a folder, but the title counts it as a file
+  (`generateDeleteTitle`): only the link goes, and the scan's count line counts it as one file, so the two agree
+  (#1432). The link notice says "link" on Windows, where the listing can't tell a junction from a symlink, and "symlink"
+  elsewhere.
 - **Locked files**: `trashItemAtURL` refuses a Locked item, and so does a permanent delete. Both say so and suggest
   unlocking via Finder; the trash reads it as `TrashRefusalKind::Locked` (backend `delete/DETAILS.md` § "What a batch
   trash reports").
@@ -203,6 +207,12 @@ an item in the trash on purpose, because a rollback never overwrites.
 - `goToTrashedItems(explorer, operationId, fromPath)` (the toast button) reads the recorded in-trash path out of the
   journal and lands the cursor on the item, falling back to the volume trash when no location was recorded or the
   journal read throws.
+
+Both first ask `openTrashView` (`open_trash_view`): where the OS draws the trash itself, no folder a pane lists, it
+opens there. Today that's Windows' Recycle Bin, opened in File Explorer when the drive keeps one; macOS and Linux answer
+`noView` with no I/O and take the pane path above. Asked first in the toast too, since the journaled place of a Recycle
+Bin item is a `$R…` name in `$Recycle.Bin`, nothing a pane should land on (#1332, the decision:
+`crates/cmdr-operations/src/delete/DETAILS.md` § "Windows: the Recycle Bin").
 
 Neither entry throws. The toast calls `goToTrashedItems` with `void`, so a rejection would escape as an unhandled one
 and auto-send an error report for what is usually a slow drive: `get_trash_dir` answers `MutationError::TimedOut` after

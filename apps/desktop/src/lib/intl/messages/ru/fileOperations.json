@@ -128,13 +128,13 @@
   "@fileOperations.delete.foldersPart": {
     "sourceHash": "9bd56b2"
   },
-  "fileOperations.delete.symlinkNoticeSingle": "Этот объект — символическая ссылка. Будет удалена только ссылка, а не то, на что она указывает.",
+  "fileOperations.delete.symlinkNoticeSingle": "{platform, select, windows {Этот объект — ссылка. Будет удалена только ссылка, а не то, на что она указывает.} other {Этот объект — символическая ссылка. Будет удалена только ссылка, а не то, на что она указывает.}}",
   "@fileOperations.delete.symlinkNoticeSingle": {
-    "sourceHash": "c5a4259"
+    "sourceHash": "85fb1a0"
   },
-  "fileOperations.delete.symlinkNoticeMany": "В выделенном есть {countText} {count, plural, one {символическая ссылка} few {символические ссылки} many {символических ссылок} other {символической ссылки}}. Будут удалены только сами ссылки, а не то, на что они указывают.",
+  "fileOperations.delete.symlinkNoticeMany": "{platform, select, windows {В выделенном есть {countText} {count, plural, one {ссылка} few {ссылки} many {ссылок} other {ссылки}}. Будут удалены только сами ссылки, а не то, на что они указывают.} other {В выделенном есть {countText} {count, plural, one {символическая ссылка} few {символические ссылки} many {символических ссылок} other {символической ссылки}}. Будут удалены только сами ссылки, а не то, на что они указывают.}}",
   "@fileOperations.delete.symlinkNoticeMany": {
-    "sourceHash": "56b3f52"
+    "sourceHash": "9831d2f"
   },
   "fileOperations.mkfile.notCreatedToast": "Cmdr не удалось создать файл «{name}». {reason}",
   "@fileOperations.mkfile.notCreatedToast": {
@@ -154,7 +154,7 @@
   },
   "fileOperations.mkfile.nameAria": "Имя файла",
   "@fileOperations.mkfile.nameAria": {
-    "sourceHash": "3efed3d"
+    "sourceHash": "971b974"
   },
   "fileOperations.mkfile.placeholder": "Пример: заметки.txt",
   "@fileOperations.mkfile.placeholder": {
@@ -404,20 +404,20 @@
   "@fileOperations.transferDialog.rememberedOverwriteNote": {
     "sourceHash": "7456023"
   },
-  "fileOperations.transferDialog.macOnlyFiles.toggle": "Пропускать скрытые файлы только для Mac (.DS_Store, ._*)",
-  "@fileOperations.transferDialog.macOnlyFiles.toggle": {
-    "sourceHash": "0f28753"
+  "fileOperations.transferDialog.osJunkFiles.toggle": "Пропускать ненужные служебные файлы (.DS_Store, Thumbs.db и другие)",
+  "@fileOperations.transferDialog.osJunkFiles.toggle": {
+    "sourceHash": "03843fd"
   },
-  "fileOperations.transferDialog.macOnlyFiles.dontAskAgain": "Больше не спрашивать",
-  "@fileOperations.transferDialog.macOnlyFiles.dontAskAgain": {
+  "fileOperations.transferDialog.osJunkFiles.dontAskAgain": "Больше не спрашивать",
+  "@fileOperations.transferDialog.osJunkFiles.dontAskAgain": {
     "sourceHash": "3f6e4da"
   },
-  "fileOperations.transferDialog.macOnlyFiles.includingByDefault": "По умолчанию не пропускаются",
-  "@fileOperations.transferDialog.macOnlyFiles.includingByDefault": {
+  "fileOperations.transferDialog.osJunkFiles.includingByDefault": "По умолчанию не пропускаются",
+  "@fileOperations.transferDialog.osJunkFiles.includingByDefault": {
     "sourceHash": "23a2743"
   },
-  "fileOperations.transferDialog.macOnlyFiles.skippingByDefault": "По умолчанию пропускаются",
-  "@fileOperations.transferDialog.macOnlyFiles.skippingByDefault": {
+  "fileOperations.transferDialog.osJunkFiles.skippingByDefault": "По умолчанию пропускаются",
+  "@fileOperations.transferDialog.osJunkFiles.skippingByDefault": {
     "sourceHash": "1837ebb"
   },
   "fileOperations.transferDialog.rememberChoice": "Запомнить этот выбор",
@@ -428,9 +428,9 @@
   "@fileOperations.transferDialog.rememberChoiceInfoLabel": {
     "sourceHash": "30496d1"
   },
-  "fileOperations.transferDialog.rememberChoiceHelp": "В следующий раз Cmdr начнет с этого варианта, а изменить его можно в настройках. Если этот вариант перезаписывает файлы, сначала появится предупреждение.",
+  "fileOperations.transferDialog.rememberChoiceHelp": "{platform, select, windows {В следующий раз Cmdr начнет с этого варианта, а изменить его можно в параметрах. Если этот вариант перезаписывает файлы, сначала появится предупреждение.} linuxGnome {В следующий раз Cmdr начнет с этого варианта, а изменить его можно в параметрах. Если этот вариант перезаписывает файлы, сначала появится предупреждение.} linuxKde {В следующий раз Cmdr начнет с этого варианта, а изменить его можно в окне «Настроить Cmdr». Если этот вариант перезаписывает файлы, сначала появится предупреждение.} other {В следующий раз Cmdr начнет с этого варианта, а изменить его можно в настройках. Если этот вариант перезаписывает файлы, сначала появится предупреждение.}}",
   "@fileOperations.transferDialog.rememberChoiceHelp": {
-    "sourceHash": "c26d762"
+    "sourceHash": "b23a78a"
   },
   "fileOperations.transferDialog.typeMismatchWarning": "В некоторых конфликтах файл и папка имеют одинаковое имя. Замена затронет объекты другого типа, включая все содержимое папки.",
   "@fileOperations.transferDialog.typeMismatchWarning": {
@@ -528,6 +528,14 @@
   "@fileOperations.transferProgress.rollbackUnavailableOtherTooltip": {
     "sourceHash": "e9f64aa"
   },
+  "fileOperations.transferProgress.titleRollingBackCopy": "Удаление скопированного…",
+  "@fileOperations.transferProgress.titleRollingBackCopy": {
+    "sourceHash": "ac027fd"
+  },
+  "fileOperations.transferProgress.titleRollingBackMove": "Перемещение файлов обратно…",
+  "@fileOperations.transferProgress.titleRollingBackMove": {
+    "sourceHash": "8ccf626"
+  },
   "fileOperations.transferProgress.titleRollingBack": "Откат…",
   "@fileOperations.transferProgress.titleRollingBack": {
     "sourceHash": "f89ef2e"
@@ -579,6 +587,10 @@
   "fileOperations.transferProgress.waitingForVolume": "Ожидаем, пока {volume} снова появится в сети…",
   "@fileOperations.transferProgress.waitingForVolume": {
     "sourceHash": "41d20d0"
+  },
+  "fileOperations.transferProgress.outgrewCount": "Найдено больше, чем при подсчете",
+  "@fileOperations.transferProgress.outgrewCount": {
+    "sourceHash": "e731adb"
   },
   "fileOperations.transferProgress.stallNotice": "Нет прогресса уже {duration}",
   "@fileOperations.transferProgress.stallNotice": {
@@ -876,13 +888,13 @@
   "@fileOperations.alreadyGone.neverShowAgain": {
     "sourceHash": "c9e19cb"
   },
-  "fileOperations.lockedSources.title": "Переместить защищенные объекты?",
+  "fileOperations.lockedSources.title": "{platform, select, windows {Переместить объекты только для чтения?} other {Переместить защищенные объекты?}}",
   "@fileOperations.lockedSources.title": {
-    "sourceHash": "69c0785"
+    "sourceHash": "28b2287"
   },
-  "fileOperations.lockedSources.message": "{count, plural, one {{countText} перемещаемый объект защищен. Cmdr может снять с него защиту только на время перемещения и снова защитить его на новом месте.} few {{countText} перемещаемых объекта защищены. Cmdr может снять с них защиту только на время перемещения и снова защитить их на новом месте.} many {{countText} перемещаемых объектов защищены. Cmdr может снять с них защиту только на время перемещения и снова защитить их на новом месте.} other {{countText} перемещаемого объекта защищены. Cmdr может снять с них защиту только на время перемещения и снова защитить их на новом месте.}}",
+  "fileOperations.lockedSources.message": "{platform, select, windows {{count, plural, one {{countText} перемещаемый объект доступен только для чтения. Cmdr может разрешить запись в него только на время перемещения и на новом месте снова сделать его доступным только для чтения.} few {{countText} перемещаемых объекта доступны только для чтения. Cmdr может разрешить запись в них только на время перемещения и на новом месте снова сделать их доступными только для чтения.} many {{countText} перемещаемых объектов доступны только для чтения. Cmdr может разрешить запись в них только на время перемещения и на новом месте снова сделать их доступными только для чтения.} other {{countText} перемещаемого объекта доступны только для чтения. Cmdr может разрешить запись в них только на время перемещения и на новом месте снова сделать их доступными только для чтения.}}} other {{count, plural, one {{countText} перемещаемый объект защищен. Cmdr может снять с него защиту только на время перемещения и снова защитить его на новом месте.} few {{countText} перемещаемых объекта защищены. Cmdr может снять с них защиту только на время перемещения и снова защитить их на новом месте.} many {{countText} перемещаемых объектов защищены. Cmdr может снять с них защиту только на время перемещения и снова защитить их на новом месте.} other {{countText} перемещаемого объекта защищены. Cmdr может снять с них защиту только на время перемещения и снова защитить их на новом месте.}}}}",
   "@fileOperations.lockedSources.message": {
-    "sourceHash": "a82868b"
+    "sourceHash": "ee469fc"
   },
   "fileOperations.lockedSources.moreItems": "{count, plural, one {и еще {countText} объект} few {и еще {countText} объекта} many {и еще {countText} объектов} other {и еще {countText} объекта}}",
   "@fileOperations.lockedSources.moreItems": {
@@ -892,13 +904,13 @@
   "@fileOperations.lockedSources.moveAnyway": {
     "sourceHash": "c3d9351"
   },
-  "fileOperations.lockedSources.skip": "Пропустить защищенные объекты",
+  "fileOperations.lockedSources.skip": "{platform, select, windows {Пропустить объекты только для чтения} other {Пропустить защищенные объекты}}",
   "@fileOperations.lockedSources.skip": {
-    "sourceHash": "e70b85a"
+    "sourceHash": "2fd312f"
   },
-  "fileOperations.lockedSources.heldToast": "У перемещения есть вопрос к вам о защищенных объектах. Вы увидите его, как только закроется открытое диалоговое окно.",
+  "fileOperations.lockedSources.heldToast": "{platform, select, windows {У перемещения есть вопрос к вам об объектах только для чтения. Вы увидите его, как только закроется открытое диалоговое окно.} other {У перемещения есть вопрос к вам о защищенных объектах. Вы увидите его, как только закроется открытое диалоговое окно.}}",
   "@fileOperations.lockedSources.heldToast": {
-    "sourceHash": "c76d27a"
+    "sourceHash": "4764e05"
   },
   "fileOperations.transferProgress.progressBytes": "Байты",
   "@fileOperations.transferProgress.progressBytes": {
@@ -1304,9 +1316,9 @@
   "@fileOperations.resticPassword.inputAria": {
     "sourceHash": "3e39703"
   },
-  "fileOperations.resticPassword.remember": "{platform, select, macos {Запомнить в Связке ключей} windows {Запомнить пароль} other {Запомнить в хранилище ключей}}",
+  "fileOperations.resticPassword.remember": "{platform, select, macos {Запомнить в Связке ключей} windows {Запомнить пароль} linuxKde {Запомнить в бумажнике KDE} other {Запомнить в хранилище ключей}}",
   "@fileOperations.resticPassword.remember": {
-    "sourceHash": "42237e1"
+    "sourceHash": "62783bd"
   },
   "fileOperations.resticPassword.checking": "Проверка пароля…",
   "@fileOperations.resticPassword.checking": {
@@ -1316,21 +1328,45 @@
   "@fileOperations.resticPassword.unreachable": {
     "sourceHash": "cc4542d"
   },
-  "fileOperations.validation.disallowedChars": "{kind, select, folder {Имя папки не может содержать «/» или нулевые символы} other {Имя файла не может содержать «/» или нулевые символы}}",
-  "@fileOperations.validation.disallowedChars": {
-    "sourceHash": "1a3c594"
+  "fileOperations.validation.disallowedCharacter": "{kind, select, folder {Здесь имя папки не может содержать символ «{character}»} other {Здесь имя файла не может содержать символ «{character}»}}",
+  "@fileOperations.validation.disallowedCharacter": {
+    "sourceHash": "7bae6c0"
+  },
+  "fileOperations.validation.reservedName": "{kind, select, folder {Имя «{name}» зарезервировано системой Windows, поэтому здесь его нельзя дать папке} other {Имя «{name}» зарезервировано системой Windows, поэтому здесь его нельзя дать файлу}}",
+  "@fileOperations.validation.reservedName": {
+    "sourceHash": "72cfc4d"
+  },
+  "fileOperations.validation.endsWithSpaceOrPeriod": "{kind, select, folder {Здесь имя папки не может заканчиваться пробелом или точкой} other {Здесь имя файла не может заканчиваться пробелом или точкой}}",
+  "@fileOperations.validation.endsWithSpaceOrPeriod": {
+    "sourceHash": "da6de8e"
   },
   "fileOperations.validation.empty": "{kind, select, folder {Имя папки не может быть пустым} other {Имя файла не может быть пустым}}",
   "@fileOperations.validation.empty": {
     "sourceHash": "2a25343"
   },
-  "fileOperations.validation.nameTooLong": "{kind, select, folder {Слишком длинное имя папки ({byteCount}/{maxBytes} {max, plural, one {байт} few {байта} many {байт} other {байта}})} other {Слишком длинное имя файла ({byteCount}/{maxBytes} {max, plural, one {байт} few {байта} many {байт} other {байта}})}}",
-  "@fileOperations.validation.nameTooLong": {
-    "sourceHash": "4978a6f"
+  "fileOperations.validation.dotName": "{kind, select, folder {Имя папки не может быть «.» или «..»} other {Имя файла не может быть «.» или «..»}}",
+  "@fileOperations.validation.dotName": {
+    "sourceHash": "bfa0ccb"
   },
-  "fileOperations.validation.pathTooLong": "Слишком длинный полный путь ({byteCount}/{maxBytes} {max, plural, one {байт} few {байта} many {байт} other {байта}})",
-  "@fileOperations.validation.pathTooLong": {
-    "sourceHash": "9aa3b43"
+  "fileOperations.validation.nameLength": "{kind, select, folder {Слишком длинное имя папки ({length}/{maxLength} {unit, select, bytes {{max, plural, one {байт} few {байта} many {байт} other {байта}}} other {{max, plural, one {символ} few {символа} many {символов} other {символа}}}})} other {Слишком длинное имя файла ({length}/{maxLength} {unit, select, bytes {{max, plural, one {байт} few {байта} many {байт} other {байта}}} other {{max, plural, one {символ} few {символа} many {символов} other {символа}}}})}}",
+  "@fileOperations.validation.nameLength": {
+    "sourceHash": "acef623"
+  },
+  "fileOperations.validation.pathLength": "Слишком длинный полный путь ({length}/{maxLength} {unit, select, bytes {{max, plural, one {байт} few {байта} many {байт} other {байта}}} other {{max, plural, one {символ} few {символа} many {символов} other {символа}}}})",
+  "@fileOperations.validation.pathLength": {
+    "sourceHash": "1791bc2"
+  },
+  "fileOperations.validation.notPortable.windowsCharacter": "{format, select, smbShare {Имена с символом «{character}» не будут работать в Windows} other {Имена с символом «{character}» не будут работать в Windows и Linux}}",
+  "@fileOperations.validation.notPortable.windowsCharacter": {
+    "sourceHash": "66201fa"
+  },
+  "fileOperations.validation.notPortable.reservedName": "{format, select, smbShare {Имя «{name}» зарезервировано в Windows, поэтому там такое имя работать не будет, а общая папка может показывать его под другим именем} other {Имя «{name}» зарезервировано в Windows, поэтому там такое имя работать не будет}}",
+  "@fileOperations.validation.notPortable.reservedName": {
+    "sourceHash": "b46ff0c"
+  },
+  "fileOperations.validation.notPortable.endsWithSpaceOrPeriod": "{format, select, smbShare {Имена, которые заканчиваются пробелом или точкой, не будут работать в Windows} other {Имена, которые заканчиваются пробелом или точкой, не будут работать в Windows и Linux}}",
+  "@fileOperations.validation.notPortable.endsWithSpaceOrPeriod": {
+    "sourceHash": "86ce7a7"
   },
   "fileOperations.validation.extensionChangeBlocked": "Менять расширение файла не разрешено (было «{oldExt}»)",
   "@fileOperations.validation.extensionChangeBlocked": {
@@ -1360,13 +1396,17 @@
   "@fileOperations.validation.pathNullChar": {
     "sourceHash": "271149f"
   },
-  "fileOperations.validation.pathTotalTooLong": "Слишком длинный путь ({byteCount}/{maxBytes} {max, plural, one {байт} few {байта} many {байт} other {байта}})",
-  "@fileOperations.validation.pathTotalTooLong": {
-    "sourceHash": "dd75780"
+  "fileOperations.validation.typedPathLength": "Слишком длинный путь ({length}/{maxLength} {unit, select, bytes {{max, plural, one {байт} few {байта} many {байт} other {байта}}} other {{max, plural, one {символ} few {символа} many {символов} other {символа}}}})",
+  "@fileOperations.validation.typedPathLength": {
+    "sourceHash": "f953ea2"
   },
-  "fileOperations.validation.pathSegmentTooLong": "Слишком длинное имя папки в пути ({byteCount}/{maxBytes} {max, plural, one {байт} few {байта} many {байт} other {байта}})",
-  "@fileOperations.validation.pathSegmentTooLong": {
-    "sourceHash": "c0773d3"
+  "fileOperations.validation.typedSegmentLength": "Слишком длинное имя папки в пути ({length}/{maxLength} {unit, select, bytes {{max, plural, one {байт} few {байта} many {байт} other {байта}}} other {{max, plural, one {символ} few {символа} many {символов} other {символа}}}})",
+  "@fileOperations.validation.typedSegmentLength": {
+    "sourceHash": "50ce47b"
+  },
+  "fileOperations.transferDialog.namePortability": "{count, plural, one {{alsoLinux, select, yes {{countText} имя здесь не будет работать в Windows и Linux: «{example}»} other {{countText} имя здесь не будет работать в Windows: «{example}»}}} few {{alsoLinux, select, yes {{countText} имени здесь не будут работать в Windows и Linux, например «{example}»} other {{countText} имени здесь не будут работать в Windows, например «{example}»}}} many {{alsoLinux, select, yes {{countText} имен здесь не будут работать в Windows и Linux, например «{example}»} other {{countText} имен здесь не будут работать в Windows, например «{example}»}}} other {{alsoLinux, select, yes {{countText} имени здесь не будут работать в Windows и Linux, например «{example}»} other {{countText} имени здесь не будут работать в Windows, например «{example}»}}}}",
+  "@fileOperations.transferDialog.namePortability": {
+    "sourceHash": "e8c7d0f"
   },
   "fileOperations.transferTree.treeLabel": "Файлы этой передачи",
   "@fileOperations.transferTree.treeLabel": {

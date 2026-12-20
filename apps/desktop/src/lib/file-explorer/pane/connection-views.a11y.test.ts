@@ -8,8 +8,8 @@
  * costs"). Each block below keeps its view's own doc comment, props, and
  * assertions.
  *
- * `NetworkMountView` and `SearchResultsView` stay in their own files: each
- * mocks a dozen modules nothing else here touches, and folding them in would
+ * `SearchResultsView` stays in its own file: it
+ * mocks a dozen modules nothing else here touches, and folding it in would
  * hand every other block stubs it never had.
  */
 
@@ -18,6 +18,13 @@ import { mount, tick } from 'svelte'
 import { expectNoA11yViolations } from '#lib/test-a11y.js'
 import { withPlatform } from '#lib/platform/test-platform.js'
 import { RECONNECT_DELAYS_MS } from '../network/smb-reconnect-manager.svelte'
+import { WAIT_REVEAL_AFTER_MS } from '#lib/ui/wait-reveal.js'
+
+/** A wait's view stays empty for its quiet start (`RemoteConnectView`): audit what it shows after. */
+async function pastTheGrace(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, WAIT_REVEAL_AFTER_MS + 10))
+  await tick()
+}
 
 // The union of what these four views reach for, over the real module: each
 // source file mocked a disjoint slice of it, so a bare union would hand a view
@@ -161,7 +168,7 @@ describe('RemoteConnectView a11y', () => {
       target,
       props: { name: 'Testnas', state: { kind: 'connecting' as const, cancel: vi.fn() } },
     })
-    await tick()
+    await pastTheGrace()
     await expectNoA11yViolations(target)
   })
 
@@ -214,7 +221,7 @@ describe('RemoteConnectView a11y', () => {
         },
       },
     })
-    await tick()
+    await pastTheGrace()
     await expectNoA11yViolations(target)
   })
 
@@ -236,7 +243,7 @@ describe('RemoteConnectView a11y', () => {
         },
       },
     })
-    await tick()
+    await pastTheGrace()
     await expectNoA11yViolations(target)
   })
 
@@ -276,7 +283,7 @@ describe('RemoteConnectView a11y', () => {
         },
       },
     })
-    await tick()
+    await pastTheGrace()
     await expectNoA11yViolations(target)
   })
 

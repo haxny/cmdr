@@ -30,7 +30,7 @@ or `terms.json` aren't repeated here.
 - Reserved-shortcut reasons are nominalized (`das Sperren des Bildschirms`) because they sit in the conflict warning's
   `(…)` aside.
 
-## Zeitangaben und Beispiel-Platzhalter (`queryUi.age.*`, `fileOperations.mkdir.placeholder`, `fileOperations.mkfile.placeholder`, `feedback.dialog.placeholder`, `settings.analytics.email.description`)
+## Zeitangaben und Beispiel-Platzhalter (`queryUi.age.*`, `fileOperations.mkdir.placeholder`, `fileOperations.mkfile.placeholder`, `feedback.dialog.placeholder`)
 
 - „{count}m ago“ → `vor {count} Min.` (tight tooltip).
 
@@ -275,7 +275,7 @@ or `terms.json` aren't repeated here.
 
 ## Der zugängliche Name muss die sichtbare Beschriftung enthalten (WCAG 2.5.3, `fileOperations.transferProgress.pause`, `queue.row.pause`, `queryUi.scope.toggle.caseSensitiveAria`)
 
-- `Anhalten` sits inside `Diesen Vorgang anhalten`, which is why the button isn't `Pause`; `/` counts for containment.
+- `Anhalten` sits inside `Diesen Vorgang anhalten`, so the button isn’t `Pause`; `/` counts for containment.
 - `Groß-/Kleinschreibung beachten` (the positive of macOS „… ignorieren“), wrapped as
   `Beim Abgleich Groß-/Kleinschreibung beachten`.
 
@@ -372,7 +372,7 @@ Deliberate splits (don't unify):
 - Bare `Pakete` (Office documents and .jar/.apk), broader than the `App-Pakete` card; the frame copies
   `settings.archives.zip.description`.
 
-## Der Server-Hub: Verbindungszustände, Trennen und Vergessen (`servers.*`, `fileExplorer.navigation.connectionTooltip*`, `.disconnect*`, `.forget*`, `fileExplorer.network.browser.*Host*`, `fileExplorer.network.share.useGuest`/`.signInAs`)
+## Die Serverliste: Verbindungszustände, Trennen und Vergessen (`servers.*`, `fileExplorer.navigation.connectionTooltip*`, `.disconnect*`, `.forget*`, `fileExplorer.network.browser.*Host*`, `fileExplorer.network.share.useGuest`/`.signInAs`)
 
 - Disconnecting ends the connection: `Cmdr konnte die Verbindung zu {name} nicht trennen.`, aria
   `Verbindung zu {name} trennen` (Apple's FileProvider), never `{name} trennen`.
@@ -397,8 +397,7 @@ Deliberate splits (don't unify):
   file date.
 - `Gespeichert`, never Podcasts' `Gesichert`. `Wartet darauf, dass du den Schlüssel prüfst` (verb over noun pile).
   „Local network discovery is off.“ → `Die Suche im lokalen Netzwerk ist ausgeschaltet.`
-- `servers.hub.rowCount` has identical branches (`{countText} Server`), deliberately. „Disconnect server“ →
-  `Verbindung zum Server trennen`. `Places` → `Orte` (Finder), buckets too.
+- „Disconnect server“ → `Verbindung zum Server trennen`. `Places` → `Orte` (Finder), buckets too.
 
 ## Das Verbindungsblatt, der Hostschlüssel und die zwei Vorschauzeilen (`servers.sheet.*`, `servers.hostKey.*`, `servers.paneState.signedOut`/`.signIn`/`.hostKeyChanged*`, `goToPath.dialog.opensServer`/`.addsServer`, `commands.serversConnect.label`)
 
@@ -668,7 +667,7 @@ Apple's `Dock.app` `DockMenus.strings` supplies almost every phrase (`KEEP_IN_DO
 
 - `Ein`/`Aus` like `settings.*`; caret → `Einfügemarke` (macOS 27 AppKit); `Beginnt mit` like Finder's rename.
 
-## NFS-Server: Freigaben, Benutzer-ID und die Absagen (`servers.sheet.nfs*`, `servers.sheet.identityLockedNfs`, `servers.refusal.export*`, `servers.refusal.reservedPortRequired`, `servers.hub.nfsHint*`)
+## NFS-Server: Freigaben, Benutzer-ID und die Absagen (`servers.sheet.nfs*`, `servers.sheet.identityLockedNfs`, `servers.refusal.export*`, `servers.refusal.reservedPortRequired`)
 
 - export → `Freigabe` / `NFS-Freigabe`, never `Export`: German NAS forums, Linux docs, and Synology's DE help all say
   so. The field label is `Freigabe`.
@@ -694,3 +693,12 @@ Apple's `Dock.app` `DockMenus.strings` supplies almost every phrase (`KEEP_IN_DO
   `Warum:` like `Warum?`.
 - Pills pair `Du kannst das widerrufen:` / `Das lässt sich nicht widerrufen:`; the app's notice is a `Hinweis` (not
   `Notiz`); tick box → `einbeziehen` (macOS „Anhänge einbeziehen“).
+
+## Erzähl mir etwas darüber (`aboutThis.*`, `commands.fileTellMeAbout.*`, `ai.cloudConsent.aboutThis.*`)
+
+- `Erzähl mir etwas darüber` (the chat draft: `Erzähl mir mehr darüber.`), the card `die Karte`. AI take →
+  `KI-Kommentar` (❌ `Urteil`/`Einschätzung`: never a verdict). Record → `Vermerk`, recorded → `vermerkt` /
+  `laut Vermerk`: a claim, never `registriert`. Deeper read → `genauerer Blick`.
+- Standard folders by their Finder names after `Ordner` (`Dein Ordner „Library“`, `Der Ordner „Benutzer:innen“`, live
+  `SystemFolderLocalizations` de.lproj); `mechanics.json` exempts the quoted folder name. Ticket →
+  `Notarisierungsnachweis` (tentative, no Apple term in the pile).

@@ -103,3 +103,69 @@ fn each_unix_names_its_own_numbers() {
         OsErrorClass::OperationNotSupported
     );
 }
+
+/// A Windows share answers a folder's flush with `ERROR_INVALID_FUNCTION` (verified on
+/// Windows 10 22H2 against `\\localhost\C$`, 2026-11-22): a sync the filesystem doesn't
+/// offer, so the copy's durability pass counts it as done instead of warning that the
+/// copies may not be written.
+#[cfg(windows)]
+#[test]
+fn a_share_refusing_a_folder_flush_is_a_sync_it_does_not_offer() {
+    let refused = std::io::Error::from_raw_os_error(1);
+    assert_eq!(OsErrorClass::of_io(&refused), Some(OsErrorClass::Unsupported));
+    assert!(crate::durable::is_sync_unsupported(&refused));
+    assert_eq!(
+        OsErrorClass::Unsupported.host_code(),
+        Some(50),
+        "ERROR_NOT_SUPPORTED stays the class's code"
+    );
+}
+
+/// A drive pulled under a running copy answers its open handles with one of these, and each
+/// must read as the drive going away (task 39), ❌ never a generic I/O error.
+#[cfg(windows)]
+#[test]
+fn a_drive_that_went_away_reads_as_no_device() {
+    for (code, class) in [
+        (21, OsErrorClass::NoDevice),
+        (55, OsErrorClass::NoDevice),
+        (1006, OsErrorClass::NoDevice),
+        (1112, OsErrorClass::NoDevice),
+        (1167, OsErrorClass::DeviceNotConfigured),
+        (1617, OsErrorClass::DeviceNotConfigured),
+    ] {
+        let gone = std::io::Error::from_raw_os_error(code);
+        assert_eq!(OsErrorClass::of_io(&gone), Some(class), "error {code}");
+    }
+    assert_eq!(
+        OsErrorClass::NoDevice.host_code(),
+        Some(21),
+        "ERROR_NOT_READY stays the class's code"
+    );
+}
+
+/// On a share, `ERROR_DEV_NOT_EXIST` is the link dropping, which the transfer engine retries
+/// and waits out; on a local drive it's the drive going away.
+#[cfg(windows)]
+#[test]
+fn a_share_dropping_is_transport_and_a_drive_leaving_is_not() {
+    let gone = std::io::Error::from_raw_os_error(55);
+    let on_share = OsErrorClass::of_io_at(&gone, r"\\testnas.local\media\a.txt").expect("an OS code");
+    assert!(on_share.is_transport(), "{on_share:?}");
+    let long_unc = OsErrorClass::of_io_at(&gone, r"\\?\UNC\testnas.local\media\a.txt");
+    assert!(long_unc.is_some_and(OsErrorClass::is_transport), "{long_unc:?}");
+    let system = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".to_owned());
+    let local = format!(r"{system}\x.txt");
+    assert_eq!(OsErrorClass::of_io_at(&gone, &local), Some(OsErrorClass::NoDevice));
+    assert_eq!(
+        OsErrorClass::of_io_at(&gone, &format!(r"\\?\{system}\x.txt")),
+        Some(OsErrorClass::NoDevice),
+        "a long local path is no share"
+    );
+    let not_ready = std::io::Error::from_raw_os_error(21);
+    assert_eq!(
+        OsErrorClass::of_io_at(&not_ready, r"\\testnas.local\media"),
+        Some(OsErrorClass::NoDevice),
+        "only the share table's codes read differently"
+    );
+}

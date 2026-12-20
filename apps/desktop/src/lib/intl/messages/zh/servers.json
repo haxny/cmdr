@@ -15,25 +15,9 @@
   "@servers.pinHint.gotIt": {
     "sourceHash": "5ad3dbd"
   },
-  "servers.hub.colName": "名称",
-  "@servers.hub.colName": {
-    "sourceHash": "dcd1d52"
-  },
   "servers.hub.colType": "类型",
   "@servers.hub.colType": {
     "sourceHash": "baaddf7"
-  },
-  "servers.hub.colAddress": "地址",
-  "@servers.hub.colAddress": {
-    "sourceHash": "56ef8f2"
-  },
-  "servers.hub.colStatus": "状态",
-  "@servers.hub.colStatus": {
-    "sourceHash": "920e413"
-  },
-  "servers.hub.colLastUsed": "上次使用时间",
-  "@servers.hub.colLastUsed": {
-    "sourceHash": "830ec7f"
   },
   "servers.hub.addServer": "添加服务器…",
   "@servers.hub.addServer": {
@@ -46,6 +30,10 @@
   "servers.hub.status.saved": "已保存",
   "@servers.hub.status.saved": {
     "sourceHash": "b5c120b"
+  },
+  "servers.hub.status.notConnected": "未连接",
+  "@servers.hub.status.notConnected": {
+    "sourceHash": "0303e18"
   },
   "servers.hub.status.notConnectedYet": "尚未连接",
   "@servers.hub.status.notConnectedYet": {
@@ -63,10 +51,6 @@
   "@servers.hub.status.waitingForKey": {
     "sourceHash": "f0a43e8"
   },
-  "servers.hub.neverUsed": "从未使用",
-  "@servers.hub.neverUsed": {
-    "sourceHash": "24d3236"
-  },
   "servers.hub.shareAccount": "身份：{username}",
   "@servers.hub.shareAccount": {
     "sourceHash": "56f57a1"
@@ -79,21 +63,13 @@
   "@servers.hub.editPickHint": {
     "sourceHash": "08e6752"
   },
-  "servers.hub.editShareHint": "共享没有要编辑的内容。要编辑它所在的服务器，请选择那台服务器所在的行。",
-  "@servers.hub.editShareHint": {
-    "sourceHash": "8cc5e87"
-  },
   "servers.hub.editNearbyHint": "{name} 是在附近发现的，还没有保存，所以没有要编辑的内容。",
   "@servers.hub.editNearbyHint": {
     "sourceHash": "64653de"
   },
-  "servers.hub.s3AllBuckets": "所有存储桶",
-  "@servers.hub.s3AllBuckets": {
-    "sourceHash": "2a5828a"
-  },
-  "servers.hub.openAccountHint": "{name} 不是可以打开的位置。请打开这个账户下方的某个存储桶。",
-  "@servers.hub.openAccountHint": {
-    "sourceHash": "c52ee6f"
+  "servers.hub.browseAsGuestUnavailable": "{name} 没有让客人进入过，所以无法返回以客人身份浏览。",
+  "@servers.hub.browseAsGuestUnavailable": {
+    "sourceHash": "e2571cd"
   },
   "servers.hub.forgetAccountConfirm": "要忘记 {name} 以及保存在这个账户下的所有存储桶吗？Cmdr 会断开它们的连接，并且不再列出它们。你的文件会留在存储桶里。",
   "@servers.hub.forgetAccountConfirm": {
@@ -114,38 +90,6 @@
   "servers.hub.forgetShareConfirm": "要忘记 {name} 吗？Cmdr 不会再列出它。如果它已装载，会保持装载，你的文件也会留在服务器上。",
   "@servers.hub.forgetShareConfirm": {
     "sourceHash": "8c14aaa"
-  },
-  "servers.hub.nearbyGroup": "{count, plural, other {在附近发现 {countText} 台服务器}}",
-  "@servers.hub.nearbyGroup": {
-    "sourceHash": "cd7a44d"
-  },
-  "servers.hub.discoveryOff": "本地网络发现已关闭。",
-  "@servers.hub.discoveryOff": {
-    "sourceHash": "cadcceb"
-  },
-  "servers.hub.discoveryOffLink": "在设置中开启",
-  "@servers.hub.discoveryOffLink": {
-    "sourceHash": "818571b"
-  },
-  "servers.hub.nfsHint": "NFS 服务器不会主动通告自己，所以不会出现在这里。",
-  "@servers.hub.nfsHint": {
-    "sourceHash": "40b516d"
-  },
-  "servers.hub.nfsHintLink": "用地址添加一台",
-  "@servers.hub.nfsHintLink": {
-    "sourceHash": "0324564"
-  },
-  "servers.hub.emptyTitle": "还没有服务器",
-  "@servers.hub.emptyTitle": {
-    "sourceHash": "7846930"
-  },
-  "servers.hub.emptyMessage": "{platform, select, macos {在下面添加一台，或者把你网络上的 Mac 或 NAS 开机，Cmdr 就会找到它。} windows {在下面添加一台，或者把你网络上的电脑或 NAS 开机，Cmdr 就会找到它。} other {在下面添加一台，或者把你网络上的电脑或 NAS 开机，Cmdr 就会找到它。}}",
-  "@servers.hub.emptyMessage": {
-    "sourceHash": "7ca97ce"
-  },
-  "servers.hub.rowCount": "{count, plural, other {{countText} 台服务器}}",
-  "@servers.hub.rowCount": {
-    "sourceHash": "7ef87d1"
   },
   "servers.paneState.connecting": "正在连接到 {name}…",
   "@servers.paneState.connecting": {
@@ -251,13 +195,13 @@
   "@servers.refusal.saveUnconfirmed": {
     "sourceHash": "3fb55a6"
   },
-  "servers.refusal.secretNotStored": "{platform, select, macos {Cmdr 没能把这个密码存到钥匙串。请再试一次，或者关闭“记住到钥匙串”，不存密码直接登录。} windows {Cmdr 没能保存这个密码。请再试一次，或者关闭“记住密码”，不保存密码直接登录。} other {Cmdr 没能把这个密码存到密钥环。请再试一次，或者关闭“记住到密钥环”，不存密码直接登录。}}",
+  "servers.refusal.secretNotStored": "{platform, select, macos {Cmdr 没能把这个密码存到钥匙串。请再试一次，或者关闭“记住到钥匙串”，不存密码直接登录。} windows {Cmdr 没能保存这个密码。请再试一次，或者关闭“记住密码”，不保存密码直接登录。} linuxKde {Cmdr 没能把这个密码存到 KDE 密码库。请再试一次，或者关闭“记住到 KDE 密码库”，不存密码直接登录。} other {Cmdr 没能把这个密码存到密钥环。请再试一次，或者关闭“记住到密钥环”，不存密码直接登录。}}",
   "@servers.refusal.secretNotStored": {
-    "sourceHash": "8b29064"
+    "sourceHash": "2645206"
   },
-  "servers.refusal.savedSecretNotUpdated": "{platform, select, macos {Cmdr 已保存你的更改，但没能更新钥匙串里的密码。再保存一次即可重试。} windows {Cmdr 已保存你的更改，但没能更新保存的密码。再保存一次即可重试。} other {Cmdr 已保存你的更改，但没能更新密钥环里的密码。再保存一次即可重试。}}",
+  "servers.refusal.savedSecretNotUpdated": "{platform, select, macos {Cmdr 已保存你的更改，但没能更新钥匙串里的密码。再保存一次即可重试。} windows {Cmdr 已保存你的更改，但没能更新保存的密码。再保存一次即可重试。} linuxKde {Cmdr 已保存你的更改，但没能更新 KDE 密码库里的密码。再保存一次即可重试。} other {Cmdr 已保存你的更改，但没能更新密钥环里的密码。再保存一次即可重试。}}",
   "@servers.refusal.savedSecretNotUpdated": {
-    "sourceHash": "03fbb15"
+    "sourceHash": "cdc32d0"
   },
   "servers.refusal.s3AuthenticationRejected": "那个秘密访问密钥不起作用。",
   "@servers.refusal.s3AuthenticationRejected": {
@@ -271,13 +215,13 @@
   "@servers.refusal.s3SecretMissing": {
     "sourceHash": "f1f32f2"
   },
-  "servers.refusal.s3SecretNotStored": "{platform, select, macos {Cmdr 没能把这个秘密访问密钥存到钥匙串。请再试一次，或者关闭“记住到钥匙串”，不存密钥直接登录。} windows {Cmdr 没能保存这个秘密访问密钥。请再试一次，或者关闭“记住密码”，不保存密钥直接登录。} other {Cmdr 没能把这个秘密访问密钥存到密钥环。请再试一次，或者关闭“记住到密钥环”，不存密钥直接登录。}}",
+  "servers.refusal.s3SecretNotStored": "{platform, select, macos {Cmdr 没能把这个秘密访问密钥存到钥匙串。请再试一次，或者关闭“记住到钥匙串”，不存密钥直接登录。} windows {Cmdr 没能保存这个秘密访问密钥。请再试一次，或者关闭“记住密码”，不保存密钥直接登录。} linuxKde {Cmdr 没能把这个秘密访问密钥存到 KDE 密码库。请再试一次，或者关闭“记住到 KDE 密码库”，不存密钥直接登录。} other {Cmdr 没能把这个秘密访问密钥存到密钥环。请再试一次，或者关闭“记住到密钥环”，不存密钥直接登录。}}",
   "@servers.refusal.s3SecretNotStored": {
-    "sourceHash": "6b787ad"
+    "sourceHash": "313e2ae"
   },
-  "servers.refusal.s3SavedSecretNotUpdated": "{platform, select, macos {Cmdr 已保存你的更改，但没能更新钥匙串里的秘密访问密钥。再保存一次即可重试。} windows {Cmdr 已保存你的更改，但没能更新保存的秘密访问密钥。再保存一次即可重试。} other {Cmdr 已保存你的更改，但没能更新密钥环里的秘密访问密钥。再保存一次即可重试。}}",
+  "servers.refusal.s3SavedSecretNotUpdated": "{platform, select, macos {Cmdr 已保存你的更改，但没能更新钥匙串里的秘密访问密钥。再保存一次即可重试。} windows {Cmdr 已保存你的更改，但没能更新保存的秘密访问密钥。再保存一次即可重试。} linuxKde {Cmdr 已保存你的更改，但没能更新 KDE 密码库里的秘密访问密钥。再保存一次即可重试。} other {Cmdr 已保存你的更改，但没能更新密钥环里的秘密访问密钥。再保存一次即可重试。}}",
   "@servers.refusal.s3SavedSecretNotUpdated": {
-    "sourceHash": "5697774"
+    "sourceHash": "bf474d0"
   },
   "servers.refusal.accessDenied": "这个密钥无法访问这个存储桶。请检查存储桶名称和秘密访问密钥，并确认这个密钥有权读取这个存储桶。",
   "@servers.refusal.accessDenied": {
@@ -335,13 +279,13 @@
   "@servers.refusal.addressTaken": {
     "sourceHash": "5a14a92"
   },
-  "servers.refusal.secretNotMoved": "{platform, select, macos {Cmdr 没能把保存的密码带到新地址，所以什么都没改。检查一下钥匙串有没有解锁，然后再保存一次。} windows {Cmdr 没能把保存的密码带到新地址，所以什么都没改。再保存一次即可重试。} other {Cmdr 没能把保存的密码带到新地址，所以什么都没改。检查一下密钥环有没有解锁，然后再保存一次。}}",
+  "servers.refusal.secretNotMoved": "{platform, select, macos {Cmdr 没能把保存的密码带到新地址，所以什么都没改。检查一下钥匙串有没有解锁，然后再保存一次。} windows {Cmdr 没能把保存的密码带到新地址，所以什么都没改。再保存一次即可重试。} linuxKde {Cmdr 没能把保存的密码带到新地址，所以什么都没改。检查一下 KDE 密码库有没有打开，然后再保存一次。} other {Cmdr 没能把保存的密码带到新地址，所以什么都没改。检查一下密钥环有没有解锁，然后再保存一次。}}",
   "@servers.refusal.secretNotMoved": {
-    "sourceHash": "3a8f01c"
+    "sourceHash": "f962555"
   },
-  "servers.refusal.s3SecretNotMoved": "{platform, select, macos {Cmdr 没能把保存的秘密访问密钥带到新端点，所以什么都没改。检查一下钥匙串有没有解锁，然后再保存一次。} windows {Cmdr 没能把保存的秘密访问密钥带到新端点，所以什么都没改。再保存一次即可重试。} other {Cmdr 没能把保存的秘密访问密钥带到新端点，所以什么都没改。检查一下密钥环有没有解锁，然后再保存一次。}}",
+  "servers.refusal.s3SecretNotMoved": "{platform, select, macos {Cmdr 没能把保存的秘密访问密钥带到新端点，所以什么都没改。检查一下钥匙串有没有解锁，然后再保存一次。} windows {Cmdr 没能把保存的秘密访问密钥带到新端点，所以什么都没改。再保存一次即可重试。} linuxKde {Cmdr 没能把保存的秘密访问密钥带到新端点，所以什么都没改。检查一下 KDE 密码库有没有打开，然后再保存一次。} other {Cmdr 没能把保存的秘密访问密钥带到新端点，所以什么都没改。检查一下密钥环有没有解锁，然后再保存一次。}}",
   "@servers.refusal.s3SecretNotMoved": {
-    "sourceHash": "d08a1d2"
+    "sourceHash": "e222c5e"
   },
   "servers.refusal.accountChanged": "不同的账户就是不同的服务器，所以什么都没保存。把它添加为一台新服务器吧。",
   "@servers.refusal.accountChanged": {
@@ -418,6 +362,10 @@
   "servers.sheet.connecting": "正在连接…",
   "@servers.sheet.connecting": {
     "sourceHash": "72021eb"
+  },
+  "servers.sheet.useMacosSavedPassword": "使用 macOS 保存的密码",
+  "@servers.sheet.useMacosSavedPassword": {
+    "sourceHash": "ef94b27"
   },
   "servers.sheet.protocolLegend": "协议",
   "@servers.sheet.protocolLegend": {
@@ -579,9 +527,9 @@
   "@servers.sheet.password": {
     "sourceHash": "e7cf3ef"
   },
-  "servers.sheet.secretKeptPlaceholder": "{platform, select, macos {已保存在钥匙串中。留空则保持不变。} windows {已保存。留空则保持不变。} other {已保存在你的密钥环中。留空则保持不变。}}",
+  "servers.sheet.secretKeptPlaceholder": "{platform, select, macos {已保存在钥匙串中。留空则保持不变。} windows {已保存。留空则保持不变。} linuxKde {已保存在 KDE 密码库中。留空则保持不变。} other {已保存在你的密钥环中。留空则保持不变。}}",
   "@servers.sheet.secretKeptPlaceholder": {
-    "sourceHash": "9297a2d"
+    "sourceHash": "d9f173a"
   },
   "servers.sheet.smbUsernamePlaceholder": "可选",
   "@servers.sheet.smbUsernamePlaceholder": {
@@ -595,9 +543,9 @@
   "@servers.sheet.passphrase": {
     "sourceHash": "2510031"
   },
-  "servers.sheet.remember": "{platform, select, macos {记住到钥匙串} windows {记住密码} other {记住到密钥环}}",
+  "servers.sheet.remember": "{platform, select, macos {记住到钥匙串} windows {记住密码} linuxKde {记住到 KDE 密码库} other {记住到密钥环}}",
   "@servers.sheet.remember": {
-    "sourceHash": "42237e1"
+    "sourceHash": "62783bd"
   },
   "servers.sheet.connectionModeLegend": "连接方式",
   "@servers.sheet.connectionModeLegend": {
@@ -784,9 +732,9 @@
   "@servers.sheet.autoReconnectInfoLabel": {
     "sourceHash": "edb9b82"
   },
-  "servers.sheet.needsStoredSecret": "{platform, select, macos {自动重新连接需要一个记住的密码。请打开“记住到钥匙串”，然后登录一次。} windows {自动重新连接需要一个保存的密码。请打开“记住密码”，然后登录一次。} other {自动重新连接需要一个记住的密码。请打开“记住到密钥环”，然后登录一次。}}",
+  "servers.sheet.needsStoredSecret": "{platform, select, macos {自动重新连接需要一个记住的密码。请打开“记住到钥匙串”，然后登录一次。} windows {自动重新连接需要一个保存的密码。请打开“记住密码”，然后登录一次。} linuxKde {自动重新连接需要一个记住的密码。请打开“记住到 KDE 密码库”，然后登录一次。} other {自动重新连接需要一个记住的密码。请打开“记住到密钥环”，然后登录一次。}}",
   "@servers.sheet.needsStoredSecret": {
-    "sourceHash": "ad8e162"
+    "sourceHash": "422f1c5"
   },
   "servers.sheet.tryNextcloudAddress": "试试 Nextcloud 地址",
   "@servers.sheet.tryNextcloudAddress": {

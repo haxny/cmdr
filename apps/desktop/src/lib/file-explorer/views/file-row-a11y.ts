@@ -16,6 +16,7 @@ import type { MessageKey } from '#lib/intl/keys.gen.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { formatUnitList } from '#lib/intl/list-format.js'
 import { getSyncStatusLabelKey } from './file-list-utils'
+import { rowStatusWords } from '../network/server-row-words'
 import { LOWER_BOUND_GLYPH, type DirSizeDisplayState } from './full-list-utils'
 import type { CursorRowRef } from './list-focus.svelte'
 import { rowDatePhraseKey, type DateColumn } from '../displayed-date'
@@ -68,7 +69,17 @@ export interface FileRowNameInput {
    * The Full view's cells, as the row already formatted them. An empty or missing value is
    * left out (a folder whose size isn't known yet says no size).
    */
-  details?: { host?: string; size?: string; date?: { column: DateColumn; text: string }; gitStatus?: string }
+  details?: {
+    host?: string
+    /** A server's share row: the description its Ext cell shows. */
+    description?: string
+    size?: string
+    /** `label`: the date header's own words when the kind names it (`ListWords.dateHeader`). */
+    date?: { column: DateColumn; text: string; label?: string }
+    gitStatus?: string
+  }
+  /** What `..` says in place of "Parent folder" (a server's top folder's "Back to Servers", "Back to Testnas"). */
+  parentRowName?: string
 }
 
 /**
@@ -80,7 +91,8 @@ export interface FileRowNameInput {
  * `..` says "Parent folder" in place of its name, then its cells like any row, its size as
  * "(this folder) 36,860": that cell shows the CURRENT folder's total, and bare after "Parent
  * folder" it sounded like the parent's. A restic snapshot row's Ext cell shows the host its
- * backup ran on, so the name says "(Backed up from) testnas" right after the row's own name.
+ * backup ran on, so the name says "(Backed up from) testnas" right after the row's own name; a
+ * server's share row says its description there, bare, since the cell shows it as it reads.
  *
  * It's set as the option's `aria-label`, which replaces the name the row's content would give,
  * so every badge that speaks through content (`FileIcon`'s sync badge, the restricted and
@@ -92,19 +104,40 @@ export interface FileRowNameInput {
  * compares and VoiceOver doesn't speak; the visible ones stay bare, the `<dir>` placeholder
  * included. Joined by {@link formatUnitList}, which never adds an "and".
  */
-export function fileRowName({ entry, syncStatus, isRestricted = false, details }: FileRowNameInput): string {
+export function fileRowName({
+  entry,
+  syncStatus,
+  isRestricted = false,
+  details,
+  parentRowName,
+}: FileRowNameInput): string {
   const parent = isParentRow(entry)
+  const head = parent
+    ? (parentRowName ?? tString('fileExplorer.list.parentRowName'))
+    : withAside(entry.name, rowAsides(entry, syncStatus, isRestricted))
+  const parts = [head, ...cellParts(details, parent)]
+  return formatUnitList(parts.filter((part) => part !== ''))
+}
+
+/** The Full view's cells as the name says them, in the order the row shows them; `''` for a cell it doesn't have. */
+function cellParts(details: FileRowNameInput['details'], parent: boolean): string[] {
   const size = details?.size ?? ''
-  const parts = [
-    parent
-      ? tString('fileExplorer.list.parentRowName')
-      : withAside(entry.name, rowAsides(entry, syncStatus, isRestricted)),
+  return [
     details?.host ? asideAround('fileExplorer.restic.snapshot.host', details.host) : '',
+    details?.description ?? '',
     parent && size !== '' ? asideAround('fileExplorer.list.parentRowSize', size) : size,
-    details?.date?.text ? asideAround(rowDatePhraseKey(details.date.column), details.date.text) : '',
+    dateCellPart(details?.date),
     details?.gitStatus ? tString('fileExplorer.list.rowGitStatus', { status: details.gitStatus }) : '',
   ]
-  return formatUnitList(parts.filter((part) => part !== ''))
+}
+
+/**
+ * The date cell as the name says it: "(modified) {date}", or, where the kind names the column
+ * itself ("Last used"), that header in the parentheses, since it's the column's own words.
+ */
+function dateCellPart(date: NonNullable<FileRowNameInput['details']>['date']): string {
+  if (!date?.text) return ''
+  return date.label ? `(${date.label}) ${date.text}` : asideAround(rowDatePhraseKey(date.column), date.text)
 }
 
 /** What the row's kind and badges mean: the words its name adds that nothing on the row writes out. */
@@ -114,6 +147,8 @@ function rowAsides(entry: FileEntry, syncStatus: SyncStatus | undefined, isRestr
   return [
     kind ? tString(KIND_KEYS[kind]) : '',
     syncKey ? tString(syncKey) : '',
+    // A server's or a saved share's status (its dot, `rowBadgeFor`, is decorative): its words are said here.
+    rowStatusWords(entry) ?? '',
     isRestricted ? tString('fileExplorer.restrictedFolder.label') : '',
     entry.inColdStorage === true ? tString('fileExplorer.archivedFile.label') : '',
   ].filter((aside) => aside !== '')
@@ -212,9 +247,15 @@ export function renderedCursorRow(
   listId: string,
   cursorIndex: number,
   rows: Iterable<{ file: FileEntry; globalIndex: number }>,
+  /** The kind's trailing action row (`trailing-row.ts`): its index while it's rendered, else `null`. */
+  trailing?: { index: number | null },
 ): CursorRowRef | undefined {
   for (const row of rows) {
     if (row.globalIndex === cursorIndex) return { id: fileRowId(listId, cursorIndex), key: row.file.path }
   }
+  if (trailing?.index === cursorIndex) return { id: fileRowId(listId, cursorIndex), key: TRAILING_ROW_KEY }
   return undefined
 }
+
+/** The trailing row's `CursorRowRef.key`: no entry's path is empty. */
+const TRAILING_ROW_KEY = ''

@@ -28,11 +28,11 @@
     "land": "./scripts/land.sh"
   },
   "devDependencies": {
-    "oxfmt": "^0.74.0",
+    "oxfmt": "^0.79.0",
     "svgo": "4.1.0",
     "typescript": "~6.0.3"
   },
-  "packageManager": "pnpm@12.11.2",
+  "packageManager": "pnpm@12.21.0",
   "engines": {
     "pnpm": ">=12"
   }

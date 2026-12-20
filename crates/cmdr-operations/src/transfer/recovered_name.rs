@@ -23,11 +23,14 @@
 //! cross-type aside's put-back (`volume/displaced_destination.rs`), and a
 //! remote zip edit's swap (`archive_edit::remote::swap_into_place`).
 
+use cmdr_fs::app_path::AppPath;
 use std::path::{Path, PathBuf};
 
 use super::super::state::WriteOperationState;
 use super::super::types::{StagedLeftoverFate, StagedLeftovers, WriteOperationError};
-use super::super::unique_name::{NameCandidates, RESCUE_NAME_ATTEMPTS, recovered_sibling};
+use super::super::unique_name::{AppNameCandidates, RESCUE_NAME_ATTEMPTS, recovered_sibling_app};
+use super::staged_paths::{Spelled, Temp};
+use super::volume::into_std;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
@@ -93,19 +96,26 @@ impl From<VolumeError> for FinalizeFailure {
 /// eight timeouts to an error path the user is waiting on. A name that is merely
 /// TAKEN is the one answer a different name fixes.
 pub(crate) async fn rescue_out_of_temp_space(dest_volume: &dyn Volume, temp: &Path, orig: &Path) -> PathBuf {
-    let recovered = recovered_sibling(orig);
-    match dest_volume.rename(temp, &recovered, false).await {
-        Ok(()) => return recovered,
+    let temp_app = AppPath::legacy_unchecked(temp);
+    // Split and joined by the app path: on Windows `Path` put a POSIX server's
+    // `a\b.txt` rescue into `a/b (recovered).txt`, another folder.
+    let Some(recovered) = recovered_sibling_app(&AppPath::legacy_unchecked(orig)) else {
+        return keeps_its_temp_name(temp);
+    };
+    match dest_volume.rename(&temp_app, &recovered, false).await {
+        Ok(()) => return into_std(recovered),
         Err(VolumeError::AlreadyExists(_)) => {}
         Err(_) => return keeps_its_temp_name(temp),
     }
     // Taken (an earlier rescue of the same file, or the user's own): continue
     // the house ` (N)` series off the recovered name.
-    let mut candidates = NameCandidates::for_file(&recovered);
+    let mut candidates = AppNameCandidates::for_file(&recovered);
     while candidates.attempts() < RESCUE_NAME_ATTEMPTS {
-        let candidate = candidates.current();
-        match dest_volume.rename(temp, &candidate, false).await {
-            Ok(()) => return candidate,
+        let Some(candidate) = candidates.current() else {
+            break;
+        };
+        match dest_volume.rename(&temp_app, &candidate, false).await {
+            Ok(()) => return into_std(candidate),
             Err(VolumeError::AlreadyExists(_)) => candidates.advance(),
             Err(_) => return keeps_its_temp_name(temp),
         }
@@ -134,15 +144,15 @@ pub(crate) enum AfterARefusedDelete {
     Unknown,
 }
 
-pub(crate) async fn what_a_refused_delete_left(dest_volume: &dyn Volume, path: &Path) -> AfterARefusedDelete {
-    match dest_volume.get_metadata(path).await {
+pub(super) async fn what_a_refused_delete_left(dest_volume: &dyn Volume, path: &Spelled) -> AfterARefusedDelete {
+    match dest_volume.get_metadata(path.app()).await {
         Ok(_) => AfterARefusedDelete::StillThere,
         Err(VolumeError::NotFound(_)) => AfterARefusedDelete::Gone,
         Err(e) => {
             log::warn!(
                 target: "copy",
                 "landing: couldn't tell whether {} survived a refused delete ({e}), so the temp stays",
-                LogPrivate::path(path), e = LogError(&e)
+                LogPrivate::path(path.path()), e = LogError(&e)
             );
             AfterARefusedDelete::Unknown
         }
@@ -163,14 +173,14 @@ pub(crate) async fn what_a_refused_delete_left(dest_volume: &dyn Volume, path: &
 /// the sweeps: the operation's abandoned-write sweep if the temp is still
 /// registered, and `cleanup.rs::reap_stale_transfer_temps` on the next transfer
 /// into that folder once it is an hour old.
-pub(crate) async fn discard_unplaced_temp(dest_volume: &dyn Volume, temp: &Path) -> bool {
-    match dest_volume.delete(temp).await {
+pub(super) async fn discard_unplaced_temp(dest_volume: &dyn Volume, temp: &Temp) -> bool {
+    match dest_volume.delete(temp.app()).await {
         Ok(()) | Err(VolumeError::NotFound(_)) => true,
         Err(e) => {
             log::warn!(
                 target: "copy",
                 "landing: couldn't remove the unplaced temp {} ({e}); the stale-temp sweep will",
-                LogPrivate::file_path(temp), e = LogError(&e)
+                LogPrivate::file_path(temp.path()), e = LogError(&e)
             );
             false
         }

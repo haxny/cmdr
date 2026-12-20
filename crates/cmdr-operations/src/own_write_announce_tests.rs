@@ -9,6 +9,7 @@
 //! announce moved after its syscall goes red on order or count, not only on the
 //! existence bit, and a path that stopped announcing fails on a missing entry.
 
+use cmdr_fs::app_path;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -74,7 +75,7 @@ impl Rig {
     fn with_root_volume(self) -> Self {
         self.volumes.register(
             "root",
-            Arc::new(cmdr_local::LocalPosixVolume::local_folder(
+            Arc::new(cmdr_local::LocalVolume::local_folder(
                 "Test root",
                 "/",
                 crate::host::testing::pane_order_host(),
@@ -236,8 +237,8 @@ async fn a_same_fs_move_announces_both_ends_before_the_rename() {
     rig.engine
         .move_files_start(
             Arc::clone(&events) as Arc<dyn OperationEventSink>,
-            vec![rig.join("src/a.txt")],
-            rig.join("dst"),
+            vec![crate::testing::app_path_of(&rig.join("src/a.txt"))],
+            crate::testing::app_path_of(&rig.join("dst")),
             WriteOperationConfig::default(),
             vec![],
             None,
@@ -292,7 +293,7 @@ async fn a_delete_announces_each_file_then_its_folder_while_they_still_exist() {
     rig.engine
         .delete_files_start(
             Arc::clone(&events) as Arc<dyn OperationEventSink>,
-            vec![rig.join("src/folder")],
+            vec![crate::testing::app_path_of(&rig.join("src/folder"))],
             WriteOperationConfig::default(),
             None,
             Initiator::User,
@@ -337,8 +338,8 @@ async fn a_rename_announces_both_ends_before_the_syscall() {
 
     rig.engine
         .rename_managed(
-            rig.join("src/a.txt"),
-            rig.join("src/b.txt"),
+            crate::testing::app_path_of(&rig.join("src/a.txt")),
+            crate::testing::rename_target(&crate::testing::app_path_of(&rig.join("src/b.txt"))),
             false,
             "root".to_string(),
             Initiator::User,
@@ -461,7 +462,7 @@ async fn an_archive_edit_announces_its_temp_then_the_archive_it_replaces() {
 async fn a_fresh_compress_announces_its_zip_and_temp_before_they_exist() {
     let rig = Rig::new("announce_fresh_compress");
     fs::write(rig.join("src/a.txt"), b"a").expect("source");
-    let source: Arc<dyn Volume> = Arc::new(cmdr_local::LocalPosixVolume::local_folder(
+    let source: Arc<dyn Volume> = Arc::new(cmdr_local::LocalVolume::local_folder(
         "Source",
         rig.join("src"),
         crate::host::testing::pane_order_host(),
@@ -500,8 +501,8 @@ async fn a_fresh_compress_announces_its_zip_and_temp_before_they_exist() {
 async fn a_volume_copy_onto_a_local_disk_announces_its_destination_and_temp() {
     let rig = Rig::new("announce_volume_copy");
     let source: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("Source").with_space_info(10_000_000, 10_000_000));
-    source.create_file(Path::new("/a.txt"), b"a").await.expect("source");
-    let dest: Arc<dyn Volume> = Arc::new(cmdr_local::LocalPosixVolume::local_folder(
+    source.create_file(app_path!("/a.txt"), b"a").await.expect("source");
+    let dest: Arc<dyn Volume> = Arc::new(cmdr_local::LocalVolume::local_folder(
         "Dest",
         rig.join("dst"),
         crate::host::testing::pane_order_host(),
@@ -512,9 +513,9 @@ async fn a_volume_copy_onto_a_local_disk_announces_its_destination_and_temp() {
         "announce-volume-copy",
         &rig.state(),
         source,
-        &[PathBuf::from("/a.txt")],
+        &crate::testing::app_paths_of(&[PathBuf::from("/a.txt")]),
         dest,
-        Path::new("/"),
+        &crate::testing::app_path_of(Path::new("/")),
         &VolumeCopyConfig::default(),
     )
     .await
@@ -535,7 +536,7 @@ async fn a_volume_copy_onto_a_local_disk_announces_its_destination_and_temp() {
 async fn a_same_volume_move_on_a_local_disk_announces_both_ends() {
     let rig = Rig::new("announce_volume_move");
     fs::write(rig.join("src/a.txt"), b"a").expect("source");
-    let volume: Arc<dyn Volume> = Arc::new(cmdr_local::LocalPosixVolume::local_folder(
+    let volume: Arc<dyn Volume> = Arc::new(cmdr_local::LocalVolume::local_folder(
         "Local",
         rig.dir.to_path_buf(),
         crate::host::testing::pane_order_host(),

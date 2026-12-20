@@ -15,9 +15,9 @@
   "@operationLog.dialog.empty": {
     "sourceHash": "2dea414"
   },
-  "operationLog.dialog.recordingOff": "L’historique des opérations n’enregistre rien en ce moment : les copies, déplacements, renommages et suppressions effectués depuis n’apparaissent pas ici et ne peuvent pas être annulés. Réactivez-le dans les Réglages pour les enregistrer à nouveau.",
+  "operationLog.dialog.recordingOff": "{platform, select, windows {L’historique des opérations n’enregistre rien en ce moment : les copies, déplacements, renommages et suppressions effectués depuis n’apparaissent pas ici et ne peuvent pas être annulés. Réactivez-le dans les Paramètres pour les enregistrer à nouveau.} linuxGnome {L’historique des opérations n’enregistre rien en ce moment : les copies, déplacements, renommages et suppressions effectués depuis n’apparaissent pas ici et ne peuvent pas être annulés. Réactivez-le dans les Préférences pour les enregistrer à nouveau.} linuxKde {L’historique des opérations n’enregistre rien en ce moment : les copies, déplacements, renommages et suppressions effectués depuis n’apparaissent pas ici et ne peuvent pas être annulés. Réactivez-le dans « Configurer Cmdr » pour les enregistrer à nouveau.} other {L’historique des opérations n’enregistre rien en ce moment : les copies, déplacements, renommages et suppressions effectués depuis n’apparaissent pas ici et ne peuvent pas être annulés. Réactivez-le dans les Réglages pour les enregistrer à nouveau.}}",
   "@operationLog.dialog.recordingOff": {
-    "sourceHash": "0519736"
+    "sourceHash": "8b5c5f2"
   },
   "operationLog.dialog.noItems": "Cette opération n’a aucun élément enregistré.",
   "@operationLog.dialog.noItems": {
@@ -235,6 +235,10 @@
   "operationLog.skipReason.locked": "Cet élément est verrouillé et seul un compte administrateur peut le supprimer, Cmdr l’a donc laissé tel quel.",
   "@operationLog.skipReason.locked": {
     "sourceHash": "39e4c78"
+  },
+  "operationLog.skipReason.unreadablePath": "Cmdr n’a pas pu savoir d’après l’historique des opérations où se trouve exactement cet élément, Cmdr l’a donc laissé tel quel.",
+  "@operationLog.skipReason.unreadablePath": {
+    "sourceHash": "9fc06ef"
   },
   "operationLog.summary.canceled": "{summary}, puis l’opération a été annulée (total prévu : {plannedText})",
   "@operationLog.summary.canceled": {

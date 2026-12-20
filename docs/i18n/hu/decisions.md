@@ -19,7 +19,7 @@ Quote a section name verbatim from `settings.section.*`. Wilting `Hervadás`, Sm
 
 The Network group stays `Hálózat`, its Servers row `Szerverek`; don't collapse them.
 
-## Gép vagy gazdagép (`fileExplorer.network.*`, `commands.networkSelectHost.*`, `errors.listing.host*`)
+## Gép vagy gazdagép (`fileExplorer.network.*`, `errors.listing.host*`)
 
 The network browser says `gép`, connection-failure prose `gazdagép`, deliberately. `kiszolgáló` in `errors.json` is the
 participle "serving".
@@ -322,7 +322,7 @@ The kind is `terminál`, Apple's app `Terminal` (`a Terminalban`, Finder `N67`).
 
 Bare `csomagok` stays wider than `Alkalmazáscsomagok`, as English splits them. Frame `Mit tesz az Enter egy … fájlon.`
 
-## A szerverközpont: kapcsolódás (`servers.*`, `fileExplorer.navigation.connectionTooltip*`/`.disconnect*`/`.forget*`)
+## A szerverlista: kapcsolódás (`servers.*`, `fileExplorer.navigation.connectionTooltip*`/`.disconnect*`/`.forget*`)
 
 - `Kapcsolódás ide: {name}…` (Finder `MN1`); quote only where English does. `{name} ezen a szerveren: {server}`.
 - Pane buttons are dialog buttons: `Mégsem`, even `servers.paneState.cancel` (Finder's connect wait).
@@ -335,7 +335,7 @@ Bare `csomagok` stays wider than `Alkalmazáscsomagok`, as English splits them. 
 - Not connected (chosen) → `Nem kapcsolódik: {name}` (AppKit), ❌ not `Nincs csatlakoztatva`. Optional field
   `Nem kötelező` (MS); an optional step `választható`.
 
-## A szerverközpont táblázata (`servers.hub.*`, `commands.servers*`, `fileExplorer.navigation.server*Toast`/`.pinRefusedToast`/`.networkVolume`, `shortcuts.scope.servers`/`.places`)
+## A szerverlista táblázata (`servers.hub.*`, `commands.servers*`, `fileExplorer.navigation.server*Toast`/`.pinRefusedToast`/`.networkVolume`, `shortcuts.scope.servers`/`.places`)
 
 Address column `Cím`. Found nearby → `A közelben felfedezve` (IOBluetoothUI). `Szerver rögzítése / rögzítés feloldása`
 (Notes); `kötetválasztó` for both English names; `{name} mostantól ott van a kötetválasztódban.` `Macet` (161 macOS
@@ -345,8 +345,7 @@ hits), `NAS-t`.
 
 - Trust button `Beállítás megbízhatóként` (UsersGroups). `valami beékelődött közéd és a szerver közé` (Apple's stem, no
   attack named).
-- ⚠️ The pane line keeps `kapcsolód-`, the sheet `csatlakoz-` (`fileExplorer.network.connect` forces `Csatlakozás…`).
-  Don't sweep them together.
+- ⚠️ The pane line keeps `kapcsolód-`, the sheet `csatlakoz-`. Keep them apart.
 - `Megjegyzés a kulcskarikában`, no `jelszó` (SFTP may save a passphrase); `Kulcsjelmondat`.
 - `Kijelentkezve innen: {name}` keeps the pane lines nominal; `Ellenőriztem a kulcsot` / `a tanúsítványt`.
   `az ssh-agent` (esz-esz-há); `Nextcloud-cím`.
@@ -575,3 +574,9 @@ queue and log words.
 - PC → `a géped` / `ez a gép`, user folder → `felhasználói mappa` (tentative), `Windows-fiók`, `hálózati adapter`.
 - Linux: `egy terminálban`, `a fájlkezelődben`, `rendszerfigyelő app`, `Jogosultságok` lap (GNOME, KDE, Xfce), unmount →
   `leválaszt`, mount → `csatol`, `GNOME Lemezek`, `a számítógéped`.
+
+## Mesélj erről (`aboutThis.*`, `commands.fileTellMeAbout.*`, `menu.file.tellMeAbout`, `settings.aboutThis.*`)
+
+- `Mesélj erről` (a `te` request, as English asks), title `Tudnivalók: „{name}”`, AI take → `AI-vélemény`, record →
+  `feljegyzés` / `feljegyezte`. Folder names from macOS `SystemFolderLocalizations` (`Íróasztal`, `Könyvtár`, `Filmek`).
+- `cmdrOperation.done`: `Általad / … által indított Cmdr-művelet:`, since one `{who}` select can't carry verb agreement.

@@ -48,8 +48,9 @@ pub fn recover_plugin_stores<R: Runtime>(app: &AppHandle<R>) {
             recover(&path, file);
         }
     }
-    // Rust loads this one by bare name, so it always sits in the plugin's own app data dir.
-    match tauri_plugin_store::resolve_store_path(app, "license.json") {
+    // Rust opens this one itself, at the same path licensing does (`licensing::key_storage::license_store`).
+    let license = crate::config::plugin_store_path("license.json");
+    match tauri_plugin_store::resolve_store_path(app, license) {
         Ok(path) => {
             if recover(&path, StateFile::License) {
                 LICENSE_RECOVERED.store(true, Ordering::Relaxed);
@@ -109,12 +110,10 @@ fn consents_off() -> serde_json::Map<String, serde_json::Value> {
 }
 
 /// Where the frontend's store for `name` lives: `resolveStorePath` (`lib/settings/store-path.ts`)
-/// puts it in `CMDR_DATA_DIR` when that's set, and the plugin resolves a bare name otherwise.
+/// asks `get_isolated_store_path`, which answers `config::plugin_store_path` too, so this check
+/// and the frontend's load always name the same file.
 fn frontend_store_path<R: Runtime>(app: &AppHandle<R>, name: &str) -> Option<PathBuf> {
-    if std::env::var("CMDR_DATA_DIR").is_ok_and(|dir| !dir.is_empty()) {
-        return crate::config::resolved_app_data_dir(app).ok().map(|dir| dir.join(name));
-    }
-    tauri_plugin_store::resolve_store_path(app, name).ok()
+    tauri_plugin_store::resolve_store_path(app, crate::config::plugin_store_path(name)).ok()
 }
 
 /// Checks one store file: sweeps temp files a killed save left, and sets the file aside when it
@@ -308,6 +307,7 @@ mod tests {
     /// A file that's there but can't be read (mode 000, as after a `sudo` run or a restore) is set
     /// aside like a damaged one, so its bytes stay and the plugin starts from no file. A recovered
     /// `settings.json` still comes back with both consents off.
+    #[cfg(unix)] // A POSIX 0000 mode makes the file unreadable; Windows needs an ACL for that.
     #[test]
     fn an_unreadable_store_file_is_kept_and_starts_from_no_file() {
         use std::os::unix::fs::PermissionsExt;

@@ -1,6 +1,9 @@
 //! Planning a fresh compress: aliases, counting, duplicate names, the sidecar
 //! folder, and tree order.
+#![cfg(unix)] // POSIX-only cells: `LocalPosixVolume`, POSIX modes, or errnos (windows-port plan, tasks 35 and 36).
 
+use cmdr_fs::app_path;
+use cmdr_fs::app_path::{PathArithmetic, PathFlavor};
 use std::future::Future;
 
 use super::*;
@@ -15,7 +18,7 @@ async fn distinct_handles_for_one_remote_resource_still_reject_containment() {
     let source: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("source").with_lane_key(lane));
     let destination: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("destination").with_lane_key(lane));
     source
-        .create_directory(Path::new("/folder"))
+        .create_directory(app_path!("/folder"))
         .await
         .expect("create source folder");
 
@@ -48,7 +51,7 @@ impl Volume for CountingStats {
 
     fn get_metadata<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> std::pin::Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
         self.stats.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         self.inner.get_metadata(path)
@@ -59,11 +62,14 @@ impl Volume for CountingStats {
 async fn planning_a_remote_tree_stats_only_the_selected_items() {
     let engine = TestOperations::new();
     let inner = InMemoryVolume::new("remote");
-    inner.create_directory(Path::new("/tree")).await.expect("mkdir");
-    inner.create_directory(Path::new("/tree/sub")).await.expect("mkdir sub");
+    inner.create_directory(app_path!("/tree")).await.expect("mkdir");
+    inner.create_directory(app_path!("/tree/sub")).await.expect("mkdir sub");
     for index in 0..20 {
         inner
-            .create_file(&PathBuf::from(format!("/tree/sub/f{index}.txt")), b"x")
+            .create_file(
+                &AppPathBuf::parse(&format!("/tree/sub/f{index}.txt"), PathFlavor::Posix).expect("an app path"),
+                b"x",
+            )
             .await
             .expect("seed file");
     }
@@ -104,10 +110,12 @@ struct LinkFollowingStat {
 }
 
 impl LinkFollowingStat {
-    fn target(path: &Path) -> PathBuf {
-        match path.strip_prefix("/link") {
-            Ok(rest) => Path::new("/target").join(rest),
-            Err(_) => path.to_path_buf(),
+    fn target(path: &AppPath) -> AppPathBuf {
+        match path.strip_prefix(app_path!("/link")) {
+            Some(rest) => app_path!("/target")
+                .join_relative(&rest)
+                .expect("a path under the target"),
+            None => path.to_owned(),
         }
     }
 }
@@ -121,7 +129,7 @@ impl Volume for LinkFollowingStat {
 
     fn list_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         on_progress: Option<&'a (dyn Fn(cmdr_fs::volume::ListingProgress) + Sync)>,
     ) -> std::pin::Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
         Box::pin(async move { self.inner.list_directory(&Self::target(path), on_progress).await })
@@ -129,17 +137,17 @@ impl Volume for LinkFollowingStat {
 
     fn get_metadata<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> std::pin::Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
         Box::pin(async move { self.inner.get_metadata(&Self::target(path)).await })
     }
 
     fn entry_kind<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> std::pin::Pin<Box<dyn Future<Output = Result<EntryKind, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
-            if path == Path::new("/link") {
+            if path == app_path!("/link") {
                 Ok(EntryKind::Symlink)
             } else {
                 self.inner.entry_kind(path).await
@@ -155,9 +163,9 @@ async fn a_selected_symlink_is_skipped_even_where_stat_follows_links() {
     // selected link has to be skipped too, or SFTP (whose `stat` follows)
     // packs the target that the same link would never pack one level down.
     let inner = InMemoryVolume::new("remote");
-    inner.create_directory(Path::new("/target")).await.expect("mkdir");
+    inner.create_directory(app_path!("/target")).await.expect("mkdir");
     inner
-        .create_file(Path::new("/target/inside.txt"), b"x")
+        .create_file(app_path!("/target/inside.txt"), b"x")
         .await
         .expect("seed");
     let source: Arc<dyn Volume> = Arc::new(LinkFollowingStat { inner });
@@ -285,22 +293,23 @@ async fn a_selected_macosx_folder_is_skipped_and_a_local_folder_is_its_own_sourc
     assert!(matches!(&plan.entries[0].source, PlannedSource::Local(path) if path.ends_with("docs")));
 }
 
-/// A compress that leaves Mac-only files out (#314) packs none below the
-/// selection, and bridges every local entry without its `__MACOSX` sidecar,
-/// the same `._` clutter on another system. A folder's only use as a local
-/// source is its sidecar, so it becomes an empty entry.
+/// A compress that leaves OS junk files out (#314, #1305) packs
+/// none below the selection. On a Mac it also bridges every local entry without
+/// its `__MACOSX` sidecar, the same `._` clutter on another system; a folder's
+/// only use as a local source is its sidecar, so it becomes an empty entry.
 #[tokio::test]
-async fn a_compress_skipping_mac_only_files_packs_neither_them_nor_sidecars() {
+async fn a_compress_skipping_os_junk_files_packs_neither_them_nor_sidecars() {
     use super::super::fresh_zip::FreshZipSource;
-    use cmdr_fs::mac_only_files::MacOnlyFiles;
+    use cmdr_fs::os_junk_files::{OsJunkFiles, RUNNING_ON_MACOS, SAMPLE_JUNK_NAMES};
 
+    let [junk, other_junk, ..] = SAMPLE_JUNK_NAMES;
     let engine = TestOperations::new();
     let temp = tempfile::tempdir().expect("tempdir");
     std::fs::create_dir_all(temp.path().join("docs/sub")).expect("mkdir");
-    std::fs::write(temp.path().join("docs/.DS_Store"), b"finder").expect("write");
-    std::fs::write(temp.path().join("docs/._a.txt"), b"xattrs").expect("write");
+    std::fs::write(temp.path().join("docs").join(junk), b"junk").expect("write");
+    std::fs::write(temp.path().join("docs").join(other_junk), b"junk").expect("write");
     std::fs::write(temp.path().join("docs/a.txt"), b"a").expect("write");
-    std::fs::write(temp.path().join("docs/sub/.DS_Store"), b"finder").expect("write");
+    std::fs::write(temp.path().join("docs/sub").join(junk), b"junk").expect("write");
     let source: Arc<dyn Volume> = Arc::new(LocalPosixVolume::local_folder(
         "source",
         temp.path().to_path_buf(),
@@ -309,7 +318,7 @@ async fn a_compress_skipping_mac_only_files_packs_neither_them_nor_sidecars() {
     let state = Arc::new(
         engine
             .new_operation_state(Duration::ZERO)
-            .leaving_out(MacOnlyFiles::Skip),
+            .leaving_out(OsJunkFiles::Skip),
     );
 
     let plan = plan_sources_with_context(
@@ -327,9 +336,9 @@ async fn a_compress_skipping_mac_only_files_packs_neither_them_nor_sidecars() {
     names.sort_unstable();
     assert_eq!(names, vec!["docs/", "docs/a.txt", "docs/sub/"]);
     assert_eq!(plan.source_bytes, 1, "the totals leave them out too");
-    assert!(!plan.sidecars);
+    assert_eq!(plan.sidecars, !RUNNING_ON_MACOS, "only a Mac drops sidecars");
     let (entries, _feeds) = plan.bridged();
-    for entry in &entries {
+    for entry in entries.iter().filter(|_| RUNNING_ON_MACOS) {
         assert!(
             !matches!(entry.source, FreshZipSource::Local(_)),
             "{} would carry a sidecar",
@@ -353,7 +362,7 @@ impl Volume for ReversedListing {
 
     fn list_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         on_progress: Option<&'a (dyn Fn(cmdr_fs::volume::ListingProgress) + Sync)>,
     ) -> std::pin::Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
         use futures_util::TryFutureExt;
@@ -372,17 +381,22 @@ impl Volume for ReversedListing {
 async fn the_plan_lists_the_selection_in_tree_order() {
     let engine = TestOperations::new();
     let inner = InMemoryVolume::new("remote");
-    for dir in ["/src", "/src/a", "/src/a/sub", "/src/b"] {
-        inner.create_directory(Path::new(dir)).await.expect("mkdir");
+    for dir in [
+        app_path!("/src"),
+        app_path!("/src/a"),
+        app_path!("/src/a/sub"),
+        app_path!("/src/b"),
+    ] {
+        inner.create_directory(dir).await.expect("mkdir");
     }
     for file in [
-        "/src/a/zzz.txt",
-        "/src/a/sub/mmm.txt",
-        "/src/b/aaa.txt",
-        "/src/Y.txt",
-        "/src/z.txt",
+        app_path!("/src/a/zzz.txt"),
+        app_path!("/src/a/sub/mmm.txt"),
+        app_path!("/src/b/aaa.txt"),
+        app_path!("/src/Y.txt"),
+        app_path!("/src/z.txt"),
     ] {
-        inner.create_file(Path::new(file), b"x").await.expect("seed");
+        inner.create_file(file, b"x").await.expect("seed");
     }
     let source: Arc<dyn Volume> = Arc::new(ReversedListing { inner });
     let state = Arc::new(engine.new_operation_state(Duration::ZERO));

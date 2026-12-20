@@ -344,15 +344,15 @@ fn a_failed_open_leaves_the_cache_unchanged() {
 
 // ── Retiring cached read connections ─────────────────────────────────
 
-/// A database that is going away can't wait for the threads that read it to die.
-/// The cache is thread-local, so nobody can reach in and close its connections;
-/// retiring the path is the request, and the owning thread honours it the next
-/// time it uses its cache for ANYTHING. Pre-fix a thread that had moved on to
-/// another volume kept the connection for as long as it lived, which is how a
-/// forgotten share's databases stayed open (and their disk allocated) for the
-/// rest of the session.
+/// A database that is going away can't wait for the threads that read it. Retiring
+/// the path closes every cached connection to it before the call returns, so a
+/// delete that follows finds no handle on the file: Windows refuses to delete an
+/// open file (#1226), and POSIX keeps an unlinked one's blocks allocated for as
+/// long as a handle lives. Pre-fix the close waited for the owning thread's next
+/// use, which a thread that had moved on never made.
 #[test]
-fn a_retired_db_is_closed_the_next_time_its_thread_uses_the_cache() {
+fn retiring_a_db_closes_its_cached_connections_at_once() {
+    let before = live_read_connections();
     let mut cache = ThreadConnCache::new(THREAD_CONN_SLOTS);
     let opener = CountingOpener::new();
     let gone = Path::new("/retire/importance-smb-gone.db");
@@ -365,15 +365,40 @@ fn a_retired_db_is_closed_the_next_time_its_thread_uses_the_cache() {
     assert_eq!(cache.len(), 2);
 
     retire_read_connections(gone);
-    assert_eq!(cache.len(), 2, "nothing reaches into another thread's cache");
+    assert_eq!(cache.generation_for(gone), None, "the retired connection is closed");
+    assert_eq!(cache.len(), 1, "and only it");
+    assert_eq!(live_read_connections() - before, 1, "the process-wide count followed");
 
-    // The thread never asks for the retired db again. Any use is enough.
     cache
         .with(staying, 0, opener.open(), |_| ())
         .expect("the boot disk's db");
-    assert_eq!(cache.generation_for(gone), None, "the retired connection is closed");
-    assert!(cache.generation_for(staying).is_some(), "and no other one is");
+    assert!(cache.generation_for(staying).is_some(), "no other connection closed");
     assert_eq!(opener.count(), 2, "the db that stayed wasn't reopened");
+}
+
+/// Everything cached under a folder closes in one call: "Delete all Cmdr data"
+/// moves the whole data dir, which Windows refuses while a file in it is open.
+#[test]
+fn retiring_a_folder_closes_every_cached_connection_under_it() {
+    let mut cache = ThreadConnCache::new(THREAD_CONN_SLOTS);
+    let opener = CountingOpener::new();
+    let (index, importance, elsewhere) = (
+        Path::new("/retire-under/data/index-root.db"),
+        Path::new("/retire-under/data/importance-root.db"),
+        Path::new("/retire-under/data-other/index-root.db"),
+    );
+    for db in [index, importance, elsewhere] {
+        cache.with(db, 0, opener.open(), |_| ()).expect("open");
+    }
+
+    retire_read_connections_under(Path::new("/retire-under/data"));
+
+    assert_eq!(cache.generation_for(index), None);
+    assert_eq!(cache.generation_for(importance), None);
+    assert!(
+        cache.generation_for(elsewhere).is_some(),
+        "a sibling sharing the folder's name as a prefix stays"
+    );
 }
 
 /// Retiring closes what was open at the time, and nothing after it: a database
@@ -398,10 +423,10 @@ fn a_connection_opened_after_the_retirement_is_kept() {
 }
 
 /// The cross-thread shape the mechanism exists for: the retirement comes from
-/// one thread, the connection lives in another's cache, and the process-wide
-/// count follows when the owner lets go.
+/// one thread, the connection lives in another's cache, and it closes while the
+/// owner is parked, before the owner reads again.
 #[test]
-fn a_retirement_from_another_thread_reaches_the_owning_threads_cache() {
+fn a_retirement_from_another_thread_closes_the_owning_threads_connection() {
     let gone = PathBuf::from("/retire/importance-smb-other-thread.db");
     let staying = PathBuf::from("/retire/index-root.db");
     let before = live_read_connections();
@@ -426,11 +451,77 @@ fn a_retirement_from_another_thread_reaches_the_owning_threads_cache() {
     opened_rx.recv().expect("the reader opened both");
     assert_eq!(live_read_connections() - before, 2);
     retire_read_connections(&gone);
+    assert_eq!(
+        live_read_connections() - before,
+        1,
+        "closed while its thread was parked"
+    );
     retired_tx.send(()).expect("let the reader carry on");
 
     let (cached, live) = reader.join().expect("reader thread");
     assert_eq!(cached, 1, "the owning thread closed the retired connection");
     assert_eq!(live - before, 1, "and the process-wide count followed");
+}
+
+/// A retirement that runs while another thread is still OPENING a connection to the
+/// database closes that connection too: the open happens in a slot the retirement can
+/// already see, so it can't slip in between a delete's retirement and its unlink (which
+/// Windows refuses while a handle is open).
+#[test]
+fn a_retirement_during_an_open_closes_the_connection_being_opened() {
+    let db = PathBuf::from("/retire/opening.db");
+    let before = live_read_connections();
+    let (opening_tx, opening_rx) = std::sync::mpsc::channel::<()>();
+    let (go_tx, go_rx) = std::sync::mpsc::channel::<()>();
+
+    let reader = {
+        let db = db.clone();
+        std::thread::spawn(move || {
+            let mut cache = ThreadConnCache::new(THREAD_CONN_SLOTS);
+            cache
+                .with(
+                    &db,
+                    0,
+                    |_| {
+                        opening_tx.send(()).expect("tell the test the open started");
+                        // With the slot visible, the retirement below waits on it, so this
+                        // waits out its timeout; without, `go` comes at once.
+                        let _ = go_rx.recv_timeout(std::time::Duration::from_millis(300));
+                        open_in_memory()
+                    },
+                    |_| (),
+                )
+                .expect("open");
+            // Handed back whole, so the test reads it after the retirement returned.
+            cache
+        })
+    };
+
+    opening_rx.recv().expect("the reader started opening");
+    retire_read_connections(&db);
+    let _ = go_tx.send(());
+    let cache = reader.join().expect("reader thread");
+    assert_eq!(cache.len(), 0, "the connection opened mid-retirement was closed");
+    assert_eq!(live_read_connections(), before, "and nothing of it is still open");
+    drop(cache);
+}
+
+/// A panic inside `f` on a cache HIT leaves the connection in the cache, still counted:
+/// the count and the cache never disagree.
+#[test]
+fn a_panic_in_a_read_keeps_the_count_and_the_cache_in_step() {
+    let before = live_read_connections();
+    let mut cache = ThreadConnCache::new(THREAD_CONN_SLOTS);
+    let db = Path::new("/panic/hit.db");
+    cache.with(db, 0, |_| open_in_memory(), |_| ()).expect("open");
+    let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let _ = cache.with(db, 0, |_| open_in_memory(), |_| panic!("a read that panics"));
+    }));
+    assert!(panicked.is_err());
+    assert_eq!(cache.len(), 1, "the connection is still cached");
+    assert_eq!(live_read_connections() - before, 1, "and still counted, once");
+    drop(cache);
+    assert_eq!(live_read_connections(), before);
 }
 
 /// Deleting a database takes its WAL and SHM along, tolerates the ones that were
@@ -461,8 +552,10 @@ fn deleting_a_database_takes_its_sidecars_and_retires_its_connections() {
     for file in database_files(&db) {
         assert!(!file.exists(), "{} must be gone", file.display());
     }
-    cache.with(&other, 0, open_read_only, |_| ()).expect("any later use");
-    assert_eq!(cache.generation_for(&db), None, "the cached reader was retired");
+    assert_eq!(cache.generation_for(&db), None, "the cached reader was closed");
+    cache
+        .with(&other, 0, open_read_only, |_| ())
+        .expect("the cache still works");
 
     delete_database(&db).expect("deleting what is already gone is fine");
 }
@@ -574,4 +667,44 @@ fn the_immutable_uri_never_starts_an_authority() {
         immutable_uri(Path::new("/a b/c%.db")),
         "file:/a%20b/c%25.db?mode=ro&immutable=1"
     );
+}
+
+/// A bounded slice frees exactly the pages it reports, and keeps them: stopping
+/// the pragma early still commits what it moved, so a writer can come back for
+/// the rest later without redoing or losing anything.
+#[test]
+fn a_bounded_slice_keeps_what_it_freed_when_it_stops_early() {
+    let conn = db_with_freelist(50);
+    let before = freelist(&conn);
+    let freed = run_incremental_vacuum_slice(&conn, 10, std::time::Duration::from_secs(60)).expect("vacuum");
+    assert_eq!(freed, 10, "the page cap stops the slice");
+    assert_eq!(
+        before - freelist(&conn),
+        10,
+        "the freelist drops by what the slice reports"
+    );
+    assert!(conn.is_autocommit(), "a slice leaves no transaction open");
+}
+
+/// The time budget stops the slice too: a spent budget still frees one page (the
+/// first step runs before the clock is read), then stops.
+#[test]
+fn a_spent_time_budget_stops_the_slice_after_one_page() {
+    let conn = db_with_freelist(50);
+    let before = freelist(&conn);
+    let freed = run_incremental_vacuum_slice(&conn, 1_000, std::time::Duration::ZERO).expect("vacuum");
+    assert_eq!(freed, 1);
+    assert_eq!(before - freelist(&conn), 1);
+    assert!(conn.is_autocommit());
+}
+
+/// A slice larger than the freelist drains it and reports what it really freed.
+#[test]
+fn a_slice_reports_only_the_pages_that_were_there() {
+    let conn = db_with_freelist(50);
+    let before = freelist(&conn);
+    let freed =
+        run_incremental_vacuum_slice(&conn, before + 1_000, std::time::Duration::from_secs(60)).expect("vacuum");
+    assert_eq!(freed, before as u64);
+    assert_eq!(freelist(&conn), 0);
 }

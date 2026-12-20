@@ -146,6 +146,35 @@ pub enum BackendKind {
     GitPortal,
     /// A restic repo's snapshots, at `<repo>/Browse snapshots`.
     Restic,
+    /// A server's list of SMB shares, one folder per share, at `smb://<server>` on the
+    /// `network` volume. Read-only and unwatched: a share is mounted, ❌ never entered here.
+    ShareList,
+}
+
+impl BackendKind {
+    /// How this backend's native API spells names, which picks the escape alphabet a
+    /// path on it takes ([`Namer`](crate::app_path::Namer)): a local disk is the host's,
+    /// SMB and MTP (PTP strings) speak UTF-16 units, and every other backend raw bytes or
+    /// UTF-8 text. An archive answers bytes here, its zip and tar's; a 7z volume says
+    /// otherwise through `Volume::namer`, the per-volume answer callers ask. Agrees with
+    /// what a typed path's scheme picks (`typed_path`'s `namer_of`). The operation log reads a
+    /// pre-escape row's path through it (`AppPathBuf::from_literal_store`).
+    pub const fn namer(self) -> crate::app_path::Namer {
+        use crate::app_path::Namer;
+        match self {
+            BackendKind::Local => Namer::HOST,
+            BackendKind::Smb | BackendKind::Mtp => Namer::Units,
+            BackendKind::Sftp
+            | BackendKind::Webdav
+            | BackendKind::S3
+            | BackendKind::Nfs
+            | BackendKind::Adb
+            | BackendKind::Archive
+            | BackendKind::GitPortal
+            | BackendKind::Restic
+            | BackendKind::ShareList => Namer::Bytes,
+        }
+    }
 }
 
 /// What kind of mount a volume reached through `std::fs` sits on, as far as a
@@ -207,7 +236,14 @@ impl BackendKind {
             // S3 too: every request costs money, so no index walks it
             // (`docs/specs/s3-support-plan.md` § Product decisions). NFS
             // isn't indexed in the background either, like WebDAV.
-            Self::Sftp | Self::Webdav | Self::S3 | Self::Nfs | Self::Archive | Self::GitPortal | Self::Restic => false,
+            Self::Sftp
+            | Self::Webdav
+            | Self::S3
+            | Self::Nfs
+            | Self::Archive
+            | Self::GitPortal
+            | Self::Restic
+            | Self::ShareList => false,
         }
     }
 
@@ -231,7 +267,8 @@ impl BackendKind {
             | Self::Adb
             | Self::Archive
             | Self::GitPortal
-            | Self::Restic => false,
+            | Self::Restic
+            | Self::ShareList => false,
         }
     }
 
@@ -250,7 +287,14 @@ impl BackendKind {
     pub fn detaches_by_session_drop(self) -> bool {
         match self {
             Self::Sftp | Self::Webdav | Self::S3 | Self::Nfs => true,
-            Self::Local | Self::Smb | Self::Mtp | Self::Adb | Self::Archive | Self::GitPortal | Self::Restic => false,
+            Self::Local
+            | Self::Smb
+            | Self::Mtp
+            | Self::Adb
+            | Self::Archive
+            | Self::GitPortal
+            | Self::Restic
+            | Self::ShareList => false,
         }
     }
 
@@ -263,7 +307,8 @@ impl BackendKind {
     #[must_use]
     pub fn is_server(self) -> bool {
         match self {
-            Self::Smb | Self::Sftp | Self::Webdav | Self::S3 | Self::Nfs => true,
+            // A share list signs in to its server to list it, though it keeps no session.
+            Self::Smb | Self::Sftp | Self::Webdav | Self::S3 | Self::Nfs | Self::ShareList => true,
             Self::Local | Self::Mtp | Self::Adb | Self::Archive | Self::GitPortal | Self::Restic => false,
         }
     }
@@ -283,8 +328,8 @@ impl BackendKind {
             // a Unix symlink a `stat` reports (`crates/cmdr-smb/DETAILS.md`
             // § "Junctions and symlinks"). Restic: a snapshot's symlink nodes.
             Self::Local | Self::Sftp | Self::Nfs | Self::Adb | Self::Archive | Self::Smb | Self::Restic => true,
-            // WebDAV, S3, MTP, and the `.git` trees have none.
-            Self::Webdav | Self::S3 | Self::Mtp | Self::GitPortal => false,
+            // WebDAV, S3, MTP, the `.git` trees, and a share list have none.
+            Self::Webdav | Self::S3 | Self::Mtp | Self::GitPortal | Self::ShareList => false,
         }
     }
 
@@ -316,7 +361,8 @@ impl BackendKind {
             | Self::Webdav
             | Self::S3
             | Self::Mtp
-            | Self::GitPortal => true,
+            | Self::GitPortal
+            | Self::ShareList => true,
         }
     }
 }

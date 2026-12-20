@@ -10,6 +10,7 @@
 //! from reaching a recursive delete: on the cleanup path there isn't one in
 //! scope. `DETAILS.md` § "Three ways to delete, and who may use each".
 
+use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, UNIX_EPOCH};
@@ -26,7 +27,8 @@ use super::super::super::types::{
 use super::super::super::unblocked_removal::{NodeKind, RemovalRefused, delete_clearing_blockers};
 use super::super::leftover_cleanup::{LeftBehind, finish_in_background};
 use super::super::recovered_name::KeptNewData;
-use super::transfer_error::{PathRole, PathedVolumeError};
+use super::listed_name::{ListedName, listed_path, std_of};
+use super::transfer_error::{PathRole, PathedVolumeError, failed_native};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_error::LogError;
@@ -75,8 +77,8 @@ const STALE_TEMP_MIN_AGE: Duration = Duration::from_secs(60 * 60);
 )]
 pub(super) async fn volume_rollback_with_progress(
     volume: &Arc<dyn Volume>,
-    copied_paths: &mut Vec<WrittenFile>,
-    created_dirs: &[PathBuf],
+    copied_paths: &mut Vec<WrittenFile<AppPathBuf>>,
+    created_dirs: &[AppPathBuf],
     events: &dyn OperationEventSink,
     operation_id: &str,
     wind_down: &WindDown,
@@ -128,15 +130,14 @@ pub(super) async fn volume_rollback_with_progress(
         // Rechecked here, one item before the act — ❌ never in a batch, where a
         // verification would age while other items were processed.
         let result = reverse_written_file(&runtime, volume, &entry).await;
-        tally.record(result, &entry.path);
+        tally.record(result, &std_of(&entry.path));
 
         // Throttled progress events with decreasing values. The counters advance
         // for every entry the reversal walked past, removed or not.
         if crate::rt::since(last_progress_time) >= wind_down.progress_interval() {
             let (files_left, bytes_left) =
                 drained(files_at_cancel, bytes_at_cancel, tally.processed(), paths_to_process);
-            let current_file_name = entry
-                .path
+            let current_file_name = std_of(&entry.path)
                 .file_name()
                 .map(|n| n.to_string_lossy().to_string())
                 .unwrap_or_default();
@@ -158,7 +159,7 @@ pub(super) async fn volume_rollback_with_progress(
             tally.mark_canceled();
             return tally;
         }
-        tally.record(prune_created_dir_if_empty(&runtime, volume, dir).await, dir);
+        tally.record(prune_created_dir_if_empty(&runtime, volume, dir).await, &std_of(dir));
     }
 
     // The frame that lands on zero, so a run whose last items fell inside the
@@ -169,27 +170,35 @@ pub(super) async fn volume_rollback_with_progress(
 
 /// Remove ONE destination file this operation wrote, if the backend still reports
 /// the file this operation wrote.
-async fn reverse_written_file(runtime: &Handle, volume: &Arc<dyn Volume>, entry: &WrittenFile) -> ItemResult {
+async fn reverse_written_file(
+    runtime: &Handle,
+    volume: &Arc<dyn Volume>,
+    entry: &WrittenFile<AppPathBuf>,
+) -> ItemResult {
+    // The text exits (the logs, the tally, the blocker-clearing delete) read the
+    // `std::path` spelling, a borrow for UTF-8.
+    let entry_std = std_of(&entry.path);
     let couldnt_recheck = |e: &VolumeError| match e {
         // Already gone ⇒ the end state we wanted already holds.
         VolumeError::NotFound(_) => ItemResult::Skipped(SkipReason::AlreadyGone),
         e => {
             log::warn!(
                 "volume_rollback_with_progress: couldn't recheck {}: {e}",
-                LogPrivate::file_path(&entry.path),
+                LogPrivate::file_path(&*entry_std),
                 e = LogError(e)
             );
             ItemResult::Skipped(SkipReason::UnverifiablePrecondition)
         }
     };
+    let written_at = &entry.path;
     let recheck = if let WrittenIdentity::VolumeLink { target } = &entry.identity {
-        match volume.read_link_target(&entry.path).await {
+        match volume.read_link_target(written_at).await {
             Ok(live) => recheck_volume_link(target, live.as_deref()),
             Err(e) => return couldnt_recheck(&e),
         }
     } else {
-        match volume.get_metadata(&entry.path).await {
-            Ok(live) => recheck_volume(entry, live.size),
+        match volume.get_metadata(written_at).await {
+            Ok(live) => recheck_volume(&entry.identity, live.size, &entry_std),
             Err(e) => return couldnt_recheck(&e),
         }
     };
@@ -198,7 +207,7 @@ async fn reverse_written_file(runtime: &Handle, volume: &Arc<dyn Volume>, entry:
         PresentRecheck::Skip(reason) => {
             log::info!(
                 "volume_rollback_with_progress: leaving {} alone ({reason:?})",
-                LogPrivate::file_path(&entry.path)
+                LogPrivate::file_path(&*entry_std)
             );
             return ItemResult::Skipped(reason);
         }
@@ -206,8 +215,8 @@ async fn reverse_written_file(runtime: &Handle, volume: &Arc<dyn Volume>, entry:
     // One node each: these are the FILES this operation wrote, verified just
     // above, so a Locked one is ours to unlock (invariant 9).
     removal_result(
-        &entry.path,
-        delete_clearing_blockers(runtime, volume, &entry.path, NodeKind::File).await,
+        &entry_std,
+        delete_clearing_blockers(runtime, volume, &entry_std, NodeKind::File).await,
     )
 }
 
@@ -326,7 +335,7 @@ async fn remove_what_a_live_destination_takes(
             left.out.push(temp);
             continue;
         }
-        match crate::rt::time::timeout_at(deadline, volume.delete(&temp)).await {
+        match crate::rt::time::timeout_at(deadline, volume.delete(&AppPath::legacy_unchecked(&temp))).await {
             // Already gone counts as removed: the end state this wants already
             // holds, and reporting it would send the user hunting for a file
             // that isn't there.
@@ -389,12 +398,12 @@ async fn remove_what_a_live_destination_takes(
 pub(super) async fn reap_stale_transfer_temps(
     state: &WriteOperationState,
     volume: &Arc<dyn Volume>,
-    dir: &Path,
+    dir_app: &AppPath,
 ) -> Option<Vec<FileEntry>> {
-    let entries = match volume.list_directory(dir, None).await {
+    let entries = match volume.list_directory(dir_app, None).await {
         Ok(entries) => entries,
         Err(e) => {
-            log::debug!(target: "copy", "skipping stale-temp reap of {}: {e}", LogPrivate::dir_path(dir), e = LogError(&e));
+            log::debug!(target: "copy", "skipping stale-temp reap of {}: {e}", LogPrivate::dir_path(dir_app.as_str()), e = LogError(&e));
             return None;
         }
     };
@@ -419,18 +428,39 @@ pub(super) async fn reap_stale_transfer_temps(
             && entry
                 .modified_at
                 .is_some_and(|modified| now_secs.saturating_sub(modified) >= min_age_secs);
-        let temp_path = dir.join(&entry.name);
-        if !is_stale_temp || recorded_by_the_ledger(&temp_path) {
+        // ❗ A listed name is the server's word: one that isn't one plain name
+        // (`<temp>/../../x`) joins onto a path outside `dir`, so it's never reaped.
+        // It joins as a listed name (the typed join): `Path::join` put a `\` between
+        // a remote folder and the name on Windows, so a real temp was never reaped.
+        let temp_app = match AppName::from_app_spelling(&entry.name) {
+            Ok(_) => ListedName::new(&entry.name)
+                .ok()
+                .and_then(|name| name.under(dir_app).ok()),
+            Err(_) => None,
+        };
+        if is_stale_temp && temp_app.is_none() {
+            log::debug!(
+                target: "copy",
+                "reap_stale_transfer_temps: leaving a listed temp that isn't one plain name: {}",
+                LogPrivate::name(&entry.name)
+            );
+        }
+        let Some(temp_app) = temp_app.filter(|_| is_stale_temp) else {
+            survivors.push(entry);
+            continue;
+        };
+        let temp_path = std_of(&temp_app);
+        if recorded_by_the_ledger(&temp_path) {
             survivors.push(entry);
             continue;
         }
         log::info!(
             target: "copy",
             "reap_stale_transfer_temps: removing a transfer partial left by an earlier run: {}",
-            LogPrivate::file_path(&temp_path)
+            LogPrivate::file_path(&*temp_path)
         );
-        if let Err(e) = volume.delete(&temp_path).await {
-            log::debug!(target: "copy", "couldn't reap stale temp {}: {e}", LogPrivate::file_path(&temp_path), e = LogError(&e));
+        if let Err(e) = volume.delete(&temp_app).await {
+            log::debug!(target: "copy", "couldn't reap stale temp {}: {e}", LogPrivate::file_path(&*temp_path), e = LogError(&e));
         }
     }
     Some(survivors)
@@ -447,8 +477,11 @@ pub(super) async fn reap_stale_transfer_temps(
 ///
 /// Best-effort and quiet — a directory kept because it still holds something is
 /// the normal outcome, not a failure.
-async fn prune_created_dir_if_empty(runtime: &Handle, volume: &Arc<dyn Volume>, dir: &Path) -> ItemResult {
-    match volume.list_directory(dir, None).await {
+async fn prune_created_dir_if_empty(runtime: &Handle, volume: &Arc<dyn Volume>, dir_app: &AppPath) -> ItemResult {
+    // The text exits read the `std::path` spelling, a borrow for UTF-8.
+    let dir_std = std_of(dir_app);
+    let dir: &Path = &dir_std;
+    match volume.list_directory(dir_app, None).await {
         // Verified empty and ours, so a Locked one is ours to unlock (invariant 9).
         Ok(entries) if entries.is_empty() => {
             match delete_clearing_blockers(runtime, volume, dir, NodeKind::Directory).await {
@@ -539,79 +572,179 @@ impl TreeRemoval {
 /// folder the user never selected.
 pub(super) async fn remove_tree(
     volume: &Arc<dyn Volume>,
-    path: &Path,
+    path: &AppPath,
     why: TreeRemoval,
 ) -> Result<(), PathedVolumeError> {
-    log::debug!(target: "delete", "remove_tree: {} ({why:?})", LogPrivate::path(path));
+    log::debug!(target: "delete", "remove_tree: {} ({why:?})", LogPrivate::path(&*failed_native(path)));
     remove_tree_inner(volume, path, why.side()).await.map(|_| ())
 }
 
-/// Recursion body. `Ok(true)` means "content remains under here", so the caller
-/// must keep this directory. `side` is the volume's role in the transfer.
-async fn remove_tree_inner(volume: &Arc<dyn Volume>, path: &Path, side: PathRole) -> Result<bool, PathedVolumeError> {
-    let refused = |at: &Path, error| PathedVolumeError::new(side, at, error);
-    let kind = match volume.entry_kind(path).await {
-        Ok(kind) => kind,
-        Err(_) => {
-            // Path may not exist (already deleted or never fully created). Nothing to do.
-            return Ok(false);
+/// The sweep's body. `Ok(true)` means "content remains under here", so the
+/// caller must keep this directory. `side` is the volume's role in the transfer.
+///
+/// The folders the sweep is inside live on a `Vec`, outermost first, and one
+/// loop runs them all: ❌ never a future per level, which overflowed a copy
+/// worker's stack on a deep enough aside (#1541, `DETAILS.md` § "The walk keeps
+/// its depth on the heap"). Each level's outcome folds into its parent's exactly
+/// where the recursive call's result once did.
+async fn remove_tree_inner(
+    volume: &Arc<dyn Volume>,
+    path: &AppPath,
+    side: PathRole,
+) -> Result<bool, PathedVolumeError> {
+    let sweep = TreeSweep { volume, side };
+    let mut inside: Vec<RemovalLevel> = Vec::new();
+    let mut opening = Some(path.to_owned());
+    loop {
+        let ended = match opening.take() {
+            Some(path) => match sweep.open(path).await {
+                Opened::Folder(level) => {
+                    inside.push(level);
+                    continue;
+                }
+                Opened::Ended(outcome) => outcome,
+            },
+            None => {
+                let level = inside
+                    .last_mut()
+                    .expect("the sweep returns once its root ends, so it is always inside a folder");
+                if let Some(child) = sweep.advance(level).await {
+                    opening = Some(child);
+                    continue;
+                }
+                let level = inside.pop().expect("the folder that ended is on top");
+                sweep.finish(level).await
+            }
+        };
+        match inside.last_mut() {
+            Some(parent) => parent.note(ended),
+            None => return ended,
         }
-    };
+    }
+}
 
-    if kind != EntryKind::Directory {
-        volume.delete(path).await.map_err(|e| refused(path, e))?;
-        return Ok(false);
+/// What every level of one [`remove_tree`] reads.
+struct TreeSweep<'s> {
+    volume: &'s Arc<dyn Volume>,
+    side: PathRole,
+}
+
+/// One folder [`remove_tree`] is inside: its listing, how far through it the
+/// sweep is, and what stays so far.
+struct RemovalLevel {
+    path: AppPathBuf,
+    children: Vec<FileEntry>,
+    next: usize,
+    content_remains: bool,
+    first_child_failure: Option<PathedVolumeError>,
+}
+
+/// What opening one path of the sweep came to.
+enum Opened {
+    /// A folder, listed, whose children go next.
+    Folder(RemovalLevel),
+    /// Anything else, settled already: gone, deleted as the leaf it is, or
+    /// refused (`Ok(true)` would be content left, as for a folder).
+    Ended(Result<bool, PathedVolumeError>),
+}
+
+impl TreeSweep<'_> {
+    fn refused(&self, at: &AppPath, error: VolumeError) -> PathedVolumeError {
+        PathedVolumeError::new(self.side, at, error)
     }
 
-    // List directory contents and delete children first
-    let children = volume.list_directory(path, None).await.map_err(|e| refused(path, e))?;
-
-    let mut first_child_failure: Option<PathedVolumeError> = None;
-    let mut content_remains = false;
-    for child in &children {
-        let child_path = PathBuf::from(&child.path);
-        // Labelled with `child_path` at the frame that knows the child: one level
-        // up and every leaf failure would answer with this directory's name instead.
-        let outcome = if child.is_directory || child.is_symlink {
-            // A link re-asks `entry_kind` one frame down, which deletes it as the
-            // leaf it is.
-            Box::pin(remove_tree_inner(volume, &child_path, side)).await
-        } else {
-            volume
-                .delete(&child_path)
-                .await
-                .map_err(|e| refused(&child_path, e))
-                .map(|()| false)
+    /// Asks what `path` is: a folder gets listed, a file or link is deleted as
+    /// the leaf it is.
+    async fn open(&self, path: AppPathBuf) -> Opened {
+        let kind = match self.volume.entry_kind(&path).await {
+            Ok(kind) => kind,
+            // Path may not exist (already deleted or never fully created). Nothing to do.
+            Err(_) => return Opened::Ended(Ok(false)),
         };
+        if kind != EntryKind::Directory {
+            let deleted = self.volume.delete(&path).await;
+            return Opened::Ended(deleted.map(|()| false).map_err(|e| self.refused(&path, e)));
+        }
+        // List directory contents and delete children first.
+        match self.volume.list_directory(&path, None).await {
+            Ok(children) => Opened::Folder(RemovalLevel {
+                path,
+                children,
+                next: 0,
+                content_remains: false,
+                first_child_failure: None,
+            }),
+            Err(e) => Opened::Ended(Err(self.refused(&path, e))),
+        }
+    }
+
+    /// Deletes `level`'s plain files from where it left off, and answers the
+    /// first child that might be a folder, which the sweep opens next; `None`
+    /// once every child is settled.
+    async fn advance(&self, level: &mut RemovalLevel) -> Option<AppPathBuf> {
+        while let Some(child) = level.children.get(level.next) {
+            level.next += 1;
+            // The row's own path, typed (`listed_name.rs::listed_path`). One naming no
+            // place under here (a hostile `../x`) is never deleted: it stays, and so
+            // does this folder.
+            let child_path = match listed_path(child) {
+                Ok(child_path) => child_path.into_owned(),
+                Err(e) => {
+                    level.content_remains = true;
+                    let failure = self.refused(&level.path, e);
+                    level.first_child_failure.get_or_insert(failure);
+                    continue;
+                }
+            };
+            if child.is_directory || child.is_symlink {
+                // A link re-asks `entry_kind` when it's opened, which deletes it as
+                // the leaf it is.
+                return Some(child_path);
+            }
+            // Labelled with `child_path`, the child's own: one level up and every
+            // leaf failure would answer with this directory's name instead.
+            let deleted = self.volume.delete(&child_path).await;
+            level.note(deleted.map(|()| false).map_err(|e| self.refused(&child_path, e)));
+        }
+        None
+    }
+
+    /// Every child of `level` is settled: the folder goes if nothing stays.
+    async fn finish(&self, level: RemovalLevel) -> Result<bool, PathedVolumeError> {
+        // Something under here refused to go: keep this directory, and report the
+        // leaf that refused.
+        if level.content_remains {
+            return match level.first_child_failure {
+                Some(child) => Err(child),
+                None => Ok(true),
+            };
+        }
+        // Delete the now-empty directory, as a directory (`Volume::delete_directory`).
+        match self.volume.delete_directory(&level.path, None).await {
+            Ok(()) => Ok(false),
+            Err(e) => Err(self.refused(&level.path, e)),
+        }
+    }
+}
+
+impl RemovalLevel {
+    /// Folds one child's outcome in: content left keeps this folder, and the
+    /// FIRST failure is the one reported, with the child's own path.
+    fn note(&mut self, outcome: Result<bool, PathedVolumeError>) {
         match outcome {
-            Ok(remains) => content_remains |= remains,
+            Ok(remains) => self.content_remains |= remains,
             Err(e) => {
                 log::warn!(
                     target: "delete",
                     "remove_tree: couldn't delete {}: {}",
-                    LogPrivate::path(&e.path),
+                    LogPrivate::path(&*failed_native(&e.path)),
                     LogError(&e.error)
                 );
                 // The child is still there, so this directory isn't empty either.
-                content_remains = true;
-                first_child_failure.get_or_insert(e);
+                self.content_remains = true;
+                self.first_child_failure.get_or_insert(e);
             }
         }
-    }
-
-    // Something under here refused to go: keep this directory, and report the
-    // leaf that refused.
-    if content_remains {
-        return match first_child_failure {
-            Some(child) => Err(child),
-            None => Ok(true),
-        };
-    }
-
-    // Delete the now-empty directory, as a directory (`Volume::delete_directory`)
-    match volume.delete_directory(path, None).await {
-        Ok(()) => Ok(false),
-        Err(e) => Err(refused(path, e)),
     }
 }
 

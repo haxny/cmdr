@@ -755,6 +755,18 @@
   "@errors.listing.archiveUnreadable.suggestion": {
     "sourceHash": "67b7e70"
   },
+  "errors.listing.nestedArchive.title": "Cmdr 还不能打开压缩文件里的压缩文件",
+  "@errors.listing.nestedArchive.title": {
+    "sourceHash": "7ede157"
+  },
+  "errors.listing.nestedArchive.explanation": "这个文件被打包在另一个压缩文件里。Cmdr 能打开驱动器或服务器上的压缩文件，打开压缩文件里的压缩文件还在计划中。",
+  "@errors.listing.nestedArchive.explanation": {
+    "sourceHash": "e838896"
+  },
+  "errors.listing.nestedArchive.suggestion": "先把它从这个压缩文件拷贝到一个文件夹，再打开这份副本。",
+  "@errors.listing.nestedArchive.suggestion": {
+    "sourceHash": "11d55a6"
+  },
   "errors.listing.archiveNeedsPassword.title": "这个压缩文件需要密码",
   "@errors.listing.archiveNeedsPassword.title": {
     "sourceHash": "d6d0ad4"
@@ -1550,7 +1562,7 @@
   },
   "errors.write.nameTooLong.message": "对目标来说，这个文件名太长了。",
   "@errors.write.nameTooLong.message": {
-    "sourceHash": "03258f0"
+    "sourceHash": "91a01a0"
   },
   "errors.write.nameTooLong.suggestion": "试着把文件重命名成更短的名称。",
   "@errors.write.nameTooLong.suggestion": {
@@ -1630,7 +1642,7 @@
   },
   "errors.write.invalidName.title": "文件名无效",
   "@errors.write.invalidName.title": {
-    "sourceHash": "1fb1e45"
+    "sourceHash": "0af3e69"
   },
   "errors.write.invalidName.message": "{path} 的名称是目标位置存不下的。",
   "@errors.write.invalidName.message": {
@@ -1668,6 +1680,10 @@
   "@errors.write.trashRefused.message.noTrashForVolume": {
     "sourceHash": "07e7834"
   },
+  "errors.write.trashRefused.message.inUse": "你选中的项目里有 {count} 个，另一个 App 正开着它们，所以它们留在了原处。",
+  "@errors.write.trashRefused.message.inUse": {
+    "sourceHash": "133593e"
+  },
   "errors.write.trashRefused.message.other": "{platform, select, macos {你选中的项目里有 {count} 个，macOS 没有移到废纸篓。} windows {你选中的项目里有 {count} 个，Windows 没有移到回收站。} other {你选中的项目里有 {count} 个，Cmdr 没能移到回收站。}}",
   "@errors.write.trashRefused.message.other": {
     "sourceHash": "cdd735e"
@@ -1688,13 +1704,13 @@
   "@errors.write.trashRefused.suggestion.ownedByAnotherUser": {
     "sourceHash": "b2708c6"
   },
-  "errors.write.trashRefused.suggestion.trashNotWritableWithKey": "{platform, select, macos {如果废纸篓文件夹的权限变了，就可能出现这种情况，比如换到新的 Mac 之后。你还是可以用 {deletePermanentlyKey} 把这些项目彻底删除。} windows {如果回收站的权限变了，就可能出现这种情况，比如换到新的电脑之后。你还是可以用 {deletePermanentlyKey} 把这些项目彻底删除。} other {如果回收站文件夹的权限变了，就可能出现这种情况，比如换到新的电脑之后。你还是可以用 {deletePermanentlyKey} 把这些项目彻底删除。}}",
+  "errors.write.trashRefused.suggestion.trashNotWritableWithKey": "{platform, select, macos {如果废纸篓文件夹的权限变了，就可能出现这种情况，比如换到新的 Mac 之后。要解决这个问题，请把你的用户账户重新设为废纸篓文件夹的所有者，并给它读写权限。在你 Mac 的主驱动器上，它就是你个人文件夹里隐藏的 .Trash 文件夹。你还是可以用 {deletePermanentlyKey} 把这些项目彻底删除。} windows {如果回收站的权限变了，就可能出现这种情况，比如换到新的电脑之后。你还是可以用 {deletePermanentlyKey} 把这些项目彻底删除。} other {如果回收站文件夹的权限变了，就可能出现这种情况，比如换到新的电脑之后。要解决这个问题，请把你的用户账户重新设为回收站文件夹的所有者，并给它读写权限。你还是可以用 {deletePermanentlyKey} 把这些项目彻底删除。}}",
   "@errors.write.trashRefused.suggestion.trashNotWritableWithKey": {
-    "sourceHash": "0025847"
+    "sourceHash": "d7766ac"
   },
-  "errors.write.trashRefused.suggestion.trashNotWritableWithoutKey": "{platform, select, macos {如果废纸篓文件夹的权限变了，就可能出现这种情况，比如换到新的 Mac 之后。你还是可以用“彻底删除”命令把这些项目删掉。} windows {如果回收站的权限变了，就可能出现这种情况，比如换到新的电脑之后。你还是可以用“彻底删除”命令把这些项目删掉。} other {如果回收站文件夹的权限变了，就可能出现这种情况，比如换到新的电脑之后。你还是可以用“彻底删除”命令把这些项目删掉。}}",
+  "errors.write.trashRefused.suggestion.trashNotWritableWithoutKey": "{platform, select, macos {如果废纸篓文件夹的权限变了，就可能出现这种情况，比如换到新的 Mac 之后。要解决这个问题，请把你的用户账户重新设为废纸篓文件夹的所有者，并给它读写权限。在你 Mac 的主驱动器上，它就是你个人文件夹里隐藏的 .Trash 文件夹。你还是可以用“彻底删除”命令把这些项目删掉。} windows {如果回收站的权限变了，就可能出现这种情况，比如换到新的电脑之后。你还是可以用“彻底删除”命令把这些项目删掉。} other {如果回收站文件夹的权限变了，就可能出现这种情况，比如换到新的电脑之后。要解决这个问题，请把你的用户账户重新设为回收站文件夹的所有者，并给它读写权限。你还是可以用“彻底删除”命令把这些项目删掉。}}",
   "@errors.write.trashRefused.suggestion.trashNotWritableWithoutKey": {
-    "sourceHash": "e92ef8a"
+    "sourceHash": "5425b4b"
   },
   "errors.write.trashRefused.suggestion.noTrashForVolumeWithKey": "{platform, select, windows {有些位置没有自己的回收站，比如云端文件夹和大多数网络驱动器。你还是可以用 {deletePermanentlyKey} 把这些项目彻底删除。} other {有些位置没有自己的废纸篓，比如云端文件夹和大多数网络驱动器。你还是可以用 {deletePermanentlyKey} 把这些项目彻底删除。}}",
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithKey": {
@@ -1703,6 +1719,10 @@
   "errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": "{platform, select, windows {有些位置没有自己的回收站，比如云端文件夹和大多数网络驱动器。你还是可以用“彻底删除”命令把这些项目删掉。} other {有些位置没有自己的废纸篓，比如云端文件夹和大多数网络驱动器。你还是可以用“彻底删除”命令把这些项目删掉。}}",
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": {
     "sourceHash": "d582f73"
+  },
+  "errors.write.trashRefused.suggestion.inUse": "请在那个 App 里关掉它们，然后再试一次。",
+  "@errors.write.trashRefused.suggestion.inUse": {
+    "sourceHash": "5254176"
   },
   "errors.write.trashRefused.suggestion.other": "{platform, select, macos {查看下方的技术详情，看看 macOS 报告了什么。} windows {查看下方的技术详情，看看 Windows 报告了什么。} other {查看下方的技术详情，看看具体原因。}}",
   "@errors.write.trashRefused.suggestion.other": {
@@ -1763,6 +1783,10 @@
   "errors.write.permissionDenied.message.delete": "你没有权限在这里删除文件。",
   "@errors.write.permissionDenied.message.delete": {
     "sourceHash": "0c03fc4"
+  },
+  "errors.write.permissionDenied.deletedSoFar": "Cmdr 停下来时已经删除了 {done} 个文件（共 {total} 个）。",
+  "@errors.write.permissionDenied.deletedSoFar": {
+    "sourceHash": "4bee284"
   },
   "errors.write.permissionDenied.message.trash": "{platform, select, windows {你没有权限在这里把文件移到回收站。} other {你没有权限在这里把文件移到废纸篓。}}",
   "@errors.write.permissionDenied.message.trash": {
@@ -1956,6 +1980,30 @@
   "@errors.write.sourceInColdStorage.suggestion": {
     "sourceHash": "f279603"
   },
+  "errors.write.folderHoldsUnlistedItems.title": "这个文件夹里还有隐藏的项目",
+  "@errors.write.folderHoldsUnlistedItems.title": {
+    "sourceHash": "11b4b1f"
+  },
+  "errors.write.folderHoldsUnlistedItems.message": "{path} 看起来是空的，但存储里仍有一些项目放在这个文件夹下，它们的名称 Cmdr 无法显示，所以文件夹会保留下来。",
+  "@errors.write.folderHoldsUnlistedItems.message": {
+    "sourceHash": "2b301e3"
+  },
+  "errors.write.folderHoldsUnlistedItems.suggestion": "请在存储提供方的控制台里或用别的 S3 工具删除这些项目，然后再试一次。",
+  "@errors.write.folderHoldsUnlistedItems.suggestion": {
+    "sourceHash": "b3e259b"
+  },
+  "errors.write.cantTellIfSameFile.title": "这可能就是你正在拷贝的文件",
+  "@errors.write.cantTellIfSameFile.title": {
+    "sourceHash": "80f2303"
+  },
+  "errors.write.cantTellIfSameFile.message": "这个驱动器没法说明 {path} 是不是你正在拷贝的同一个文件，只是从另一条路径访问到的。如果替换，可能会抹掉你的原文件，所以 Cmdr 在这里停止了拷贝，那个文件保持原样。",
+  "@errors.write.cantTellIfSameFile.message": {
+    "sourceHash": "358ef5a"
+  },
+  "errors.write.cantTellIfSameFile.suggestion": "如果你确定这是两个不同的文件，先删掉目标位置的那个，再重新拷贝。也可以拷贝到另一个文件夹，或者用不同的名称保留两个文件。",
+  "@errors.write.cantTellIfSameFile.suggestion": {
+    "sourceHash": "c5c76a7"
+  },
   "errors.write.mountedVolumeInside.title": "有个已装载的驱动器挡着",
   "@errors.write.mountedVolumeInside.title": {
     "sourceHash": "eedcbbc"
@@ -2071,6 +2119,18 @@
   "errors.write.landingNotRecorded.suggestion": "{platform, select, macos {请重试。如果一直这样，请确认你 Mac 的磁盘还有剩余空间，然后重新启动 Cmdr。} windows {请重试。如果一直这样，请确认你的电脑还有剩余空间，然后重新启动 Cmdr。} other {请重试。如果一直这样，请确认你电脑的磁盘还有剩余空间，然后重新启动 Cmdr。}}",
   "@errors.write.landingNotRecorded.suggestion": {
     "sourceHash": "98864f9"
+  },
+  "errors.write.linksNotSupported.title": "这个驱动器无法存放链接",
+  "@errors.write.linksNotSupported.title": {
+    "sourceHash": "d084f5e"
+  },
+  "errors.write.linksNotSupported.message": "目标位置的文件系统无法存放符号链接，所以 Cmdr 没有把链接拷贝到 {path}。那里没有任何变化。",
+  "@errors.write.linksNotSupported.message": {
+    "sourceHash": "bb2d53a"
+  },
+  "errors.write.linksNotSupported.suggestion": "{platform, select, macos {请拷贝到采用 APFS 或 Mac OS 扩展格式的驱动器，或者不拷贝这个链接。} windows {Cmdr 暂时还不能在 Windows 上创建链接。你可以不拷贝这个链接，或者拷贝它指向的项目。} other {请拷贝到采用 Linux 文件系统（比如 ext4）的驱动器，或者不拷贝这个链接。}}",
+  "@errors.write.linksNotSupported.suggestion": {
+    "sourceHash": "8e0a0f7"
   },
   "errors.write.newDataKeptAt.title": "你的新文件换了个名字",
   "@errors.write.newDataKeptAt.title": {
@@ -2276,6 +2336,10 @@
   "@errors.volume.isADirectory": {
     "sourceHash": "224ae5e"
   },
+  "errors.volume.nestedArchive": "“{path}”是套在另一个压缩文件里的压缩文件，Cmdr 还不能打开这类压缩文件。",
+  "@errors.volume.nestedArchive": {
+    "sourceHash": "d648960"
+  },
   "errors.volume.notADirectory": "“{path}”是个文件，但那里需要一个文件夹。",
   "@errors.volume.notADirectory": {
     "sourceHash": "2f66bc8"
@@ -2299,6 +2363,10 @@
   "errors.volume.coldStorage": "“{path}”已存档。请先在存储提供方的控制台里恢复。",
   "@errors.volume.coldStorage": {
     "sourceHash": "c742f7c"
+  },
+  "errors.volume.holdsUnlistedItems": "“{path}”看起来是空的，但存储里仍有一些项目放在这个文件夹下，它们的名称 Cmdr 无法显示。请先用别的 S3 工具删除这些项目。",
+  "@errors.volume.holdsUnlistedItems": {
+    "sourceHash": "8cfaa58"
   },
   "errors.volume.sourceChanged": "“{path}”在 Cmdr 拷贝期间发生了变化，所以 Cmdr 什么都没保存。再试一次就能拷贝新版本。",
   "@errors.volume.sourceChanged": {
@@ -2435,6 +2503,10 @@
   "errors.eject.unmountRefusedByCmdr": "Cmdr 自己还在使用那里的某些内容。请稍等片刻，然后再试一次；如果一直这样，请发送一份报告。",
   "@errors.eject.unmountRefusedByCmdr": {
     "sourceHash": "1f682f4"
+  },
+  "errors.eject.needsAdministrator": "这需要管理员权限。请让管理员推出这个驱动器，或者用管理员账户登录后再试一次。",
+  "@errors.eject.needsAdministrator": {
+    "sourceHash": "0a3d436"
   },
   "errors.eject.timedOut": "这个驱动器还没有响应，可能过一会儿它会自己推出。",
   "@errors.eject.timedOut": {
@@ -2644,9 +2716,9 @@
   "@errors.listing.smbEncryptionRequired.explanation": {
     "sourceHash": "5eeef51"
   },
-  "errors.listing.smbEncryptionRequired.suggestion": "可以这样试试：\n- 用账户登录：以客人身份连接时无法加密\n- 在服务器上开启 SMB 加密\n- 如果用不着，在“设置”中关闭“始终要求 SMB 加密”",
+  "errors.listing.smbEncryptionRequired.suggestion": "{platform, select, windows {可以这样试试：\n- 用账户登录：以客人身份连接时无法加密\n- 在服务器上开启 SMB 加密\n- 如果用不着，在“设置”中关闭“始终要求 SMB 加密”} linuxGnome {可以这样试试：\n- 用账户登录：以客人身份连接时无法加密\n- 在服务器上开启 SMB 加密\n- 如果用不着，在“首选项”中关闭“始终要求 SMB 加密”} linuxKde {可以这样试试：\n- 用账户登录：以客人身份连接时无法加密\n- 在服务器上开启 SMB 加密\n- 如果用不着，在“配置 Cmdr”中关闭“始终要求 SMB 加密”} other {可以这样试试：\n- 用账户登录：以客人身份连接时无法加密\n- 在服务器上开启 SMB 加密\n- 如果用不着，在“设置”中关闭“始终要求 SMB 加密”}}",
   "@errors.listing.smbEncryptionRequired.suggestion": {
-    "sourceHash": "f16274b"
+    "sourceHash": "c91f084"
   },
   "errors.volume.encryptionRequired": "这个共享的连接无法加密，而 Cmdr 已开启“始终要求 SMB 加密”。",
   "@errors.volume.encryptionRequired": {
@@ -2668,9 +2740,9 @@
   "@errors.write.smbEncryptionRequired.message": {
     "sourceHash": "ec53744"
   },
-  "errors.write.smbEncryptionRequired.suggestion": "请用账户登录，不要以客人身份连接，或者在服务器上开启 SMB 加密。你也可以在“设置”中关闭“始终要求 SMB 加密”。",
+  "errors.write.smbEncryptionRequired.suggestion": "{platform, select, windows {请用账户登录，不要以客人身份连接，或者在服务器上开启 SMB 加密。你也可以在“设置”中关闭“始终要求 SMB 加密”。} linuxGnome {请用账户登录，不要以客人身份连接，或者在服务器上开启 SMB 加密。你也可以在“首选项”中关闭“始终要求 SMB 加密”。} linuxKde {请用账户登录，不要以客人身份连接，或者在服务器上开启 SMB 加密。你也可以在“配置 Cmdr”中关闭“始终要求 SMB 加密”。} other {请用账户登录，不要以客人身份连接，或者在服务器上开启 SMB 加密。你也可以在“设置”中关闭“始终要求 SMB 加密”。}}",
   "@errors.write.smbEncryptionRequired.suggestion": {
-    "sourceHash": "20a90d4"
+    "sourceHash": "a7fe1d2"
   },
   "errors.listing.smbNegotiationInvalid.title": "服务器没有确认这个连接",
   "@errors.listing.smbNegotiationInvalid.title": {

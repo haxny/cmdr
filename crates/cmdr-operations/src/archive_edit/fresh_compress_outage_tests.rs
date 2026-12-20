@@ -7,7 +7,10 @@
 //! publish settles first: a temp gone and an archive at the size written is
 //! published, ❌ never reported as a failure, and a whole temp is published
 //! without making the archive again.
+#![cfg(unix)] // POSIX-only cells: `LocalPosixVolume`, POSIX modes, or errnos (windows-port plan, tasks 35 and 36).
 
+use cmdr_fs::app_path;
+use cmdr_fs::app_path::AppPath;
 use std::future::Future;
 use std::io::Cursor;
 use std::ops::ControlFlow;
@@ -35,6 +38,11 @@ use cmdr_local::LocalPosixVolume;
 
 const NAS_ID: &str = "compress-nas";
 const ARCHIVE: &str = "/share/photos.zip";
+
+/// [`ARCHIVE`] as the app path a volume is asked about.
+fn archive_app() -> &'static AppPath {
+    AppPath::from_normalized(ARCHIVE).expect("a canonical app path")
+}
 const WAIT: Duration = Duration::from_secs(10);
 const CADENCE: &[Duration] = &[Duration::from_millis(10), Duration::from_millis(20)];
 const PAYLOAD: &[u8] = b"the photo's bytes, compressed into a fresh archive";
@@ -85,7 +93,7 @@ impl Volume for CompressNas {
         self.atomic
     }
 
-    fn read_range<'a>(&'a self, path: &'a Path, offset: u64, len: usize) -> Fut<'a, Result<Vec<u8>, VolumeError>> {
+    fn read_range<'a>(&'a self, path: &'a AppPath, offset: u64, len: usize) -> Fut<'a, Result<Vec<u8>, VolumeError>> {
         self.inner.read_range(path, offset, len)
     }
 
@@ -93,7 +101,7 @@ impl Volume for CompressNas {
     /// outage double at its length, so the drop arms count it like any write.
     fn write_from_stream<'a>(
         &'a self,
-        dest: &'a Path,
+        dest: &'a AppPath,
         mode: WriteMode,
         length: StreamLength,
         mut stream: Box<dyn VolumeReadStream>,
@@ -111,8 +119,8 @@ impl Volume for CompressNas {
                 bytes.extend_from_slice(&chunk?);
             }
             let buffer = InMemoryVolume::new("buffer");
-            buffer.create_file(Path::new("/zip"), &bytes).await?;
-            let buffered = buffer.open_read_stream(Path::new("/zip")).await?;
+            buffer.create_file(app_path!("/zip"), &bytes).await?;
+            let buffered = buffer.open_read_stream(app_path!("/zip")).await?;
             self.outage
                 .write_from_stream(
                     dest,
@@ -175,9 +183,9 @@ async fn compress(direct: bool, atomic: bool, replace: bool, cut: Cut, meanwhile
     ));
 
     let inner = Arc::new(InMemoryVolume::new("Testnas"));
-    inner.create_directory(Path::new("/share")).await.unwrap();
+    inner.create_directory(app_path!("/share")).await.unwrap();
     if replace {
-        inner.create_file(Path::new(ARCHIVE), &old_archive()).await.unwrap();
+        inner.create_file(archive_app(), &old_archive()).await.unwrap();
     }
     let nas = OutageVolume::wrap(Arc::clone(&inner), &format!("compress-{label}"));
     match cut {
@@ -256,7 +264,7 @@ async fn compress(direct: bool, atomic: bool, replace: bool, cut: Cut, meanwhile
     }
 }
 
-async fn read_all(volume: &dyn Volume, path: &Path) -> Option<Vec<u8>> {
+async fn read_all(volume: &dyn Volume, path: &AppPath) -> Option<Vec<u8>> {
     let mut stream = volume.open_read_stream(path).await.ok()?;
     let mut buf = Vec::new();
     while let Some(chunk) = stream.next_chunk().await {
@@ -273,7 +281,7 @@ impl Ran {
     async fn names(&self) -> Vec<String> {
         let mut names: Vec<String> = self
             .inner
-            .list_directory(Path::new("/share"), None)
+            .list_directory(app_path!("/share"), None)
             .await
             .unwrap()
             .into_iter()
@@ -292,7 +300,7 @@ impl Ran {
             "{label}: the compress publishes, got {:?}",
             self.result.as_ref().err().map(describe)
         );
-        let bytes = read_all(&*self.inner, Path::new(ARCHIVE)).await.expect("the archive");
+        let bytes = read_all(&*self.inner, archive_app()).await.expect("the archive");
         let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).expect("a valid zip");
         let mut entry = archive.by_name("photo.jpg").expect("the photo is in it");
         let mut content = Vec::new();
@@ -373,7 +381,7 @@ async fn a_share_that_stays_gone_reports_the_lost_connection_and_keeps_the_old_a
         );
         ran.nas.become_reachable();
         assert_eq!(
-            read_all(&*ran.inner, Path::new(ARCHIVE)).await,
+            read_all(&*ran.inner, archive_app()).await,
             Some(old_archive()),
             "{}: the old archive is untouched",
             ran.label
@@ -392,7 +400,7 @@ async fn a_refused_upload_fails_at_once() {
         crate::host::testing::pane_order_host(),
     ));
     let inner = Arc::new(InMemoryVolume::new("Remote"));
-    inner.create_directory(Path::new("/share")).await.unwrap();
+    inner.create_directory(app_path!("/share")).await.unwrap();
     let faulty = FaultyVolume::wrapping(Arc::clone(&inner))
         .failing_call(
             FaultyOp::WriteFromStream,
@@ -432,5 +440,5 @@ async fn a_refused_upload_fails_at_once() {
         "the refusal reached the upload"
     );
     assert!(result.is_err(), "the refusal ends the compress");
-    assert!(!inner.exists(Path::new(ARCHIVE)).await, "nothing published");
+    assert!(!inner.exists(archive_app()).await, "nothing published");
 }

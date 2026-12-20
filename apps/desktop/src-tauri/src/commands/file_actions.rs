@@ -14,32 +14,33 @@ use crate::file_system::default_app::OpenPathError;
 use crate::file_system::get_info::GetInfoError;
 use crate::file_system::google_drive::DriveItemLinks;
 use crate::file_system::open_rules::OpenWithAppOutcome;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 use crate::file_system::terminal::{OpenTerminalError, OpenTerminalOutcome, TerminalAppList};
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 use crate::file_system::text_editor::TextEditorList;
 use crate::file_system::text_editor::{EditorOpenReport, OpenInEditorError};
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 use cmdr_fs::deadline::{TimedOut, blocking_typed_result_with_timeout, blocking_with_timeout_flag};
 
 /// Launching is one LaunchServices lookup plus one hand-off; the wait is for the lookup.
 #[cfg(target_os = "macos")]
 const OPEN_WITH_APP_TIMEOUT: Duration = Duration::from_secs(2);
 
-/// Listing terminals is a handful of LaunchServices lookups and bundle-icon
-/// reads. Generous enough for a custom pick sitting on a slow mount, short enough
-/// that the settings row doesn't hang on one.
-#[cfg(target_os = "macos")]
+/// Listing terminals is a handful of installed-app lookups and icon reads.
+/// Generous enough for a custom pick sitting on a slow mount, short enough that the
+/// settings row doesn't hang on one.
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 const TERMINAL_APPS_TIMEOUT: Duration = Duration::from_secs(2);
 
-/// Launching is one `spawn` of `open`; the wait is for the installed-app lookup
-/// in front of it.
-#[cfg(target_os = "macos")]
+/// Launching is one process start; the wait is for the installed-app lookup in
+/// front of it.
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 const OPEN_TERMINAL_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// Listing text editors is one LaunchServices query plus a name and an icon read
-/// per app. Same bound as the terminal list, for a picked app on a slow mount.
-#[cfg(target_os = "macos")]
+/// Listing text editors is one LaunchServices query (the Shell's handler list on Windows) plus a
+/// name and an icon read per app. Same bound as the terminal list, for a picked app on a slow
+/// mount.
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 const TEXT_EDITORS_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// The default-app name is a LaunchServices lookup plus a name read, no file I/O. The
@@ -47,12 +48,46 @@ const TEXT_EDITORS_TIMEOUT: Duration = Duration::from_secs(2);
 #[cfg(target_os = "macos")]
 const DEFAULT_APP_NAME_TIMEOUT: Duration = Duration::from_millis(500);
 
-/// Reveals a file in the OS's file manager: Finder on macOS, the default file manager (its parent
-/// folder) on Linux.
+/// Reveals a file in the OS's file manager: Finder on macOS, File Explorer with the item selected
+/// on Windows, the default file manager (its parent folder) on Linux. Answers a typed
+/// [`RevealError`] the frontend words when nothing showed. Async, so the Windows arm's wait for
+/// the Shell (5 s at most) never holds the IPC thread.
 #[tauri::command]
 #[specta::specta]
-pub fn reveal_in_file_manager(path: String) -> Result<(), String> {
-    platform::reveal_in_file_manager(path)
+pub async fn reveal_in_file_manager(path: String) -> Result<(), RevealError> {
+    platform::reveal_in_file_manager(path).await
+}
+
+pub use platform::{RevealError, TrashView};
+
+/// Opens the trash of `path`'s drive in the OS's own file manager, where that trash is a view
+/// no pane lists (Windows' Recycle Bin, in File Explorer): `NoView` elsewhere and on a drive
+/// with no bin, so "Go to trash" navigates a pane (`get_trash_dir`) or says there's none. A
+/// few Win32 calls, under the 2 s read tier.
+#[tauri::command]
+#[specta::specta]
+pub async fn open_trash_view(path: String) -> Result<TrashView, cmdr_operations::MutationError> {
+    use cmdr_operations::MutationError;
+
+    // The pane's path, as the app spells it; text that's no app path has no trash to show.
+    let Ok(Some(path)) = super::wire_path::app_path(&path) else {
+        return Ok(TrashView::NoView);
+    };
+    cmdr_fs::deadline::timeout_detached_typed(
+        Duration::from_secs(2),
+        || MutationError::TimedOut,
+        |detail| MutationError::Unexpected { detail: detail.into() },
+        async move {
+            tokio::task::spawn_blocking(move || platform::open_trash_view(&path))
+                .await
+                .unwrap_or_else(|join_err| {
+                    Err(MutationError::Unexpected {
+                        detail: format!("the trash view didn't open: {join_err}").into(),
+                    })
+                })
+        },
+    )
+    .await
 }
 
 /// Opens the OS's Get Info window for a file, or says why it won't (`file_system::get_info`).
@@ -94,10 +129,10 @@ pub async fn open_in_editor(
 /// nothing caches it; the timeout only bounds a read on a stalled mount.
 #[tauri::command]
 #[specta::specta]
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 pub async fn list_text_editors(app_choice: String) -> TimedOut<TextEditorList> {
     blocking_with_timeout_flag(TEXT_EDITORS_TIMEOUT, TextEditorList::default(), move || {
-        crate::file_system::text_editor::list_text_editors(&app_choice)
+        crate::file_system::text_editor::platform::list_text_editors(&app_choice)
     })
     .await
 }
@@ -178,9 +213,6 @@ pub fn open_path_with_app(path: String, _app_choice: String) -> OpenWithAppOutco
 #[cfg(feature = "playwright-e2e")]
 pub fn e2e_opened_paths() -> Vec<String> {
     crate::open_mock::snapshot()
-        .into_iter()
-        .map(|p| p.to_string_lossy().into_owned())
-        .collect()
 }
 
 /// E2E: reset the recorded open requests between tests.
@@ -197,12 +229,12 @@ pub fn e2e_clear_opened_paths() {
 /// rather than read here: the frontend owns the settings store, and Rust's own
 /// loader is the startup-time read only (`settings/CLAUDE.md`).
 ///
-/// The settings row calls this on every render. Each app costs one LaunchServices
-/// lookup plus a bundle-icon read, so there's nothing to cache; the timeout only
-/// bounds an icon read on a stalled mount.
+/// The settings row calls this on every render. Each app costs one installed-app
+/// lookup plus an icon read, so there's nothing to cache; the timeout only bounds an
+/// icon read on a stalled mount.
 #[tauri::command]
 #[specta::specta]
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 pub async fn list_terminal_apps(app_choice: String) -> TimedOut<TerminalAppList> {
     blocking_with_timeout_flag(TERMINAL_APPS_TIMEOUT, TerminalAppList::default(), move || {
         crate::file_system::terminal::list_terminal_apps(&app_choice)
@@ -220,7 +252,7 @@ pub async fn list_terminal_apps(app_choice: String) -> TimedOut<TerminalAppList>
 /// uninstalled-app fallback and the path-less refusal without parsing anything.
 #[tauri::command]
 #[specta::specta]
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 pub async fn open_terminal_here(
     path: String,
     volume_id: String,
@@ -233,7 +265,12 @@ pub async fn open_terminal_here(
             crate::log_error!(target: "file_actions", "open_terminal_here panicked: {detail}");
             OpenTerminalError::TimedOut
         },
-        move || crate::file_system::terminal::open_terminal_here(&volume_id, std::path::Path::new(&path), &app_choice),
+        move || match crate::commands::wire_path::app_path(&path) {
+            // The OS arm crosses the folder to the spelling its launch takes.
+            Ok(Some(dir)) => crate::file_system::terminal::open_terminal_here(&volume_id, &dir, &app_choice),
+            // No folder a shell can `cd` into: a `..` name, or text that's no app path.
+            Ok(None) | Err(_) => Ok(OpenTerminalOutcome::NotALocalPath),
+        },
     )
     .await
 }
@@ -245,7 +282,7 @@ pub async fn open_terminal_here(
 /// which is the only thing left once the app itself has been uninstalled.
 #[tauri::command]
 #[specta::specta]
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 pub fn terminal_app_display_name(app_choice: String) -> Option<String> {
     crate::file_system::terminal::choice_display_name(&app_choice)
 }
@@ -262,7 +299,11 @@ pub fn terminal_app_display_name(app_choice: String) -> Option<String> {
 #[cfg(target_os = "macos")]
 pub async fn default_app_name(path: String) -> Option<String> {
     blocking_with_timeout_flag(DEFAULT_APP_NAME_TIMEOUT, None, move || {
-        let ext = std::path::Path::new(&path).extension()?.to_str()?.to_owned();
+        let ext = crate::commands::wire_path::native(&path)
+            .ok()?
+            .extension()?
+            .to_str()?
+            .to_owned();
         let app_path = crate::macos_icons::default_app_path_for_extension(&ext)?;
         Some(crate::file_system::open_with::read_app_display_name(&app_path))
     })
@@ -289,7 +330,10 @@ pub fn copy_to_clipboard<R: Runtime>(app: AppHandle<R>, text: String) -> Result<
 #[specta::specta]
 pub async fn google_drive_links(path: String) -> Result<Option<DriveItemLinks>, String> {
     let work = tokio::task::spawn_blocking(move || {
-        let path = std::path::PathBuf::from(path);
+        // A path with no native form names no Drive item: no link, as for any other.
+        let Ok(path) = crate::commands::wire_path::native(&path) else {
+            return None;
+        };
         let is_directory = path.is_dir();
         crate::file_system::google_drive::item_links(&path, is_directory)
     });
@@ -311,9 +355,9 @@ pub async fn cloud_make_available_offline(path: String) -> Result<(), String> {
     // 30s timeout like every other fs-touching command: a wedged File Provider
     // extension can hang the blocking call indefinitely. The download request is
     // fire-and-forget server-side, so releasing the IPC on timeout is correct.
-    let work = tokio::task::spawn_blocking(move || {
-        crate::file_system::cloud_actions::request_download(std::path::Path::new(&path))
-    });
+    // A path with no native form is in no iCloud Drive, which the check below says.
+    let native = crate::commands::wire_path::native(&path).unwrap_or_default();
+    let work = tokio::task::spawn_blocking(move || crate::file_system::cloud_actions::request_download(&native));
     match tokio::time::timeout(Duration::from_secs(30), work).await {
         Ok(joined) => joined.map_err(|e| e.to_string())?,
         Err(_elapsed) => Err("Timed out reaching iCloud — give it another try".to_string()),
@@ -327,8 +371,9 @@ pub async fn cloud_make_available_offline(path: String) -> Result<(), String> {
 pub async fn cloud_remove_download(path: String) -> Result<(), String> {
     // 30s timeout: same hung-File-Provider risk as `cloud_make_available_offline`.
     // Eviction is fire-and-forget server-side, so releasing the IPC on timeout is fine.
-    let work =
-        tokio::task::spawn_blocking(move || crate::file_system::cloud_actions::evict_item(std::path::Path::new(&path)));
+    // As above: an empty path is in no iCloud Drive.
+    let native = crate::commands::wire_path::native(&path).unwrap_or_default();
+    let work = tokio::task::spawn_blocking(move || crate::file_system::cloud_actions::evict_item(&native));
     match tokio::time::timeout(Duration::from_secs(30), work).await {
         Ok(joined) => joined.map_err(|e| e.to_string())?,
         Err(_elapsed) => Err("Timed out reaching iCloud — give it another try".to_string()),

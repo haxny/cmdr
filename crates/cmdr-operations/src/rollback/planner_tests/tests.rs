@@ -753,6 +753,7 @@ async fn a_canceled_original_op_rolls_back_exactly_its_completed_items() {
 }
 
 #[tokio::test]
+#[cfg(unix)] // Windows: #1225 milestone 10a, a POSIX fixture path read in the host flavor (`DriveRelative`)
 async fn a_restore_recreates_the_folder_the_move_emptied() {
     // A move of a FOLDER empties the source tree and removes it, so putting one of
     // its files back means putting the folder back first. Without that the rename
@@ -769,11 +770,15 @@ async fn a_restore_recreates_the_folder_the_move_emptied() {
     let landed = work.path().join("dst/album/song.txt");
     std::fs::create_dir_all(landed.parent().expect("a parent")).expect("mk dst");
     std::fs::write(&landed, b"SONG").expect("write");
-    filetime::set_file_mtime(&landed, filetime::FileTime::from_unix_time(MT as i64, 0)).expect("pin mtime");
+    std::fs::set_times(
+        &landed,
+        std::fs::FileTimes::new().set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(MT)),
+    )
+    .expect("pin mtime");
     let original = work.path().join("src/album/song.txt");
     rig.vm.register(
         "root",
-        Arc::new(cmdr_local::LocalPosixVolume::local_folder(
+        Arc::new(cmdr_local::LocalVolume::local_folder(
             "Test root",
             "/",
             crate::host::testing::pane_order_host(),

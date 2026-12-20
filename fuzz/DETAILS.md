@@ -2,11 +2,14 @@
 
 ## Why this crate looks the way it does
 
-- **One shared crate, not a `fuzz/` per crate.** Ten targets across five crates plus three app decoders share one
+- **One shared crate, not a `fuzz/` per crate.** 11 targets across six crates plus three app decoders share one
   instrumented build (one `target/`, one lock, one CI cache). Per-crate dirs would build the common dependency graph
   (tokio, quick-xml, the codecs) once per crate.
 - **Outside the workspace** (`[workspace]` in its own `Cargo.toml`): the sanitizer build needs nightly flags no other
-  lane should see, and cargo-fuzz wants its own lock and target dir. The lane holds no lock on the shared `target/`.
+  lane should see, and cargo-fuzz wants its own lock and target dir. The lane holds no lock on the shared `target/`. The
+  cost: no workspace lane compiles the targets, so `desktop-rust-fuzz-targets-compile` (`fuzz-compile`) does, a plain
+  stable `cargo check` into `target/fuzz-check/` on the landing Rust lane. Before it, an `ArchiveIndex::open_read`
+  signature change broke `archive_index` and only the next day's slow-checks run noticed (fixed in 08a9ac4afb).
 - **`libfuzzer-sys` only, no `arbitrary`**: every target reads raw bytes, which is what the attacker sends. A target
   that needs structure takes it from leading bytes (`adb_sync`'s feature byte, `archive_index`'s format byte).
 - **Seams behind a `fuzzing` feature** where the parser is `pub(crate)`. The seam adds no logic: it calls the parser the
@@ -41,11 +44,21 @@
 - `archive_index`: `ArchiveIndex::parse` over in-memory zip, tar (plain, gzip, bzip2, xz, zstd), and 7z; walks the tree
   asserting every listed path is safe and consistent, then reads up to 256 KiB from each of the first three files.
 - `archive_entry_name`: `sanitize_entry_name` never accepts a name that escapes its root, and accepting is idempotent.
+- `app_path_native`: the app path's native boundary (`cmdr_fs::app_path`). The input is a POSIX path's bytes and, read
+  as UTF-16LE, a Windows path's units; asserts the lossless escape round-trips every byte and unit, and that an app path
+  `from_native_windows` or `from_native_posix` builds is canonical, keeps a reported plain path's last name as stored
+  (trailing dots included), and survives `to_native` and back with the same text. Seeds: a lone surrogate, invalid
+  bytes, and the verbatim, `UNC`, `Volume{`, plain-drive, plain trailing-dot, and dot-name shapes.
 - `pdf`: the app's `pdf-extract` calls (load, page tree, encryption, Info strings, the first three pages) inside
   `catch_unwind`, behind the app's `parent_chain_ends` guard. Crash-only by design: only third-party code runs, and the
   app contains its panics.
 - `image_headers`: the `image` dimensions read and EXIF shaping, which the app does NOT contain, so a panic counts.
   Crash-only: only third-party decoders run, with no Cmdr line for a property's mutant to change.
+- `about_provenance`: the download record's decoders (`com.apple.quarantine`, `kMDItemWhereFroms`,
+  `user.xdg.origin.url`) over the raw bytes, then over a binary plist written from the input's lines. Asserts every
+  string that reaches a card row is free of control, bidirectional, and invisible characters and within its cap, a kept
+  address is within its cap, a host is a DNS name and nothing else (which is all that leaves the machine), a record
+  yields at most 16 sources, and a well-formed record reads back as the strings it holds.
 
 ## Running and reproducing
 
@@ -53,7 +66,7 @@
   `cargo +<nightly> fuzz run -O -a <target> corpus/<target> seeds/<target> -- -max_total_time=120 -timeout=20`, plus
   `target/large-seeds/<target>` and the target's `-max_len` where it has them (the lane unpacks the first and passes the
   second). `./scripts/check/check --print-nightly` prints the nightly.
-- **CI's long run** (`slow-checks.yml`, nightly): 20 minutes per target, about 200 minutes in all, under a 300-minute
+- **CI's long run** (`slow-checks.yml`, nightly): 20 minutes per target, about 220 minutes in all, under a 300-minute
   job timeout. The grown corpus is cached run to run; a target's corpus past 32 MiB (`fuzzCorpusBudget`) is minimized
   with `cargo fuzz cmin` after its run, so the cache stays far below GitHub's 10 GB ceiling.
 - A finding lands in `artifacts/<target>/` (CI uploads it as `fuzz-artifacts`). Reproduce with

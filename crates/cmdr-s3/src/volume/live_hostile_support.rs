@@ -3,9 +3,9 @@
 //! object whole, a byte-for-byte read-back, cancelling write and copy hooks,
 //! and the per-provider miss collector that fails a cell once, at the end.
 
+use cmdr_fs::app_path::AppPath;
 use std::future::Future;
 use std::ops::ControlFlow;
-use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::time::{Duration, SystemTime};
@@ -15,10 +15,6 @@ use cmdr_fs::volume::{ServerCopyProgress, StreamLength, Volume, VolumeError, Vol
 use super::S3Volume;
 use super::live_support::{Live, MIB, report};
 use super::testing::{BytesSource, distant_mtime};
-
-pub(super) fn at(volume: &S3Volume, key: &str) -> PathBuf {
-    volume.root().join(key)
-}
 
 /// The byte at `index` of [`pattern`]`(_, tag)`, so a big object is checked
 /// without holding it.
@@ -82,7 +78,7 @@ impl VolumeReadStream for PatternSource {
 
 /// Streams `path` back and compares it with [`pattern`]`(len, tag)` byte by
 /// byte: `None` when intact, else what differed.
-pub(super) async fn pattern_mismatch(volume: &S3Volume, path: &Path, len: u64, tag: u8) -> Option<String> {
+pub(super) async fn pattern_mismatch(volume: &S3Volume, path: &AppPath, len: u64, tag: u8) -> Option<String> {
     let mut stream = match volume.open_read_stream(path).await {
         Ok(stream) => stream,
         Err(e) => return Some(format!("open: {e:?}")),
@@ -106,7 +102,12 @@ pub(super) async fn pattern_mismatch(volume: &S3Volume, path: &Path, len: u64, t
     (offset != len).then(|| format!("{offset} bytes of {len}")) // allowed-pluralize-noun: a test diagnostic about a short read
 }
 
-pub(super) async fn write(volume: &S3Volume, path: &Path, mode: WriteMode, bytes: Vec<u8>) -> Result<u64, VolumeError> {
+pub(super) async fn write(
+    volume: &S3Volume,
+    path: &AppPath,
+    mode: WriteMode,
+    bytes: Vec<u8>,
+) -> Result<u64, VolumeError> {
     let source = BytesSource::new(bytes).modified_at(distant_mtime());
     let length = source.total_size();
     volume
@@ -118,7 +119,7 @@ pub(super) async fn write(volume: &S3Volume, path: &Path, mode: WriteMode, bytes
 /// A write whose progress hook answers `Break` once `stop` says so.
 pub(super) async fn write_cancelled_when(
     volume: &S3Volume,
-    path: &Path,
+    path: &AppPath,
     mode: WriteMode,
     source: Box<dyn VolumeReadStream>,
     stop: impl Fn(u64) -> bool + Sync,

@@ -1,28 +1,36 @@
 //! Fresh ZIP routing. The managed seedless creator owns creation; existing ZIP
 //! mutation continues through the archive mutator's separate routes.
 
+use cmdr_fs::app_path::AppPath;
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use super::super::OperationEventSink;
-use super::super::look_alike::{LookAlike, look_alike_in, spelled_new_path};
+use super::super::look_alike::{LookAlike, folder_and_name, look_alike_in, spelled_new_path};
 use super::super::transfer::volume::{PathRole, map_volume_error};
 use super::super::types::{ConflictResolution, ReadOnlySide, WriteOperationError, WriteOperationStartResult};
-use cmdr_fs::mac_only_files::MacOnlyFiles;
+use cmdr_fs::os_junk_files::OsJunkFiles;
 use cmdr_fs::volume::Volume;
 
 /// Picks the concrete remote spelling that the overwrite warning referred to.
 /// One equivalent spelling is the target; several are ambiguous and refused.
-async fn archive_landing(parent: &dyn Volume, target: PathBuf) -> Result<(PathBuf, bool), WriteOperationError> {
-    if parent.exists(&target).await {
+/// `target_app` is `target` as the volume is asked about it.
+async fn archive_landing(
+    parent: &dyn Volume,
+    target: PathBuf,
+    target_app: &AppPath,
+) -> Result<(PathBuf, bool), WriteOperationError> {
+    if parent.exists(target_app).await {
         return Ok((target, true));
     }
-    let (Some(dir), Some(name)) = (target.parent(), target.file_name().and_then(|name| name.to_str())) else {
+    // Split by the app path: on Windows `Path` read a POSIX server's `a\b.zip` as `b.zip`
+    // in `a`, so a look-alike there was the archive the compress replaced.
+    let Some((dir, name)) = folder_and_name(&target) else {
         return Ok((target, false));
     };
-    match look_alike_in(parent, dir, name).await {
+    match look_alike_in(parent, &dir, &name).await {
         Ok(LookAlike::None) => Ok((spelled_new_path(parent, &target), false)),
-        Ok(LookAlike::One(entry)) => Ok((dir.join(entry.name), true)),
+        Ok(LookAlike::One(entry)) => Ok((crate::unique_name::sibling_in(&dir, &entry.name), true)),
         Ok(LookAlike::Several) => Err(WriteOperationError::DestinationExists {
             path: target.display().to_string(),
         }),
@@ -35,7 +43,7 @@ async fn archive_landing(parent: &dyn Volume, target: PathBuf) -> Result<(PathBu
 }
 
 impl crate::Operations {
-    /// Starts one managed fresh compression that keeps Mac-only files, for the
+    /// Starts one managed fresh compression that keeps OS junk files, for the
     /// tests. The app starts through [`Self::compress_start_leaving_out`].
     #[cfg(any(test, feature = "testing"))]
     #[allow(
@@ -66,7 +74,7 @@ impl crate::Operations {
             compression_level,
             preview_id,
             initiator,
-            MacOnlyFiles::Include,
+            OsJunkFiles::Include,
         )
         .await
     }
@@ -74,9 +82,10 @@ impl crate::Operations {
     /// Starts one managed fresh compression. Nothing at the destination changes
     /// until the producer has closed, byte counts agree, and the staged ZIP parses.
     ///
-    /// `mac_only` says whether to leave out the Mac-only files below the
-    /// selection, and with them every `__MACOSX` sidecar the zip would otherwise
-    /// carry, which a person on another system sees as the same clutter (#314).
+    /// `os_junk` says whether to leave out OS junk files below the
+    /// selection; on a Mac, with them every `__MACOSX` sidecar the zip would
+    /// otherwise carry, which a person on another system sees as the same clutter
+    /// (#314, #1305, `OsJunkFiles::leaves_out_apple_double_sidecars`).
     #[allow(
         clippy::too_many_arguments,
         reason = "command seam carries both endpoints, operation settings, preview ownership, and provenance"
@@ -93,16 +102,18 @@ impl crate::Operations {
         compression_level: Option<i64>,
         preview_id: Option<String>,
         initiator: cmdr_operation_log::types::Initiator,
-        mac_only: MacOnlyFiles,
+        os_junk: OsJunkFiles,
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
         super::routing::ensure_zip_writable(&dest_zip_full_path, ReadOnlySide::Destination)?;
+        // The `.zip` as its parent drive is asked about it.
+        let dest_app = AppPath::legacy_unchecked(&dest_zip_full_path).into_owned();
         // Plain `get`: the `.zip` file itself is a plain file on its parent drive.
         let (dest_zip_full_path, existed) = match self.host().volumes().get(&parent_volume_id) {
             Some(parent) if !parent.supports_local_fs_access() => {
-                archive_landing(parent.as_ref(), dest_zip_full_path).await?
+                archive_landing(parent.as_ref(), dest_zip_full_path, &dest_app).await?
             }
             Some(parent) => {
-                let existed = parent.exists(&dest_zip_full_path).await;
+                let existed = parent.exists(&dest_app).await;
                 (dest_zip_full_path, existed)
             }
             None => {
@@ -132,7 +143,7 @@ impl crate::Operations {
             preview_id,
             !existed,
             initiator,
-            mac_only,
+            os_junk,
         )
         .await
     }

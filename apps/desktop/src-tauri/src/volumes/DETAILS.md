@@ -16,13 +16,11 @@ twin.
 ❌ never through the arm's root. **Why**: the watchers announce through `volume_broadcast`, which lists through
 `volume_listing`, which reads the model and the arm root. A model in `mod.rs` beside the seam's re-exports, or a watcher
 re-exported by the arm root, closes that into a module cycle (`desktop-rust-module-cycles`).
-`platform/windows.rs` lists the root and three home folders and answers "nothing here" to every mount-table question.
 
 `local_volume_id_for_path` answers which local volume a path lies on, from the path alone, for a command handed a path
 without its volume (`commands/rename.rs`, `commands/file_system/path_checks.rs`): macOS and Linux have one local root
 volume, so every path answers `DEFAULT_VOLUME_ID`, exactly what those commands hard-coded. On Windows each drive and UNC
-share will be its own volume (`cmdr_fs::volume::path_grammar` names the root); until their volume ids are decided, the
-Windows arm answers the root volume too, a marked seam.
+share is its own volume, so it answers that drive's id (§ "Windows: a volume per drive").
 
 What only one OS has stays in its arm, re-exported under a positive gate: on macOS, disk images, whole-disk units, the
 unmount approver, and the readers eject and the SMB paths use; on Linux, the GVFS dirname parser the mount helper reads.
@@ -41,6 +39,226 @@ drive (verified by running the macOS test against the pre-merge Linux module in 
 shared so the contract is explicit: a stat-based fast path added later would otherwise silently start answering `None`
 for archive-inner paths.
 
+### Mount text is native
+
+The mount table, NSWorkspace's notifications, GVFS's folder, and the `LocationInfo` rows built from them carry a mount
+point as a `String` in the OS's own spelling. `mount_text::os_mount_path` is its one crossing to a `Path` (the
+registry's OS-event entry points, `mount_registration`, the eject chain, the startup sweep in `file_system/mod.rs`):
+named so the native reading stays greppable until discovery carries `PathBuf`s from where it reads them
+(`docs/specs/app-path-plan.md` § "10c. The app, part one: file system and listings", its text exits). ❌ Never app text: a stored favorite crosses through
+`Favorite::native_path` (`from_literal_store`, then `to_native`), wire text at `commands::wire_path::native`.
+
+## Windows: a volume per drive
+
+Every drive letter, folder-only mount, and mapped share is its own volume (plan D1), keyed by the disk's identity (plan
+D8, `docs/specs/windows-port-plan.md`): the system drive is `root`, a local drive or folder mount keys on its volume
+GUID, a mapped drive and its UNC spelling on `(server, 445, share)`, a `subst` drive on its path. The ladder and the
+drive table's pure rules (`covering_drive`, `display_name`, `is_volume_root`) are `cmdr_fs::volume::windows_volume_ids`,
+tested on every OS.
+
+- **One local volume, one root** (`is_volume_root`): its drive letter, else its shortest folder mount. A folder where a
+  lettered volume is mounted AGAIN (`mountvol C:\x\dmount` for `D:`'s GUID) is no row and no root: it's a folder of the
+  drive holding it, and a path below it resolves to that drive. **Decision/Why (#1385):** as a second root of `D:`'s
+  id, a path below the folder resolved to the `D:/`-rooted volume while its text sat on `C:`, so the pane dropped the
+  listing as foreign, kept the old folder in its tab, and the transfer dialog offered it; the switcher also showed a
+  second `D:` row with `D:`'s id. Explorer reads the same way: This PC lists `build (D:)` once, and the folder mount
+  shows as a folder (with a drive icon) of `C:`, its address bar staying `C:\…\dmount\…` below it. What still knows
+  it's a mount: the write engine's guards (`cmdr_local::mounts::list` keeps every folder mount), and a local move into or
+  out of it renames or copies by the volume GUIDs the two paths reach (`is_same_filesystem`), never by volume id. The transfer pre-flight asks space of the
+  destination folder (`get_space_info_at`, `crates/cmdr-local/DETAILS.md` § "Local volume space"), so it's the mounted
+  volume's; the pane's readout still shows `C:`'s (the space poller is per volume, #1392). The drive index doesn't walk into
+  the folder: a mount point is a name-surrogate reparse point, so `std` reads it as a link and the walker lists it as
+  one (`cmdr_local::platform::reparse`).
+
+- **The drive table** (`platform/windows/drives.rs::enumerate`): the letters and folder mounts from the mount table the
+  write engine's guards read too (`cmdr_local::mounts::list`: `GetLogicalDriveStringsW` and the `FindFirstVolumeW`
+  sweep), then per letter `GetDriveTypeW`, the GUID (`GetVolumeNameForVolumeMountPointW`, also each folder mount's key),
+  the `subst` target (`QueryDosDeviceW`), a mapped drive's share (`WNetGetConnectionW`, the redirector's own table, no
+  server round trip), and for a local drive only `GetVolumeInformationW` (label, filesystem, read-only). What each call
+  answers on Windows 10 22H2 sits in that file's header, with its evidence anchor.
+- **Row icons** (`platform/windows/drive_icons.rs`): filled in `list_locations` only. Only the system drive shows the
+  Shell's icon (bounded wait), every other drive its kind's stock icon with no call to it. Which kind
+  gets which, and why: `src/icons/DETAILS.md` § "Asking Windows for the pixels" (Drive icons).
+- **When it's read**: at startup (`register_every_mount` through `registrable_mount_roots`), on every switcher refresh
+  (`list_locations` reads it fresh), when a path names a root the cached table (2 s) doesn't hold, and whenever the
+  drive watcher hears a drive come or go (next section).
+- **Alias roots**: `registrable_mount_roots` lists a mapped drive's root (`Z:/`) AND its UNC spelling
+  (`//server/share/`). Both derive one id, so the registry's double-mount rule records the UNC one as a fallback root of
+  the same volume, and the switcher publishes one row (the mapped drive, `canonical_root`'s shortest root).
+  `resolve_path_volume_fast` answers a UNC path with the alias row: the same id, rooted at the spelling the path uses,
+  so a pane on `//server/share/x` stays consistent with its root. A share nobody mapped answers as an `smb-` volume of
+  its own.
+- **A drive mapped to a folder below a share** (`net use W: \\server\share\sub`) is a volume of its own, keyed on the
+  folder too (`cmdr_fs::volume::smb_folder_volume_id`), with no alias root, and named the way Explorer's This PC names
+  it: `sub (\\server\share) (W:)` (`cmdr_fs::volume::windows_volume_ids::mapped_drive`). **Decision/Why (#1481):** keyed
+  on the share, `W:/` and a pane's `//server/share/` were two roots of one id, so `W:/x` (the folder's `x`) and the
+  share's `x` crossed: the row published the share's root, a navigation to `W:/…` kept the share's volume, and the
+  switcher named the whole share. A UNC path into that folder stays the share's own volume.
+- **What a mapped share doesn't get yet**: no `SmbMountInfo` (the SMB-mount readers answer nothing), so nothing
+  upgrades it to a direct session; its index and mount class come from the generic local paths. Nothing indexes it
+  uninvited, as on macOS, where a share waits for its owner's enable; `list_volumes` and `cmdr://state` read each
+  Windows row's index status by its id, ❌ never by path, which routed a letter the registry hadn't adopted to `root`
+  (#1481, `tools/resources/volumes.rs::index_statuses`). Its row's `fs_type` is
+  `NETWORK_FS_TYPE` (`smbfs`), which is exactly what the Windows `is_smb_fs_type` / `is_network_fs_type` answer for,
+  so `cmdr://state` and `list_volumes` read it as `kind: smb` and a drive as `kind: local`.
+- **`supports_trash`** is `cmdr_local::recycle_bin`'s answer for the row's root (a fixed disk with a volume GUID and its
+  bin on), the same one the volume's `has_trash` and the Recycle Bin's refusal read, so the delete dialog never offers a
+  bin the trash then refuses (#1332). A share's row says no with no call to it.
+- **Names** read like Explorer's This PC (`build (D:)`, `D:` with no label, `media (\\server) (Z:)`); words around
+  them are the frontend's. An empty optical drive or card reader lists nothing until media is in.
+- **A path that moved roots** (a stick back on another letter) follows its disk through `location/last_roots.rs`: the
+  tab restore and the undo planner rebase a recorded path onto the volume's live root.
+  - **Decision/Why: only an id that is provably one disk rebases.** An id the registry ever saw at two roots at once
+    (`VolumeManager::has_shared_identity`: a `dd` clone, a double mount, a btrfs subvolume or bind mount, a mapped
+    share beside its UNC alias) is marked shared in `volume-roots.json` for good and never rebases: an undo then acts
+    on the stored path or refuses, as before the rebase existed. Without it, a clone plugged in alone could take the
+    undo meant for its twin, since a block clone also carries the same size, mtime, and inode.
+  - **Decision/Why: a restored tab waits for the startup sweep.** `live_volume_path` answers at once for a registered
+    id, else waits up to 5 s for `volume-init` (`apps/desktop/src-tauri/src/file_system/discovery.rs`) and then answers `notReady`, and the tab
+    keeps its stored id and path, unreachable. Asking before the sweep, the old letter's new disk would answer the path
+    and re-key the tab for good.
+  - The arrival listener only notes a root in memory; the `volume-roots` thread writes the file, debounced 2 s, pruned
+    to 256 volumes seen within a year (a shared one kept longest).
+
+## Windows: drive arrival and removal
+
+`platform/windows/watcher/` (task 39a): a drive arriving or leaving reaches the volume list, the panes, and the index by
+subscription, and Windows' "Safely remove" goes through while Cmdr shows the drive. `platform/startup/windows.rs`
+starts it. Nothing did until #1481, and no lint said so, for two reasons: the app's crate-wide Windows
+`expect(dead_code)`, and, on EVERY OS, the seam's `const _: fn(&AppHandle) = start_volume_watcher;` pin, which rustc
+counts as a use (verified with rustc 1.100 on a two-function crate, 2026-11-25: the pinned fn didn't warn, an unpinned
+one did). So the watcher's pins sit in an `_`-named fn (`_startup_signatures`), which checks the signature without
+being a use, and `volumes/platform/` and `platform/startup/` carry `#![warn(dead_code)]` over the Windows `expect`.
+`apps/desktop/src-tauri/src/platform/startup/seams_test.rs` pins each install-at-startup call in its OS's file. ⚠️ The other facades' `const _`
+pins (`crash_reporter/platform`, `drag/platform`, `updater/platform`, …) still hide an uncalled seam fn.
+
+- **Shape.** A `drive-events` thread owns a hidden top-level window (`window.rs`); a `drive-events-worker` thread does
+  every read (`worker.rs`). The window reads nothing from a drive (a dead network drive would hang the procedure, and
+  Windows' broadcast with it): each signal becomes a job. Arrival and removal signals settle 250 ms into ONE re-read of
+  the drive table, diffed by `(root, id)` (`cmdr_fs::volume::windows_device_change::diff_drives`), and each root that
+  left or arrived goes to the SHARED lifecycle (`platform/lifecycle.rs`, the handlers macOS feeds): registration, the
+  index stop on removal, `volume-mounted` / `volume-unmounted`, a fresh volume list. The panes' fallback and the
+  running operations' "drive went away" wording come from there and from `cmdr_fs::os_error` (a pulled drive's handles
+  answer `ERROR_DEVICE_NOT_CONNECTED`, `ERROR_FILE_INVALID`, `ERROR_DEV_NOT_EXIST`, `ERROR_NO_MEDIA_IN_DRIVE`, or
+  `ERROR_DEVICE_REMOVED`, all `NoDevice` / `DeviceNotConfigured`, so `DeviceDisconnected`).
+  - **Decision/Why: a hidden top-level window, ❌ not a message-only one (`HWND_MESSAGE`).** Message-only windows get no
+    broadcasts, and `DBT_DEVTYP_VOLUME` and `WM_SETTINGCHANGE` are broadcasts (learn.microsoft.com "Window Features §
+    Message-Only Windows", read 2026-11-25). `CM_Register_Notification` was the plan's pick, but it reports device
+    interfaces with no drive letter yet assigned, and still needs a handle for the removal query; the window covers
+    both with documented, letter-bearing messages.
+  - **Decision/Why: the arm root never names `lifecycle`.** Only each arm's `watcher` does: `lifecycle` reaches the
+    arm root (`volume_id_for_mount`) and `volume_broadcast`, which lists through `volume_listing` back into the arm
+    root, so an arm-root `use` closes a module cycle (`module-cycles`).
+  - **Decision/Why: every signal ends in a re-read of the table, ❌ never acting on a message's letters.** The sources
+    overlap and none is complete (next list), a letter can be reused by another disk, and an unreadable table
+    (`enumerate_listed` answers `None`) keeps the drives as they were, ❌ never "every drive gone".
+- **Which source covers which case** (docs read 2026-11-25; the `subst` and `net use` cases are also Windows CI cells,
+  `a_subst_drive_arriving_and_leaving_reaches_the_watcher` and `a_drive_mapped_to_a_folder_arrives_and_leaves_as_its_own_share`,
+  the rest are on the real-Windows checklist below):
+  - **USB stick, external disk, mounted VHD or ISO, card reader's card, optical media**: `WM_DEVICECHANGE`
+    `DBT_DEVICEARRIVAL` / `DBT_DEVICEREMOVECOMPLETE` with `DBT_DEVTYP_VOLUME`, broadcast with the letters in
+    `dbcv_unitmask`; a card or disc in a drive that stays carries `DBTF_MEDIA` (learn.microsoft.com
+    `DEV_BROADCAST_VOLUME`, `DBT_DEVICEARRIVAL`). Media messages come only for drives with a soft eject.
+  - **Mapped network drive** (`net use`, Explorer's "Map network drive"): `net use W: …` and `net use W: /delete` in a
+    console of the same sign-in DO raise the volume broadcast, `DBT_DEVICEARRIVAL` / `DBT_DEVICEREMOVECOMPLETE` with
+    `DBTF_NET`, under 0.3 s after the command, so the row comes and goes and a pane on it falls back with no refresh;
+    the Shell's `SHCNE_DRIVEADD` (`0x100`) follows about 5 s later and `SHCNE_DRIVEREMOVED` (`0x80`) right after
+    (verified on Windows 10 22H2, Mami, debug build of `63cea1bd89` plus #1481's fix, the watcher's own log, 2026-11-25).
+    The `DEV_BROADCAST_VOLUME` remarks read as if network commands didn't broadcast; they do. A mapping lives in its
+    sign-in's logon session, so one made from another session (an SSH shell, an elevated token) is no drive of Cmdr's.
+  - **`subst` drive**: `DefineDosDevice` broadcasts `WM_SETTINGCHANGE` unless told not to
+    (`DDD_NO_BROADCAST_SYSTEM`, learn.microsoft.com `DefineDosDeviceW`), which the window re-reads on. The arrival and
+    removal both reach the watcher within about 0.6 s (`a_subst_drive_arriving_and_leaving_reaches_the_watcher`,
+    hosted Windows runner, PR #1463, 2026-11-25); which message carried them isn't recorded.
+  - **Media inserted or removed** also arrives as `SHCNE_MEDIAINSERTED` / `SHCNE_MEDIAREMOVED`, a second source for the
+    same re-read.
+- **Safe removal (#1363 part 2, #1340).** Windows asks a handle holder before removing a device only if it registered
+  that handle (`DBT_DEVTYP_HANDLE`), and Cmdr's own (the index's root watch, a pane's listing watch) live inside
+  `notify`. So the worker opens one more handle on each local drive's root (`hears_removal_queries`: fixed, removable,
+  or optical, not the system drive, a share, a `subst`, or a RAM disk) and registers it ("Processing a Request to Remove
+  a Device", learn.microsoft.com, read 2026-11-25).
+  - `DBT_DEVICEQUERYREMOVE`, or a volume lock (`DBT_CUSTOMEVENT` `GUID_IO_VOLUME_LOCK`: format, `chkdsk /f`): the window
+    waits (8 s at most) while the worker closes its handle, marks an unmount pending at the drive-release gate, stops
+    the index (`stop_removable_volume`, 6 s), and holds every listing watch on the drive
+    (`file_system::watcher::release::hold_drive`: nothing under it re-arms, a Cmdr write's quiet timer included); then
+    it answers `TRUE`. A handle still open past the wait makes Windows refuse the removal honestly ("in use").
+  - **Decision/Why: one let-go per drive at a time.** A removal can bring a query AND a lock, and a refusal can bring a
+    `DBT_DEVICEQUERYREMOVEFAILED` AND a `GUID_IO_VOLUME_UNLOCK`. A second let-go only notes the lock, and a take-back
+    with nothing let go does nothing: a second release would move the drive's epoch (the resume then refuses as
+    `EpochMoved`), and a second hold re-marked the watches under a newer generation the first take-back skipped.
+  - `DBT_DEVICEQUERYREMOVEFAILED`, `GUID_IO_VOLUME_LOCK_FAILED`, `GUID_IO_VOLUME_UNLOCK`: the handle reopens, every
+    let-go watch on the drive re-arms and re-reads (`take_back_drive`), and an index the query stopped resumes through
+    the gate (`DriveRelease::resume`, the worker as `ResumeOwner`), which still checks intent and presence. After a
+    lock it rescans instead (`Index::rescan_volume` through the gate): a format or `chkdsk /f` rewrote the drive under
+    the same id.
+  - `DBT_DEVICEREMOVEPENDING` / `DBT_DEVICEREMOVECOMPLETE` on the handle: the handle closes, the registration ends, the
+    drive stops being held, and the table is re-read. The unmount-pending flag lifts only when the drive leaves the
+    table (and the registry), so no index start lands in between.
+  - An unreadable table is read once more after 2 s (a pull can leave the mount table briefly unreadable, and no
+    later signal is due); a second failure waits for the next signal.
+  - The watch's end joins each thread for 2 s at most: the worker can be mid-read of a dead mapped drive or in an
+    index stop, and quit must never hang on it.
+  - The Shell registration is `SHCNRF_ShellLevel` only, with no recursive entry: drive and media notices are the
+    Shell's own, and an interrupt-level registration would have the Shell watch the file system in Cmdr's process, a
+    handle no let-go closes.
+  - Proved on the Windows lane by `a_removal_query_lets_go_of_the_drive_and_a_refusal_takes_it_back` (the query sent
+    through the window as Windows sends it; NTFS refuses to rename a folder above an open handle, so the rename going
+    through proves both handles closed, and the refusal after the pane's watch stops proves the root handle came
+    back), plus the two-let-go and two-take-back cells. The query from Windows itself needs a real removable device.
+- **A whole-share letter leaving keeps its share** (#1492): when `net use W: \\server\share` goes, its UNC alias
+  `//server/share/` leaves the table too, but while the share answers a stat (2 s at most, on a thread of its own) the
+  worker announces no leave for it and adopts it again first (`windows_device_change::sort_leaving`), so `W:/`'s leave
+  promotes the share's root and a pane on `//server/share/…` stays. A share that doesn't answer leaves with its letter.
+- **A share dropping isn't a drive leaving**: `ERROR_DEV_NOT_EXIST` on a mapped drive or UNC path is the link going away
+  (`OsErrorClass::of_io_at`, the transfer engine's retry and outage wait), and on a local drive the drive leaving.
+- **Cmdr's own eject** (task 39b, `file_system/volume/DETAILS.md` § "Windows: the drive flight") lets go through this
+  worker too (`Job::EjectLetGo`): its handle, the listing watches, and an unmount pending, but not the index, which the
+  eject stopped itself. ❗ That let-go is the EJECT's (`LetGo::by_eject`): a refusal, a failed lock, or a lock's end
+  Windows sends meanwhile doesn't take it back, since the eject's own lock attempt would then meet the reopened handle;
+  only the eject's take-back (`Job::EjectTakeBack`) or the drive leaving ends it. A removal query its request brings is a
+  second let-go and only notes. The worker's `QueryOwner` skips a resume while Cmdr's eject is in flight
+  (`is_ejected_by_another_owner` reads `eject::is_ejecting`): the eject hands its index back itself. Proved on the
+  Windows lane by `an_ejects_let_go_outlasts_windows_refusal_and_its_own_take_back_restores_it`.
+- **Which rows offer Eject** (`platform/windows/storage.rs`): `cmdr_fs::volume::windows_eject::eject_route` over the
+  drive kind and the storage bus `IOCTL_STORAGE_QUERY_PROPERTY` reports (opened with no access rights: no media I/O).
+  ❗ Each volume is probed ONCE, off-thread, at the worker's baseline and on each arrival (`probe_soon`), and both
+  outcomes are cached by volume id: a device that refuses the query (Storage Spaces, a half-dead stick) or stalls its
+  open costs a listing path nothing, since `drive_row` and `resolve_path_volume_fast` read the cache alone. A probe that
+  turns a drive ejectable (a USB disk) refreshes the list. Only the eject probes inline (`route_now`), on its blocking
+  thread under its deadline. The row's `is_ejectable` and the eject's `eject_target` ask the same question. A mapped
+  drive offers none: its share isn't an `SmbVolume` here (no session, no `connectionState`), and un-mapping a person's
+  drive letter is a stronger act than macOS's unmount of a share; it waits for the SMB mounts task.
+- **Real-Windows checklist** (a USB stick, not yet run): plug in, the stick's row appears with no refresh; open it in a
+  pane, "Safely remove" from the tray succeeds and the pane falls back with the removal wording; plug in and turn on
+  indexing, "Safely remove" still succeeds (log: "Letting go of … for its removal"); copy a big file onto it and
+  "Safely remove" mid-copy: Windows says it's in use, and the pane and index come back (log: "Taking … back"); pull it
+  mid-copy: the copy ends with "the drive went away" wording, no hang; mount and eject an ISO from
+  Explorer; insert and remove an SD card in a reader; with Cmdr open and both panes elsewhere (no pane on the stick),
+  "Safely remove" succeeds; format the stick from Explorer with it indexed: the index rescans afterwards (log:
+  "Rescanning … after its lock").
+- **Real-Windows eject checklist** (task 39b, not yet run; a USB stick):
+  1. The stick's row in the volume picker shows the eject button; the system drive's doesn't.
+  2. Eject from the picker with both panes elsewhere: the row leaves, the stick vanishes from Explorer and the tray's
+     "Safely remove" list, and Device Manager shows it stopped (code 47) until it's replugged (log: "Windows ejected").
+  3. Replug, open the stick in a pane, eject from the breadcrumb's context menu, then the main menu's Eject item and its
+     shortcut: each ejects, and the pane falls back with the removal wording.
+  4. Replug, turn indexing on for the stick, eject: it goes (log: "Letting go of … for Cmdr's own eject").
+  5. Replug, `cd /d E:\` into the stick in Command Prompt (Notepad doesn't keep a file open; a video playing in the
+     Media Player app does), eject: the toast says something is
+     still in use there, the stick stays, its pane keeps working and refreshes on a change, and the index comes back
+     (log: "stayed, so it gets its index back"). Close Notepad and eject again: it goes.
+  6. While a copy onto the stick runs, the eject button is disabled; an MCP `eject` answers `busy`.
+  7. A DVD or an ISO mounted from Explorer, and a VHD mounted from Disk Management: Eject takes each away (a disc's tray
+     opens); with a file open on it, the same in-use refusal.
+  8. A USB stick with two partitions: Eject takes both letters away, as the tray does.
+  9. Same stick: start a big copy onto partition 2, then eject partition 1: it refuses as busy, and the copy finishes.
+  10. Start an eject with something holding the stick (so it pends), then start a copy onto it: the copy waits in the
+      queue, and starts (or meets the drive gone) once the eject ends.
+  11. A VHD mounted from Disk Management, Cmdr NOT run as administrator: Eject says it needs an administrator's rights,
+      and the VHD stays.
+  12. A USB hard disk (one that reports `DRIVE_FIXED`) plugged in while Cmdr runs: its Eject button appears within a
+      moment, with no manual refresh.
+
 ## Location categories
 
 `LocationCategory` variants:
@@ -50,7 +268,7 @@ for archive-inner paths.
 - **AttachedVolume**: a mount with a switcher row that no cloud provider serves (see "Which mounts get a row").
 - **CloudDrive**: iCloud at `~/Library/Mobile Documents/…`, providers at `~/Library/CloudStorage/`, and a mount a cloud
   provider's own filesystem serves (`is_cloud_mount`).
-- **Network**: SFTP and WebDAV places, from the servers arm below. (The synthetic `Servers` hub row carries it too, but
+- **Network**: SFTP and WebDAV places, from the servers arm below. (The synthetic `Servers` row carries it too, but
   that row is minted in `commands/volumes.rs`, not by this module.)
 - **MobileDevice**: MTP and ADB storages, appended by `device_volumes.rs`.
 
@@ -203,7 +421,7 @@ pane picking a `saved` place goes straight to that landing: `apps/desktop/src/li
 `(volumeId, path)`, the switcher shows the same id greyed, and activating either dials the same saved entry.
 
 ❗ **The pin filters the SWITCHER, not this list.** A volume id with no row is one the app denies exists, and Enter on
-a hub row, a restored tab, a favorite inside a server, and the pane's own lookup all reach for a row by id. So every
+a Servers row, a restored tab, a favorite inside a server, and the pane's own lookup all reach for a row by id. So every
 place gets a row carrying its own `pinned`, and `pinned` is `None` on every row the cap was never about (a local disk,
 a favorite, a mounted SMB share). Where the cap is applied and what the switcher does with it:
 `apps/desktop/src/lib/file-explorer/navigation/DETAILS.md` § "The three-things rule, and which side enforces it".
@@ -281,8 +499,8 @@ flat ~30s (one smbfs kernel timeout). (Incident: live NAS QA, 2026-07-13.)
    reproduced against a wedged mount.
 2. **Skip blocking enrichment for network mounts.** `build_attached_location` runs the blocking NSURL / NSWorkspace /
    DiskArbitration enrichment (`resolve_local`) ONLY for local mounts. Network mounts (`is_network_fs_type`) derive
-   everything from the getfsstat snapshot: id/name from `f_mntfromname` (SMB → "share on server"), `is_ejectable = false`
-   (cosmetically moot: the eject affordance keys on `connectionState` and `volume/eject/` forces it true for SMB), no icon,
+   everything from the getfsstat snapshot: id/name from `f_mntfromname` (SMB → "share on server"), `is_ejectable = true`
+   without asking (a share ejects by unmounting, like Finder's eject; `file_system/volume/DETAILS.md` § "Eject"), no icon,
    never a disk image. So a dead network mount contributes its entry and never blocks discovery of the healthy volumes
    beside it.
 3. **Off-main + timeout-guarded callers.** `init_volume_manager` registers root synchronously (cheap, `/` never hangs)
@@ -501,8 +719,9 @@ Three limits are deliberate:
 - ❗ Only an explicit "not internal" counts. A disk macOS gives no answer for stays without a button.
 - An internal volume with fixed media (a second APFS volume, an internal data disk) offers none, although Finder does:
   Cmdr can't mount it back, and its eject takes the whole physical disk, which there is the boot disk.
-- The boot volume never ejects, even on a Mac booted from an external disk. Network mounts are never asked: they end
-  through their session, and the lookup can hang on a dead one (§ "Hung mounts").
+- The boot volume never ejects, even on a Mac booted from an external disk. Network mounts are never asked: they're
+  ejectable as they stand (an eject unmounts them), and the lookup can hang on a dead one (§ "Hung mounts"). For the
+  same reason `eject::mark_shared_disks` skips them: a share sits on no disk.
 
 **Decision**: Populate `mount_is_read_only` for attached volumes from the `statfs` `MNT_RDONLY` flag (`read_only_from_statfs`).
 **Why**: It powers the 🔒 indicator and the copy/move write guard for ANY read-only mount (a read-only `.dmg`, a locked

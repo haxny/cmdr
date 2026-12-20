@@ -92,7 +92,7 @@ fallback contract, and the snapshot-pane note.
 
 ### Operation lifecycle
 
-- **Snapshot**: when an operation is confirmed, FilePane snapshots selected file names into `operationSelectedNames` (or
+- **Snapshot**: when an operation is confirmed, FilePane snapshots selected filenames into `operationSelectedNames` (or
   `'all'` sentinel if all selected)
 - **Diff-driven adjustment**: synchronous row remapping plus guarded operation-name resolution. The applied-row protocol
   and async tokens live in `pane/DETAILS.md` § Compare directories.
@@ -108,7 +108,7 @@ fallback contract, and the snapshot-pane note.
   runs operations on other lanes at once, and one finishing a same-named file deselected this pane's row. An event that
   beats the start command's answer (`isForegroundClaimPending()`) waits for the name, then is kept or dropped
   (`pane/listing-diff-sync.svelte.ts`). A ⌘A operation (`'all'` sentinel) deselects the same way: each event finds its
-  own row by file name, so the snapshot only has to exist. The selection stays an explicit `SvelteSet`, so leaving "all"
+  own row by filename, so the snapshot only has to exist. The selection stays an explicit `SvelteSet`, so leaving "all"
   costs one O(1) delete per finished item.
 - **Clear on complete/error**: safety net clears all selection on the source pane
 - **Cancel behavior**: selection reflects survivors. For `'all'` sentinel: calls `selectAll()` (move/delete/trash) or
@@ -236,10 +236,11 @@ For the full module map, decisions, and gotchas, see `git/CLAUDE.md`.
 
 ## Network browser (`network/`)
 
-- **ServersHub.svelte**: Top-level network view; lists discovered servers
-- **PlacesBrowser.svelte**: Lists shares on a selected server
+- **The Servers list**: a file listing at `smb://`, one folder per server (`network/DETAILS.md` § "The Servers list as a
+  listing")
+- **A server's share list**: a file listing at `smb://<server>` (`pane/share-list-pane.svelte.ts`)
 - **smb-sign-in.ts**: SMB's side of the one sign-in sheet (`#lib/servers`), shared by its three credential sites
-- **network-store.svelte.ts**: Reactive state for discovered servers, selected server/share, and auth mode
+- **network-store.svelte.ts**: Reactive state for discovered servers and what this session's listings said
 - **`network/types.ts`** (the network vocabulary: hosts, shares, known shares, mount refusals) is re-exported from
   `types.ts`, which stays the one import seam. It re-exports the wire refusals (`MountError`, `ShareListError`) from
   `#lib/ipc/bindings` rather than restating them: a hand-written copy had drifted to a `message` field the backend no
@@ -350,12 +351,22 @@ For the dialog-side wiring see `../search/CLAUDE.md`.
   the cursor, feeding each `move` in as a removal from where the row left plus an insertion where it arrived, and
   landing the row's own tracker on the new position by identity.
 
+## "Show in Finder" refusals (`file-manager-reveal.ts`)
+
+Every road to "Show in Finder / File Explorer" (the shortcut, the File menu, the context menu, the About card's button)
+goes through `showInFileManagerOrExplain`, which never throws. The backend answers a typed `RevealError`
+(`apps/desktop/src-tauri/src/commands/file_actions/platform/mod.rs`): `noPath` (nothing the file manager can reach),
+`noPlainPath` (Windows: a path the Shell would read as another item), or `notShown` (the file manager was asked and said
+no). Each is one warning toast, `fileExplorer.reveal.*`. Refused before asking and refused by the Shell end the same
+way, on purpose: a thrown refusal used to reach the dispatcher as an unhandled error, and a Shell-side one was only
+logged. A Windows reveal past its 5 s wait stays quiet: Explorer may still show it.
+
 ## "Open with" copy notices (`open-with-copy-bridge.ts`)
 
 "Open with" on a file inside an archive or a `.git` snapshot runs entirely in Rust (the native context menu), and it has
 to copy the file out before an app can open it. When that copy can't be made, Rust emits `open-with-copy-refused` with a
 typed reason, and this bridge (mounted in `routes/(main)/window-services.ts`) words it as a warning toast, keyed per
-file name. One message per reason (`fileExplorer.openWith.copyRefused.*`), chosen by an exhaustive switch on
+filename. One message per reason (`fileExplorer.openWith.copyRefused.*`), chosen by an exhaustive switch on
 `reason.kind`, ❌ never by the backend's message. `tooLarge` alone also reads the typed `source`: a file in a repo's
 history gets `tooLargeInRepoHistory`, since "from inside the archive" would be wrong there. When the launch goes ahead,
 `open-with-copy-launched` (first copy's name, copy count, app) becomes an info toast,

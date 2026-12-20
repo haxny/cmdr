@@ -24,6 +24,8 @@ use super::*;
 use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;
 use crate::types::ConflictResolution;
+use cmdr_fs::app_path;
+use cmdr_fs::app_path::{AppName, AppPathBuf, PathArithmetic as _};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::WriteMode;
@@ -32,6 +34,7 @@ use cmdr_fs::volume::{
     StreamWritten, VolumeReadStream,
 };
 use std::ops::ControlFlow;
+use std::path::Path;
 use unicode_normalization::UnicodeNormalization;
 
 /// How a case- and normalization-insensitive backend compares two names.
@@ -54,8 +57,8 @@ fn backend_fold(name: &str) -> String {
 /// wall-clock (which an in-memory volume can't show).
 struct RecordingDest {
     inner: Arc<InMemoryVolume>,
-    probed: std::sync::Mutex<Vec<PathBuf>>,
-    listed: std::sync::Mutex<Vec<PathBuf>>,
+    probed: std::sync::Mutex<Vec<AppPathBuf>>,
+    listed: std::sync::Mutex<Vec<AppPathBuf>>,
     /// When set, the driver-visible `list_directory` fails with this error. The
     /// fake's own internal name resolution keeps working, modelling a transient
     /// transport failure rather than a broken share.
@@ -93,8 +96,8 @@ impl RecordingDest {
         self.probed
             .lock_ignore_poison()
             .iter()
-            .filter(|p| p.parent() == Some(Path::new(dir)))
-            .map(|p| p.display().to_string())
+            .filter(|p| p.parent() == Some(AppPath::from_normalized(dir).expect("a canonical path")))
+            .map(|p| p.as_str().to_owned())
             .collect()
     }
 
@@ -102,32 +105,37 @@ impl RecordingDest {
         self.listed
             .lock_ignore_poison()
             .iter()
-            .filter(|p| p.as_path() == Path::new(dir))
+            .filter(|p| p.as_app_path() == AppPath::from_normalized(dir).expect("a canonical path"))
             .count()
     }
 
     /// Maps a requested path onto the name actually stored, the way a
     /// case-insensitive share does. An unmatched name is returned unchanged
     /// (that's a create).
-    async fn resolve(&self, path: &Path) -> PathBuf {
+    async fn resolve(&self, path: &AppPath) -> AppPathBuf {
         let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else {
-            return path.to_path_buf();
+            return path.to_owned();
         };
-        let name = name.to_string_lossy();
         let Ok(entries) = self.inner.list_directory(parent, None).await else {
-            return path.to_path_buf();
+            return path.to_owned();
         };
-        let folded = backend_fold(&name);
+        let folded = backend_fold(name);
         for entry in entries {
             if entry.name != name && backend_fold(&entry.name) == folded {
-                return parent.join(&entry.name);
+                return parent
+                    .join(AppName::from_app_spelling(&entry.name).expect("a listed name"))
+                    .expect("joins");
             }
         }
-        path.to_path_buf()
+        path.to_owned()
     }
 
     async fn read(&self, path: &str) -> Option<Vec<u8>> {
-        let mut stream = self.inner.open_read_stream(Path::new(path)).await.ok()?;
+        let mut stream = self
+            .inner
+            .open_read_stream(AppPath::from_normalized(path).expect("a canonical path"))
+            .await
+            .ok()?;
         let mut buf = Vec::new();
         while let Some(Ok(chunk)) = stream.next_chunk().await {
             buf.extend_from_slice(&chunk);
@@ -140,7 +148,7 @@ impl RecordingDest {
     async fn names_under(&self, dir: &str) -> Vec<String> {
         let mut names: Vec<String> = self
             .inner
-            .list_directory(Path::new(dir), None)
+            .list_directory(AppPath::from_normalized(dir).expect("a canonical path"), None)
             .await
             .expect("listing the destination")
             .into_iter()
@@ -158,7 +166,7 @@ impl Volume for RecordingDest {
     fn operations_are_local(&self) -> bool {
         self.operations_are_local
     }
-    fn root(&self) -> &Path {
+    fn root(&self) -> &AppPath {
         self.inner.root()
     }
     fn as_any(&self) -> &dyn std::any::Any {
@@ -172,10 +180,10 @@ impl Volume for RecordingDest {
     }
     fn list_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
-        self.listed.lock_ignore_poison().push(path.to_path_buf());
+        self.listed.lock_ignore_poison().push(path.to_owned());
         if let Some(message) = self.listing_failure {
             return Box::pin(async move {
                 Err(VolumeError::IoError {
@@ -188,15 +196,15 @@ impl Volume for RecordingDest {
     }
     fn get_metadata<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
-        self.probed.lock_ignore_poison().push(path.to_path_buf());
+        self.probed.lock_ignore_poison().push(path.to_owned());
         Box::pin(async move {
             let real = self.resolve(path).await;
             self.inner.get_metadata(&real).await
         })
     }
-    fn exists<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+    fn exists<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
         Box::pin(async move {
             let real = self.resolve(path).await;
             self.inner.exists(&real).await
@@ -204,7 +212,7 @@ impl Volume for RecordingDest {
     }
     fn is_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<bool, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
             let real = self.resolve(path).await;
@@ -213,7 +221,7 @@ impl Volume for RecordingDest {
     }
     fn entry_kind<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<cmdr_fs::volume::EntryKind, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
             let real = self.resolve(path).await;
@@ -222,19 +230,19 @@ impl Volume for RecordingDest {
     }
     fn create_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         self.inner.create_directory(path)
     }
     fn create_directory_all<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<DirectoryCreation, VolumeError>> + Send + 'a>> {
         self.inner.create_directory_all(path)
     }
     fn create_file<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         content: &'a [u8],
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         Box::pin(async move {
@@ -242,7 +250,7 @@ impl Volume for RecordingDest {
             self.inner.create_file(&real, content).await
         })
     }
-    fn delete<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
+    fn delete<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         Box::pin(async move {
             let real = self.resolve(path).await;
             self.inner.delete(&real).await
@@ -250,8 +258,8 @@ impl Volume for RecordingDest {
     }
     fn rename<'a>(
         &'a self,
-        from: &'a Path,
-        to: &'a Path,
+        from: &'a AppPath,
+        to: &'a AppPath,
         force: bool,
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         Box::pin(async move {
@@ -265,13 +273,13 @@ impl Volume for RecordingDest {
     }
     fn scan_for_copy<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<CopyScanResult, VolumeError>> + Send + 'a>> {
         self.inner.scan_for_copy(path)
     }
     fn open_read_stream<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
             let real = self.resolve(path).await;
@@ -283,7 +291,7 @@ impl Volume for RecordingDest {
     }
     fn write_from_stream<'a>(
         &'a self,
-        dest: &'a Path,
+        dest: &'a AppPath,
         _mode: WriteMode,
         length: StreamLength,
         stream: Box<dyn VolumeReadStream>,
@@ -310,7 +318,10 @@ async fn sources_named(names: &[&str]) -> (Arc<InMemoryVolume>, Vec<PathBuf>) {
     for name in names {
         let path = format!("/{name}");
         source
-            .create_file(Path::new(&path), format!("source {name}").as_bytes())
+            .create_file(
+                AppPath::from_normalized(&path).expect("a canonical path"),
+                format!("source {name}").as_bytes(),
+            )
             .await
             .expect("seed a source file");
         paths.push(PathBuf::from(path));
@@ -338,9 +349,9 @@ async fn run_copy(
         guard.id().as_str(),
         &state,
         Arc::clone(source) as Arc<dyn Volume>,
-        paths,
+        &crate::testing::app_paths_of(paths),
         Arc::clone(dest) as Arc<dyn Volume>,
-        Path::new(dest_dir),
+        &crate::testing::app_path_of(Path::new(dest_dir)),
         &config,
     )
     .await
@@ -355,11 +366,11 @@ async fn a_merge_answers_every_conflict_from_one_listing() {
     let (source, paths) = five_sources().await;
     let dest = RecordingDest::new();
     dest.inner
-        .create_directory(Path::new("/inbox"))
+        .create_directory(app_path!("/inbox"))
         .await
         .expect("seed the pre-existing destination");
     dest.inner
-        .create_file(Path::new("/inbox/doc-2.txt"), b"the user's own copy")
+        .create_file(app_path!("/inbox/doc-2.txt"), b"the user's own copy")
         .await
         .expect("seed the colliding file");
 
@@ -403,11 +414,11 @@ async fn a_destination_name_differing_only_in_case_is_still_a_conflict() {
     let (source, paths) = five_sources().await;
     let dest = RecordingDest::new();
     dest.inner
-        .create_directory(Path::new("/inbox"))
+        .create_directory(app_path!("/inbox"))
         .await
         .expect("seed the pre-existing destination");
     dest.inner
-        .create_file(Path::new("/inbox/DOC-2.TXT"), b"the user's own copy")
+        .create_file(app_path!("/inbox/DOC-2.TXT"), b"the user's own copy")
         .await
         .expect("seed the colliding file, spelled differently");
 
@@ -449,11 +460,14 @@ async fn a_destination_name_differing_only_in_unicode_normalization_is_still_a_c
     let (source, paths) = sources_named(&["a.txt", "b.txt", "cafe\u{301}.txt"]).await;
     let dest = RecordingDest::new();
     dest.inner
-        .create_directory(Path::new("/inbox"))
+        .create_directory(app_path!("/inbox"))
         .await
         .expect("seed the pre-existing destination");
     dest.inner
-        .create_file(Path::new("/inbox/caf\u{e9}.txt"), b"the user's own copy")
+        .create_file(
+            AppPath::from_normalized("/inbox/caf\u{e9}.txt").expect("a canonical path"),
+            b"the user's own copy",
+        )
         .await
         .expect("seed the colliding file, composed differently");
 
@@ -482,11 +496,11 @@ async fn a_failed_listing_falls_back_to_per_file_probes() {
     let (source, paths) = five_sources().await;
     let dest = RecordingDest::with_failing_listing();
     dest.inner
-        .create_directory(Path::new("/inbox"))
+        .create_directory(app_path!("/inbox"))
         .await
         .expect("seed the pre-existing destination");
     dest.inner
-        .create_file(Path::new("/inbox/doc-2.txt"), b"the user's own copy")
+        .create_file(app_path!("/inbox/doc-2.txt"), b"the user's own copy")
         .await
         .expect("seed the colliding file");
 
@@ -562,7 +576,7 @@ async fn an_empty_but_preexisting_destination_is_never_assumed_free() {
     let (source, paths) = five_sources().await;
     let dest = RecordingDest::with_failing_listing();
     dest.inner
-        .create_directory(Path::new("/empty"))
+        .create_directory(app_path!("/empty"))
         .await
         .expect("seed an empty pre-existing destination");
 
@@ -605,7 +619,7 @@ async fn a_copy_into_the_volume_root_is_a_merge() {
     let (source, paths) = five_sources().await;
     let dest = RecordingDest::new();
     dest.inner
-        .create_file(Path::new("/doc-2.txt"), b"the user's own copy")
+        .create_file(app_path!("/doc-2.txt"), b"the user's own copy")
         .await
         .expect("seed the colliding file at the root");
 
@@ -634,11 +648,11 @@ async fn a_local_destination_keeps_its_per_file_probes() {
     let (source, paths) = five_sources().await;
     let dest = RecordingDest::local();
     dest.inner
-        .create_directory(Path::new("/inbox"))
+        .create_directory(app_path!("/inbox"))
         .await
         .expect("seed the pre-existing destination");
     dest.inner
-        .create_file(Path::new("/inbox/doc-2.txt"), b"the user's own copy")
+        .create_file(app_path!("/inbox/doc-2.txt"), b"the user's own copy")
         .await
         .expect("seed the colliding file");
 
@@ -668,16 +682,16 @@ async fn a_directory_source_still_merges_and_keeps_destination_only_files() {
     let source = Arc::new(InMemoryVolume::new("source").with_space_info(10_000_000, 10_000_000));
     for name in ["/loose-a.txt", "/loose-b.txt"] {
         source
-            .create_file(Path::new(name), b"loose")
+            .create_file(AppPath::from_normalized(name).expect("a canonical path"), b"loose")
             .await
             .expect("seed a loose source file");
     }
     source
-        .create_directory(Path::new("/photos"))
+        .create_directory(app_path!("/photos"))
         .await
         .expect("seed the source directory");
     source
-        .create_file(Path::new("/photos/new.jpg"), b"new photo")
+        .create_file(app_path!("/photos/new.jpg"), b"new photo")
         .await
         .expect("seed a file inside the source directory");
     let paths = vec![
@@ -688,15 +702,15 @@ async fn a_directory_source_still_merges_and_keeps_destination_only_files() {
 
     let dest = RecordingDest::new();
     dest.inner
-        .create_directory(Path::new("/inbox"))
+        .create_directory(app_path!("/inbox"))
         .await
         .expect("seed the pre-existing destination");
     dest.inner
-        .create_directory(Path::new("/inbox/photos"))
+        .create_directory(app_path!("/inbox/photos"))
         .await
         .expect("seed the same-named destination directory");
     dest.inner
-        .create_file(Path::new("/inbox/photos/old.jpg"), b"the user's own photo")
+        .create_file(app_path!("/inbox/photos/old.jpg"), b"the user's own photo")
         .await
         .expect("seed a destination-only file inside it");
 

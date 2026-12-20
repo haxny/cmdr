@@ -8,16 +8,24 @@
 //! reach a pane through `crates/cmdr-listing/src/host/overlays.rs` and every other reader lists
 //! through `Volume`, which doesn't hold them.
 
+// #1225: `legacy_unchecked` bridge paths, and the overlay seam (`decorate`) matches `std::path`; un-gates with app-path plan milestone 10c.
+#![cfg(unix)]
 #![cfg(test)]
 
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::path::{Path, PathBuf};
 
 use crate::file_system::volume::{StreamLength, Volume, WriteMode};
 use cmdr_git::test_fixtures::{Fixture, cleanup, temp_dir};
 use cmdr_listing::testing::TestListing;
-use cmdr_local::LocalPosixVolume;
+use cmdr_local::LocalVolume;
 
 const CATEGORIES: [&str; 6] = ["branches", "tags", "commits", "stash", "worktrees", "submodules"];
+
+/// A scratch folder on disk, crossed in once: the tempdir is plain Unicode text.
+fn app(native: &Path) -> AppPathBuf {
+    AppPathBuf::from_native_unicode(native).expect("a scratch folder is an app path")
+}
 
 /// A one-commit repo with a branch, enough for every category to answer.
 fn repo(name: &str) -> PathBuf {
@@ -35,10 +43,10 @@ fn repo(name: &str) -> PathBuf {
 async fn a_volume_listing_of_dot_git_carries_no_virtual_category() {
     let dir = repo("volume_listing");
     super::wiring::set_virtual_portal_enabled(true);
-    let volume = LocalPosixVolume::local_folder("Test", &dir, crate::volume_host::host());
+    let volume = LocalVolume::local_folder("Test", &dir, crate::volume_host::host());
 
     let names: Vec<String> = volume
-        .list_directory(Path::new(".git"), None)
+        .list_directory(&AppPath::legacy_unchecked(Path::new(".git")), None)
         .await
         .expect("listing .git succeeds")
         .into_iter()
@@ -62,12 +70,18 @@ async fn an_overlay_decorated_listing_of_dot_git_shows_the_six_rows() {
     let dir = repo("overlay_listing");
     super::wiring::set_virtual_portal_enabled(true);
     let volume: std::sync::Arc<dyn Volume> =
-        std::sync::Arc::new(LocalPosixVolume::local_folder("Test", &dir, crate::volume_host::host()));
+        std::sync::Arc::new(LocalVolume::local_folder("Test", &dir, crate::volume_host::host()));
     let dot_git = dir.join(".git");
 
-    let mut entries = volume.list_directory(&dot_git, None).await.expect("listing .git");
-    let added =
-        cmdr_listing::testing::decorate(crate::listing_host::listings(), "root", &volume, &dot_git, &mut entries).await;
+    let mut entries = volume.list_directory(&app(&dot_git), None).await.expect("listing .git");
+    let added = cmdr_listing::testing::decorate(
+        crate::listing_host::listings(),
+        "root",
+        &volume,
+        &app(&dot_git),
+        &mut entries,
+    )
+    .await;
     assert_eq!(added, 6, "one row per category");
 
     let names: Vec<String> = entries.into_iter().map(|e| e.name).collect();
@@ -87,13 +101,19 @@ async fn an_overlay_decorated_listing_of_dot_git_shows_the_six_rows() {
 async fn the_toggle_off_contributes_nothing_to_a_dot_git_listing() {
     let dir = repo("overlay_toggle_off");
     let volume: std::sync::Arc<dyn Volume> =
-        std::sync::Arc::new(LocalPosixVolume::local_folder("Test", &dir, crate::volume_host::host()));
+        std::sync::Arc::new(LocalVolume::local_folder("Test", &dir, crate::volume_host::host()));
     let dot_git = dir.join(".git");
 
     super::wiring::set_virtual_portal_enabled(false);
-    let mut entries = volume.list_directory(&dot_git, None).await.expect("listing .git");
-    let added =
-        cmdr_listing::testing::decorate(crate::listing_host::listings(), "root", &volume, &dot_git, &mut entries).await;
+    let mut entries = volume.list_directory(&app(&dot_git), None).await.expect("listing .git");
+    let added = cmdr_listing::testing::decorate(
+        crate::listing_host::listings(),
+        "root",
+        &volume,
+        &app(&dot_git),
+        &mut entries,
+    )
+    .await;
     super::wiring::set_virtual_portal_enabled(true);
 
     assert_eq!(added, 0);
@@ -113,10 +133,13 @@ async fn the_toggle_off_contributes_nothing_to_a_dot_git_listing() {
 async fn the_volume_delete_walker_never_meets_a_virtual_folder() {
     let dir = repo("volume_delete_walk");
     super::wiring::set_virtual_portal_enabled(true);
-    let volume = LocalPosixVolume::local_folder("Test", &dir, crate::volume_host::host());
+    let volume = LocalVolume::local_folder("Test", &dir, crate::volume_host::host());
 
     // What `delete_volume_files_with_progress_inner` does per directory.
-    let children = volume.list_directory(Path::new(".git"), None).await.unwrap();
+    let children = volume
+        .list_directory(&AppPath::legacy_unchecked(Path::new(".git")), None)
+        .await
+        .unwrap();
     let virtual_children: Vec<&str> = children
         .iter()
         .filter(|e| CATEGORIES.contains(&e.name.as_str()))
@@ -129,18 +152,28 @@ async fn the_volume_delete_walker_never_meets_a_virtual_folder() {
     let mut stack = vec![PathBuf::from(".git")];
     let mut directories = Vec::new();
     while let Some(next) = stack.pop() {
-        for child in volume.list_directory(&next, None).await.expect("listing a real dir") {
+        for child in volume
+            .list_directory(&AppPath::legacy_unchecked(&next), None)
+            .await
+            .expect("listing a real dir")
+        {
             let relative = next.join(&child.name);
             if child.is_directory {
                 stack.push(relative);
             } else {
-                volume.delete(&relative).await.expect("a real file under .git deletes");
+                volume
+                    .delete(&AppPath::legacy_unchecked(&relative))
+                    .await
+                    .expect("a real file under .git deletes");
             }
         }
         directories.push(next);
     }
     for directory in directories.into_iter().rev() {
-        volume.delete(&directory).await.expect("a real dir under .git deletes");
+        volume
+            .delete(&AppPath::legacy_unchecked(&directory))
+            .await
+            .expect("a real dir under .git deletes");
     }
     assert!(!dir.join(".git").exists(), ".git is gone");
     cleanup(&dir);
@@ -154,12 +187,12 @@ async fn the_volume_delete_walker_never_meets_a_virtual_folder() {
 async fn real_files_under_dot_git_stay_fully_mutable() {
     let dir = repo("real_file_mutability");
     super::wiring::set_virtual_portal_enabled(true);
-    let volume = LocalPosixVolume::local_folder("Test", &dir, crate::volume_host::host());
+    let volume = LocalVolume::local_folder("Test", &dir, crate::volume_host::host());
 
     // Reading `.git/config`'s real bytes and streaming them back out to a copy
     // beside it: the two stream methods that used to be claimed by the portal.
     let source = volume
-        .open_read_stream(Path::new(".git/config"))
+        .open_read_stream(&AppPath::legacy_unchecked(Path::new(".git/config")))
         .await
         .expect("`.git/config` streams as an ordinary file");
     let size = std::fs::metadata(dir.join(".git/config"))
@@ -167,7 +200,7 @@ async fn real_files_under_dot_git_stay_fully_mutable() {
         .len();
     volume
         .write_from_stream(
-            Path::new(".git/config.bak"),
+            &AppPath::legacy_unchecked(Path::new(".git/config.bak")),
             WriteMode::CreateOrReplace,
             StreamLength::Known(size),
             source,
@@ -184,18 +217,25 @@ async fn real_files_under_dot_git_stay_fully_mutable() {
 
     // Creating, renaming, and removing beside it.
     volume
-        .create_file(Path::new(".git/scratch"), b"x")
+        .create_file(&AppPath::legacy_unchecked(Path::new(".git/scratch")), b"x")
         .await
         .expect("creating under .git");
     volume
-        .rename(Path::new(".git/scratch"), Path::new(".git/scratch2"), false)
+        .rename(
+            &AppPath::legacy_unchecked(Path::new(".git/scratch")),
+            &AppPath::legacy_unchecked(Path::new(".git/scratch2")),
+            false,
+        )
         .await
         .expect("renaming under .git");
     volume
-        .delete(Path::new(".git/scratch2"))
+        .delete(&AppPath::legacy_unchecked(Path::new(".git/scratch2")))
         .await
         .expect("deleting under .git");
-    volume.delete(Path::new(".git/HEAD")).await.expect("removing HEAD");
+    volume
+        .delete(&AppPath::legacy_unchecked(Path::new(".git/HEAD")))
+        .await
+        .expect("removing HEAD");
     assert!(!dir.join(".git/HEAD").exists());
 
     cleanup(&dir);
@@ -209,10 +249,10 @@ async fn real_files_under_dot_git_stay_fully_mutable() {
 async fn the_copy_scan_counts_only_what_is_on_disk() {
     let dir = repo("copy_scan");
     super::wiring::set_virtual_portal_enabled(true);
-    let volume = LocalPosixVolume::local_folder("Test", &dir, crate::volume_host::host());
+    let volume = LocalVolume::local_folder("Test", &dir, crate::volume_host::host());
 
     let scanned = volume
-        .scan_for_copy_batch(std::slice::from_ref(&dir))
+        .scan_for_copy_batch(std::slice::from_ref(&app(&dir)))
         .await
         .expect("scanning the repo succeeds");
 
@@ -244,15 +284,21 @@ async fn the_listing_oracle_declines_an_overlay_decorated_dot_git_listing() {
     super::wiring::set_virtual_portal_enabled(true);
 
     let volume: std::sync::Arc<dyn Volume> =
-        std::sync::Arc::new(LocalPosixVolume::local_folder("Test", &dir, crate::volume_host::host()));
-    let mut cached = volume.list_directory(&dot_git, None).await.unwrap();
-    let added =
-        cmdr_listing::testing::decorate(crate::listing_host::listings(), "root", &volume, &dot_git, &mut cached).await;
+        std::sync::Arc::new(LocalVolume::local_folder("Test", &dir, crate::volume_host::host()));
+    let mut cached = volume.list_directory(&app(&dot_git), None).await.unwrap();
+    let added = cmdr_listing::testing::decorate(
+        crate::listing_host::listings(),
+        "root",
+        &volume,
+        &app(&dot_git),
+        &mut cached,
+    )
+    .await;
     assert_eq!(added, 6, "the pane's listing holds the six virtual rows");
 
     let _guard = TestListing::new()
         .volume(crate::file_system::volume::DEFAULT_VOLUME_ID)
-        .path(dot_git.clone())
+        .path(app(&dot_git).as_str())
         .entries(cached)
         .overlay_rows(added)
         .insert(crate::listing_host::listings(), "git_portal_oracle");
@@ -294,13 +340,10 @@ async fn a_linked_worktree_serves_the_categories_but_has_no_dot_git_landing() {
     // overlay never runs. The rewritten real rows it used to show couldn't be
     // opened anyway (`<linked>/.git/HEAD` is a path THROUGH a file), so the
     // portal simply starts one level down here.
-    let volume: std::sync::Arc<dyn Volume> = std::sync::Arc::new(LocalPosixVolume::local_folder(
-        "Test",
-        &linked,
-        crate::volume_host::host(),
-    ));
+    let volume: std::sync::Arc<dyn Volume> =
+        std::sync::Arc::new(LocalVolume::local_folder("Test", &linked, crate::volume_host::host()));
     assert!(
-        volume.list_directory(&gitlink, None).await.is_err(),
+        volume.list_directory(&app(&gitlink), None).await.is_err(),
         "listing a gitlink file is an error, not a portal root"
     );
 
@@ -314,13 +357,10 @@ async fn a_linked_worktree_serves_the_categories_but_has_no_dot_git_landing() {
         crate::volume_host::host(),
         cmdr_git::no_git_state_sink(),
     ));
-    let parent: std::sync::Arc<dyn Volume> = std::sync::Arc::new(LocalPosixVolume::local_folder(
-        "Parent",
-        &linked,
-        crate::volume_host::host(),
-    ));
+    let parent: std::sync::Arc<dyn Volume> =
+        std::sync::Arc::new(LocalVolume::local_folder("Parent", &linked, crate::volume_host::host()));
     let branches = cmdr_git::GitPortalVolume::new(portal, linked.clone(), parent)
-        .list_directory(&gitlink.join("branches"), None)
+        .list_directory(&app(&gitlink.join("branches")), None)
         .await
         .expect("the portal lists branches in a linked worktree");
     assert!(

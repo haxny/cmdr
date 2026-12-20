@@ -3,6 +3,7 @@
 //! it at no cost per directory, so a branch-watched volume watches its root too, and the loop's
 //! `WatchScope` decides which events belong to covered ground.
 
+use crate::indexing::paths::app_text::native_text;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -23,6 +24,9 @@ use super::super::{FsChangeEvent, FsEventFlags, WatcherBackend, WatcherError};
 
 /// FSEvents keeps a journal with event IDs, so a restart replays from the last one.
 pub(crate) const SUPPORTS_EVENT_REPLAY: bool = true;
+
+/// An FSEvents start doesn't fail on a root that answers later.
+pub(crate) const A_FAILED_START_IS_A_LOST_WATCH: bool = false;
 
 /// Start watching `root`; `since_when` is the FSEvents event ID to replay from (`0` for "since
 /// now"). A root on the test-only fake journal gets that backend instead of a stream.
@@ -206,7 +210,7 @@ impl Drop for FsEventsBackend {
 #[cfg(target_os = "macos")]
 fn parse_fsevent(event: &Event) -> FsChangeEvent {
     FsChangeEvent {
-        path: event.path.to_string_lossy().to_string(),
+        path: native_text(&event.path).to_string(),
         event_id: event.id,
         flags: FsEventFlags {
             must_scan_sub_dirs: event.flags.contains(StreamFlags::MUST_SCAN_SUBDIRS),

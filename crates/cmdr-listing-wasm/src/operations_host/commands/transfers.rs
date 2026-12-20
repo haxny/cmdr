@@ -6,12 +6,12 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use cmdr_fs::deadline::{Deadline, TimedOut};
-use cmdr_fs::volume::{SpaceInfo, WriteAccess};
+use cmdr_fs::volume::{SpaceInfo, WriteAccess, anchor_at_root};
 use cmdr_operation_log::types::{Initiator, OperationId};
 use cmdr_operations::{
     CONFLICT_CHECK_BUDGET, ConflictId, ConflictResolution, ConflictResolutionOutcome, HomeFolderAction,
     LockedSourcesAnswer, LockedSourcesAnswerOutcome, ScanPreviewPurpose, SourceItemInput, SourcesGoneAnswerOutcome,
-    TrashRoutingAnswer, VolumeCopyConfig, WriteOperationConfig, resolve_dest_path,
+    TrashRoutingAnswer, VolumeCopyConfig, WriteOperationConfig,
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -47,11 +47,15 @@ impl DemoOperations {
         match command {
             "copy_between_volumes" => {
                 let a: TransferArgs = parse(command, args)?;
+                let sources = match self.wire_paths(&a.source_paths) {
+                    Ok(sources) => sources,
+                    Err(refused) => return answer(Err::<(), _>(refused)),
+                };
                 answer(
                     e.start_volume_copy(
                         self.op_sink(),
                         a.source_volume_id,
-                        a.source_paths.iter().map(PathBuf::from).collect(),
+                        sources,
                         a.dest_volume_id,
                         a.dest_path,
                         a.config.unwrap_or_default(),
@@ -63,11 +67,15 @@ impl DemoOperations {
             }
             "move_between_volumes" => {
                 let a: TransferArgs = parse(command, args)?;
+                let sources = match self.wire_paths(&a.source_paths) {
+                    Ok(sources) => sources,
+                    Err(refused) => return answer(Err::<(), _>(refused)),
+                };
                 answer(
                     e.start_volume_move(
                         self.op_sink(),
                         a.source_volume_id,
-                        a.source_paths.iter().map(PathBuf::from).collect(),
+                        sources,
                         a.dest_volume_id,
                         a.dest_path,
                         a.config.unwrap_or_default(),
@@ -81,11 +89,15 @@ impl DemoOperations {
             // as a volume move on `root`, carrying the dialog's `previewId` along.
             "move_files" => {
                 let a: MoveFilesArgs = parse(command, args)?;
+                let (sources, destination) = match (self.wire_paths(&a.sources), self.wire_path(&a.destination)) {
+                    (Ok(sources), Ok(destination)) => (sources, destination),
+                    (Err(refused), _) | (_, Err(refused)) => return answer(Err::<(), _>(refused)),
+                };
                 answer(
                     e.move_files_start(
                         self.op_sink(),
-                        a.sources.iter().map(PathBuf::from).collect(),
-                        PathBuf::from(a.destination),
+                        sources,
+                        destination,
                         a.config.unwrap_or_default(),
                         vec![],
                         None,
@@ -98,10 +110,14 @@ impl DemoOperations {
             }
             "delete_files" => {
                 let a: DeleteArgs = parse(command, args)?;
+                let sources = match self.wire_paths(&a.sources) {
+                    Ok(sources) => sources,
+                    Err(refused) => return answer(Err::<(), _>(refused)),
+                };
                 answer(
                     e.delete_files_start(
                         self.op_sink(),
-                        a.sources.iter().map(PathBuf::from).collect(),
+                        sources,
                         a.config.unwrap_or_default(),
                         a.volume_id,
                         a.initiator,
@@ -113,10 +129,14 @@ impl DemoOperations {
             // The engine refuses it typed: the OS trash needs the local disk.
             "trash_files" => {
                 let a: TrashArgs = parse(command, args)?;
+                let sources = match self.wire_paths(&a.sources) {
+                    Ok(sources) => sources,
+                    Err(refused) => return answer(Err::<(), _>(refused)),
+                };
                 answer(
                     e.trash_files_start(
                         self.op_sink(),
-                        a.sources.iter().map(PathBuf::from).collect(),
+                        sources,
                         a.item_sizes,
                         a.config.unwrap_or_default(),
                         a.initiator,
@@ -152,7 +172,7 @@ impl DemoOperations {
                     volume_id,
                     a.progress_interval_ms.unwrap_or(500),
                     a.purpose,
-                    a.mac_only_files,
+                    a.os_junk_files,
                 ))
             }
             "cancel_scan_preview" => {
@@ -173,7 +193,7 @@ impl DemoOperations {
                         a.source_items,
                         a.dest_path,
                         a.source_volume_id,
-                        a.source_paths,
+                        a.source_paths.and_then(|texts| self.wire_paths(&texts).ok()),
                     )
                     .await,
                 )
@@ -183,8 +203,12 @@ impl DemoOperations {
                 if a.dest_volume_id != self.volume_id {
                     return ok(WriteAccess::Unknown);
                 }
-                let dest = resolve_dest_path(&self.volume, a.dest_path);
-                ok(self.volume.write_access_at(&dest).await)
+                // The desktop's `resolve_dest_path` with no `~` to expand (the volume has no
+                // local path); a box naming no place on the volume has no known access.
+                match anchor_at_root(self.volume.root(), &a.dest_path) {
+                    Ok(dest) => ok(self.volume.write_access_at(&dest).await),
+                    Err(_) => ok(WriteAccess::Unknown),
+                }
             }
             "resolve_write_conflict" => {
                 let a: ResolveConflictArgs = parse(command, args)?;
@@ -275,7 +299,7 @@ struct ScanPreviewArgs {
     progress_interval_ms: Option<u64>,
     purpose: ScanPreviewPurpose,
     #[serde(default)]
-    mac_only_files: cmdr_fs::mac_only_files::MacOnlyFiles,
+    os_junk_files: cmdr_fs::os_junk_files::OsJunkFiles,
 }
 
 #[derive(Deserialize)]

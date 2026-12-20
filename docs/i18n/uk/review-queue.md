@@ -59,7 +59,7 @@ record the outcome in `terms.json` or `decisions.md`).
   «Включити…» (or «Додати», «Враховувати»); «Позначте» for ticking, though позначити is on the select avoid list.
 - **Security advisory** (`updates.toast.readAdvisory`, `whatsNew.securityNotice.readAdvisory*`): «бюлетень» follows a
   tentative ruling.
-- **Cyrillic file name** (`viewer.saveAs.defaultName`): «вибране» or Latin «selection»?
+- **Cyrillic filename** (`viewer.saveAs.defaultName`): «вибране» or Latin «selection»?
 
 ## Tone and phrasing
 
@@ -87,9 +87,8 @@ record the outcome in `terms.json` or `decisions.md`).
   раз?», «Що це було?».
 - **We voice** (`fileExplorer.listingStalled.title`, `fileExplorer.networkMount.mountingSlow`): «Досі чекаємо…» vs «Ця
   папка досі відкривається».
-- **Status chips** (`fileExplorer.network.browser.status.*`, `servers.hub.status.signedOut`,
-  `fileExplorer.navigation.connectionTooltipNeedsSignIn`): «Вхід виконано» for both logged-in states, «Проблема» for
-  Error, «Ви вийшли» (or «Сеанс завершено»).
+- **Status chips** (`servers.hub.status.signedOut`, `fileExplorer.navigation.connectionTooltipNeedsSignIn`): «Вхід
+  виконано» for both logged-in states, «Проблема» for Error, «Ви вийшли» (or «Сеанс завершено»).
 - **Onboarding voice** (`onboarding.stepFda.con.body`, `onboarding.stepFda.firstAsk.lede`,
   `onboarding.fdaBadge.tooltip`, `onboarding.stepAi.local.tooltip`, `onboarding.stepOptional.indexing.descIntro`,
   `onboarding.stepAi.choiceGroupAria`, `onboarding.stepBeta.checklist.alternativeTo`): «чималу владу», «без цього ніяк»,
@@ -119,9 +118,9 @@ record the outcome in `terms.json` or `decisions.md`).
   `main.escapeFullScreenHint.switchLabel`, `errors.write.insufficientSpace.title`, `shortcuts.scope.errorScreen`,
   `fileOperations.mkdir.createIn`): shorter shapes welcome; «тло» vs «фон».
 - **Narrow fields** (`fileExplorer.dirSize.noPerms`, `multiRename.mediaEditor.digits`,
-  `multiRename.counterEditor.digits`, `servers.sheet.nfsUid`/`nfsGid`, `servers.hub.colLastUsed`, `ai.cloud.effort.max`,
-  `settings.control.unitItems`, `multiRename.searchOptionHelp.on`/`.off`): «<без доступу>», «Кількість цифр», «ID
-  користувача», «Востаннє», «Максимальний» vs «Макс.», «елем.», «Увімк.».
+  `multiRename.counterEditor.digits`, `servers.sheet.nfsUid`/`nfsGid`, `fileExplorer.columns.lastUsed`,
+  `ai.cloud.effort.max`, `settings.control.unitItems`, `multiRename.searchOptionHelp.on`/`.off`): «<без доступу>»,
+  «Кількість цифр», «ID користувача», «Востаннє», «Максимальний» vs «Макс.», «елем.», «Увімк.».
 - **Settings phrasing** (`settings.network.localNetworkAccessLabel`, `settings.network.permissionIntroSuffix`,
   `settings.network.enabled.label`, `settings.askCmdr.spendPause.label`, `settings.askCmdr.wakeDelay.label`,
   `settings.mediaIndex.parallelism.description`, `settings.mediaIndex.progress.coveredOfTotal`/`coveredDone`,
@@ -209,3 +208,11 @@ record the outcome in `terms.json` or `decisions.md`).
   TBX or general Windows usage, not a live Ukrainian Windows; confirm against Ukrainian Windows 11.
 - **Binary-file banner** (`viewer.binaryWarning.body*`): «Це сирий вигляд файлу … переглянути <b>зображення</b> у
   звичайному вигляді» repeats «вигляд»; confirm it reads naturally, or suggest a better word for "the actual".
+- **"Tell me about this" register** (`commands.fileTellMeAbout.label`, `aboutThis.continueInAskCmdr.draft`): «Розкажи
+  про це» uses ти as the user's request to Cmdr; confirm it reads naturally next to the ви the app uses, or suggest
+  «Розкажіть».
+- **Notarization ticket** (`aboutThis.signature.ticket*`, `ai.cloudConsent.aboutThis.item.appAndSigner`): «квитанція
+  нотаризації» has no Apple source; confirm the term Ukrainian Mac developers use.
+- **Share top folder** (`fileExplorer.shareParentRow.*`, `settings.network.showShareParentRow.*`,
+  `settings.behavior.shareParentRowHintSeen.*`, `commands.serversToggleShareParentRow.label`): «коренева папка спільної
+  папки» repeats «папка» because both rulings use it; confirm it reads naturally, or suggest a shorter form.

@@ -276,6 +276,47 @@ impl Drop for UpgradePass {
     }
 }
 
+/// The shares the adopter pass has dialed this run, by volume id: each gets ONE try
+/// from the pass per app run.
+///
+/// The pass runs on every networking intent, and every Servers visit is one. Without
+/// this, a share whose upgrade failed (a guest refusal, a missing password) was
+/// re-dialed and its Keychain entry re-read on each visit: 24 rounds, 123 guest
+/// refusals, and 276 Keychain lookups in one QA session. Retries belong to paths
+/// where someone is looking at the share: the pane-open upgrade (its own cooldown),
+/// the mount watcher on a remount, "Connect directly", and the per-share switch.
+#[derive(Default)]
+pub(crate) struct AdopterTries {
+    tried: std::collections::HashSet<String>,
+}
+
+impl AdopterTries {
+    /// The shares in `mounts` the pass hasn't tried yet, recording nothing: the
+    /// pass's cheap pre-gate, which must not spend a try it may never make.
+    pub(crate) fn untried(&self, mounts: Vec<(String, SmbMountInfo)>) -> Vec<(String, SmbMountInfo)> {
+        mounts
+            .into_iter()
+            .filter(|(_, info)| !self.tried.contains(&adopter_volume_id(info)))
+            .collect()
+    }
+
+    /// The shares in `mounts` the pass hasn't tried yet, each recorded as tried now.
+    pub(crate) fn claim(&mut self, mounts: Vec<(String, SmbMountInfo)>) -> Vec<(String, SmbMountInfo)> {
+        mounts
+            .into_iter()
+            .filter(|(_, info)| self.tried.insert(adopter_volume_id(info)))
+            .collect()
+    }
+}
+
+fn adopter_volume_id(info: &SmbMountInfo) -> String {
+    crate::file_system::volume::smb_volume_id(&info.server, info.port, &info.share)
+}
+
+/// This run's [`AdopterTries`].
+pub(crate) static ADOPTER_TRIES: std::sync::LazyLock<std::sync::Mutex<AdopterTries>> =
+    std::sync::LazyLock::new(std::sync::Mutex::default);
+
 /// Which of the kernel's SMB mounts an adopter pass should upgrade: every one whose
 /// share `served_by_smb_volume` says has no session yet, once per share.
 ///
@@ -582,7 +623,7 @@ pub(crate) async fn resolve_and_register_smb_volume(
     notice: FallbackNotice,
 ) {
     let discovered = discover_server(server, std::time::Duration::from_millis(1500)).await;
-    let creds = get_keychain_password(server, discovered.hostname.as_deref(), port, share).await;
+    let creds = get_keychain_password(server, discovered.hostname.as_deref(), port, share, mount_path).await;
     let (username, password) = match &creds {
         Some((u, p)) => (Some(u.as_str()), Some(p.as_str())),
         None => (None, None),
@@ -611,11 +652,12 @@ pub(crate) async fn return_to_os_mount(volume_id: &str) -> bool {
         return false;
     }
     // Behind the encryption gate while "Always require SMB encryption" is on.
-    let os_mount = crate::network::smb_mount_gate::os_mount_volume(current.name(), current.root());
+    let mount_root = current.root().as_std_legacy();
+    let os_mount = crate::network::smb_mount_gate::os_mount_volume(current.name(), &mount_root);
     register_replacing_predecessor(volume_id, os_mount).await;
     log::info!(
         "Handed {volume_id} back to the macOS mount at {}",
-        LogPrivate::dir_path(current.root())
+        LogPrivate::dir_path(&*mount_root)
     );
     true
 }

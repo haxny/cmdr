@@ -6,11 +6,12 @@
 //! per-directory turnstile still bounds a storm to two reads; it just isn't what
 //! orders a ⌘R against a `FullRefresh` any more, since the ⌘R never queues on it.
 
-use std::collections::VecDeque;
+use cmdr_fs::app_path::AppPathBuf;
+use cmdr_fs::app_path::{AppName, AppPath, PathArithmetic};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::future::Future;
-use std::path::{Path, PathBuf};
 use std::pin::Pin;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -27,10 +28,12 @@ use super::Listings;
 use super::testing::{TestEngine, TestListing};
 use cmdr_fs::testing::wait_until_async;
 
-fn entry(dir: &Path, name: &str) -> FileEntry {
+pub(super) fn entry(dir: &AppPath, name: &str) -> FileEntry {
     FileEntry::new(
         name.to_string(),
-        dir.join(name).to_string_lossy().into_owned(),
+        dir.join(AppName::from_app_spelling(name).expect("one plain name"))
+            .expect("joins")
+            .into_string(),
         false,
         false,
     )
@@ -38,19 +41,31 @@ fn entry(dir: &Path, name: &str) -> FileEntry {
 
 /// One scripted `list_directory` answer: the entries, and a gate the read waits
 /// on before it answers (`None` answers at once).
-struct Read {
-    gate: Option<Arc<Notify>>,
-    entries: Vec<FileEntry>,
+pub(super) struct Read {
+    pub(super) gate: Option<Arc<Notify>>,
+    pub(super) entries: Vec<FileEntry>,
 }
 
 /// A volume whose reads answer from a script, each one optionally held open
 /// until the test releases it, counting how many reads have started. That
 /// makes "the read that started first finishes last" an ordering the test
-/// drives, with no timing in it.
-struct GatedListVolume {
+/// drives, with no timing in it. A single stat answers from `disk`, the
+/// directory as it stands at the moment of the stat, whatever the scripted reads
+/// said; a stat can be held open on `stat_gate` too, after it answered.
+pub(super) struct GatedListVolume {
     inner: InMemoryVolume,
-    script: Mutex<VecDeque<Read>>,
+    pub(super) script: Mutex<VecDeque<Read>>,
     started: AtomicUsize,
+    disk: Mutex<HashMap<String, FileEntry>>,
+    /// How many of the next reads fail, ahead of the script.
+    pub(super) failing_reads: AtomicUsize,
+    /// Paths whose stat can't tell (a refusal-like error, never `NotFound`).
+    pub(super) unanswerable: Mutex<HashSet<String>>,
+    /// Held stats wait here once they've looked at the disk.
+    pub(super) stat_gate: Mutex<Option<Arc<Notify>>>,
+    stats: AtomicUsize,
+    /// What `stat_lists_the_parent` answers.
+    pub(super) stat_lists_the_parent: AtomicBool,
 }
 
 impl GatedListVolume {
@@ -59,11 +74,32 @@ impl GatedListVolume {
             inner: InMemoryVolume::new("gated"),
             script: Mutex::new(script.into()),
             started: AtomicUsize::new(0),
+            disk: Mutex::new(HashMap::new()),
+            failing_reads: AtomicUsize::new(0),
+            unanswerable: Mutex::new(HashSet::new()),
+            stat_gate: Mutex::new(None),
+            stats: AtomicUsize::new(0),
+            stat_lists_the_parent: AtomicBool::new(false),
         }
     }
 
-    fn started(&self) -> usize {
+    pub(super) fn started(&self) -> usize {
         self.started.load(Ordering::SeqCst)
+    }
+
+    /// How many stats have looked at the disk.
+    pub(super) fn stats(&self) -> usize {
+        self.stats.load(Ordering::SeqCst)
+    }
+
+    /// Puts `entry` on the disk a stat sees, replacing what was there.
+    pub(super) fn put(&self, entry: FileEntry) {
+        self.disk.lock_ignore_poison().insert(entry.path.clone(), entry);
+    }
+
+    /// Takes the entry at `path` off the disk a stat sees.
+    pub(super) fn delete(&self, path: &str) {
+        self.disk.lock_ignore_poison().remove(path);
     }
 }
 
@@ -72,7 +108,7 @@ impl Volume for GatedListVolume {
         self.inner.name()
     }
 
-    fn root(&self) -> &Path {
+    fn root(&self) -> &AppPath {
         self.inner.root()
     }
 
@@ -82,11 +118,18 @@ impl Volume for GatedListVolume {
 
     fn list_directory<'a>(
         &'a self,
-        _path: &'a Path,
+        _path: &'a AppPath,
         _on_progress: Option<&'a (dyn Fn(cmdr_fs::volume::ListingProgress) + Sync)>,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
-        let next = self.script.lock_ignore_poison().pop_front();
         self.started.fetch_add(1, Ordering::SeqCst);
+        let fails = self
+            .failing_reads
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
+            .is_ok();
+        if fails {
+            return Box::pin(async { Err(VolumeError::NotSupported) });
+        }
+        let next = self.script.lock_ignore_poison().pop_front();
         Box::pin(async move {
             let Some(read) = next else {
                 return Ok(Vec::new());
@@ -100,18 +143,37 @@ impl Volume for GatedListVolume {
 
     fn get_metadata<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
-        self.inner.get_metadata(path)
+        let answer = if self.unanswerable.lock_ignore_poison().contains(path.as_str()) {
+            Err(VolumeError::NotSupported)
+        } else {
+            match self.disk.lock_ignore_poison().get(path.as_str()) {
+                Some(entry) => Ok(entry.clone()),
+                None => Err(VolumeError::NotFound(path.as_str().to_owned())),
+            }
+        };
+        self.stats.fetch_add(1, Ordering::SeqCst);
+        let gate = self.stat_gate.lock_ignore_poison().clone();
+        Box::pin(async move {
+            if let Some(gate) = gate {
+                gate.notified().await;
+            }
+            answer
+        })
     }
 
-    fn exists<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+    fn stat_lists_the_parent(&self) -> bool {
+        self.stat_lists_the_parent.load(Ordering::SeqCst)
+    }
+
+    fn exists<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
         self.inner.exists(path)
     }
 
     fn is_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<bool, VolumeError>> + Send + 'a>> {
         self.inner.is_directory(path)
     }
@@ -122,14 +184,14 @@ impl Volume for GatedListVolume {
 
     fn scan_for_copy<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<CopyScanResult, VolumeError>> + Send + 'a>> {
         self.inner.scan_for_copy(path)
     }
 
     fn scan_for_copy_batch<'a>(
         &'a self,
-        paths: &'a [PathBuf],
+        paths: &'a [AppPathBuf],
     ) -> Pin<Box<dyn Future<Output = Result<BatchScanResult, VolumeError>> + Send + 'a>> {
         self.inner.scan_for_copy_batch(paths)
     }
@@ -137,38 +199,65 @@ impl Volume for GatedListVolume {
     fn scan_for_conflicts<'a>(
         &'a self,
         source_items: &'a [SourceItemInfo],
-        dest_path: &'a Path,
+        dest_path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<ScanConflict>, VolumeError>> + Send + 'a>> {
         self.inner.scan_for_conflicts(source_items, dest_path)
     }
 
     fn open_read_stream<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
         self.inner.open_read_stream(path)
     }
 }
 
 /// An engine with a fresh volume id and directory, the volume registered under it.
-fn register(tag: &str, script: Vec<Read>) -> (TestEngine, String, PathBuf, Arc<GatedListVolume>) {
+pub(super) fn register(tag: &str, script: Vec<Read>) -> (TestEngine, String, AppPathBuf, Arc<GatedListVolume>) {
+    register_with(tag, script, TestEngine::builder())
+}
+
+/// [`register`], with the engine spawning onto the calling test's runtime. A `start_paused` test
+/// needs it: on the shared fallback runtime, a spawned stat races the paused clock's auto-advance,
+/// so a budget can run out before the stat's task was ever polled.
+pub(super) fn register_on_this_runtime(
+    tag: &str,
+    script: Vec<Read>,
+) -> (TestEngine, String, AppPathBuf, Arc<GatedListVolume>) {
+    register_with(
+        tag,
+        script,
+        TestEngine::builder().runtime(tokio::runtime::Handle::current()),
+    )
+}
+
+fn register_with(
+    tag: &str,
+    script: Vec<Read>,
+    builder: super::testing::TestEngineBuilder,
+) -> (TestEngine, String, AppPathBuf, Arc<GatedListVolume>) {
     let volume_id = unique_test_id(&format!("{tag}-vol"));
-    let dir = PathBuf::from(format!("/test/{}", unique_test_id(&format!("{tag}-dir"))));
+    let dir = super::testing::app_text(&format!("/test/{}", unique_test_id(&format!("{tag}-dir"))));
     let volume = Arc::new(GatedListVolume::new(script));
-    let engine = TestEngine::builder()
+    let engine = builder
         .volume(&volume_id, Arc::clone(&volume) as Arc<dyn Volume>)
         .build();
     (engine, volume_id, dir, volume)
 }
 
 /// `engine`'s `FullRefresh` of `dir` for `listing_id`, on a task of its own.
-fn spawn_full_refresh(engine: &Listings, volume_id: &str, dir: &Path, listing_id: &str) -> tokio::task::JoinHandle<()> {
+pub(super) fn spawn_full_refresh(
+    engine: &Listings,
+    volume_id: &str,
+    dir: &AppPath,
+    listing_id: &str,
+) -> tokio::task::JoinHandle<()> {
     let inner = Arc::clone(&engine.inner);
-    let (volume_id, dir, listings) = (volume_id.to_string(), dir.to_path_buf(), sort_of(listing_id));
+    let (volume_id, dir, listings) = (volume_id.to_string(), dir.to_owned(), sort_of(listing_id));
     tokio::spawn(async move { inner.notify_full_refresh(volume_id, dir, listings).await })
 }
 
-fn names(entries: Vec<FileEntry>) -> Vec<String> {
+pub(super) fn names(entries: Vec<FileEntry>) -> Vec<String> {
     entries.into_iter().map(|e| e.name).collect()
 }
 
@@ -177,12 +266,12 @@ fn sort_of(id: &str) -> Vec<String> {
 }
 
 /// Whether a `FullRefresh` of `dir` is queued behind the running one.
-fn refresh_queued(engine: &Listings, volume_id: &str, dir: &Path) -> bool {
+fn refresh_queued(engine: &Listings, volume_id: &str, dir: &AppPath) -> bool {
     engine
         .inner
         .refresh_slots
         .read_ignore_poison()
-        .get(&(volume_id.to_string(), dir.to_path_buf()))
+        .get(&(volume_id.to_string(), dir.to_owned()))
         .is_some_and(|slot| slot.queued.load(Ordering::Acquire))
 }
 
@@ -210,7 +299,7 @@ async fn a_slow_full_refresh_cannot_land_over_a_newer_refresh() {
     }
     let listing = TestListing::new()
         .volume(&volume_id)
-        .path(dir.clone())
+        .path(dir.as_str())
         .entries(mid_write)
         .insert(&engine, "gen-slow-first");
 
@@ -254,7 +343,7 @@ async fn a_queued_full_refresh_still_lands_after_a_refresh_that_published_while_
     }
     let listing = TestListing::new()
         .volume(&volume_id)
-        .path(dir.clone())
+        .path(dir.as_str())
         .entries(Vec::new())
         .insert(&engine, "gen-queued");
 

@@ -7,7 +7,7 @@
 //!
 //! ## What lives here
 //!
-//! - [`temp_dir`]: a per-test unique directory under `std::env::temp_dir()`,
+//! - [`temp_dir`]: a per-test unique directory under `cmdr_fs::testing::scratch_root()`,
 //!   KEPT on panic so a failure can be inspected. [`cleanup`] is the
 //!   best-effort removal a passing test ends with.
 //! - [`Fixture`]: a `gix::Repository` plus the operations a suite needs — write
@@ -37,7 +37,6 @@
     reason = "Helpers are intentionally shared across multiple *_tests.rs files; not every file uses every helper."
 )]
 
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -71,8 +70,22 @@ pub const TEST_AUTHOR_EMAIL: &str = "test@cmdr.local";
 /// distinct timestamps calls [`Fixture::commit_file_at`] instead.
 const DEFAULT_COMMIT_SECS: u64 = 1_700_000_000;
 
-/// Creates a fresh per-process temp directory under `std::env::temp_dir()`.
-/// The path includes the module prefix, the supplied name, the PID, and a
+/// Gives `path` the executable bits (`0o755`), so a worktree file matches a tree entry
+/// committed as executable. Through `cmdr_fs`'s metadata seam: Windows has no mode to set,
+/// and git there ignores the bit (`core.filemode` is false), so it does nothing there.
+pub fn make_executable(path: &Path) {
+    let set = cmdr_fs::metadata::LandedMetadata::default().with_mode(0o755);
+    let report = cmdr_fs::metadata::apply_landed(path, &set);
+    assert_ne!(
+        report.mode,
+        cmdr_fs::metadata::ClassOutcome::Refused,
+        "chmod {}",
+        path.display()
+    );
+}
+
+/// Creates a fresh per-process temp directory under `cmdr_fs::testing::scratch_root()`
+/// (the OS temp folder, spelled long on Windows, the way a volume lists it). The path includes the module prefix, the supplied name, the PID, and a
 /// nanosecond timestamp, so concurrent test invocations don't collide.
 pub fn temp_dir(module_prefix: &str, name: &str) -> PathBuf {
     // The counter is load-bearing, ❌ not decoration: the clock behind
@@ -81,10 +94,10 @@ pub fn temp_dir(module_prefix: &str, name: &str) -> PathBuf {
     // `remove_dir_all` below then wipes a repo another test is mid-way through
     // building, which surfaces as an unrelated `commit_as: MustNotExist` panic.
     static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    // allowed-fixed-temp-dir: the PID, counter, and nanosecond stamp below already
-    // make this unique per process and per run, and `Fixture` deliberately KEEPS the
-    // directory on panic for post-mortem inspection, which `TestDir`'s drop would undo
-    let dir = std::env::temp_dir().join(format!(
+    // Not a `TestDir`: `Fixture` deliberately KEEPS the directory on panic for
+    // post-mortem inspection, which `TestDir`'s drop would undo; the PID, counter, and
+    // nanosecond stamp below make it unique per process and per run.
+    let dir = cmdr_fs::testing::scratch_root().join(format!(
         "cmdr_git_{}_{}_{}_{}_{}",
         module_prefix,
         name,
@@ -159,8 +172,8 @@ pub struct Fixture {
 
 impl Fixture {
     /// Initialize an empty gix repo at `dir`. Equivalent to `git init
-    /// -b main`. gix's default branch is already `main` (deviation
-    /// from upstream git), so no `init.defaultBranch` ceremony.
+    /// -b main`: HEAD is pinned to `main` whatever `init.defaultBranch` the
+    /// machine sets.
     ///
     /// We also write `user.name` / `user.email` into the repo's local
     /// `.git/config` AND re-open the repo so the cached config snapshot
@@ -176,6 +189,10 @@ impl Fixture {
     /// fallback worked there; Docker images don't, which surfaced the bug.
     pub fn init(dir: PathBuf) -> Self {
         let _initial = gix::init(&dir).expect("gix::init");
+        // gix honors `init.defaultBranch` from the system config, which Git for Windows'
+        // installer writes (`master` on the Windows builder, 2026-11-18), so HEAD is pinned
+        // to `main` while the repo has no refs yet.
+        std::fs::write(dir.join(".git").join("HEAD"), "ref: refs/heads/main\n").expect("pin HEAD to main");
         Self::seed_committer_config(&dir);
         let repo = gix::open(&dir).expect("gix::open (post-config)");
         Self {
@@ -412,11 +429,7 @@ pub fn build_repo_with_a_tag_and_a_slashed_branch(prefix: &str) -> PathBuf {
     // which is also what a user would see in a checked-out working tree.
     std::fs::create_dir_all(dir.join("scripts")).expect("make scripts/");
     std::fs::write(dir.join("scripts").join("run.sh"), "#!/bin/sh\necho hi\n").expect("write run.sh");
-    std::fs::set_permissions(
-        dir.join("scripts").join("run.sh"),
-        std::fs::Permissions::from_mode(0o755),
-    )
-    .expect("chmod run.sh");
+    make_executable(&dir.join("scripts").join("run.sh"));
 
     fixture.commit_files_with_modes(
         &[
@@ -456,6 +469,43 @@ pub fn build_repo_with_a_tag_and_a_slashed_branch(prefix: &str) -> PathBuf {
 /// repositories through ITS cache instead.
 pub fn discover_repo(path: &Path) -> Result<(RepoHandle, PathBuf), FriendlyGitError> {
     RepoCache::new().discover(path)
+}
+
+/// A fixture folder on the disk (a scratch repo, a canonical root gix answered) as the app
+/// path a pane holds for it: 8.3 names expanded on Windows (a listing never shows one).
+/// This crate's cells only: a scratch folder is always Unicode text.
+#[cfg(test)]
+pub(crate) fn app_dir(dir: &Path) -> cmdr_fs::app_path::AppPathBuf {
+    let long = cmdr_fs::app_path::expand_short_names(dir).unwrap_or_else(|_| dir.to_path_buf());
+    cmdr_fs::app_path::AppPathBuf::from_native_unicode(&long).expect("a scratch folder is an app path")
+}
+
+/// `rel` (`/`-separated names) under `base`, by the app path's own arithmetic, so a cell
+/// names a portal path the way a pane does on every OS.
+#[cfg(test)]
+pub(crate) fn app_at(base: &cmdr_fs::app_path::AppPath, rel: &str) -> cmdr_fs::app_path::AppPathBuf {
+    let rel = cmdr_fs::app_path::RelativeAppPath::new(rel).expect("plain names");
+    base.join_relative(rel).expect("the names join")
+}
+
+/// `rest` under the `.git` of the worktree at `repo` (native), as an app path.
+#[cfg(test)]
+pub(crate) fn portal_path(repo: &Path, rest: &str) -> cmdr_fs::app_path::AppPathBuf {
+    let dot_git = app_at(&app_dir(repo), ".git");
+    if rest.is_empty() {
+        dot_git
+    } else {
+        app_at(&dot_git, rest)
+    }
+}
+
+/// The folder `rest` names under the `.git` of the worktree at `root` (gix's canonical
+/// root), as the portal's listings build their rows under it.
+#[cfg(test)]
+pub(crate) fn row_at(root: &Path, rest: &str) -> crate::row_path::RowPath {
+    crate::row_path::RowPath::dot_git_of(root)
+        .under(rest)
+        .expect("plain names")
 }
 
 #[cfg(test)]

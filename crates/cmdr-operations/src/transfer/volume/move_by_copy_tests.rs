@@ -19,7 +19,9 @@ use crate::state::{OperationIntent, WriteOperationState};
 use crate::target_names::TargetNames;
 use crate::testing::TestOperations;
 use crate::types::WriteOperationError;
+use cmdr_fs::app_path;
 use cmdr_fs::volume::InMemoryVolume;
+use std::path::Path;
 
 fn store() -> Arc<InMemoryVolume> {
     Arc::new(
@@ -31,7 +33,10 @@ fn store() -> Arc<InMemoryVolume> {
 }
 
 async fn read(volume: &Arc<InMemoryVolume>, path: &str) -> Vec<u8> {
-    let mut stream = volume.open_read_stream(Path::new(path)).await.unwrap();
+    let mut stream = volume
+        .open_read_stream(AppPath::from_normalized(path).expect("a canonical path"))
+        .await
+        .unwrap();
     let mut bytes = Vec::new();
     while let Some(chunk) = stream.next_chunk().await {
         bytes.extend(chunk.unwrap());
@@ -40,20 +45,20 @@ async fn read(volume: &Arc<InMemoryVolume>, path: &str) -> Vec<u8> {
 }
 
 async fn seed_tree(volume: &Arc<InMemoryVolume>, root: &str) {
-    volume.create_directory(Path::new(root)).await.unwrap();
-    volume.create_directory(&Path::new(root).join("sub")).await.unwrap();
+    // Spelled as app text: a `std::path` join puts Windows' `\` into it, one name on the double.
+    let under = |tail: &str| {
+        AppPath::from_normalized(&format!("{root}/{tail}"))
+            .expect("a canonical path")
+            .to_owned()
+    };
     volume
-        .create_file(&Path::new(root).join("a.txt"), b"alpha")
+        .create_directory(AppPath::from_normalized(root).expect("a canonical path"))
         .await
         .unwrap();
-    volume
-        .create_file(&Path::new(root).join("b.txt"), b"bravo")
-        .await
-        .unwrap();
-    volume
-        .create_file(&Path::new(root).join("sub/c.txt"), b"charlie")
-        .await
-        .unwrap();
+    volume.create_directory(&under("sub")).await.unwrap();
+    volume.create_file(&under("a.txt"), b"alpha").await.unwrap();
+    volume.create_file(&under("b.txt"), b"bravo").await.unwrap();
+    volume.create_file(&under("sub/c.txt"), b"charlie").await.unwrap();
 }
 
 fn state_with(engine: &TestOperations, target_names: TargetNames) -> Arc<WriteOperationState> {
@@ -97,7 +102,7 @@ async fn a_folder_that_renames_by_copy_moves_by_copy_then_delete() {
     let engine = TestOperations::new();
     let volume = store();
     seed_tree(&volume, "/src/tree").await;
-    volume.create_directory(Path::new("/dst")).await.unwrap();
+    volume.create_directory(app_path!("/dst")).await.unwrap();
     let state = state_with(&engine, TargetNames::default());
 
     let (result, events) = run_move(&volume, &state, &["/src/tree"], "/dst").await;
@@ -106,7 +111,7 @@ async fn a_folder_that_renames_by_copy_moves_by_copy_then_delete() {
     assert_eq!(read(&volume, "/dst/tree/a.txt").await, b"alpha");
     assert_eq!(read(&volume, "/dst/tree/b.txt").await, b"bravo");
     assert_eq!(read(&volume, "/dst/tree/sub/c.txt").await, b"charlie");
-    assert!(!volume.exists(Path::new("/src/tree")).await, "the source is gone");
+    assert!(!volume.exists(app_path!("/src/tree")).await, "the source is gone");
     assert!(!events.complete.lock().unwrap().is_empty(), "the move completed");
 }
 
@@ -116,10 +121,13 @@ async fn a_folder_that_renames_by_copy_moves_by_copy_then_delete() {
 async fn the_source_sweep_deletes_files_in_batches() {
     let engine = TestOperations::new();
     let volume = store();
-    volume.create_directory(Path::new("/src/many")).await.unwrap();
+    volume.create_directory(app_path!("/src/many")).await.unwrap();
     for n in 0..30 {
         volume
-            .create_file(&PathBuf::from(format!("/src/many/f{n:02}.txt")), b"x")
+            .create_file(
+                &AppPath::legacy_unchecked(&PathBuf::from(format!("/src/many/f{n:02}.txt"))),
+                b"x",
+            )
             .await
             .unwrap();
     }
@@ -129,7 +137,7 @@ async fn the_source_sweep_deletes_files_in_batches() {
 
     assert!(result.is_ok(), "got {result:?}");
     assert_eq!(volume.delete_batches(), vec![30], "one batch for the level's 30 files");
-    assert!(!volume.exists(Path::new("/src/many")).await);
+    assert!(!volume.exists(app_path!("/src/many")).await);
 }
 
 /// F2 on such a folder: a move into its own parent under the new name.
@@ -140,7 +148,7 @@ async fn a_rename_that_copies_moves_the_folder_to_its_new_name() {
     seed_tree(&volume, "/a/foo").await;
     let state = state_with(
         &engine,
-        TargetNames::new([(PathBuf::from("/a/foo"), "bar".to_string())]).unwrap(),
+        TargetNames::new([(cmdr_fs::app_path!("/a/foo").to_owned(), "bar".to_string())]).unwrap(),
     );
 
     let (result, _) = run_move(&volume, &state, &["/a/foo"], "/a").await;
@@ -148,7 +156,51 @@ async fn a_rename_that_copies_moves_the_folder_to_its_new_name() {
     assert!(result.is_ok(), "got {result:?}");
     assert_eq!(read(&volume, "/a/bar/a.txt").await, b"alpha");
     assert_eq!(read(&volume, "/a/bar/sub/c.txt").await, b"charlie");
-    assert!(!volume.exists(Path::new("/a/foo")).await, "the old name is gone");
+    assert!(!volume.exists(app_path!("/a/foo")).await, "the old name is gone");
+}
+
+/// A rename-as-move whose source arrives with a trailing `/` (`/a/foo/`, as a raw IPC
+/// caller can send it) still takes its new name: the start keys the name by the source the
+/// drivers carry (`/a/foo`). Keyed as sent, it missed, landed under its own name, counted as
+/// already in place, and reported done having renamed nothing.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_rename_by_move_of_a_source_sent_with_a_trailing_slash_takes_its_new_name() {
+    use cmdr_fs::testing::wait_until_async;
+    use cmdr_operation_log::types::Initiator;
+    let one_call = Arc::new(InMemoryVolume::new("Disk").with_space_info(10_000_000, 10_000_000));
+    for (label, volume) in [("by copy", store()), ("one call", one_call)] {
+        let engine = TestOperations::new();
+        seed_tree(&volume, "/a/foo").await;
+        let id = format!("trailing-rename-{}-{label}", std::process::id());
+        engine.volumes().register(&id, Arc::clone(&volume) as Arc<dyn Volume>);
+        let events = Arc::new(CollectorEventSink::new());
+
+        engine
+            .start_rename_by_move(
+                events.clone(),
+                id,
+                vec![(
+                    crate::wire_paths::seam_path(Path::new("/a/foo/")).into_owned(),
+                    "bar".to_string(),
+                )],
+                "/a".to_string(),
+                VolumeCopyConfig::default(),
+                Initiator::User,
+                None,
+            )
+            .await
+            .expect("starts");
+        wait_until_async(std::time::Duration::from_secs(10), "the rename to settle", || {
+            !events.settled.lock_ignore_poison().is_empty()
+        })
+        .await;
+
+        assert_eq!(read(&volume, "/a/bar/a.txt").await, b"alpha", "{label}");
+        assert!(
+            !volume.exists(app_path!("/a/foo")).await,
+            "{label}: the old name is gone"
+        );
+    }
 }
 
 /// The same target names work on a volume whose renames are one call: the
@@ -160,14 +212,14 @@ async fn a_target_name_renames_in_one_call_where_the_volume_can() {
     seed_tree(&volume, "/a/foo").await;
     let state = state_with(
         &engine,
-        TargetNames::new([(PathBuf::from("/a/foo"), "bar".to_string())]).unwrap(),
+        TargetNames::new([(cmdr_fs::app_path!("/a/foo").to_owned(), "bar".to_string())]).unwrap(),
     );
 
     let (result, _) = run_move(&volume, &state, &["/a/foo"], "/a").await;
 
     assert!(result.is_ok(), "got {result:?}");
     assert_eq!(read(&volume, "/a/bar/b.txt").await, b"bravo");
-    assert!(!volume.exists(Path::new("/a/foo")).await);
+    assert!(!volume.exists(app_path!("/a/foo")).await);
 }
 
 /// ❗ A stopped move leaves every source where it was: nothing is deleted

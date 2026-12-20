@@ -24,21 +24,23 @@ use cmdr_fs::testing::unique_test_id;
 use cmdr_listing::DiffChangeType;
 use cmdr_listing::testing::{TestListing, TestListingGuard};
 use cmdr_listing::testing::{hold_diffs, pending_changes};
-use cmdr_local::reading::list_directory_core;
+use cmdr_local::reading::{list_directory_core, listing_spelling_of};
 
+/// Changes in the app spelling `translate` hands the handler: `C:/…` for a Windows tempdir's
+/// `C:\…` (the cache's rows key on it), the path itself on macOS and Linux.
 fn content_change(path: &Path) -> ListingChange {
-    ListingChange::Content(path.to_path_buf())
+    ListingChange::Content(listing_spelling_of(path))
 }
 
 fn structural(path: &Path) -> ListingChange {
-    ListingChange::Structural(path.to_path_buf())
+    ListingChange::Structural(listing_spelling_of(path))
 }
 
 /// A pane's listing of `dir` as `std::fs` sees it now, on an unregistered volume.
 fn listing_of(dir: &Path, tag: &str) -> TestListingGuard {
     TestListing::new()
         .volume(&unique_test_id(&format!("{tag}-vol")))
-        .path(dir.to_path_buf())
+        .path(crate::test_support::native_app_path(dir).as_str())
         .entries(list_directory_core(dir, &crate::listing_host::backends::AppListings).expect("the scratch dir lists"))
         .insert(crate::listing_host::listings(), tag)
 }
@@ -94,7 +96,7 @@ fn a_modify_keeps_the_finder_tags_the_cache_holds() {
     }];
     let listing = TestListing::new()
         .volume(&unique_test_id("watch-modify-tags-vol"))
-        .path(scratch.to_path_buf())
+        .path(crate::test_support::native_app_path(&scratch).as_str())
         .entries(entries)
         .insert(crate::listing_host::listings(), "watch-modify-tags");
 

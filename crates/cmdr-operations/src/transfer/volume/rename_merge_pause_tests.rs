@@ -7,7 +7,7 @@
 //! so a single iteration can move gigabytes.
 //!
 //! The pause is wired to the merge's own progress rather than a wall clock, the
-//! same way `rename_merge_cancel_tests.rs` wires its cancel: a `LocalPosixVolume`
+//! same way `rename_merge_cancel_tests.rs` wires its cancel: a `LocalVolume`
 //! wrapper pauses the op the instant the first child rename lands, so the walk is
 //! provably mid-flight when the gate has to hold it.
 
@@ -16,9 +16,10 @@ use super::rename_merge_test_support::{exists, make_state, mkdir, write_file};
 use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;
 use crate::types::{ConflictResolution, VolumeCopyConfig};
+use cmdr_fs::app_path::AppPath;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::volume::{Volume, VolumeError};
-use cmdr_local::LocalPosixVolume;
+use cmdr_local::LocalVolume;
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
@@ -31,12 +32,12 @@ use tempfile::TempDir;
 /// long before the test's window closes.
 const CHILDREN: usize = 40;
 
-/// A `LocalPosixVolume` wrapper that pauses the operation the instant the FIRST
+/// A `LocalVolume` wrapper that pauses the operation the instant the FIRST
 /// child rename lands, so the pause is deterministically tied to the merge's own
 /// progress instead of a wall clock. The first child still moves (we pause AFTER
 /// its rename returns `Ok`); every later one is the gate's job to hold.
 struct PauseOnFirstRenameVolume {
-    inner: Arc<LocalPosixVolume>,
+    inner: Arc<LocalVolume>,
     state: Arc<crate::state::WriteOperationState>,
     renames: AtomicUsize,
 }
@@ -45,7 +46,7 @@ impl Volume for PauseOnFirstRenameVolume {
     fn name(&self) -> &str {
         self.inner.name()
     }
-    fn root(&self) -> &Path {
+    fn root(&self) -> &AppPath {
         self.inner.root()
     }
     fn as_any(&self) -> &dyn std::any::Any {
@@ -53,33 +54,33 @@ impl Volume for PauseOnFirstRenameVolume {
     }
     fn list_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         on_progress: Option<&'a (dyn Fn(cmdr_fs::volume::ListingProgress) + Sync)>,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
         self.inner.list_directory(path, on_progress)
     }
     fn get_metadata<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
         self.inner.get_metadata(path)
     }
-    fn exists<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+    fn exists<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
         self.inner.exists(path)
     }
     fn is_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<bool, VolumeError>> + Send + 'a>> {
         self.inner.is_directory(path)
     }
-    fn delete<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
+    fn delete<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         self.inner.delete(path)
     }
     fn rename<'a>(
         &'a self,
-        from: &'a Path,
-        to: &'a Path,
+        from: &'a AppPath,
+        to: &'a AppPath,
         force: bool,
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         Box::pin(async move {
@@ -92,7 +93,7 @@ impl Volume for PauseOnFirstRenameVolume {
     }
     fn scan_for_copy<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<cmdr_fs::volume::CopyScanResult, VolumeError>> + Send + 'a>> {
         self.inner.scan_for_copy(path)
     }
@@ -113,7 +114,7 @@ async fn a_paused_rename_merge_stops_moving_children_until_it_resumes() {
 
     let op = engine.register_state("rename-merge-pause", make_state(&engine));
     let volume: Arc<dyn Volume> = Arc::new(PauseOnFirstRenameVolume {
-        inner: Arc::new(LocalPosixVolume::local_folder(
+        inner: Arc::new(LocalVolume::local_folder(
             "V",
             root.to_path_buf(),
             crate::host::testing::pane_order_host(),

@@ -8,6 +8,17 @@ commands, and notable non-obvious placements.
 - **`ipc-types.ts`**: `TimedOut<T>` and `throwIpcError()`. ❌ No generic IPC error type: each command family ships its
   own typed enum, and a refusal a person reads crosses the throw as a `TypedFailure` (`#lib/ipc/typed-failure.ts`).
 - **`index.ts`**: barrel re-export of everything below.
+- **`home-folder.ts`**: `getHomeFolder`, the home folder as an app path, asked once and shared. Its own module so
+  `src/test-setup.ts` stands one in for every suite. ❌ Never Tauri's `homeDir()`: its native `C:\Users\…` is no app
+  path on Windows (#1292).
+- **`native-paths.ts`**: the one door from native path text to app text (#1311): `onAppPathDragDrop` (the webview's
+  drag-drop events, `enter` and `drop` paths crossed, events kept in OS order through one promise queue, positions in
+  CSS pixels: Windows reports physical ones, divided by `devicePixelRatio`; on Windows it also hears Cmdr's own drop
+  target's `native-drag-drop`, whose paths arrive crossed, `../file-explorer/drag/DETAILS.md` § Windows),
+  `pickOneAsAppPath` (`plugin-dialog`'s `open` for one item), and `chooseSaveTarget` (`save`, typed `cancelled` /
+  `chosen` / `refused`). All cross through `commands.appPathsFromNative` (`src-tauri/src/commands/native_paths.rs`); a
+  path no app path names comes back counted in `refused`, ❌ never as native text. `no-restricted-imports` sends new
+  callers here; an OS-only path (the adb binary, an SFTP key file, a macOS `.app`) opts out with a reasoned disable.
 - **`file-listing.ts`**: virtual-scroll listing API, the revision-checked selection reads `getSelectionSnapshot` (atomic
   selected paths and counts) and `getSelectionEntries` (full entries, for delete), the only way a selection's row
   numbers reach the backend (pane protocol in `../file-explorer/pane/DETAILS.md` § Compare directories), `getFileBeside`
@@ -62,7 +73,8 @@ commands, and notable non-obvious placements.
   mirror.
 - **`write-operations.ts`**: copy/move/delete, conflict resolution, scan preview. (Size/duration formatting moved to
   `#lib/units`.)
-- **`rename.ts`**: `checkRenamePermission`, `checkRenameValidity`, `renameFile`, `moveToTrash`.
+- **`rename.ts`**: `checkRenamePermission`, `checkRenameValidity`, `renameFile`, `moveToTrash`, `getTrashDir`, and
+  `openTrashView` (the trash where the OS shows it itself: Windows' Recycle Bin).
 - **`mutation-reply.ts`**: `awaitMutation` (behind `renameFile`, `createDirectory`, `createFile`) and
   `awaitClipboardPaste` (behind `pasteClipboardAsFile`, which also carries the created file). Those commands answer
   `stillRunning` past their deadline, and this waits for the matching `mutation-settled` event, so the promise resolves
@@ -121,6 +133,10 @@ commands, and notable non-obvious placements.
   `guessNfsIdentity` (always answers, falling back to this Mac's ids), plus `knownNfsPlaceOf`, the saved place's uid,
   groups, and start folder an edit form prefills from (by the backend's `volumeId`). The model:
   `crates/cmdr-nfs/DETAILS.md`.
+- **`about.ts`**: "Tell me about this": `startAbout(path, volumeId, onEvent)` mints the request id, opens a
+  `Channel<AboutEvent>`, and raw-invokes `about_start` (a channel specta can't describe); the handle's `cancel` calls
+  the typed `aboutCancel`, and its `stopVerdict` the typed `aboutStopVerdict` (the verdict alone; the card stays). ❌
+  Never stop a card by dropping the channel. The card's state slice is the one caller (`../about-this/CLAUDE.md`).
 - **`licensing.ts`**: license status, activation, expiry, server validation.
 - **`settings.ts`**: port checking, file watcher debounce, indexing toggle, MCP server control, AI subsystem commands.
   `cloudAiHostVerdicts(baseUrls)` answers each URL with the policy's own `ManagedAiRefusal | null` (local, no request).
@@ -130,6 +146,13 @@ commands, and notable non-obvious placements.
 - **`tab.ts`**: tab context menu: `showTabContextMenu`, `onTabContextAction`.
 - **`date-sort-menu.ts`**: a file list header's date Sort by popup: `showDateSortMenu` (pane, requested column, anchor
   or `null` for the pointer), `onDateSortMenuPick` (the pick, with the pane it opened over).
+- **`in-page-menus.ts`**: the menus a page draws (D5): `followMenuBar` (the main bar, live: subscribes to
+  `menu-bar-changed`, then asks `get_menu_bar`, and keeps the revision contract of `src-tauri/src/menu/DETAILS.md` §
+  "The bar a page draws"; applies a change through `lib/ui/command-menu/bar-change.ts`), `pickMenuBarItem`,
+  `getViewerMenuBar`, `openContextMenuInPage`, `pickContextMenuItem`. `lib/ui/DETAILS.md` § Command menus draws them.
+  `popContextMenu(request, native)` is the one fork every `show_*` wrapper takes (the native command, or the in-page
+  rows drawn by the window's `registerContextMenuDrawer`), resolving once the menu is gone and its pick ran:
+  `lib/context-menu/DETAILS.md`.
 - **`function-key-bar.ts`**: the function key bar's one-item context menu: `showFunctionKeyBarContextMenu`,
   `onFunctionKeyBarHideRequested` (payload-less; the frontend owns the setting write and the toast).
 - **`clipboard-files.ts`**: clipboard file operations: copy/cut files to system clipboard, read/paste, clear cut state.
@@ -189,10 +212,10 @@ commands, and notable non-obvious placements.
   `addRecentPath`, `removeRecentPath`).
 - **`tags.ts`**: macOS Finder color tags: `toggleTags` (toggle a color across paths) and `enrichTags` (patch fresh tag
   data into a cached listing).
-- **`updates.ts`**: macOS custom updater: `checkForUpdate(trigger)` (a typed `UpdateCheckOutcome`, managed policy
+- **`updates.ts`**: the updater, on every OS: `checkForUpdate(trigger)` (a typed `UpdateCheckOutcome`, managed policy
   applied) / `updateWriteBlocker` / `updateBundlePath` (the running bundle, for the unwritable-bundle notice) /
   `downloadUpdate()` (no URL: the backend fetches what it offered) / `installUpdate` (throws `UpdateInstallFailure`)
-  (see `#lib/updates/updater.svelte.ts` for the full flow and the non-macOS Tauri-plugin fallback).
+  (see `#lib/updates/updater.svelte.ts` for the full flow).
 - **`debug.ts`**: dev/benchmark IPC: `benchmarkLog` (join a frontend timing into the Rust benchmark timeline).
 - **`usage.ts`**: `getLaunchDayCount`, the gate for usage-gated hints ("you've used Cmdr for a few days now"). Reads the
   on-device launch-day ledger Rust appends at startup; answers 0 when it can't, so a hint stays silent rather than
@@ -229,6 +252,7 @@ commands, and notable non-obvious placements.
 - WebDAV servers → `webdav.ts`.
 - S3 accounts → `s3.ts`.
 - NFS servers → `nfs.ts`.
+- "Tell me about this" (the card's stream, its cancel, and the verdict's stop) → `about.ts`.
 - Licensing → `licensing.ts`.
 - Settings/AI → `settings.ts`.
 - Clipboard file operations (copy/cut/paste files via system clipboard) → `clipboard-files.ts`.

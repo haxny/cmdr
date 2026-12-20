@@ -60,10 +60,10 @@ written); it waits in the tracker (`DeviceBarriers::note_unconfirmed`), and the 
 move keeps its source. It used to be logged and nothing else, which on Linux or a network mount, where no barrier
 follows, let a move delete sources over it. The directory syncs stay best-effort (logged under
 `target: "write_durability"`), and a refused barrier is an `IoError` naming the item it went through. Shared tracker,
-shared answers: a refused sync answers whichever operation flushes next (`streams.rs::flush_writes_impl`). The sync
-stays per file here, unlike the local engine's, which waits for the pass: this engine's copies run concurrently and
-overlap their syncs, and a pass that took them over measured slower. Non-local backends keep the default `Ok`:
-durability there is the device's or server's concern once it answered. The rule and its measurements:
+shared answers: a refused sync answers whichever operation flushes next (`streams.rs::flush_writes`). The sync stays per
+file here, unlike the local engine's, which waits for the pass: this engine's copies run concurrently and overlap their
+syncs, and a pass that took them over measured slower. Non-local backends keep the default `Ok`: durability there is the
+device's or server's concern once it answered. The rule and its measurements:
 `crates/cmdr-operations/src/transfer/DETAILS.md` § Durability. Pinned by `local_posix_durability_test.rs` (content
 through the finish path, no barrier until `flush_writes` and then one, and a refused sync failing the flush).
 Unknown-length writes take the same path.
@@ -256,6 +256,13 @@ paths.
 `space.rs` holds it, beside `get_space_info_for_path` (what `Volume::get_space_info` returns) and the `statvfs` reading
 Linux uses and macOS falls back to.
 
+**Decision**: both local volumes answer `get_space_info_at(path)` for the nearest folder at or above `path` that exists
+(`space_info_at_nearest_folder`), ❌ never the root's figure. **Why (#1385)**: below a mount inside the volume (a folder
+mount of `D:` on `C:`, a share's second mount on macOS, which panes reach on the boot disk) the root's free space is
+another disk's, and the transfer pre-flight (`dest_space_if_known`) let a copy start that couldn't fit, or refused one
+that could. `GetDiskFreeSpaceExW` and `statvfs` both follow the mount. The pane's readout still reads the volume's
+figure (the space poller is per volume, #1392).
+
 **Decision**: on Linux, `get_volume_space` is THE `statvfs` call: the app's `volumes` seam re-exports it for the IPC
 command, and the space poller's unregistered-path fallback calls it, so ❌ never write a second `statvfs` in the app.
 **Why**: the app once kept its own copy, which derived `used` as `total - available` (counting root-reserved blocks as
@@ -338,6 +345,225 @@ FAT image, so `rename_exclusive_with` takes the attempt as a parameter and `loca
 so nothing a test can set up fails one without failing the other, and only a transient failure separates them.
 `local_posix_test.rs` hands `rename_if_free` the verdict directly instead.
 
+## The Windows sibling
+
+`LocalWindowsVolume` (`src/platform/local_windows.rs`) is the local disk on Windows, a SIBLING of `LocalPosixVolume`,
+and `src/platform/mod.rs` picks one per OS family (`cfg(unix)` / `cfg(target_os = "windows")`) as the alias
+`LocalVolume`. `rename_local_exclusive` and the shared constructors (`local_folder`, `on_mount`, `with_listing_hook`)
+are pinned to one signature across both.
+
+**Decision**: a caller that means "this machine's local disk" names `LocalVolume`; one that depends on the OS family
+(modes, xattrs, inodes, errnos, `std::os::unix`, or the POSIX-only `barriers_issued`, `barriers`,
+`with_barrier_interval`, `with_sidecar_probe`) names the sibling (app-path plan, decided 2026-11-18). **Why**: a
+consumer that names an OS can't build on the other one, and the sibling's name is the marker that a site really is
+POSIX-only. The same holds for this crate's tests: a cell over `LocalVolume` runs on every OS (§ "Testing").
+
+**Decision**: siblings, ❌ not Windows arms inside the POSIX volume (windows-port plan, task 35). **Why**: the POSIX
+volume is `lstat`, kernel rename flags, modes, xattrs, and `fsync` through and through, and a Windows one is `\\?\`
+paths, `MoveFileExW`, attributes, reparse points, and alternate data streams. Arms inside one type would put a `cfg` on
+nearly every method and hide which answers are real.
+
+- **App paths in, app paths out** (plan D1): the volume's root and every path it takes and hands back is
+  `C:/Users/test_user_1` or `//server/share/x`, crossing to Win32 at `AppPath::to_native` (§ "App paths in and out").
+- **The no-replace rename** is `MoveFileExW` with no flags: the filesystem refuses a taken name in the same step that
+  renames, so Windows needs no degraded check-then-rename path. ❗ `std::fs::rename` REPLACES on Windows, so it's the
+  forced path only, and it's one replacement step (`supports_atomic_replace_rename` is true). A destination another
+  program holds open, or a read-only one, is refused whole (verified on Windows 10 22H2, NTFS, the hostile cells in
+  `local_windows_test.rs`, 2026-11-18).
+- **Delete** picks `RemoveDirectoryW` by the entry's own `FILE_ATTRIBUTE_DIRECTORY`, so a directory symlink or junction
+  goes as the link, its target untouched, broken or not (verified on Windows 10 22H2, NTFS, for a junction in
+  `local_windows_test.rs`, 2026-11-18; a directory symlink by
+  `local_windows_test::a_symlink_is_a_folder_link_exactly_when_its_target_is_a_folder`). A read-only FILE (Windows'
+  Locked) refuses as `PermissionDenied` before any call, standing in for macOS's `EPERM`: `std::fs::remove_file` would
+  delete it, so a move's sweep would take an original nobody agreed to (#1331). `clear_blockers` clears the attribute
+  for a consented move or a reversal's retry (`crates/cmdr-operations/DETAILS.md` § "Moving Locked items").
+- **Links** (`src/platform/local_windows/links.rs`): `read_link_target` reads the entry's reparse tag
+  (`FileAttributeTagInfo` on a handle that opens the reparse point itself) and tells links from the rest by Windows' own
+  rule, the tag's name-surrogate bit (`src/platform/reparse.rs`, pure, pinned on every OS): a symlink and a junction
+  read their target through `std::fs::read_link` (a junction's absolute, `\??\` dropped); a OneDrive placeholder, an app
+  execution alias, or a deduplicated file is the item itself (`Ok(None)`); another surrogate (a WSL symlink) is
+  `NotSupported`. `std`'s `is_symlink` rests on the same bit, so a listing and this never disagree. `create_symlink`
+  makes a FOLDER link when the target, read against the link's folder with `..` by text (a `\\?\` path never
+  normalizes), is a folder now, and a file link otherwise, a missing target included. **Decision**: the target is stored
+  verbatim but for its separators, every `/` a `\`, and a relative (or drive-less rooted) target reads back with `/`; a
+  target with a prefix (`C:\x`, `\\server\share`, `\\?\`) reads back as stored. **Why**: Windows resolves a link's
+  content with `\` alone, so a relative `../lib/x` carried from macOS or Linux would land a link that opens nothing
+  (Go's `os.Symlink` and Git for Windows convert the same way), and a `..\lib\x` carried the other way opens nothing
+  there; only the separator moves, never the target's meaning
+  (`local_windows_test::a_symlink_is_a_folder_link_exactly_when_its_target_is_a_folder` opens a link made from a `/`
+  target). **Decision**: no privilege to make links (`ERROR_PRIVILEGE_NOT_HELD`: no Developer Mode, not elevated) and a
+  filesystem without them (`ERROR_NOT_SUPPORTED`, `ERROR_INVALID_FUNCTION`) answer `NotSupported`, which the engine
+  reports as `LinksNotSupported`; ❌ never elevate, and ❌ never fall back to a junction. **Why**: a junction is a
+  different thing (folders only, absolute targets, resolved by the server on a share), so a copy that quietly made one
+  would land something other than what the source holds. An access refusal stays a permission refusal.
+- **`has_trash`** reads `recycle_bin.rs`, the ONE "does this drive keep a Recycle Bin" answer (a fixed disk Windows
+  names a volume GUID for, its bin not turned off), which the app's switcher row and the Recycle Bin arm's refusal read
+  too, so the three can't disagree (#1332). A share's mount class says no first, with no call to it; the rest reads live
+  (no disk I/O), so an Explorer setting counts at the next question. Its size limit, per item, is
+  `DriveBin::limit_bytes`.
+- **The reader** is `reading.rs` with a Windows arm (`src/reading/platform/windows.rs`): no added date,
+  `FILE_ATTRIBUTE_HIDDEN` as `is_hidden`. `reading/platform/` is the reader's seam on every OS now (how a caller's
+  native path is located, the per-entry stat, the lister pick, the single-entry finish); the listing loop and the
+  entry's shape stay shared. **Decision**: a Windows listing builds its rows off `read_dir`'s own find data
+  (`find_data_entries`: `std`'s `read_dir` is `FindFirstFileExW` with basic info, and `DirEntry::metadata` is the record
+  it read), ❌ no `lstat` per entry, and ❌ no hand-rolled `FindFirstFileExW` loop. **Why**: the stat per entry was
+  nearly all of a listing's cost, while `FIND_FIRST_EX_LARGE_FETCH` bought nothing measurable on local NTFS
+  (`docs/notes/windows-port/windows-lister-2026-11.md`). The forced `Lister::ReadDir` keeps the stat per entry, and
+  `reading_test::the_production_lister_agrees_with_an_lstat_per_entry` holds the two to the same rows. ❗ A directory
+  record lags a file another program holds open for writing: its size and date catch up when that handle closes, as
+  Explorer shows, and NTFS sends no change notification meanwhile, so the watcher hears nothing either (#1387).
+- **A refresh reads past that lag** (`Volume::list_directory_for_refresh`, which every full re-read of an open listing
+  asks: ⌘R, the MCP `refresh`, a watcher rescan, a write op's top-up). **Decision**: the listing keeps the find data; a
+  refresh (`Pick::Refresh`, `refresh_entries`) re-reads by handle every entry of a folder up to `REFRESH_RESTAT_CAP`
+  (1,000) entries, through the `read_dir` lister, and in a bigger folder the 1,000 files with the newest find-data
+  modified time. A single-entry stat (`get_single_entry`, the watcher's) is by handle already. **Why**: "re-read what
+  changed since the last listing" can't work, because the lagging record doesn't change and no event names the file. A
+  file being written was last recorded when its writer opened it or first grew it, so it ranks among the newest; the cap
+  holds a refresh to about 50–70 ms over its listing in any folder (a debug build on the hosted runner). Gap: in a
+  folder past the cap where more than 1,000 files were written after the open one, that file keeps its recorded size
+  until its writer closes it. `src/reading/platform/windows_refresh_test.rs` holds a real open, appended file to both
+  paths; the numbers are in `docs/notes/windows-port/windows-lister-2026-11.md`. macOS and Linux list a refresh as they
+  list anything (a bulk record or an `lstat` is the entry's own, live).
+- **Space** is `GetDiskFreeSpaceExW` (`src/space/platform/windows.rs`), beside `statvfs` for macOS and Linux.
+- **The filesystem kind** is `GetVolumePathNameW` plus `GetVolumeInformationW` (`filesystem_kind.rs`,
+  `probe_mount_for_path`'s Windows arm), for a fixed or removable drive only (`GetDriveTypeW`): a mapped network drive
+  reports the server's `NTFS`, so it stays `Other` and network to `is_network`. The name rules never rest on it alone: a
+  local disk on Windows is held to Win32's refusals whatever it answers (`crates/cmdr-fs/DETAILS.md` § "Name rules").
+  Unverified on a Windows host until the builder runs `name_rules_test.rs`'s `cfg(windows)` cell.
+- **The mount table** (`src/mounts/platform/windows.rs`, whose module docs carry the Win32 answers it rests on): every
+  drive letter plus every folder a volume is mounted in, and "is this a mount point" by
+  `GetVolumeNameForVolumeMountPointW`, which answers only for a drive root or a volume mount point (a junction, even one
+  to `C:\`, is none).
+
+  **Decision**: `list` spells each mount the way `std::fs::canonicalize` spells a folder: verbatim (`\\?\C:\`), a folder
+  mount in its ON-DISK case read from the reparse point itself. **Why**: the write engine's `mount_at_or_under`
+  canonicalizes the folder it's about to remove and asks `mount.strip_prefix(resolved)`, which compares components
+  exactly; the mount manager keeps whatever case a mount was made with, so its own spelling could miss a mount under the
+  folder and let an Overwrite empty the volume. `is_mount_point` normalizes instead, since its callers pass a volume
+  root in app spelling (`C:/`) as often as a resolved one.
+
+  **Decision**: a sweep that stops short (`FindNextVolumeW` failing with anything but `ERROR_NO_MORE_FILES`, or a
+  volume's `GetVolumePathNamesForVolumeNameW` failing past its `ERROR_MORE_DATA` retry) makes the whole table `None`.
+  **Why**: the volumes read so far would miss a folder mount, the one an Overwrite would empty; `None` is the guards'
+  "refuse". Every volume on mami answered, the EFI and recovery partitions (no paths) and an empty optical drive
+  included (PowerShell P/Invoke, 2026-11-21).
+
+  **Decision**: a network path is never a local mount (`Some(false)`), and a bare share root can't say (`None`).
+  **Why**: a share can't hold a volume mount point, and asking would be a round trip to a server that may be dead;
+  `None` keeps the engine's "drive left" answer from firing on a share it can't see.
+
+- **Streams and the copy scan are the POSIX volume's own bodies**, shared: `src/streams.rs` (read stream, ranged and
+  resumed reads, the durable streamed write) and `src/copy_scan.rs` (the walk and the batch), each taking the OS path a
+  sibling crossed to once. `streams/platform/` holds what differs: a resume's version (Windows: the serial and file id
+  off the open handle, `FileId::of_open`, length, last-write and creation ticks, and `FILE_BASIC_INFO.ChangeTime`, which
+  moves on any write, a last-write time put back included, so a same-length rewrite in place refuses the resume as
+  POSIX's `ctime` does; `local_volume_test::a_resumed_read_refuses_a_same_length_rewrite_with_its_date_put_back`. FAT
+  and exFAT answer a zero change time, so there the last-write time is the whole check), `read_at` vs `seek_read`, the
+  owner-only create mode (POSIX only), and the path an error names (the app path on Windows, never `\\?\`). A Windows
+  write syncs with `FlushFileBuffers` per file through the volume's own `DeviceBarriers`; a cancel closes the handle
+  before removing the partial, since Windows won't delete an open file. The recorder names a walked entry in the app
+  spelling (`app_spelling_below`), never `Path::join`'s `\`.
+- **Decision**: `CreateOrReplace` writes in place on Windows too, ❌ no temp inside the backend. **Why**: the trait's
+  contract (`WriteMode::CreateOrReplace`): the engine always stages a user's file under a temp and lands it with the
+  atomic replacing rename, so a second stage here would cost a rename per file and protect nothing.
+- **Node identity** (`node_identity`) is `FileId::read_at` (the link itself) plus the creation time, as
+  `NodeIdentity::of` builds it from an `lstat`: NTFS's 64-bit file reference fits, a ReFS 128-bit id answers `None`.
+- **Metadata** (`apply_metadata`, `folder_metadata`, `metadata_caps`) is the POSIX volume's own body, shared:
+  `src/item_metadata.rs`, over `cmdr_fs::metadata`'s Windows arm. The caps claim the creation date and the flags on
+  files and folders: a FILE's read-only attribute is Locked and the hidden attribute is Hidden, read off the source's
+  stat (`flags_of`) and put on after the landing in one `SetFileAttributesW` (`add_flags`), the same flags the move's
+  Locked question and `clear_blockers` speak. So a copy, and a cross-drive Move anyway, lands a read-only file read-only
+  (#1352), on both engines (the local one reads `CarriedMetadata::of_local_file`, the volume one `apply_metadata`).
+  **Decision**: the attributes ride as user flags, ❌ not as a mode. **Why**: they are what Finder's Hidden and Locked
+  are on macOS, so a copy between the two OSes (over SMB too, `cmdr-smb`'s `user_flags_of`) keeps them by the classes
+  the engine already carries, and a POSIX mode's `0444` has no honest Windows reading for a folder (its read-only bit is
+  Explorer's customization marker). The mode and xattrs stay `NotApplicable`; append-only and no-dump have no attribute.
+- **Write access** (`write_access_at`, `src/platform/local_windows/write_access.rs`) asks two things of the nearest
+  folder that exists: the volume's `FILE_READ_ONLY_VOLUME` flag (`GetVolumeInformationByHandleW`) and whether the
+  folder's DACL grants this process's token `FILE_ADD_FILE` (`AccessCheck`). What the two mean together is
+  `src/platform/write_verdict.rs`, pure and pinned on every OS: a read-only volume is `ReadOnlyFilesystem`, a refusal
+  `NoPermission`, a descriptor or token nobody could read `Unknown`. ❗ On a share (a UNC path, or a drive letter
+  `GetDriveTypeW` calls `DRIVE_REMOTE`) a refusal is `Unknown` too: the server's DACL names the server's accounts (a
+  NAS's own users, Samba's `S-1-22-*` unix SIDs), which a local token never holds, so `AccessCheck` would refuse a
+  folder the server lets this user write and the pre-flight would block a legitimate copy. A grant still counts, and the
+  probe errs toward "writable" everywhere: a wrong yes costs only the copy's own typed refusal later, a wrong no blocks
+  the copy. It reads no mandatory label (an integrity-level refusal answers `Writable`), and a UAC-filtered admin
+  token's deny-only Administrators SID is honored as `AccessCheck` honors it. **Decision**: `AccessCheck`, ❌ not an
+  open asking for `FILE_ADD_FILE`. **Why**: a folder opens only with backup semantics, which a token with
+  `SeBackupPrivilege` enabled gets past whatever the DACL says, while the copy's own creates are refused: the open
+  answered `Writable` for a folder denying everyone `FILE_ADD_FILE` on GitHub's hosted runner (PR #1374, 2026-11-22).
+  The engine's own `local_disk::write_probe` still opens that way (#1377). A folder's read-only attribute is never
+  consulted (Explorer's marker, which NTFS doesn't enforce).
+- **Decision**: no xattrs yet (`supports_xattrs` false), ❌ not alternate data streams as they are. **Why**: the
+  contract doesn't map onto streams cleanly (#1375): an xattr name holds `:`, which a stream name can't, so it needs the
+  same private-use mapping macOS's SMB client and Samba's `fruit` use or a tag reads as another attribute over SMB;
+  writing a stream bumps the file's last-write time, where `setxattr` doesn't, so tagging would change Modified; a
+  file's stream list mixes in `Zone.Identifier` (Mark of the Web, tasks 36 and 37) and other apps' streams; FAT and
+  exFAT hold none, while `supports_xattrs` is one backend-wide answer; and `link:stream` follows a link.
+- **Decision**: no owner name on Windows (`FileEntry::owner` stays empty, its "unknown"). **Why**: a Windows owner is a
+  SID in each entry's security descriptor, a handle open per entry, about doubling a listing's cost, and nothing shows
+  `FileEntry::owner` on any OS today (the About card's owner is the app that made a file). Reading it only on a single
+  entry would make a watcher's re-stat row disagree with the listed one. When a surface wants it, it reads one item's
+  owner on demand.
+
+What's real and what's stubbed, by name: the windows-port plan, § "Windows build state" and task 35's entry. Every
+capability not yet real keeps the trait's conservative default (xattrs), so nothing answers by guessing.
+`local_conformance_test.rs` and `local_volume_test.rs` run on Windows too, each cell the Windows volume can't keep yet
+ignored there (`cfg_attr(target_os = "windows", ignore = …)`) with what it lacks; their folder-link cells build a
+junction there (`local_conformance_test::link_to_folder`, `mklink /J`, which needs no privilege).
+
+## App paths in and out
+
+Both volumes take and hand back app paths (`/Users/x`, `C:/Users/x`; `crates/cmdr-fs/DETAILS.md` § "App paths") and
+cross to the OS once per call. The design: `docs/specs/app-path-plan.md` milestone 9 (#1225), until that spec is wiped.
+
+- **The crossing down**: `LocalPosixVolume::os_path` (`located`, which also hands back the app path when it took the
+  typed way) and `LocalWindowsVolume::locate`. Both end at `AppPath::to_native`: the bytes on POSIX, the verbatim `\\?\`
+  form on Windows, so a trailing dot or space, a device name (`dup.`, `con.txt`), and a path past `MAX_PATH` name
+  exactly their file. Windows' refusals arrive as an `io::Error` whose kind carries the class (`paths.rs`: a `:` or a
+  path past the ceiling is `InvalidFilename`, so `VolumeError::InvalidName`; the rest `InvalidInput`), the typed
+  `NativeRefusal` as its source.
+- **Decision**: on POSIX a transition-bridge value (relative, a trailing `/`, a `..`, a path off the volume's root)
+  still reaches the OS as its own unnormalized text through `root_anchored`. **Why**: the OS reads that text differently
+  from its canonical twin (`lstat("link/")` follows the link, `link/..` is the target's parent), and
+  `wire_path_shape_test.rs` pins today's answers until the wire normalizes them deliberately (plan milestones 10c/10d).
+  The fallback, the old constructors' root, and the bridged parent `notify_mutation` reports are the crate's last bridge
+  calls; each goes with its callers' crate (10a–10d) or the bridge itself (11).
+- **Where a Windows caller's path lands** (`platform/anchor.rs`, table-tested on every OS): a drive or UNC path names
+  its own place, a POSIX `/a` and a relative `a/b` (or `a\b` from `Path::join`) hang under the root, a scheme path is
+  kept so the crossing refuses it, and a `..` is refused typed, ❌ never resolved by text. A path holding an escape is
+  refused `NotUnicode` until escapes go live (10f).
+- **Rows** (`reading/row.rs`): a `ListingDir` holds the OS path the reader lists and, when it's canonical and holds no
+  escape, the app path its rows join under (`AppPath::join`, so no row ever gains a Windows `\`). The stat goes through
+  the raw OS name. A name that isn't plain Unicode text keeps today's lossy row (U+FFFD) and is counted in a debug line,
+  and a bridge folder keeps the OS path's text; both go at 10f, when the escape gives each its lossless spelling.
+  `FileEntry.name == file_name(FileEntry.path)` either way.
+- **Decision**: every row built from an app path passes `rows_can_carry` inside `Row::of`, and a named child (a
+  mutation's re-stat, a conflict probe) whose joined path holds an escape takes today's text join, ❌ never the escape
+  decoded. **Why**: a path made from a native `caf\xe9` holds an escape, and `get_metadata` or a mutation patch that
+  spelled its row with it put the escape on the wire before 10f, a second row beside the listing's lossy one for the
+  same file (pinned by `local_names_test.rs`'s `posix_tests`, which uses a literal plane-16 name on macOS, where APFS
+  refuses non-UTF-8).
+- **The `&Path` entry points** (`list_directory_core`, `get_single_entry`, `rename_local_exclusive`,
+  `patch_listing_after_local_mutation`, space, the old constructors) take a NATIVE path. On Windows either spelling
+  crosses up through `from_native_unicode` (`C:\x`, `C:/x`, `\\?\C:\x`), and the old constructors expand 8.3 short names
+  first (`cmdr_fs::app_path::expand_short_names`), since a listing never shows a short name, but only for a root holding
+  a `~` (`src/platform/short_names.rs`). Typed forms beside them (`local_folder_at`, `on_mount_at`,
+  `rename_local_exclusive_at`) are what 10a–10d switch their callers to; the native forms go then. `platform/mod.rs`
+  pins each pair to one signature on both OSes.
+- **Decision**: an old Windows constructor reads the disk for 8.3 names only when its root holds a `~`, ❌ not lazily at
+  the first disk call. **Why**: a constructor runs on the registering thread, and `GetLongPathNameW` reads every folder
+  on the path, so on an offline share it waits out the SMB timeout there. `Volume::root` is synchronous and must answer
+  the long spelling from the start, so putting the expansion off would change what it answers. Every short name Windows
+  generates holds a `~` (`LONGNA~1`); the drive, share, and profile roots Cmdr registers hold none.
+- **Decision**: the conflict scan refuses a source name that isn't one plain name (empty, `.`, `..`, a `/`, a NUL; on
+  Windows also `\`) as `InvalidName`, for that ITEM alone: it names no destination, so it can't collide, the refusal is
+  logged (a `ScanConflict` carries no per-item error), and the batch's other items are still checked. **Why**:
+  `Path::join` of `..` asked about the destination's parent (and reported it as a conflict), and of `/x` about `/x`
+  itself; no listing yields such a name, so only a broken or hostile caller sends one, and one such name must not cost
+  the dialog every other answer. A name holding escape code points (a literal plane-16 name) is one plain name, checked
+  by today's text join.
+
 ## Landing a link
 
 `read_link_target` and `create_symlink` are the local half of `Volume`'s link seam, and they store and read a target
@@ -348,15 +574,38 @@ those into `NotSupported`. ❗ `ENOTSUP` and `EOPNOTSUPP` are one number on Linu
 values: a `matches!` pattern naming both doesn't compile on Linux. The copy scan counts a nested link, so totals agree
 with the preview and `scan_walk`.
 
+`parent_for_dot_dot` (Unix) answers a typed `..` as the kernel does: past a link, the TARGET's parent
+(`cmdr_fs::volume::dot_dot::parent_across_links`). It reads links anywhere on the machine (`to_native` then `readlink`),
+not under the volume's root alone, since a target can leave it. The Windows volume keeps the trait's lexical default on
+purpose: Win32 resolves `..` by text before the disk sees it, junctions and directory symlinks included (ran, the
+app-path plan's review round 3).
+
 ## Testing
 
-- `local_posix_test.rs`: real-FS cells (write ops, symlinks, copy, space info, the rename's degradation) on scratch
-  dirs, against a detached or recording host.
-- `local_posix_conformance_test.rs`: the shared `cmdr_fs::volume::conformance` assertions this backend can run, the way
-  every crate backend keeps its own. The roster and what each defends: `crates/cmdr-fs/DETAILS.md` § "The shared
-  assertions in `volume::conformance`".
-- `reading_test.rs`: the reader on its own; the inline `tests` modules in `space.rs`, `live_space.rs`, `mount_table.rs`,
-  and `linux_mounts.rs` pin the probes.
+- **Every OS by default.** A cell over `LocalVolume` builds its folder with `AppTestDir` and its volume with
+  `test_support::volume_at`, and runs on macOS, Linux, and Windows; a cell the Windows volume can't keep yet is
+  `cfg_attr(target_os = "windows", ignore = …)` with what it lacks (metadata, links, xattrs), a named debt that turns on
+  when the capability lands. Only a file or module that needs a POSIX or Win32 feature is gated, with the reason on the
+  gate.
+- `local_conformance_test.rs` (every OS): the shared `cmdr_fs::volume::conformance` assertions, the way every crate
+  backend keeps its own. The roster and what each defends: `crates/cmdr-fs/DETAILS.md` § "The shared assertions in
+  `volume::conformance`".
+- `local_volume_test.rs` (every OS): what the volume declares (indexing, Trash, by mount), write ops and their refusals,
+  listing and stat'ing, the conflict scan, the copy scan and streams, space, and listing progress.
+- `local_names_test.rs`: the conflict scan's per-item refusal (every OS); `posix_tests`, a name whose app spelling holds
+  an escape answering one row text whichever reader built it (listing, `get_metadata`, a mutation patch); `win32_tests`,
+  the names Win32's plain paths misread (`dup.`, `con.txt`, `a:b`, unpaired surrogates; § "App paths in and out").
+- `local_posix_test.rs` (macOS, Linux): the POSIX volume's own cells (`os_path` and the bridge shapes, `/.hidden`,
+  symlinks, hardlinks, modes, the host keyed by native paths, the rename's degradation). `local_windows_test.rs`
+  (Windows): the Windows volume's hostile cells (§ "The Windows sibling"). `local_posix_durability_test.rs`,
+  `local_posix_link_test.rs`, and `local_posix_resume_test.rs` (macOS, Linux): barriers, links and `..`, and resumes
+  keyed by inode.
+- `src/platform/anchor_test.rs` and `src/platform/short_names_test.rs` (every OS): the Windows anchoring table and the
+  short-name gate, as pure logic.
+- `test_support::at(volume, "a/b")`: a cell's typed path under its volume's root, the same on every OS. A cell that
+  hands in a bridge value on purpose (a relative path, a root alias) pins a caller's shape that goes with the bridge.
+- `reading_test.rs` (every OS): the reader on its own; the inline `tests` modules in `space.rs` (every OS, plus macOS's
+  `nsurl_tests`), `live_space.rs`, `mount_table.rs`, and `linux_mounts.rs` pin the probes.
 - `reading_parity_test.rs`: what the listers yield, field for field, each listed entry equal to its `get_single_entry`
   re-stat (every field, `added_at` included, through `Debug`). Each field a write path acts on also gets a cell against
   `lstat` itself, since parity alone can't see both readers going wrong together. Every cell runs once per entry of
@@ -368,27 +617,34 @@ with the preview and `scan_walk`.
   or an errno, injected through `read_entries_with`'s batch source): the result must equal the `read_dir` listing
   exactly.
 - **The cells that need the app's real host stay app-side**, in
-  `apps/desktop/src-tauri/src/listing_host/tests/local_posix_host_test.rs`: the watch-coverage answer following the real
-  FSEvents watcher, the panes' name order, and a mutation reaching the pane through the app's composer. They assert on
+  `apps/desktop/src-tauri/src/listing_host/tests/local_host_test.rs` (every OS): the watch-coverage answer following the
+  real OS watcher, the panes' name order, and a mutation reaching the pane through the app's composer. They assert on
   `listing_host::backends::AppListings`, so they live beside it.
 
 ## The public surface is capped
 
-`index-crate-isolation` holds this crate to its measured surface (13 root promises, ten public modules, 41 items, no
+`index-crate-isolation` holds this crate to its measured surface (13 root promises, ten public modules, 43 items, no
 handle), with no headroom. A backend's API is the `Volume` trait, `cmdr-fs`'s promise, so everything counted serves an
 app read of a local disk that doesn't go through a volume:
 
-- **The root**: `LocalPosixVolume`, `rename_local_exclusive` (the engine's landings and the in-flight sweep), and
-  `rename_volume_error` (the app's single rename, which names the right path in its error).
+- **The root**: `LocalPosixVolume`, `rename_local_exclusive` (the engine's landings and the in-flight sweep) and its
+  typed twin `rename_local_exclusive_at` (both reach the root through `platform`'s one glob), and `rename_volume_error`
+  (the app's single rename, which names the right path in its error).
 - **`reading`** (`list_directory_core`, `get_single_entry`; `list_directory_with`, `Lister`, and `added_at_by_path` are
   `testing`-gated, for the parity cells and `examples/listing_bench`) and **`mutation`**
-  (`patch_listing_after_local_mutation`): the watcher, `tags.rs`, and `create.rs`'s instant row.
+  (`patch_listing_after_local_mutation`): the watcher, `tags.rs`, and `create.rs`'s instant row. `watch_os_path` and
+  `listing_spelling_of` are the listing watch's path crossing, down and back up (the verbatim `\\?\` folder it opens on
+  Windows, the app spelling its events come back in; the identity elsewhere), added for the Windows watch (#1330).
+  `get_single_entry` answers `NotFound` for a Windows name the folder holds under another spelling
+  (`platform::named_exactly`), so a case-only rename's old name reads as gone to the watcher.
 - **`space`** (`get_space_info_for_path`, `get_volume_space`) and **`live_space`** (`live_volume_space`,
   `expect_space_change`): the index's tier-2 progress, the copy pre-flight, the IPC command, and the space poller.
 - **`mounts`** (`list`, `is_mount_point`): the one door to the mount table, per OS behind `mounts/platform/`, so the
-  write engine's mount guards never name the OS. Raised the ceiling by one module and two items (2026-11-11): the wider
-  surface is the better design, because every caller that moves onto it is a two-arm OS dispatch gone, and once the
-  app's volume code reads its records through it too, `mount_table` and `linux_mounts` can go private.
+  write engine's mount guards never name the OS. The app's Windows drive list reads its letters and folder mounts from
+  `list` too, so the Windows arm's letter and GUID-sweep helpers stay private. Raised the ceiling by one module and two
+  items (2026-11-11): the wider surface is the better design, because every caller that moves onto it is a two-arm OS
+  dispatch gone, and once the app's volume code reads its records through it too, `mount_table` and `linux_mounts` can
+  go private.
 - **The mount probes**: `filesystem_kind` (seven, counting `probe_mount_for_path`'s three platform arms), `mount_table`
   (four), `statfs` (three), `nsurl` (two), and `linux_mounts` (16, the `/proc/mounts` and `mountinfo` readers the app's
   Linux volumes arm builds on). The counter reads source, so each platform's module counts whatever the build target.

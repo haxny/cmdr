@@ -290,6 +290,7 @@ const MISS_KEYS: Record<MissToken, MessageKey> = {
   needsDiskAccess: 'askCmdr.tool.outcome.miss.needsDiskAccess',
   unreachable: 'askCmdr.tool.outcome.miss.unreachable',
   notFound: 'askCmdr.tool.outcome.miss.notFound',
+  notAFolder: 'askCmdr.tool.outcome.miss.notAFolder',
   excluded: 'askCmdr.tool.outcome.miss.excluded',
   permissionDenied: 'askCmdr.tool.outcome.miss.permissionDenied',
   cancelled: 'askCmdr.tool.outcome.miss.cancelled',
@@ -463,6 +464,7 @@ const ERROR_KEYS: Record<AskCmdrErrorKind, MessageKey> = {
   budgetExhausted: 'askCmdr.error.budgetExhausted',
   repeatedToolCall: 'askCmdr.error.repeatedToolCall',
   unfinishedReply: 'askCmdr.error.unfinishedReply',
+  notAnAiApi: 'askCmdr.error.notAnAiApi',
   provider: 'askCmdr.error.provider',
 }
 
@@ -552,6 +554,8 @@ const SKIP_REASON_KEYS: Record<SkipReason, { named: MessageKey; counted: Message
   locked: null,
   // Only undoing a COPY checks an original, and a rename's undo renames back.
   originalGone: null,
+  // A damaged journal row, which no rename this chat made writes; the undo dialog names it.
+  unreadablePath: null,
   alreadyGone: null,
 }
 

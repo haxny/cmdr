@@ -132,8 +132,10 @@ function group(overrides: Record<string, unknown> = {}) {
     reversible: 'restoreMove',
     runsAs: null,
     destinationState: 'exists',
+    destinationLandsOn: null,
     liveOpCount: 3,
     totalOpCount: 3,
+    retiredOpCount: 0,
     fromSelector: false,
     server: null,
     ...overrides,
@@ -323,6 +325,13 @@ describe('disclosure', () => {
     const host = mountDialog()
 
     expect(host.textContent).toContain('Cmdr couldn’t check the target folder')
+  })
+
+  it('names where the files really go when a link leads the target onto another drive', () => {
+    seed({ destinationLandsOn: '/Volumes/Other/inbox' })
+    const host = mountDialog()
+
+    expect(host.textContent).toContain('A link sends the files to another drive: /Volumes/Other/inbox')
   })
 
   it('marks a group a pattern produced', () => {
@@ -535,9 +544,11 @@ describe('a server card', () => {
     destination: null,
     destinationVolumeName: null,
     destinationState: 'notApplicable',
+    destinationLandsOn: null,
     sourceFolder: null,
     liveOpCount: 0,
     totalOpCount: 0,
+    retiredOpCount: 0,
     server: {
       protocol: 'sftp',
       fields: [

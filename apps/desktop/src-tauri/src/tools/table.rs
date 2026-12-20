@@ -85,7 +85,7 @@ mcp_tools! {
     // ── Cursor ──────────────────────────────────────────────────────────────
     "move_cursor" => {
         id: MoveCursor,
-        brief: "Move a pane's cursor to a row, by index or file name.",
+        brief: "Move a pane's cursor to a row, by index or filename.",
         desc: "Focus a pane and move its cursor to a row, by zero-based index or by filename (give one). Flushes pane state, so a following copy / move / delete / rename acts on this row. A missing filename or out-of-range index is an honest error, never a silent no-op.",
         schema: schemas::move_cursor_schema(),
         subject: SubjectSpec::Pane,
@@ -604,7 +604,7 @@ mcp_tools! {
         subject: SubjectSpec::None,
         access: Access::Read,
         load: Load::Deferred,
-        needs: Needs::ProcessDiagnostics,
+        needs: Needs::MemoryDiagnostics,
         run: params_only memory::execute_memory_diagnostics
     },
     // Its CPU sibling, over `cmdr_fs::process_cpu`. Same `access: Read` story: thread names are
@@ -612,12 +612,12 @@ mcp_tools! {
     "cpu_diagnostics" => {
         id: CpuDiagnostics,
         brief: "Show where Cmdr's own process spent CPU, per thread.",
-        desc: "Where this Cmdr process's CPU went over a window, per named thread: each live thread's CPU delta (and threads folded by name), what threads that exited inside the window spent (the process delta minus the live threads'), wakeups from TASK_POWER_INFO, context switches and syscalls, and how the thread count moved. 'measure' (default) blocks for windowSeconds; for longer windows, 'mark' a baseline and read 'sinceMark' later. Percentages are of one core.",
+        desc: "Where this Cmdr process's CPU went over a window, per named thread: each live thread's CPU delta (and threads folded by name), what threads that exited inside the window spent (the process delta minus the live threads'), wakeups (macOS), context switches, faults, and syscalls (null where the OS doesn't count one), and how the thread count moved. 'measure' (default) blocks for windowSeconds; for longer windows, 'mark' a baseline and read 'sinceMark' later. Percentages are of one core.",
         schema: schemas::cpu_diagnostics_schema(),
         subject: SubjectSpec::None,
         access: Access::Read,
         load: Load::Deferred,
-        needs: Needs::ProcessDiagnostics,
+        needs: Needs::CpuDiagnostics,
         run: params_only cpu::execute_cpu_diagnostics
     },
 
@@ -710,6 +710,16 @@ mcp_tools! {
         access: Access::Read,
         load: Load::Deferred,
         run: app_params crate::tools::read::importance::execute_folder_importance
+    },
+    "about_item" => {
+        id: AboutItem,
+        brief: "What a file or folder is, where it came from, what owns it, what removing it costs.",
+        desc: "Call when the user asks what an item is, where it came from, what owns it, or what removing it costs. Cmdr's own facts about ONE file or folder: real type, recorded download site, signer, Cmdr's copy history, last opened, owner, git status, a folder's biggest contents, a picture's index tags and text. Each row says if Cmdr knows it; howCmdrKnows says from where: repeat an item's own claims as claims. Pass on about.removal whenever you say what an item is. Never reads inside a file (inspect_file does).",
+        schema: crate::tools::read::about::about_item_schema(),
+        subject: SubjectSpec::Path("path"),
+        access: Access::ReadContents,
+        load: Load::Deferred,
+        run: ctx_params crate::tools::read::about::execute_about_item
     },
     "list_suggestions" => {
         id: ListSuggestions,

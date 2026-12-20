@@ -703,7 +703,11 @@
     "chosen": "配置",
     "confidence": "high",
     "forms": "trailing … is the single U+2026 character",
-    "sources": "macOS"
+    "sources": "macOS",
+    "other": {
+      "chosen": "配置",
+      "note": "KDE (linuxKde) titles an app's settings window 配置 and names it 配置 <app> in menus and pointers: Dolphin zh-CN @title:window Configure → 配置, Configure %1… → 配置 %1…, “Configure Dolphin > View” → 配置 Dolphin > 视图. So `settings.window.title` → 配置 – Cmdr, `menu.app.settings` → 配置 Cmdr…, the command and buttons → 配置 Cmdr, and a pointer quotes it whole: 在“配置 Cmdr > AI”中, 在“配置 Cmdr”中 (quoted even where the GNOME sibling isn't, since bare 配置 reads as the verb)"
+    }
   },
   "confirm": {
     "chosen": "确认",
@@ -768,7 +772,7 @@
     "chosen": "Finder 扩展",
     "accept": ["扩展"],
     "confidence": "high",
-    "sources": "macOS pane 登录项与扩展 (errors.provider.pCloudFuse.needsAction); 系统扩展; kept apart from the file name ending 扩展名"
+    "sources": "macOS pane 登录项与扩展 (errors.provider.pCloudFuse.needsAction); 系统扩展; kept apart from the filename ending 扩展名"
   },
   "learn-more": {
     "chosen": "进一步了解",
@@ -1205,10 +1209,7 @@
     "confidence": "high",
     "decision": "Drive-indexing master-switch strings",
     "forms": "turning a settings toggle on → 开启 (在“设置 > …”中开启); a card title or label 启用 (启用索引, 启用网络); the per-drive index menu keeps its own 打开索引",
-    "sources": "macOS/MS",
-    "exceptions": {
-      "servers.hub.emptyMessage": "\"turn on a computer or NAS\" is powering a machine on (开机), not switching a setting on; matches the macOS branch."
-    }
+    "sources": "macOS/MS"
   },
   "encoding": {
     "avoid": [
@@ -1863,7 +1864,7 @@
   "ip-address": {
     "chosen": "IP 地址",
     "confidence": "high",
-    "sources": "MS terminology (IP 地址); KDE Dolphin (smb://[IP 地址]); catalog fileExplorer.network.browser.tooltip.resolving"
+    "sources": "MS terminology (IP 地址); KDE Dolphin (smb://[IP 地址])"
   },
   "info": {
     "chosen": "信息",
@@ -1926,7 +1927,18 @@
     "chosen": "钥匙串",
     "confidence": "high",
     "forms": "macOS Keychain → macOS 钥匙串; the app “钥匙串访问” (quoted); Remember in Keychain → 记住到钥匙串; a Linux keyring → 密钥环",
-    "sources": "macOS"
+    "sources": "macOS",
+    "other": {
+      "chosen": "密钥环",
+      "accept": ["KDE 密码库", "密码库", "钥匙串"],
+      "avoid": [
+        {
+          "form": "KWallet",
+          "why": "English names the KDE store “KDE Wallet”, which KDE's zh_CN catalogs translate KDE 密码库 (kwalletd6.po: KDE Wallet Service → KDE 密码库服务; kwalletmanager.po: The KDE Wallet system → KDE 密码库系统, Wallet → 密码库)"
+        }
+      ],
+      "note": "Linux branches: the keyring is 密钥环, which GNOME’s 密码和密钥 also says (seahorse zh_CN.po: 密钥环已锁定). KDE (linuxKde): the store KDE Wallet → KDE 密码库 (Remember in KDE Wallet → 记住到 KDE 密码库), and its app KWalletManager → “KWalletManager 密码库管理器”, quoted, the launcher Name in kwalletmanager._desktop_.po (websvn l10n-kf6 zh_CN, read 2026-11-18). 钥匙串 stays accepted where an other branch is also what macOS reads (a block with no macos branch)"
+    }
   },
   "kind": {
     "chosen": "种类",
@@ -1952,7 +1964,8 @@
       "settings.mediaIndex.reclaim.confirmBody": "\"index these images again later\" is an adverb (之后), not the Later button."
     },
     "note": "Only the button that defers a prompt; the adverb later is 之后 / 以后.",
-    "sources": "standard"
+    "sources": "standard",
+    "accept": ["之后", "以后"]
   },
   "leave-alone": {
     "accept": ["留在", "保留了"],
@@ -2036,7 +2049,9 @@
     "chosen": "位置",
     "confidence": "high",
     "exceptions": {
-      "ai.cloudConsent.askCmdr.item.contents": "A photo's location is 拍摄地点; 位置 is reserved for file-system locations."
+      "ai.cloudConsent.askCmdr.item.contents": "A photo's location is 拍摄地点; 位置 is reserved for file-system locations.",
+      "aboutThis.verdict.given.cameraDetails": "A photo's location is 拍摄地点; 位置 is reserved for file-system locations.",
+      "ai.cloudConsent.aboutThis.lookInside": "A photo's location is 拍摄地点; 位置 is reserved for file-system locations."
     },
     "note": "位置 is a file-system location only; a photo's place is 拍摄地点, the shortcut scope Places is 共享位置.",
     "sources": "macOS Finder"
@@ -2133,10 +2148,7 @@
     "confidence": "high",
     "forms": "a network share (Finder-evidenced) 装载 (已装载的共享); FUSE, force-unmount, and remount error copy 挂载 / 卸载",
     "note": "Pick by surface: user-facing share copy 装载, low-level error copy 挂载.",
-    "sources": "MS terminology; macOS Finder",
-    "exceptions": {
-      "settings.network.enabled.description": "Windows branch: Windows doesn't mount shares, it connects them (File Explorer's mapped network drive), so already-mounted shares → 已连接的共享."
-    }
+    "sources": "MS terminology; macOS Finder"
   },
   "move": {
     "accept": ["移到", "移出", "移入", "移过", "移回", "移走", "放回"],
@@ -2450,7 +2462,8 @@
     "confidence": "high",
     "exceptions": {
       "licensing.acknowledgements.jumpToNpm": "npm packages are 包 (npm 包), the JavaScript community's own word.",
-      "licensing.acknowledgements.npmHeading": "npm packages are 包 (npm 包), the JavaScript community's own word."
+      "licensing.acknowledgements.npmHeading": "npm packages are 包 (npm 包), the JavaScript community's own word.",
+      "aboutThis.notApplicable.notABundle": "Here \"package\" is the macOS package (a folder Finder shows as one item), Finder's 包 (显示包内容); see macos-package."
     },
     "forms": "a generic package 软件包; npm packages npm 包",
     "note": "Deliberately wider than the app-bundle word 应用程序包.",
@@ -3118,7 +3131,7 @@
     "confidence": "high",
     "decision": "Select/deselect dialog",
     "exceptions": {
-      "viewer.saveAs.defaultName": "A default file name base, kept as the ASCII `selection` so it stays filename-safe."
+      "viewer.saveAs.defaultName": "A default filename base, kept as the ASCII `selection` so it stays filename-safe."
     },
     "forms": "verb and menu 选择; Select all 全选; the selected set 所选 / 选中的; placeholder 请选择; Invert selection 反选",
     "note": "zh-Hant says 選取 for this sense; never convert between the scripts.",
@@ -3158,7 +3171,11 @@
     "chosen": "设置",
     "confidence": "confirmed",
     "forms": "a path in a sentence: “设置 > AI” (whole path in full-width quotes, separator mirrors the English)",
-    "sources": "macOS"
+    "sources": "macOS",
+    "windows": {
+      "chosen": "设置",
+      "note": "Windows names an app's settings 设置 (MS terminology Settings → 设置; the Windows Settings app is 设置), so the windows branch matches the macOS ruling"
+    }
   },
   "share-link": {
     "chosen": "共享链接",
@@ -3201,7 +3218,8 @@
       "settings.servers.trustedCertificates.empty": "\"shows you its certificate's fingerprint\" is the spoken 给你看, as in its host-key sibling.",
       "settings.servers.trustedHostKeys.confirm": "\"show you its key fingerprint\" is the spoken 给你看.",
       "settings.servers.trustedHostKeys.empty": "\"shows you its fingerprint\" is the spoken 给你看.",
-      "whatsNew.dialog.showLess": "\"Show less\" on a disclosure is the collapse verb 收起."
+      "whatsNew.dialog.showLess": "\"Show less\" on a disclosure is the collapse verb 收起.",
+      "aboutThis.removal.less": "\"Show fewer\" on a disclosure is the collapse verb 收起, as in whatsNew.dialog.showLess."
     },
     "forms": "Show X → 显示X (显示服务器, 显示个人收藏); Show in X → 在X中显示; Show less on a disclosure → 收起",
     "note": "See X (a look) is 查看.",
@@ -3975,7 +3993,7 @@
         "why": "Double Commander's 掩码 is netmask jargon; Total Commander zh and the catalog's rename-pattern form both say 规则"
       }
     ],
-    "sources": "Total Commander zh-CN (WCMD.LNG 6602 Rename mask: file name → 重命名规则: 名称); Double Commander zh-CN (Mask → 掩码, rejected); catalog pattern ruling (a rename pattern 重命名规则)"
+    "sources": "Total Commander zh-CN (WCMD.LNG 6602 Rename mask: filename → 重命名规则: 名称); Double Commander zh-CN (Mask → 掩码, rejected); catalog pattern ruling (a rename pattern 重命名规则)"
   },
   "rename-counter": {
     "chosen": "计数器",
@@ -4294,5 +4312,111 @@
     "confidence": "high",
     "forms": "no system keyring detected → 未检测到系统钥匙串",
     "sources": "catalog fileExplorer.network.share.credentialsStoredLocally other branch"
+  },
+  "macos-package": {
+    "chosen": "包",
+    "confidence": "high",
+    "sources": "macOS Finder: Show Package Contents → 显示包内容",
+    "note": "The folder macOS shows as one item; an app bundle is 应用程序包 and a generic or installer package is 软件包."
+  },
+  "database": {
+    "chosen": "数据库",
+    "confidence": "high",
+    "sources": "Microsoft TBX database → 数据库; KDE Dolphin; the catalog's own 数据库 (licensing, settings keywords)"
+  },
+  "font": {
+    "chosen": "字体",
+    "confidence": "confirmed",
+    "sources": "macOS AppKit FontManager Font → 字体; Microsoft TBX; Nautilus; Double Commander"
+  },
+  "it-team": {
+    "chosen": "IT 团队",
+    "confidence": "high",
+    "sources": "The catalog's own IT 团队 (two AI-policy strings and the SMB sign-in tips); no pile hit",
+    "note": "A team at the user's employer or school; 管理员 is a single admin."
+  },
+  "generate": {
+    "chosen": "生成",
+    "confidence": "high",
+    "sources": "Microsoft TBX generated code → 生成的代码",
+    "forms": "files a tool generates → 生成的文件; a build tool makes it again → 重新生成"
+  },
+  "preferences": {
+    "chosen": "偏好设置",
+    "confidence": "high",
+    "sources": "macOS AppKit MenuCommands (Preferences… → 偏好设置…); System Settings InfoPlist (Preferences → 偏好设置)",
+    "other": {
+      "chosen": "首选项",
+      "note": "GNOME (linuxGnome) names an app's preferences window 首选项: Nautilus zh-CN _Preferences → 首选项(_P), Show Preferences → 显示首选项, Thunar 首选项; used for the window title `settings.window.title`, the menu row `menu.app.settings`, the command `commands.appSettings.label` (打开首选项), and every pointer (在“首选项 > AI”中). KDE's (linuxKde) word is 配置: see the configure ruling's other form"
+    }
+  },
+  "bug": {
+    "chosen": "bug",
+    "confidence": "high",
+    "forms": "fix bugs faster → 更快修复 bug (Latin, spaced from Han text); \"not a Cmdr bug\" in calm error prose → 不是 Cmdr 的问题",
+    "avoid": [
+      {
+        "form": "缺陷",
+        "why": "Microsoft's and GNOME's engineering register; the catalog says bug in all 18 uses"
+      }
+    ],
+    "sources": "Microsoft TBX zh-CN: bug (CHN) for the code-error sense; catalog: 18 uses of bug, none of 缺陷",
+    "accept": ["问题"]
+  },
+  "help-menu": {
+    "chosen": "帮助",
+    "confidence": "high",
+    "forms": "the menu title 帮助 (menu.bar.help); in prose → “帮助”菜单 (从“帮助”菜单发送)",
+    "sources": "catalog: menu.bar.help = 帮助; style.md § quote a menu name in running text; errorReporter.amend.unavailable"
+  },
+  "personal-data": {
+    "chosen": "个人数据",
+    "confidence": "high",
+    "avoid": [
+      {
+        "form": "个人身份信息",
+        "why": "Microsoft's PII term reads legal; the catalog says 个人数据 in all six uses (crashReporter.dialog.privacyNote)"
+      }
+    ],
+    "sources": "Microsoft TBX zh-CN: 个人身份信息 / PII; catalog: 6 uses of 个人数据",
+    "accept": ["隐私信息"]
+  },
+  "prompt": {
+    "chosen": "提示",
+    "confidence": "tentative",
+    "forms": "the text sent to an AI model → 提示词 (settings.analytics.enabled.description); a dialog asking the user → 提示; a question the user answers in the queue → 那个问题 (decision: Awaiting-answer row)",
+    "sources": "Microsoft TBX zh-CN: 提示 for every sense; 提示词 is the everyday zh-CN word for an AI prompt (Tier 3, not in the pile)",
+    "accept": ["提示词", "问题"]
+  },
+  "speed": {
+    "chosen": "速度",
+    "confidence": "high",
+    "forms": "the noun 速度; faster / speeds up → 更快 / 加快 (加快文件操作, 更快修复 bug)",
+    "sources": "Microsoft TBX zh-CN: 速度 compounds; Double Commander zh-CN 速度（MB/秒）; Thunar 快门速度",
+    "accept": ["快", "加速"]
+  },
+  "usb-preferences": {
+    "chosen": "USB 偏好设置",
+    "confidence": "high",
+    "sources": "AOSP packages/apps/Settings res/values-zh-rCN/strings.xml usb_preference → USB 偏好设置, settings_label → 设置, usb_use_file_transfers → 文件传输 (aosp-mirror main, 2026-11-18)",
+    "note": "Android phone label quoted in settings.fileOperations.mtpEnabled.description: “设置 > USB 偏好设置”."
+  },
+  "mac-os-extended": {
+    "chosen": "Mac OS 扩展",
+    "confidence": "high",
+    "sources": "Disk Utility format menu: StorageKit Localizable.loctable, key HFS Not Journaled (verified on macOS 27.0.1 (26A434), plutil, 2026-11-19)",
+    "note": "Apple writes it with no space before the Han text; the catalog spaces it per the Han–Latin spacing rule."
+  },
+  "main-menu": {
+    "chosen": "主菜单",
+    "confidence": "high",
+    "sources": "GNOME Nautilus and gnome-control-center (Main Menu)"
+  },
+  "last-used": {
+    "chosen": "上次使用时间",
+    "accept": ["上次使用"],
+    "forms": "column header over a date 上次使用时间; mid-sentence 上次使用",
+    "confidence": "high",
+    "sources": "macOS zh-CN Keychain Access column 上次使用时间, Finder 上次打开日期 (date headings carry the time noun); GNOME Settings 上次使用 (bare, not a date column); catalog servers list"
   }
 }

@@ -4,6 +4,7 @@
 //! Zip-Slip guard that writes a symlink entry as a regular file.
 //!
 //! Shared fixture `make_state` lives in `volume/copy_tests/mod.rs` (`super::tests`).
+#![cfg(unix)] // POSIX-only cells: `LocalPosixVolume`, POSIX modes, or errnos (windows-port plan, tasks 35 and 36).
 
 use super::tests::make_state;
 use super::*;
@@ -11,6 +12,7 @@ use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;
 use cmdr_fs::volume::InMemoryVolume;
 use cmdr_local::LocalPosixVolume;
+use std::path::Path;
 
 // ========================================================================
 // Extract-out: copy a file + a directory subtree OUT of a zip archive
@@ -39,7 +41,7 @@ fn build_extract_out_fixture() -> (tempfile::TempDir, PathBuf) {
 
 async fn read_dest_file(dest: &Arc<dyn Volume>, path: &str) -> Vec<u8> {
     let mut stream = dest
-        .open_read_stream(Path::new(path))
+        .open_read_stream(AppPath::from_normalized(path).expect("a canonical path"))
         .await
         .unwrap_or_else(|e| panic!("dest missing {path}: {e:?}"));
     let mut out = Vec::new();
@@ -84,9 +86,9 @@ async fn extract_out_copies_a_file_and_a_directory_subtree_out_of_a_zip() {
         "extract-out-op",
         &state,
         Arc::clone(&source),
-        &sources,
+        &crate::testing::app_paths_of(&sources),
         Arc::clone(&dest),
-        Path::new("/"),
+        &crate::testing::app_path_of(Path::new("/")),
         &config,
     )
     .await;
@@ -104,6 +106,60 @@ async fn extract_out_copies_a_file_and_a_directory_subtree_out_of_a_zip() {
     // the same as a local copy and as the bar's own denominator.
     assert_eq!(complete[0].files_processed, 3, "every file the copy landed");
     assert_eq!(complete[0].bytes_processed, 5 + 3 + 3, "all inner-file bytes copied");
+}
+
+/// An archive volume reached by its inner paths lists RELATIVE rows (`docs/a.txt`): the
+/// walk reads each through its typed door and walks it as the bridge passed it, ❌ never
+/// refusing it as a row that names no place (it failed every SFTP and SMB zip extract
+/// with "not a single filename").
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn extract_out_walks_a_folder_whose_rows_are_relative_to_the_archive() {
+    use cmdr_archive::{ArchiveFormat, ArchiveVolume};
+    use cmdr_fs::volume::host::VolumeHost;
+
+    let engine = TestOperations::new();
+    // The zip on a volume with no local path (a server), at a volume-relative path as a
+    // share suite names it, so its rows are relative too.
+    let (_tmp, zip_on_disk) = build_extract_out_fixture();
+    let parent = Arc::new(InMemoryVolume::new("Server"));
+    parent
+        .create_file(
+            cmdr_fs::app_path!("/bundle.zip"),
+            &std::fs::read(&zip_on_disk).expect("the zip's bytes"),
+        )
+        .await
+        .expect("seeding the zip");
+    let source: Arc<dyn Volume> = Arc::new(ArchiveVolume::new(
+        parent as Arc<dyn Volume>,
+        PathBuf::from("bundle.zip"),
+        ArchiveFormat::Zip,
+        VolumeHost::detached(),
+    ));
+    let dest: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("Dest").with_space_info(10_000_000, 10_000_000));
+    let state = make_state(&engine);
+    let config = VolumeCopyConfig {
+        progress_interval_ms: 0,
+        ..VolumeCopyConfig::default()
+    };
+
+    let result = copy_volumes_with_progress(
+        Arc::new(CollectorEventSink::new()),
+        "extract-out-relative-op",
+        &state,
+        Arc::clone(&source),
+        &crate::testing::app_paths_of(&[PathBuf::from("docs")]),
+        Arc::clone(&dest),
+        &crate::testing::app_path_of(Path::new("/")),
+        &config,
+    )
+    .await;
+
+    assert!(
+        result.is_ok(),
+        "extract-out by an inner path should succeed: {result:?}"
+    );
+    assert_eq!(read_dest_file(&dest, "/docs/a.txt").await, b"aaa");
+    assert_eq!(read_dest_file(&dest, "/docs/b.txt").await, b"bbb");
 }
 
 /// A script extracted out of a release zip has to still RUN. The archive records
@@ -155,9 +211,9 @@ async fn the_executable_bit_survives_an_extract_out_of_a_zip() {
         "extract-out-exec-bit-op",
         &make_state(&engine),
         Arc::clone(&source),
-        &sources,
+        &crate::testing::app_paths_of(&sources),
         Arc::clone(&dest),
-        Path::new("/"),
+        &crate::testing::app_path_of(Path::new("/")),
         &VolumeCopyConfig {
             progress_interval_ms: 0,
             ..VolumeCopyConfig::default()
@@ -245,9 +301,9 @@ async fn extracting_a_symlink_entry_writes_a_regular_file_never_a_symlink() {
         "symlink-extract-op",
         &state,
         Arc::clone(&source),
-        &[zip_path.join("link")],
+        &crate::testing::app_paths_of(&[zip_path.join("link")]),
         Arc::clone(&dest),
-        Path::new("/"),
+        &crate::testing::app_path_of(Path::new("/")),
         &config,
     )
     .await;
@@ -360,9 +416,9 @@ mod quarantine {
             "extract-out-quarantine-op",
             state,
             Arc::clone(source),
-            sources,
+            &crate::testing::app_paths_of(sources),
             Arc::clone(dest),
-            Path::new("/"),
+            &crate::testing::app_path_of(Path::new("/")),
             &VolumeCopyConfig {
                 progress_interval_ms: 0,
                 ..VolumeCopyConfig::default()
@@ -505,7 +561,7 @@ mod quarantine {
 
         let source = local_archive_volume(&archive, cmdr_archive::ArchiveFormat::Tar(cmdr_archive::TarCodec::Gzip));
         assert!(
-            source.extraction_is_sequential(&archive.join("docs")),
+            source.extraction_is_sequential(&AppPath::legacy_unchecked(&archive.join("docs"))),
             "the fixture must take the one-pass path"
         );
         let sources = [archive.join("top.txt"), archive.join("docs")];
@@ -542,7 +598,7 @@ mod quarantine {
 
         fn write_from_stream<'a>(
             &'a self,
-            dest: &'a Path,
+            dest: &'a AppPath,
             mode: cmdr_fs::volume::WriteMode,
             length: cmdr_fs::volume::StreamLength,
             stream: Box<dyn cmdr_fs::volume::VolumeReadStream>,
@@ -598,9 +654,9 @@ mod quarantine {
             "extract-out-quarantine-cancel-op",
             &state,
             source,
-            &[archive.join("App")],
+            &crate::testing::app_paths_of(&[archive.join("App")]),
             dest,
-            Path::new("/"),
+            &crate::testing::app_path_of(Path::new("/")),
             &VolumeCopyConfig {
                 progress_interval_ms: 0,
                 ..VolumeCopyConfig::default()

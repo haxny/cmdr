@@ -102,14 +102,42 @@ be the release's.
 
 - **On the laptop**, `release-finish.sh` runs it after the provenance check and before signing, dry runs included, and
   refuses to sign if any archive fails.
-- **On GitHub**, the `vet-update-archives` job (macOS) runs it on the release's three archives in whichever run
-  publishes (a `ci` mode tag push, or the `local` finishing dispatch), and `publish` needs it. A `local` tag push skips
-  it: the laptop runs the same check on the same archives before signing, so the job would only cost a macOS runner. ❌
-  Don't fold it into `sign`: it compiles `cmdr-vet-update`, whose crates' build scripts would then run in the job
-  holding the signing secrets (§ How a release build is split).
+- **On GitHub**, the `vet-update-archives` job (macOS) runs it on the release's macOS update archives (the release asset
+  manifest's, § The release asset manifest) in whichever run publishes (a `ci` mode tag push, or the `local` finishing
+  dispatch), and `publish` needs it. A `local` tag push skips it: the laptop runs the same check on the same archives
+  before signing, so the job would only cost a macOS runner. ❌ Don't fold it into `sign`: it compiles
+  `cmdr-vet-update`, whose crates' build scripts would then run in the job holding the signing secrets (§ How a release
+  build is split).
 - **By hand**: `cargo run --release -p cmdr-update-trust --bin cmdr-vet-update -- --version X.Y.Z <archives>`.
 
+`latest.json` has a gate of its own: no manifest goes out that a shipped Cmdr couldn't read or that disagrees with the
+release. `publish` builds it only through `validateLatest` (every member typed, every URL an asset of this release,
+every signature the release's own and by a trusted key, sizes that match, the tag's version, newer than the live one),
+runs every reader that ever shipped over it (`cmdr-check-update-manifest`, built by the read-only `manifest-readers`
+job), uploads it, then reads it back from the release and runs both again on those bytes, all before the mirror and the
+Latest mark. By hand:
+`./scripts/release-assets.sh validate-latest -version X.Y.Z -assets release.json -sigs DIR -base-url URL -file latest.json`
+and `cargo run -p cmdr-update-manifest --bin cmdr-check-update-manifest -- latest.json`.
+`scripts/release-assets/DETAILS.md` § The `latest.json` gate.
+
+- **Dropping a platform** (Intel Macs, say) is a reviewed change to the release asset manifest (§ The release asset
+  manifest): remove its rows, and `validateLatest` stops expecting its `platforms` key. The readers' gate then lets a
+  manifest without it through and names who gets no update ("no darwin-x86_64 entry: installs on it get no update");
+  what it still refuses is an old reader missing a key this build's reader finds.
+- **Release notes**: empty notes (a hotfix tag with no `CHANGELOG.md` section) publish. Every reader takes an empty
+  string, so `latest-json` warns about them and goes on; by then the release is signed, and refusing would only strand
+  it. Draft the CHANGELOG section before tagging (§ Writing the CHANGELOG) so there's nothing to warn about.
+
 ## Testing the pipeline without releasing
+
+Two levels, cheapest first:
+
+- **The dry run** (`scripts/release-assets/pipeline_test.go`, part of `scripts-go-tests`): the real `run:` scripts of
+  `guard`, `sbom`, `vet-update-archives`, `publish`, and `attest` against v0.61.0 as published, with `gh`, `cargo`, and
+  friends faked, compared with golden files. It covers what the jobs upload (`latest.json` and `checksums.txt` byte for
+  byte), what they hand to `cargo`, the mirror, and `release-finish.sh`, and each SBOM's attestation subjects. Run it
+  after any change to those jobs; `scripts/release-assets/DETAILS.md` § The dry run says what it can't see.
+- **A pipeline test tag**, below: the whole flow for real, signing and notarization included.
 
 In `local` mode a tag push builds only into a private draft (`publish` and `bump-tap` skip, `latest.json` stays), so a
 pre-release tag tests the whole flow for real: the release commit, its CI run beside the build, signing, notarization,
@@ -163,11 +191,12 @@ the variable alone.
      of the bundler in the shape `ci` mode ships. So each `sign` job makes a throwaway key (a mismatch the bundler only
      warns about) and keeps its signatures on the runner (its upload step skips `.sig` files in `local` mode).
 3. **On the laptop, `./scripts/release-finish.sh X.Y.Z`** (step 8 of § The release procedure starts it right after
-   `release.sh`). It waits for that run and the release's full CI run to go green, failing at the first red CI job, then
-   requires the CodeQL gate. It downloads the three archives and runs `gh attestation verify` on each, pinned to
-   `release-pipeline.yml` at the tag's commit (`--signer-digest`, `--source-digest`, `--source-ref`) on a GitHub-hosted
-   runner. It refuses to sign anything that doesn't verify, or that the updater would refuse to install (§ The release
-   gate). Then it signs with `tauri signer sign`, the key and password read from sops (`CMDR_TAURI_SIGNING_PRIVATE_KEY`,
+   `release.sh`). It waits for that run (its macOS jobs: the Windows ones never hold it, § Windows releases) and the
+   release's full CI run to go green, failing at the first red CI job, then requires the CodeQL gate. It downloads the
+   three archives and runs `gh attestation verify` on each, pinned to `release-pipeline.yml` at the tag's commit
+   (`--signer-digest`, `--source-digest`, `--source-ref`) on a GitHub-hosted runner. It refuses to sign anything that
+   doesn't verify, or that the updater would refuse to install (§ The release gate). Then it signs with
+   `tauri signer sign`, the key and password read from sops (`CMDR_TAURI_SIGNING_PRIVATE_KEY`,
    `CMDR_TAURI_SIGNING_PRIVATE_KEY_PASSWORD`) into the signer's environment only, verifies each new signature against
    the pubkey in `tauri.conf.json` with its own minisign verifier (the check the app runs), uploads the `.sig` files,
    reads them back, and dispatches `release.yml` on the tag.
@@ -287,6 +316,12 @@ check.
    - **CI is enabled**, since the CI gate and `land` wait on it. David sometimes disables it to save GHA minutes; if
      `gh workflow list --all` shows `CI` as `disabled_manually`, `gh workflow enable CI`, tell the user, and ask whether
      to disable it again after the release.
+   - **The last nightly run is green**:
+     `gh run list -R getcmdr/cmdr --workflow ci.yml --event schedule --limit 1 --json conclusion,url,createdAt`. The
+     nightly is the only run besides the release itself that builds the browser demo from `main` and runs its full suite
+     (`website-demo-e2e`), and the release's `demo` job runs that same suite, with `publish` waiting on it. A red
+     nightly therefore means a red release build: fix and land it first. (v0.61.0's first tag was aborted over five demo
+     tests the nightly had failed for two days, 2026-11-13.)
    - **No known exploitable vulnerability ships** (EU Cyber Resilience Act, Annex I Part I (2)(a)). List the open
      security gaps in the private tracker, the ones `docs/threat-model.md` calls "tracked privately":
      `gh issue list -R getcmdr/cmdr-reports --label security-gap --state open`. For each, read it and say whether this
@@ -334,7 +369,7 @@ check.
      of every feature whose status changes, and refresh any note the release made stale. Keep notes to one honest line,
      website voice (no "I"/"we"). Schema and consumers: `docs/feature-status.md`. Changing the status of a feature that
      wears an in-app badge also means updating the pinned assertions in `apps/desktop/src/lib/feature-status.test.ts`
-     and the badge tests that file names. A new feature id also needs its card in
+     and the badge tests that filenames. A new feature id also needs its card in
      `apps/website/src/lib/features-page.ts`, and a `planned` → `alpha` flip moves its card out of the `planned`
      chapter, or the page fails to build; `release.sh` lets that file (and `features.astro`) ride the release commit
      too. Present the diff for review.
@@ -948,12 +983,42 @@ release made false (language count, alpha list, a claim that broke), measure the
 cap after every edit, and record what changed and why in the file's status notes. Hand David
 https://alternativeto.net/software/cmdr/about/ with the "Note about your changes" text.
 
+## The release asset manifest
+
+Every file a release publishes is a row in `scripts/release-assets/manifest/manifest.go`: os, arch, kind, filename,
+`latest.json` updater key (update payloads only), optional (the pkg), and the Rust targets it's built from. Everything
+that handles release files derives from it, so adding a platform is rows plus the jobs that build, vet, and attest them:
+
+- **`guard`** runs `./scripts/release-assets.sh plan` and hands its outputs to the jobs below: the update archives, the
+  macOS ones to vet, the required builds, the Rust SBOMs to generate, and each SBOM's attestation subjects. The plan
+  fails when the manifest has an update payload for an OS `vet-update-archives` doesn't vet, or an SBOM `attest` has no
+  step for (its `-vetted` and `-attested` flags name what those jobs do).
+- **`publish`** writes `latest.json` (`release-assets.sh latest-json`, which validates what it writes), checks the
+  uploaded copy (`validate-latest`), and picks the files `checksums.txt` covers (`checksum-files`).
+- **`release-finish`, `release-mirror`, and `release-evidence`** import the package for what they sign, mirror, and
+  expect.
+- **The website** reads `latest.json`'s `downloads` (below).
+- **The api-server's `/download/<version>/<os>/<arch>`** takes every non-DMG filename from the release's own
+  `latest.json` `downloads`, and serves an OS only once `PUBLIC_DOWNLOAD_OSES` in `apps/api-server/wrangler.toml` lists
+  it (`macos` today), so a release can carry Windows files before they're announced.
+  `apps/api-server/src/telemetry/DETAILS.md` § Download tracking.
+
+Not from it: the `compile` and `sign` matrices and `sign`'s upload names (the bundler's output paths), and `bump-tap`.
+Design and the dry run: `scripts/release-assets/DETAILS.md`.
+
+❗ A Windows or Linux update payload must be signed with `tauri signer sign --app-version <version>`, keyed
+`windows-x86_64` / `linux-x86_64`, or every off-macOS install refuses the release; such a release also ships the signed
+advisory list and `latest.json`'s `securityAdvisories: { url, signature }`. `scripts/release-assets/DETAILS.md` § Update
+payloads off macOS. The manifest's `ShippedOSes` picks which platforms a release builds; Windows is wired and off (§
+Windows releases).
+
 ## What a release publishes
 
 The release pipeline's `demo` job also builds and publishes the browser demo (`apps/website/DETAILS.md` § Browser demo),
 and a release can't publish without it.
 
-One GitHub release per tag, carrying these assets for each of the three arches (`aarch64`, `x64`, `universal`):
+One GitHub release per tag, carrying these assets (the release asset manifest's rows, above) for each of the three
+arches (`aarch64`, `x64`, `universal`):
 
 - `Cmdr_<version>_<arch>.dmg`: what people download. `getcmdr.com/download/latest/<arch>`, the website's download
   buttons, and the Homebrew cask each rebuild this name from the version, so it's the one asset name the rest of the
@@ -964,12 +1029,16 @@ One GitHub release per tag, carrying these assets for each of the three arches (
   each website deploy fetches it into the Docker build (`apps/website/scripts/fetch-live-manifest.ts`), and `publish`
   sets that mark only after uploading the manifest, so the mark is the one pointer to the live release and nothing
   commits to `main`. The copy committed at `apps/website/public/latest.json` is a frozen one that dev and the check
-  lanes build with; ❌ never read the current version from it.
+  lanes build with; ❌ never read the current version from it. Besides the updater's `platforms`, it carries `downloads`
+  (one entry per download: os, arch, kind, file, size), which the website reads for its filenames and sizes, and
+  `dmgSizes` (the three DMG sizes by arch), which website builds from before `downloads` read. ❌ Keep `dmgSizes`
+  through the release after the first one with `downloads`, then drop it with the website's fallback
+  (`scripts/release-assets/DETAILS.md` § `latest.json`).
 - `checksums.txt`: one `shasum -a 256` line per DMG (plus the pkg when there is one), the only way a person who
   downloaded from the website (or from an aggregator listing) can check what they got. The Homebrew cask carries its own
   `sha256` and the updater verifies a minisign signature, so this covers the one install route that had nothing. The
   publish job builds it by downloading the DMGs back FROM the release, ❌ never from the runner's `target/`, so it
-  describes what users actually receive, and it fails the job unless all three lines are there. First published with
+  describes what users actually receive, and it fails the job unless every download has its line. First published with
   v0.46.0 (uploaded by hand after the fact; every release from v0.47.0 on gets it from the workflow). The website links
   it as `SHA-256 checksums` in the download card through `getcmdr.com/download/latest/checksums`, an api-server redirect
   beside the per-arch DMG ones that resolves `latest` the same way; ❌ it writes no `downloads` row, since a checksum
@@ -985,8 +1054,8 @@ the release as `Cmdr_<version>.intoto.jsonl` (same section).
 
 Two naming details are load-bearing:
 
-- **File names say `x64`, never `x86_64`.** Tauri's CLI names the Intel bundles that way, while the rest of the repo
-  (URL paths, D1 columns, Rust target triples) says `x86_64`. The mapping happens at the file-name boundary only; see
+- **Filenames say `x64`, never `x86_64`.** Tauri's CLI names the Intel bundles that way, while the rest of the repo (URL
+  paths, D1 columns, Rust target triples) says `x86_64`. The mapping happens at the filename boundary only; see
   `apps/api-server/src/telemetry/DETAILS.md` § Gotchas.
 - **Every bundle name carries the app version, `.app.tar.gz[.sig]` included.** The bundler writes `Cmdr.app.tar.gz`, and
   the `sign` job's upload step renames it. Releases up to 0.41.0 carry unversioned `Cmdr_<arch>.app.tar.gz` instead.
@@ -995,9 +1064,9 @@ Two naming details are load-bearing:
 downloads are served from; releases up to 0.59.0 name `https://github.com/<repo>/releases/download/<tag>/<file>`). The
 updater does a plain `reqwest` GET of that URL (`download_update` in `apps/desktop/src-tauri/src/updater/mod.rs`), so ❌
 never GitHub API asset URLs (`api.github.com/repos/.../releases/assets/<id>`), which hand back JSON to a caller that
-doesn't send `Accept: application/octet-stream`. Before uploading the manifest, the job asserts that every URL in it
-names an asset actually on the release, and before marking the release Latest, the mirror step proves each URL serves
-that asset's bytes: a name that drifts from what `sign` uploaded would strand every install in the field, with no
+doesn't send `Accept: application/octet-stream`. The validator refuses a manifest whose URLs don't each name an asset
+actually on the release (§ The release gate), and before marking the release Latest, the mirror step proves each URL
+serves that asset's bytes: a name that drifts from what `sign` uploaded would strand every install in the field, with no
 fallback in the app to recover.
 
 ## Where downloads are served from
@@ -1024,9 +1093,10 @@ Decided by David on 2026-11-04 in #805: switch directly, no waiting period.
   its "Mirror the downloads to the EU bucket" step runs after the checksums and before "Mark the release Latest". If it
   fails, the release stays un-Latest, so the website keeps the old manifest; "Re-run failed jobs" retries it. Both use
   the repo secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, which need R2 write on the bucket.
-- **The download redirect** (`api.getcmdr.com/download/<version>/<arch>` and `/checksums`) sends 0.59.0 and later to the
-  mirror and anything older to GitHub (`releaseFileUrl` in `apps/api-server/src/telemetry/telemetry.ts`). The website's
-  direct links (blog download dropdowns, dev builds) go to the mirror.
+- **The download redirect** (`api.getcmdr.com/download/<version>/<os>/<arch>`, its macOS alias
+  `/download/<version>/<arch>`, and `/checksums`) sends 0.59.0 and later to the mirror and anything older to GitHub
+  (`releaseFileUrl` in `apps/api-server/src/telemetry/download.ts`). The website's direct links (blog download
+  dropdowns, dev builds) go to the mirror.
 - **Why shipped versions follow it**: no updater Cmdr ever shipped checks the download host. The custom macOS updater
   fetches whatever HTTPS URL the manifest names, from its first version (`reqwest::get(&url)` in `190a637767`,
   2026-03-13) to today's `fetch_verified_tarball` through `server_request::send`, whose only gate is the managed policy,
@@ -1046,20 +1116,22 @@ Decided by David on 2026-11-04 in #805: switch directly, no waiting period.
 Two jobs in `release-pipeline.yml`, beside the build-and-publish chain:
 
 - **`sbom`** (the tag push only: right away in `local` mode, after `ci-gate` in `ci` mode; read-only token, no OIDC)
-  runs beside the macOS builds. It generates the three SBOMs: `cargo cyclonedx` (version pinned in the workflow,
-  CycloneDX 1.5) on `apps/desktop/src-tauri/Cargo.toml` with default features, once per target triple, and a frontend
-  build with `CMDR_FRONTEND_SBOM=1` for the npm side, which lists the packages the bundler actually put in the app
-  (`apps/desktop/scripts/vite-frontend-sbom.ts`; `package.json` can't say, since Svelte ships from devDependencies). It
-  fails if a lockfile moved while resolving, or if an SBOM isn't CycloneDX, doesn't name this version as its root, or
-  lists too few components (100 for Rust, 30 for the frontend). It hands them on as the `sboms` workflow artifact.
+  runs beside the macOS builds. It generates the release asset manifest's SBOMs (three today): `cargo cyclonedx`
+  (version pinned in the workflow, CycloneDX 1.5) on `apps/desktop/src-tauri/Cargo.toml` with default features, once per
+  Rust SBOM row's target triple, and a frontend build with `CMDR_FRONTEND_SBOM=1` for the npm side, which lists the
+  packages the bundler actually put in the app (`apps/desktop/scripts/vite-frontend-sbom.ts`; `package.json` can't say,
+  since Svelte ships from devDependencies). It fails if a lockfile moved while resolving, or if an SBOM isn't CycloneDX,
+  doesn't name this version as its root, or lists too few components (100 for Rust, 30 for the frontend). It hands them
+  on as the `sboms` workflow artifact.
 - **`attest`** (`needs: [publish, sbom]`, holds `id-token: write` and `attestations: write`) downloads every asset back
   from the published release, uploads the SBOMs to it, and runs `actions/attest`: one SLSA provenance attestation
-  covering every asset (SBOMs included), then one SBOM attestation per SBOM, bound to the builds it describes (each Rust
-  SBOM to its arch's DMG and tarball plus the universal ones and the pkg; the frontend SBOM to all of them). It also
-  uploads the provenance's Sigstore bundle as `Cmdr_<version>.intoto.jsonl`: one file whose subjects are all the assets,
-  for offline verification and for OpenSSF Scorecard's Signed-Releases check, which scores 10/10 only with an
-  `*.intoto.jsonl` asset. A later run of the job replaces it (in `local` mode the dispatch's bundle, which adds
-  `latest.json` and `checksums.txt`, wins). The repo-stored attestation stays what `gh attestation verify` reads.
+  covering every asset (SBOMs included), then one SBOM attestation per SBOM, bound to the builds it describes, as
+  `guard`'s plan lists them from the manifest (each Rust SBOM to every build of its target: its arch's DMG and tarball
+  plus the universal ones and the pkg; the frontend SBOM to all of them). It also uploads the provenance's Sigstore
+  bundle as `Cmdr_<version>.intoto.jsonl`: one file whose subjects are all the assets, for offline verification and for
+  OpenSSF Scorecard's Signed-Releases check, which scores 10/10 only with an `*.intoto.jsonl` asset. A later run of the
+  job replaces it (in `local` mode the dispatch's bundle, which adds `latest.json` and `checksums.txt`, wins). The
+  repo-stored attestation stays what `gh attestation verify` reads.
 
 Why it's shaped this way:
 
@@ -1223,6 +1295,194 @@ Full Disk Access profile.
    Revoke button for Developer ID certificates (verified 2026-10-08): revoking one invalidates everything it ever
    signed, so only Apple Developer Support does it. Ask them only if its private key may have leaked.
 
+## Windows releases
+
+Wired end to end and **off**: no release builds or publishes anything for Windows until `ShippedOSes` in
+`scripts/release-assets/manifest/shipping.go` names `Windows` (today only macOS). That one line is the switch: every
+tool reads it through `manifest.For`, `guard`'s plan turns it into `ships-windows`, and the Windows jobs and steps run
+only on `true`. While it's off, the plan still holds `vet-update-archives` and `attest` to the Windows rows, and the dry
+run walks the skipped steps, so the wiring can't rot. `TestReleasePipelineDryRunWithWindowsOn` runs the day-one path
+with Windows on, against the v0.61.0 fixture (`scripts/release-assets/DETAILS.md` § The dry run). D3
+(`docs/specs/windows-port-plan.md`): the Store's MSIX first, plus an unsigned "Run anyway" NSIS installer on the
+website; no code-signing certificate.
+
+What a Windows release adds (rows in the manifest):
+
+- `Cmdr_<version>_x64-setup.exe` plus its `.sig`: the per-user NSIS installer, the website's download and the Windows
+  updater's payload (`windows-x86_64`). Unsigned (no Authenticode) until D3 step 3; its minisign signature names the
+  version (`--app-version`), which the updater requires.
+- `Cmdr_<version>_x64.msix`: the Store package, unsigned (the Store signs it). Its updater is off, the Store updates it
+  (`apps/desktop/packaging/msix/DETAILS.md`). Only from Windows' `StorePackageSince` in `ShippedOSes`
+  (`scripts/release-assets/manifest/shipping.go`): before it, the leg ships without the MSIX.
+- `cmdr-group-policy-<version>.zip`: the ADMX and en-US ADML files (`apps/desktop/packaging/group-policy/`), for admins.
+- `Cmdr_<version>_windows_x64.rust.cdx.json`: the Rust SBOM of the Windows build, attested against the installer and the
+  MSIX.
+- `Cmdr_<version>_security-advisories.json` plus its `.sig`: the signed advisory list, named in `latest.json`'s
+  `securityAdvisories`, since a Windows install can't read the list inside its update before running it. It ships with
+  the Windows (or Linux) files; a macOS-only release stays byte-identical.
+
+### Windows never holds the macOS release
+
+The Windows files are the release's Windows leg (`scripts/release-assets/manifest/legs.go`), and the leg is all or
+nothing: a release carries it only when every file and signature of it is up by the time the release's contents are
+fixed. Otherwise the release ships macOS alone, with a `::warning::` naming what the leg lacked, and Windows installs
+stay on their version until a later release carries their leg. No macOS job needs a Windows job, and the Windows jobs
+are `continue-on-error`, so a red or slow Windows build never turns the run red or delays a macOS hotfix.
+
+- **`ci` mode**: the contents are fixed by `publish`'s one look at the release ("Generate latest.json"). The read-back,
+  the checksums, and the mirror follow the `latest.json` it wrote, and a re-run keeps that file's legs (the mirror's
+  files are immutable). `windows-publish` refuses to upload once `latest.json` is up, so a late leg never sits on the
+  release unreferenced.
+- **`local` mode**: the contents are fixed when the laptop signs. `release-finish.sh` stops waiting once the build run's
+  macOS jobs are green (it doesn't wait for the Windows ones), signs the macOS archives, and signs the Windows leg only
+  if it's whole on the draft and passes provenance and vetting. To ship Windows in a `local` release whose Windows jobs
+  are still going, wait for them before running `release-finish.sh` (it's resumable).
+- **A prerelease tag** (`0.80.0-beta.1`) builds no Windows leg at all: the Store's MSIX version is `X.Y.Z.0`. The plan
+  says so in a `::notice::` and sets `ships-windows=false`.
+
+### How it runs
+
+1. **`windows-build`** (`windows-2025`, no secrets): compiles once (`tauri build --no-bundle`), keeps that unbundled
+   `Cmdr.exe` for the MSIX, bundles the NSIS installer (`tauri.windows.conf.json` makes no updater artifact: the
+   bundler's signature can't name the version), packs the MSIX (`./scripts/windows-package.sh msix`, Microsoft's winapp
+   CLI, pinned with its SHA-256), zips the policy template, vets the installer (`release-nsis.sh`), and hands exactly
+   the planned files on as an artifact.
+2. **`windows-publish`** (`release` environment, after macOS's `sign` so the release exists): takes from the artifact
+   exactly the Windows files the manifest names for this version and refuses anything else by name
+   (`release-assets.sh stage`, the trusted side's intake, as `sign` takes exactly one `Cmdr` per artifact), writes the
+   advisory list from its own checkout, vets the installer, and in `ci` mode signs only those names
+   (`tauri signer sign --app-version <v>` for the installer) and verifies each new signature against the keys the app
+   ships (`release-finish.sh -verify-dir … -leg windows`). Then it uploads those names and their `.sig` files with a
+   digest check (`scripts/release-upload.sh`). In `local` mode it uploads no `.sig`: `release-finish.sh` signs the leg.
+3. **`windows-attest`** attests the Windows files as published, so the laptop can verify them without `attest` waiting
+   for the leg.
+4. `vet-update-archives` re-vets the installer as published when it's up by then, `publish` writes the Windows
+   `platforms` entry, `downloads`, and `securityAdvisories` when it carries the leg, and `attest` attests the Windows
+   SBOM.
+
+`vet-nsis` reads the installer without running it: its own version resource, the app it packs (version and publisher),
+and its uninstall entry. It names the build; provenance and the updater signature prove where it came from
+(`scripts/release-nsis/nsis/nsis.go`).
+
+### What turning it on waits on (David)
+
+Each step is David's, in order. Nothing here needs a certificate or a secret beyond the updater key the `release`
+environment already holds.
+
+1. **Open the Partner Center account** as Rymdskottkärra AB, a company account (free, per D3): start at
+   <https://storedeveloper.microsoft.com/> (Get started › Company account), Microsoft's only supported entry for company
+   onboarding; Partner Center's own registration page opens the legacy flow (verified on storedeveloper.microsoft.com
+   and Microsoft Learn "Steps to open a developer account", read 2026-11-22). Microsoft verifies the company, which can
+   take days. What to have at hand, the steps, and where companies get stuck: #1348.
+2. **Reserve the app name** "Cmdr" in Partner Center › Apps and games › New product › MSIX or PWA app.
+3. **Copy the product identity** from that product's Product management › Product identity into
+   `apps/desktop/packaging/msix/identity.json`'s `release` block: `Package/Identity/Name` into `name`,
+   `Package/Identity/Publisher` (the `CN=…` string) into `publisher`, and `Package/Properties/PublisherDisplayName` into
+   `publisherDisplayName`. These are public values, not secrets: commit them. Until then the `PLACEHOLDER_` values make
+   `windows-package msix` fail with a pointer here, so a Windows release can't ship a made-up identity. In the same
+   commit, flip `TestTheReleaseIdentityFailsLoudlyWhileItsAPlaceholder` and the last assertion of
+   `TestStoreIdentityFollowsIdentityJSON` (`scripts/windows-package/msix_test.go`), which pin the placeholder. From then
+   on the weekly Store package build (§ The Microsoft Store) packs the real identity.
+4. **Review the copy**: the MSIX's display name and description (`apps/desktop/packaging/msix/Package.appxmanifest`),
+   and the NSIS installer's publisher, copyright, and short description
+   (`apps/desktop/src-tauri/tauri.windows.conf.json`). A changed publisher means re-running
+   `scripts/release-nsis/nsis/testdata/gen.sh` for the dry run's installer.
+5. **Try a local build first** (§ Building the Windows packages locally) and install both on a Windows machine.
+6. **Turn it on**, in one commit:
+   1. Add `{OS: Windows, Since: "<the next version>"}` to `ShippedOSes` (never an empty `Since`: older releases must
+      resolve as they were published, so the mirror, `release-evidence`, and a pending draft keep reading them right).
+      Add `StorePackageSince: "<the same version>"` only once step 3's identity is committed; without it the leg ships
+      the NSIS installer and no MSIX, and setting it later (to a later version) adds the MSIX from then on.
+   2. Update `TestWindowsShipsOnlyOnceTurnedOn`.
+   3. Drop `securityAdvisories` from `NOT_WRITTEN_YET` in `crates/cmdr-update-manifest/src/tests.rs`, with a
+      `latest.built.json` fixture that carries the member (`scripts/release-assets/DETAILS.md` § Update payloads off
+      macOS), so the readers' field-name guard covers it.
+
+   The next tag builds and publishes the Windows files; watch `windows-build`, `windows-publish`, and `windows-attest`
+   in that run, and check `publish` carried the leg (no "ships without its windows files" warning).
+
+7. **Submit the MSIX** to the Store by hand from Partner Center (upload `Cmdr_<version>_x64.msix` from the release)
+   until task 57 automates the submission. Store certification takes hours to days. What the first submission asks for:
+   § The Microsoft Store.
+
+8. **Make the download public**, once that release is out: add `windows` to `PUBLIC_DOWNLOAD_OSES` in
+   `apps/api-server/wrangler.toml`. That one line turns the Windows download on at the API server's
+   `/download/:version/:os/:arch` route (task 31) and on the website, whose buttons, download section, and
+   `/trust#windows` read the same line at build time (`apps/website/DETAILS.md` § Download platforms). Until then a
+   release carries the Windows files with the site still offering macOS only. The two deploy from separate workflows, so
+   `deploy-website` first waits until the API serves the Windows file
+   (`apps/website/scripts/wait-for-public-downloads.sh`, up to 15 minutes; a timeout fails the job and the old
+   macOS-only site stays up, so re-run it once `deploy-api-server.yml` is green).
+
+**Rolling the Windows download back** (a bad build, or a wrong flip), in this order:
+
+1. Remove `windows` from `PUBLIC_DOWNLOAD_OSES` and land it. The API refuses Windows downloads the moment its deploy
+   finishes; the site drops its Windows buttons, cards, and `/trust#windows` when `deploy-website` finishes, a few
+   minutes later. In between, a Windows button answers the API's 404, which is the safe side: nobody gets the bad build.
+   The wait step has nothing to wait for (only macOS is public), so the site deploy doesn't stall.
+2. If the build itself is bad, ship a fixed release before turning Windows back on (step 8 again), and leave the bad
+   release's files alone: release files are immutable, and the API no longer serves them.
+
+Turning it on also wants, though nothing breaks without it: the Store link and the fuller "Run anyway" explainer on the
+website (task 58). In `local` mode, `windows-publish` is a second `release` environment approval if it arrives after you
+approved `sign`.
+
+### The Microsoft Store (not live yet)
+
+**Not live**: no Partner Center account yet (#1348), and nothing submits anything. The route, each finding's source, and
+what's left: `docs/notes/windows-port/store-distribution.md`. David chose the Store for the first Windows alpha
+(2026-11-24); the NSIS installer stays the internal test build.
+
+What's ready:
+
+- **The package, as a CI artifact**: `.github/workflows/windows-store-package.yml` compiles the app on `windows-2025`,
+  packs the MSIX, verifies it, and keeps it as `cmdr-store-package-<version>-<identity>` for 14 days. It runs on PRs
+  that touch the packaging, weekly, and by hand (`gh workflow run windows-store-package.yml --ref <branch>`). It holds
+  no secrets and publishes nothing. Its identity is `windows-package store-identity`'s answer: the dev identity while
+  `identity.json` holds placeholders, Partner Center's once step 3 above commits it, so that day's next run is a package
+  the Store takes.
+- **A package's updater stands down**: a Store-signed package is `NotUpdatable::StorePackage`, and Settings says the
+  Microsoft Store keeps it up to date; any other package (the CI artifact's dev identity, a sideload) is
+  `SideloadedPackage` and says it doesn't update itself (`apps/desktop/src-tauri/src/updater/DETAILS.md` § Who may
+  check). Cmdr's managed update keys don't reach a package.
+
+The first submission, by hand in Partner Center (the CLI can't create the first one):
+
+1. **Packages**: the MSIX from a release, or from the artifact once it carries the release identity.
+2. **Properties**: category, and the privacy policy URL (`https://getcmdr.com/privacy-policy`, once it covers Windows).
+3. **Age ratings**: the IARC questionnaire.
+4. **Submission options**: why Cmdr declares `runFullTrust` (a desktop file manager that reads and writes the user's
+   files and drives with the user's own rights).
+5. **Pricing and availability**: the audience (Private for the alpha: Public can't go back to Private), the price, and
+   the third-party purchase note if the Commercial license stays on Paddle (policy 10.8.2).
+6. **Store listing**: David's copy, screenshots, and the BSL as additional license terms.
+
+Later submissions go through the Microsoft Store Developer CLI (`msstore`, Microsoft's
+`microsoft/microsoft-store-apppublisher` action) from the release pipeline, which waits on an Entra ID tenant linked to
+Partner Center, an app registration, and four repo secrets: `PARTNER_CENTER_TENANT_ID`, `PARTNER_CENTER_SELLER_ID`,
+`PARTNER_CENTER_CLIENT_ID`, and `PARTNER_CENTER_CLIENT_SECRET`. The CLI updates free products only.
+
+The MSIX has its own switch so a missing Store identity can't hold the NSIS installer back: `windows-build` packs it
+(with `-identity release`) only when the plan names it, which it does from Windows' `StorePackageSince`. Set that before
+the identity is committed and the Windows leg fails at packing, NSIS included, so commit the identity first.
+
+### Building the Windows packages locally
+
+On a Windows machine with the repo's toolchain (the builder: `ssh mami`, `docs/tooling/ci.md` § Windows lane), plus the
+winapp CLI on `PATH` (the release zip, unpacked: no installer needed):
+
+```bash
+cd apps/desktop && pnpm tauri build --no-bundle            # once
+cp ../../target/release/Cmdr.exe /tmp/Cmdr.exe              # the unbundled exe, for the MSIX
+pnpm exec tauri bundle --bundles nsis                       # target/release/bundle/nsis/Cmdr_<v>_x64-setup.exe
+cd ../.. && ./scripts/windows-package.sh msix -version <v> -exe /tmp/Cmdr.exe -out Cmdr_<v>_x64.msix -identity dev
+./scripts/release-nsis.sh -version <v> target/release/bundle/nsis/Cmdr_<v>_x64-setup.exe
+```
+
+Run the dev MSIX unpacked in Developer Mode (no certificate; the steps are in `apps/desktop/packaging/msix/DETAILS.md` §
+The two identities), and the installer with `Cmdr_<v>_x64-setup.exe /S` (uninstall:
+`%LOCALAPPDATA%\Cmdr\uninstall.exe /S`). The last verified run: `docs/notes/windows-port/build-progress.md`.
+
 ## How updates work
 
 - App asks `https://api.getcmdr.com/update-check/<version>?arch=<arch>` on start and every 3 hours by default
@@ -1311,6 +1571,15 @@ Fix the cause, then run it again; it picks up where the release stands.
 - **"the finishing run failed again"**: it already re-ran the failed jobs once. Read the run; § Publish job failed but
   builds succeeded applies, as does § The attest or sbom job failed. ❌ Don't dispatch a fresh run by hand once
   `publish` has marked the release Latest: the guard refuses it. Re-run the failed jobs instead.
+
+### Notarization answers 403, "A required agreement is missing or has expired"
+
+Apple published a new developer agreement and the account holder hasn't accepted it, so it refuses every notarization
+for the team. The first `sign` job to reach `Bundle, sign, and notarize` fails and the other two are cancelled. David
+signs in at developer.apple.com/account and accepts the agreement in the banner (and any pending one under Business in
+App Store Connect). Then it's the flake path: `gh run rerun <id> --failed`, David approves "Review deployments" again (a
+re-run asks anew), and `release-finish.sh` runs again. Nothing was signed or published, so no abort. (v0.61.0,
+2026-11-13: accepted, re-run right away, passed.)
 
 ### Apple notarization is slow (the `sign` job times out)
 

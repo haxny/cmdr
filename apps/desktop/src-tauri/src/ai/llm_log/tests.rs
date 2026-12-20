@@ -1,6 +1,6 @@
 //! Tests for the LLM call logger.
 //!
-//! The pure helpers (slug, counter, file name, redaction round-trip) are tested directly and
+//! The pure helpers (slug, counter, filename, redaction round-trip) are tested directly and
 //! deterministically. The orchestration tests drive [`record_request`] / [`CallLog::log_response`]
 //! against a per-test temp directory: the file write is on a detached thread, so they poll for
 //! the files with a bounded timeout. Each temp dir is unique, so the per-session `COUNTERS`
@@ -257,6 +257,15 @@ fn disabled_logging_records_nothing() {
     let result = log_request(&LlmLogContext::agent_chat(1), sample_request_info("x"), json!({}));
     assert!(result.is_none(), "a disabled logger yields no handle");
     set_enabled(true); // restore for any same-process follow-up
+}
+
+/// `cmdr.timestamp` is RFC 3339 UTC with exactly three fraction digits and `Z`.
+#[test]
+fn the_log_timestamp_is_millis_utc_with_z() {
+    let stamp = now_iso8601();
+    assert!(stamp.ends_with('Z'), "{stamp}");
+    let parsed = crate::timestamps::parse_rfc3339(&stamp).expect("parses");
+    assert_eq!(crate::timestamps::rfc3339_millis_z(parsed), stamp);
 }
 
 #[test]

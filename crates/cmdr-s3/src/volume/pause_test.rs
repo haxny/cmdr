@@ -19,6 +19,7 @@ use tokio::sync::Notify;
 
 use super::S3Volume;
 use super::fake_s3::FakeS3;
+use super::test_support::at;
 use super::testing::BytesSource;
 
 const MIB: usize = 1024 * 1024;
@@ -121,7 +122,7 @@ fn start_write(
     cancel: Arc<std::sync::atomic::AtomicBool>,
 ) -> tokio::task::JoinHandle<Result<u64, VolumeError>> {
     let volume = Arc::clone(volume);
-    let path = volume.root().join(key);
+    let path = at(&*volume, key);
     let signal = Arc::clone(&source.signal);
     let pause_at = pause_at.map(|at| (at.past, Arc::clone(&at.raised)));
     let paused_once = std::sync::atomic::AtomicBool::new(false);

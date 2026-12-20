@@ -9,6 +9,7 @@ export {
   setListingNameFilter,
   getFileRange,
   findFileIndex,
+  findPathIndex,
   compareDirectories,
   countFolderSizes,
   cancelFolderSizeCount,
@@ -29,6 +30,7 @@ export {
   clearSelfDragOverlay,
   setSelfDragResolvedOperation,
   getPathLimits,
+  getNameRules,
   pathExists,
   pathExistsChecked,
   destinationExists,
@@ -52,6 +54,10 @@ export {
 } from './file-listing'
 // Streaming-listing event payload types, from the typed-events bindings via `file-listing.ts`.
 export type { CompareDirectoriesMode, CompareDirectoriesResult } from './file-listing'
+export { getHomeFolder } from './home-folder'
+// Native path text (drops, pickers) crossed to app text: the one door (#1311).
+export { onAppPathDragDrop, pickOneAsAppPath, chooseSaveTarget } from './native-paths'
+export type { AppPathDragDropEvent } from './native-paths'
 export type {
   ListingOpeningEvent,
   ListingStalledEvent,
@@ -61,6 +67,8 @@ export type {
   ListingRespelledEvent,
   ListingErrorEvent,
   ListingCancelledEvent,
+  ParentRowSwitch,
+  TopFolderParent,
 } from './file-listing'
 // A listing read that found its listing gone, for the pane that shows it to re-list.
 export { onListingGone, ListingLookupFailure, asListingLookupError } from './listing-gone'
@@ -82,7 +90,6 @@ export {
   viewerSearchCancel,
   viewerGetStatus,
   viewerClose,
-  viewerSetupMenu,
   viewerSetWordWrap,
   viewerSetSearchInputFocused,
   viewerSetHistoryState,
@@ -163,6 +170,7 @@ export type {
   OpenTerminalError,
   OpenTerminalOutcome,
   PaneContextMenuFacts,
+  RevealError,
   TerminalApp,
   TerminalAppList,
   TextEditorApp,
@@ -201,11 +209,11 @@ export {
   registerKnownDialogs,
   setFileOperationsBlocked,
   setCommandsRefusedOverDialog,
-  setMenuMnemonicsSuspended,
   updateMenuContext,
   updateServicesSelection,
   activateWindowMenu,
   syncMenuShowHidden,
+  syncMenuShowMenuBar,
   updateViewModeMenu,
   updateSortMenu,
   showMainWindow,
@@ -224,7 +232,6 @@ export {
   showChildWindow,
   updateMenuAccelerator,
   setUiLanguage,
-  getMenuBarTitleMnemonics,
 } from './app-state'
 export type { PaneFileEntry, PaneState, McpTabInfo, RequestedSort, SelectedRows, ServicesSelection } from './app-state'
 
@@ -238,6 +245,7 @@ export {
   refreshVolumes,
   getDefaultVolumeId,
   resolvePathVolume,
+  liveVolumePath,
   resolveLocation,
   getVolumeSpace,
   ejectAllOnDisk,
@@ -278,8 +286,6 @@ export {
   listNetworkHosts,
   getNetworkDiscoveryState,
   resolveNetworkHost,
-  listSharesOnHost,
-  prefetchShares,
   getKnownShareByName,
   updateKnownShare,
   getUsernameHint,
@@ -287,7 +293,6 @@ export {
   forgetSmbLinkTarget,
   listSmbLinkConsents,
   saveSmbCredentials,
-  getSmbCredentials,
   hasCachedSmbCredentials,
   deleteSmbCredentials,
   isUsingCredentialFileFallback,
@@ -297,9 +302,15 @@ export {
   upgradeToSmbVolumeWithCredentials,
   systemHasSavedSmbPassword,
   upgradeToSmbVolumeUsingSavedPassword,
+  systemSavedSmbAccount,
+  listSharesWithSystemSavedPassword,
   getSmbDirectConnectionEnabled,
   setSmbDirectConnectionEnabled,
   type DirectConnectionSwitch,
+  getSmbShareParent,
+  shareParentFromWire,
+  setSmbShareParentRow,
+  type ShareParent,
   reconnectVolume,
   reconnectVolumeWithCredentials,
   rememberVolumeSignIn,
@@ -309,8 +320,7 @@ export {
   type UpgradeResult,
   connectToServer,
   setSmbAccountPreference,
-  showNetworkHostContextMenu,
-  onNetworkHostContextAction,
+  smbHostHasMounts,
   onNetworkHostFound,
   onNetworkHostLost,
   onNetworkHostResolved,
@@ -433,8 +443,8 @@ export type { RowBeside } from '#lib/ipc/bindings.js'
 /** Which dialog a scan preview walks for (`startScanPreview`). */
 export type { ScanPreviewPurpose } from '#lib/ipc/bindings.js'
 
-/** Whether a transfer leaves Finder's `.DS_Store` and AppleDouble `._*` files out (#314). */
-export type { MacOnlyFiles } from '#lib/ipc/bindings.js'
+/** Whether a transfer leaves OS junk files out (#314). */
+export type { OsJunkFiles } from '#lib/ipc/bindings.js'
 
 // Write + scan-preview event payload types, from typed events via `write-operations.ts`.
 export type {
@@ -518,14 +528,12 @@ export {
   archiveAskCmdrConversation,
   resolveAskCmdrAttachments,
   askCmdrLegacyOptIn,
-  askCmdrEnabledChanged,
   askCmdrConversationCost,
   askCmdrCostSummary,
   askCmdrModelWindow,
   askCmdrSlotStatus,
   askCmdrMemoryFolder,
   askCmdrForgetMemory,
-  askCmdrWakeSettingsChanged,
   agentWakeStatus,
   onAgentWakeStatus,
   onAgentWakeStaged,
@@ -658,6 +666,7 @@ export {
   onMenuBarRebuilt,
   onOpenWithCopyRefused,
   onFileAssociationPicked,
+  onOpenWithNoPlainPath,
   onOpenWithNotOnThisMac,
   onOpenWithCopyLaunched,
 } from './menu-events'
@@ -671,6 +680,7 @@ export {
   onDragModifiers,
   onDragOutSessionStarted,
   onDragOutSessionComplete,
+  onDragOutEnded,
   onDragPayloadKind,
   onPromiseDropStarted,
   onPromiseDropReady,
@@ -832,7 +842,14 @@ export type {
 } from './mtp'
 
 // Rename
-export { checkRenamePermission, checkRenameValidity, getTrashDir, moveToTrash, renameFile } from './rename'
+export {
+  checkRenamePermission,
+  checkRenameValidity,
+  getTrashDir,
+  moveToTrash,
+  openTrashView,
+  renameFile,
+} from './rename'
 export type { RenameConflictFileInfo, RenameValidityResult } from './rename'
 export type { MutationWaitOptions } from './mutation-reply'
 
@@ -906,11 +923,25 @@ export type {
   McpServerOutcome,
 } from './settings'
 
+// "Tell me about this": the card's stream and cancel
+export { startAbout } from './about'
+export type { AboutRequestHandle } from './about'
+
 // Tab context menu
 export { showTabContextMenu, onTabContextAction } from './tab'
 
 // A file list header's Sort by popup
 export { showDateSortMenu, onDateSortMenuPick } from './date-sort-menu'
+
+// The menus a page draws: the in-window bar, the viewer's bar, Windows' in-page right-click menus
+export {
+  followMenuBar,
+  getViewerMenuBar,
+  openContextMenuInPage,
+  pickContextMenuItem,
+  pickMenuBarItem,
+  registerContextMenuDrawer,
+} from './in-page-menus'
 
 // Function key bar context menu
 export { showFunctionKeyBarContextMenu, onFunctionKeyBarHideRequested } from './function-key-bar'
@@ -923,8 +954,9 @@ export {
   readClipboardText,
   clearClipboardCutState,
   pasteClipboardAsFile,
+  asClipboardFilesError,
 } from './clipboard-files'
-export type { ClipboardReadResult, PastedClipboardFile } from './clipboard-files'
+export type { ClipboardFilesError, ClipboardReadResult, PastedClipboardFile } from './clipboard-files'
 
 // Search (whole-drive file search)
 export {
@@ -1118,6 +1150,8 @@ export type {
 // Servers: one command family over SFTP, WebDAV, and SMB hosts
 export {
   listSavedServers,
+  savedServerOfShareList,
+  shareListHost,
   newServerAttemptId,
   SavedPlaceFailure,
   asSavedPlaceRefusal,
@@ -1135,6 +1169,7 @@ export {
   updateSavedSmbHost,
   ejectAndUpdateSavedSmbHost,
   updateSavedS3Account,
+  saveS3AccountRoot,
   forgetSavedSmbHost,
   forgetSavedSmbHostPassword,
 } from './servers'

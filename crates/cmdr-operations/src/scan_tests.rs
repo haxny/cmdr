@@ -45,7 +45,7 @@ fn plain_walk_context<'a>() -> WalkContext<'a, String> {
         on_file: None,
         online_only: None,
         sidecars: &NO_SIDECARS,
-        mac_only: cmdr_fs::mac_only_files::MacOnlyFiles::Include,
+        os_junk: cmdr_fs::os_junk_files::OsJunkFiles::Include,
     }
 }
 
@@ -118,6 +118,10 @@ fn walk_reports_type_and_totals_per_top_level_source() {
 /// FILE source even when it points at a directory.
 #[test]
 fn walk_reports_a_symlinked_directory_source_as_a_file() {
+    // A link needs Developer Mode or elevation on Windows.
+    if cmdr_fs::testing::skip_without_symlinks() {
+        return;
+    }
     let dir = cmdr_fs::testing::TestDir::new("scan-per-path-symlink");
     let root: &Path = &dir;
     fs::create_dir(root.join("real")).unwrap();
@@ -142,6 +146,25 @@ fn test_top_level_source_path_file() {
 fn test_top_level_source_path_nested() {
     let fi = make_file_info("/home/user/docs/mydir/sub/file.txt", "/home/user/docs");
     assert_eq!(top_level_source_path(&fi), PathBuf::from("/home/user/docs/mydir"));
+}
+
+/// The source comes back byte for byte as the start spelled it, ❌ never re-joined. A walk
+/// joins a folder's children with `Path::join`, which writes `\` on Windows, so a re-join
+/// of `source_root` and the first name turned a start's `C:/x/dir/old.iso` into
+/// `C:/x/dir\old.iso`, and a caller keyed on the sent path (the suggested-ops decorator)
+/// never heard the source finish. Runs on every OS; the Windows lane is where a join differs.
+#[test]
+fn the_top_level_source_keeps_the_spelling_the_start_gave_it() {
+    let file = make_file_info("C:/x/dir/old.iso", "C:/x/dir");
+    assert_eq!(
+        top_level_source_path(&file).as_os_str().as_encoded_bytes(),
+        b"C:/x/dir/old.iso"
+    );
+    let walked = FileInfo {
+        path: Path::new("/x/dir").join("sub").join("f.txt"),
+        ..make_file_info("", "/x")
+    };
+    assert_eq!(top_level_source_path(&walked).as_os_str().as_encoded_bytes(), b"/x/dir");
 }
 
 #[test]
@@ -218,7 +241,7 @@ fn run_walker_with_sources(sources: &[PathBuf]) -> WalkOutcome {
         on_file: None,
         online_only: None,
         sidecars: &NO_SIDECARS,
-        mac_only: cmdr_fs::mac_only_files::MacOnlyFiles::Include,
+        os_junk: cmdr_fs::os_junk_files::OsJunkFiles::Include,
     };
     for source in sources {
         let source_root = source.parent().unwrap_or(source);
@@ -554,6 +577,10 @@ mod online_only_tally {
     /// a link moves the link, so the walk never asks about one.
     #[test]
     fn a_symlink_in_the_tree_is_never_asked_about() {
+        // A link needs Developer Mode or elevation on Windows.
+        if cmdr_fs::testing::skip_without_symlinks() {
+            return;
+        }
         let scratch = TestDir::new("walk_online_only_symlink");
         let folder = scratch.join("Work");
         fs::create_dir_all(&folder).expect("fixture tree");

@@ -16,6 +16,7 @@
 //! on/off switch, and the device a search walk must not leave. Either verdict
 //! means no row at all, not just no descent.
 
+use crate::indexing::paths::app_text::native_text;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -91,6 +92,10 @@ mod heartbeat_tests;
 #[cfg(test)]
 mod live_emit_tests;
 #[cfg(test)]
+mod maps_feed_tests;
+#[cfg(test)]
+mod non_utf8_names_tests;
+#[cfg(test)]
 mod policy_tests;
 #[cfg(test)]
 mod test_fixtures;
@@ -159,6 +164,18 @@ impl ScanRoot {
     /// the seeded epoch.
     fn is_volume(self) -> bool {
         self == ScanRoot::Volume
+    }
+
+    /// The writer message that carries this walk's rows. Only the volume walk feeds
+    /// the writer's accumulator maps: it alone ends in the `Maps` aggregate that
+    /// reads them, while a `Rebuild` or `Virgin` walk ends in
+    /// `ComputeSubtreeAggregates` (`WriteMessage::InsertSubtreeEntries`).
+    fn insert_message(self, rows: Vec<crate::indexing::store::EntryRow>) -> WriteMessage {
+        if self.is_volume() {
+            WriteMessage::InsertEntriesV2(rows)
+        } else {
+            WriteMessage::InsertSubtreeEntries(rows)
+        }
     }
 
     /// Whether this walk must stay on the device it started on.
@@ -741,12 +758,12 @@ fn run_scan(
         // walk from `ROOT_ID` misses at the very first component on a mount-rooted
         // volume, and a subtree outside the mount root has no entry here at all.
         let root_id = if is_volume_root {
-            resolve_scan_root(&conn, root, true).map_err(|e| ScanError::WriterSend(e.to_string()))?
+            resolve_scan_root(&conn, "/", true).map_err(|e| ScanError::WriterSend(e.to_string()))?
         } else {
             let index_root = space
-                .index_relative(&root.to_string_lossy())
+                .index_relative(&native_text(root))
                 .ok_or_else(|| ScanError::OutsideIndex(root.to_path_buf()))?;
-            resolve_scan_root(&conn, Path::new(&index_root), false).map_err(|e| ScanError::WriterSend(e.to_string()))?
+            resolve_scan_root(&conn, &index_root, false).map_err(|e| ScanError::WriterSend(e.to_string()))?
         };
         // An add-only walk is safe only over ground the index holds nothing for.
         // Asked in the same breath as the resolve, on the same connection, because
@@ -908,6 +925,13 @@ fn run_scan(
         pluralize(snap.dirs_found, "dir"),
         start.elapsed().as_millis()
     );
+    let kept_lossy = crate::indexing::paths::app_text::names_kept_lossy();
+    if kept_lossy > 0 {
+        log::info!(
+            "Scanner: {} in this process kept a lossy spelling, since the app path can't hold them yet",
+            pluralize(kept_lossy, "name")
+        );
+    }
 
     Ok(ScanOutcome {
         summary: ScanSummary {

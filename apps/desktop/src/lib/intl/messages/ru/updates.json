@@ -23,9 +23,9 @@
   "@updates.toast.ready": {
     "sourceHash": "622668e"
   },
-  "updates.toast.readyDetail": "Можно перезапустить сейчас, а можно ничего не делать: обновление включится при следующем запуске Cmdr.",
+  "updates.toast.readyDetail": "{platform, select, macos {Можно перезапустить сейчас, а можно ничего не делать: обновление включится при следующем запуске Cmdr.} windows {Cmdr закроется, чтобы установить обновление, а затем откроется снова.} other {Cmdr завершит работу, чтобы установить обновление, а затем откроется снова.}}",
   "@updates.toast.readyDetail": {
-    "sourceHash": "42ce099"
+    "sourceHash": "12ced25"
   },
   "updates.toast.securityFix": "Это обновление устраняет {count, plural, =1 {проблему безопасности} one {# проблему безопасности} few {# проблемы безопасности} many {# проблем безопасности} other {# проблемы безопасности}}.",
   "@updates.toast.securityFix": {
@@ -107,6 +107,18 @@
   "updates.status.installing": "Установка v{next} (текущая версия: v{prev})…",
   "@updates.status.installing": {
     "sourceHash": "214ef12"
+  },
+  "updates.status.noBuildForThisPlatform": "Вышла новая версия Cmdr, но для этой системы ее пока нет. Проверьте еще раз позже.",
+  "@updates.status.noBuildForThisPlatform": {
+    "sourceHash": "0644008"
+  },
+  "updates.status.updatedByStore": "Эту копию Cmdr обновляет Microsoft Store.",
+  "@updates.status.updatedByStore": {
+    "sourceHash": "1911f15"
+  },
+  "updates.status.sideloadedPackage": "Эта копия Cmdr не обновляется сама. Чтобы обновить ее, установите пакет новой версии.",
+  "@updates.status.sideloadedPackage": {
+    "sourceHash": "1f5dc43"
   },
   "updates.status.managedOff": "Обновлениями Cmdr управляет ваша организация.",
   "@updates.status.managedOff": {

@@ -12,12 +12,20 @@
 
 mod platform;
 
-use std::path::Path;
+use cmdr_fs::app_path::PathArithmetic;
 
 use cmdr_fs::file_extension::needs_package_lookup;
 use cmdr_listing::ListingId;
 
 use crate::listing_host::listings;
+
+/// Whether the OS presents the one folder at `path` as an item, beyond the list
+/// (`NSURLIsPackageKey` on macOS, `false` elsewhere). Blocking: call it from an
+/// 8 MB-stack pool thread, ❌ never the async executor or rayon. For a card asking
+/// about one folder; a listing's visible range goes through [`enrich`].
+pub(crate) fn is_package_to_the_os(path: &str) -> bool {
+    platform::is_package_to_the_os(path)
+}
 
 /// The paths among `paths` only macOS can answer: a dotted name the package
 /// list doesn't know. A row with no dot, or a listed suffix, is never asked.
@@ -25,10 +33,12 @@ pub(crate) fn lookup_candidates(paths: Vec<String>) -> Vec<String> {
     paths
         .into_iter()
         .filter(|path| {
-            Path::new(path)
-                .file_name()
-                .and_then(|name| name.to_str())
-                .is_some_and(needs_package_lookup)
+            // A row's path is app text (a POSIX `/x` stays POSIX on Windows): its last
+            // name by the app path's own split.
+            matches!(
+                crate::commands::wire_path::read_on_volume(path),
+                Ok(path) if path.file_name().is_some_and(needs_package_lookup)
+            )
         })
         .collect()
 }

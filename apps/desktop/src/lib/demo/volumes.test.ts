@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEMO_HOME, DEMO_VOLUME_ID } from './demo-tree.js'
-import { demoPath, volumeAnswers } from './volumes.js'
+import { demoLocations, demoPath, mainVolumeName, volumeAnswers } from './volumes.js'
 
 /** Calls one answer by its bindings name. */
 function ask(name: keyof typeof volumeAnswers, payload: Record<string, unknown> = {}): unknown {
@@ -26,6 +26,21 @@ describe('demoPath', () => {
   })
 })
 
+describe('the main volume’s name', () => {
+  it('is the one the desktop gives its main volume on the visitor’s OS', () => {
+    const main = (platform: 'macos' | 'windows' | 'linux') =>
+      demoLocations(platform).find((v) => v.category === 'main_volume')
+    expect(main('macos')).toMatchObject({ name: 'Macintosh HD', fsType: 'apfs' })
+    // An unlabeled system drive, as `WindowsDrive::display_name` reads it, and Linux's root row.
+    expect(main('windows')).toMatchObject({ name: 'C:', fsType: 'ntfs' })
+    expect(main('linux')).toMatchObject({ name: 'Root', fsType: 'ext4' })
+    expect(mainVolumeName('windows')).toBe('C:')
+    // A favorite names the volume it's on the same way.
+    const favorite = demoLocations('windows').find((v) => v.category === 'favorite')
+    expect(favorite?.favoriteTarget?.volumeName).toBe('C:')
+  })
+})
+
 describe('volume answers', () => {
   it('lists the main volume and the favorites, all writable and without a Trash', () => {
     const { data } = ask('listVolumes') as {
@@ -38,14 +53,20 @@ describe('volume answers', () => {
   })
 
   it('leaves the path questions to the engine, which sees every write', () => {
-    expect(volumeAnswers.pathExists).toBeUndefined()
-    expect(volumeAnswers.statPathsKinds).toBeUndefined()
+    expect('pathExists' in volumeAnswers).toBe(false)
+    expect('statPathsKinds' in volumeAnswers).toBe(false)
   })
 
   it('answers the default volume and resolves any path to the main one', () => {
     expect(ask('getDefaultVolumeId')).toBe(DEMO_VOLUME_ID)
     expect(ask('getE2eStartPath')).toBeNull()
     expect((ask('resolvePathVolume', { path: '/' }) as { volume: { id: string } }).volume.id).toBe(DEMO_VOLUME_ID)
+  })
+
+  // Regression: unanswered, `live_volume_path` rejected, `liveVolumePath` read that as `notReady`,
+  // and every restored tab opened as "Couldn't reach ~ … didn't respond in time", unlisted.
+  it('keeps a restored tab where it was: the demo volume never moves', () => {
+    expect(ask('liveVolumePath', { volumeId: DEMO_VOLUME_ID, path: '~' })).toEqual({ kind: 'keep' })
   })
 
   // Regression: unanswered, a search result's Go to file toasted "Couldn't reach that location's drive".

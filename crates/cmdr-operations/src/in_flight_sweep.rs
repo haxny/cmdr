@@ -48,6 +48,7 @@
 //! roots at `/` in its own namespace, so guessing from the path is how a sweep
 //! points `remove_file` at the user's Mac.
 
+use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -55,7 +56,10 @@ use super::{ItemHome, ItemKind, Ledger, Record, RecordedTemp, SweepTally, Tracke
 use crate::host::EngineHost;
 use crate::transfer_sides::root_is_listed;
 use crate::types::{KeptLeftover, LeftoversKeptEvent};
-use crate::unique_name::{NameCandidates, RESCUE_NAME_ATTEMPTS, recovered_sibling};
+use crate::unique_name::{
+    AppNameCandidates, NameCandidates, RESCUE_NAME_ATTEMPTS, recovered_sibling, recovered_sibling_app,
+};
+use cmdr_fs::app_path::AppPath;
 use cmdr_fs::log_private::LogPrivate;
 
 /// Settles the records an earlier run left that the local filesystem can answer
@@ -280,14 +284,27 @@ async fn settle_legacy(host: &EngineHost, temp: &RecordedTemp) -> Outcome {
             // `resolve`, not `get`: the site is passing a path, and a read-only
             // routed volume (an archive, a git snapshot) is one this sweep must
             // never delete through.
-            let resolved = host.volumes().resolve(&temp.volume_id, &temp.path).await;
+            let resolved = host
+                .volumes()
+                .resolve(&temp.volume_id, &crate::wire_paths::seam_path(&temp.path))
+                .await;
             let is_routed = resolved.is_routed();
             let Some(volume) = resolved.volume.filter(|_| !is_routed) else {
                 return Outcome::Deferred;
             };
-            Surface::Volume(volume).remove_temp(&resolved.path).await.into_outcome()
+            Surface::Volume(volume)
+                .remove_temp(&in_ledger(&resolved.path))
+                .await
+                .into_outcome()
         }
     }
+}
+
+/// An app path as the `std::path` value the sweep's records and surfaces speak (native on
+/// the local surface, the stored text on a volume one), losslessly: the module's one
+/// crossing, until the ledger's volume records carry app paths.
+fn in_ledger(path: &AppPath) -> Cow<'_, Path> {
+    path.as_std_legacy()
 }
 
 /// Whether a legacy record really names a staged partial.
@@ -366,7 +383,7 @@ async fn locate(host: &EngineHost, item: &TrackedItem) -> Located {
             let Some(volume) = host.volumes().get(volume_id) else {
                 return Located::Unreachable;
             };
-            let root = volume.root().to_path_buf();
+            let root = in_ledger(volume.root()).into_owned();
             // The registry can be a step ahead of the mount table on a drive
             // that is leaving again. An unreadable table is not evidence of
             // leaving, so only a definite "gone" holds the record back.
@@ -384,7 +401,10 @@ async fn locate(host: &EngineHost, item: &TrackedItem) -> Located {
             }
         }
         ItemHome::VolumeSpace { volume_id } => {
-            let resolved = host.volumes().resolve(volume_id, &item.path).await;
+            let resolved = host
+                .volumes()
+                .resolve(volume_id, &crate::wire_paths::seam_path(&item.path))
+                .await;
             let is_routed = resolved.is_routed();
             let Some(volume) = resolved.volume.filter(|_| !is_routed) else {
                 return Located::Unreachable;
@@ -392,7 +412,7 @@ async fn locate(host: &EngineHost, item: &TrackedItem) -> Located {
             let drive_name = Some(volume.name().to_string());
             Located::At {
                 surface: Surface::Volume(volume),
-                path: resolved.path,
+                path: in_ledger(&resolved.path).into_owned(),
                 destination,
                 drive_name,
             }
@@ -594,9 +614,22 @@ async fn recover(surface: &Surface, aside: &Path, destination: &Path, rescued: R
 /// [`recover`], answering the name the bytes are kept under, or `None` when
 /// they couldn't move and stay where they are (the record kept for a later try).
 async fn keep_beside(surface: &Surface, aside: &Path, destination: &Path, rescued: Rescued) -> Option<PathBuf> {
-    let recovered = recovered_sibling(destination);
-    let mut candidates = NameCandidates::for_file(&recovered);
-    // The bare ` (recovered)` name first; `NameCandidates` starts at ` (1)`.
+    // A volume's names split and join by the app path: on Windows `std::path` read a POSIX
+    // server's `a\b.txt` as `b.txt` in `a`, so the rescue went into a folder `a`. The local
+    // surface's names are the OS's own.
+    let app_recovered = match surface {
+        Surface::Volume(_) => Some(recovered_sibling_app(&crate::wire_paths::seam_path(destination))?),
+        Surface::Local => None,
+    };
+    let recovered = match &app_recovered {
+        Some(app) => crate::transfer::volume::into_std(app.clone()),
+        None => recovered_sibling(destination),
+    };
+    let mut candidates = match &app_recovered {
+        Some(app) => Candidates::Typed(AppNameCandidates::for_file(app)),
+        None => Candidates::Native(NameCandidates::for_file(&recovered)),
+    };
+    // The bare ` (recovered)` name first; the candidates start at ` (1)`.
     let mut candidate = recovered.clone();
     loop {
         match surface.rename_no_replace(aside, &candidate).await {
@@ -638,8 +671,34 @@ async fn keep_beside(surface: &Surface, aside: &Path, destination: &Path, rescue
             );
             return None;
         }
-        candidate = candidates.current();
-        candidates.advance();
+        candidate = match &mut candidates {
+            Candidates::Native(native) => {
+                let next = native.current();
+                native.advance();
+                next
+            }
+            Candidates::Typed(typed) => {
+                let next = crate::transfer::volume::into_std(typed.current()?);
+                typed.advance();
+                next
+            }
+        };
+    }
+}
+
+/// [`keep_beside`]'s ` (N)` names: the OS's split on the local surface, the app path's on
+/// a volume.
+enum Candidates<'a> {
+    Native(NameCandidates<'a>),
+    Typed(AppNameCandidates<'a>),
+}
+
+impl Candidates<'_> {
+    fn attempts(&self) -> u32 {
+        match self {
+            Candidates::Native(native) => native.attempts(),
+            Candidates::Typed(typed) => typed.attempts(),
+        }
     }
 }
 

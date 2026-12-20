@@ -119,8 +119,9 @@ and each is capped by an LRU of its own; `ResolvedVolume.routed` says which one 
   the drive and `route_serving` (every write gate behind it) refuses, ❌ never writing a real `Browse snapshots/` into
   what may be a repo. `apps/desktop/src-tauri/src/file_system/restic/DETAILS.md`.
 - **`RoutedKind::Archive`** (`manager/archive_routing.rs`), when the path crosses a `.zip` boundary. Confirming a
-  boundary on a remote parent (direct SMB / MTP) costs a `get_metadata` plus a four-byte `read_range` over the
-  network, where a local parent confirms with a zero-network `std::fs` stat and magic sniff.
+  boundary on a remote parent (direct SMB / MTP) costs a `get_metadata` plus a 512-byte `read_range` over the
+  network, where a local parent confirms with a zero-network `std::fs` stat and magic sniff. The confirm is
+  `cmdr-archive`'s (`confirm_archive_boundary_on_parent`); the manager keeps the registration, the LRU, and the watch.
 
 - **The leftmost CONFIRMED boundary wins.** The routes nest both ways (a `.zip` or a `.git/branches` inside a restic
   snapshot, a restic repo inside a git snapshot), so `resolve` collects every lexical boundary, tries them left to
@@ -147,6 +148,14 @@ and each is capped by an LRU of its own; `ResolvedVolume.routed` says which one 
   `GitPortalVolume` maps `/…/.git/branches/main/src` through `git::path::classify_in`, and the `ResticVolume`
   classifies `/…/Browse snapshots/latest/…` itself. Adoption sites read `resolved.path`, so the "path unchanged"
   contract lives in one place.
+- **The seam speaks app paths.** `resolve`, `resolve_to_list`, `resolve_local_only`, and the two archive predicates
+  take an `&AppPath`, and the archive route confirms, splits, and mints typed (`cmdr_archive`'s typed confirms,
+  `ArchiveVolume::new_at`), so a Windows pane's `C:/…/a.zip/x` routes where its native `C:\…` text never split. The
+  git and restic candidates (`cmdr_git::portal_route`, `cmdr_fs::restic_view`) still read `std::path`, so
+  `routing.rs`'s `lexical_spelling` crosses once for them, and the boundaries' left-to-right order counts that one
+  spelling's components. Callers still holding a `std::path` value cross at one named helper each, beside the seam that
+  hands it over (the engines' host traits in `listing_host/volumes.rs` and `operations_host/volumes.rs`, the viewer's
+  `requested_on_volume`); the plan's 10c record lists who removes each.
 - **Most readers ask `is_routed()`, not the kind.** Skipping drive-index enrich/verify follows from being routed at
   all: no kind's paths are real FS paths. A write path asks `RoutedKind::takes_writes` / `can_give_up_files`, which
   match exhaustively, so the next routed kind has to answer them (only an archive takes writes, through its edit
@@ -484,9 +493,10 @@ destination goes through, plus `path_exists`.
 
 ## Eject
 
-`eject/` (macOS+Linux) owns volume teardown across every kind, so it lives next to the `VolumeManager` and `Volume`
-trait it dispatches over: `mod.rs` holds the pipeline and `EjectError`, `unmount_tool.rs` the `diskutil` / `umount`
-subprocess, `disk_reach.rs` + `disk_target.rs` + `disk_flight.rs` + `pre_check.rs` (macOS) the per-physical-disk eject below, `holders/` the scan that
+`eject/` owns volume teardown across every kind, on every OS, so it lives next to the `VolumeManager` and `Volume`
+trait it dispatches over: `mod.rs` holds the pipeline and `EjectError`, `unmount_tool.rs` the tool run and its retries,
+`platform/` what each OS answers (the tool, `diskutil` on macOS and `umount` on Linux; ejectability; whether an SMB
+disconnect unmounts; Windows has no tool and ejects through `eject/platform/drive_flight.rs`, § "Windows: the drive flight"), `disk_reach.rs` + `disk_target.rs` + `disk_flight.rs` + `pre_check.rs` (macOS) the per-physical-disk eject below, `holders/` the scan that
 names a refusal's holders, and `escalate.rs` the normal-then-force takedown of an SMB mount that may be dead ("Eject and
 save" below).
 ❗ **`disk_target.rs` asks IOKit for the default port with the literal 0, ❌ never `kIOMainPortDefault`.** That global
@@ -817,6 +827,66 @@ that one mount left:
    may still land. The owner asks `is_ejecting_by_another`, not `is_ejecting`: its own adopted siblings read as ejecting
    until it lands.
 
+**Windows: the drive flight** (task 39b, `eject/platform/drive_flight.rs` + `eject/platform/windows.rs`). Windows has
+no unmount tool, so an ejectable drive's `DiskutilEject` runs a flight of its own over the drive's UNIT: every volume the
+request takes down with it (no `disk_reach`, no Eject all).
+
+1. **Which drives, and how** (`cmdr_fs::volume::windows_eject`, pure; the bus read is
+   `volumes/platform/windows/storage.rs`): a stick, card, or any `DRIVE_REMOVABLE` drive, and a fixed disk on USB,
+   FireWire, SD, or MMC take the whole DEVICE (`CM_Request_Device_EjectW` on the disk's nearest `DN_REMOVABLE` ancestor,
+   what the tray's "Safely remove" does); a disc comes out with its drive staying (lock, dismount,
+   `IOCTL_STORAGE_EJECT_MEDIA`); a mounted VHD, VHDX, or ISO detaches (lock, dismount, `DetachVirtualDisk` on its
+   backing file, the lock held until the detach returns), whatever drive type it reports, the parity of a macOS disk
+   image. Never the system drive, an internal disk (a hot-plug SATA port included: Explorer offers no Eject there and a
+   misclick takes a working disk offline), a share, a `subst`, or a RAM disk. Decision/Why per route and the API
+   evidence: the two files' headers.
+2. **The unit** (`volumes/platform/windows/device_tree.rs`, read on the blocking pool under `DISK_RESOLVE_DEADLINE`):
+   every local volume under the same removable device node (each partition of a stick, each slot of a multi-slot
+   reader), or on the same disk number for a disc or an image. ❗ Decision/Why: the request takes them all, and a copy
+   onto partition 2 runs between files and between a staged write's close and its rename with no handle open, so
+   Windows' veto can't protect it; only Cmdr's own refusal does. The unit's other volumes join the flight in the
+   ejecting set through the same claim a macOS disk flight makes (`in_flight::disk::join_or_own_disk`, keyed by
+   `UnitKey::as_u64`), so their own ejects join it; a unit another flight already owns is joined instead.
+3. **The sequence**: busy check over the unit (a transfer on ANY member answers `Busy`), the index stop of every member
+   through the gate (`release_for_unmount`, the same classification as `stop_indexes_blocking`), the watcher's let-go of
+   every member (`volumes/DETAILS.md` § "Windows: drive arrival and removal"), then the request on its own
+   `drive-eject` thread under `REQUEST_DEADLINE` (30 s, `TOOL_TIMEOUT`'s budget).
+4. **Answers**: ejected → `DiskEjected`, and the drives leave through the watcher's own removal signals (panes fall back,
+   `volume-unmounted`), nothing announced here. A veto (`request_verdict`: the veto type is read before the return code)
+   or a refused lock (retried over `REFUSAL_RETRY_BACKOFF` first) → `UnmountRefused` with `HolderScan::not_scanned()`,
+   so the toast reads macOS's own "Something is still in use there" (`errors.eject.unmountRefused`); Windows names a
+   device or a module, never a process Cmdr could word, and the Restart Manager scan that could isn't wired up. A denied
+   open, lock, or detach (a VHD's volume opens for writing, an administrator's right) and `CR_ACCESS_DENIED` /
+   `PNP_VetoInsufficientRights` → `NeedsAdministrator` (`errors.eject.needsAdministrator`), ❌ never a veto's "close
+   your files". Anything else (no removable ancestor) → `Unexpected`. On every non-eject the watcher takes back and each
+   index the flight stopped resumes through the gate (`DriveResume`), its epoch read at hand-back, ❌ not at the stop: a
+   removal query reaching an untracked drive's watcher may have released it again. ❌ Never forced.
+5. **A timeout answers `TimedOut` at once, but the unit LINGERS in the ejecting set** (the ownership
+   moves to the request's end, and `DiskOwnership::hold_past_landing` keeps the asked volume too) until the
+   request truly ends: a later eject of any volume of the unit joins the timed-out flight (hearing `TimedOut`, which is
+   true) instead of starting a teardown, and no operation starts on the unit. ❗ Why:
+   `CM_Request_Device_EjectW` can't be cancelled; a second eject starting under it would let go and take back under
+   the first request, and the first one's take-back would then reopen Cmdr's handle and veto the second.
+6. **The one `warn` comes from the flight**, not `run_teardown`: no tool runs, so the flight is its own choke point.
+
+**No operation starts on a volume being ejected** (every OS; the write engine's admission,
+`crates/cmdr-operations/src/manager.rs`). A queued or new copy, move, delete, compress, or archive edit touching a
+volume in the ejecting set waits in the queue (`OperationVolumes::is_ejecting`) and starts when the eject lands
+(`OperationVolumes::on_eject_ended`, which `in_flight`'s landing tells); if the drive went, it meets the drive-gone wording it would
+anyway. ❗ The engine marks an admitted op busy and THEN asks again, while an eject marks its volumes ejecting and
+THEN reads the busy set, so one of the two always sees the other. Decision/Why: waiting rather than refusing needs no
+new wording and loses no request when the eject is refused. Instant ops (rename, new folder, new file) aren't held: each
+is one syscall under an open handle, which Windows' veto and macOS's dissent already cover.
+
+Tests: `eject/platform/drive_flight/tests.rs` drives the sequence on every OS with a scripted side and a fake index
+(eject, a two-partition unit letting go of both, a copy on partition 2 refusing partition 1, a veto with both indexes
+coming back, a denied detach, a refusal with nothing indexed, an index that won't let go, a timeout that lingers and
+ends refused); `in_flight/tests.rs` pins the hold past a timeout; `windows_eject`'s cells pin the route
+per kind and bus; `volumes/platform/windows/mod.rs` pins the unit grouping; the watcher's eject let-go is a Windows lane
+cell; `cmdr-operations`' `an_op_on_a_volume_being_ejected_waits_and_starts_once_the_eject_ends` pins the queue hold. A
+real eject can't run on CI: `volumes/DETAILS.md` § "Windows: drive arrival and removal" carries the real-machine
+checklist.
+
 **Unmounted but not powered down is a silent `Ok`.** When every mount of the disk left the table but the hardware
 stayed attached (API-driven ejects of APFS media can do that: `NSWorkspace` ejects the synthesized container and leaves
 the image attached, `docs/notes/diskarbitration-unmount-evidence-2026-09.md`), the eject answers `Ok` with an `info`
@@ -845,6 +915,15 @@ an ID whose scheme names a mount (`cmdr_fs::volume::VolumeScheme::is_mount_backe
 drive's root is a plain folder that was never in the table, so it keeps answering `NotEjectable`, and `root` is always
 mounted. It's the same non-probing read `settle` uses, so a hung mount can't block it and an unreadable table counts as
 still mounted.
+
+**A share ejects by unmounting, whatever serves it.** `eject_now` routes a volume to `diskutil unmount` when
+`unmounts_like_a_share` says so: an SMB volume in any state, or (macOS) any volume whose mount the non-blocking table
+lists on a network filesystem (`smbfs`, NFS, AFP, WebDAV; `platform::is_network_mount`). The second half is a share macOS
+mounted that Cmdr hasn't moved onto its own connection yet: a `LocalPosixVolume` (`BackendKind::Local`) on an `smbfs`
+mount. NSURL calls every network mount not ejectable, so before this it answered `NotEjectable` ("This drive isn't
+removable") for the Eject its row offered. The listing marks network rows `is_ejectable` for the same reason, so the
+picker's offer and this route agree (`volumes/DETAILS.md` § "Hung mounts"). Linux and Windows answer `false`: a GVFS
+FUSE mount serves every share, so `umount` there takes more than the row.
 
 **An ID the registry no longer knows stays `VolumeNotFound`.** It could be a volume that finished unmounting a moment
 ago, or an ID that never existed (an MCP caller's typo), and with no mount root left there's nothing typed to ask, so
@@ -877,10 +956,10 @@ hook is only cleanup (the volume's already gone), not wedge-prevention. See `cra
 `drive_release/` is the one door for every app-side index stop of a removable drive Cmdr decides on, and every app-side
 start of a non-root index. Stops: the eject's pre-stop (`stop_index_blocking`), the DiskArbitration unmount approver's
 ask (`volumes/platform/macos/unmount_approver/`, which also sets the unmount-pending flag and resumes what it stopped), and the
-`WillUnmount` / `DidUnmount` hooks (`volumes/platform/macos/lifecycle.rs`; BOTH stand down while the approver is installed, and stand in
+`WillUnmount` / `DidUnmount` hooks (`volumes/platform/lifecycle.rs`; BOTH stand down while the approver is installed, and stand in
 only for one that couldn't). Starts: `enable_drive_index` and `rescan_drive_index` (IPC and MCP), the master switch's
 resume loop in `set_indexing_enabled`, a search's `Index::cover` (`search/execute/live_run.rs`), and a renamed drive's restart
-(`Index::follow_volume_move`, `volumes/platform/macos/lifecycle.rs`). The user's
+(`Index::follow_volume_move`, `volumes/platform/lifecycle.rs`). The user's
 `disable_drive_index` goes through it too. The boot disk's launch and FDA starts stay outside, and the gate passes `root`
 straight through: it never unmounts.
 
@@ -1031,7 +1110,17 @@ The rules over the set:
 - **Ranking** (`MountRoot::rank`): liveness first, then shortest path, then lexicographic. The path half is the original
   dedupe rule and still decides between equally-live roots, which is what keeps a saved `/Volumes/testshare/…` path
   restoring correctly. What changed is its RANK: path shape is a guess about identity, an errno is evidence about
-  health, so a proven-stale short root loses to a live long one.
+  health, so a proven-stale short root loses to a live long one. The tie is `AppPath`'s own `Ord`, which is
+  `PathBuf`'s component order, so every root keeps its order, a `..` name included (`/Volumes/a b` against
+  `/Volumes/a/b`, and `..` before any name; pinned by `the_tie_orders_roots_as_path_did`).
+- **Roots are app paths**: the set holds `AppPathBuf`s, compared by `roots::same_root`, which is `AppPath`'s `==`:
+  components as `Path`'s `==` read them, so `/Volumes/X/` is `/Volumes/X` (pinned by `same_root_is_paths_equality`).
+  ❌ Not a canonical-twin comparison: on Windows that would also equate `\\?\C:\x` with `C:\x`, which `Path` kept
+  apart. The OS-event entry points
+  (`remove_root`, `move_root`, `find_by_root`) take the NATIVE mount path an event reported and cross once at
+  `roots::mount_root_from_os`; a root already in hand uses `find_by_app_root`, `mark_root_stale`, and
+  `would_keep_incumbent`. `mount_id_for_path` still reads its caller's text with `Path`'s component-wise
+  `starts_with` (a `..` included) until its callers pass app paths.
 - **Recording**: a mount event for an already-registered ID at a new root keeps the incumbent ACTIVE (see the next
   decision) and records the new root as a fallback. `find_by_root` therefore matches ANY known root, not just the
   active one — a sibling the lookup can't see is a sibling nothing can promote to. Callers that need "is this the
@@ -1136,7 +1225,7 @@ FAT32 disk images under a Swift `NSWorkspace` observer while `diskutil rename` r
 registry stayed rooted at a path that no longer existed, so listings, the index, and the panes all failed until a
 restart. Unmount plus mount would stop the drive's index and send every pane on it home, for a drive that never left.
 
-What `volumes/platform/macos/lifecycle.rs::handle_volume_renamed` does with it:
+What `volumes/platform/lifecycle.rs::handle_volume_renamed` does with it:
 
 - **Only when the id survives.** The new root has to derive the same id the old one is registered under (a UUID-keyed
   local volume does). A volume with no UUID keys on its path, so its rename IS a new id, and unmount plus mount is the

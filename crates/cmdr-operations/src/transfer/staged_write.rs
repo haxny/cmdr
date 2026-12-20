@@ -42,19 +42,21 @@
 //! single-shot-ness, ❌ NEVER by smallness: the destination is asked
 //! (`Volume::write_is_single_shot`), the caller never guesses from a size.
 
+use cmdr_fs::app_path::AppPath;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use super::super::host::Announced;
+use super::super::host::AnnouncedOnVolume;
 use super::super::in_flight_temps::{self, RecordHome};
 use super::super::state::WriteOperationState;
 use super::leftover_cleanup::{LeftBehind, finish_in_background};
 #[cfg(test)]
 use super::recovered_name::FinalizeFailure;
+pub(crate) use super::staged_paths::announce_app_on;
+use super::staged_paths::{Spelled, Temp};
 use super::transfer_probe::{TaskPhase, set_task_phase};
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
-use cmdr_fs::staging::StagingTemp;
 use cmdr_fs::volume::{Volume, VolumeError, WriteMode};
 
 /// Who owns the `.cmdr-tmp-*` staging for one file write.
@@ -167,10 +169,10 @@ pub(crate) struct StagedWrite {
     /// why a landing that FAILS is right to let it go: a temp that survives one
     /// (a rescue or a discard that couldn't happen) is something the user may
     /// need to see.
-    temp: Option<StagingTemp>,
+    temp: Option<Temp>,
     /// Where the file must end up: the user's original itself under
     /// [`WriteStaging::StageOverOriginal`].
-    final_path: PathBuf,
+    final_path: Spelled,
     /// What the caller believes about that name, which is what [`land`] needs to
     /// tell a clash nobody answered from a name the caller itself claimed, and
     /// an original to replace from both.
@@ -196,7 +198,7 @@ impl StagedWrite {
     pub(crate) fn begin_generated(
         state: &Arc<WriteOperationState>,
         dest_volume: &dyn Volume,
-        final_path: Announced<'_>,
+        final_path: AnnouncedOnVolume<'_>,
         replace_existing: bool,
     ) -> Self {
         let staging = if replace_existing {
@@ -210,13 +212,13 @@ impl StagedWrite {
     /// Picks the staging path and, when we own it, records it as an in-flight
     /// partial on the operation so an abandoned task's litter can be found.
     ///
-    /// The final name comes in announced ([`Announced`]); the write's own
+    /// The final name comes in announced ([`AnnouncedOnVolume`]); the write's own
     /// target (the temp, or the final name itself when single-shot) is announced
     /// here on `dest_volume`, before the write that creates it.
     pub(super) fn begin(
         state: &Arc<WriteOperationState>,
         dest_volume: &dyn Volume,
-        final_path: Announced<'_>,
+        final_path: AnnouncedOnVolume<'_>,
         staging: WriteStaging,
     ) -> Self {
         let staged = Self::begin_unannounced(state, final_path.path(), staging);
@@ -236,7 +238,7 @@ impl StagedWrite {
     pub(crate) fn begin_over_original(
         state: &Arc<WriteOperationState>,
         dest_volume: &dyn Volume,
-        final_path: Announced<'_>,
+        final_path: AnnouncedOnVolume<'_>,
         dest_volume_id: &str,
     ) -> Self {
         let staged = Self::begin_recorded_in(
@@ -250,7 +252,7 @@ impl StagedWrite {
     }
 
     /// [`Self::begin`] with nothing announced.
-    fn begin_unannounced(state: &Arc<WriteOperationState>, final_path: &Path, staging: WriteStaging) -> Self {
+    fn begin_unannounced(state: &Arc<WriteOperationState>, final_path: &AppPath, staging: WriteStaging) -> Self {
         Self::begin_recorded_in(state, final_path, staging, state.dest_volume_id().map(str::to_owned))
     }
 
@@ -258,7 +260,7 @@ impl StagedWrite {
     /// space.
     fn begin_recorded_in(
         state: &Arc<WriteOperationState>,
-        final_path: &Path,
+        final_path: &AppPath,
         staging: WriteStaging,
         home_volume: Option<String>,
     ) -> Self {
@@ -267,7 +269,7 @@ impl StagedWrite {
             | WriteStaging::StageInFreshFolder
             | WriteStaging::StageOntoClaimedName
             | WriteStaging::StageOverOriginal => {
-                let staged = StagingTemp::mint(final_path, state.liveness_token());
+                let staged = Temp::mint(final_path, uuid::Uuid::new_v4(), state.liveness_token());
                 in_flight_temps::track_temp(state, home_of(home_volume.as_deref()), staged.path());
                 Some(staged)
             }
@@ -277,7 +279,7 @@ impl StagedWrite {
         };
         Self {
             temp,
-            final_path: final_path.to_path_buf(),
+            final_path: Spelled::new(final_path),
             // An unstaged write never lands and answers `ClaimedByTheCaller`
             // for the same reason it may write over the name: what's there is
             // its own attempt's. A single-shot write keeps the answer of the
@@ -314,7 +316,13 @@ impl StagedWrite {
 
     /// Where the streaming writer must put the bytes.
     pub(crate) fn target(&self) -> &Path {
-        self.temp.as_ref().map_or(&self.final_path, StagingTemp::path)
+        self.temp.as_ref().map_or(self.final_path.path(), Temp::path)
+    }
+
+    /// [`target`](Self::target) as the destination volume addresses it, made
+    /// once with the write.
+    pub(crate) fn target_app(&self) -> &AppPath {
+        self.temp.as_ref().map_or(self.final_path.app(), Temp::app)
     }
 
     /// What the write to [`target`](Self::target) may do to a file already
@@ -384,7 +392,7 @@ impl StagedWrite {
             Landing::new(
                 &self.state,
                 temp,
-                &self.final_path,
+                self.final_path.clone(),
                 self.landing,
                 size,
                 self.home_volume.clone(),
@@ -430,7 +438,7 @@ impl StagedWrite {
         // the driver's post-loop cleanup takes it later, whatever the ending, or
         // the ledger does on the share's next reconnect. Retired first, it would
         // be forgotten on the share.
-        match dest_volume.delete(temp.path()).await {
+        match dest_volume.delete(temp.app()).await {
             // The cut-off upload may land after this delete (a WebDAV server
             // still reading the dropped PUT stores what arrived, #732), so the
             // background pass asks again, and retires it then.
@@ -475,12 +483,12 @@ impl StagedWrite {
             return;
         }
         if self.unstaged {
-            let target = self.final_path.clone();
-            if let Err(e) = dest_volume.delete(&target).await {
+            let target = &self.final_path;
+            if let Err(e) = dest_volume.delete(target.app()).await {
                 log::debug!(
                     target: "copy",
                     "staged write: couldn't clear {} before the next attempt: {e}",
-                    LogPrivate::file_path(&target), e = LogError(&e)
+                    LogPrivate::file_path(target.path()), e = LogError(&e)
                 );
             }
         }

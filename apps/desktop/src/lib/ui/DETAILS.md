@@ -13,14 +13,24 @@ Pull-tier docs for `lib/ui/`: architecture, component APIs, and decision rationa
 - **`modal-drag.ts`**: where `ModalDialog` may be dragged: the clamp that keeps the title bar grabbable
 - **`scrollbar-width.ts`**: `trackScrollbarWidth`, the live `--spacing-scrollbar-width` on `:root`, installed once per
   window by `routes/+layout.svelte`. § Scrollbar gutters
-- **`focus-trap.ts`**: `use:trapFocus` action: Tab wrapping, focus-leak guard, Escape fallback, trap stack
+- **`focus-trap.ts`**: `use:trapFocus` action: Tab wrapping (in reading order), focus-leak guard, Escape fallback, trap
+  stack
+- **`access-keys.ts`**: a dialog's Alt+letter access keys where the platform has them: allocation, the labeled-control
+  search, the underlines (keytips where the Highlight API is missing), and the press. § Platform conventions
+- **`keyboard-cues.ts`**: when access-key underlines show, for dialogs and the command menus alike (Win32's keyboard-cue
+  rule, GTK's held Alt, Windows' always-on setting). § Command menus
+- **`MenuBar.svelte`** / **`ContextMenu.svelte`** over **`command-menu/`**: the command menus, `cmdr-menu`'s rows drawn
+  in the page (the in-window bar with its flyouts, Windows' right-click menus, the browser demo's macOS bar and menus).
+  § Command menus
 - **`dialog-registry.ts`**: `SOFT_DIALOG_REGISTRY` array: single source of truth for all dialog IDs
 - **`markdown-link-click.ts`**: `handleMarkdownLinkClick`, the click delegate every `{@html}`-rendered markdown block
   hangs on its container (`ErrorPane`, the What's new popup). Tauri blocks raw `<a>` navigation, so without it a link in
   rendered markdown is inert; it resolves the anchor from the click target and routes the URL to `openExternalUrl`, or
   to `openSystemSettingsUrl` for the `x-apple.systempreferences:` scheme Tauri's opener swallows. It does NOT allowlist
   URLs, so it belongs on trusted markdown only
-- **`Button.svelte`**: Styled button with variant and size props
+- **`Button.svelte`**: Styled button with variant and size props; `isDefault` marks a dialog's default button
+- **`dialog-keys.ts`**: Return and ⌘. per the platform's convention (`enterPressesFocusedButton`, `returnPressesTarget`,
+  `ownsReturn`, the default-button lookup). See § Platform conventions
 - **`CloseButton.svelte`**: The round × (toasts, inline notices). Required `ariaLabel`; an optional `children` snippet
   draws under the × (the toast's countdown ring). It never positions itself: the caller pins it via `class` plus a
   `:global(...)` rule, and the class doubles as a selector contract (`.toast-close` for `toast-focus.ts` and E2E).
@@ -112,6 +122,7 @@ Props:
 | `children`            | Snippet                       | Dialog body                                                           |
 | `footer`              | Snippet?                      | Action buttons, rendered in a right-aligned `.modal-footer`           |
 | `footerLeading`       | Snippet?                      | Content pinned left on the footer row; buttons stay right-aligned     |
+| `footerNote`          | Snippet?                      | One quiet line on its own row under the buttons (a hint)              |
 | `dialogId`            | `SoftDialogId?`               | Auto-calls `notifyDialogOpened`/`notifyDialogClosed` on mount/destroy |
 | `onclose`             | `() => void`?                 | Renders × button; also called on Escape                               |
 | `onescape`            | `() => void`?                 | Escape runs this instead of `onclose` (needs `onclose`; × unchanged)  |
@@ -129,6 +140,7 @@ Props:
 | `overlayClass`        | `string`                      | Extra class on the overlay, for a shared dialog's stable test hook    |
 | `closeOnOverlayClick` | `boolean`                     | Default `false`. Scrim click dismisses (see § "Scrim clicks")         |
 | `topmost`             | `boolean`                     | Default `false`. Renders at `--z-modal-top`, above every other modal  |
+| `keyScope`            | `CommandScope?`               | Its Alt+letter commands keep their letters (§ Platform conventions)   |
 
 **The panel surface is `--color-bg-dialog`**, not `--color-bg-secondary`. It's the opaque twin of the settings window's
 backdrop, deliberately one step off `--color-bg-secondary` (the `SectionCard` fill), so a card, a details box, or any
@@ -141,33 +153,34 @@ the words plus a trailing `StatusBadge` or icon as siblings and get the spacing 
 re-wrap them in a caller-side flex span, and don't rely on inline flow: inline, a badge shares the title's text baseline
 and its padded background hangs below the words.
 
-**Layout convention (macOS-style).** Title and body text are LEFT-aligned; action buttons are RIGHT-aligned with the
-primary action last (rightmost). Pass buttons via the `footer` snippet — `ModalDialog` renders them in a `.modal-footer`
-that owns the right-alignment, gap, and the dialog's bottom padding, so callers don't hand-roll a button-row. The
-buttons sit in one `.modal-footer-actions` row that never wraps, in any language: neither a label nor a button drops to
-a second line. Instead the panel's `min-width` rises to the row's width (`modal-resize.ts::panelMinWidth` over
-`footerRowWidth`, re-measured by a `ResizeObserver` on the row, since a label can change while the dialog is open), so a
-long translation widens the dialog. A `min-width` beats the caller's `width` and `max-width`, so this holds against any
-`containerStyle` and any drag. **Why**: French's "Revenir en arrière" dropped the progress dialog's Rollback onto a row
-of its own under the fixed 580 px. When the footer can't also hold a `footerLeading` control beside them, the whole
-group drops to its own row below it, still right-aligned (the trash dialog's switch + Cancel + Background + "Move to
-trash" squeezed each label onto two lines before). A dialog that hand-rolls its buttons in `children` gets none of this,
-so put them in `footer`, and a left-side group (the rename conflict's Cancel + Continue renaming, the error report's
-dev-only Save to disk) in `footerLeading`; the floor covers the `footer` row only, so keep a leading group short.
-`cmdr/dialog-buttons-in-footer` enforces it: inside a `ModalDialog` body, two or more full-size `Button`s in one parent
-(seeing through `{#if}` / `{#each}`) are a hand-built row. `size="mini"` toolbars and a lone in-body button pass. A
-layout the footer can't express opts out per element with its reason (`SuggestedOpsDialog`'s per-card actions,
-`CommercialReminderModal`'s equal-width pair). Pinned by `ModalDialog.svelte.test.ts` § "footer floor" (the arithmetic)
-and `dialog-resize.spec.ts` § "Dialog footer" (the progress dialog, plus each dialog whose row moved into the footer,
-opened through the gallery, with every button's longest translation). The title bar's padding, the footer's, and the
-body's side inset all come from ONE token (`--spacing-dialog`), so title, body, and buttons line up flush at the same
-inset and nothing crowds the title or the action row. **The body inset is not opt-outable**: there is no `padded` prop,
-and a body section must never re-add a horizontal inset of its OWN, in any token (that's a double inset; the offenders
-that drifted in all paid it with `--spacing-xl`, which is why grepping for `--spacing-dialog` found none of them). A
-block that genuinely needs to reach the panel edge cancels the inset locally with a negative inline margin, so the
-exception is visible at the one place it applies instead of the rule being off for the whole dialog.
-`dialog-inset.spec.ts` measures it: it walks the dialog gallery and compares the CONTENT edges (rect + border + padding,
-so a padded `<p>` can't pass on its box alone) of each title and its first body section.
+**Layout convention.** Title and body text are LEFT-aligned; action buttons are RIGHT-aligned, written in macOS order
+(primary action last), which Windows and KDE show reversed (§ Platform conventions). Pass buttons via the `footer`
+snippet: `ModalDialog` renders them in a `.modal-footer` that owns the right-alignment, gap, and the dialog's bottom
+padding, so callers don't hand-roll a button-row. The buttons sit in one `.modal-footer-actions` row that never wraps,
+in any language: neither a label nor a button drops to a second line. Instead the panel's `min-width` rises to the row's
+width (`modal-resize.ts::panelMinWidth` over `footerRowWidth`, re-measured by a `ResizeObserver` on the row, since a
+label can change while the dialog is open), so a long translation widens the dialog. A `min-width` beats the caller's
+`width` and `max-width`, so this holds against any `containerStyle` and any drag. **Why**: French's "Revenir en arrière"
+dropped the progress dialog's Rollback onto a row of its own under the fixed 580 px. When the footer can't also hold a
+`footerLeading` control beside them, the whole group drops to its own row below it, still right-aligned (the trash
+dialog's switch + Cancel + Background + "Move to trash" squeezed each label onto two lines before). A dialog that
+hand-rolls its buttons in `children` gets none of this, so put them in `footer`, and a left-side group (the rename
+conflict's Cancel + Continue renaming, the error report's dev-only Save to disk) in `footerLeading`; the floor covers
+the `footer` row only, so keep a leading group short. `cmdr/dialog-buttons-in-footer` enforces it: inside a
+`ModalDialog` body, two or more full-size `Button`s in one parent (seeing through `{#if}` / `{#each}`) are a hand-built
+row. `size="mini"` toolbars and a lone in-body button pass. A layout the footer can't express opts out per element with
+its reason (`SuggestedOpsDialog`'s per-card actions, `CommercialReminderModal`'s equal-width pair). Pinned by
+`ModalDialog.svelte.test.ts` § "footer floor" (the arithmetic) and `dialog-resize.spec.ts` § "Dialog footer" (the
+progress dialog, plus each dialog whose row moved into the footer, opened through the gallery, with every button's
+longest translation). The title bar's padding, the footer's, and the body's side inset all come from ONE token
+(`--spacing-dialog`), so title, body, and buttons line up flush at the same inset and nothing crowds the title or the
+action row. **The body inset is not opt-outable**: there is no `padded` prop, and a body section must never re-add a
+horizontal inset of its OWN, in any token (that's a double inset; the offenders that drifted in all paid it with
+`--spacing-xl`, which is why grepping for `--spacing-dialog` found none of them). A block that genuinely needs to reach
+the panel edge cancels the inset locally with a negative inline margin, so the exception is visible at the one place it
+applies instead of the rule being off for the whole dialog. `dialog-inset.spec.ts` measures it: it walks the dialog
+gallery and compares the CONTENT edges (rect + border + padding, so a padded `<p>` can't pass on its box alone) of each
+title and its first body section.
 
 **The body wraps unbreakable tokens, and only those** (`overflow-wrap: break-word`). A path, a URL, or a long filename
 has no break opportunity inside its last segment, so without it the string overflows the inset and runs to the panel
@@ -288,6 +301,10 @@ filter popover. Those three props exist so it gets the standard chrome without f
 **`footerLeading`** puts a control on the SAME line as the action buttons, pinned left (`margin-right: auto` on the
 wrapper, so the buttons stay hard right at any leading width). Use it for a modifier on the primary action, the way
 `DeleteDialog` rides its "Move to trash" switch beside the confirm button; it renders only when `footer` does.
+**`footerNote`** is one quiet line on a row of its own under that line (`flex-basis: 100%` in the wrapping footer), for
+a hint ("AI is off, so…" on the Tell me about this card): as a second line inside `footerLeading` it centered the
+buttons against two lines and pushed Close off the actions' row. Pass it only when there's something to say; an empty
+note still takes its row.
 
 **Edge and corner.** The dialog's corner is `--radius-dialog` (22px, a notch rounder than a stock window's
 `--radius-window`), and its edge is TWO hairlines the way macOS draws a panel: a darker `border` outside plus a lighter
@@ -301,14 +318,111 @@ dark mode where a light-mode-strength shadow would be invisible against the canv
 
 On mount, once a tick has passed and nothing inside claimed focus, the dialog focuses the first field a person can type
 into (`focus-trap.ts::focusFirstField`: an enabled, writable text `<input>` or `<textarea>`), else the overlay, which
-carries `tabindex="-1"` so Escape/keydown events are captured either way. ❗ Never a button, checkbox, or radio: Enter
-on a focused button activates that button instead of the dialog's default action (a modified Enter, like a dialog's own
-⌘↩, still reaches `onkeydown`). So a dialog opened from a context menu or a shortcut takes keys at once, and one with
-fields never opens on a field it has locked ("Edit server…" opened on the scrim because its sheet focused the disabled
-Address). A dialog that wants a specific field focuses it itself, or calls `focusFirstField` on the part it means. The
-overlay also carries `use:trapFocus` with Escape's action (`onescape ?? onclose`) (see § "Focus trapping" below), so
-every `ModalDialog` consumer gets Tab containment and the Escape fallback for free. `trapFocus` deliberately doesn't
-move focus on mount.
+carries `tabindex="-1"` so Escape/keydown events are captured either way. ❗ Never a button, checkbox, or radio: on
+Windows and Linux Enter on a focused button activates that button instead of the dialog's default action (a dialog that
+wants that, its safe answer focused, says so with `autoFocus={enterPressesFocusedButton()}`; a modified Enter, like a
+dialog's own ⌘↩, still reaches `onkeydown`). So a dialog opened from a context menu or a shortcut takes keys at once,
+and one with fields never opens on a field it has locked ("Edit server…" opened on the scrim because its sheet focused
+the disabled Address). A dialog that wants a specific field focuses it itself, or calls `focusFirstField` on the part it
+means. The overlay also carries `use:trapFocus` with Escape's action (`onescape ?? onclose`) (see § "Focus trapping"
+below), so every `ModalDialog` consumer gets Tab containment and the Escape fallback for free. `trapFocus` deliberately
+doesn't move focus on mount.
+
+### Platform conventions
+
+`ModalDialog` follows the platform's dialog habits by asking `convention()` (`#lib/platform`, `../platform/DETAILS.md` §
+Conventions), ❌ never the OS. Each value is read once as the dialog mounts (conventions never change in a session).
+Pinned on all five desktop rows, a11y included, by `ModalDialog.conventions.svelte.test.ts`, whose macOS block snapshots
+the Mac markup and keys, so a convention change can't move them unnoticed.
+
+- **Button order** (`dialogButtonOrder`): consumers write the footer in macOS order (Cancel first, primary last). On
+  `affirmativeFirst` (Windows, KDE) `.modal-footer-actions` gets `flex-direction: row-reverse`, so the same buttons read
+  primary first, still hard right, and `data-focus-order="reverse"` makes the focus trap walk them in that order. The
+  flip is per direct child of the row, so ❌ don't wrap several buttons in one element (it flips as one, and Tab with
+  it). Win32 and Qt order the extra buttons the same way reversed, so no per-dialog branch is needed. Screen readers'
+  browse mode still reads DOM order; Chromium's `reading-flow` could align it later (WebView2 only, unverified).
+- **Alignment**: trailing (right) on every desktop: the Win32 guide, Qt's `KdeLayout`, and GNOME all right-align
+  (sources and read dates for this and the button order: `docs/notes/windows-port/platform-conventions.md`).
+- **Cancel keys** (`cancelKeys`): Escape on every row; on the Mac (`escapeOrCommandPeriod`) ⌘. too. `ModalDialog`
+  prevents ⌘. (unprevented, AppKit reads it as `cancelOperation:`, a full-screen exit like Escape's) and presses it
+  again as a synthetic Escape from where it landed, so whatever answers Escape (a popover in the body, an `ownsKeyboard`
+  dialog, `escapeAction`) answers ⌘. too.
+- **Return and the default button** (`enterActivates`; `dialog-keys.ts`). A dialog marks its default button with
+  `Button`'s `isDefault` (`data-dialog-default`), at most one, and none where people should read first. Plain Return
+  goes to the dialog's `onkeydown` first; a dialog that acts on it calls `preventDefault()` (❌ forgetting it presses
+  the default button too, a double confirm). Unclaimed, `ModalDialog` presses the enabled default button. Per row:
+  - `focusedButton` (Windows, Linux): a focused button takes Return as its own press, as today.
+  - `defaultButton` (macOS, Apple's HIG): Return presses the default button only. On the default button it presses it;
+    on any other FOOTER button (the dialog's answers) it does nothing at all: no press, no `onkeydown`, no fall-through
+    to the default. Space presses the focused one. A button in the body (a recent path's row, a suggestion chip, Copy)
+    keeps its own press, since it stands for the list row or token that Return commits on a Mac.
+  - Everywhere: a control that owns Return keeps it (`ownsReturn`: a textarea, contenteditable, a combobox or `Select`
+    trigger, a list, grid, tree, or menu, a link, a disclosure), so Return in a note is a new line.
+  - Decision/Why (David, from Apple's HIG): someone who Tabbed to Cancel and pressed Return meant to cancel. A Mac
+    Return on Cancel that pressed the default started a Move with "overwrite all" and moved files to the trash; that
+    held in every dialog, not only where the default is `danger`, so the rule has no destructive special case.
+  - Safety baseline: the app before the Windows port, where Return on a focused button pressed that button only. No
+    keyboard path may confirm a data-changing action that baseline wouldn't have. Pinned per dialog class through
+    `test-return-safety.ts`: `TransferDialog.return-safety.test.ts` (copy, move),
+    `DeleteDialog.return-safety.svelte.test.ts` (trash, permanent), `rename-dialogs.test.ts` (the rename clash, the
+    extension change), `questions.return-safety.svelte.test.ts` (rollback, locked sources), and
+    `TransferProgressDialog.conflict.test.ts` (the decision prompt).
+  - A11y: `isDefault` adds `Enter` to the button's `aria-keyshortcuts` (VoiceOver has no other "default button" cue on
+    the web); the access key joins it (`Enter Alt+S`).
+  - Decision/Why: the dialog owns WHICH button is default, the convention owns what Return does with it, so one marker
+    serves all five rows. Decision prompts (`../file-operations/decision-keys.ts`) keep their own Enter (the safe
+    answer), which never comes from a focused button (`isButtonLike`).
+- **The per-dialog Return table** (each decided on purpose; "focus" is `autoFocus={enterPressesFocusedButton()}`, so the
+  safe answer takes focus only where Return presses the focused button):
+  - No default, safe answer takes focus off the Mac (Apple's HIG: no default button where people should read first, ❌
+    not even Cancel): the quit prompt (Keep working), the tool question (Decline), the rollback question (Cancel), the
+    data wipe's question (Cancel). On the Mac Return does nothing there; Escape and ⌘. take the safe way out.
+  - Default, `danger`: permanent delete, Delete AI model, Forget memory, the rename clash's "Overwrite" when the volume
+    has no trash. Return from the body confirms, as before; on another footer button the Mac rule above applies.
+  - Default, focus off the Mac only: the data wipe's done Quit, Sources gone's Continue, the stale drive's Close, the
+    viewer's Copy and "Save as file", the finished transfer's Close. Same Return as before.
+  - Default, marking the button their Return already pressed: the alert's OK, trash, copy and move, new file, new
+    folder, unlock, go to folder, license activate and try again, sign in, crash report Send, the MTP and ptpcamerad
+    Retry, the rename clash's Continue or Move-to-trash overwrite, the extension change's Use.
+  - No default, unchanged: locked sources (Move anyway clears a Locked flag, so Return mustn't press it), the What's
+    new, reminder, expiration, Move to Applications, SMB link consent, acknowledgements, About, About this, and
+    suggested-ops dialogs (Return pressed nothing there before either), multi-rename and the bulk-rename review (Return
+    in a field starts; their own rules), the query dialogs (`ownsKeyboard`), the error report and feedback (⌘↩ sends).
+  - Decision prompts (`letterKeysAnswer`: the transfer conflict, the operation conflict, the transfer error): Enter is
+    their safe answer (Skip, Close) from anywhere but a button; on a Mac footer button it does nothing. The onboarding
+    wizard is no `ModalDialog` and keeps its own keys.
+- **Access keys** (`accessKeys` is `underlinesAfterKeyboardUse` on Windows, `underlinesWhileAltHeld` on every Linux
+  desktop, `none` on the Mac; `access-keys.ts`): Alt plus a control's letter presses it (a button, a checkbox) or
+  focuses it (a text field, via its `<label>`). Letters come from the labels as rendered (word initials first, unique
+  per dialog, case-insensitive), so every language gets its own and no translator places a marker; a label with no
+  Latin, Greek, or Cyrillic letter (Chinese, Japanese) takes a free `a`–`z`, as Windows does. Each control also gets
+  `Alt+X` in its `aria-keyshortcuts`, after any key the dialog named itself (`F2 Alt+B`), unless that's already an Alt
+  key. The key goes to the dialog's `onkeydown` FIRST: one it claims (`defaultPrevented`) never presses a control.
+  `keyScope` reserves the dialog's own Alt+letter commands' letters (the multi-rename sheet's options, About this's
+  Stop), which are its access keys already, so nothing else is given them. A `letterKeysAnswer` dialog (bare letters
+  answer it, shown on its buttons) gets none: one key scheme per dialog, and its report offer stays keyless on purpose.
+- **When they show** is the platform's cue rule (`keyboard-cues.ts`, § Command menus has the rule): on Windows once the
+  keyboard is in use in the dialog (from the start in one a key opened; after Alt, F10, Tab, an arrow, or an Alt chord
+  in one a click opened) and then for the dialog's life; on Linux while Alt is held; always under Windows' "Underline
+  access keys" (the `underline-access-keys` class). Shown letters repaint when the labels change under them.
+- **How they show**: the letter underlined in the label, as Win32, GTK, and Qt draw it, painting the picked occurrence
+  (`accessKeyRangeIn`: its first word-initial occurrence, else its first, the allocator's own order) under the
+  `cmdr-access-key` highlight. A label without its letter (Chinese, Japanese) carries it after the label all the time,
+  "保存 (B)", as GTK and Qt apps write a CJK mnemonic: an `aria-hidden` `.access-key-suffix` span appended to the
+  label's element, kept out of the label text the allocator reads, and removed with the dialog.
+- Decision/Why: underlines through the CSS Custom Highlight API, ❌ never by wrapping the letter in markup. The label is
+  a consumer snippet whose text nodes Svelte owns; a `Range` paints over them without touching them. The suffix is the
+  one DOM write, appended last so Svelte's anchors stay before it. Without the API (an old WebKitGTK) a keytip badge
+  under each control stands in (`.access-key-tip`), the only place keytips still draw; WebKitGTK's `::highlight()` with
+  `text-decoration` is unverified on a Linux machine (Chromium and WKWebView support it).
+- Gotcha: Alt plus a numpad key never names an access key (`accessKeyLettersOf`): Windows types a character by its code
+  that way (Alt, 0, 2, 3, 3 for é), one Alt keydown per digit, and a label like "Delete 3 items" can hold the digit `3`
+  as its key once its letters are taken. Without the guard, typing é in a dialog field could press it.
+- Decision/Why: Windows moves to underlines (D5 in `docs/specs/windows-port-plan.md`, David, 2026-11-18, reversing the
+  earlier keytips): they match the in-page menu bar's, and Windows' "Underline access keys" setting governs them.
+- Gotcha: a lone Alt in a dialog is the in-page bar's to ignore (it's inert under a dialog), and on Windows the window's
+  `SC_KEYMENU` guard keeps it from Windows' own menu loop (`apps/desktop/src-tauri/src/platform/windows/keymenu.rs`;
+  unverified on Windows for dialogs).
 
 ### Scrim clicks
 
@@ -446,11 +560,16 @@ Tab-Tab bug: Esc, ⌘⇧P, and Tab all dead, mouse-only recovery). The action do
    focusable AND out of the tab order, and Ark's `Select` ships both shapes (a visually-hidden `<select tabindex="-1">`
    mirroring the value, and a `[hidden]` `tabindex="0"` listbox when closed). Focusing either is a silent no-op in a
    real browser, which strands the wrap on something the user can't see. There's no computed-style filtering, though:
-   jsdom/happy-dom return `null` for every `offsetParent`, which would empty the list in tests.
+   jsdom/happy-dom return `null` for every `offsetParent`, which would empty the list in tests. The list is in READING
+   order: a `[data-focus-order="reverse"]` row (`ModalDialog`'s footer where the affirmative button goes first) lists
+   its children last to first. With such a row inside, the trap moves EVERY Tab itself (the browser's mid-list step
+   would walk the row backwards), skipping what `checkVisibility()` says isn't rendered and all but one radio per group,
+   as the browser would.
 2. **Leak guard**: a document-level capture `focusin` listener pulls focus back if it lands outside the container anyway
    (a programmatic `.focus()` from background code). The pull-back is deferred by one microtask so a closing dialog's
    own focus-restore (`onDestroy` → `restoreFocus(...)`) wins — the action's destroy unregisters the trap before the
-   microtask runs.
+   microtask runs. Focus in a command menu over the dialog (the Mac bar, a context menu: § Command menus) stays: the
+   menu gives it back on a pick or Escape.
 3. **Escape fallback**: if Escape fires while focus is outside the container (the broken state the guard exists for),
    `onEscape` runs. When focus is inside — the healthy state — the action stays out of the way and the dialog's own
    Escape handler works as usual.
@@ -484,7 +603,7 @@ onboarding wizard, a toast, and the `Menu` consumers' `restoreFocus`) goes throu
   `preventScroll`). A bare `.focus()` on the remembered list would scroll the view off the cursor (the listbox is taller
   than its scroller), and after the palette's "Switch pane" or ⌥F1 → `Tab` it would land on the pane that's no longer
   focused. A remembered list that unmounted meanwhile (a view toggle) still restores, because the origin is the home,
-  not the node. `focusHome()` is the same move for code with no origin (the Ask Cmdr rail's Escape, the servers hub).
+  not the node. `focusHome()` is the same move for code with no origin (the Ask Cmdr rail's Escape).
 - **A home control that keeps focus** (`FocusHome.keepsFocus`: pane chrome) is remembered as itself (`home-control`), so
   a menu opened from the volume button goes back to that button on close, the menu-button pattern. When it's gone by
   then (a navigation re-rendered the path), focus goes home.
@@ -796,7 +915,9 @@ one-character minimum width: a squeezed Swedish row broke "Inställninga / r…"
 as a flex row: the content in `.btn-label`, the chip in `.btn-key-hint`, both centered on the cross axis, and the chip
 never wraps under the label (see above). The slot is `aria-hidden` (read into the name, the key garbles it: "Skip S"),
 so put the key on `aria-keyshortcuts` in ARIA's spelling (`"Alt+C"`, `"S Enter"` for a button Enter also presses); the
-prop doesn't derive it, since a display glyph (`⌥C`, `⏎`) isn't ARIA's form.
+prop doesn't derive it, since a display glyph (`⌥C`, `⏎`) isn't ARIA's form. A dialog's default button sets `isDefault`
+instead of spelling `Enter`: it adds `Enter` itself and tells `ModalDialog` what Return presses (§ Platform
+conventions).
 
 - **Why a prop, ❌ not a chip in `children`**: an inline chip flows with the text, so `vertical-align` puts it on the
   text's baseline (it read low, the F2 on Background), and a narrow button wrapped it under the label (the clash
@@ -1116,9 +1237,10 @@ those.
 
 ## Menu
 
-The house menu, and the app's only in-app menu primitive (context menus are otherwise native/muda): a portaled, glass,
-keyboard-first popup built from SECTIONS of rows. Data in, callbacks out — the caller hands over sections and gets
-`onSelect` / `onReorder` back, holds no highlight index, and writes no key handler. Four consumers: the volume switcher
+The house menu, the in-app PICKER primitive (the command menus, `cmdr-menu`'s rows drawn in the page, are § Command
+menus; right-click menus are otherwise native/muda): a portaled, glass, keyboard-first popup built from SECTIONS of
+rows. Data in, callbacks out — the caller hands over sections and gets `onSelect` / `onReorder` back, holds no highlight
+index, and writes no key handler. Four consumers: the volume switcher
 (`file-explorer/navigation/VolumeChooserMenu.svelte`, the rich one — grouped sections, a submenu, a disclosure section,
 and all five snippets), the favorites menu (`file-explorer/navigation/FavoritesMenu.svelte` — a reorderable section, the
 digit accelerators, assigned letter shortcuts at the right, and inline editors), the archive Enter popup
@@ -1376,6 +1498,140 @@ switcher's port is what moved them here):
   right-click menu (native muda, not this primitive) was heard by ear in David's VoiceOver guide run on `main` at
   `8feba4c02` (2026-10-15). Full log: `docs/notes/accessibility-audit-2026-10.md` § VoiceOver listening runs.
 
+## Command menus
+
+The menus whose rows come from `cmdr-menu` (`crates/cmdr-menu/DETAILS.md` § "The menus as a page draws them"), drawn in
+the page: the in-window bar and its flyouts (D5's `windowMenuBar`, task 63 of `docs/specs/windows-port-plan.md`),
+Windows' right-click menus (`contextMenus: 'inPage'`), and the browser demo's macOS bar and menus. One implementation
+for all of them; the look is `app-menu.css`'s tokens (`../../DETAILS.md` § Menu look tokens).
+
+- **Where**: the main window (`apps/desktop/src/routes/(main)/MainMenuBar.svelte`, rows followed by
+  `main-menus.svelte.ts`) and the viewer (`apps/desktop/src/routes/viewer/ViewerMenuBar.svelte`) draw their menus under
+  `pageDrawsMenuBar()` (every menu model but macOS's system bar); the Debug > Components catalog shows them on any
+  platform. A bar or button with no rows draws nothing (the browser demo answers none: its own strip is the page's bar).
+- **Bar, hidden bar, or button** (`command-menu/menu-layout.ts`'s `menuLayout`, from the menu model, the `hiddenMenuBar`
+  convention, and the `appearance.menuBar` setting, followed live): `bar`; `barOnAlt` (Windows with the setting off:
+  `<MenuBar revealOnly>` draws nothing until a lone Alt, F10, or Alt+letter hands it the keyboard, and hides again as it
+  lets go, plus the button); `mainMenu` (GNOME by default, any Linux desktop with the setting off: the button alone, and
+  F10 opens it). The button (`MainMenuButton.svelte`) sits last in the right pane's tab row (`DualPaneExplorer`'s
+  `tabRowEnd` into `TabBar`'s `trailing`) and the viewer's toolbar. Its rows are `primaryMenuRows`: every bar menu as a
+  submenu, and on `primaryMenu` (GNOME) GNOME's standard group copied from the bar's own rows (Settings, Keyboard
+  shortcuts, About) with File's Quit dropped. It runs on the context-menu controller (`opener` keeps a press on the
+  button its own, so a second press closes); like the bar, it leaves focus in a text field being edited (`focusHolder`),
+  goes inert under a dialog but not over the inline rename, and stops its click from reaching the tab row (which would
+  focus a pane or open a tab). The viewer's View menu carries Show menu bar too, so a viewer whose bar is hidden gets it
+  back from its own button.
+  - Gotcha/Why: a hidden bar's titles have no layout until Svelte draws them, so Alt+letter opening a menu in the same
+    keydown placed it at 0,0; `openMenu` flushes first when `revealOnly`.
+- **A shown chord fires** (`command-menu/bar-keys.ts`): no native bar registers anything off macOS, so the page runs
+  every Ctrl or Alt chord a row shows. A bare key a row shows (Tab, F5, `*`, `+`) stays the page's, as a native bar only
+  ever displayed those (`apps/desktop/src-tauri/src/menu/CLAUDE.md`). Regression anchor (review of #1271): firing Switch
+  pane's Tab in Settings swallowed every Tab there, so keyboard focus couldn't move. The main window's dispatcher does
+  it through the commands. The viewer (`ViewerMenuBar.svelte`) and every window that used to wear the main bar
+  (Settings, the queue, Keyboard shortcuts, Debug, through the root layout and `command-menu/window-bar-keys.ts`, which
+  draw no bar) pick the row whose `ariaKeyshortcuts` the keypress is, through `pickMenuBarItem`, the handler a native
+  accelerator reached: Ctrl+W closes them, Ctrl+, opens Settings, a file-scoped row stays a no-op outside the main
+  window. A key the page took (`defaultPrevented`), the browser's own edit keys (cut, copy, paste, select all, undo,
+  redo), and in a text field typing and the native text keys stay the page's. `bar-keys.test.ts` proves it for every row
+  the backend shows, from `crates/cmdr-menu/src/page/bar_keys.tsv` (written by the Rust side), in all three windows'
+  roads.
+  - Gotcha/Why: the listener must come after the page's own: the root layout's `onMount` runs after the page attached
+    its handlers, and `ViewerMenuBar`'s `<svelte:window>` renders after the viewer page's.
+- **Public API**:
+  - `<MenuBar menus onPick ariaLabel flavor? keyScope? inert? takesWindowKeys? revealOnly? class?>`: `menus` is
+    `get_menu_bar`'s answer kept live by the caller (`followMenuBar` from `#lib/tauri-commands` runs the ordering
+    contract), `onPick(id, via, textField)` gets the row's menu id with focus already back where it was, the field it
+    was opened over (below), and `via`: `click` for a pointer click, `key` for Enter, Space, or a row's letter (send
+    both through `pickMenuBarItem`). The main window's text-field gate runs a file-moving row only when it was clicked,
+    so ❌ never collapse `via`: the menu's own keys typed from a field (a stray Alt, then `f`, then `l`) once opened
+    File > Delete (review of #1281). The context menu's `onPick(id, via)` and `MainMenuButton`'s say the same.
+    `keyScope` reserves the window's own Alt+letter keys (the viewer's `'Viewer window'`). `inert` adds to the dialogs
+    it follows itself (`isAnySoftDialogOpen()`, the `desktop` flavor only): pass the palette and the explorer overlays.
+  - `createContextMenu({ onPick, flavor?, accessKeys?, onClose? })` (`command-menu/context-menu.svelte.ts`) and one
+    `<ContextMenu {menu}>` per window; `menu.open({ rows, at, fromKeyboard, anchorElement?, label? })` with the rows
+    `open_context_menu_in_page` answered, its `anchor` or the pointer as `at`, and `onPick` sending
+    `pickContextMenuItem(token, id)`. `onClose({ picked })` fires on every close, before `onPick` when a pick closed it.
+    The desktop's windows don't call this themselves: `#lib/context-menu/` owns the one per window.
+  - `focusHolder` on `open` (a text field's edit menu): that element keeps DOM focus the whole time, the rows never take
+    it, the cursor is its `aria-activedescendant`, every key stays out of it, and a close restores nothing (focus never
+    left). Gotcha/Why: a restore sent a field inside the explorer (the rename editor) to the focus home's list, which
+    cancelled the rename; caught by the Linux in-page E2E group. A press anywhere on a surface is `preventDefault`ed on
+    `pointerdown`, so the page sees no `mousedown` and focus never moves. The house `Menu`'s outside-press check counts
+    `[data-command-menu="context"]` as its own, so a field inside one survives a pick.
+  - The bar does the same on its own (`MenuBarController.fieldHolder`): taking the keyboard from a text field (a click
+    on a title, Alt+letter, F10), it leaves focus in the field, opens every menu with it as `focusHolder`, makes the
+    keyboard's title the field's `aria-activedescendant` (drawn as focused, `.is-keyboard`), keeps every key it doesn't
+    use out of the field, and restores nothing on letting go. Regression anchor (review of #1271): a bar menu took focus
+    from the inline rename, whose blur cancelled it, so Edit > Paste from the bar had no field left to act on.
+  - A pick carries its target: `onPick(id, via, textField)` hands on the field the bar (or `MainMenuButton`) was opened
+    over, captured as it took the keyboard, and the caller passes it to `pickMenuBarItem`, which tells the backend
+    (`origin`) and runs an Edit row on that field alone. ❌ Never re-read the target from focus at pick time: something
+    else moving focus while the menu is up (#1464: an explorer effect pulled it into the file list) would hand Edit >
+    Cut or File > Delete to the files. `apps/desktop/src-tauri/src/menu/DETAILS.md` § The bar a page draws.
+  - `.is-keyboard` marks the keyboard's title whenever the bar is active with no menu open, field or not: Chromium
+    doesn't count a modifier-only keydown as keyboard use, so after a lone Alt `:focus-visible` drew no ring (verified
+    on Windows 10 22H2, WebView2 157.0.4341.60, by screenshot, 2026-11-19). Letting go with Escape or a second Alt puts
+    focus home when there's nothing to give back (focus was adrift on `<body>`), else a title kept focus in a bar that
+    had let go and no key worked.
+- **Module map** (`command-menu/`): `rows.ts` (pure: labels, the live-row walk, access keys, the Mac shortcut glyphs),
+  `menu-stack.svelte.ts` (the open surfaces and their cursors, the submenu delay), `menu-bar.svelte.ts` and
+  `context-menu.svelte.ts` (each owner's keys, focus, and dismissal), `MenuSurfaces.svelte` / `MenuSurface.svelte` (the
+  portaled surfaces, placement, roving focus, ARIA), `bar-change.ts` (one `menu-bar-changed` applied).
+- **Flavors** (`MenuFlavor`, ❌ never the OS): `desktop` where `menuModel` isn't `systemMenuBar` (Windows, Linux), `mac`
+  for the demo's macOS bar. `desktop`: lone Alt tap or F10 takes and gives back the bar, Alt+a title's letter opens it,
+  a letter picks the row it underlines, a radio choice wears a bullet, shortcuts are text, a hovered submenu waits
+  Windows' 400 ms `MenuShowDelay`. `mac`: ⌃F2, no letters, a checkmark for a radio choice, glyph-per-cell shortcuts,
+  submenus at once.
+- **Keys** (one capture listener on the window per owner, so they reach the menu wherever focus is, and every key the
+  open menu has stays out of the app): ←/→ along the bar (opening the neighbor while a menu is open), ↓ / Enter / Space
+  open (↑ opens on the last row on `desktop`), ↑/↓ walk the live rows wrapping, → enters a submenu and ← leaves it,
+  Home/End, Enter / Space pick, Esc backs out one level then hands focus back (`focus-restore.ts`, so a pane's list goes
+  through the explorer's own refocus), Tab leaves. The keyboard walks the deepest surface with a cursor: a submenu the
+  pointer only hovered open has none, so ↓ walks its parent and closes it, as on Windows.
+- Gotcha: a lone Alt keydown is never `preventDefault`ed or stopped: the page must still see its keyup, and Windows'
+  `SC_KEYMENU` guard (`apps/desktop/src-tauri/src/platform/windows/keymenu.rs`) relies on the page acting on that
+  release. A lone Alt doesn't count once another key came between press and release, AltGr (Ctrl+Alt) never does, and
+  window blur resets it (WebView2 sends no keyup then). Alt+Space, Alt+F4, and Shift+F10 pass through untouched.
+- **Keyboard cues** (`keyboard-cues.ts`, for dialogs too): `afterKeyboardUse` (Windows): a surface opened from the
+  keyboard shows them, one a click opened shows them after the first key, then for its life; `whileAltHeld` (Linux):
+  while Alt is held alone; the `underline-access-keys` class shows them always, followed live. The bar at rest
+  underlines while Alt is held; each time it takes the keyboard it starts a session by the platform's rule, its flyouts
+  sharing it. A key the menu handles counts as use (`reveal()`).
+- **Letters**: titles from `allocateAccessKeys` over the titles as shown minus the window's reserved ones; each
+  surface's rows allocated alone, greyed rows included so a letter doesn't move when a row's state does. A label without
+  its letter carries " (B)" after it, `aria-hidden`. The underline is a class toggle (`cues-shown`), never a DOM
+  rewrite.
+- **Placement** (D5's accepted limit: nothing passes the window's edge): a flyout below its title (`placeOffAnchor`), a
+  context menu at the point flipping on either axis (`placeAtPoint`), a submenu beside its row flipping left
+  (`placeBesideRow`); each scrolls on the roomier side when it fits neither. 4 px off the edge.
+- **Dismissal**: a click elsewhere, the window losing focus, a resize (context menus), a scroll of what the context menu
+  was opened on (`anchorElement`), and a dialog opening close it without moving focus. Under a dialog the bar follows
+  its flavor: `desktop` goes `inert` (and closes), as Win32 disables an owner window's bar; `mac` stays usable, as
+  macOS's own bar does over a sheet, with the refused rows greyed by the backend (`set_commands_refused_over_dialog`).
+  `focus-trap.ts` leaves focus in a command menu alone (`[role="menubar"], [data-command-menu]`), which gives it back
+  itself on a pick or Escape, and `#lib/focus-watchdog.ts` counts the same pair as a keyboard home.
+- **The bar and focus the app moves** (`menu-bar.svelte.ts` `onFocusIn`): it lets go only when focus leaves something it
+  owns for somewhere outside the window's focus home (a text field a ⌘ command opened). Focus that never came from the
+  bar (a click on a title with focus on `<body>`) and focus the app puts back in its home (the explorer's lists) leave
+  it on the keyboard; the second it takes back once per session.
+  - Gotcha/Why: `DualPaneExplorer`'s "focus after initialization" effect re-runs on state its refocus reads, and on a
+    fresh page it re-homed focus to the list right after the first ⌃F2's title took it, so the bar closed itself and the
+    first ⌃F2 did nothing; a click on a title with focus adrift opened and closed in one frame. Pinned by
+    `MenuBar.svelte.test.ts` § "MenuBar and the app moving focus on its own".
+- **Look**: `forced-color-adjust: var(--color-forced-adjust)` on the surfaces and the bar, inside the floor's
+  `@supports` guard: `none` on the Windows look under `forced-colors: active`, whose tokens already speak system colors
+  (`../../DETAILS.md` § Menu look tokens). A pointer row shows the hover fill; a keyboard row
+  `--color-menu-row-bg-focus` plus WinUI's system focus visual (2 px outer ring, 1 px inner, only on the focused row):
+  on Windows no fill, from `MenuFlyoutItem_Partial.cpp`'s `Focused` state
+  (`docs/notes/windows-port/menu-look-tokens.md`). ❗ Unchecked against Notepad: David's look check decides it. No
+  motion: WinUI switches states instantly.
+- **The demo** draws its visitor's own OS's menus: for a Mac visitor it puts `DEMO_MENU_CLASS` on its bar and menus and
+  sets the tokens to macOS 27's there (`../demo/menu-bar-style.ts`); a Windows visitor's wear these Windows tokens.
+- Decision/Why: a component of its own, ❌ not `Menu.svelte` extended. The house `Menu` is a picker over SECTIONS (rich
+  rows, reorder, rename, disclosure) whose focus is `aria-activedescendant` on the surface, tuned for VoiceOver; D5 asks
+  the command menus for roving focus, nested submenus, a bar, access keys, and a platform's own look. The two share the
+  placement rules (`anchored-placement.ts`), the letter allocator, and the focus restore.
+
 ## FilterPopover
 
 A thin composition of `Popover` plus a labelled section header, for the query dialogs' Size / Modified / Search-in
@@ -1481,8 +1737,9 @@ Progressive status text driven by props (mutually exclusive, evaluated top-down)
 5. Default → "Loading..."
 
 `showCancelHint` adds "Press [Esc] to cancel and go back" (the key rendered as a literal `ShortcutChip`) below the
-spinner. The container uses a 400ms `fadeIn` animation where the first 50% is invisible (effectively 200ms before fade
-begins), avoiding flash for fast loads.
+spinner. The container wears the shared `.wait-reveal` (`wait-reveal.ts`): invisible until 800 ms into the wait, then a
+200 ms fade (none under reduced motion), the same rule `RemoteConnectView` follows, so a fast load never flashes it.
+`mountedAfterMs` says how far into the wait it mounted (the pane's cover mounts it at 100 ms), so it still lands at 800.
 
 ## ProgressBar
 
@@ -1796,7 +2053,7 @@ the bottom right, if that's clear (WCAG 2.4.11). Decisions:
 command in three of its four call sites, a filesystem path in the fourth, and the name says the JOB (hand the user a
 string to copy verbatim) rather than one payload. Handles clipboard internally (`copyToClipboard` with
 `navigator.clipboard` fallback). Parent controls spacing via its own wrapper. Used in `PtpcameradDialog`,
-`MtpPermissionDialog`, `PlacesBrowser`, and `AlertDialog`.
+`MtpPermissionDialog`, `ErrorPane`, and `AlertDialog`.
 
 Props: `text` (displayed and copied), `displayText` (rendered INSTEAD of `text`, for a caller that shortens a long
 string; Copy still carries the whole `text`, because the cap protects the layout and the clipboard has none), and
@@ -2185,7 +2442,7 @@ When you add a new primitive to `lib/ui/`:
 2. Add a dedicated section in this file describing the API and key decisions.
 3. Add a section file at `apps/desktop/src/routes/dev/components/sections/<Name>.svelte` showing the primitive's states
    flat (no toggles, just everything visible at once). Import it from the catalog page and add a sidebar entry in
-   `apps/desktop/src/routes/debug/+page.svelte` under the "Components" parent.
+   `apps/desktop/src/routes/debug/DebugPage.svelte` under the "Components" parent.
 4. Add a Vitest behavior test (`<Name>.test.ts`) and a tier-3 a11y test (`<Name>.a11y.test.ts`) colocated next to the
    component.
 
@@ -2226,6 +2483,12 @@ Props:
 | `ariaLabel` | `string`                  | Accessible name for the tablist / toggle-group root                        |
 | `disabled`  | `boolean?`                | Default `false`. Short-circuits all clicks and disables every option       |
 | `fullWidth` | `boolean?`                | Default `false`. Spans the container with equal-width cells                |
+| `stretch`   | `boolean?`                | Default `false`. Fills the container; cells grow from their natural widths |
+
+`stretch` adds `.is-stretch`: `display: flex; width: 100%` and `flex: 1 1 auto` on every cell, so each keeps its label's
+width plus an equal share of the extra, at the normal height. In a container that hugs its content it renders at its
+natural size. Settings' `SettingToggleGroup` turns it on so a card can size its groups to the widest one
+(`lib/settings/components/DETAILS.md` § Toggle groups share a width).
 
 `fullWidth` adds `.is-full-width` to the root: `display: flex; width: 100%` plus `flex: 1 1 0` on every cell, so cells
 share the width evenly regardless of label length, and `padding-block: 0.5em` so a standalone row reads lighter than an
@@ -2383,8 +2646,14 @@ dragged; a setting that wants an exact typed number uses `NumberInput` instead (
 ## NumberInput
 
 Framed numeric field over Ark's `NumberInput`: −/+ steppers around a centered input, with an optional quiet `unit` label
-after it. One shape, no variants. Props: `value` / `onChange` (numbers, not Ark's strings), `min` / `max` / `step` /
-`disabled`, `ariaLabel`, `unit`.
+after it. Props: `value` / `onChange` (numbers, not Ark's strings), `min` / `max` / `step` / `disabled`, `ariaLabel`,
+`unit`, `size`.
+
+`size: 'compact'` (default `regular`, a text field's height) shrinks the input and steppers to a `--font-size-sm` line
+plus a hairline of padding, about 21px against a radio option's 25px row, with a `--radius-md` corner. Use it wherever
+the stepper sits inline with a radio option or label text, where the full field towers over the words beside it; every
+Settings stepper does (`SettingNumberInput` defaults to it). `TextInput`'s `size: 'compact'` is the same box, so a field
+and a stepper on neighboring rows match. Frame, focus ring, and stepper behavior stay the same.
 
 The component owns two behaviors so no caller has to: it clamps every emitted value into `[min, max]`, and it SWALLOWS
 an emptied field (`NaN`) instead of committing it, leaving Ark's `clampValueOnBlur` to restore a real value when focus

@@ -20,7 +20,6 @@
         fixedKeyMessage,
         reservedByMacOsMessage,
         systemShortcutMessage,
-        menuBarMnemonicMessage,
         typingConflictMessage,
     } from './keyboard-shortcuts-banner'
     import { shortcutAnchorId } from '#lib/settings/settings-window.js'
@@ -31,7 +30,6 @@
         unregisterShortcutFilterReset,
     } from '#lib/settings/pending-shortcut-highlight.svelte.js'
     import { createKeyboardShortcutsController } from './KeyboardShortcutsSection.controller.svelte'
-    import { suspendMenuMnemonicsWhile } from '#lib/shortcuts/menu-mnemonics-capture.svelte.js'
     import { tString } from '#lib/intl/messages.svelte.js'
     import Trans from '#lib/intl/Trans.svelte'
 
@@ -50,11 +48,6 @@
 
     // Purely-UI DOM ref for the key-filter input.
     let keyFilterInput: HTMLInputElement | undefined = $state()
-    let keyFilterFocused = $state(false)
-
-    // The recorder and the key filter both read whole combos, `Alt+F` included, which the menu bar
-    // Settings wears on Linux would otherwise take first.
-    suspendMenuMnemonicsWhile(() => controller.editingShortcut !== null || keyFilterFocused)
 
     // Subscribe to shortcut changes; bumping the controller's counter re-runs its
     // derivations and re-keys the rows in the `{#each}` below.
@@ -150,8 +143,6 @@
                     bind:inputElement={keyFilterInput}
                     onkeydown={controller.handleKeyFilterKeyDown}
                     onkeyup={controller.handleKeyFilterKeyUp}
-                    onfocus={() => (keyFilterFocused = true)}
-                    onblur={() => (keyFilterFocused = false)}
                     autocomplete="off"
                     autocapitalize="off"
                     spellcheck={false}
@@ -213,20 +204,6 @@
                      but the user may have freed it — warn and let them decide. -->
                 <span class="warning-text">
                     {systemShortcutMessage(toDisplayShortcut(conflictWarning.shortcut), conflict.reservation)}
-                </span>
-                <div class="warning-actions">
-                    <Button variant="secondary" size="mini" onclick={controller.handleKeepBoth}
-                        >{tString('shortcuts.section.useAnyway')}</Button
-                    >
-                    <Button variant="secondary" size="mini" onclick={controller.cancelEdit}
-                        >{tString('shortcuts.section.cancel')}</Button
-                    >
-                </div>
-            {:else if conflict.kind === 'menuBarMnemonic'}
-                <!-- Linux: a bar title's Alt+<letter> opens that menu outside a dialog, but the key
-                     still works inside one, so warn and let them decide. -->
-                <span class="warning-text">
-                    {menuBarMnemonicMessage(toDisplayShortcut(conflictWarning.shortcut), conflict.menu)}
                 </span>
                 <div class="warning-actions">
                     <Button variant="secondary" size="mini" onclick={controller.handleKeepBoth}

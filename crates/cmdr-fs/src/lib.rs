@@ -32,6 +32,12 @@
 #[cfg(not(any(cmdr_host, target_family = "wasm")))]
 compile_error!("Cmdr builds for macOS, Linux, Windows, and the browser only; see docs/guides/platform-seams.md");
 
+// Linked only for its `wasm-bindgen` host exports, which the browser SQLite imports
+// (`Cargo.toml` says why); nothing here names it.
+#[cfg(target_family = "wasm")]
+use sqlite_wasm_rs as _;
+
+pub mod app_path;
 pub mod apple_double;
 pub mod archive_format;
 #[cfg(target_os = "macos")]
@@ -50,6 +56,7 @@ pub mod file_provider;
 pub mod filesystem_kind;
 pub mod firmlinks;
 pub mod git_meta;
+pub mod go_to_path;
 pub mod icons;
 pub mod ignore_poison;
 pub mod log_detail;
@@ -57,25 +64,32 @@ pub mod log_error;
 pub mod log_json;
 pub mod log_private;
 pub mod log_rollup;
-pub mod mac_only_files;
+pub mod os_junk_files;
 // The browser build (`wasm32`, `crates/cmdr-listing-wasm`) maps no files, so
 // this one is host-only. `DETAILS.md` § "The browser build".
-#[cfg(unix)]
+#[cfg(cmdr_host)]
 pub mod mapped_file_faults;
 pub mod metadata;
 // Host-only: the browser has no mounts.
 #[cfg(cmdr_host)]
 pub mod mount_layout;
 pub mod name_fold;
+// Host-only: the browser has no process limits.
+#[cfg(cmdr_host)]
+pub mod open_file_limit;
 pub mod os_error;
 pub mod path_hash;
 pub mod path_locations;
 pub mod pluralize;
+pub mod private_file;
 pub mod process_cpu;
 pub mod process_memory;
 pub mod restic_meta;
 pub mod restic_view;
 pub mod rt;
+pub mod server_meta;
+pub mod share_list;
+pub mod share_meta;
 pub mod sqlite_util;
 pub mod staging;
 pub mod system_dirs;
@@ -84,6 +98,7 @@ pub mod thread_cpu;
 pub mod thread_qos;
 pub mod tilde;
 pub mod twin_path;
+pub mod typed_path;
 pub mod utility_pool;
 pub mod validation;
 pub mod volume;

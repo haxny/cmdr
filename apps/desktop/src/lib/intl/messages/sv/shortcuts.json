@@ -44,6 +44,10 @@
   "@shortcuts.scope.operationLog": {
     "sourceHash": "2c97965"
   },
+  "shortcuts.scope.tellMeAbout": "Berätta om det här",
+  "@shortcuts.scope.tellMeAbout": {
+    "sourceHash": "0d5deaf"
+  },
   "shortcuts.scope.askCmdr": "Ask Cmdr",
   "@shortcuts.scope.askCmdr": {
     "sourceHash": "aafb1ce",
@@ -117,13 +121,9 @@
   "@shortcuts.conflict.takenByWindows": {
     "sourceHash": "ced2a90"
   },
-  "shortcuts.conflict.takenByLinuxDesktops": "I {desktops} brukar skrivbordsmiljön ta {combo} för egen del, så genvägen når kanske aldrig fram till Cmdr. Du kan frigöra den i tangentbordsinställningarna för din skrivbordsmiljö.",
+  "shortcuts.conflict.takenByLinuxDesktops": "{platform, select, linuxGnome {I {desktops} brukar skrivbordsmiljön ta {combo} för egen del, så genvägen når kanske aldrig fram till Cmdr. Du kan frigöra den i Inställningar > Tangentbord > Visa och anpassa kortkommandon.} linuxKde {I {desktops} brukar skrivbordsmiljön ta {combo} för egen del, så genvägen når kanske aldrig fram till Cmdr. Du kan frigöra den i Systeminställningar > Tangentbord > Genvägar.} other {I {desktops} brukar skrivbordsmiljön ta {combo} för egen del, så genvägen når kanske aldrig fram till Cmdr. Du kan frigöra den i tangentbordsinställningarna för din skrivbordsmiljö.}}",
   "@shortcuts.conflict.takenByLinuxDesktops": {
-    "sourceHash": "610146a"
-  },
-  "shortcuts.conflict.opensMenuBarMenu": "{combo} öppnar menyn {menu} i Cmdrs menyrad, så genvägen når inte det här kommandot om inte en dialog är öppen.",
-  "@shortcuts.conflict.opensMenuBarMenu": {
-    "sourceHash": "f4b330a"
+    "sourceHash": "8aefc0b"
   },
   "shortcuts.system.spotlight": "Spotlight",
   "@shortcuts.system.spotlight": {
@@ -333,8 +333,8 @@
   "@shortcuts.window.hideEmpty": {
     "sourceHash": "d3cb18e"
   },
-  "shortcuts.window.editInSettings": "Redigera genvägar i Inställningar",
+  "shortcuts.window.editInSettings": "{platform, select, windows {Redigera genvägar i Inställningar} linuxGnome {Redigera genvägar i Inställningar} linuxKde {Redigera genvägar i ”Anpassa Cmdr”} other {Redigera genvägar i Inställningar}}",
   "@shortcuts.window.editInSettings": {
-    "sourceHash": "847b526"
+    "sourceHash": "12661fd"
   }
 }

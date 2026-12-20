@@ -4,6 +4,7 @@
 //! `VolumeManager::resolve`, so the route, the parked hub, and the view are the
 //! app's own.
 
+use cmdr_fs::app_path::AppPath;
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
@@ -117,10 +118,16 @@ pub(crate) async fn backed_up_drive(tag: &str, files: &[SourceFile], no_bytes: &
 }
 
 impl BackedUpDrive {
+    /// The repo's `Browse snapshots` row, its scratch dir crossed once.
+    pub(crate) fn view_path(&self) -> cmdr_fs::app_path::AppPathBuf {
+        cmdr_fs::app_path::AppPathBuf::from_native_unicode(&self.repo.join(VIRTUAL_ENTRY_NAME))
+            .expect("a scratch dir has a Unicode name")
+    }
+
     /// The view the route serves for this repo.
     pub(crate) async fn view(&self) -> Arc<dyn Volume> {
         get_volume_manager()
-            .resolve(&self.volume_id, &self.repo.join(VIRTUAL_ENTRY_NAME))
+            .resolve(&self.volume_id, &self.view_path())
             .await
             .volume
             .expect("the route serves the repo's view")
@@ -171,11 +178,10 @@ impl ReadGate {
         self.held.load(Ordering::SeqCst)
     }
 
-    async fn pass(&self, path: &Path) {
+    async fn pass(&self, path: &AppPath) {
         let mut closed_on = self.closed_on.subscribe();
-        let gated = |closed_on: &Option<&'static str>| {
-            closed_on.is_some_and(|folder| path.components().any(|part| part.as_os_str() == folder))
-        };
+        let gated =
+            |closed_on: &Option<&'static str>| closed_on.is_some_and(|folder| path.names().any(|name| name == folder));
         if !gated(&closed_on.borrow_and_update()) {
             return;
         }
@@ -213,7 +219,7 @@ impl Volume for GatedDrive {
 
     fn open_read_stream<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
             self.gate.pass(path).await;
@@ -223,7 +229,7 @@ impl Volume for GatedDrive {
 
     fn read_range<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         offset: u64,
         len: usize,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<u8>, VolumeError>> + Send + 'a>> {

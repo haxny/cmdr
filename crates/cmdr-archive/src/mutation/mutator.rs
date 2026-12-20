@@ -29,6 +29,9 @@ use std::fs::File;
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 
+use jiff::Timestamp;
+use jiff::civil::DateTime;
+use jiff::tz::TimeZone;
 use uuid::Uuid;
 use zip::write::{FullFileOptions, SimpleFileOptions};
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
@@ -190,7 +193,7 @@ pub fn apply(archive_path: &Path, changeset: &Changeset, hooks: &dyn MutationHoo
         writer
             .add_directory(
                 dir.trim_matches('/'),
-                with_entry_mtime(SimpleFileOptions::default(), std::time::SystemTime::now()),
+                with_entry_mtime(SimpleFileOptions::default(), cmdr_fs::rt::wall_now()),
             )
             .map_err(MutationError::Zip)?;
         if let Some(sidecar) = changeset
@@ -198,7 +201,7 @@ pub fn apply(archive_path: &Path, changeset: &Changeset, hooks: &dyn MutationHoo
             .get(dir)
             .and_then(|source| local_folder_sidecar(source))
         {
-            write_sidecar(&mut writer, dir, &sidecar, std::time::SystemTime::now())?;
+            write_sidecar(&mut writer, dir, &sidecar, cmdr_fs::rt::wall_now())?;
         }
         progress.entries_done += 1;
         hooks.on_progress(progress);
@@ -214,7 +217,7 @@ pub fn apply(archive_path: &Path, changeset: &Changeset, hooks: &dyn MutationHoo
             )
             .map_err(MutationError::Zip)?;
         if let Some(sidecar) = stream_added_entry(&mut writer, add, hooks, &mut progress)? {
-            let modified = add_source_mtime(add).unwrap_or_else(std::time::SystemTime::now);
+            let modified = add_source_mtime(add).unwrap_or_else(cmdr_fs::rt::wall_now);
             write_sidecar(&mut writer, &add.inner_path, &sidecar, modified)?;
         }
         progress.entries_done += 1;
@@ -403,10 +406,7 @@ fn add_entry_options(add: &AddEntry, compression_level: Option<i64>) -> FullFile
     let options = SimpleFileOptions::default()
         .compression_method(CompressionMethod::Deflated)
         .compression_level(compression_level.map(|level| level.clamp(1, 9)));
-    with_entry_mtime(
-        options,
-        add_source_mtime(add).unwrap_or_else(std::time::SystemTime::now),
-    )
+    with_entry_mtime(options, add_source_mtime(add).unwrap_or_else(cmdr_fs::rt::wall_now))
 }
 
 /// A `LocalPath` add's source mtime; `None` for in-memory bytes (or a source
@@ -443,35 +443,25 @@ pub fn with_entry_mtime(
     options: SimpleFileOptions,
     modified: std::time::SystemTime,
 ) -> FullFileOptions<'static, 'static> {
-    with_entry_mtime_in(options, modified, &chrono::Local)
+    with_entry_mtime_in(options, modified, &TimeZone::system())
 }
 
 /// [`with_entry_mtime`] with the zone that stands for "local" spelled out, so a
 /// test doesn't depend on the machine's.
-fn with_entry_mtime_in<Tz: chrono::TimeZone>(
+fn with_entry_mtime_in(
     options: SimpleFileOptions,
     modified: std::time::SystemTime,
-    local_zone: &Tz,
+    local_zone: &TimeZone,
 ) -> FullFileOptions<'static, 'static> {
-    use chrono::{Datelike, Timelike};
-    let utc: chrono::DateTime<chrono::Utc> = modified.into();
-    let local = utc.with_timezone(local_zone).naive_local();
     let mut options = options.into_full_options();
-    let dos_time = u16::try_from(local.year()).ok().and_then(|year| {
-        zip::DateTime::from_date_and_time(
-            year,
-            local.month() as u8,
-            local.day() as u8,
-            local.hour() as u8,
-            local.minute() as u8,
-            local.second() as u8,
-        )
-        .ok()
-    });
-    if let Some(dos_time) = dos_time {
+    // Past year 9999 (an SMB FILETIME reaches 30,828) is outside both fields' ranges.
+    let Ok(instant) = Timestamp::try_from(modified) else {
+        return options;
+    };
+    if let Some(dos_time) = dos_date_time(local_zone.to_datetime(instant)) {
         options = options.last_modified_time(dos_time);
     }
-    if let Ok(seconds) = i32::try_from(utc.timestamp())
+    if let Ok(seconds) = i32::try_from(instant.as_second())
         && seconds >= 0
     {
         const MODIFIED_PRESENT: u8 = 1;
@@ -483,6 +473,19 @@ fn with_entry_mtime_in<Tz: chrono::TimeZone>(
         }
     }
     options
+}
+
+/// `local` as an MS-DOS date and time, or `None` outside its 1980–2107 range.
+fn dos_date_time(local: DateTime) -> Option<zip::DateTime> {
+    zip::DateTime::from_date_and_time(
+        u16::try_from(local.year()).ok()?,
+        u8::try_from(local.month()).ok()?,
+        u8::try_from(local.day()).ok()?,
+        u8::try_from(local.hour()).ok()?,
+        u8::try_from(local.minute()).ok()?,
+        u8::try_from(local.second()).ok()?,
+    )
+    .ok()
 }
 
 /// The uncompressed byte length of an add source, for the progress total. A
@@ -542,10 +545,11 @@ fn reap_sibling_temps(archive_path: &Path) {
 }
 
 /// fsyncs the archive's parent directory so a just-completed rename is durable.
-/// Best-effort (opening a dir read-only can fail on some filesystems).
+/// Best-effort (opening a dir can fail on some filesystems). Through
+/// `open_dir_to_sync`, since Windows refuses a plain `File::open` of a folder.
 fn fsync_parent_dir(archive_path: &Path) {
     if let Some(parent) = archive_path.parent()
-        && let Ok(dir) = File::open(parent)
+        && let Ok(dir) = cmdr_fs::durable::open_dir_to_sync(parent)
     {
         let _ = dir.sync_all();
     }
@@ -571,7 +575,7 @@ fn carry_archive_metadata(original: &Path, temp: &File) -> LandedMetadata {
     // size + mtime backup check (rsync's default) can't skip it. Set here, in
     // the one dates call, so a Finder-mounted SMB share keeps it too.
     let times = StagedTimes {
-        modified: Some(std::time::SystemTime::now()),
+        modified: Some(cmdr_fs::rt::wall_now()),
         accessed: meta.accessed().ok(),
     };
     let report = apply_staged(StagedItem::File(temp), &carried, times);
@@ -608,6 +612,7 @@ impl Drop for TempGuard {
 #[path = "mutator_test.rs"]
 mod mutator_test;
 
+// Real Finder xattrs on the sources, and `ditto` reading the result back
 #[cfg(all(test, target_os = "macos"))]
 #[path = "mutator_apple_double_test.rs"]
 mod mutator_apple_double_test;

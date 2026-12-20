@@ -3,12 +3,15 @@
 //! and a local source reads on from an offset on the file it first read
 //! (`Volume::resume_read_stream`).
 
+#![cfg(unix)] // a resume's source version is the POSIX inode and change time
+
 use super::*;
+use crate::test_support::at;
+use cmdr_fs::app_path;
 use cmdr_fs::testing::TestDir;
 use cmdr_fs::volume::WriteMode;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::{StreamLength, Volume, VolumeError};
-use std::path::Path;
 
 /// A source stream that fails, as a dropped share does, once it has handed out
 /// `after` bytes.
@@ -55,16 +58,16 @@ async fn a_write_a_dropped_source_cut_short_carries_on_from_its_last_reported_by
     let dir = TestDir::new("continue_write");
     let data: Vec<u8> = (0..300_000u32).map(|i| (i % 251) as u8).collect();
     let source = InMemoryVolume::new("Source");
-    source.create_file(Path::new("/big.bin"), &data).await.unwrap();
+    source.create_file(app_path!("/big.bin"), &data).await.unwrap();
     let volume = LocalPosixVolume::local_folder("Test", dir.to_str().unwrap(), VolumeHost::detached());
     assert!(volume.continues_writes());
 
-    let first = source.open_read_stream(Path::new("/big.bin")).await.unwrap();
+    let first = source.open_read_stream(app_path!("/big.bin")).await.unwrap();
     let version = first.source_version().expect("an in-memory file names its version");
     let reported = AtomicU64::new(0);
     let failed = volume
         .write_from_stream(
-            Path::new("big.bin.tmp"),
+            &at(&volume, "big.bin.tmp"),
             WriteMode::CreateOrReplace,
             StreamLength::Known(data.len() as u64),
             Box::new(BreaksAfter {
@@ -79,21 +82,24 @@ async fn a_write_a_dropped_source_cut_short_carries_on_from_its_last_reported_by
         )
         .await;
     assert!(matches!(failed, Err(VolumeError::DeviceDisconnected(_))));
-    let at = reported.load(Ordering::SeqCst);
-    assert!(at > 0, "the write reported bytes before the source broke");
+    let resumed_at = reported.load(Ordering::SeqCst);
+    assert!(resumed_at > 0, "the write reported bytes before the source broke");
 
     let rest = source
-        .resume_read_stream(Path::new("/big.bin"), &version, at)
+        .resume_read_stream(app_path!("/big.bin"), &version, resumed_at)
         .await
         .unwrap();
     let written = volume
         .continue_write_from_stream(
-            Path::new("big.bin.tmp"),
-            at,
+            &at(&volume, "big.bin.tmp"),
+            resumed_at,
             StreamLength::Known(data.len() as u64),
             rest,
             &|progress| {
-                assert!(progress.bytes_written > at, "progress counts from the file's start");
+                assert!(
+                    progress.bytes_written > resumed_at,
+                    "progress counts from the file's start"
+                );
                 std::ops::ControlFlow::Continue(())
             },
         )
@@ -114,14 +120,14 @@ async fn a_write_is_not_carried_on_into_a_target_that_is_gone_or_short() {
 
     let dir = TestDir::new("continue_write_refused");
     let source = InMemoryVolume::new("Source");
-    source.create_file(Path::new("/f"), b"0123456789").await.unwrap();
+    source.create_file(app_path!("/f"), b"0123456789").await.unwrap();
     let volume = LocalPosixVolume::local_folder("Test", dir.to_str().unwrap(), VolumeHost::detached());
     std::fs::write(dir.join("short.tmp"), b"0123").unwrap();
 
-    for (target, at) in [("gone.tmp", 4), ("short.tmp", 6)] {
-        let rest = source.open_read_stream(Path::new("/f")).await.unwrap();
+    for (target, offset) in [("gone.tmp", 4), ("short.tmp", 6)] {
+        let rest = source.open_read_stream(app_path!("/f")).await.unwrap();
         let refused = volume
-            .continue_write_from_stream(Path::new(target), at, StreamLength::Known(10), rest, &|_| {
+            .continue_write_from_stream(&at(&volume, target), offset, StreamLength::Known(10), rest, &|_| {
                 std::ops::ControlFlow::Continue(())
             })
             .await;
@@ -143,11 +149,11 @@ async fn a_local_read_resumes_on_its_named_file_and_refuses_a_rewritten_one() {
     std::fs::write(dir.join("f.bin"), &data).unwrap();
     let volume = LocalPosixVolume::local_folder("Test", dir.to_str().unwrap(), VolumeHost::detached());
 
-    let first = volume.open_read_stream(Path::new("f.bin")).await.unwrap();
+    let first = volume.open_read_stream(&at(&volume, "f.bin")).await.unwrap();
     let version = first.source_version().expect("a local file names its version");
     drop(first);
     let mut rest = volume
-        .resume_read_stream(Path::new("f.bin"), &version, 70_000)
+        .resume_read_stream(&at(&volume, "f.bin"), &version, 70_000)
         .await
         .expect("the same file resumes");
     let mut read = Vec::new();
@@ -159,7 +165,7 @@ async fn a_local_read_resumes_on_its_named_file_and_refuses_a_rewritten_one() {
     std::fs::remove_file(dir.join("f.bin")).unwrap();
     std::fs::write(dir.join("f.bin"), &data).unwrap();
     assert!(matches!(
-        volume.resume_read_stream(Path::new("f.bin"), &version, 70_000).await,
+        volume.resume_read_stream(&at(&volume, "f.bin"), &version, 70_000).await,
         Err(VolumeError::SourceChanged(_))
     ));
 }

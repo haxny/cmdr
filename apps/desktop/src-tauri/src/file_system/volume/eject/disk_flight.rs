@@ -22,7 +22,10 @@ use std::sync::Arc;
 
 use super::disk_reach::{self, DiskReach};
 use super::disk_target::{self, DiskMounts, DiskTarget};
-use super::in_flight::{self, DiskFlight, DiskOwnership};
+use super::in_flight::{
+    self,
+    disk::{DiskFlight, DiskOwnership},
+};
 use super::unmount_tool::{AbandonedRun, UnmountVerb};
 use super::{
     EjectError, EjectOutcome, EjectScope, EjectStep, IndexStopped, Teardown, deadlines, pre_check, run_teardown,
@@ -67,18 +70,18 @@ pub(super) async fn eject_on_disk(
         let with_rows = crate::volumes::mount_points_with_rows();
         // A table that wouldn't answer counts every mount, which leaves the disk up: the cautious
         // side, since the person can still eject what's left.
-        let reach = disk_reach::reach_of(scope, Path::new(mount_path), &mounted, |path| {
+        let reach = disk_reach::reach_of(scope, crate::volumes::os_mount_path(mount_path), &mounted, |path| {
             with_rows.as_ref().is_none_or(|rows| rows.iter().any(|row| row == path))
         });
         let siblings = match reach {
-            DiskReach::WholeDisk => capture(volume_id, Path::new(mount_path), &mounted, |path| {
+            DiskReach::WholeDisk => capture(volume_id, crate::volumes::os_mount_path(mount_path), &mounted, |path| {
                 let (id, volume) = crate::file_system::volume::manager::get_volume_manager().find_by_root(path)?;
-                (volume.root() == path).then_some(id)
+                (&*volume.root().as_std_legacy() == path).then_some(id)
             }),
             // Only the volume asked about lets go: its siblings stay mounted and keep working.
             DiskReach::ThisVolume => vec![Sibling {
                 volume_id: volume_id.to_string(),
-                path: PathBuf::from(mount_path),
+                path: crate::volumes::os_mount_path(mount_path).to_path_buf(),
             }],
         };
         let ids: Vec<String> = siblings.iter().map(|sibling| sibling.volume_id.clone()).collect();
@@ -86,8 +89,8 @@ pub(super) async fn eject_on_disk(
         // ❗ Before the busy gate and everything after it: from here a sibling's own eject
         // joins this flight in `join_or_start` rather than running a teardown of its own.
         let claim = match reach {
-            DiskReach::WholeDisk => in_flight::join_or_own_disk(target.key, volume_id, &ids),
-            DiskReach::ThisVolume => in_flight::own_disk_for_one_volume(target.key, volume_id),
+            DiskReach::WholeDisk => in_flight::disk::join_or_own_disk(target.key, volume_id, &ids),
+            DiskReach::ThisVolume => in_flight::disk::own_disk_for_one_volume(target.key, volume_id),
         };
         let ownership = match claim {
             DiskFlight::Joined(running) => return running.await,
@@ -221,7 +224,7 @@ async fn eject_stopped_disk(
         }
         // ❗ Done means this one mount left: the disk is meant to stay, so ❌ no fresh look at it.
         DiskReach::ThisVolume => (
-            DiskTeardown::new(vec![PathBuf::from(mount_path)], || false),
+            DiskTeardown::new(vec![crate::volumes::os_mount_path(mount_path).to_path_buf()], || false),
             UnmountVerb::Unmount,
         ),
     };
@@ -524,96 +527,10 @@ impl ResumeOwner for FlightResume {
     fn is_ejected_by_another_owner(&self, candidate: &ResumeCandidate) -> bool {
         // ❗ By flight, not by "is it ejecting": this flight's own adopted siblings read
         // as ejecting until it lands, and refusing over that would strand them stopped.
-        in_flight::is_ejecting_by_another(&candidate.volume_id, self.flight_id)
+        in_flight::disk::is_ejecting_by_another(&candidate.volume_id, self.flight_id)
     }
 
     fn consume(&self, _candidate: &ResumeCandidate) {}
-}
-
-/// The index a flight test drives: nothing here touches a real one. Shared by the pure
-/// tests below and `real_image.rs`, whose resume pin runs the same gate against a real
-/// disk image.
-#[cfg(test)]
-pub(super) mod test_support {
-    use std::collections::HashSet;
-    use std::sync::{Arc, Mutex};
-
-    use cmdr_index::{IndexVolumeKind, RemovableStop};
-
-    use crate::file_system::volume::drive_release::{IndexDoor, RESUME_SETTLE, Ticket};
-    use crate::ignore_poison::IgnorePoison;
-
-    /// An index whose kind, intent, and starts a test writes and reads.
-    // DEFAULT-OK: an index that knows nothing yet, which is what every test starts from.
-    #[derive(Default)]
-    pub(in crate::file_system::volume::eject) struct FakeIndex {
-        indexing: Mutex<HashSet<String>>,
-        intent: Mutex<HashSet<String>>,
-        started: Mutex<Vec<String>>,
-    }
-
-    impl FakeIndex {
-        /// The volume is indexing, and its intent says it should be.
-        pub(in crate::file_system::volume::eject) fn indexes(&self, volume_id: &str) {
-            self.indexing.lock_ignore_poison().insert(volume_id.to_string());
-            self.intent.lock_ignore_poison().insert(volume_id.to_string());
-        }
-
-        /// Every volume a resume started again, sorted.
-        pub(in crate::file_system::volume::eject) fn started(&self) -> Vec<String> {
-            let mut started = self.started.lock_ignore_poison().clone();
-            started.sort();
-            started
-        }
-
-        /// The stop a release runs: it lets go of whatever this index has.
-        pub(in crate::file_system::volume::eject) fn stop(
-            self: &Arc<Self>,
-        ) -> impl Fn(&str) -> RemovableStop + Send + Sync + 'static {
-            let index = Arc::clone(self);
-            move |volume_id: &str| {
-                if index.indexing.lock_ignore_poison().remove(volume_id) {
-                    RemovableStop::Released
-                } else {
-                    RemovableStop::NothingToStop
-                }
-            }
-        }
-
-        /// Wait for a resume batch to settle, for a gate on the REAL clock (a fake one
-        /// is moved by hand instead).
-        pub(in crate::file_system::volume::eject) fn wait_for_a_resume_to_settle(&self) {
-            crate::test_support::wait_until(RESUME_SETTLE * 4, "the resume batch to settle", || {
-                !self.started.lock_ignore_poison().is_empty()
-            });
-        }
-    }
-
-    impl IndexDoor for FakeIndex {
-        fn volume_kind(&self, volume_id: &str) -> Option<IndexVolumeKind> {
-            self.indexing
-                .lock_ignore_poison()
-                .contains(volume_id)
-                .then_some(IndexVolumeKind::LocalExternal)
-        }
-
-        fn drives_to_resume(&self) -> Vec<String> {
-            self.intent.lock_ignore_poison().iter().cloned().collect()
-        }
-
-        fn start_resumed(&self, volume_id: String, ticket: Ticket) {
-            self.started.lock_ignore_poison().push(volume_id);
-            drop(ticket);
-        }
-
-        fn is_ejecting(&self, _volume_id: &str) -> bool {
-            false
-        }
-
-        fn is_listed(&self, _volume_id: &str) -> bool {
-            true
-        }
-    }
 }
 
 #[cfg(test)]

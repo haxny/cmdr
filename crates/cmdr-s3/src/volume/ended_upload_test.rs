@@ -14,6 +14,7 @@ use std::time::Duration;
 use cmdr_fs::volume::{Volume, VolumeError, VolumeReadStream, WriteMode};
 
 use super::fake_s3::FakeS3;
+use super::test_support::at;
 use super::testing::BytesSource;
 
 const MIB: usize = 1024 * 1024;
@@ -28,7 +29,7 @@ async fn a_create_new_whose_upload_another_writer_ended_is_refused_as_taken() {
     let length = source.total_size();
     let outcome = volume
         .write_from_stream(
-            &volume.root().join("raced.bin"),
+            &at(&volume, "raced.bin"),
             WriteMode::CreateNew,
             length,
             Box::new(source),

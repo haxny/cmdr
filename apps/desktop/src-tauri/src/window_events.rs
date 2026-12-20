@@ -29,6 +29,39 @@ use tauri_specta::Event;
 #[serde(rename_all = "camelCase")]
 pub struct ExecuteCommand {
     pub command_id: String,
+    /// The road it came in by, which the main window dispatches it down.
+    pub road: CommandRoad,
+}
+
+impl ExecuteCommand {
+    /// A command from the menu bar (a click or its accelerator: the menu event can't say which),
+    /// the Dock menu, an MCP tool, or another window.
+    pub fn relay(command_id: impl Into<String>) -> Self {
+        Self {
+            command_id: command_id.into(),
+            road: CommandRoad::Relay,
+        }
+    }
+}
+
+/// Which road an `execute-command` came in by. The main window maps it onto its own
+/// `DispatchSource` (`menu`, `contextMenu`, or `barClick`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum CommandRoad {
+    /// The menu bar, the Dock menu, an MCP tool, or another window.
+    Relay,
+    /// A right-click menu's own row.
+    ContextMenu,
+    /// A pointer click on a row of a bar the page draws (or of its main-menu button). Never a key:
+    /// not a chord and not the open menu's own keys, so this alone lets a file-moving row run with
+    /// a text field focused (`routes/(main)/text-field-gate.ts`).
+    BarClick,
+    /// A key picked a row of a bar the page draws (or of its main-menu button) that took the
+    /// keyboard from a text field. The main window refuses a file-moving command from it whatever
+    /// holds focus by the time it lands: the pick was aimed at the field, and focus moving on in
+    /// the meantime can't hand the command to the file list (#1464).
+    BarKeyInTextField,
 }
 
 /// `queue-select-all`: Edit > Select all (⌘A) while the operation queue window

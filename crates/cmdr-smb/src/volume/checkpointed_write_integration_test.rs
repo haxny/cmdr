@@ -14,6 +14,7 @@
 
 use super::test_support::*;
 use super::*;
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::volume::{StreamLength, StreamWriteProgress, StreamWritten, WriteMode};
 use std::ops::ControlFlow;
 use std::pin::Pin;
@@ -88,19 +89,19 @@ impl VolumeReadStream for FailingSource {
 }
 
 /// A scratch dir and a temp's path inside it.
-async fn setup() -> (SmbVolume, String, PathBuf, Vec<u8>) {
+async fn setup() -> (SmbVolume, String, AppPathBuf, Vec<u8>) {
     let vol = make_docker_volume().await;
     set_checkpoint_every(&vol, EVERY as u64);
     let dir = test_dir_name();
     ensure_clean(&vol, &dir).await;
-    vol.create_directory(Path::new(&dir)).await.unwrap();
-    let temp = PathBuf::from(format!("{dir}/.cmdr-tmp-carry-on"));
+    vol.create_directory(&app_at(vol.root(), &dir)).await.unwrap();
+    let temp = app_at(vol.root(), &format!("{dir}/.cmdr-tmp-carry-on"));
     (vol, dir, temp, payload(SIZE))
 }
 
 /// Writes `data` into `temp` until the source fails, and answers what the
 /// write said it could carry on from: the last `continues_from` it reported.
-async fn fail_part_way(vol: &SmbVolume, temp: &Path, data: &[u8]) -> u64 {
+async fn fail_part_way(vol: &SmbVolume, temp: &AppPath, data: &[u8]) -> u64 {
     let heard = Mutex::new(Vec::<StreamWriteProgress>::new());
     let on_progress = |progress: StreamWriteProgress| {
         heard.lock().unwrap().push(progress);
@@ -146,7 +147,7 @@ async fn fail_part_way(vol: &SmbVolume, temp: &Path, data: &[u8]) -> u64 {
     proven
 }
 
-async fn carry_on(vol: &SmbVolume, temp: &Path, data: &[u8], at: u64) -> Result<StreamWritten, VolumeError> {
+async fn carry_on(vol: &SmbVolume, temp: &AppPath, data: &[u8], at: u64) -> Result<StreamWritten, VolumeError> {
     let no_progress = &|_: StreamWriteProgress| ControlFlow::Continue(());
     vol.continue_write_from_stream(
         temp,
@@ -158,7 +159,7 @@ async fn carry_on(vol: &SmbVolume, temp: &Path, data: &[u8], at: u64) -> Result<
     .await
 }
 
-async fn read_all(vol: &SmbVolume, path: &Path) -> Vec<u8> {
+async fn read_all(vol: &SmbVolume, path: &AppPath) -> Vec<u8> {
     let mut stream = vol.open_read_stream(path).await.unwrap();
     let mut bytes = Vec::new();
     while let Some(chunk) = stream.next_chunk().await {
@@ -192,7 +193,7 @@ async fn smb_integration_an_upload_cut_on_the_transport_carries_on_from_its_chec
     );
 
     // Nor does one that never failed, past many checkpoints.
-    let whole = PathBuf::from(format!("{dir}/.cmdr-tmp-whole"));
+    let whole = app_at(vol.root(), &format!("{dir}/.cmdr-tmp-whole"));
     let no_progress = &|_: StreamWriteProgress| ControlFlow::Continue(());
     vol.write_from_stream(
         &whole,
@@ -256,7 +257,7 @@ async fn smb_integration_a_carry_on_from_an_earlier_byte_than_the_checkpoint_hol
 #[ignore = "Requires Docker SMB containers (./apps/desktop/test/smb-servers/start.sh)"]
 async fn smb_integration_a_carry_on_refuses_a_temp_it_cant_prove() {
     let (vol, dir, _, data) = setup().await;
-    let temp = |label: &str| PathBuf::from(format!("{dir}/.cmdr-tmp-{label}"));
+    let temp = |label: &str| app_at(vol.root(), &format!("{dir}/.cmdr-tmp-{label}"));
 
     // Past the checkpoint: nothing proves those bytes.
     let past_temp = temp("past");
@@ -398,7 +399,7 @@ async fn smb_integration_checkpoint_cost() {
     let vol = make_docker_volume().await;
     let dir = test_dir_name();
     ensure_clean(&vol, &dir).await;
-    vol.create_directory(Path::new(&dir)).await.unwrap();
+    vol.create_directory(&app_at(vol.root(), &dir)).await.unwrap();
     let size = env("CHECKPOINT_COST_MIB", 256) * MIB;
     let rounds = env("CHECKPOINT_COST_ROUNDS", 5);
     let data = payload(size);
@@ -416,7 +417,7 @@ async fn smb_integration_checkpoint_cost() {
             let started = std::time::Instant::now();
             let no_progress = &|_: StreamWriteProgress| ControlFlow::Continue(());
             vol.write_from_stream(
-                Path::new(&name),
+                &app_at(vol.root(), &name),
                 WriteMode::CreateNew,
                 StreamLength::Known(size as u64),
                 FailingSource::boxed(&data, None),
@@ -425,7 +426,7 @@ async fn smb_integration_checkpoint_cost() {
             .await
             .unwrap();
             secs[i].push(started.elapsed().as_secs_f64());
-            let _ = vol.delete(Path::new(&name)).await;
+            let _ = vol.delete(&app_at(vol.root(), &name)).await;
         }
     }
     let median = |mut v: Vec<f64>| {

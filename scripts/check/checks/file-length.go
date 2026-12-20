@@ -100,7 +100,7 @@ func isTestFile(relPath string) bool {
 }
 
 // hasDirSegment reports whether dir is one of relPath's directory components
-// (the file name itself excluded).
+// (the filename itself excluded).
 func hasDirSegment(relPath, dir string) bool {
 	for _, seg := range strings.Split(path.Dir(relPath), "/") {
 		if seg == dir {
@@ -173,7 +173,7 @@ type fileLengthLimitJSON struct {
 }
 
 func (l fileLengthLimit) MarshalJSON() ([]byte, error) {
-	return json.Marshal(fileLengthLimitJSON(l))
+	return marshalUnescaped(fileLengthLimitJSON(l))
 }
 
 // UnmarshalJSON also accepts a bare number (`"path/to/x.rs": 903`). That form

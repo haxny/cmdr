@@ -7,7 +7,7 @@
 //!   (bookkeeping only, no OS stream: `file_system/DETAILS.md` § "Tests arm no OS
 //!   stream"), since the test binary's engine (`listing_host::test_listings`) carries
 //!   the watch observer. Tests lean on that
-//!   (`local_posix_host_test::test_listing_watch_coverage_flips_with_watcher_lifecycle`,
+//!   (`local_host_test::test_listing_watch_coverage_flips_with_watcher_lifecycle`,
 //!   `archive_watch_integration_test`), so an engine that armed only in the app
 //!   would leave them passing for the wrong reason.
 //!
@@ -15,8 +15,6 @@
 //! engine's, pinned in `crates/cmdr-listing/src/lifecycle_order_test.rs`. A detached
 //! arm that lands after its listing ended dropping its watch is
 //! `watcher_test::a_detached_arm_that_lost_the_race_leaves_no_watch_behind`.
-
-#![cfg(target_os = "macos")]
 
 use std::path::Path;
 use std::sync::Arc;
@@ -32,9 +30,16 @@ use cmdr_listing::ListingId;
 use cmdr_listing::testing::{TestListingGuard, read_to_end, request};
 
 async fn stream(listing_id: &str, volume_id: &str, path: &Path) {
-    read_to_end(listings(), &request(listing_id, volume_id, path))
-        .await
-        .expect("the volume lists");
+    read_to_end(
+        listings(),
+        &request(
+            listing_id,
+            volume_id,
+            crate::test_support::native_app_path(path).as_str(),
+        ),
+    )
+    .await
+    .expect("the volume lists");
 }
 
 /// Whether a watch is registered for `listing_id`.
@@ -42,15 +47,15 @@ fn is_watching(listing_id: &str) -> bool {
     WATCHER_MANAGER.read_ignore_poison().watches.contains_key(listing_id)
 }
 
-/// A real folder on a `LocalPosixVolume`, registered under a fresh id.
+/// A real folder on a `LocalVolume`, registered under a fresh id.
 fn local_volume(tag: &str) -> (crate::test_support::TestDir, String) {
     use cmdr_fs::volume::Volume;
-    use cmdr_local::LocalPosixVolume;
+    use cmdr_local::LocalVolume;
 
     let scratch = crate::test_support::TestDir::new(tag);
     std::fs::write(scratch.join("a.txt"), b"a").expect("scratch dir is writable");
     let volume_id = unique_test_id(&format!("{tag}-vol"));
-    let volume: Arc<dyn Volume> = Arc::new(LocalPosixVolume::local_folder(
+    let volume: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
         "Arming",
         scratch.to_path_buf(),
         crate::volume_host::host(),

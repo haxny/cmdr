@@ -14,6 +14,8 @@ use std::sync::Arc;
 
 use cmdr_zfo::{Limits, ZfoEntry, ZfoError};
 
+use cmdr_fs::rt::Runtime;
+
 use super::error::ArchiveError;
 use super::raw::RawEntry;
 use super::reader::{ArchiveEntryReader, CHUNK_SIZE};
@@ -100,9 +102,10 @@ impl ZfoStore {
         inner: &str,
         total: u64,
         source: Arc<dyn ArchiveByteSource>,
+        runtime: &Runtime,
     ) -> Result<ArchiveEntryReader, ArchiveError> {
         let target = inner.to_string();
-        Ok(ArchiveEntryReader::spawn_with(total, move |tx| {
+        Ok(ArchiveEntryReader::spawn_with(runtime, total, move |tx| {
             let entries = match load(source.as_ref()) {
                 Ok(entries) => entries,
                 Err(err) => return tx.send_err(err),

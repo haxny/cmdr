@@ -327,9 +327,9 @@
   "@onboarding.localDownloadFailed.body": {
     "sourceHash": "6601872"
   },
-  "onboarding.localDownloadFailed.openSettings": "Otevřít Nastavení",
+  "onboarding.localDownloadFailed.openSettings": "{platform, select, windows {Otevřít Nastavení} linuxGnome {Otevřít Předvolby} linuxKde {Nastavit Cmdr} other {Otevřít Nastavení}}",
   "@onboarding.localDownloadFailed.openSettings": {
-    "sourceHash": "3f94010"
+    "sourceHash": "cd63cf5"
   },
   "onboarding.stepBeta.footer.start": "Začít používat Cmdr!",
   "@onboarding.stepBeta.footer.start": {
@@ -634,6 +634,14 @@
   "onboarding.cloudSetup.status.providerRefused": "Služba požadavek odmítla (kód {status}).",
   "@onboarding.cloudSetup.status.providerRefused": {
     "sourceHash": "e3496e5"
+  },
+  "onboarding.cloudSetup.status.notAnAiApi.webPage": "Na této adrese odpovídá webová stránka, ne služba AI. Zkontrolujte adresu URL koncového bodu: adresa kompatibilní s OpenAI obvykle končí na /v1.",
+  "@onboarding.cloudSetup.status.notAnAiApi.webPage": {
+    "sourceHash": "7b3a1ae"
+  },
+  "onboarding.cloudSetup.status.notAnAiApi.other": "Tato adresa nereaguje jako služba AI. Zkontrolujte adresu URL koncového bodu: adresa kompatibilní s OpenAI obvykle končí na /v1.",
+  "@onboarding.cloudSetup.status.notAnAiApi.other": {
+    "sourceHash": "4d9f40b"
   },
   "onboarding.cloudSetup.status.connected": "Připojeno!",
   "@onboarding.cloudSetup.status.connected": {

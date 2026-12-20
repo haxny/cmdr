@@ -24,7 +24,7 @@ use crate::transfer::copy::copy_files_with_progress_inner;
 use crate::types::WriteOperationConfig;
 use cmdr_fs::testing::TestDir;
 
-/// What one walk found: the file names it listed and the bytes it counted.
+/// What one walk found: the filenames it listed and the bytes it counted.
 struct Walked {
     names: Vec<String>,
     file_count: usize,
@@ -45,7 +45,7 @@ fn walk(sources: &[PathBuf], sidecars: &SidecarRule) -> Walked {
         on_file: None,
         online_only: None,
         sidecars,
-        mac_only: cmdr_fs::mac_only_files::MacOnlyFiles::Include,
+        os_junk: cmdr_fs::os_junk_files::OsJunkFiles::Include,
     };
     let (mut files, mut dirs) = (Vec::new(), Vec::new());
     let (mut total_bytes, mut dedup_bytes) = (0u64, 0u64);

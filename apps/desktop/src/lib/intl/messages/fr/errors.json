@@ -755,6 +755,18 @@
   "@errors.listing.archiveUnreadable.suggestion": {
     "sourceHash": "67b7e70"
   },
+  "errors.listing.nestedArchive.title": "Cmdr ne sait pas encore ouvrir les archives situées dans d’autres archives",
+  "@errors.listing.nestedArchive.title": {
+    "sourceHash": "7ede157"
+  },
+  "errors.listing.nestedArchive.explanation": "Ce fichier se trouve dans une autre archive. Cmdr ouvre les archives placées sur un disque ou un serveur, et l’ouverture d’archives contenues dans d’autres archives est encore au programme.",
+  "@errors.listing.nestedArchive.explanation": {
+    "sourceHash": "e838896"
+  },
+  "errors.listing.nestedArchive.suggestion": "Copiez-la hors de cette archive dans un dossier, puis ouvrez la copie.",
+  "@errors.listing.nestedArchive.suggestion": {
+    "sourceHash": "11d55a6"
+  },
   "errors.listing.archiveNeedsPassword.title": "Cette archive nécessite un mot de passe",
   "@errors.listing.archiveNeedsPassword.title": {
     "sourceHash": "d6d0ad4"
@@ -1551,7 +1563,7 @@
   },
   "errors.write.nameTooLong.message": "Le nom du fichier est trop long pour la destination.",
   "@errors.write.nameTooLong.message": {
-    "sourceHash": "03258f0"
+    "sourceHash": "91a01a0"
   },
   "errors.write.nameTooLong.suggestion": "Essayez de renommer le fichier avec un nom plus court.",
   "@errors.write.nameTooLong.suggestion": {
@@ -1631,7 +1643,7 @@
   },
   "errors.write.invalidName.title": "Nom de fichier invalide",
   "@errors.write.invalidName.title": {
-    "sourceHash": "1fb1e45"
+    "sourceHash": "0af3e69"
   },
   "errors.write.invalidName.message": "{path} porte un nom que la destination ne peut pas stocker.",
   "@errors.write.invalidName.message": {
@@ -1669,6 +1681,10 @@
   "@errors.write.trashRefused.message.noTrashForVolume": {
     "sourceHash": "07e7834"
   },
+  "errors.write.trashRefused.message.inUse": "Cmdr a laissé en place {count} des éléments que vous avez choisis, car ils sont ouverts dans une autre app.",
+  "@errors.write.trashRefused.message.inUse": {
+    "sourceHash": "133593e"
+  },
   "errors.write.trashRefused.message.other": "{platform, select, macos {macOS n’a pas voulu placer {count} des éléments que vous avez choisis dans la corbeille.} windows {Windows n’a pas voulu déplacer {count} des éléments que vous avez choisis vers la Corbeille.} other {Cmdr n’a pas pu placer {count} des éléments que vous avez choisis dans la corbeille.}}",
   "@errors.write.trashRefused.message.other": {
     "sourceHash": "cdd735e"
@@ -1689,13 +1705,13 @@
   "@errors.write.trashRefused.suggestion.ownedByAnotherUser": {
     "sourceHash": "b2708c6"
   },
-  "errors.write.trashRefused.suggestion.trashNotWritableWithKey": "{platform, select, macos {Cela peut arriver quand les autorisations du dossier de la corbeille changent, par exemple après le passage à un nouveau Mac. Vous pouvez quand même supprimer définitivement les éléments avec {deletePermanentlyKey}.} windows {Cela peut arriver quand les autorisations de la Corbeille changent, par exemple après le passage à un nouveau PC. Vous pouvez quand même supprimer définitivement les éléments avec {deletePermanentlyKey}.} other {Cela peut arriver quand les autorisations du dossier de la corbeille changent, par exemple après le passage à un nouvel ordinateur. Vous pouvez quand même supprimer définitivement les éléments avec {deletePermanentlyKey}.}}",
+  "errors.write.trashRefused.suggestion.trashNotWritableWithKey": "{platform, select, macos {Cela peut arriver quand les autorisations du dossier de la corbeille changent, par exemple après le passage à un nouveau Mac. Pour régler le problème, redonnez à votre compte utilisateur la propriété du dossier de la corbeille, avec un accès en lecture et en écriture. Sur le disque principal de votre Mac, c’est le dossier caché .Trash de votre dossier personnel. Vous pouvez quand même supprimer définitivement les éléments avec {deletePermanentlyKey}.} windows {Cela peut arriver quand les autorisations de la Corbeille changent, par exemple après le passage à un nouveau PC. Vous pouvez quand même supprimer définitivement les éléments avec {deletePermanentlyKey}.} other {Cela peut arriver quand les autorisations du dossier de la corbeille changent, par exemple après le passage à un nouvel ordinateur. Pour régler le problème, redonnez à votre compte utilisateur la propriété du dossier de la corbeille, avec un accès en lecture et en écriture. Vous pouvez quand même supprimer définitivement les éléments avec {deletePermanentlyKey}.}}",
   "@errors.write.trashRefused.suggestion.trashNotWritableWithKey": {
-    "sourceHash": "0025847"
+    "sourceHash": "d7766ac"
   },
-  "errors.write.trashRefused.suggestion.trashNotWritableWithoutKey": "{platform, select, macos {Cela peut arriver quand les autorisations du dossier de la corbeille changent, par exemple après le passage à un nouveau Mac. Vous pouvez quand même supprimer les éléments avec la commande « Supprimer définitivement ».} windows {Cela peut arriver quand les autorisations de la Corbeille changent, par exemple après le passage à un nouveau PC. Vous pouvez quand même supprimer les éléments avec la commande « Supprimer définitivement ».} other {Cela peut arriver quand les autorisations du dossier de la corbeille changent, par exemple après le passage à un nouvel ordinateur. Vous pouvez quand même supprimer les éléments avec la commande « Supprimer définitivement ».}}",
+  "errors.write.trashRefused.suggestion.trashNotWritableWithoutKey": "{platform, select, macos {Cela peut arriver quand les autorisations du dossier de la corbeille changent, par exemple après le passage à un nouveau Mac. Pour régler le problème, redonnez à votre compte utilisateur la propriété du dossier de la corbeille, avec un accès en lecture et en écriture. Sur le disque principal de votre Mac, c’est le dossier caché .Trash de votre dossier personnel. Vous pouvez quand même supprimer les éléments avec la commande « Supprimer définitivement ».} windows {Cela peut arriver quand les autorisations de la Corbeille changent, par exemple après le passage à un nouveau PC. Vous pouvez quand même supprimer les éléments avec la commande « Supprimer définitivement ».} other {Cela peut arriver quand les autorisations du dossier de la corbeille changent, par exemple après le passage à un nouvel ordinateur. Pour régler le problème, redonnez à votre compte utilisateur la propriété du dossier de la corbeille, avec un accès en lecture et en écriture. Vous pouvez quand même supprimer les éléments avec la commande « Supprimer définitivement ».}}",
   "@errors.write.trashRefused.suggestion.trashNotWritableWithoutKey": {
-    "sourceHash": "e92ef8a"
+    "sourceHash": "5425b4b"
   },
   "errors.write.trashRefused.suggestion.noTrashForVolumeWithKey": "{platform, select, windows {Certains emplacements n’ont pas de Corbeille propre, notamment les dossiers cloud et la plupart des lecteurs réseau. Vous pouvez quand même supprimer définitivement les éléments avec {deletePermanentlyKey}.} other {Certains emplacements n’ont pas de corbeille propre, notamment les dossiers cloud et la plupart des disques réseau. Vous pouvez quand même supprimer définitivement les éléments avec {deletePermanentlyKey}.}}",
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithKey": {
@@ -1704,6 +1720,10 @@
   "errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": "{platform, select, windows {Certains emplacements n’ont pas de Corbeille propre, notamment les dossiers cloud et la plupart des lecteurs réseau. Vous pouvez quand même supprimer les éléments avec la commande « Supprimer définitivement ».} other {Certains emplacements n’ont pas de corbeille propre, notamment les dossiers cloud et la plupart des disques réseau. Vous pouvez quand même supprimer les éléments avec la commande « Supprimer définitivement ».}}",
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": {
     "sourceHash": "d582f73"
+  },
+  "errors.write.trashRefused.suggestion.inUse": "Fermez-les dans cette app, puis réessayez.",
+  "@errors.write.trashRefused.suggestion.inUse": {
+    "sourceHash": "5254176"
   },
   "errors.write.trashRefused.suggestion.other": "{platform, select, macos {Consultez les détails techniques ci-dessous pour voir ce que macOS a signalé.} windows {Consultez les détails techniques ci-dessous pour voir ce que Windows a signalé.} other {Consultez les détails techniques ci-dessous pour connaître la raison exacte.}}",
   "@errors.write.trashRefused.suggestion.other": {
@@ -1764,6 +1784,10 @@
   "errors.write.permissionDenied.message.delete": "Vous n’avez pas l’autorisation de supprimer des fichiers ici.",
   "@errors.write.permissionDenied.message.delete": {
     "sourceHash": "0c03fc4"
+  },
+  "errors.write.permissionDenied.deletedSoFar": "Cmdr avait déjà supprimé {done} des {total} fichiers au moment de s’arrêter.",
+  "@errors.write.permissionDenied.deletedSoFar": {
+    "sourceHash": "4bee284"
   },
   "errors.write.permissionDenied.message.trash": "{platform, select, windows {Vous n’avez pas l’autorisation de déplacer des fichiers vers la Corbeille ici.} other {Vous n’avez pas l’autorisation de placer des fichiers dans la corbeille ici.}}",
   "@errors.write.permissionDenied.message.trash": {
@@ -1957,6 +1981,30 @@
   "@errors.write.sourceInColdStorage.suggestion": {
     "sourceHash": "f279603"
   },
+  "errors.write.folderHoldsUnlistedItems.title": "Ce dossier contient encore des éléments masqués",
+  "@errors.write.folderHoldsUnlistedItems.title": {
+    "sourceHash": "11b4b1f"
+  },
+  "errors.write.folderHoldsUnlistedItems.message": "Le dossier {path} semble vide, mais le stockage y conserve des éléments sous des noms que Cmdr ne peut pas afficher, donc le dossier reste en place.",
+  "@errors.write.folderHoldsUnlistedItems.message": {
+    "sourceHash": "2b301e3"
+  },
+  "errors.write.folderHoldsUnlistedItems.suggestion": "Supprimez ces éléments dans la console de votre fournisseur de stockage ou avec un autre outil S3, puis réessayez.",
+  "@errors.write.folderHoldsUnlistedItems.suggestion": {
+    "sourceHash": "b3e259b"
+  },
+  "errors.write.cantTellIfSameFile.title": "Il s’agit peut-être du fichier que vous copiez",
+  "@errors.write.cantTellIfSameFile.title": {
+    "sourceHash": "80f2303"
+  },
+  "errors.write.cantTellIfSameFile.message": "Ce disque n’indique pas si {path} est le fichier même que vous copiez, atteint par un autre chemin. Remplacer ce fichier aurait pu faire disparaître votre original, donc Cmdr a arrêté la copie ici et n’a pas touché à ce fichier.",
+  "@errors.write.cantTellIfSameFile.message": {
+    "sourceHash": "358ef5a"
+  },
+  "errors.write.cantTellIfSameFile.suggestion": "Si vous savez qu’il s’agit bien de deux fichiers différents, supprimez celui qui se trouve à destination et relancez la copie. Vous pouvez aussi copier vers un autre dossier ou garder les deux fichiers sous des noms différents.",
+  "@errors.write.cantTellIfSameFile.suggestion": {
+    "sourceHash": "c5c76a7"
+  },
   "errors.write.mountedVolumeInside.title": "Un disque monté fait obstacle",
   "@errors.write.mountedVolumeInside.title": {
     "sourceHash": "eedcbbc"
@@ -2072,6 +2120,18 @@
   "errors.write.landingNotRecorded.suggestion": "{platform, select, macos {Réessayez. Si cela se reproduit, vérifiez qu’il reste de l’espace libre sur le disque de votre Mac, puis redémarrez Cmdr.} windows {Réessayez. Si cela se reproduit, vérifiez qu’il reste de l’espace libre sur votre PC, puis redémarrez Cmdr.} other {Réessayez. Si cela se reproduit, vérifiez qu’il reste de l’espace libre sur le disque de votre ordinateur, puis redémarrez Cmdr.}}",
   "@errors.write.landingNotRecorded.suggestion": {
     "sourceHash": "98864f9"
+  },
+  "errors.write.linksNotSupported.title": "Ce disque ne peut pas contenir de liens",
+  "@errors.write.linksNotSupported.title": {
+    "sourceHash": "d084f5e"
+  },
+  "errors.write.linksNotSupported.message": "Le système de fichiers de la destination ne peut pas contenir de liens symboliques, donc Cmdr n’a pas copié le lien à l’emplacement {path}. Rien n’y a changé.",
+  "@errors.write.linksNotSupported.message": {
+    "sourceHash": "bb2d53a"
+  },
+  "errors.write.linksNotSupported.suggestion": "{platform, select, macos {Copiez vers un disque formaté en APFS ou Mac OS étendu, ou retirez le lien de ce que vous copiez.} windows {Cmdr ne peut pas encore créer de liens sous Windows. Retirez le lien de ce que vous copiez, ou copiez l’élément ciblé par le lien.} other {Copiez vers un disque doté d’un système de fichiers Linux comme ext4, ou retirez le lien de ce que vous copiez.}}",
+  "@errors.write.linksNotSupported.suggestion": {
+    "sourceHash": "8e0a0f7"
   },
   "errors.write.newDataKeptAt.title": "Votre nouveau fichier porte un autre nom",
   "@errors.write.newDataKeptAt.title": {
@@ -2277,6 +2337,10 @@
   "@errors.volume.isADirectory": {
     "sourceHash": "224ae5e"
   },
+  "errors.volume.nestedArchive": "« {path} » est une archive située dans une autre archive, et Cmdr ne sait pas encore ouvrir ce type d’archive.",
+  "@errors.volume.nestedArchive": {
+    "sourceHash": "d648960"
+  },
   "errors.volume.notADirectory": "Un fichier se trouve à « {path} », là où il faut un dossier.",
   "@errors.volume.notADirectory": {
     "sourceHash": "2f66bc8"
@@ -2300,6 +2364,10 @@
   "errors.volume.coldStorage": "Le fichier « {path} » est archivé. Restaurez-le d’abord dans la console de votre fournisseur de stockage.",
   "@errors.volume.coldStorage": {
     "sourceHash": "c742f7c"
+  },
+  "errors.volume.holdsUnlistedItems": "Le dossier « {path} » semble vide, mais le stockage y conserve des éléments sous des noms que Cmdr ne peut pas afficher. Supprimez-les d’abord avec un autre outil S3.",
+  "@errors.volume.holdsUnlistedItems": {
+    "sourceHash": "8cfaa58"
   },
   "errors.volume.sourceChanged": "Le fichier « {path} » a changé pendant que Cmdr le copiait, Cmdr n’a donc rien enregistré. Réessayez pour copier la nouvelle version.",
   "@errors.volume.sourceChanged": {
@@ -2436,6 +2504,10 @@
   "errors.eject.unmountRefusedByCmdr": "Cmdr lui-même y utilise encore quelque chose. Patientez un instant et réessayez, ou envoyez un rapport si cela continue.",
   "@errors.eject.unmountRefusedByCmdr": {
     "sourceHash": "1f682f4"
+  },
+  "errors.eject.needsAdministrator": "Il faut des droits d’administrateur. Demandez à une personne qui a ces droits d’effectuer l’éjection, ou ouvrez une session avec un compte administrateur, puis réessayez.",
+  "@errors.eject.needsAdministrator": {
+    "sourceHash": "0a3d436"
   },
   "errors.eject.timedOut": "Le disque n’a pas encore répondu, donc l’éjection peut encore aboutir d’elle-même.",
   "@errors.eject.timedOut": {
@@ -2645,9 +2717,9 @@
   "@errors.listing.smbEncryptionRequired.explanation": {
     "sourceHash": "5eeef51"
   },
-  "errors.listing.smbEncryptionRequired.suggestion": "Voici ce que vous pouvez essayer :\n- Identifiez-vous avec un compte : les connexions en tant qu’invité ne peuvent pas être chiffrées\n- Activez le chiffrement SMB sur le serveur\n- Désactivez « Toujours exiger le chiffrement SMB » dans les Réglages, si vous n’en avez pas besoin",
+  "errors.listing.smbEncryptionRequired.suggestion": "{platform, select, windows {Voici ce que vous pouvez essayer :\n- Identifiez-vous avec un compte : les connexions en tant qu’invité ne peuvent pas être chiffrées\n- Activez le chiffrement SMB sur le serveur\n- Désactivez « Toujours exiger le chiffrement SMB » dans les Paramètres, si vous n’en avez pas besoin} linuxGnome {Voici ce que vous pouvez essayer :\n- Identifiez-vous avec un compte : les connexions en tant qu’invité ne peuvent pas être chiffrées\n- Activez le chiffrement SMB sur le serveur\n- Désactivez « Toujours exiger le chiffrement SMB » dans les Préférences, si vous n’en avez pas besoin} linuxKde {Voici ce que vous pouvez essayer :\n- Identifiez-vous avec un compte : les connexions en tant qu’invité ne peuvent pas être chiffrées\n- Activez le chiffrement SMB sur le serveur\n- Désactivez « Toujours exiger le chiffrement SMB » dans « Configurer Cmdr », si vous n’en avez pas besoin} other {Voici ce que vous pouvez essayer :\n- Identifiez-vous avec un compte : les connexions en tant qu’invité ne peuvent pas être chiffrées\n- Activez le chiffrement SMB sur le serveur\n- Désactivez « Toujours exiger le chiffrement SMB » dans les Réglages, si vous n’en avez pas besoin}}",
   "@errors.listing.smbEncryptionRequired.suggestion": {
-    "sourceHash": "f16274b"
+    "sourceHash": "c91f084"
   },
   "errors.volume.encryptionRequired": "La connexion à ce partage ne peut pas être chiffrée et l’option « Toujours exiger le chiffrement SMB » est activée dans Cmdr.",
   "@errors.volume.encryptionRequired": {
@@ -2669,9 +2741,9 @@
   "@errors.write.smbEncryptionRequired.message": {
     "sourceHash": "ec53744"
   },
-  "errors.write.smbEncryptionRequired.suggestion": "Identifiez-vous avec un compte plutôt qu’en tant qu’invité, ou activez le chiffrement SMB sur le serveur. Vous pouvez aussi désactiver « Toujours exiger le chiffrement SMB » dans les Réglages.",
+  "errors.write.smbEncryptionRequired.suggestion": "{platform, select, windows {Identifiez-vous avec un compte plutôt qu’en tant qu’invité, ou activez le chiffrement SMB sur le serveur. Vous pouvez aussi désactiver « Toujours exiger le chiffrement SMB » dans les Paramètres.} linuxGnome {Identifiez-vous avec un compte plutôt qu’en tant qu’invité, ou activez le chiffrement SMB sur le serveur. Vous pouvez aussi désactiver « Toujours exiger le chiffrement SMB » dans les Préférences.} linuxKde {Identifiez-vous avec un compte plutôt qu’en tant qu’invité, ou activez le chiffrement SMB sur le serveur. Vous pouvez aussi désactiver « Toujours exiger le chiffrement SMB » dans « Configurer Cmdr ».} other {Identifiez-vous avec un compte plutôt qu’en tant qu’invité, ou activez le chiffrement SMB sur le serveur. Vous pouvez aussi désactiver « Toujours exiger le chiffrement SMB » dans les Réglages.}}",
   "@errors.write.smbEncryptionRequired.suggestion": {
-    "sourceHash": "20a90d4"
+    "sourceHash": "a7fe1d2"
   },
   "errors.listing.smbNegotiationInvalid.title": "Le serveur n’a pas confirmé cette connexion",
   "@errors.listing.smbNegotiationInvalid.title": {

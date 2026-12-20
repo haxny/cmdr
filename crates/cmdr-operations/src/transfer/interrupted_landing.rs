@@ -72,6 +72,7 @@
 //! back the source's [`WriteStamp`]: the caller puts it on by path (idempotent),
 //! so the file never keeps the server's date silently.
 
+use cmdr_fs::app_path::AppPath;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -170,10 +171,10 @@ pub(super) struct CompareStopped;
 /// `Err` when `stop` fired first (see [`holds_the_source`]).
 pub(super) async fn settle_unanswered_create(
     source_volume: &Arc<dyn Volume>,
-    source_path: &Path,
+    source_path: &AppPath,
     size: u64,
     dest_volume: &Arc<dyn Volume>,
-    final_path: &Path,
+    final_path: &AppPath,
     stop: &CancellationToken,
 ) -> Result<Option<WriteStamp>, CompareStopped> {
     unless_stopped(stop, async {
@@ -197,11 +198,12 @@ pub(super) async fn holds_the_source(
     source_path: &Path,
     size: u64,
     dest_volume: &Arc<dyn Volume>,
-    final_path: &Path,
+    final_path: &AppPath,
     stop: &CancellationToken,
 ) -> Result<bool, CompareStopped> {
+    let source_path = AppPath::legacy_unchecked(source_path);
     unless_stopped(stop, async {
-        match same_size_streams(source_volume, source_path, size, dest_volume, final_path).await {
+        match same_size_streams(source_volume, &source_path, size, dest_volume, final_path).await {
             Some((ours, at_the_name)) => same_bytes(ours, at_the_name).await,
             None => false,
         }
@@ -222,10 +224,10 @@ async fn unless_stopped<T>(stop: &CancellationToken, compare: impl Future<Output
 /// `size` bytes (the cheap check first).
 async fn same_size_streams(
     source_volume: &Arc<dyn Volume>,
-    source_path: &Path,
+    source_path: &AppPath,
     size: u64,
     dest_volume: &Arc<dyn Volume>,
-    final_path: &Path,
+    final_path: &AppPath,
 ) -> Option<(Box<dyn VolumeReadStream>, Box<dyn VolumeReadStream>)> {
     let same_size = matches!(
         dest_volume.get_metadata(final_path).await,

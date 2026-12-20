@@ -16,6 +16,8 @@
 //! 3. Add a new entry to `AVAILABLE_MODELS`
 //! 4. Update `DEFAULT_MODEL_ID` if the new model should be the default
 
+#[cfg(test)]
+mod about_verdict_eval_test;
 pub mod api_keys;
 pub mod client;
 #[cfg(test)]
@@ -42,6 +44,7 @@ pub mod connection_check;
 // (`download_file`) — the one piece of the AI install path that's genuinely generic
 // (media_index Decision 9).
 pub(crate) mod download;
+pub mod endpoint_answer;
 pub mod extract;
 pub mod install;
 pub mod llm_log;

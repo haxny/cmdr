@@ -11,8 +11,10 @@
 //! stat that doesn't answer, means no patch, and the pane re-lists eventually.
 //! The write already landed, and reporting it as a failure would be a lie.
 
+use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
+use crate::app_path::{AppNameBuf, AppPath, AppPathBuf, ListedFolder, Namer, PathArithmetic, listed_row_name};
 use crate::entry::FileEntry;
 use crate::volume::host::listings::ListingHost;
 use crate::volume::scan_walk::Walking;
@@ -27,23 +29,45 @@ pub trait PatchSource: Sync {
     fn patch_listings(&self) -> &dyn ListingHost;
 
     /// One entry, freshly read. ❗ The backend's own stat, so the patch carries
-    /// what the server actually holds rather than what the caller hoped.
-    fn patch_stat<'a>(&'a self, path: &'a Path) -> Walking<'a, FileEntry>;
+    /// what the server actually holds rather than what the caller hoped. An app
+    /// path, as `Volume::get_metadata` takes, so an impl forwards it with no
+    /// bridge temporary for the returned future to borrow.
+    fn patch_stat<'a>(&'a self, path: &'a AppPath) -> Walking<'a, FileEntry>;
 
     /// The path the APP addresses `path` by, or `None` when `path` isn't on this
     /// volume. A refusal here is "no patch to make", never an error.
     fn patch_display_path(&self, path: &Path) -> Option<PathBuf>;
+
+    /// [`Self::patch_display_path`] for an app path, what the typed `patch_*_at` functions
+    /// ask. A backend that speaks app paths answers it itself; the default crosses through
+    /// the transition bridge to the `std::path` form, byte for byte, for the backends that
+    /// don't yet.
+    fn patch_app_path(&self, path: &AppPath) -> Option<AppPathBuf> {
+        self.patch_display_path(&std_of(path))
+            .map(|shown| bridged(&shown).into_owned())
+    }
 }
 
-/// Patches the listing that held `path`'s parent, for one change.
+/// Patches the listing that held `path`'s parent, for one change. The `std::path` form of
+/// [`patch_mutation_at`], for the backends that still hold `std::path` values.
 pub async fn patch_mutation(source: &dyn PatchSource, parent_path: &Path, mutation: MutationEvent) {
+    patch_mutation_at(source, &bridged(parent_path), mutation).await;
+}
+
+/// Patches the listing that held `parent_path`, for one change to a child of it.
+pub async fn patch_mutation_at(source: &dyn PatchSource, parent_path: &AppPath, mutation: MutationEvent) {
     let listings = source.patch_listings();
     let volume_id = source.patch_volume_id();
+    // The listing host still files listings by `std::path`: its one crossing.
+    let parent_std = std_of(parent_path);
     match mutation {
         MutationEvent::Created(ref name) | MutationEvent::Modified(ref name) => {
             // One stat, and a failure is simply no patch: the pane re-lists
             // eventually, and the mutation itself has already succeeded.
-            let Ok(entry) = source.patch_stat(&parent_path.join(name)).await else {
+            let Some(child) = child_path(parent_path, name) else {
+                return;
+            };
+            let Ok(entry) = source.patch_stat(&child).await else {
                 return;
             };
             let change = if matches!(mutation, MutationEvent::Created(_)) {
@@ -51,18 +75,21 @@ pub async fn patch_mutation(source: &dyn PatchSource, parent_path: &Path, mutati
             } else {
                 DirectoryChange::Modified(entry)
             };
-            listings.directory_changed(volume_id, parent_path, change);
+            listings.directory_changed(volume_id, &parent_std, change);
         }
         MutationEvent::Deleted(name) => {
-            listings.directory_changed(volume_id, parent_path, DirectoryChange::Removed(name));
+            listings.directory_changed(volume_id, &parent_std, DirectoryChange::Removed(name));
         }
         MutationEvent::Renamed { from, to } => {
-            let Ok(entry) = source.patch_stat(&parent_path.join(&to)).await else {
+            let Some(child) = child_path(parent_path, &to) else {
+                return;
+            };
+            let Ok(entry) = source.patch_stat(&child).await else {
                 return;
             };
             listings.directory_changed(
                 volume_id,
-                parent_path,
+                &parent_std,
                 DirectoryChange::Renamed {
                     old_name: from,
                     new_entry: entry,
@@ -74,26 +101,40 @@ pub async fn patch_mutation(source: &dyn PatchSource, parent_path: &Path, mutati
 
 /// Patches for a `path` that has just appeared.
 pub async fn patch_created(source: &dyn PatchSource, path: &Path) {
-    let Some((parent, name)) = parent_and_name(source, path) else {
-        return;
-    };
-    patch_mutation(source, &parent, MutationEvent::Created(name)).await;
+    patch_created_at(source, &bridged(path)).await;
+}
+
+/// [`patch_created`] for an app path.
+pub async fn patch_created_at(source: &dyn PatchSource, path: &AppPath) {
+    patch_one(source, path, MutationEvent::Created).await;
 }
 
 /// Patches for a `path` whose metadata just changed (a date set on it).
 pub async fn patch_modified(source: &dyn PatchSource, path: &Path) {
-    let Some((parent, name)) = parent_and_name(source, path) else {
-        return;
-    };
-    patch_mutation(source, &parent, MutationEvent::Modified(name)).await;
+    patch_modified_at(source, &bridged(path)).await;
+}
+
+/// [`patch_modified`] for an app path.
+pub async fn patch_modified_at(source: &dyn PatchSource, path: &AppPath) {
+    patch_one(source, path, MutationEvent::Modified).await;
 }
 
 /// Patches for a `path` that has just gone.
 pub async fn patch_deleted(source: &dyn PatchSource, path: &Path) {
+    patch_deleted_at(source, &bridged(path)).await;
+}
+
+/// [`patch_deleted`] for an app path.
+pub async fn patch_deleted_at(source: &dyn PatchSource, path: &AppPath) {
+    patch_one(source, path, MutationEvent::Deleted).await;
+}
+
+/// Patches `path`'s parent with the change `event` makes of `path`'s name.
+async fn patch_one(source: &dyn PatchSource, path: &AppPath, event: fn(String) -> MutationEvent) {
     let Some((parent, name)) = parent_and_name(source, path) else {
         return;
     };
-    patch_mutation(source, &parent, MutationEvent::Deleted(name)).await;
+    patch_mutation_at(source, &parent, event(name)).await;
 }
 
 /// Patches for a rename, which is ❗ two changes when it crosses directories: a
@@ -101,13 +142,18 @@ pub async fn patch_deleted(source: &dyn PatchSource, path: &Path) {
 /// gained one, and a single `Renamed` would leave whichever it wasn't sent to
 /// stale.
 pub async fn patch_renamed(source: &dyn PatchSource, from: &Path, to: &Path) {
+    patch_renamed_at(source, &bridged(from), &bridged(to)).await;
+}
+
+/// [`patch_renamed`] for app paths.
+pub async fn patch_renamed_at(source: &dyn PatchSource, from: &AppPath, to: &AppPath) {
     let (Some((from_parent, from_name)), Some((to_parent, to_name))) =
         (parent_and_name(source, from), parent_and_name(source, to))
     else {
         return;
     };
     if from_parent == to_parent {
-        patch_mutation(
+        patch_mutation_at(
             source,
             &from_parent,
             MutationEvent::Renamed {
@@ -117,16 +163,42 @@ pub async fn patch_renamed(source: &dyn PatchSource, from: &Path, to: &Path) {
         )
         .await;
     } else {
-        patch_mutation(source, &from_parent, MutationEvent::Deleted(from_name)).await;
-        patch_mutation(source, &to_parent, MutationEvent::Created(to_name)).await;
+        patch_mutation_at(source, &from_parent, MutationEvent::Deleted(from_name)).await;
+        patch_mutation_at(source, &to_parent, MutationEvent::Created(to_name)).await;
     }
 }
 
 /// `path`'s parent as the app addresses it, plus `path`'s own name. `None` when
 /// either is missing, which is the "nothing to patch" answer.
-fn parent_and_name(source: &dyn PatchSource, path: &Path) -> Option<(PathBuf, String)> {
-    let parent = source.patch_display_path(path.parent()?)?;
-    Some((parent, path.file_name()?.to_string_lossy().into_owned()))
+///
+/// Split by the app path's own arithmetic, so a remote name holding `\` stays one name on
+/// Windows. The name comes back as the backends' listings spell it ([`listed_row_name`]).
+fn parent_and_name(source: &dyn PatchSource, path: &AppPath) -> Option<(AppPathBuf, String)> {
+    let parent = source.patch_app_path(path.parent()?)?;
+    Some((parent, listed_row_name(path.file_name()?).into_owned()))
+}
+
+/// `name` (a backend's listed name, so any escape-range code point in it is literal) in
+/// `parent_path`, joined by [`ListedFolder`]'s rule (a parent with no canonical twin joins as
+/// `Path::join` did, ❌ never dropping the patch); `None`, so no patch, for a name that isn't
+/// one plain name.
+fn child_path(parent_path: &AppPath, name: &str) -> Option<AppPathBuf> {
+    let name = AppNameBuf::from_typed(name, Namer::HOST).ok()?;
+    ListedFolder::new(parent_path).join(&name).ok()
+}
+
+/// The way in from `std::path`: a backend's path as the app path it spells, for the
+/// `std::path` forms and a `std::path` [`PatchSource::patch_display_path`] answer. The bridge
+/// keeps the exact bytes. ❗ The one `legacy_unchecked` here, so the meter counts it once.
+fn bridged(path: &Path) -> Cow<'_, AppPath> {
+    AppPath::legacy_unchecked(path)
+}
+
+/// The way out: the `std::path` value the listing host and
+/// [`PatchSource::patch_display_path`] still take, the exact bytes. ❗ The one
+/// `as_std_legacy` here.
+fn std_of(path: &AppPath) -> Cow<'_, Path> {
+    path.as_std_legacy()
 }
 
 #[cfg(test)]

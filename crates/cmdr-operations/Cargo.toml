@@ -5,10 +5,6 @@ edition = "2024"
 license = "LicenseRef-BSL-1.1"
 publish = false
 
-[package.metadata.cmdr]
-# Not on Windows yet; see `docs/tooling/ci.md` § Windows lane.
-platforms = ["linux", "macos"]
-
 # The house lint set lives in the workspace root's `[workspace.lints]`, so this
 # crate can't quietly become a lint-free zone. `unused_crate_dependencies` is the
 # one lint that stays at the crate root instead (it's judged per compilation unit).
@@ -88,13 +84,13 @@ shuttle = { version = "0.9.10", optional = true }
 # `CancellationToken`, one per operation, which every backend call hears.
 tokio-util = { version = "0.7.18", features = ["rt"] }
 # Operation and preview ids.
-uuid = { version = "1.29.1", features = ["v4", "v7"] }
+uuid = { version = "1.29.3", features = ["v4", "v7"] }
 # Walking a local tree for the compress estimate and a copy into a zip (the archive
 # edits compile in the browser build too, where they refuse before any walk).
 walkdir = "2"
 # Fresh compression's writer. The features match the app's copy, so the graph
 # links one `zip`.
-zip = { version = "9.4.1", default-features = false, features = ["deflate", "aes-crypto", "unreserved"] }
+zip = { version = "9.8.0", default-features = false, features = ["deflate", "aes-crypto", "unreserved"] }
 
 # Everything that needs the host's own disk, which the browser build (the demo's
 # `wasm32-unknown-unknown` engine) doesn't have. The local-engine modules that use
@@ -115,7 +111,7 @@ libc = "0.2"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # Moving to the freedesktop trash.
-trash = "5.3"
+trash = "5.4"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # Moving to the Trash through `NSFileManager`, and asking it which trash a volume
@@ -132,6 +128,17 @@ objc2-foundation = { version = "0.3", features = [
 # Reading the quarantine an extracted archive carries onto what it extracts.
 # Linux has no quarantine, so the shipped engine reads no xattr there.
 xattr = "1"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+# The write probe's access mask, share mode, and flag constants
+# (`local_disk/platform/windows.rs`). The Recycle Bin's drive and size limit are
+# `cmdr-local`'s (`recycle_bin.rs`). The version `cmdr-fs` and `cmdr-local` use.
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }
+# The Recycle Bin (`delete/trash/platform/windows/`): the Shell's `IFileOperation`
+# and the progress sink it calls back, a COM object `windows-core`'s `implement`
+# builds. The `windows` / `windows-core` versions the app already uses.
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Com", "Win32_UI_Shell"] }
+windows-core = "0.62"
 
 [dev-dependencies]
 # Depending on ourselves turns the `testing` feature on for every DEV target and
@@ -150,13 +157,11 @@ cmdr-sftp = { path = "../cmdr-sftp" }
 cmdr-smb = { path = "../cmdr-smb" }
 cmdr-webdav = { path = "../cmdr-webdav" }
 # A fresh zip's entry dates, read back in local time.
-chrono = "0.4"
+jiff = "0.2.43"
 # The hot-path bench (`benches/transfer_benchmarks.rs`).
 criterion = { version = "0.8.1", features = ["html_reports"] }
-# Ageing fixture files.
-filetime = "0.2"
 # Reading a journal's rows back.
-rusqlite = { version = "0.41", features = ["bundled", "collation", "fallible_uint"] }
+rusqlite = { version = "0.43", features = ["bundled", "collation", "fallible_uint"] }
 # Tarball fixtures for the read-only archive cells.
 tar = "0.4"
 # Scratch directories.

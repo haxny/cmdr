@@ -112,7 +112,7 @@ wording into `terms.json` (and `decisions.md` when the reason is worth keeping).
   drive" where a volume stands beside its drive. Confirm it reads naturally.
 
 - **`ô đổi tên`** (`askCmdr.tool.rename.doing`, `ai.cloudConsent.askCmdr.actions`): English says "rename editor" for the
-  inline field on a file name; no source names it, so this is coined. Confirm it reads naturally.
+  inline field on a filename; no source names it, so this is coined. Confirm it reads naturally.
 - **`soạn tên mới`** (`askCmdr.tool.multiRename.doing`): "working out new names" has no source either; `soạn`
   ("compose") keeps the line from claiming anything got renamed. Confirm it reads naturally.
 - **`chọn từng mục một`** (`operationLog.tree.togglesCapped`, `operationLog.rollback.refusalTooManyToggles`): "select
@@ -123,3 +123,12 @@ wording into `terms.json` (and `decisions.md` when the reason is worth keeping).
   against a Vietnamese Windows.
 - **`môi trường desktop`** (`shortcuts.conflict.takenByLinuxDesktops`): the Linux desktop environment; no pile source
   settles it. Confirm it reads naturally.
+- **"Tell me about this" wording** (`commands.fileTellMeAbout.label` = `Cho tôi biết về mục này`, card =
+  `bảng thông tin`, AI take = `nhận xét của AI`, deeper read = `cái nhìn sâu hơn`): all coined, no source. Confirm.
+- **`phiếu công chứng`** (`aboutThis.signature.ticket*`, `ai.cloudConsent.aboutThis.item.appAndSigner`): no Apple vi
+  term for "notarization ticket" in the pile or the live loctables searched; check Apple's vi developer docs.
+- **`công cụ dựng` / `bản dựng` / `kết quả dựng`** (`aboutThis.folderClass.buildOutput`,
+  `.removal.rebuildableBuildTool`, `.signature.adHoc`): MS's `dựng` over the developer loanword `build`; confirm which a
+  Vietnamese developer expects.
+- **`Không đụng tới`** (`aboutThis.label.unchanged`): "Untouched" (unchanged for a year), coined; the `untouched`
+  ruling's `nguyên vẹn` is another sense.

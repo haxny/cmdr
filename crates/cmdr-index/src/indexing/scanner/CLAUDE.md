@@ -15,11 +15,11 @@ single `should_exclude` gate for scanner, reconcile, watch verification, and the
 - **Honest-stale, never false-complete.** An abandoned or give-up-pruned dir is NEVER marked listed, so it stays
   `listed_epoch = 0`.
 - **Every failed read gets an `unreadable_cause`**: a permission-denied read is `Denied` (TCC, Full Disk Access opens
-  it) or `OffLimits` (POSIX, SIP, data vault), decided by errno + `SF_RESTRICTED` in `refusal.rs`, ❌ never by message
-  text. `Abandoned` for a timeout, any other errno, and a give-up-pruned task (via `DirVisitor::visit_pruned`, a pruned
-  task's only mention anywhere). ❌ Don't "let a transient failure heal" by leaving one uncaused: that's a full stall
-  timeout per dir on EVERY search, forever, and it never converges. The retry lives in `../writer/abandoned_retry.rs` on
-  a backoff instead.
+  it) or `OffLimits` (POSIX, SIP, data vault), decided by `OsErrorClass` + `SF_RESTRICTED` in `refusal.rs`, ❌ never by
+  message text. `Abandoned` for a timeout, any other errno, and a give-up-pruned task (via `DirVisitor::visit_pruned`, a
+  pruned task's only mention anywhere). ❌ Don't "let a transient failure heal" by leaving one uncaused: that's a full
+  stall timeout per dir on EVERY search, forever, and it never converges. The retry lives in
+  `../writer/abandoned_retry.rs` on a backoff instead.
 - **Marks are sent AFTER `visitor.finish()`, and only for ids a read actually failed on.** ❌ Never derive them from
   "whatever is still unlisted": that condemns rows the walk read but hasn't stamped, which looks like a speed-up and
   shows up only as a short entry count (`marking_abandoned_ground_costs_no_coverage`).
@@ -33,9 +33,10 @@ single `should_exclude` gate for scanner, reconcile, watch verification, and the
 - **`WalkPolicy` = what a walk won't descend into**: that scope, applied by EVERY walk, plus the device `Virgin` pins.
   Either cut writes NO ROW, and an unlisted row sits in the frontier forever. ⚠️ Pin = the WALK root's device; ❌ File
   Provider domains are NOT a boundary (Decision 16).
-- **The boot disk stops at EVERY filesystem mounted inside its tree on macOS, only non-local ones on Linux** (a local
-  `/home` stays in; `boot_tree_mounts.rs`, read off the mount table, cached 1 s), inside `should_exclude`'s `BootDisk`
-  tier, so every gate gets it. ❌ Never let `/System/Volumes/Data` in.
+- **The boot disk stops at EVERY filesystem mounted inside its tree on macOS and Windows (a folder mount of `D:` is
+  `D:`, #1431), only non-local ones on Linux** (a local `/home` stays in; `boot_tree_mounts.rs`, read off the mount
+  table, cached 1 s), inside `should_exclude`'s `BootDisk` tier, so every gate gets it. ❌ Never let
+  `/System/Volumes/Data` in.
 - **The pseudo-fs trio (`proc`, `sys`, `dev`) is skipped only at a corroborated volume root** (root POSITION and all
   three as siblings): a name-only rule would drop a user's `.../Dropbox/dev`.
 

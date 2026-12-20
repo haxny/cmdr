@@ -15,9 +15,9 @@
   "@operationLog.dialog.empty": {
     "sourceHash": "2dea414"
   },
-  "operationLog.dialog.recordingOff": "El registro de operaciones está desactivado, así que las nuevas copias, movimientos, cambios de nombre y eliminaciones no aparecen aquí y no se pueden deshacer. Vuelve a activarlo en Ajustes para que se registren de nuevo.",
+  "operationLog.dialog.recordingOff": "{platform, select, windows {El registro de operaciones está desactivado, así que las nuevas copias, movimientos, cambios de nombre y eliminaciones no aparecen aquí y no se pueden deshacer. Vuelve a activarlo en Configuración para que se registren de nuevo.} linuxGnome {El registro de operaciones está desactivado, así que las nuevas copias, movimientos, cambios de nombre y eliminaciones no aparecen aquí y no se pueden deshacer. Vuelve a activarlo en Preferencias para que se registren de nuevo.} linuxKde {El registro de operaciones está desactivado, así que las nuevas copias, movimientos, cambios de nombre y eliminaciones no aparecen aquí y no se pueden deshacer. Vuelve a activarlo en Configurar Cmdr para que se registren de nuevo.} other {El registro de operaciones está desactivado, así que las nuevas copias, movimientos, cambios de nombre y eliminaciones no aparecen aquí y no se pueden deshacer. Vuelve a activarlo en Ajustes para que se registren de nuevo.}}",
   "@operationLog.dialog.recordingOff": {
-    "sourceHash": "0519736"
+    "sourceHash": "8b5c5f2"
   },
   "operationLog.dialog.noItems": "Esta operación no tiene elementos registrados.",
   "@operationLog.dialog.noItems": {
@@ -235,6 +235,10 @@
   "operationLog.skipReason.locked": "Esto tiene un bloqueo que solo se puede quitar con permisos de administrador, así que Cmdr lo dejó como estaba.",
   "@operationLog.skipReason.locked": {
     "sourceHash": "39e4c78"
+  },
+  "operationLog.skipReason.unreadablePath": "Cmdr no pudo saber por el registro de operaciones dónde está exactamente este elemento, así que lo dejó como estaba.",
+  "@operationLog.skipReason.unreadablePath": {
+    "sourceHash": "9fc06ef"
   },
   "operationLog.summary.canceled": "{summary}, luego se canceló (total previsto: {plannedText})",
   "@operationLog.summary.canceled": {

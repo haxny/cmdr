@@ -13,6 +13,15 @@ fixture trees, see `../guides/generating-test-files.md`.
 Standard. Faster than `cargo test`. Run a single test by name: `cd apps/desktop/src-tauri && cargo nextest run <name>`.
 Run all: through the checker: `pnpm check rust-tests`. Don't run raw `cargo test` (see AGENTS.md).
 
+### `scripts/windows-test-baseline` (Windows runs against a list)
+
+Reads a nextest JUnit report from a Windows run. `ratchet` is CI's: it holds the Windows lane's run against
+`ci-known-failures.tsv` and rewrites the list from a run (`ratchet -run <run-id> -write`); `render`, `diff`, `explain`,
+and `tsv` are the builder's, for `docs/notes/windows-port/windows-test-failures.md`. A Rust PR that turns a Windows cell
+green, or renames or deletes a listed test, gets a red `tests` job on its light run whose error prints that exact
+command with the run's ID: run it, commit the list, land. The lane and the list's rules: `docs/tooling/ci.md` § Windows
+lane.
+
 ### `pnpm check disk-images` (real APFS and HFS+ disk images)
 
 The opt-in macOS lane for tests that need a real removable volume: the `cmdr_fs::testing::disk_images` harness's own
@@ -202,10 +211,9 @@ restores itself when the test finishes. The returned handle also drives change: 
 AND notifies the `ResizeObserver`s watching matching elements (which is how Svelte's `bind:clientHeight` family
 re-reads), and `scroll(selector, top)` sets `scrollTop` before dispatching the `scroll` event the component listens for.
 
-Reach for it whenever a component sizes itself from its container: both file-list views, `PlacesBrowser`, `ServersHub`.
-Without it a virtualized list computes a zero-row window and renders NOTHING, with no error — so a spec asserting "no
-Ext cell" or "no hourglass" passes against an empty DOM. See `../testing.md` § "A component that measures itself,
-rendering nothing".
+Reach for it whenever a component sizes itself from its container: both file-list views and the tab bar. Without it a
+virtualized list computes a zero-row window and renders NOTHING, with no error — so a spec asserting "no Ext cell" or
+"no hourglass" passes against an empty DOM. See `../testing.md` § "A component that measures itself, rendering nothing".
 
 It supplies measurements, it doesn't compute them: `getBoundingClientRect`, `scrollHeight`, and everything else stay at
 the environment's zeros, so pixel geometry (drag auto-scroll, hit-testing) still belongs in Playwright. What it does

@@ -35,9 +35,9 @@
   "@commands.appCommandPalette.label": {
     "sourceHash": "c022b19"
   },
-  "commands.appSettings.label": "Einstellungen öffnen",
+  "commands.appSettings.label": "{platform, select, windows {Einstellungen öffnen} linuxGnome {Einstellungen öffnen} linuxKde {Cmdr einrichten} other {Einstellungen öffnen}}",
   "@commands.appSettings.label": {
-    "sourceHash": "ca381c1"
+    "sourceHash": "a28ffff"
   },
   "commands.appCheckForUpdates.label": "Nach Updates suchen …",
   "@commands.appCheckForUpdates.label": {
@@ -247,6 +247,10 @@
   "commands.viewToggleFullScreen.label": "{platform, select, macos {Vollbildmodus ein-/ausschalten} windows {Vollbildmodus ein-/ausschalten} other {Vollbildmodus ein-/ausschalten}}",
   "@commands.viewToggleFullScreen.label": {
     "sourceHash": "76055d3"
+  },
+  "commands.viewToggleMenuBar.label": "Menüleiste ein-/ausblenden",
+  "@commands.viewToggleMenuBar.label": {
+    "sourceHash": "aad33a7"
   },
   "commands.sortByName.label": "Nach Name sortieren",
   "@commands.sortByName.label": {
@@ -932,17 +936,17 @@
   "@commands.fileGoToTrash.label": {
     "sourceHash": "687dada"
   },
-  "commands.fileGoToTrash.description": "{platform, select, windows {Öffnet den Papierkorb des Laufwerks, auf dem du gerade bist} other {Öffnet den Papierkorb des Laufwerks, auf dem du gerade bist}}",
+  "commands.fileGoToTrash.description": "{platform, select, windows {Öffnet den Papierkorb im Datei-Explorer} other {Öffnet den Papierkorb des Laufwerks, auf dem du gerade bist}}",
   "@commands.fileGoToTrash.description": {
-    "sourceHash": "e4789d0"
+    "sourceHash": "c914053"
   },
   "commands.dialogConfirm.label": "Dialog auf dem Bildschirm bestätigen",
   "@commands.dialogConfirm.label": {
     "sourceHash": "fef0684"
   },
-  "commands.fileShowInFileManager.label": "{platform, select, macos {Im Finder anzeigen} windows {Im Datei-Explorer anzeigen} other {Im Dateimanager anzeigen}}",
+  "commands.fileShowInFileManager.label": "{platform, select, macos {Im Finder anzeigen} windows {Im Datei-Explorer anzeigen} linuxGnome {In „Dateien“ anzeigen} linuxKde {In Dolphin anzeigen} other {Im Dateimanager anzeigen}}",
   "@commands.fileShowInFileManager.label": {
-    "sourceHash": "21f1ff1"
+    "sourceHash": "3b11d71"
   },
   "commands.fileOpenTerminalHere.label": "Terminal hier öffnen",
   "@commands.fileOpenTerminalHere.label": {
@@ -967,6 +971,18 @@
   "commands.fileGetInfo.label": "{platform, select, macos {Informationen} windows {Eigenschaften} other {Dateieigenschaften}}",
   "@commands.fileGetInfo.label": {
     "sourceHash": "da65a65"
+  },
+  "commands.fileTellMeAbout.label": "Erzähl mir etwas darüber",
+  "@commands.fileTellMeAbout.label": {
+    "sourceHash": "0d5deaf"
+  },
+  "commands.fileTellMeAbout.description": "Zeigt, woher das Objekt kommt, was es ist und was das Entfernen bedeuten würde",
+  "@commands.fileTellMeAbout.description": {
+    "sourceHash": "66f0488"
+  },
+  "commands.aboutThisStopVerdict.label": "KI-Kommentar stoppen",
+  "@commands.aboutThisStopVerdict.label": {
+    "sourceHash": "0ffd7ae"
   },
   "commands.fileQuickLook.label": "{platform, select, macos {Übersicht} other {Vorschau}}",
   "@commands.fileQuickLook.label": {
@@ -1024,9 +1040,9 @@
   "@commands.resticForgetPassword.label": {
     "sourceHash": "8065fcb"
   },
-  "commands.resticForgetPassword.description": "{platform, select, macos {Entfernt das gespeicherte Passwort des restic-Backups, in dem du gerade bist, aus dem Schlüsselbund und sperrt das Backup wieder} windows {Entfernt das gespeicherte Passwort des restic-Backups, in dem du gerade bist, aus der Anmeldeinformationsverwaltung und sperrt das Backup wieder} other {Entfernt das gespeicherte Passwort des restic-Backups, in dem du gerade bist, aus deinem Schlüsselbund und sperrt das Backup wieder}}",
+  "commands.resticForgetPassword.description": "{platform, select, macos {Entfernt das gespeicherte Passwort des restic-Backups, in dem du gerade bist, aus dem Schlüsselbund und sperrt das Backup wieder} windows {Entfernt das gespeicherte Passwort des restic-Backups, in dem du gerade bist, aus der Anmeldeinformationsverwaltung und sperrt das Backup wieder} linuxKde {Entfernt das gespeicherte Passwort des restic-Backups, in dem du gerade bist, aus dem KDE-Passwortspeicher und sperrt das Backup wieder} other {Entfernt das gespeicherte Passwort des restic-Backups, in dem du gerade bist, aus deinem Schlüsselbund und sperrt das Backup wieder}}",
   "@commands.resticForgetPassword.description": {
-    "sourceHash": "0f616ca"
+    "sourceHash": "e7106da"
   },
   "commands.fileCopyShareLink.label": "Freigabelink kopieren (sieben Tage)",
   "@commands.fileCopyShareLink.label": {
@@ -1204,10 +1220,6 @@
   "@commands.selectionMcpSelectByNames.label": {
     "sourceHash": "8cfc75d"
   },
-  "commands.networkSelectHost.label": "Netzwerk-Host auswählen",
-  "@commands.networkSelectHost.label": {
-    "sourceHash": "4a9ede5"
-  },
   "commands.serversShow.label": "Server anzeigen",
   "@commands.serversShow.label": {
     "sourceHash": "092283a"
@@ -1215,6 +1227,10 @@
   "commands.serversTogglePin.label": "Server fixieren/lösen",
   "@commands.serversTogglePin.label": {
     "sourceHash": "7d800c8"
+  },
+  "commands.serversToggleShareParentRow.label": "„..“ im obersten Ordner dieser Freigabe ein-/ausblenden",
+  "@commands.serversToggleShareParentRow.label": {
+    "sourceHash": "91b0b2e"
   },
   "commands.serversDisconnect.label": "Verbindung zum Server trennen",
   "@commands.serversDisconnect.label": {
@@ -1224,6 +1240,14 @@
   "@commands.serversForgetSecret.label": {
     "sourceHash": "ed68566"
   },
+  "commands.serversSignInAs.label": "Beim Server anmelden als …",
+  "@commands.serversSignInAs.label": {
+    "sourceHash": "ea3b934"
+  },
+  "commands.serversBrowseAsGuest.label": "Server als Gast durchsehen",
+  "@commands.serversBrowseAsGuest.label": {
+    "sourceHash": "3120e52"
+  },
   "commands.serversEdit.label": "Server bearbeiten …",
   "@commands.serversEdit.label": {
     "sourceHash": "a3282a7"
@@ -1232,17 +1256,9 @@
   "@commands.serversConnect.label": {
     "sourceHash": "6188f47"
   },
-  "commands.networkRefresh.label": "Netzwerk-Hosts aktualisieren",
-  "@commands.networkRefresh.label": {
-    "sourceHash": "73966bd"
-  },
-  "commands.shareBack.label": "Zurück zur Hostliste",
-  "@commands.shareBack.label": {
-    "sourceHash": "42c44d5"
-  },
-  "commands.shareSelectShare.label": "Mit Freigabe verbinden",
-  "@commands.shareSelectShare.label": {
-    "sourceHash": "6c48c8c"
+  "commands.shareMountBack.label": "Öffnen einer Freigabe abbrechen oder zurückgehen",
+  "@commands.shareMountBack.label": {
+    "sourceHash": "ae57399"
   },
   "commands.volumeSelect.label": "Volume auswählen",
   "@commands.volumeSelect.label": {
@@ -1348,29 +1364,33 @@
   "@commands.handler.shareLinkFailed": {
     "sourceHash": "5ff44b7"
   },
-  "commands.handler.openTerminalHere.hint": "Ordner in deiner Terminal-App geöffnet. Soll Cmdr beim nächsten Mal eine andere App öffnen? Wähle sie in den Einstellungen unter „Navigation & Dateioperationen“.",
+  "commands.handler.openTerminalHere.hint": "{platform, select, windows {Ordner in deiner Terminal-App geöffnet. Soll Cmdr beim nächsten Mal eine andere App öffnen? Wähle sie in den Einstellungen unter „Navigation & Dateioperationen“.} linuxGnome {Ordner in deiner Terminal-App geöffnet. Soll Cmdr beim nächsten Mal eine andere App öffnen? Wähle sie in den Einstellungen unter „Navigation & Dateioperationen“.} linuxKde {Ordner in deiner Terminal-App geöffnet. Soll Cmdr beim nächsten Mal eine andere App öffnen? Wähle sie unter „Cmdr einrichten“ > „Navigation & Dateioperationen“.} other {Ordner in deiner Terminal-App geöffnet. Soll Cmdr beim nächsten Mal eine andere App öffnen? Wähle sie in den Einstellungen unter „Navigation & Dateioperationen“.}}",
   "@commands.handler.openTerminalHere.hint": {
-    "sourceHash": "b29b744"
+    "sourceHash": "5d6063c"
   },
   "commands.handler.openTerminalHere.dismiss": "Schließen",
   "@commands.handler.openTerminalHere.dismiss": {
     "sourceHash": "48845bf"
   },
-  "commands.handler.openTerminalHere.openSettings": "Einstellungen öffnen",
+  "commands.handler.openTerminalHere.openSettings": "{platform, select, windows {Einstellungen öffnen} linuxGnome {Einstellungen öffnen} linuxKde {Cmdr einrichten} other {Einstellungen öffnen}}",
   "@commands.handler.openTerminalHere.openSettings": {
-    "sourceHash": "ca381c1"
+    "sourceHash": "a28ffff"
   },
-  "commands.handler.openTerminalHere.appMissing": "{app} ist nicht mehr installiert, also wurde stattdessen Terminal geöffnet.",
+  "commands.handler.openTerminalHere.appMissing": "{platform, select, windows {{app} ist nicht mehr installiert, also hat Cmdr für diesen Ordner eine andere Terminal-App gewählt.} other {{app} ist nicht mehr installiert, also wurde stattdessen Terminal geöffnet.}}",
   "@commands.handler.openTerminalHere.appMissing": {
-    "sourceHash": "770ded9"
+    "sourceHash": "d0acc66"
   },
-  "commands.handler.openTerminalHere.appMissingUnnamed": "Deine Terminal-App ist nicht mehr installiert, also wurde stattdessen Terminal geöffnet.",
+  "commands.handler.openTerminalHere.appMissingUnnamed": "{platform, select, windows {Deine Terminal-App ist nicht mehr installiert, also hat Cmdr für diesen Ordner eine andere gewählt.} other {Deine Terminal-App ist nicht mehr installiert, also wurde stattdessen Terminal geöffnet.}}",
   "@commands.handler.openTerminalHere.appMissingUnnamed": {
-    "sourceHash": "8e40ade"
+    "sourceHash": "e836a9d"
   },
   "commands.handler.openTerminalHere.noPath": "Dieser Ordner hat keinen Pfad, den ein Terminal öffnen kann.",
   "@commands.handler.openTerminalHere.noPath": {
     "sourceHash": "7851182"
+  },
+  "commands.handler.openTerminalHere.commandPromptNetworkFolder": "Die Eingabeaufforderung kann nicht in einem Netzwerkordner starten. Wähle PowerShell oder Windows Terminal in den Einstellungen unter „Navigation & Dateioperationen“ oder verbinde die Freigabe als Netzlaufwerk mit einem Laufwerkbuchstaben.",
+  "@commands.handler.openTerminalHere.commandPromptNetworkFolder": {
+    "sourceHash": "5c3fd61"
   },
   "commands.handler.openTerminalHere.launchRefused": "Cmdr konnte deine Terminal-App nicht starten. Öffne sie einmal selbst und versuche es dann noch mal.",
   "@commands.handler.openTerminalHere.launchRefused": {
@@ -1428,9 +1448,9 @@
   "@commands.helpViewDebugLog.description": {
     "sourceHash": "06f49ab"
   },
-  "commands.handler.viewDebugLog.disabled": "Die Protokollspeicherung ist deaktiviert. Setze das Speicherplatz-Limit unter Einstellungen > Erweitert auf mehr als 0 und starte Cmdr neu, um das Debug-Protokoll anzusehen.",
+  "commands.handler.viewDebugLog.disabled": "{platform, select, windows {Die Protokollspeicherung ist deaktiviert. Setze das Speicherplatz-Limit unter Einstellungen > Erweitert auf mehr als 0 und starte Cmdr neu, um das Debug-Protokoll anzusehen.} linuxGnome {Die Protokollspeicherung ist deaktiviert. Setze das Speicherplatz-Limit unter Einstellungen > Erweitert auf mehr als 0 und starte Cmdr neu, um das Debug-Protokoll anzusehen.} linuxKde {Die Protokollspeicherung ist deaktiviert. Setze das Speicherplatz-Limit unter „Cmdr einrichten“ > Erweitert auf mehr als 0 und starte Cmdr neu, um das Debug-Protokoll anzusehen.} other {Die Protokollspeicherung ist deaktiviert. Setze das Speicherplatz-Limit unter Einstellungen > Erweitert auf mehr als 0 und starte Cmdr neu, um das Debug-Protokoll anzusehen.}}",
   "@commands.handler.viewDebugLog.disabled": {
-    "sourceHash": "96f16fc"
+    "sourceHash": "1fb0c6a"
   },
   "commands.handler.viewDebugLog.unavailable": "Das Debug-Protokoll ließ sich nicht öffnen. Versuche es noch einmal.",
   "@commands.handler.viewDebugLog.unavailable": {

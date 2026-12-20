@@ -71,15 +71,18 @@ pub struct ToolHints {
 pub enum Needs {
     /// The system's color tags on files.
     ColorTags,
-    /// Readings of Cmdr's own process: its memory map and per-thread CPU.
-    ProcessDiagnostics,
+    /// A reading of Cmdr's own memory map.
+    MemoryDiagnostics,
+    /// A reading of Cmdr's own threads' names and CPU times.
+    CpuDiagnostics,
 }
 
 impl Needs {
     pub fn met_by(self, offered: &PlatformCapabilities) -> bool {
         match self {
             Needs::ColorTags => offered.color_tags,
-            Needs::ProcessDiagnostics => offered.process_diagnostics,
+            Needs::MemoryDiagnostics => offered.memory_diagnostics,
+            Needs::CpuDiagnostics => offered.cpu_diagnostics,
         }
     }
 
@@ -423,6 +426,10 @@ macro_rules! mcp_tools {
                 return Err(refusal.into_error(name));
             }
             validate_params(name, params)?;
+            // Every path input as the volume answers it (`agent_path.rs`), before a person is
+            // asked about it or a handler reads it: no handler sees an agent's raw path text.
+            let typed = super::agent_path::typed_params(name, params).await?;
+            let params: &Value = &typed;
             // Ahead of the handler and after the schema, so a malformed call never reaches a person.
             let asked = if verdict == super::policy::Verdict::Ask {
                 match name {

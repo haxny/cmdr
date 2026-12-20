@@ -43,6 +43,7 @@ mod probe_stats;
 mod repair;
 mod space_guard;
 mod transaction;
+mod vacuum;
 use transaction::LongTransactionWatch;
 pub(crate) use transaction::{TransactionToken, WriterTransaction};
 pub(crate) mod wait_probe;
@@ -63,11 +64,12 @@ use entries::{
     handle_delete_entry_by_id, handle_delete_subtree_by_id, handle_insert_entries_v2, handle_move_entry_v2,
     handle_truncate_data, handle_upsert_entry_v2,
 };
-use flush_wait::BusyOn;
 pub use flush_wait::FlushReply;
-use maintenance::{handle_incremental_vacuum, request_wal_checkpoint, run_deferred_wal_checkpoint};
-use pending_rollups::{PendingRollups, emit_full_refresh, settle_the_ledger};
+use flush_wait::{BusyOn, FlushTicket};
+use maintenance::{request_wal_checkpoint, run_deferred_wal_checkpoint};
+use pending_rollups::{PendingRollups, RollupGauges, emit_full_refresh, settle_the_ledger};
 use repair::DeferredRepairs;
+use vacuum::VacuumWork;
 
 // ── Writer generation (for search index staleness detection) ─────────
 
@@ -237,8 +239,17 @@ pub type Resolver = Box<dyn FnOnce(&rusqlite::Connection) -> Vec<WriteMessage> +
 
 /// Messages sent to the writer thread via a bounded mpsc channel.
 pub enum WriteMessage {
-    /// Full scan: batch of entries with pre-assigned integer IDs.
+    /// A fresh FULL scan's batch of entries with pre-assigned integer IDs. Also
+    /// feeds the accumulator maps that scan's `ComputeAllAggregates { source: Maps }`
+    /// reads. ❌ Only a whole-volume walk sends it; every other walk sends
+    /// [`WriteMessage::InsertSubtreeEntries`].
     InsertEntriesV2(Vec<EntryRow>),
+    /// A subtree or cover walk's batch: the same insert as `InsertEntriesV2`, minus
+    /// the accumulator maps. Those walks end in `ComputeSubtreeAggregates`, which
+    /// never reads the maps, so feeding them only held memory nothing used until
+    /// the next full aggregate (81 MB after a phased first index of a 7.2M-entry
+    /// boot volume, #1296).
+    InsertSubtreeEntries(Vec<EntryRow>),
     /// Watcher/reconciler: upsert a single entry by parent_id + name.
     /// The writer resolves or inserts using integer keys.
     UpsertEntryV2 {
@@ -415,7 +426,8 @@ pub enum WriteMessage {
     /// Flush: confirms all prior messages have been committed.
     /// The writer responds through the channel after processing this message.
     Flush(FlushReply),
-    /// Truncate `entries` and `dir_stats` tables, preserving `meta`.
+    /// Truncate `entries` and `dir_stats` tables and drop `meta.last_event_id` (the
+    /// position those rows were current to), keeping the rest of `meta`.
     /// Used before a full rescan so the scan starts from a clean slate.
     TruncateData,
     /// Toggle per-entry ancestor `dir_stats` propagation on the writer thread.
@@ -503,6 +515,7 @@ impl WriteMessage {
     fn kind(&self) -> &'static str {
         match self {
             WriteMessage::InsertEntriesV2(_) => "InsertEntriesV2",
+            WriteMessage::InsertSubtreeEntries(_) => "InsertSubtreeEntries",
             WriteMessage::UpsertEntryV2 { .. } => "UpsertEntryV2",
             WriteMessage::MoveEntryV2 { .. } => "MoveEntryV2",
             WriteMessage::ResolveThenWrite(_) => "ResolveThenWrite",
@@ -545,6 +558,10 @@ impl WriteMessage {
 /// purpose: a full aggregate over a big drive legitimately takes seconds, while a
 /// handler stuck in a loop holds everything queued behind it and the open batch's lock.
 const SLOW_MESSAGE: Duration = Duration::from_secs(10);
+
+/// What `BusyOn` and the slow-work warning call the caught-up point's ledger settle
+/// (`pending_rollups::settle_the_ledger`): writer work that belongs to no message.
+const LEDGER_SETTLE: &str = "ledger settle";
 
 // ── IndexWriter handle ───────────────────────────────────────────────
 
@@ -597,13 +614,12 @@ pub struct IndexWriter {
     /// its own `Arc` clone and always ticks it; only the reader here is test-gated.
     #[cfg_attr(not(test), allow(dead_code, reason = "test-only observable"))]
     idle_epoch: Arc<AtomicU64>,
-    /// How many ancestor roll-up walks the writer has run out of `pending_rollups`.
-    /// One per drained id, so a test that covers `N` frontier roots under one parent
-    /// reads the coalescing straight off it: `N` before the queue existed, a handful
-    /// after. The writer thread holds its own `Arc` clone and always counts; only the
-    /// reader here is test-gated.
+    /// The roll-up queue's numbers (`pending_rollups::RollupGauges`): recomputes,
+    /// parent reads, yields, and what's owed. A test that covers `N` frontier roots
+    /// reads the scaling straight off them. The writer thread holds its own `Arc`
+    /// clone and always counts; only the reader here is test-gated.
     #[cfg_attr(not(test), allow(dead_code, reason = "test-only observable"))]
-    rollup_walks: Arc<AtomicU64>,
+    rollup_gauges: Arc<RollupGauges>,
     /// The per-volume fatal-storage-failure signal. The writer thread trips this on
     /// the first fatal DB error (`SQLITE_IOERR` / corruption / full / read-only) and
     /// then exits, rather than logging and retrying forever. Shared with the live
@@ -685,8 +701,8 @@ impl IndexWriter {
         let queue_depth_clone = Arc::clone(&queue_depth);
         let idle_epoch = Arc::new(AtomicU64::new(0));
         let idle_epoch_clone = Arc::clone(&idle_epoch);
-        let rollup_walks = Arc::new(AtomicU64::new(0));
-        let rollup_walks_clone = Arc::clone(&rollup_walks);
+        let rollup_gauges = Arc::new(RollupGauges::default());
+        let rollup_gauges_clone = Arc::clone(&rollup_gauges);
         let failure_signal = Arc::new(IndexFailureSignal::new(Arc::clone(&events)));
         let failure_signal_clone = Arc::clone(&failure_signal);
         let busy_on = Arc::new(BusyOn::default());
@@ -711,7 +727,7 @@ impl IndexWriter {
                         mutation_tracker_clone,
                         queue_depth_clone,
                         idle_epoch_clone,
-                        rollup_walks_clone,
+                        rollup_gauges_clone,
                         failure_signal_clone,
                         busy_on_clone,
                     )
@@ -730,7 +746,7 @@ impl IndexWriter {
             mutation_tracker,
             queue_depth,
             idle_epoch,
-            rollup_walks,
+            rollup_gauges,
             failure_signal,
             busy_on,
             volume_id: volume_id_shared,
@@ -844,12 +860,18 @@ impl IndexWriter {
         self.idle_epoch.load(Ordering::SeqCst)
     }
 
-    /// How many ancestor roll-up walks the writer has run (see the `rollup_walks`
-    /// field). Against the number of frontier roots covered, this is the coalescing
-    /// factor — the scaling guard in `aggregation/tests.rs` reads exactly that.
+    /// How many single-directory roll-up recomputes the writer has run. Against the
+    /// number of frontier roots covered, this is the scaling guards' number
+    /// (`aggregation/rollup_tests.rs`).
     #[cfg(test)]
-    pub(crate) fn rollup_walks(&self) -> u64 {
-        self.rollup_walks.load(Ordering::SeqCst)
+    pub(crate) fn rollup_recomputes(&self) -> u64 {
+        self.rollup_gauges.recomputes.load(Ordering::SeqCst)
+    }
+
+    /// The roll-up queue's numbers, for a test.
+    #[cfg(test)]
+    pub(crate) fn rollup_gauges(&self) -> &RollupGauges {
+        &self.rollup_gauges
     }
 
     /// Non-blocking send. Unlike `send`, never parks the caller when the channel
@@ -868,12 +890,14 @@ impl IndexWriter {
 
     /// Send a `Flush` and await the response, confirming all prior messages have been committed.
     ///
-    /// Every `STALL_REPORT_INTERVAL` without an answer it logs a WARN naming the
-    /// message the writer is stuck on, and keeps waiting (`flush_wait.rs` says why).
+    /// Every `STALL_REPORT_INTERVAL` without an answer it logs how many messages are
+    /// still ahead of it and what the writer is on (WARN for a wedge, INFO for a
+    /// queue that keeps draining), and keeps waiting (`flush_wait.rs` says why).
     pub async fn flush(&self) -> Result<(), IndexStoreError> {
         let (tx, rx) = oneshot::channel();
         self.send(WriteMessage::Flush(FlushReply::Async(tx)))?;
-        flush_wait::wait_async(rx, &self.busy_on, &self.volume_id).await
+        let ticket = FlushTicket::now(&self.queue_depth, &self.busy_on);
+        flush_wait::wait_async(rx, &self.busy_on, &self.volume_id, ticket).await
     }
 
     /// Send a `Flush` and block until all prior messages have been committed.
@@ -891,8 +915,9 @@ impl IndexWriter {
     fn flush_blocking_reporting_every(&self, interval: Duration) -> Result<(), IndexStoreError> {
         let (tx, rx) = mpsc::sync_channel(1);
         self.send(WriteMessage::Flush(FlushReply::Blocking(tx)))?;
+        let ticket = FlushTicket::now(&self.queue_depth, &self.busy_on);
         let parked = Instant::now();
-        let result = flush_wait::wait_blocking(&rx, interval, &self.busy_on, &self.volume_id);
+        let result = flush_wait::wait_blocking(&rx, interval, &self.busy_on, &self.volume_id, ticket);
         wait_probe::note(parked.elapsed());
         result
     }
@@ -1036,7 +1061,9 @@ impl WriterStats {
     fn record(&mut self, msg: &WriteMessage) {
         self.current.total += 1;
         match msg {
-            WriteMessage::InsertEntriesV2(_) => self.current.insert_entries += 1,
+            WriteMessage::InsertEntriesV2(_) | WriteMessage::InsertSubtreeEntries(_) => {
+                self.current.insert_entries += 1;
+            }
             WriteMessage::UpsertEntryV2 { .. } => self.current.upsert_entry += 1,
             WriteMessage::MoveEntryV2 { .. } => self.current.move_entry += 1,
             WriteMessage::DeleteEntryById(_) => self.current.delete_entry += 1,
@@ -1215,7 +1242,7 @@ fn writer_loop(
     mutation_tracker: Arc<MutationTracker>,
     queue_depth: Arc<AtomicUsize>,
     idle_epoch: Arc<AtomicU64>,
-    rollup_walks: Arc<AtomicU64>,
+    rollup_gauges: Arc<RollupGauges>,
     failure_signal: Arc<IndexFailureSignal>,
     busy_on: Arc<BusyOn>,
 ) {
@@ -1235,12 +1262,15 @@ fn writer_loop(
     // A maintenance tick that landed inside an open batch transaction, waiting for
     // the commit to run its checkpoint. See `maintenance::request_wal_checkpoint`.
     let mut deferred_checkpoint = false;
+    // What the 30 s vacuum tick still owes, paid in bounded slices at the idle
+    // point below. See `vacuum::VacuumWork`.
+    let mut vacuum = VacuumWork::new();
     // Chains a failed `dir_stats` read/write left drifted, drained below once the
     // writer is idle again. See `repair/deferred.rs`.
     let repairs = DeferredRepairs::new();
     // Ancestors a finished subtree aggregate owes a roll-up, coalesced per burst and
     // drained at the same caught-up point. See `pending_rollups.rs`.
-    let rollups = PendingRollups::new(rollup_walks);
+    let rollups = PendingRollups::new(&volume_id, Arc::clone(&rollup_gauges));
     // Coalesces mutations that are ALREADY QUEUED into one transaction, so the live
     // path stops paying a COMMIT + WAL frame write per message. See `batch.rs`.
     let mut batch = ImplicitBatch::new();
@@ -1256,6 +1286,16 @@ fn writer_loop(
     let mut probe = ProbeStats::new(&volume_id);
     // Heartbeat cadence
     const HEARTBEAT_INTERVAL: Duration = Duration::from_secs(5);
+    let between = Between {
+        conn: &conn,
+        rollups: &rollups,
+        repairs: &repairs,
+        signal: &failure_signal,
+        events: events.as_ref(),
+        busy_on: &busy_on,
+        volume_id: &volume_id,
+        queue_depth: &queue_depth,
+    };
 
     loop {
         // Take whatever is already queued without parking. An open batch must never
@@ -1271,6 +1311,18 @@ fn writer_loop(
             }
             Err(mpsc::TryRecvError::Empty) => {
                 batch.close(&conn, &mut probe, &failure_signal, &mut deferred_checkpoint);
+                // Nothing queued: pay one bounded slice of the vacuum debt, then look
+                // at the channel again, so housekeeping yields to real work and a
+                // message that arrives meanwhile waits one slice at most. Outside an
+                // explicit transaction only: inside one, `incremental_vacuum` frees nothing.
+                if vacuum.owes_more() && conn.is_autocommit() {
+                    busy_on.start(WriteMessage::IncrementalVacuum.kind());
+                    let slice_start = Instant::now();
+                    vacuum.run_slice(&conn, &failure_signal);
+                    probe.time_in_processing += slice_start.elapsed();
+                    busy_on.end();
+                    continue;
+                }
                 let recv_start = Instant::now();
                 // Use recv_timeout so we can emit heartbeats even when the channel
                 // is idle (the 163s smoking gun should make this visible).
@@ -1282,7 +1334,13 @@ fn writer_loop(
                         Some(m)
                     }
                     Err(mpsc::RecvTimeoutError::Timeout) => {
-                        // No message in this window. Emit heartbeat and loop.
+                        // No message in this window. A roll-up still owed (a drain
+                        // whose transaction didn't commit) gets another go: an idle
+                        // writer is the caught-up point. Then the heartbeat.
+                        if !rollups.is_empty() && conn.is_autocommit() && !between.settle(&mut probe).owes_more {
+                            idle_epoch.fetch_add(1, Ordering::SeqCst);
+                        }
+                        probe.rollups_owed = rollup_gauges.owed.load(Ordering::Relaxed);
                         probe.maybe_emit_heartbeat(queue_depth.load(Ordering::Relaxed));
                         long_transaction.observe(&volume_id, explicit_transaction_open(&conn, &batch), false);
                         continue;
@@ -1296,7 +1354,7 @@ fn writer_loop(
         // quit's last writes back, then exit.
         let Some(msg) = msg else {
             batch.close(&conn, &mut probe, &failure_signal, &mut deferred_checkpoint);
-            settle_the_ledger(&conn, &rollups, &repairs);
+            settle_the_ledger(&conn, &rollups, &repairs, &failure_signal, &|| false);
             break;
         };
 
@@ -1317,7 +1375,7 @@ fn writer_loop(
         }
 
         let kind = msg.kind();
-        busy_on.start(kind);
+        busy_on.begin_message(kind);
         let proc_start = Instant::now();
         // macOS: drain autoreleased ObjC objects each iteration.
         #[cfg(target_os = "macos")]
@@ -1336,6 +1394,7 @@ fn writer_loop(
                 &mut propagate_deltas,
                 &mut heal_latch,
                 &mut deferred_checkpoint,
+                &mut vacuum,
                 &repairs,
                 &rollups,
                 &failure_signal,
@@ -1356,6 +1415,7 @@ fn writer_loop(
             &mut propagate_deltas,
             &mut heal_latch,
             &mut deferred_checkpoint,
+            &mut vacuum,
             &repairs,
             &rollups,
             &failure_signal,
@@ -1381,7 +1441,7 @@ fn writer_loop(
             // `Shutdown` is a batch barrier, so the last batch already committed above.
             // Settle before going, or a quit inside a burst leaves the ancestors that
             // burst coalesced permanently short of it.
-            settle_the_ledger(&conn, &rollups, &repairs);
+            settle_the_ledger(&conn, &rollups, &repairs, &failure_signal, &|| false);
             log::debug!("Writer: shutdown after processing {} messages", stats.current.total);
             return;
         }
@@ -1413,6 +1473,7 @@ fn writer_loop(
             return;
         }
         stats.maybe_log_summary();
+        probe.rollups_owed = rollup_gauges.owed.load(Ordering::Relaxed);
         probe.maybe_emit_heartbeat(queue_depth.load(Ordering::Relaxed));
         long_transaction.observe(&volume_id, explicit_transaction_open(&conn, &batch), true);
 
@@ -1459,20 +1520,21 @@ fn writer_loop(
         // failed an original write (a checkpoint, a long reader) has had its chance
         // to clear. This is also where a burst of subtree aggregates pays for its
         // ancestors exactly once, which is what keeps a wide directory linear.
-        if settled && settle_the_ledger(&conn, &rollups, &repairs) {
-            // A roll-up moved ancestor sizes no message handler emitted for, so the
-            // panes would otherwise keep showing the pre-burst number until something
-            // else refreshed them.
-            emit_full_refresh(events.as_ref());
-        }
+        //
+        // The settle is work the writer does BETWEEN messages, so it's bracketed like
+        // one: a flush stuck behind it names it, and a long one says so when it ends.
+        // It gives the writer back to a waiting message after a slice
+        // (`pending_rollups.rs`), so a live change never queues behind it for long.
+        let owes_more = settled && between.settle(&mut probe).owes_more;
 
         // The writer is now genuinely caught up for this iteration, so publish it. This
         // is the moment `flush_blocking` does NOT give a caller: the flush reply goes
         // out from inside `process_message`, before the two hooks above. `SeqCst` (not
         // `Relaxed`, unlike the heuristic `queue_depth`) so a reader that sees the tick
         // is guaranteed to see the hooks' effects too — a `Relaxed` tick would buy a
-        // rarer race than the fixed sleep it replaces.
-        if settled {
+        // rarer race than the fixed sleep it replaces. A settle that gave the writer
+        // back with roll-ups still owed hasn't settled, so it doesn't tick.
+        if settled && !owes_more {
             idle_epoch.fetch_add(1, Ordering::SeqCst);
         }
     }
@@ -1481,6 +1543,51 @@ fn writer_loop(
         "Writer: channel closed, thread exiting after processing {} messages",
         stats.current.total,
     );
+}
+
+/// What the ledger settle between messages needs from the writer loop.
+struct Between<'a> {
+    conn: &'a rusqlite::Connection,
+    rollups: &'a PendingRollups,
+    repairs: &'a DeferredRepairs,
+    signal: &'a IndexFailureSignal,
+    events: &'a dyn EventSink,
+    busy_on: &'a BusyOn,
+    volume_id: &'a str,
+    queue_depth: &'a AtomicUsize,
+}
+
+impl Between<'_> {
+    /// Settle the ledger, bracketed like a message: `BusyOn` names it, so a flush
+    /// stuck behind it says so, a long one warns when it ends, and its time counts
+    /// apart from message processing. It gives the writer back to a waiting message
+    /// after a slice (`pending_rollups.rs`), so a live change never queues behind it
+    /// for long.
+    fn settle(&self, probe: &mut ProbeStats) -> pending_rollups::Drained {
+        self.busy_on.start(LEDGER_SETTLE);
+        let started = Instant::now();
+        let queue_depth = self.queue_depth;
+        let drained = settle_the_ledger(self.conn, self.rollups, self.repairs, self.signal, &|| {
+            queue_depth.load(Ordering::Relaxed) > 0
+        });
+        let took = started.elapsed();
+        self.busy_on.end();
+        probe.time_in_settle += took;
+        if took >= SLOW_MESSAGE {
+            log::warn!(
+                "Writer: the {LEDGER_SETTLE} held '{}' for {:.1} s; everything queued behind it waited",
+                self.volume_id,
+                took.as_secs_f64()
+            );
+        }
+        if drained.moved {
+            // A roll-up moved ancestor sizes no message handler emitted for, so the
+            // panes would otherwise keep showing the pre-burst number until
+            // something else refreshed them.
+            emit_full_refresh(self.events);
+        }
+        drained
+    }
 }
 
 /// Whether a sender's explicit transaction is open on the connection: a
@@ -1505,6 +1612,7 @@ fn process_message(
     propagate_deltas: &mut bool,
     heal_latch: &mut bool,
     deferred_checkpoint: &mut bool,
+    vacuum: &mut VacuumWork,
     repairs: &DeferredRepairs,
     rollups: &PendingRollups,
     signal: &IndexFailureSignal,
@@ -1515,7 +1623,19 @@ fn process_message(
             handle_insert_entries_v2(
                 conn,
                 entries,
-                accumulator,
+                Some(accumulator),
+                events,
+                volume_id,
+                expected_total_entries,
+                mutation_tracker,
+                signal,
+            );
+        }
+        WriteMessage::InsertSubtreeEntries(entries) => {
+            handle_insert_entries_v2(
+                conn,
+                entries,
+                None,
                 events,
                 volume_id,
                 expected_total_entries,
@@ -1588,6 +1708,7 @@ fn process_message(
                     propagate_deltas,
                     heal_latch,
                     deferred_checkpoint,
+                    vacuum,
                     repairs,
                     rollups,
                     signal,
@@ -1644,8 +1765,10 @@ fn process_message(
             // drain afterwards is worse than a no-op: `pending_rollups.rs`.
             repairs.clear();
             rollups.clear();
+            vacuum.pause_for_rebuild();
         }
         WriteMessage::ComputeAllAggregates { source } => {
+            vacuum.rebuild_settled();
             handle_compute_all_aggregates(
                 conn,
                 accumulator,
@@ -1805,6 +1928,9 @@ fn process_message(
             *heal_latch = true;
         }
         WriteMessage::PayLedgerIfUnpaid => {
+            // The bulk walk ended, finished or not; its own aggregate (or this one)
+            // closes any rebuild the vacuum was waiting on.
+            vacuum.rebuild_settled();
             if *heal_latch {
                 log::debug!("Writer: bulk window closed unpaid, rebuilding aggregates");
                 handle_compute_all_aggregates(
@@ -1821,7 +1947,7 @@ fn process_message(
             }
         }
         WriteMessage::IncrementalVacuum => {
-            handle_incremental_vacuum(conn, signal);
+            vacuum.on_tick(conn, signal);
         }
         WriteMessage::WalCheckpoint => {
             request_wal_checkpoint(conn, signal, deferred_checkpoint);
@@ -1840,5 +1966,7 @@ fn process_message(
 
 #[cfg(test)]
 mod entry_fixtures;
+#[cfg(test)]
+mod maps_footprint_bench;
 #[cfg(test)]
 pub(super) mod tests;

@@ -9,6 +9,7 @@
 
 pub mod credential_store;
 pub mod keychain;
+pub(crate) mod keychain_session;
 
 pub mod connect_wiring;
 pub mod dial_flights;
@@ -28,6 +29,10 @@ pub mod s3_known_places;
 pub mod s3_volume_wiring;
 pub mod saved_server_fields;
 pub mod server_guid;
+// The Servers list's rows, merged from memory, the stores, and the mount table: never a dial.
+pub(crate) mod servers_listing;
+// Keeps the Servers list current: one re-list per quiet burst of input changes, never a poll.
+pub(crate) mod servers_relist;
 
 // The durable trusted-SSH-host-key store, which answers the `HostKeys` seam.
 // Not SMB's business, but it lives here for the same reason `credential_store`
@@ -85,6 +90,9 @@ pub mod os_mount;
 // Cross-platform: `same_server` and `credential_key` are used on both macOS and Linux
 // (mount dedup, `smb_upgrade`, keychain keying).
 pub mod server_identity;
+// How often a server's shares were asked for: E2E evidence only, so a shipped build counts nothing.
+#[cfg(any(test, feature = "playwright-e2e"))]
+pub mod share_listing_tally;
 pub mod smb_client;
 pub mod smb_sign_in_diagnostics;
 // Why an smb2 connect didn't get in: who was refused, and at which step. Shared by
@@ -94,6 +102,7 @@ pub(crate) mod smb_connect_failure;
 // SMB submodules - these are implementation details of smb_client
 mod smb_cache;
 // Who a `statfs` server string is: what to dial, what to call it, its saved credentials.
+pub(crate) mod smb_account_ladder;
 pub(crate) mod smb_server_address;
 pub(crate) mod smb_upgrade;
 // "Connect directly": the upgrade someone asked for, answered with where it left
@@ -112,6 +121,18 @@ pub(crate) mod smb_saved_shares;
 pub(crate) mod smb_server_guid;
 // What the UI calls a share ("private on Home NAS"): the one spelling every surface shares.
 pub(crate) mod smb_share_label;
+// A choice about one share, keyed by server + share: a leaf both `known_shares` and `smb_share_parent` read.
+pub(crate) mod share_choices;
+// "Show “..” in the top folder": where `..` leads out of a share, and its per-share switch.
+pub(crate) mod smb_share_parent;
+// A server's share list as a listing: the `network` volume, and the path it reads its server from.
+pub(crate) mod share_list_path;
+pub(crate) mod share_list_sign_in;
+pub(crate) mod share_list_volume;
+// The password macOS saved for a server, read only on a person's action, once per run.
+pub(crate) mod system_saved_password;
+// Where `..` leads out of a server's top folder: a share list, a share, a place, a bucket.
+pub(crate) mod top_folder_parent;
 
 // The "we're stuck on the kernel mount" notice's once-per-server ledger. Lives
 // beside `smb_upgrade` (its only caller) rather than inside it, so the ledger is
@@ -131,9 +152,8 @@ pub use discovery_cache::{
 };
 pub(crate) use discovery_cache::{on_host_found, on_host_lost};
 pub use events::{
-    NetworkDiscoveryStateChanged, NetworkHostContextAction, NetworkHostContextActionKind, NetworkHostFound,
-    NetworkHostLost, NetworkHostResolved, SmbFellBackToOsMount, SmbOsMountNoticeWithdrawn, VolumeConnection,
-    VolumeConnectionChanged, VolumeReconnectRequested,
+    NetworkDiscoveryStateChanged, NetworkHostFound, NetworkHostLost, NetworkHostResolved, SmbFellBackToOsMount,
+    SmbOsMountNoticeWithdrawn, VolumeConnection, VolumeConnectionChanged, VolumeReconnectRequested,
 };
 pub use smb_client::{ShareListError, ShareListResult};
 

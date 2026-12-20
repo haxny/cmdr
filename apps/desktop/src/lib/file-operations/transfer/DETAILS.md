@@ -159,13 +159,31 @@ live here:
 
 A single-item Copy/Move target always includes the destination leaf, prefilled with the original name. Absolute local
 paths name the exact location, including the mount root; an absolute remote path names a location within the selected
-volume. Relative paths resolve from the source folder and volume, including nested paths and `..`; `~/` resolves from
-the local home directory. `resolveTransferFilename` splits and normalizes the path through the grammar
-(`#lib/path/grammar`), and `transfer-target.ts` selects the effective volume. On Windows a typed `\` separates like `/`
-(`typedSeparators`), and a drive or share path (`D:\backup\x`, `\\nas\share\x`) is absolute and always this machine's,
-whatever volume is picked, so its root survives the split; `\\nas` with no share is refused with its own message
-(`validateShareNamed`, #1118). Empty leaves and final `.` / `..` components cannot confirm. A folder copy names the
-copied or moved folder itself. Multiple selections still target a directory, preserving each selected item's name.
+volume. Relative paths resolve from the source folder and volume, including nested paths; their LEADING `..`s step up
+from the source folder by text (clamped at its root), as the pane's `..` row does; `~/` resolves from the local home
+directory. `resolveTransferFilename` splits the path through the grammar (`#lib/path/grammar`), and `transfer-target.ts`
+selects the effective volume. **Every other `..` (after a name: `/x/link/../dst/name`) stays in the text the dialog
+sends**, ❌ never folded here: across a symlink the OS reads it as the link target's sibling, so the backend resolves it
+on the destination volume for every probe and start alike (`commands/DETAILS.md` § "Sent paths"). The "already in this
+location" warning and the rename-in-place routing compare text, so a `..` after a name leaves both to the backend. On
+Windows a typed `\` separates like `/` (`typedSeparators`), and a drive or share path (`D:\backup\x`, `\\nas\share\x`)
+is absolute and always this machine's, whatever volume is picked, so its root survives the split; `\\nas` with no share
+is refused with its own message (`validateShareNamed`, #1118). **Such a path's volume is the listed one whose root holds
+it, a share's row included** (a mapped drive's row is a `network` one, read off the row by `volumeKindOf`); a share
+nobody mapped has no row, so the picked volume (the destination pane's share) stays. ❌ Never fall back to the boot
+drive and hang the path off its root: `toVolumeRelativePath` keeps a drive or share path off the volume WHOLE, and the
+backend refuses it as another volume's. #1384: a copy into `\\localhost\C$\…\dst` targeted `C:/`, because only
+local-kind rows qualified and the off-volume path collapsed to `/`. A POSIX `/Users/x` on a drive or share is that
+volume's own (`C:/Users/x`, as `wire_path::anchored` reads it). Any other path off its volume (a POSIX `/Users/x`
+against `/Volumes/USB`, another device's URL) has no spelling there: `toVolumeRelativePath` answers `''`, so the box
+prefills empty, the target resolves to none, and a skipped dialog (`confirmation-skip.ts`) shows instead, ❌ never `/`
+(the volume's root) or the whole POSIX path (`anchor_at_root` hangs it off the root): both copy into the wrong folder.
+**Decision/Why the frontend picks the volume**: the picker, the probes, and the conflict scan re-run per keystroke
+against a volume id, and the volume list (`listedOsVolumeHolding`, shared with navigation) answers synchronously; the
+backend still has the last word, since `anchor_at_root` refuses every drive, share, or scheme path off the volume it's
+sent with. What only the backend knows (a share's UNC spelling is its mapped drive's volume, a macOS share's second
+mount) is #1391. Empty leaves and final `.` / `..` components cannot confirm. A folder copy names the copied or moved
+folder itself. Multiple selections still target a directory, preserving each selected item's name.
 
 **A trailing slash means "into this folder"**: `/Users/me/Documents/` keeps the item's own name inside `Documents`.
 Without it the last segment is always the new name, so a pasted folder path would rename the item after that folder: a
@@ -212,7 +230,8 @@ destinations".
      triggered (F5/F6, command palette, drag-and-drop).
    - Resolves a complete single-item Copy/Move target as described in § "Single-item destinations", then validates path
      structure via `validateDirectoryPath()` from `#lib/utils/filename-validation` (empty, absolute, null bytes, length
-     limits), then checks logical constraints (a folder into its own subfolder). A destination that IS the source's own
+     limits: the destination's own, in its unit, once `transfer-dest-name-rules.svelte.ts` hears them, this OS's
+     before), then checks logical constraints (a folder into its own subfolder). A destination that IS the source's own
      folder is allowed: it duplicates, and the backend resolves that per item
      (`crates/cmdr-operations/src/transfer/DETAILS.md` § "Self-collision (duplicating in place)").
    - The logical check anchors BOTH sides on their own volumes first (`anchorOnVolume`, the frontend twin of
@@ -333,6 +352,9 @@ destinations".
      `transfer-error-catalog.ts`). All words live on the FE.
    - Container colors and icon vary by category: error-bg + CircleAlert (`serious`), warning-bg + TriangleAlert
      (`transient`), neutral secondary-bg + Info (`needs_action`).
+   - The failure's ONE frontend line (`reportOutcome`, and a refused start in `transfer-dispatch.ts`) logs the typed
+     fields through `writeErrorForLog`, without `message`, plus `op=` to join the backend's `write_operations` line that
+     carries the OS's words marked. Why: `apps/desktop/src/lib/logging/DETAILS.md` § "Marking values for error reports".
    - The same category sets the failure's log level (`logLevelFor`, `transfer-error-log-level.ts`): `serious` at error,
      the rest at warn, a cause-carrying wrapper at its cause's. An error line feeds the auto-sent error report, so an
      expected refusal (permission, space, a name) must never log at error (ERR-4K2HT, a refused delete in a system
@@ -700,22 +722,26 @@ came from (`ConflictPolicySource`: `remembered`, `picked`, `preset`, or `explici
 E2E specs share one app per shard, so a saved policy would leak into the next spec; the conflict-family specs reset it
 through `resetRememberedConflictPolicy` (`test/e2e-playwright/conflict-helpers.ts`).
 
-### "Skip Mac-only hidden files" (#314)
+### "Skip system clutter files" (#314, #1305, #1416)
 
-The "To" card ends with a checkbox and a link. The rules live in `mac-only-files.ts`; which names match, and what a
-transfer then does with them (the walks, the totals, a move's husk folders, a zip's `__MACOSX` sidecars), is the
-backend's: `crates/cmdr-operations/src/transfer/DETAILS.md` § "Mac-only files a transfer leaves out".
+The "To" card ends with a checkbox and a link. The backend skips ONE merged set of macOS, Windows, and Linux clutter on
+every OS (a stick or a share carries what every system wrote), so the label is one plain message naming two examples
+(`.DS_Store`, `Thumbs.db`), the same on every OS; the setting's help text lists the whole set. The rules live in
+`os-junk-files.ts`; which names match, and what a transfer then does with them (the walks, the totals, a move's husk
+folders, a zip's `__MACOSX` sidecars), is the backend's: `crates/cmdr-operations/src/transfer/DETAILS.md` § "OS junk
+files a transfer leaves out".
 
-- **It starts from `fileOperations.macOnlyFiles`** (`include` / `skip` / `ask`, default `ask`): ticked only on `skip`.
-  The link names that default ("Including by default", "Skipping by default"), or on `ask` offers "Don't ask again", and
-  opens Settings at the row either way.
+- **It starts from `fileOperations.osJunkFiles`** (`include` / `skip` / `ask`, default `ask`): ticked only on `skip`. It
+  was `fileOperations.macOnlyFiles` until #1305; settings migration 11 carries a stored choice across. The link names
+  that default ("Including by default", "Skipping by default"), or on `ask` offers "Don't ask again", and opens Settings
+  at the row either way.
 - **The checkbox is always a one-off override**: ❌ it never writes the setting. Until the person touches it, it follows
   a default they change through the link while the dialog is open.
 - **The preview walks with the same choice**, so the tallies match what the operation writes, and a flip walks again
-  (`transfer-scan-state.svelte.ts`'s mac-only `$effect`; the backend treats a preview that left out something else as a
+  (`transfer-scan-state.svelte.ts`'s OS-junk `$effect`; the backend treats a preview that left out something else as a
   miss, so a flip racing the confirm costs a rescan, never wrong totals).
 - **A confirm nobody saw** (skipped confirmation, a start with no dialog) sends the setting's starting state, so `ask`
-  includes them (`transfer-dispatch.ts`, `defaultMacOnlyFiles`). **A rename never leaves anything out**: rename mode
+  includes them (`transfer-dispatch.ts`, `defaultOsJunkFiles`). **A rename never leaves anything out**: rename mode
   shows no checkbox, and the dispatch sends `include` for any `newName`.
 
 ### The confirm dispatches without waiting for the conflict check
@@ -814,10 +840,14 @@ write-access probe below anchors through too).
 
 Two niceties on top:
 
-- **Home shows as its long form.** On mount the dialog resolves `homeDir()` and, when `editedPath` is exactly `~` (the
-  destination pane sitting at home root), replaces it with the absolute path (`/Users/me`) — a bare `~` in the box reads
-  as a glitch. A `~/sub` path keeps its short form; only the exact-home case expands. Done before the scan and conflict
-  check so they run against the absolute path.
+- **Home shows as its long form.** On mount the dialog resolves the home folder (`getHomeFolder`, the backend's app-path
+  spelling) and, when `editedPath` is exactly `~` (the destination pane sitting at home root), replaces it with the
+  absolute path (`/Users/me`) — a bare `~` in the box reads as a glitch. A `~/sub` path keeps its short form; only the
+  exact-home case expands. Done before the scan and conflict check so they run against the absolute path.
+  - **Gotcha**: the home folder comes from the BACKEND as an app path, ❌ never Tauri's `homeDir()`: on Windows that
+    answers the native `C:\Users\…`, which the app-path grammar can't read, so `resolveTransferFilename` named no leaf
+    for any `~/…` target and the dialog refused every local copy with "Filename can't be empty" (#1292, verified on
+    Windows 10 22H2 build 19045, 2026-11-19).
 - **Yellow "this folder will be created" warning.** A debounced (`createDebounce`, 300 ms) `destinationExists` probe of
   the resolved destination flips `targetMissing`. When the path is structurally valid (no red `pathError`) but the
   folder doesn't exist, the field takes `TextInput`'s `warning` state (a yellow border and ring) and a yellow message
@@ -894,6 +924,22 @@ When the directory has a parent entry shown at index 0, frontend indices are off
 - Frontend `[0, 1, 2, 3]` with `hasParent=true` → Backend `[-1, 0, 1, 2]` → filtered to `[0, 1, 2]`
 - Index 0 with `hasParent=true` is always the ".." entry (backend index `-1`, invalid)
 - `toBackendCursorIndex(0, true)` returns `null` to signal no-op
+
+## Names that won't work on Windows
+
+A copy to a Mac's exFAT stick or to a share takes `12:30.txt` and `CON`, but Windows (and, for a stick's stand-ins,
+Linux) won't read them as typed (`crates/cmdr-fs/DETAILS.md` § "Name rules"). The dialog says so before any byte moves,
+in yellow under the path box, ❌ never blocking Confirm:
+
+- **The scan counts, the destination decides.** The transfer's scan counts the names Windows can't use per class,
+  destination-blind (`ScanPreviewCompleteEvent.namePortability`, kept by `transfer-scan-state.svelte.ts`).
+  `transfer-dest-name-rules.svelte.ts` asks `getNameRules` for the typed destination (debounced, latest wins), and
+  `namePortabilitySummary` (`transfer-name-portability.ts`) counts only the classes that destination WARNS about. A
+  class it refuses (a Linux driver's `:`) stays the landing's per-item refused-name prompt; a POSIX destination says
+  nothing.
+- **The one name the dialog names** (rename mode's new name, a compress's zip, a single item's leaf) is checked against
+  the same rules: a refusal is the red path error, a warning a yellow line.
+- **Before the rules answer**, POSIX's apply (no warning), and a typed path is held to this OS's limits.
 
 ## When the dialog can't find out
 
@@ -1041,11 +1087,15 @@ Pinned by `TransferErrorDialog.typed.test.ts`, `DialogManager.svelte.test.ts`, a
   `CANCEL_SETTLE_FALLBACK_MS` (20 s) sits above the backend's 15 s `CANCEL_DRAIN_DEADLINE`, so the automatic path can't
   report `0 files` before the real count lands. A settle disarms that timer, so a `write-settled` with NO terminal event
   before it gets its own exit: after `SETTLED_WITHOUT_ENDING_GRACE_MS` (1 s, for a trailing event's delivery lag) the
-  view logs a warning and closes as a cancel with the last count it heard. That's a backend contract breach, but it once
-  happened: a cancel at a clash prompt went out as `Failed(Cancelled)` and emitted nothing, and the dialog sat on the
-  stale prompt (cmdr-reports #48). Why the cancel wait matters: the original incident was an MTP delete cancel followed
-  by an immediate second F8 — the device was still mid-teardown, the second op queued behind the 17 s tail, hit the 30 s
-  op timeout, and wedged the USB session.
+  view asks the operation log how the operation ended (`getOperationLogDetail`, readable from `write-settled` on) and
+  logs a warning with the answer. `done` closes as the completion it was, with the journal's `itemsDone` and
+  `bytesTotal`; anything else, or no journal row (the operation log off), takes the neutral `onCancelled` close. ❌
+  Never read a settle without a terminal event as a cancel: a finished move would run the cancel tail (re-select the
+  moved rows) over the panes. It once happened as a backend contract breach (a cancel at a clash prompt went out as
+  `Failed(Cancelled)` and emitted nothing, cmdr-reports #48), and once as a frontend one (an ambient session took the
+  `write-complete`, `../operation-session/DETAILS.md` § "How an operation ended"). Why the cancel wait matters: the
+  original incident was an MTP delete cancel followed by an immediate second F8 — the device was still mid-teardown, the
+  second op queued behind the 17 s tail, hit the 30 s op timeout, and wedged the USB session.
 - **Scan preview reuse, and who waits for it.** `TransferDialog` starts a scan preview on mount. If the user confirms
   before the scan finishes, the scan keeps running (`TransferDialog` sets `confirmed = true` and skips cancellation in
   `onDestroy`), and `TransferProgressDialog` dispatches the operation IMMEDIATELY. The wait lives in the backend: the
@@ -1246,9 +1296,18 @@ skip it, since each is already a way out. The copy says what happened to the fil
 **Teardown stops nothing.** A close is a detach: `ModalDialog`'s `onclose` (× and MCP close) goes to `detach()`, which
 hands a still-running operation to the queue window (exactly as the Queue button does) and otherwise just stops
 watching. An unmount does neither — the operation lives in the backend registry, and the corner chip and the queue
-window keep showing it. The one teardown-adjacent flag that still means "stop" is `cancelRequestedBeforeId`: an explicit
-Cancel pressed while the start command was in flight, which birth honours through `cancel_operation` (the MANAGER-level
-cancel, because an operation admitted behind a busy lane has no write op to cancel yet).
+window keep showing it.
+
+**A Cancel that beats the id is the same Cancel.** Pressed while the start command is still in flight (or in the
+sub-frame before the binder acquires), it sets `cancelRequestedBeforeSession`, and an effect sends it through the
+session's `cancel` (the MANAGER-level `cancel_operation`, because an operation admitted behind a busy lane has no write
+op to cancel yet) the moment a session exists. From there it is the ordinary cancel: the dialog waits out
+`write-settled` and shows the acknowledgement. Why: birth used to close the dialog the moment the id landed, before the
+backend had stopped and with no alert, so a new op could dispatch against a volume still tearing down, and a busy main
+thread at launch made that the path `mtp-cancel-volume-settled.spec.ts` hit (2026-11-18). Two edges follow: an
+early-cancelled op that was still `queued` is dropped without ever spawning, so it sends no terminal event and leaving
+the registry closes the view (safe only because the last row said `queued`); and while a cancel is on its way the
+auto-queue stands down, so a cancelled op never shows up waiting in the queue.
 
 Two shapes of that rule are worth stating, because each is one condition standing between a keystroke and the wrong
 answer:

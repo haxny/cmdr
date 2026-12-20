@@ -47,15 +47,12 @@ impl PatchSource for FakeBackend {
         self.listings.as_ref()
     }
 
-    fn patch_stat<'a>(&'a self, path: &'a Path) -> Walking<'a, FileEntry> {
+    fn patch_stat<'a>(&'a self, path: &'a AppPath) -> Walking<'a, FileEntry> {
         Box::pin(async move {
-            let key = path.to_string_lossy().into_owned();
+            let key = path.as_str().to_string();
             match self.entries.get(&key) {
                 Some(is_dir) => {
-                    let name = path
-                        .file_name()
-                        .map(|n| n.to_string_lossy().into_owned())
-                        .unwrap_or_default();
+                    let name = path.file_name().map(str::to_string).unwrap_or_default();
                     Ok(FileEntry::new(name, key, *is_dir, false))
                 }
                 None => Err(VolumeError::NotFound(key)),
@@ -151,4 +148,89 @@ async fn a_path_with_no_parent_is_no_patch() {
     patch_created(&backend, Path::new("/")).await;
 
     assert!(backend.changes().is_empty());
+}
+
+/// Whether a rename stays in one listing is `Path` equality on the two parents, and
+/// `Path::parent` already drops a `.` and a doubled `/` before the last name: two
+/// spellings of one folder make one `Renamed` change, filed and stat-ed under the clean
+/// parent. A typed app path must answer the same parent, or a rename inside one folder
+/// turns into a remove plus an add.
+#[tokio::test]
+async fn a_rename_between_two_spellings_of_one_folder_is_a_single_renamed_change() {
+    let backend = FakeBackend::new(&[("/dir/after.txt", false)]);
+
+    patch_renamed(&backend, Path::new("/dir/./before.txt"), Path::new("/dir//after.txt")).await;
+
+    let changes = backend.changes();
+    assert_eq!(changes.len(), 1, "one folder, two spellings, one change");
+    assert_eq!(changes[0].1.as_os_str(), "/dir");
+    assert!(matches!(
+        &changes[0].2,
+        DirectoryChange::Renamed { old_name, new_entry } if old_name == "before.txt" && new_entry.name == "after.txt"
+    ));
+}
+
+/// On a scheme path the parent is `Path::parent`'s slice, the folder as the pane holds it.
+#[tokio::test]
+async fn a_scheme_paths_change_is_filed_under_its_folder() {
+    let backend = FakeBackend::new(&[("sftp://test_user_1@nas:22/srv/new.txt", false)]);
+
+    patch_created(&backend, Path::new("sftp://test_user_1@nas:22/srv/new.txt")).await;
+
+    let changes = backend.changes();
+    assert_eq!(changes.len(), 1);
+    assert_eq!(changes[0].1.as_os_str(), "sftp://test_user_1@nas:22/srv");
+}
+
+/// ❗ A remote name holding `\` or `:` is one name on every host: the patch is filed under
+/// its real folder and stats the real child, where a Windows `Path` split it at the `\`.
+#[tokio::test]
+async fn a_remote_name_with_a_backslash_stays_one_name() {
+    for name in ["a\\b.txt", "12:00 notes", "C:"] {
+        let child = format!("sftp://test_user_1@nas:22/srv/{name}");
+        let backend = FakeBackend::new(&[(child.as_str(), false)]);
+
+        patch_created(&backend, Path::new(&child)).await;
+
+        let changes = backend.changes();
+        assert_eq!(changes.len(), 1, "{name:?}");
+        assert_eq!(changes[0].1.as_os_str(), "sftp://test_user_1@nas:22/srv", "{name:?}");
+        assert!(
+            matches!(&changes[0].2, DirectoryChange::Added(entry) if entry.name == name),
+            "{name:?}"
+        );
+    }
+}
+
+/// A parent with no canonical twin (a relative folder a local engine hands its backend, a
+/// `..` spelling) joins its child as `Path::join` joined it, ❌ never drops the patch: the
+/// scan walk's own rule for such a folder.
+#[tokio::test]
+async fn a_parent_with_no_canonical_twin_still_patches_its_child() {
+    for parent in ["rel/dir", "/a/../b"] {
+        let child = format!("{parent}/new.txt");
+        let backend = FakeBackend::new(&[(child.as_str(), false), (format!("{parent}/after.txt").as_str(), false)]);
+
+        patch_mutation(&backend, Path::new(parent), MutationEvent::Created("new.txt".into())).await;
+        patch_mutation(
+            &backend,
+            Path::new(parent),
+            MutationEvent::Renamed {
+                from: "before.txt".into(),
+                to: "after.txt".into(),
+            },
+        )
+        .await;
+
+        let changes = backend.changes();
+        assert_eq!(changes.len(), 2, "{parent:?}");
+        assert!(
+            matches!(&changes[0].2, DirectoryChange::Added(entry) if entry.name == "new.txt"),
+            "{parent:?}"
+        );
+        assert!(
+            matches!(&changes[1].2, DirectoryChange::Renamed { new_entry, .. } if new_entry.name == "after.txt"),
+            "{parent:?}"
+        );
+    }
 }

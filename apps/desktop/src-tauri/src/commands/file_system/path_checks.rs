@@ -1,13 +1,14 @@
 //! Tauri commands that ask about a path before anything lists or writes it:
-//! the platform's name and path limits, and whether a path exists on its volume.
+//! the platform's name and path limits, which names a folder's filesystem takes, and
+//! whether a path exists on its volume.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use tokio::time::Duration;
 
 use crate::file_system::volume::manager::get_volume_manager;
-use cmdr_fs::deadline::{TimedOut, timeout_detached_typed};
-use cmdr_fs::validation::{MAX_NAME_BYTES, MAX_PATH_BYTES};
+use cmdr_fs::deadline::{TimedOut, blocking_with_timeout, timeout_detached_typed};
+use cmdr_fs::validation::{HOST_NAME_LIMIT, HOST_PATH_LIMIT, LengthLimit, NameRules};
 use cmdr_fs::volume::Presence;
 use cmdr_operations::held_in_another_spelling;
 
@@ -15,21 +16,71 @@ use super::expand_tilde;
 
 const PATH_EXISTS_TIMEOUT: Duration = Duration::from_secs(2);
 
+/// The host's own limits, each in its unit, for a path typed before any
+/// destination answers (`cmdr_fs::validation::HOST_NAME_LIMIT`, `HOST_PATH_LIMIT`).
+/// A folder's own limits come with its rules (`get_name_rules`).
 #[derive(serde::Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct PathLimits {
-    pub max_name_bytes: usize,
-    pub max_path_bytes: usize,
+    pub name: LengthLimit,
+    pub path: LengthLimit,
 }
 
 #[tauri::command]
 #[specta::specta]
 pub fn get_path_limits() -> PathLimits {
     PathLimits {
-        max_name_bytes: MAX_NAME_BYTES,
-        max_path_bytes: MAX_PATH_BYTES,
+        name: HOST_NAME_LIMIT,
+        path: HOST_PATH_LIMIT,
     }
 }
+
+/// The user's home folder as an app path (`/Users/test_user_1`, `C:/Users/test_user_1`), no
+/// trailing `/`, or `None` when the OS names none. What the frontend expands a typed or pane
+/// `~` against; the OS's own `C:\Users\…` is no app path there (#1292).
+#[tauri::command]
+#[specta::specta]
+pub fn get_home_folder() -> Option<String> {
+    cmdr_fs::tilde::home_folder()
+}
+
+/// Which names the filesystem holding `dir` on `volume_id` takes
+/// (`cmdr_operations::Operations::name_rules_at`), for the rename editor's and the
+/// New folder dialog's keystroke checks (asked once per editor), and the transfer
+/// dialog's destination (asked as the typed path settles). The create, rename, or
+/// transfer itself meets the destination's refusals again, so a slow answer (2 s, a
+/// hung mount's `statfs`) or an engine that isn't up yet reads as `POSIX` and costs
+/// only early feedback. A transfer dialog's path is volume-relative on a mounted
+/// drive, so it's anchored on its volume first (`resolve_dest_path`, idempotent for
+/// a path already under the root).
+#[tauri::command]
+#[specta::specta]
+pub async fn get_name_rules(volume_id: Option<String>, dir: String) -> NameRules {
+    let Ok(engine) = crate::operations_host::operations() else {
+        return NameRules::POSIX;
+    };
+    let volume_id = volume_id.unwrap_or_else(|| crate::volumes::local_volume_id_for_path(&dir));
+    // Anchored on its volume's root like the transfer's own destination
+    // (`resolve_dest_path`), the boot volume's too: on Windows its root is `C:/`, and the
+    // dialog's `/Users/x` is `C:/Users/x` there.
+    let dir = match get_volume_manager().get(&volume_id) {
+        // A local volume's folder the OS probes, so it crosses down through `to_native`;
+        // text the anchor refuses (a `..`, another volume's path) is asked as sent.
+        Some(volume) if volume.local_path().is_some() => cmdr_operations::resolve_dest_path(&volume, &dir)
+            .ok()
+            .and_then(|anchored| anchored.to_native().ok())
+            .unwrap_or_else(|| crate::commands::wire_path::as_sent_std_path(&dir)),
+        _ if volume_id == "root" => crate::commands::wire_path::as_sent_std_path(&expand_tilde(&dir)),
+        _ => crate::commands::wire_path::as_sent_std_path(&dir),
+    };
+    let engine = engine.clone();
+    blocking_with_timeout(NAME_RULES_TIMEOUT, NameRules::POSIX, move || {
+        engine.name_rules_at(&volume_id, &dir)
+    })
+    .await
+}
+
+const NAME_RULES_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// Returns `TimedOut<bool>` so the frontend can distinguish a real "doesn't exist"
 /// from "we couldn't tell" (timeout, an SMB volume in `Disconnected` state, or a
@@ -93,6 +144,18 @@ enum Spelling {
     AnyForm,
 }
 
+/// The volume serving a path probe's or the transfer box's text: routed through
+/// the registry (`resolve`, so an archive-inner path reaches the archive) when
+/// the text reads as an app path, else the volume registered under `volume_id`.
+/// Text that doesn't read as one (a `..`, a relative path) has no typed anchor
+/// either, so its probe answers "couldn't tell" whichever volume this names.
+pub(crate) async fn box_volume(volume_id: &str, text: &str) -> Option<std::sync::Arc<dyn cmdr_fs::volume::Volume>> {
+    match crate::commands::wire_path::read_on_volume(text) {
+        Ok(path) => get_volume_manager().resolve(volume_id, &path).await.volume,
+        Err(_) => get_volume_manager().get(volume_id),
+    }
+}
+
 async fn exists_on_volume(volume_id: Option<String>, path: String, spelling: Spelling) -> TimedOut<bool> {
     let volume_id = volume_id.unwrap_or_else(|| crate::volumes::local_volume_id_for_path(&path));
 
@@ -100,11 +163,7 @@ async fn exists_on_volume(volume_id: Option<String>, path: String, spelling: Spe
     let expanded_path = if volume_id == "root" { expand_tilde(&path) } else { path };
 
     // Resolve so an archive-inner path checks existence inside the `.zip`.
-    if let Some(volume) = get_volume_manager()
-        .resolve(&volume_id, Path::new(&expanded_path))
-        .await
-        .volume
-    {
+    if let Some(volume) = box_volume(&volume_id, &expanded_path).await {
         // On a remote volume an immediate `Absent` may be the session
         // dying (`clone_session` returns `Err`) rather than the path actually missing.
         // Snapshot whether this volume HAS a session, so the answer can be re-checked
@@ -120,20 +179,30 @@ async fn exists_on_volume(volume_id: Option<String>, path: String, spelling: Spe
         // what the volume accepts; without it a share answers "doesn't exist"
         // for every subfolder, and the dialog promises to create one that's
         // already there.
-        let path_for_check = cmdr_fs::volume::root_anchored(volume.root(), Path::new(&expanded_path));
         // Detached, so a deadline never abandons an MTP transaction mid-flight
-        // (`crates/cmdr-fs/src/deadline/CLAUDE.md`). `Err(())` is "couldn't tell": the deadline, or
-        // a look-alike listing that failed.
+        // (`crates/cmdr-fs/src/deadline/CLAUDE.md`). `Err(())` is "couldn't tell": the deadline,
+        // a look-alike listing that failed, or a destination with no place on this volume.
         let probe = {
             let volume = std::sync::Arc::clone(&volume);
+            let volume_id = volume_id.clone();
             async move {
+                // The typed anchor drops a trailing `/`, and a `..` (only a person types one
+                // into the box) resolves the way the write's will, inside this probe's budget,
+                // its place asked of the volume serving it (`wire_path::probed_destination`).
+                let (volume, target) =
+                    crate::commands::wire_path::probed_destination(&volume_id, volume, &expanded_path)
+                        .await
+                        .map_err(|_| ())?;
+                // The look-alike check below is the write engine's, over a VOLUME path in
+                // `std::path` (10d types it); the local `lstat` crosses to the native file.
+                let path_for_check = target.as_std_legacy().into_owned();
                 let exists = if volume.local_path().is_some() {
-                    local_exists(path_for_check.clone()).await?
+                    local_exists(target.to_native().map_err(|_| ())?).await?
                 } else {
                     // `presence`, ❌ never `exists`: a refusal (a share folder this
                     // account may not read) is "couldn't tell", and `exists` folds
                     // it into a "no" the pane reads as "deleted" (#1018).
-                    match volume.presence(&path_for_check).await {
+                    match volume.presence(&target).await {
                         Presence::Present => true,
                         Presence::Absent => false,
                         Presence::Unknown => return Err(()),
@@ -181,8 +250,14 @@ async fn exists_on_volume(volume_id: Option<String>, path: String, spelling: Spe
             timed_out: true,
         }
     } else {
-        // Fallback for unknown volumes (shouldn't happen in practice)
-        let path_buf = PathBuf::from(expanded_path);
+        // Fallback for unknown volumes (shouldn't happen in practice): a path with no
+        // native form isn't on this machine's disk, so it's not there.
+        let Ok(path_buf) = crate::commands::wire_path::native(&expanded_path) else {
+            return TimedOut {
+                data: false,
+                timed_out: false,
+            };
+        };
         let result = tokio::time::timeout(
             PATH_EXISTS_TIMEOUT,
             tokio::task::spawn_blocking(move || path_buf.exists()),

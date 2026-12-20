@@ -1,6 +1,8 @@
 //! Opening files out of a repo's `.git` snapshot and a restic backup: the app's routes and
 //! materializer under the viewer, end to end through the app's viewer.
 
+#![cfg(unix)] // Builds on `restic::test_repo`, which is POSIX (modes, symlinks, a FIFO)
+
 use super::app_viewer as viewer;
 use super::{ViewerContentKind, ViewerError};
 
@@ -14,7 +16,7 @@ fn opens_a_file_out_of_a_git_snapshot_and_reads_its_lines() {
     use crate::file_system::git;
     use crate::file_system::volume::manager::get_volume_manager;
     use cmdr_git::test_fixtures::{Fixture, cleanup, temp_dir};
-    use cmdr_local::LocalPosixVolume;
+    use cmdr_local::LocalVolume;
     use std::sync::Arc;
 
     let dir = temp_dir("viewer_session", "git_snapshot");
@@ -23,7 +25,7 @@ fn opens_a_file_out_of_a_git_snapshot_and_reads_its_lines() {
     // (nextest isolates the process-global manager per test.)
     get_volume_manager().register(
         "root",
-        Arc::new(LocalPosixVolume::local_folder(
+        Arc::new(LocalVolume::local_folder(
             "Root",
             dir.to_str().unwrap(),
             crate::volume_host::host(),

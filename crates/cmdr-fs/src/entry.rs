@@ -44,26 +44,8 @@ pub fn get_group_name(gid: u32) -> String {
     name
 }
 
-#[cfg(unix)]
-fn user_name_of(uid: u32) -> Option<String> {
-    uzers::get_user_by_uid(uid).map(|u| u.name().to_string_lossy().into_owned())
-}
-
-#[cfg(unix)]
-fn group_name_of(gid: u32) -> Option<String> {
-    uzers::get_group_by_gid(gid).map(|g| g.name().to_string_lossy().into_owned())
-}
-
-// The browser build has no user database, so owners show as their numeric id.
-#[cfg(target_family = "wasm")]
-fn user_name_of(_uid: u32) -> Option<String> {
-    None
-}
-
-#[cfg(target_family = "wasm")]
-fn group_name_of(_gid: u32) -> Option<String> {
-    None
-}
+mod platform;
+use platform::{group_name_of, user_name_of};
 
 /// Whether a name alone marks an entry hidden: a leading dot, the universal
 /// Unix convention every backend understands with no I/O at all.
@@ -96,6 +78,10 @@ pub fn is_hidden_by_name(name: &str) -> bool {
 /// (`icons::custom_folder_icon_ids`), which the frontend drives only for visible
 /// directory rows.
 ///
+/// A file this OS draws with its own icon (Windows: `tool.exe`, `Docs.lnk`, by
+/// `file_extension::has_own_icon`, another pure name check) gets a `path:{path}`
+/// key (`icons::own_icons`).
+///
 /// Symlinks (even to a special location) keep their `symlink-dir` icon: the link
 /// badge is the salient signal, and following a symlink to classify it would
 /// cost a syscall per entry.
@@ -117,6 +103,9 @@ pub fn get_icon_id(is_dir: bool, is_symlink: bool, name: &str, path: &str) -> St
         }
         return "dir".to_string();
     }
+    if crate::file_extension::has_own_icon(name) {
+        return crate::icons::own_icons::own_icon_id(path);
+    }
     // Extract extension
     if let Some(ext) = Path::new(name).extension() {
         return format!("ext:{}", ext.to_string_lossy().to_lowercase());
@@ -134,7 +123,7 @@ pub fn get_icon_id(is_dir: bool, is_symlink: bool, name: &str, path: &str) -> St
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct FileEntry {
-    /// The entry's own file name (the last path component).
+    /// The entry's own filename (the last path component).
     pub name: String,
     /// The entry's full path, in the namespace its volume reports.
     pub path: String,
@@ -256,6 +245,14 @@ pub struct FileEntry {
     /// its backup: the host it ran on, its tags, and the paths it saved. Facts
     /// only; the frontend words them. `None` on every other entry.
     pub restic_meta: Option<crate::restic_meta::ResticSnapshotMeta>,
+    /// What a share row on a server's share list (`smb://<server>`) says about its
+    /// share: the server's description of it, shown as the server set it. `None` on
+    /// every other entry.
+    pub share_meta: Option<crate::share_meta::ShareMeta>,
+    /// What a server's row on the Servers list (`smb://` on the `network` volume)
+    /// says about its server: protocol, address, status, account, and the row's own
+    /// id. Facts only; the frontend words them. `None` on every other entry.
+    pub server_meta: Option<crate::server_meta::ServerMeta>,
     /// `true` for a file whose bytes sit in a cold storage class and can't be
     /// read until someone restores them: S3 Glacier Flexible Retrieval or Deep
     /// Archive, from the listing's `StorageClass`. The pane shows it as
@@ -300,6 +297,8 @@ impl FileEntry {
             redirect_to_path: None,
             git_meta: None,
             restic_meta: None,
+            share_meta: None,
+            server_meta: None,
             in_cold_storage: false,
         }
     }
@@ -409,6 +408,35 @@ mod icon_id_tests {
             get_icon_id(false, false, "notes.txt", "/some/where/Downloads/notes.txt"),
             "ext:txt"
         );
+    }
+
+    /// A program, shortcut, or icon file is drawn with its own icon on Windows, so its key
+    /// is its path; everything else, folders and links included, keeps its usual key.
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn on_windows_a_file_with_its_own_icon_gets_a_path_key() {
+        assert_eq!(
+            get_icon_id(false, false, "tool.exe", "C:/Tools/tool.exe"),
+            "path:C:/Tools/tool.exe"
+        );
+        assert_eq!(
+            get_icon_id(false, false, "Docs.LNK", "C:/x/Docs.LNK"),
+            "path:C:/x/Docs.LNK"
+        );
+        assert_eq!(
+            get_icon_id(false, false, "a.ico", "//nas/share/a.ico"),
+            "path://nas/share/a.ico"
+        );
+        assert_eq!(get_icon_id(false, false, "notes.txt", "C:/x/notes.txt"), "ext:txt");
+        assert_eq!(get_icon_id(true, false, "odd.exe", "C:/x/odd.exe"), "dir");
+        assert_eq!(get_icon_id(false, true, "link.exe", "C:/x/link.exe"), "symlink-file");
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    #[test]
+    fn off_windows_a_program_file_routes_by_its_extension() {
+        assert_eq!(get_icon_id(false, false, "tool.exe", "/tmp/tool.exe"), "ext:exe");
+        assert_eq!(get_icon_id(false, false, "Docs.lnk", "/tmp/Docs.lnk"), "ext:lnk");
     }
 }
 

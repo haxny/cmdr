@@ -20,9 +20,13 @@ was enough to make knip call `lib/debug/debug-window.ts` an unused file while th
 it (knip 6.36.0, `dist/compilers/compilers.js` § `importMatcher`, verified 2026-09-21). A `.ts` file is parsed by
 TypeScript and may write `import.meta.env.DEV` directly.
 
-`{#if}` MARKUP is the exception and keeps the literal (`routes/(main)/+layout.svelte`): Vite replaces
-`import.meta.env.DEV` at build time, so the whole dev-only subtree leaves the prod bundle. A function call survives
-minification, so gating markup on `isDevBuild()` would ship the dialog gallery and the dev pages to users.
+`{#if}` MARKUP may keep the literal: Vite replaces `import.meta.env.DEV` at build time, so the gated component leaves
+the prod bundle. Its imports don't, though: every statically imported module stays in the graph, and one whose top level
+calls a helper survives tree-shaking as a possible side effect (the dialog gallery's fixtures shipped this way, about 45
+kB). So a dev-only SUBTREE loads through a dynamic import in a `.ts` loader whose branch folds to `null`, rendered with
+`{#await}`: `lib/dialog-gallery/load-dialog-gallery.ts` and `routes/debug/load-debug-window.ts` (the whole Debug window)
+are the two. A function call survives minification, so gating on `isDevBuild()` would ship the subtree to users either
+way.
 
 ## Static assets
 
@@ -45,6 +49,12 @@ Frosted-glass material, and two per-window modules feed them the two macOS setti
   transparency flips `--color-bg-glass` / `--color-bg-glass-steady` / `--color-border-glass` to opaque and
   `--glass-backdrop` to `none`, so a surface using the tokens needs no rule of its own. `prefers-reduced-motion`
   WKWebView does honor, so that one stays a media query.
+- **Child windows' own material.** Settings, the queue, and Debug open see-through over `NSVisualEffectView` only where
+  the `windowMaterial` capability says the OS draws one (macOS) and Reduce transparency is off; anywhere else they open
+  opaque in the system appearance (`#lib/child-window-material`), and the page's translucent fill sits on that solid
+  color. Gotcha/Why: the openers checked Reduce transparency alone, so on Windows Settings and the queue showed the
+  windows behind them (verified on Windows 10 22H2 build 19045, WebView2 157.0.4341.60, by screenshot, 2026-11-19). The
+  opaque fill is fixed at creation, so a live theme flip leaves it in the old appearance until the window reopens.
 - **The Liquid Glass slider** (macOS 27 Appearance). The backend reads the undocumented `NSGlassTintAmount` global
   default, re-reading it each time the app becomes active
   (`apps/desktop/src-tauri/src/system_look/platform/macos/glass_tint.rs` has why no notification works), and
@@ -66,15 +76,123 @@ test div with `backdrop-filter: blur(20px)` above everything left the text under
 Menu-like surfaces (`Menu`, `Select`, the breadcrumb popup) also take the macOS 26+ menu shape: `--radius-menu`,
 `--shadow-glass` plus the `--shadow-glass-rim` top highlight, and rows highlighted as inset pills.
 
+## Menu look tokens
+
+`app-menu.css` (imported by `app.css`, like the palette) holds the look of the in-page menu bar, its flyouts, and the
+context menus (task 63 of `docs/specs/windows-port-plan.md`): `--color-menu-*`, `--spacing-menu-*`, `--radius-menu-*`,
+`--font-menu-*`, `--shadow-menu-surface`, and `--glass-menu-backdrop`. One token set keyed on the look, so the menu
+component stays one implementation and reads only these.
+
+- **Who reads them**: the command menus (`lib/ui/MenuBar.svelte`, `ContextMenu.svelte`, `lib/ui/command-menu/`; their
+  DETAILS § Command menus), and only those. A caller with a look of its own sets the tokens on a class it hands the
+  component: the browser demo's macOS 27 bar and menus (`lib/demo/menu-bar-style.ts`'s `DEMO_MENU_CLASS`).
+- **`:root`** holds the house look (`lib/ui/Menu.svelte`'s row and surface, the demo bar's strip), the Linux in-page
+  bar's until task 60 gives Linux its own neutral theme.
+- **`:root[data-look='windows']`** is Windows 11's look, light and dark, on Windows 10 and 11 alike (D5). `data-look` is
+  `getLook()` (`getCopyPlatform()`; the browser demo's is its visitor's OS), written by `applyPlatformAttributes()`
+  beside `data-platform`, so `CMDR_MOCK_CONVENTIONS=windows pnpm dev` shows it on a Mac (without Segoe UI, which a Mac
+  lacks).
+- **Reduced transparency** (the `reduce-transparency` class, on under Windows' Transparency effects off or a contrast
+  theme, § Display accessibility classes): acrylic's own opaque fallback color and no blur.
+- **`forced-colors: active`** (Windows contrast themes): WinUI's `HighContrast` mapping as CSS system colors, no
+  backdrop or shadow. Its selector list names the reduced-transparency selector too and comes later, so it wins over
+  that block at equal weight. The bar and the surfaces read the controls' `--color-forced-adjust` (§ Control look
+  tokens) into `forced-color-adjust`, or Chromium forces the highlighted row's `Highlight` back to `Canvas`; every other
+  look keeps `auto`, so the browser forces the house look as it does any element.
+- **Gotcha: the Safari 15.4 floor fails the build on `(forced-colors)` and `forced-color-adjust`**
+  (`scripts/vite-webkit-css-floor.ts`), so both sit inside `@supports (forced-color-adjust: none)`, in the menu and the
+  control tokens and in every component that sets the property. Every engine with contrast themes (Chromium, so
+  WebView2, and Firefox) passes that guard; WebKit has no contrast themes to follow.
+- **Gotcha: no `color-mix()` in the house defaults.** They're spelled out as `rgba()` of `--color-text-primary`, with a
+  dark twin, because old WebKit drops a `color-mix()` value (`lib/utils/CLAUDE.md`).
+- **Decision/Why: a file of its own, with hex allowed.** `app.css` is past its length budget, and the Windows values are
+  WinUI's ARGB copied byte for byte, so `.stylelintrc.mjs` treats `app-menu.css` as a token file like `app.css`. Every
+  selector carries its own specificity, so its import position doesn't matter.
+- **The keyboard row** has tokens of its own (`--color-menu-row-bg-focus` / `-fg-focus`, the shortcut's and chevron's
+  `-fg-focus`, `--color-menu-bar-item-bg-focus`): the house look fills it like the hover row, Windows gives it no fill
+  and WinUI's two focus rings (`--color-menu-focus-*`), per `MenuFlyoutItem_Partial.cpp`; David's look check against
+  Notepad confirms or reverses that.
+- `app-menu.test.ts` pins the shape: every house token has a Windows value, every themed one a dark and a contrast value
+  (system colors only), and the Windows text tokens clear AA on the fallback and on acrylic over black and white.
+
+Each Windows value's WinUI resource key and file (at a pinned commit), and what CSS can't express (the luminosity blend,
+noise, `ThemeShadow`, the font's optical size): `docs/notes/windows-port/menu-look-tokens.md`.
+
+## Control look tokens
+
+The `lib/ui` primitives' look (task 60): buttons, text fields (`TextInput`, `TextArea`, and the `Combobox` and
+`NumberInput` frames), checkboxes, switches, radio buttons, sliders, progress bars, the select and the combobox list,
+tooltips, `ModalDialog`'s chrome, focus rings, and scrollbars. Same shape as the menu tokens above, in three files that
+`app.css` imports:
+
+- **`app-controls.css`**: the house `:root` values, each one the literal its primitive wrote before, so macOS and Linux
+  paint what they always did. `app-controls.test.ts` snapshots them.
+- **`app-controls-windows.css`**: `:root[data-look='windows']`, WinUI's values in light and dark, and the Windows
+  scrollbar rule (`:where()`-wrapped so a scroller that styles its own bar still wins). It also redefines the `app.css`
+  tokens `ModalDialog` already reads (`--color-bg-dialog`, `--radius-dialog`, `--spacing-dialog`, `--shadow-dialog`, the
+  dialog borders) and the field's `--radius-input` / `--color-field-border`. `data-look` is the menus' (`getLook()`), so
+  a Windows visitor's browser demo wears these too.
+- **`app-controls-windows-contrast.css`**: `forced-colors: active`, WinUI's `HighContrast` pairs as system colors. A
+  primitive that paints them sets `forced-color-adjust: var(--color-forced-adjust)` (`none` only there), inside
+  `@supports (forced-color-adjust: none)`, as the block itself is: the Safari 15.4 floor's guard (§ Menu look tokens).
+- The select, the combobox list, and the tooltip read `app-menu.css`'s flyout surface on Windows (WinUI uses the same
+  in-app acrylic for all three).
+- **The accent fill**: every accent-filled Windows token reads `--color-accent-fill` / `--color-accent-fill-fg`
+  (`app.css`: the accent and its contrast-picked text). Under the system accent, `#lib/accent-color` overrides both on
+  `:root` with the shade the OS names for the current scheme (Windows' `AccentDark1` light, `AccentLight2` dark, from
+  `SystemAccent.fill`) and WinUI's fixed white / black text, re-picked on a scheme flip with no IPC. macOS and Linux
+  name no shades, so neither override is ever set there.
+- **Decision/Why: disabled states re-point tokens.** A disabled control redeclares its state tokens as their `-disabled`
+  twins on itself (`Checkbox`, `Switch`, `RadioGroup`, `Slider`), so the hover and press rules paint the disabled look
+  with no specificity contest. The house twins equal the live values, because the house look dims with `opacity`
+  instead.
+- **Gotcha: `opacity` and `font-weight` can't be tokens.** Stylelint's allowlists for both take no `var()`, so the house
+  dim (and the button weight) is keyed on the look in the selector, `:where(:root:not([data-look='windows'])) …`, which
+  keeps the rule's specificity.
+- **Gotcha: a house look with no border or edge** (the select trigger, the switch track) gets its Windows edge from an
+  inset shadow or a whole `border` shorthand token (`none` in the house look), so the house computed style doesn't
+  change at all.
+- The a11y-contrast check (`scripts/check-a11y-contrast`) inlines `app.css`'s local `@import`s before it builds its var
+  table, so it resolves these house tokens; it models the house look only, and the Windows contrast pairs are pinned by
+  `app-controls.test.ts`.
+
+Each Windows token's WinUI resource key and file, the elevation shadows, the computed-style proof that the house look
+didn't move, and what CSS can't express: `docs/notes/windows-port/control-look-tokens.md`.
+
+### Typography and motion
+
+`app-type-motion-windows.css` (task 62, also imported by `app.css`) redefines `app.css`'s own `--font-system`,
+`--font-size-lg`, and `--transition-*` under `:root[data-look='windows']`: Segoe UI Variable (its `Text` instance, then
+Segoe UI for Windows 10), the WinUI type ramp's BodyLarge 18 for the house's 16px heading step, and WinUI's 83 ms
+`BrushTransition` and 250 ms fast-out-slow-in curve. `html, body` read `--font-system`, so inherited text follows the
+look too; `app.html` keeps the house stack as a literal for the boot screen. The menus' `--font-menu-family` reads the
+same token. Windows' Animation effects setting arrives as `prefers-reduced-motion` through Chromium, so no backend
+reader exists for it. `app-controls.test.ts` pins the house values and the Windows ones. Sources, the optical-size gap,
+and the before/after proof: `docs/notes/windows-port/type-and-motion.md`.
+
 ## Display accessibility classes
 
 `#lib/display-accessibility` (inited per window) mirrors four macOS Accessibility > Display options onto `<html>` as
-classes: `reduce-transparency`, `increase-contrast`, `differentiate-without-color`, and `show-borders`. The backend
-reads all four from `NSWorkspace` in one typed `DisplayAccessibility` value and re-reads them on every
-`NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification`
+classes: `reduce-transparency`, `increase-contrast`, `differentiate-without-color`, and `show-borders` (plus one Windows
+setting, below). The backend reads all four from `NSWorkspace` in one typed `DisplayAccessibility` value and re-reads
+them on every `NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification`
 (`apps/desktop/src-tauri/src/system_look/platform/macos/display_accessibility.rs`), so they follow System Settings live.
 The same value carries Invert colors, which gets no class: it only changes the icons macOS draws, which
 `#lib/icon-cache` follows itself (`apps/desktop/src-tauri/src/icons/DETAILS.md` § Flushes and in-flight fetches).
+
+- **Windows' Underline access keys** → `underline-access-keys`: the one Windows field (`underlineAccessKeys`, false on
+  macOS and Linux), read with `SPI_GETKEYBOARDCUES`
+  (`apps/desktop/src-tauri/src/system_look/platform/windows/keyboard_cues.rs`). With it on, access-key letters stay
+  underlined all the time; task 63's step 4 has the menus' and dialogs' keyboard-cue rule read the class. Live: a hidden
+  top-level window on its own thread hears every `WM_SETTINGCHANGE` broadcast, re-reads, and emits
+  `display-accessibility-changed` only when a value moved
+  (`apps/desktop/src-tauri/src/system_look/platform/windows/setting_changes.rs`; ❌ never a message-only window, which
+  gets no broadcasts). That Settings' toggle broadcasts is unverified on a real machine (2026-11-18).
+- **Windows' other two**: a contrast theme (`SPI_GETHIGHCONTRAST`) turns on `increase-contrast` AND
+  `reduce-transparency` (WinUI drops acrylic under one), and Transparency effects off (`UISettings`'
+  `AdvancedEffectsEnabled`) turns on `reduce-transparency`. The contrast theme's COLORS need no reader: WebView2 maps it
+  to `forced-colors: active`, which the contrast token files style from. The same window re-reads both on
+  `WM_SETTINGCHANGE`, `WM_THEMECHANGED`, `WM_SYSCOLORCHANGE`, and `UISettings`' change events.
 
 - **Why classes**: WKWebView ignores `prefers-reduced-transparency` (verified, see the module doc), and CSS has no query
   for Differentiate without color or Show borders at all. `increase-contrast` is ALSO on when `prefers-contrast: more`
@@ -114,7 +232,8 @@ Seven sheets, all global (no Svelte scoping). Who owns what:
 - `app-file-list.css`: the `.file-entry` row chrome that `FullList.svelte` and `BriefList.svelte` share (stripe,
   selection fill, selected-row hairline, the marked-file bar and text stroke, cursor fill and outline, the unfocused
   pane's dashed cursor outline) and the lists' always-visible classic scrollbars. Only rules that were identical in both
-  views live here; see `lib/file-explorer/views/DETAILS.md` for what stayed per-view and why.
+  views live here; see `lib/file-explorer/views/DETAILS.md` for what stayed per-view and why. Also `.pane-footer-edge`,
+  the top edge every pane footer shares (`lib/file-explorer/pane/DETAILS.md`, "One footer height everywhere").
 
 ### Cascade order is load order, and it's manual
 

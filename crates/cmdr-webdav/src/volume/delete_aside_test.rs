@@ -5,13 +5,14 @@
 //! [`assert_delete_moves_aside_on_a_real_server`], run from
 //! `integration_test.rs` (Apache) and `nextcloud_test.rs`.
 
-use std::path::{Path, PathBuf};
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 
 use cmdr_fs::volume::{Volume, VolumeError};
 
 use super::WebdavVolume;
 use super::fake_dav::FakeDav;
 use super::mutation::still_holds;
+use super::testing::child;
 use cmdr_fs::os_error::OsErrorClass;
 
 /// Each branch a real server's answers decide, in a scratch `dir` the caller
@@ -23,9 +24,9 @@ use cmdr_fs::os_error::OsErrorClass;
 /// The race itself can't be timed on a real server, so the held and taken
 /// branches start from where the race would leave them: `delete_collection`
 /// and `replace_collection` skip the first count, and `put_back` starts from a folder already aside.
-pub(super) async fn assert_delete_moves_aside_on_a_real_server(volume: &WebdavVolume, dir: &Path) {
+pub(super) async fn assert_delete_moves_aside_on_a_real_server(volume: &WebdavVolume, dir: &AppPath) {
     let client = volume.clone_client().await.expect("a live client");
-    let remote = |path: &Path| volume.to_remote_path(path).expect("a path on this volume");
+    let remote = |path: &AppPath| volume.to_remote_path(path).expect("a path on this volume");
     let names = || async {
         let listed = volume.list_directory(dir, None).await.expect("the scratch listing");
         let mut names = listed.into_iter().map(|entry| entry.name).collect::<Vec<_>>();
@@ -34,52 +35,52 @@ pub(super) async fn assert_delete_moves_aside_on_a_real_server(volume: &WebdavVo
         names
     };
 
-    let gone = dir.join("gone");
+    let gone = child(dir, "gone");
     volume.create_directory(&gone).await.expect("mkcol gone");
     volume.delete(&gone).await.expect("an empty folder deletes");
     assert!(!volume.exists(&gone).await);
     assert_eq!(names().await, Vec::<String>::new(), "and nothing is left beside it");
 
-    let held = dir.join("held");
+    let held = child(dir, "held");
     volume.create_directory(&held).await.expect("mkcol held");
     volume
-        .create_file(&held.join("keep.txt"), b"keep")
+        .create_file(&child(&held, "keep.txt"), b"keep")
         .await
         .expect("put keep.txt");
     let refused = volume
         .delete_collection(std::sync::Arc::clone(&client), &remote(&held))
         .await;
     assert!(is_not_empty(&refused), "a held folder is refused, got {refused:?}");
-    assert!(volume.exists(&held.join("keep.txt")).await, "and moved back whole");
+    assert!(volume.exists(&child(&held, "keep.txt")).await, "and moved back whole");
     assert_eq!(names().await, vec!["held"]);
 
     // The forced rename's half: onto a held folder (count skipped) it refuses
     // and moves nothing; onto an empty one it replaces it with nothing beside.
-    let source = dir.join("source");
+    let source = child(dir, "source");
     volume.create_directory(&source).await.expect("mkcol source");
     volume
-        .create_file(&source.join("s.txt"), b"s")
+        .create_file(&child(&source, "s.txt"), b"s")
         .await
         .expect("put s.txt");
     let refused = volume
         .replace_collection(std::sync::Arc::clone(&client), &remote(&source), &remote(&held), true)
         .await;
     assert!(is_not_empty(&refused), "a held destination is refused, got {refused:?}");
-    assert!(volume.exists(&held.join("keep.txt")).await && volume.exists(&source.join("s.txt")).await);
-    let empty_target = dir.join("target");
+    assert!(volume.exists(&child(&held, "keep.txt")).await && volume.exists(&child(&source, "s.txt")).await);
+    let empty_target = child(dir, "target");
     volume.create_directory(&empty_target).await.expect("mkcol target");
     volume
         .rename(&source, &empty_target, true)
         .await
         .expect("an empty folder is replaced");
-    assert!(volume.exists(&empty_target.join("s.txt")).await);
+    assert!(volume.exists(&child(&empty_target, "s.txt")).await);
     assert_eq!(names().await, vec!["held", "target"], "and nothing is left beside it");
 
-    let taken = dir.join("taken");
-    let aside = dir.join(cmdr_fs::staging::deleting_sibling_name("taken"));
+    let taken = child(dir, "taken");
+    let aside = child(dir, &cmdr_fs::staging::deleting_sibling_name("taken"));
     volume.create_directory(&aside).await.expect("mkcol the aside");
     volume
-        .create_file(&aside.join("inside.txt"), b"in")
+        .create_file(&child(&aside, "inside.txt"), b"in")
         .await
         .expect("put inside.txt");
     volume.create_directory(&taken).await.expect("mkcol taken");
@@ -90,28 +91,28 @@ pub(super) async fn assert_delete_moves_aside_on_a_real_server(volume: &WebdavVo
         is_not_empty(&Err(why.clone())),
         "the errno survives the note, got {why:?}"
     );
-    assert!(
-        volume
-            .exists(&dir.join("taken (kept by Cmdr)").join("inside.txt"))
-            .await
-    );
+    assert!(volume.exists(&child(dir, "taken (kept by Cmdr)/inside.txt")).await);
     assert!(!volume.exists(&aside).await, "and the aside is gone");
 
-    let empty = dir.join(cmdr_fs::staging::deleting_sibling_name("old"));
-    let full = dir.join(cmdr_fs::staging::deleting_sibling_name("full"));
+    let empty = child(dir, &cmdr_fs::staging::deleting_sibling_name("old"));
+    let full = child(dir, &cmdr_fs::staging::deleting_sibling_name("full"));
     volume.create_directory(&empty).await.expect("mkcol an empty leftover");
     volume.create_directory(&full).await.expect("mkcol a held leftover");
-    volume.create_file(&full.join("f.txt"), b"f").await.expect("put f.txt");
+    volume
+        .create_file(&child(&full, "f.txt"), b"f")
+        .await
+        .expect("put f.txt");
     let listed = names().await;
     assert!(
         !volume.exists(&empty).await,
         "the empty leftover is tidied, listed {listed:?}"
     );
-    assert!(volume.exists(&full.join("f.txt")).await, "the held one stays");
+    assert!(volume.exists(&child(&full, "f.txt")).await, "the held one stays");
 }
 
-fn at(volume: &WebdavVolume, rel: &str) -> PathBuf {
-    volume.root().join("tree").join(rel)
+/// `rel` under the fake server's `tree` collection, where `FakeDav` roots its volume.
+fn at(volume: &WebdavVolume, rel: &str) -> AppPathBuf {
+    child(&child(volume.root(), "tree"), rel)
 }
 
 fn is_not_empty(result: &Result<(), VolumeError>) -> bool {

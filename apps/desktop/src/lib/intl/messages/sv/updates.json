@@ -23,9 +23,9 @@
   "@updates.toast.ready": {
     "sourceHash": "622668e"
   },
-  "updates.toast.readyDetail": "Starta om nu, eller så får du den nästa gång du öppnar Cmdr.",
+  "updates.toast.readyDetail": "{platform, select, macos {Starta om nu, eller så får du den nästa gång du öppnar Cmdr.} windows {Cmdr stängs för att installera uppdateringen och öppnas sedan igen.} other {Cmdr avslutas för att installera uppdateringen och öppnas sedan igen.}}",
   "@updates.toast.readyDetail": {
-    "sourceHash": "42ce099"
+    "sourceHash": "12ced25"
   },
   "updates.toast.securityFix": "Den här uppdateringen åtgärdar {count, plural, one {ett säkerhetsproblem} other {# säkerhetsproblem}}.",
   "@updates.toast.securityFix": {
@@ -107,6 +107,18 @@
   "updates.status.installing": "Installerar v{next} (nuvarande: v{prev})…",
   "@updates.status.installing": {
     "sourceHash": "214ef12"
+  },
+  "updates.status.noBuildForThisPlatform": "Det finns en nyare version av Cmdr, men inte för det här systemet än. Kolla igen senare.",
+  "@updates.status.noBuildForThisPlatform": {
+    "sourceHash": "0644008"
+  },
+  "updates.status.updatedByStore": "Microsoft Store håller den här kopian av Cmdr uppdaterad.",
+  "@updates.status.updatedByStore": {
+    "sourceHash": "1911f15"
+  },
+  "updates.status.sideloadedPackage": "Den här kopian av Cmdr uppdaterar sig inte själv. Installera ett nyare paket för att uppdatera den.",
+  "@updates.status.sideloadedPackage": {
+    "sourceHash": "1f5dc43"
   },
   "updates.status.managedOff": "Din organisation hanterar uppdateringarna för Cmdr.",
   "@updates.status.managedOff": {

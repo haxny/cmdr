@@ -32,7 +32,8 @@
   "whatsNew.dialog.showMore": "Show more",
   "@whatsNew.dialog.showMore": {
     "description": "Button in the What's new dialog that expands one release's detailed change lists (Added, Changed, Fixed), which are collapsed by default.",
-    "screenshot": "whats-new.png"
+    "screenshot": "whats-new.png",
+    "screenshotNote": "Your string isn’t visible in this screenshot. It shows up in another state of this screen, like an open menu or tooltip, a running step, or further down a list. Use the description for the meaning and this image for the context."
   },
   "whatsNew.dialog.showLess": "Show less",
   "@whatsNew.dialog.showLess": {
@@ -55,8 +56,8 @@
     "description": "Button that closes the What's new dialog.",
     "screenshot": "whats-new.png"
   },
-  "whatsNew.optOutToast": "{platform, select, windows {Got it, no more update notes. Turn them back on anytime in Settings > Updates & privacy.} other {Got it, no more update notes. Re-enable them anytime in Settings > Updates & privacy.}}",
+  "whatsNew.optOutToast": "{platform, select, windows {Got it, no more update notes. Turn them back on anytime in Settings > Updates & privacy.} linuxGnome {Got it, no more update notes. Re-enable them anytime in Preferences > Updates & privacy.} linuxKde {Got it, no more update notes. Re-enable them anytime in Configure Cmdr > Updates & privacy.} other {Got it, no more update notes. Re-enable them anytime in Settings > Updates & privacy.}}",
   "@whatsNew.optOutToast": {
-    "description": "Confirmation toast after the user opts out of the post-update changelog popup, noting where to turn it back on. Settings > Updates & privacy is a navigation path; keep the menu/section names as shown."
+    "description": "Confirmation toast after the user opts out of the post-update changelog popup, noting where to turn it back on. Settings > Updates & privacy is a navigation path; keep the menu/section names as shown. The branches differ only in the verb: the `windows` branch says “Turn them back on” where the others say “Re-enable them”, because Windows instructions say “turn on” for “enable”, so use Windows’ own verb there and your usual one elsewhere.The `linuxGnome` and `linuxKde` branches name Cmdr’s settings window the way that desktop titles it (settings.window.title): “Preferences” on GNOME, “Configure Cmdr” on KDE."
   }
 }

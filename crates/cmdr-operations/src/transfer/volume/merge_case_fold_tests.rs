@@ -3,7 +3,7 @@
 //! `Report.docx` arriving where the user keeps `report.docx`, or an NFD name
 //! arriving where the destination stores NFC: two byte strings, one file, on
 //! every case-insensitive share and every macOS volume. The level listing can't
-//! settle that, so `merge_level` asks `DestNameIndex` and pays one
+//! settle that, so the walk asks `DestNameIndex` and pays one
 //! `get_metadata` for what it can't answer. These cells pin the three answers —
 //! a conflict on a case-insensitive destination, two files on a case-sensitive
 //! one, and a failed item when the probe itself can't answer.
@@ -19,6 +19,8 @@ use super::tests::make_state;
 use super::*;
 use crate::testing::TestOperations;
 use crate::types::{ConflictResolution, VolumeCopyConfig, WriteOperationError};
+use cmdr_fs::app_path;
+use cmdr_fs::app_path::{AppName, AppPathBuf, PathArithmetic as _};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::volume::WriteMode;
 use cmdr_fs::volume::{
@@ -26,6 +28,7 @@ use cmdr_fs::volume::{
     VolumeReadStream,
 };
 use std::future::Future;
+use std::path::Path;
 use std::pin::Pin;
 use std::sync::Mutex;
 use unicode_normalization::UnicodeNormalization;
@@ -49,7 +52,7 @@ struct CaseFoldingDest {
     /// Every path this destination is asked to `get_metadata`, so a cell can
     /// pin what the fold-aware lookup COSTS: an ordinary tree must pay none
     /// INSIDE the merge (the top-level source keeps the driver's own pre-check).
-    probes: Mutex<Vec<PathBuf>>,
+    probes: Mutex<Vec<AppPathBuf>>,
     /// Makes a `get_metadata` of a name that only FOLDS onto a stored one fail
     /// with a transport error instead of answering. An unanswerable probe must
     /// fail its item, never read as "nothing is there".
@@ -75,19 +78,24 @@ impl CaseFoldingDest {
 
     /// The path this backend really resolves `path` to: every component
     /// replaced by the entry that folds onto it, where one exists.
-    fn fold<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = PathBuf> + Send + 'a>> {
+    fn fold<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = AppPathBuf> + Send + 'a>> {
         Box::pin(async move {
-            let (Some(parent), Some(name)) = (path.parent(), path.file_name().and_then(|n| n.to_str())) else {
-                return path.to_path_buf();
+            let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else {
+                return path.to_owned();
             };
             let parent = self.fold(parent).await;
             let key = fold_key(name);
+            let joined = |name: &str| {
+                parent
+                    .join(AppName::from_app_spelling(name).expect("a listed name"))
+                    .expect("joins")
+            };
             if let Ok(entries) = self.inner.list_directory(&parent, None).await
                 && let Some(hit) = entries.into_iter().find(|e| fold_key(&e.name) == key)
             {
-                return parent.join(&hit.name);
+                return joined(&hit.name);
             }
-            parent.join(name)
+            joined(name)
         })
     }
 }
@@ -96,7 +104,7 @@ impl Volume for CaseFoldingDest {
     fn name(&self) -> &str {
         self.inner.name()
     }
-    fn root(&self) -> &Path {
+    fn root(&self) -> &AppPath {
         self.inner.root()
     }
     fn as_any(&self) -> &dyn std::any::Any {
@@ -104,7 +112,7 @@ impl Volume for CaseFoldingDest {
     }
     fn list_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
@@ -114,10 +122,10 @@ impl Volume for CaseFoldingDest {
     }
     fn get_metadata<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
-            self.probes.lock_ignore_poison().push(path.to_path_buf());
+            self.probes.lock_ignore_poison().push(path.to_owned());
             let folded = self.fold(path).await;
             if self.probe_is_unanswerable && folded != *path {
                 return Err(VolumeError::DeviceDisconnected("the share stopped answering".into()));
@@ -125,7 +133,7 @@ impl Volume for CaseFoldingDest {
             self.inner.get_metadata(&folded).await
         })
     }
-    fn exists<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+    fn exists<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
         Box::pin(async move {
             let folded = self.fold(path).await;
             self.inner.exists(&folded).await
@@ -133,7 +141,7 @@ impl Volume for CaseFoldingDest {
     }
     fn is_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<bool, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
             let folded = self.fold(path).await;
@@ -142,7 +150,7 @@ impl Volume for CaseFoldingDest {
     }
     fn entry_kind<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<cmdr_fs::volume::EntryKind, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
             let folded = self.fold(path).await;
@@ -151,7 +159,7 @@ impl Volume for CaseFoldingDest {
     }
     fn create_file<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         content: &'a [u8],
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         Box::pin(async move {
@@ -161,14 +169,14 @@ impl Volume for CaseFoldingDest {
     }
     fn create_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         Box::pin(async move {
             let folded = self.fold(path).await;
             self.inner.create_directory(&folded).await
         })
     }
-    fn delete<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
+    fn delete<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         Box::pin(async move {
             let folded = self.fold(path).await;
             self.inner.delete(&folded).await
@@ -176,14 +184,14 @@ impl Volume for CaseFoldingDest {
     }
     fn rename<'a>(
         &'a self,
-        from: &'a Path,
-        to: &'a Path,
+        from: &'a AppPath,
+        to: &'a AppPath,
         force: bool,
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         Box::pin(async move {
             let folded_to = self.fold(to).await;
             if !force && folded_to != *to && self.inner.exists(&folded_to).await {
-                return Err(VolumeError::AlreadyExists(to.display().to_string()));
+                return Err(VolumeError::AlreadyExists(to.as_str().to_owned()));
             }
             let folded_from = self.fold(from).await;
             // The landing name resolves through the folded parents too, so a
@@ -193,7 +201,7 @@ impl Volume for CaseFoldingDest {
     }
     fn write_from_stream<'a>(
         &'a self,
-        dest: &'a Path,
+        dest: &'a AppPath,
         _mode: WriteMode,
         length: StreamLength,
         stream: Box<dyn VolumeReadStream>,
@@ -208,7 +216,7 @@ impl Volume for CaseFoldingDest {
     }
     fn open_read_stream<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
             let folded = self.fold(path).await;
@@ -223,7 +231,7 @@ impl Volume for CaseFoldingDest {
     }
     fn scan_for_copy<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<CopyScanResult, VolumeError>> + Send + 'a>> {
         self.inner.scan_for_copy(path)
     }
@@ -233,24 +241,37 @@ impl Volume for CaseFoldingDest {
 /// `/album/<dest_name>`, the two names differing only by fold.
 async fn folded_pair(source_name: &str, dest_name: &str) -> (Arc<dyn Volume>, Arc<InMemoryVolume>) {
     let source: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("Source").with_space_info(10_000_000, 10_000_000));
-    source.create_directory(Path::new("/album")).await.unwrap();
+    source.create_directory(app_path!("/album")).await.unwrap();
     source
-        .create_file(&Path::new("/album").join(source_name), b"SOURCE")
+        .create_file(
+            &app_path!("/album")
+                .join(AppName::from_app_spelling(source_name).expect("a plain name"))
+                .expect("joins"),
+            b"SOURCE",
+        )
         .await
         .unwrap();
 
     let dest = Arc::new(InMemoryVolume::new("Dest").with_space_info(10_000_000, 10_000_000));
-    dest.create_directory(Path::new("/album")).await.unwrap();
-    dest.create_file(&Path::new("/album").join(dest_name), b"THE USER'S FILE")
-        .await
-        .unwrap();
+    dest.create_directory(app_path!("/album")).await.unwrap();
+    dest.create_file(
+        &app_path!("/album")
+            .join(AppName::from_app_spelling(dest_name).expect("a plain name"))
+            .expect("joins"),
+        b"THE USER'S FILE",
+    )
+    .await
+    .unwrap();
     (source, dest)
 }
 
 /// Reads a file straight off the in-memory backing store, so an assertion sees
 /// the bytes the backend really holds rather than what a folded lookup finds.
 async fn stored_bytes(dest: &Arc<InMemoryVolume>, path: &str) -> Option<Vec<u8>> {
-    let mut stream = dest.open_read_stream(Path::new(path)).await.ok()?;
+    let mut stream = dest
+        .open_read_stream(AppPath::from_normalized(path).expect("a canonical path"))
+        .await
+        .ok()?;
     let mut out = Vec::new();
     while let Some(Ok(chunk)) = stream.next_chunk().await {
         out.extend_from_slice(&chunk);
@@ -279,9 +300,9 @@ async fn merge_album(
         label,
         &state,
         Arc::clone(source),
-        &[PathBuf::from("/album")],
+        &crate::testing::app_paths_of(&[PathBuf::from("/album")]),
         dest,
-        Path::new("/"),
+        &crate::testing::app_path_of(Path::new("/")),
         &config,
     )
     .await;
@@ -388,9 +409,9 @@ async fn an_unanswerable_probe_fails_the_item_instead_of_writing() {
         "op-fold-unanswerable",
         &state,
         Arc::clone(&source),
-        &[PathBuf::from("/album")],
+        &crate::testing::app_paths_of(&[PathBuf::from("/album")]),
         dest,
-        Path::new("/"),
+        &crate::testing::app_path_of(Path::new("/")),
         &config,
     )
     .await;
@@ -422,18 +443,18 @@ async fn an_unanswerable_probe_fails_the_item_instead_of_writing() {
 async fn a_case_differing_directory_child_merges_into_the_one_that_is_there() {
     let engine = TestOperations::new();
     let source: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("Source").with_space_info(10_000_000, 10_000_000));
-    source.create_directory(Path::new("/album")).await.unwrap();
-    source.create_directory(Path::new("/album/Sub")).await.unwrap();
+    source.create_directory(app_path!("/album")).await.unwrap();
+    source.create_directory(app_path!("/album/Sub")).await.unwrap();
     source
-        .create_file(Path::new("/album/Sub/fresh.txt"), b"SOURCE")
+        .create_file(app_path!("/album/Sub/fresh.txt"), b"SOURCE")
         .await
         .unwrap();
 
     let dest_inner = Arc::new(InMemoryVolume::new("Dest").with_space_info(10_000_000, 10_000_000));
-    dest_inner.create_directory(Path::new("/album")).await.unwrap();
-    dest_inner.create_directory(Path::new("/album/sub")).await.unwrap();
+    dest_inner.create_directory(app_path!("/album")).await.unwrap();
+    dest_inner.create_directory(app_path!("/album/sub")).await.unwrap();
     dest_inner
-        .create_file(Path::new("/album/sub/keep.txt"), b"THE USER'S FILE")
+        .create_file(app_path!("/album/sub/keep.txt"), b"THE USER'S FILE")
         .await
         .unwrap();
     let dest: Arc<dyn Volume> = Arc::new(CaseFoldingDest::new(&dest_inner));
@@ -451,7 +472,7 @@ async fn a_case_differing_directory_child_merges_into_the_one_that_is_there() {
         "and the source child lands inside the directory that was already there"
     );
     assert!(
-        !dest_inner.exists(Path::new("/album/Sub")).await,
+        !dest_inner.exists(app_path!("/album/Sub")).await,
         "a second directory differing only in case must not appear"
     );
     assert_eq!(
@@ -471,14 +492,14 @@ async fn a_case_differing_directory_child_merges_into_the_one_that_is_there() {
 struct LateArrivalDest {
     inner: Arc<InMemoryVolume>,
     /// The path the listing pretends isn't there yet.
-    arriving: PathBuf,
+    arriving: AppPathBuf,
 }
 
 impl Volume for LateArrivalDest {
     fn name(&self) -> &str {
         self.inner.name()
     }
-    fn root(&self) -> &Path {
+    fn root(&self) -> &AppPath {
         self.inner.root()
     }
     fn as_any(&self) -> &dyn std::any::Any {
@@ -486,55 +507,55 @@ impl Volume for LateArrivalDest {
     }
     fn list_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
             let entries = self.inner.list_directory(path, on_progress).await?;
             Ok(entries
                 .into_iter()
-                .filter(|e| Path::new(&e.path) != self.arriving)
+                .filter(|e| e.path != self.arriving.as_str())
                 .collect())
         })
     }
     fn get_metadata<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
-            if path == self.arriving {
-                return Err(VolumeError::NotFound(path.display().to_string()));
+            if *path == self.arriving {
+                return Err(VolumeError::NotFound(path.as_str().to_owned()));
             }
             self.inner.get_metadata(path).await
         })
     }
     fn create_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         self.inner.create_directory(path)
     }
     fn create_file<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         content: &'a [u8],
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         self.inner.create_file(path, content)
     }
-    fn delete<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
+    fn delete<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         self.inner.delete(path)
     }
     fn rename<'a>(
         &'a self,
-        from: &'a Path,
-        to: &'a Path,
+        from: &'a AppPath,
+        to: &'a AppPath,
         force: bool,
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         self.inner.rename(from, to, force)
     }
     fn write_from_stream<'a>(
         &'a self,
-        dest: &'a Path,
+        dest: &'a AppPath,
         mode: WriteMode,
         length: StreamLength,
         stream: Box<dyn VolumeReadStream>,
@@ -544,7 +565,7 @@ impl Volume for LateArrivalDest {
     }
     fn open_read_stream<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
         self.inner.open_read_stream(path)
     }
@@ -556,7 +577,7 @@ impl Volume for LateArrivalDest {
     }
     fn scan_for_copy<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<CopyScanResult, VolumeError>> + Send + 'a>> {
         self.inner.scan_for_copy(path)
     }
@@ -571,7 +592,7 @@ async fn a_name_that_fills_up_after_the_listing_is_not_cleared_by_the_landing() 
     let (source, dest_inner) = folded_pair("notes.txt", "notes.txt").await;
     let dest: Arc<dyn Volume> = Arc::new(LateArrivalDest {
         inner: Arc::clone(&dest_inner),
-        arriving: PathBuf::from("/album/notes.txt"),
+        arriving: app_path!("/album/notes.txt").to_owned(),
     });
 
     let state = make_state(&engine);
@@ -586,9 +607,9 @@ async fn a_name_that_fills_up_after_the_listing_is_not_cleared_by_the_landing() 
         "op-late-arrival",
         &state,
         Arc::clone(&source),
-        &[PathBuf::from("/album")],
+        &crate::testing::app_paths_of(&[PathBuf::from("/album")]),
         dest,
-        Path::new("/"),
+        &crate::testing::app_path_of(Path::new("/")),
         &config,
     )
     .await;
@@ -616,17 +637,20 @@ async fn a_name_that_fills_up_after_the_listing_is_not_cleared_by_the_landing() 
 async fn an_ordinary_merge_costs_no_probes() {
     let engine = TestOperations::new();
     let source: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("Source").with_space_info(10_000_000, 10_000_000));
-    source.create_directory(Path::new("/album")).await.unwrap();
-    source.create_directory(Path::new("/album/sub")).await.unwrap();
+    source.create_directory(app_path!("/album")).await.unwrap();
+    source.create_directory(app_path!("/album/sub")).await.unwrap();
     for path in ["/album/fresh.txt", "/album/clash.txt", "/album/sub/deep.txt"] {
-        source.create_file(Path::new(path), b"SOURCE").await.unwrap();
+        source
+            .create_file(AppPath::from_normalized(path).expect("a canonical path"), b"SOURCE")
+            .await
+            .unwrap();
     }
 
     let dest_inner = Arc::new(InMemoryVolume::new("Dest").with_space_info(10_000_000, 10_000_000));
-    dest_inner.create_directory(Path::new("/album")).await.unwrap();
-    dest_inner.create_directory(Path::new("/album/sub")).await.unwrap();
+    dest_inner.create_directory(app_path!("/album")).await.unwrap();
+    dest_inner.create_directory(app_path!("/album/sub")).await.unwrap();
     dest_inner
-        .create_file(Path::new("/album/clash.txt"), b"THE USER'S FILE")
+        .create_file(app_path!("/album/clash.txt"), b"THE USER'S FILE")
         .await
         .unwrap();
     let counting = Arc::new(CaseFoldingDest::new(&dest_inner));
@@ -637,11 +661,11 @@ async fn an_ordinary_merge_costs_no_probes() {
     // The one probe an ordinary copy still pays is the SERIAL driver's own
     // top-level pre-check for `/album`, which predates this and is documented
     // in `DETAILS.md` § "Answering the pre-check from one listing".
-    let inside_the_merge: Vec<PathBuf> = counting
+    let inside_the_merge: Vec<AppPathBuf> = counting
         .probes
         .lock_ignore_poison()
         .iter()
-        .filter(|p| *p != Path::new("/album"))
+        .filter(|p| **p != *app_path!("/album"))
         .cloned()
         .collect();
     assert!(

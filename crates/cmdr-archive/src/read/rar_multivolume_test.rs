@@ -8,6 +8,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use cmdr_fs::rt::Runtime;
+
 use super::super::extract::SubtreeMember;
 use super::super::volume_set::VolumeSetSource;
 use super::super::{ArchiveByteSource, ArchiveError, ArchiveFormat, ArchiveIndex, BytesSource};
@@ -35,7 +37,7 @@ fn set(parts: &[&[u8]]) -> Arc<dyn ArchiveByteSource> {
 async fn read_entry(src: Arc<dyn ArchiveByteSource>) -> Result<Vec<u8>, ArchiveError> {
     tokio::time::timeout(Duration::from_secs(10), async {
         let index = ArchiveIndex::parse(Arc::clone(&src), ArchiveFormat::Rar, None)?;
-        let mut reader = index.open_read(NAME, src, None)?;
+        let mut reader = index.open_read(NAME, src, None, &Runtime::current())?;
         let mut out = Vec::new();
         while let Some(chunk) = reader.next_chunk().await {
             out.extend_from_slice(&chunk?);
@@ -96,7 +98,7 @@ async fn a_lone_part_one_names_part_two() {
 async fn a_set_streams_through_the_one_pass_extract() {
     let src = set(&[PART1, PART2, PART3]);
     let index = ArchiveIndex::parse(Arc::clone(&src), ArchiveFormat::Rar, None).expect("parse");
-    let mut extract = index.open_subtree_extract("", src, None);
+    let mut extract = index.open_subtree_extract("", src, None, &Runtime::current());
     let mut total: Vec<u8> = Vec::new();
     let mut members: Vec<SubtreeMember> = Vec::new();
     tokio::time::timeout(Duration::from_secs(10), async {

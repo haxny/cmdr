@@ -25,7 +25,8 @@ Two lanes are hand-driven, because a bot can't finish them:
 - **`all major updates`**
 
 Both carry `dependencyDashboardApproval`, so Renovate lists them on the Dependency Dashboard (issue #11) and opens no
-PR. The weekly `/weekly-upgrades` pass does them.
+PR. The weekly `/weekly-upgrades` pass does them (a user-level command in `~/.claude/commands/`, since it also covers
+the sibling repos, infra, and the Mac itself).
 
 **Why they can't automerge**, so nobody re-litigates this:
 
@@ -48,12 +49,20 @@ Work in a worktree. Take npm and Cargo in **separate commits**, so a bisect can 
    `minimumReleaseAge: 4320` in `pnpm-workspace.yaml` means pnpm won't resolve anything younger. Without `dedupe`,
    nested transitive deps stay pinned to old versions and cause false-positive failures (stylelint/postcss misparsing
    Svelte inline styles, Playwright version skew between AxeBuilder and the e2e specs).
-3. **Cargo**: `cargo outdated -w` for the list. ❌ Never bare `cargo update`, which drags the whole graph forward with
-   no age gate. Per crate, edit `Cargo.toml` to the chosen version, then `cargo update -p <crate> --precise <version>`
-   to refresh just that entry.
+   - Run `ncu` in `apps/desktop/` (the root `package.json` holds only Renovate-owned tools), with `-x` for Renovate's
+     lanes and pins: `typescript`, `@cyclonedx/cyclonedx-library`, and the linters and formatters.
+   - pnpm refuses (it doesn't step back) when `ncu` writes a floor younger than three days: `pnpm install` lists each
+     one, and you set that package to its newest release older than the cutoff (`npm view <pkg> time`).
+3. **Cargo**: `cargo outdated -w` for the list. It can't load the `vendor/` path patches (it copies the workspace to a
+   temp dir without them; cargo-outdated on 2026-11-17), so instead compare each direct crates.io dependency from
+   `cargo metadata --no-deps` with the crates.io versions API. ❌ Never bare `cargo update`, which drags the whole graph
+   forward with no age gate. Per crate, edit `Cargo.toml` to the chosen version, then
+   `cargo update -p <crate> --precise <version>` to refresh just that entry.
    - **The 3-day window is yours to enforce here.** crates.io has no equivalent of pnpm's gate:
      `curl -s https://crates.io/api/v1/crates/<name>/versions | jq -r '.versions[] | "\(.num) \(.created_at)"'` and take
      the newest one older than three days.
+   - **A fix for a security advisory skips the window** (npm and Cargo alike) when the update looks safe: read its
+     changelog and diff, and take it if it's a patch release with a contained fix. Anything bigger, raise it with David.
    - ❗ Any `--precise` call can re-pick duplicate-version edges on crates you never named, a no-op one most of all
      (`windows-sys` 0.61 → 0.52, `getrandom` 0.4 → 0.3, `proc-macro-crate` 3 → 1; cargo 1.99.1, 2026-10-27 and
      2026-11-10). Editing `Cargo.toml` and letting cargo resolve once doesn't; it picks the newest match, so follow it
@@ -61,9 +70,18 @@ Work in a worktree. Take npm and Cargo in **separate commits**, so a bisect can 
      (`git diff Cargo.lock | grep '^[-+] "'`): only the bumped crates' own dependency lists should change. To repair
      drift, put back `main`'s dependency list on every package whose name and version didn't change (the old target
      still exists in the lock), then confirm with `cargo metadata --locked`. Check `fuzz/Cargo.lock` the same way.
-   - Exact-pinned or vendored crates: a crate under `vendor/` moves by re-vendoring (its `CMDR-PATCH.md` has the recipe
-     and the drop condition; first check whether upstream shipped the fix). A crate whose minor must match another's
-     (`muda` follows Tauri's) stays put; its `Cargo.toml` comment says so.
+   - **Every vendored crate, every pass** (each dir under `vendor/`): try to drop it first, re-vendor only if you can't.
+     Read its `CMDR-PATCH.md` ("Dropping it" names the condition), then check upstream for the fix: merged PRs (David's
+     own included: `gh pr list -R <upstream> --author vdavid --state merged`), which release tag contains the merge
+     commit (`gh api repos/<upstream>/compare/<tag>...<sha>` answers `behind` or `identical` when the tag has it), and
+     that release's age (3-day window). Prove coverage by diffing the release's `.crate` against the vendored copy
+     (below), every item under "The change", not just the headline fix. Covered: delete the folder, its
+     `[patch.crates-io]` lines (root and `fuzz/`), and its `exclude` entry, keep Cmdr's tests that pinned the patch, and
+     update the docs naming it. Not covered yet: re-vendor onto the newest eligible release if it moved, and note in the
+     report what's still missing and whether it's merged-but-too-young (it drops next week) or not upstream at all
+     (needs a PR). Either way the report gets one line per vendored crate.
+   - Exact-pinned crates: a crate whose minor must match another's (`muda` follows Tauri's) stays put; its `Cargo.toml`
+     comment says so.
    - Verifying a risky bump: download both `.crate` files from `static.crates.io` (the crates.io API refuses
      unauthenticated downloads) and `diff -ru` them, so you review what cargo actually installs rather than a GitHub
      compare.
@@ -89,27 +107,40 @@ David wants the fastest reliable type checker for every lane. The end state is t
 whether a blocker below has lifted and moves the next lane over, with a parity diff against TS 6 first (identical
 diagnostics on a clean tree and on seeded errors), as the svelte-check switch did.
 
-Where it stands (verified 2026-11-10, against the tools' releases and issue trackers):
+Where it stands (verified 2026-11-23, against the tools' releases and issue trackers; nothing moved this pass):
 
 - **On TS 7**: only `desktop-svelte-check` and `dashboard-svelte-check`, through `svelte-check --tsgo` and
   `@typescript/native`, locally and in CI, with TS 6 backstop lanes gating CI. How, why, and when to drop the backstops
   and the `paths` mirror: `scripts/check/checks/DETAILS.md` § "svelte-check runs on TS 7 with a TS 6 backstop".
 - **`typescript` itself stays on 6** (the `renovate.json` typescript-major rule): TS 7.0 has no JS compiler API, and
-  typescript-eslint, svelte-check, svelte2tsx, and SvelteKit all cap their peer ranges below 7.
+  typescript-eslint (`<6.1.0` in 8.73.0), svelte-check 4.7.8 and svelte2tsx 0.7.63 (`^5 || ^6`), SvelteKit 3.4.0 (`^6`),
+  and `@astrojs/check` 0.9.12 (`^5 || ^6`) all cap their peer ranges below 7 (2026-11-23). npm `latest` is 7.0.2; 7.1 is
+  still `7.1.0-beta` (2026-10-20), with nightlies on `next`.
 - **Typed ESLint (the biggest win left)**: `eslint-typecheck-ts` (58–103 s) and `eslint-typecheck-svelte` (79–96 s) on
-  desktop, plus the website, api-server, and dashboard ESLint lanes. Blocked on typescript-eslint supporting TS 7.1's
-  API (typescript-eslint#10940); TS 7.1 was in beta on 2026-11-10. oxlint's type-aware mode (tsgolint) is the other
-  route, blocked on `.svelte` support.
+  desktop, plus the website, api-server, and dashboard ESLint lanes. The first route opened: typescript-eslint 8.73.0
+  (2026-11-16, now past the 3-day window and in the tree) ships
+  `parserOptions.projectService.EXPERIMENTAL_backend: 'tsgo'`, which runs type information on TS 7.1's native compiler
+  over IPC (typescript-eslint#12803; tracking issue #10940 still open). Not trialed on 2026-11-23, because it can't be
+  the faster checker yet: #12803's own benchmark has the native backend 1.5–1.7x SLOWER than classic TS 6 with
+  `recommendedTypeChecked` at 1,024–8,192 files (and up to 1.9x the memory), since TS 7.1 still lacks the bulk APIs it
+  needs. Next step: trial it on `eslint-typecheck-ts` with a parity diff once a typescript-eslint release notes the
+  native backend reaching parity or better on speed (watch #10940), and adopt only on TS 7.1 stable. oxlint's type-aware
+  mode (tsgolint, or tsrs's `oxlint --type-check`) is the other route, blocked on `.svelte` support (tsgolint#322 still
+  open, 2026-11-23).
 - **`api-server-typecheck`** (`tsc --noEmit`, 1.7 s): can switch to TS 7's `tsc` today; small gain, so bundle it with a
   bigger step.
-- **`website-typecheck`** (`astro check`, 7–11 s): whether Astro has a TS 7 mode is unchecked.
+- **`website-typecheck`** (`astro check`, 7–11 s): no TS 7 mode. `@astrojs/check` 0.9.12 (still `latest`) peers on
+  `typescript ^5 || ^6` and has no `tsgo` flag (2026-11-23).
 - **`pnpm typecheck` in each app** (what humans run): still TS 6; can follow the check lanes once they've settled.
-- **tsrs**: 0.x and about five weeks old on 2026-11-10; measured 1.15 s on the desktop's plain TS program vs 2.9 s for
-  TS 7.0 and 38.8 s for TS 6.0 (`tsc --noEmit`, 2026-11-10). No `.svelte` support and no language-service API yet, so
-  nothing can use it. Adopt it per lane once it type-checks `.svelte` (or svelte-check can drive it) and matches TS 6/7
-  diagnostics on our tree.
-- **Upstream to watch**: sveltejs/language-tools#3142 and its fix PR #3143 (the `paths` mirror), plus the `--tsgo` gaps
-  that drop errors (#3187, #3174, #3185).
+- **tsrs**: measured 1.15 s on the desktop's plain TS program vs 2.9 s for TS 7.0 and 38.8 s for TS 6.0 (`tsc --noEmit`,
+  2026-11-10). On 2026-11-23 npm `latest` is `7.1.0-beta.tsrs4` (2026-11-20; versions now track TypeScript's), targeting
+  TS 7.1 beta with an `oxlint --type-check` integration; its releases since 0.25.0 are crash fixes and `--showConfig`.
+  Still no `.svelte` support and no language-service API, so nothing can use it. Adopt it per lane once it type-checks
+  `.svelte` (or svelte-check can drive it) and matches TS 6/7 diagnostics on our tree.
+- **Upstream to watch**: sveltejs/language-tools#3142 and its fix PR #3143 (the `paths` mirror, both still open), plus
+  the `--tsgo` gaps that drop errors: #3187 and #3185 are still open (2026-11-23), and #3174 was closed as not planned
+  for lack of a reproduction on 2026-11-16 (its `#lib` half is #3142), so treat that gap as unconfirmed rather than
+  fixed.
 
 ## Version constraints
 

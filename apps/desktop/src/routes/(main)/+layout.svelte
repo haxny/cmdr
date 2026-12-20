@@ -58,16 +58,21 @@
     } from '#lib/error-reporter/error-report-flow.svelte.js'
     import FeedbackDialog from '#lib/feedback/FeedbackDialog.svelte'
     import { closeFeedbackDialog, feedbackFlow } from '#lib/feedback/feedback-flow.svelte.js'
+    import AboutThisDialog from '#lib/about-this/AboutThisDialog.svelte'
+    import {
+        aboutThisState,
+        actFromCard,
+        aiHintDismissed,
+        closeAboutThis,
+        dismissAiHint,
+        goToFromCard,
+        stopAboutVerdict,
+    } from '#lib/about-this/about-this-state.svelte.js'
     import DialogBoundary from '#lib/ui/boundary/DialogBoundary.svelte'
     import SignInSheet from '#lib/servers/SignInSheet.svelte'
     import { closeSignInSheet, currentSignInRequest } from '#lib/servers/sign-in-sheet-state.svelte.js'
     import { initAutoSendToastListener, cleanupAutoSendToastListener } from '#lib/error-reporter/auto-send-toast.svelte.js'
-    // Dialog gallery harness (Debug > Soft dialogs). Gated below on
-    // `import.meta.env.DEV || __CMDR_E2E_BUILD__`, both of which Vite inlines to
-    // build-time booleans, so the harness and every dialog it imports drop out of
-    // production builds. The E2E flag is what lets the i18n screenshot driver and
-    // the E2E lane open gallery states on their shared binary; see `dialog-gallery/DETAILS.md`.
-    import DialogGallery from '#lib/dialog-gallery/DialogGallery.svelte'
+    import { loadDialogGallery } from '#lib/dialog-gallery/load-dialog-gallery.js'
     import QuitConfirmationDialog from '#lib/quit/QuitConfirmationDialog.svelte'
     import { quitPrompt, initQuitPrompt, cleanupQuitPrompt } from '#lib/quit/quit-prompt.svelte.js'
     import type { Snippet } from 'svelte'
@@ -77,6 +82,9 @@
     }
 
     const { children }: Props = $props()
+
+    // Dialog gallery harness (Debug > Soft dialogs): `null` in a release build, so none of it ships.
+    const dialogGallery = loadDialogGallery()
 
     // Gates the children render until settings are loaded and applied. File-explorer
     // components (FilePane, BriefList, ...) read getSetting() synchronously at mount; if
@@ -367,6 +375,20 @@
         <FeedbackDialog />
     {/if}
 </DialogBoundary>
+<!-- "Tell me about this": on screen once its first frame is worth drawing (`about-this-state.svelte.ts`). -->
+<DialogBoundary name="tellMeAboutThis" onClose={closeAboutThis}>
+    {#if aboutThisState.card && aboutThisState.shown}
+        <AboutThisDialog
+            card={aboutThisState.card}
+            onClose={closeAboutThis}
+            onGoTo={goToFromCard}
+            onAct={actFromCard}
+            onStopVerdict={stopAboutVerdict}
+            aiHintDismissed={aiHintDismissed()}
+            onDismissAiHint={dismissAiHint}
+        />
+    {/if}
+</DialogBoundary>
 <!-- The one sign-in sheet. Every credential ask in the app opens THIS one
      (`#lib/servers/sign-in-sheet-state.svelte.ts`), so a second protocol never
      means a second dialog. Keyed on the request, so a sheet opened while one is
@@ -398,8 +420,10 @@
         <MoveToApplicationsDialog blocker={updateBlockerNotice.blocker} onClose={dismissMoveToApplicationsNudge} />
     {/if}
 </DialogBoundary>
-{#if import.meta.env.DEV || __CMDR_E2E_BUILD__}
-    <DialogGallery />
+{#if dialogGallery}
+    {#await dialogGallery then { default: DialogGallery }}
+        <DialogGallery />
+    {/await}
 {/if}
 <div class="page-wrapper">
     {#if settingsReady}

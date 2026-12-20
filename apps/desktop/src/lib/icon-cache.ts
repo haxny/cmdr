@@ -14,6 +14,8 @@ import {
   type CustomFolderIconId,
 } from './tauri-commands'
 import { getAppLogger } from '#lib/logging/logger.js'
+import { stackedIconBase } from './stacked-icons'
+import { glyphIcon } from './glyph-icons'
 
 const log = getAppLogger('icon-cache')
 
@@ -30,8 +32,10 @@ const STORAGE_KEY = 'cmdr-icon-cache'
  * 2: `dir` / `symlink-dir` stopped sampling the home directory, whose baked-in
  *    house badge every plain folder had been wearing.
  * 3: the envelope records the display variant its icons were drawn under.
+ * 4: on Windows, the shortcut types (`ext:lnk`, `ext:url`, …) carry the system's
+ *    shortcut arrow.
  */
-const CACHE_SCHEMA = 3
+const CACHE_SCHEMA = 4
 
 /** The persisted envelope. A bare map (no `version`) is a pre-schema build's. */
 interface StoredCache {
@@ -275,7 +279,12 @@ function applyIconsToCache(icons: Record<string, string>, epoch: number): boolea
  * @param useAppIconsForDocuments - Whether to use app icons as fallback for documents
  */
 export async function prefetchIcons(iconIds: string[], useAppIconsForDocuments: boolean): Promise<void> {
-  const uncached = iconIds.filter((id) => !memoryCache.has(id))
+  // A stacked id is drawn from its base's pixels, so the base is what the OS gets asked for.
+  // A glyph id (a Servers row's server) is the frontend's own drawing: nothing to ask for.
+  const uncached = iconIds
+    .filter((id) => glyphIcon(id) === undefined)
+    .map((id) => stackedIconBase(id) ?? id)
+    .filter((id) => !memoryCache.has(id))
   if (uncached.length === 0) return
 
   // Cancel any pending retry: a new fetch supersedes it

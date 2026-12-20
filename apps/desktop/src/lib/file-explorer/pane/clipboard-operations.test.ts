@@ -4,6 +4,7 @@ import type { PaneAccess } from './pane-access'
 import type { FilePaneAPI } from './types'
 import type { TransferProgressPropsData } from './dialog-props'
 import type { ToastContent, ToastOptions } from '#lib/ui/toast/toast-store.svelte.js'
+import type { ClipboardFilesError } from '#lib/ipc/bindings.js'
 
 const {
   copyPathsToClipboardSpy,
@@ -50,6 +51,11 @@ vi.mock('#lib/tauri-commands/index.js', async () => ({
   asListingLookupError: (
     await vi.importActual<typeof import('#lib/tauri-commands/listing-gone.js')>('#lib/tauri-commands/listing-gone.js')
   ).asListingLookupError,
+  asClipboardFilesError: (
+    await vi.importActual<typeof import('#lib/tauri-commands/clipboard-files.js')>(
+      '#lib/tauri-commands/clipboard-files.js',
+    )
+  ).asClipboardFilesError,
   getSelectionSnapshot: getSelectionSnapshotSpy,
   copyPathsToClipboard: copyPathsToClipboardSpy,
   cutPathsToClipboard: cutPathsToClipboardSpy,
@@ -190,6 +196,68 @@ beforeEach(() => {
   getSnapshotSpy.mockReturnValue({ volumeId: 'root' })
   // The shipped defaults, unless a test rebinds one.
   getLiveShortcutsSpy.mockImplementation((commandId) => (commandId === 'file.move' ? ['F6'] : ['F5']))
+})
+
+describe('clipboard refusals a person can act on', () => {
+  async function failure(error: ClipboardFilesError) {
+    const { ClipboardFilesFailure } = await vi.importActual<typeof import('#lib/tauri-commands/clipboard-files.js')>(
+      '#lib/tauri-commands/clipboard-files.js',
+    )
+    return new ClipboardFilesFailure(error)
+  }
+
+  it('names the file whose path other apps can’t read (Windows: long path, trailing dot, CON)', async () => {
+    resolveSnapshotPathsSpy.mockReturnValue(['/Users/test_user_1/dup.'])
+    copyPathsToClipboardSpy.mockRejectedValue(await failure({ type: 'noPlainPath', path: '/Users/test_user_1/dup.' }))
+    const paneRef = buildPaneRef({ currentPath: 'search-results://sr-1' })
+
+    await createClipboardOperations(
+      buildAccess({ paneRef, volumeId: 'search-results' }),
+      buildDialogs(),
+    ).copyToClipboard()
+
+    expect(addToastSpy).toHaveBeenCalledWith(expect.stringContaining('“dup.”'), { level: 'warn' })
+    // An expected refusal the toast explains isn't an error: no backtrace, no error-report line.
+    expect(logErrorSpy).not.toHaveBeenCalled()
+  })
+
+  it('says another app holds the clipboard when a cut can’t reach it', async () => {
+    resolveSnapshotPathsSpy.mockReturnValue(['/a.txt'])
+    cutPathsToClipboardSpy.mockRejectedValue(await failure({ type: 'busy' }))
+    const paneRef = buildPaneRef({ currentPath: 'search-results://sr-1' })
+
+    await createClipboardOperations(
+      buildAccess({ paneRef, volumeId: 'search-results' }),
+      buildDialogs(),
+    ).cutToClipboard()
+
+    expect(addToastSpy).toHaveBeenCalledWith('Another app is holding the clipboard. Try again in a moment.', {
+      level: 'warn',
+    })
+  })
+
+  it('names the clipboard path that names no file for certain, and pastes nothing', async () => {
+    readClipboardFilesSpy.mockRejectedValue(await failure({ type: 'unreadablePath', path: 'C:\\x\\a.' }))
+
+    await createClipboardOperations(buildAccess(), buildDialogs()).pasteFromClipboard(false)
+
+    expect(addToastSpy).toHaveBeenCalledWith(expect.stringContaining('“C:\\x\\a.”'), { level: 'warn' })
+    expect(dialogsStub.startTransferProgress).not.toHaveBeenCalled()
+  })
+
+  it('keeps a refusal the gates already explain to the log', async () => {
+    resolveSnapshotPathsSpy.mockReturnValue(['/a.txt'])
+    copyPathsToClipboardSpy.mockRejectedValue(await failure({ type: 'nothingToCopy' }))
+    const paneRef = buildPaneRef({ currentPath: 'search-results://sr-1' })
+
+    await createClipboardOperations(
+      buildAccess({ paneRef, volumeId: 'search-results' }),
+      buildDialogs(),
+    ).copyToClipboard()
+
+    expect(addToastSpy).not.toHaveBeenCalled()
+    expect(logErrorSpy).toHaveBeenCalled()
+  })
 })
 
 describe('copyToClipboard', () => {
@@ -1114,15 +1182,17 @@ describe('MTP clipboard-refusal equivalence', () => {
     }
   })
 
-  it('does not MTP-refuse a network paste (byte-identical: network falls through)', async () => {
-    readClipboardFilesSpy.mockResolvedValue({ paths: [], isCut: false })
-    const access = buildAccess({ volumeId: 'network', path: 'smb://host' })
+  it('refuses a share list both ways: no paste lands there, no copy or cut leaves it', async () => {
+    const ops = createClipboardOperations(buildAccess({ volumeId: 'network', path: 'smb://host' }), buildDialogs())
 
-    await createClipboardOperations(access, buildDialogs()).pasteFromClipboard(false)
+    await ops.pasteFromClipboard(false)
+    await ops.copyToClipboard()
+    await ops.cutToClipboard()
 
-    // No device toast; the gate falls through to the real clipboard read, which
-    // here finds an empty clipboard — exactly the pre-conversion behavior.
-    expect(addToastSpy).not.toHaveBeenCalledWith('Use F5 to copy files onto this device.', { level: 'info' })
-    expect(readClipboardFilesSpy).toHaveBeenCalled()
+    expect(dialogsStub.showAlert.mock.calls[0]?.[0]).toBe('Open a share first')
+    expect(readClipboardFilesSpy).not.toHaveBeenCalled()
+    expect(addToastSpy).toHaveBeenCalledWith(expect.stringContaining('A share is a place'), { level: 'info' })
+    expect(copyPathsToClipboardSpy).not.toHaveBeenCalled()
+    expect(cutPathsToClipboardSpy).not.toHaveBeenCalled()
   })
 })

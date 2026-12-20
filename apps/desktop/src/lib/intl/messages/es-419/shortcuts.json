@@ -43,16 +43,16 @@
   "@shortcuts.section.resetAll": {
     "sourceHash": "6580e10"
   },
-  "shortcuts.window.editInSettings": "Editar atajos en Configuración",
+  "shortcuts.window.editInSettings": "{platform, select, windows {Editar atajos en Configuración} linuxGnome {Editar atajos en Preferencias} linuxKde {Editar atajos en Configurar Cmdr} other {Editar atajos en Configuración}}",
   "@shortcuts.window.editInSettings": {
-    "sourceHash": "faa5b37"
+    "sourceHash": "30740fb"
   },
   "shortcuts.section.resetAllConfirm": "¿Restablecer todos los atajos de teclado a sus valores predeterminados?",
   "@shortcuts.section.resetAllConfirm": {
     "sourceHash": "3267d39"
   },
-  "shortcuts.conflict.takenByLinuxDesktops": "En {desktops}, el escritorio suele reservarse {combo}, así que puede que el atajo nunca llegue a Cmdr. Puedes liberarlo en la configuración de teclado de tu escritorio.",
+  "shortcuts.conflict.takenByLinuxDesktops": "{platform, select, linuxGnome {En {desktops}, el escritorio suele reservarse {combo}, así que puede que el atajo nunca llegue a Cmdr. Puedes liberarlo en Configuración > Teclado > Ver y personalizar atajos.} linuxKde {En {desktops}, el escritorio suele reservarse {combo}, así que puede que el atajo nunca llegue a Cmdr. Puedes liberarlo en Preferencias del sistema > Teclado > Atajos de teclado.} other {En {desktops}, el escritorio suele reservarse {combo}, así que puede que el atajo nunca llegue a Cmdr. Puedes liberarlo en la configuración de teclado de tu escritorio.}}",
   "@shortcuts.conflict.takenByLinuxDesktops": {
-    "sourceHash": "458f0fd"
+    "sourceHash": "7d1840d"
   }
 }

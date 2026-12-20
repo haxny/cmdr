@@ -35,9 +35,9 @@
   "@commands.appCommandPalette.label": {
     "sourceHash": "c022b19"
   },
-  "commands.appSettings.label": "Открыть настройки",
+  "commands.appSettings.label": "{platform, select, windows {Открыть параметры} linuxGnome {Открыть параметры} linuxKde {Настроить Cmdr} other {Открыть настройки}}",
   "@commands.appSettings.label": {
-    "sourceHash": "ca381c1"
+    "sourceHash": "a28ffff"
   },
   "commands.appCheckForUpdates.label": "Проверить обновления…",
   "@commands.appCheckForUpdates.label": {
@@ -247,6 +247,10 @@
   "commands.viewToggleFullScreen.label": "{platform, select, macos {Переключить полноэкранный режим} windows {Переключить полноэкранный режим} other {Переключить полноэкранный режим}}",
   "@commands.viewToggleFullScreen.label": {
     "sourceHash": "76055d3"
+  },
+  "commands.viewToggleMenuBar.label": "Переключить показ строки меню",
+  "@commands.viewToggleMenuBar.label": {
+    "sourceHash": "aad33a7"
   },
   "commands.sortByName.label": "Сортировать по имени",
   "@commands.sortByName.label": {
@@ -932,17 +936,17 @@
   "@commands.fileGoToTrash.label": {
     "sourceHash": "687dada"
   },
-  "commands.fileGoToTrash.description": "{platform, select, windows {Открыть Корзину просматриваемого диска} other {Открыть Корзину просматриваемого диска}}",
+  "commands.fileGoToTrash.description": "{platform, select, windows {Открыть Корзину в Проводнике} other {Открыть Корзину просматриваемого диска}}",
   "@commands.fileGoToTrash.description": {
-    "sourceHash": "e4789d0"
+    "sourceHash": "c914053"
   },
   "commands.dialogConfirm.label": "Подтвердить диалог на экране",
   "@commands.dialogConfirm.label": {
     "sourceHash": "fef0684"
   },
-  "commands.fileShowInFileManager.label": "{platform, select, macos {Показать в Finder} windows {Показать в Проводнике} other {Показать в файловом менеджере}}",
+  "commands.fileShowInFileManager.label": "{platform, select, macos {Показать в Finder} windows {Показать в Проводнике} linuxGnome {Показать в приложении «Файлы»} linuxKde {Показать в Dolphin} other {Показать в файловом менеджере}}",
   "@commands.fileShowInFileManager.label": {
-    "sourceHash": "21f1ff1"
+    "sourceHash": "3b11d71"
   },
   "commands.fileOpenTerminalHere.label": "Открыть терминал здесь",
   "@commands.fileOpenTerminalHere.label": {
@@ -967,6 +971,18 @@
   "commands.fileGetInfo.label": "{platform, select, macos {Свойства} windows {Свойства} other {Свойства файла}}",
   "@commands.fileGetInfo.label": {
     "sourceHash": "da65a65"
+  },
+  "commands.fileTellMeAbout.label": "Расскажите об этом",
+  "@commands.fileTellMeAbout.label": {
+    "sourceHash": "0d5deaf"
+  },
+  "commands.fileTellMeAbout.description": "Показать, откуда взялся объект, что это и что будет, если его удалить",
+  "@commands.fileTellMeAbout.description": {
+    "sourceHash": "66f0488"
+  },
+  "commands.aboutThisStopVerdict.label": "Остановить комментарий ИИ",
+  "@commands.aboutThisStopVerdict.label": {
+    "sourceHash": "0ffd7ae"
   },
   "commands.fileQuickLook.label": "{platform, select, macos {Быстрый просмотр} other {Предпросмотр}}",
   "@commands.fileQuickLook.label": {
@@ -1024,9 +1040,9 @@
   "@commands.resticForgetPassword.label": {
     "sourceHash": "8065fcb"
   },
-  "commands.resticForgetPassword.description": "{platform, select, macos {Удалить из Связки ключей сохраненный пароль резервной копии restic, в которой вы находитесь, и снова заблокировать эту резервную копию} windows {Удалить из Диспетчера учетных данных сохраненный пароль резервной копии restic, в которой вы находитесь, и снова заблокировать эту резервную копию} other {Удалить из хранилища ключей сохраненный пароль резервной копии restic, в которой вы находитесь, и снова заблокировать эту резервную копию}}",
+  "commands.resticForgetPassword.description": "{platform, select, macos {Удалить из Связки ключей сохраненный пароль резервной копии restic, в которой вы находитесь, и снова заблокировать эту резервную копию} windows {Удалить из Диспетчера учетных данных сохраненный пароль резервной копии restic, в которой вы находитесь, и снова заблокировать эту резервную копию} linuxKde {Удалить из бумажника KDE сохраненный пароль резервной копии restic, в которой вы находитесь, и снова заблокировать эту резервную копию} other {Удалить из хранилища ключей сохраненный пароль резервной копии restic, в которой вы находитесь, и снова заблокировать эту резервную копию}}",
   "@commands.resticForgetPassword.description": {
-    "sourceHash": "0f616ca"
+    "sourceHash": "e7106da"
   },
   "commands.fileCopyShareLink.label": "Скопировать публичную ссылку (семь дней)",
   "@commands.fileCopyShareLink.label": {
@@ -1204,10 +1220,6 @@
   "@commands.selectionMcpSelectByNames.label": {
     "sourceHash": "8cfc75d"
   },
-  "commands.networkSelectHost.label": "Выбрать сетевой хост",
-  "@commands.networkSelectHost.label": {
-    "sourceHash": "4a9ede5"
-  },
   "commands.serversShow.label": "Показать серверы",
   "@commands.serversShow.label": {
     "sourceHash": "092283a"
@@ -1215,6 +1227,10 @@
   "commands.serversTogglePin.label": "Закрепить или открепить сервер",
   "@commands.serversTogglePin.label": {
     "sourceHash": "7d800c8"
+  },
+  "commands.serversToggleShareParentRow.label": "Показать или скрыть «..» в корневой папке этой общей папки",
+  "@commands.serversToggleShareParentRow.label": {
+    "sourceHash": "91b0b2e"
   },
   "commands.serversDisconnect.label": "Отключиться от сервера",
   "@commands.serversDisconnect.label": {
@@ -1224,6 +1240,14 @@
   "@commands.serversForgetSecret.label": {
     "sourceHash": "ed68566"
   },
+  "commands.serversSignInAs.label": "Войти на сервер как…",
+  "@commands.serversSignInAs.label": {
+    "sourceHash": "ea3b934"
+  },
+  "commands.serversBrowseAsGuest.label": "Просмотреть сервер как гость",
+  "@commands.serversBrowseAsGuest.label": {
+    "sourceHash": "3120e52"
+  },
   "commands.serversEdit.label": "Изменить сервер…",
   "@commands.serversEdit.label": {
     "sourceHash": "a3282a7"
@@ -1232,17 +1256,9 @@
   "@commands.serversConnect.label": {
     "sourceHash": "6188f47"
   },
-  "commands.networkRefresh.label": "Обновить сетевые хосты",
-  "@commands.networkRefresh.label": {
-    "sourceHash": "73966bd"
-  },
-  "commands.shareBack.label": "Назад к списку хостов",
-  "@commands.shareBack.label": {
-    "sourceHash": "42c44d5"
-  },
-  "commands.shareSelectShare.label": "Подключиться к общей папке",
-  "@commands.shareSelectShare.label": {
-    "sourceHash": "6c48c8c"
+  "commands.shareMountBack.label": "Отменить открытие общей папки или вернуться назад",
+  "@commands.shareMountBack.label": {
+    "sourceHash": "ae57399"
   },
   "commands.volumeSelect.label": "Выбрать том",
   "@commands.volumeSelect.label": {
@@ -1348,29 +1364,33 @@
   "@commands.handler.shareLinkFailed": {
     "sourceHash": "5ff44b7"
   },
-  "commands.handler.openTerminalHere.hint": "Папка открыта в вашем терминале. Хотите, чтобы Cmdr в следующий раз открывал другое приложение? Выберите его в настройках, в разделе «Навигация и файловые операции».",
+  "commands.handler.openTerminalHere.hint": "{platform, select, windows {Папка открыта в вашем терминале. Хотите, чтобы Cmdr в следующий раз открывал другое приложение? Выберите его в параметрах, в разделе «Навигация и файловые операции».} linuxGnome {Папка открыта в вашем терминале. Хотите, чтобы Cmdr в следующий раз открывал другое приложение? Выберите его в параметрах, в разделе «Навигация и файловые операции».} linuxKde {Папка открыта в вашем терминале. Хотите, чтобы Cmdr в следующий раз открывал другое приложение? Выберите его в окне «Настроить Cmdr», в разделе «Навигация и файловые операции».} other {Папка открыта в вашем терминале. Хотите, чтобы Cmdr в следующий раз открывал другое приложение? Выберите его в настройках, в разделе «Навигация и файловые операции».}}",
   "@commands.handler.openTerminalHere.hint": {
-    "sourceHash": "b29b744"
+    "sourceHash": "5d6063c"
   },
   "commands.handler.openTerminalHere.dismiss": "Закрыть",
   "@commands.handler.openTerminalHere.dismiss": {
     "sourceHash": "48845bf"
   },
-  "commands.handler.openTerminalHere.openSettings": "Открыть настройки",
+  "commands.handler.openTerminalHere.openSettings": "{platform, select, windows {Открыть параметры} linuxGnome {Открыть параметры} linuxKde {Настроить Cmdr} other {Открыть настройки}}",
   "@commands.handler.openTerminalHere.openSettings": {
-    "sourceHash": "ca381c1"
+    "sourceHash": "a28ffff"
   },
-  "commands.handler.openTerminalHere.appMissing": "Приложение {app} больше не установлено, поэтому папка открылась в Терминале.",
+  "commands.handler.openTerminalHere.appMissing": "{platform, select, windows {Приложение {app} больше не установлено, поэтому Cmdr выбрал для этой папки другое приложение терминала.} other {Приложение {app} больше не установлено, поэтому папка открылась в Терминале.}}",
   "@commands.handler.openTerminalHere.appMissing": {
-    "sourceHash": "770ded9"
+    "sourceHash": "d0acc66"
   },
-  "commands.handler.openTerminalHere.appMissingUnnamed": "Ваше приложение терминала больше не установлено, поэтому папка открылась в Терминале.",
+  "commands.handler.openTerminalHere.appMissingUnnamed": "{platform, select, windows {Ваше приложение терминала больше не установлено, поэтому Cmdr выбрал для этой папки другое.} other {Ваше приложение терминала больше не установлено, поэтому папка открылась в Терминале.}}",
   "@commands.handler.openTerminalHere.appMissingUnnamed": {
-    "sourceHash": "8e40ade"
+    "sourceHash": "e836a9d"
   },
   "commands.handler.openTerminalHere.noPath": "У этой папки нет пути, который можно открыть в терминале.",
   "@commands.handler.openTerminalHere.noPath": {
     "sourceHash": "7851182"
+  },
+  "commands.handler.openTerminalHere.commandPromptNetworkFolder": "Командная строка не может запуститься в сетевой папке. Выберите PowerShell или Windows Terminal в параметрах, в разделе «Навигация и файловые операции», или подключите общую папку как сетевой диск с буквой.",
+  "@commands.handler.openTerminalHere.commandPromptNetworkFolder": {
+    "sourceHash": "5c3fd61"
   },
   "commands.handler.openTerminalHere.launchRefused": "Cmdr не удалось запустить ваше приложение терминала. Откройте его один раз вручную, а потом вернитесь.",
   "@commands.handler.openTerminalHere.launchRefused": {
@@ -1428,9 +1448,9 @@
   "@commands.helpViewDebugLog.description": {
     "sourceHash": "06f49ab"
   },
-  "commands.handler.viewDebugLog.disabled": "Хранение журналов выключено. Задайте ограничение места для журналов больше 0 в разделе «Настройки > Дополнения» и перезапустите Cmdr, чтобы просмотреть журнал отладки.",
+  "commands.handler.viewDebugLog.disabled": "{platform, select, windows {Хранение журналов выключено. Задайте ограничение места для журналов больше 0 в разделе «Параметры > Дополнения» и перезапустите Cmdr, чтобы просмотреть журнал отладки.} linuxGnome {Хранение журналов выключено. Задайте ограничение места для журналов больше 0 в разделе «Параметры > Дополнения» и перезапустите Cmdr, чтобы просмотреть журнал отладки.} linuxKde {Хранение журналов выключено. Задайте ограничение места для журналов больше 0 в разделе «Настроить Cmdr > Дополнения» и перезапустите Cmdr, чтобы просмотреть журнал отладки.} other {Хранение журналов выключено. Задайте ограничение места для журналов больше 0 в разделе «Настройки > Дополнения» и перезапустите Cmdr, чтобы просмотреть журнал отладки.}}",
   "@commands.handler.viewDebugLog.disabled": {
-    "sourceHash": "96f16fc"
+    "sourceHash": "1fb0c6a"
   },
   "commands.handler.viewDebugLog.unavailable": "Не удалось открыть журнал отладки. Попробуйте еще раз.",
   "@commands.handler.viewDebugLog.unavailable": {

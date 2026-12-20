@@ -18,13 +18,14 @@ predicates confirm a `.zip` via `std::fs::metadata` + a local magic read, which 
 (data-safe, but wrong). So the routing seams call the async `OperationVolumes::path_is_inside_archive` (delete
 `../delete/mod.rs`, rename `../rename.rs`, copy-out / move-out source
 `commands/file_system/volume_copy.rs::resolve_source` and the scan-preview source) and `path_crosses_archive_boundary`
-(create `../create.rs`), which confirm through the parent's OWN `get_metadata` + four-byte `read_range` for a remote
-parent (mirroring the registry's `resolve`) and keep the zero-network `std::fs` fast path for a local one. Copy/move
-INTO already routed correctly (the dest goes through the async `resolve` → `dest_resolved.is_archive`). The `route_*`
-functions then re-split the confirmed path with the pure-string `archive_boundary_candidate` (NOT
-`confirm_archive_boundary`, whose `std::fs` confirm would wrongly fail for a remote zip) — confirmation already happened
-at the seam. Pinned by the `path_is_inside_archive_*` unit tests in
-`apps/desktop/src-tauri/src/file_system/volume/manager.rs` (local + remote + `read_range`-unsupported + mislabeled).
+(create `../create.rs`), which confirm through the parent's OWN `get_metadata` + 512-byte `read_range` for a remote
+parent (`cmdr-archive`'s `confirm_archive_boundary_on_parent`, the same one the registry's `resolve` asks) and keep the
+zero-network `std::fs` fast path for a local one. Copy/move INTO already routed correctly (the dest goes through the
+async `resolve` → `dest_resolved.is_archive`). The `route_*` functions then re-split the confirmed path with the
+pure-string `archive_boundary_candidate` (NOT `confirm_archive_boundary`, whose `std::fs` confirm would wrongly fail for
+a remote zip): confirmation already happened at the seam. Pinned by `crates/cmdr-archive/src/boundary_on_parent_test.rs`
+(the confirm: local, remote, a sniff fault, mislabeled) and the `path_is_inside_archive_*` tests in
+`apps/desktop/src-tauri/src/file_system/volume/manager/archive_routing.rs` (the registry's routing).
 
 ## Local vs remote: one closure, one dispatcher (`run_managed_edit`)
 
@@ -135,12 +136,13 @@ back, else left to the drive's next arrival, ❌ never to the next launch (#574)
 fully-uploaded temp on the remote under its `<archive>.cmdr-tmp-<uuid>` name. It's harmless (the original is intact and
 the temp holds the NEW bytes), but untidy. `pull_apply_upload_swap` reaps it at the start of the next edit of the SAME
 remote archive — the mirror of the local mutator's `reap_sibling_temps` — via a single `list_directory` of the archive's
-parent, deleting siblings that match this archive's own temp shape. ❗ It skips every temp the in-flight ledger records
-for the parent (`in_flight_temps::is_recorded_on`, as the transfer's reap does): a recorded temp is a live upload of
-ours, or a landing rescue that couldn't leave temp space, whose temp holds the edit until the sweep lands it.
-Best-effort and non-blocking (a listing/delete failure is logged at debug, never fails or delays the edit); one
-round-trip, nothing on the read path. Pinned by the `remote_edit_*` reap tests in `remote_tests` (stale-same-archive
-reaped, fresh spared, other-archive ignored, delete-failure doesn't fail the edit, a recorded year-old temp spared).
+parent (split by the app path, so on Windows a POSIX server's `sub\a.zip` sweeps its own folder, never `sub`), deleting
+siblings that match this archive's own temp shape. ❗ It skips every temp the in-flight ledger records for the parent
+(`in_flight_temps::is_recorded_on`, as the transfer's reap does): a recorded temp is a live upload of ours, or a landing
+rescue that couldn't leave temp space, whose temp holds the edit until the sweep lands it. Best-effort and non-blocking
+(a listing/delete failure is logged at debug, never fails or delays the edit); one round-trip, nothing on the read path.
+Pinned by the `remote_edit_*` reap tests in `remote_tests` (stale-same-archive reaped, fresh spared, other-archive
+ignored, delete-failure doesn't fail the edit, a recorded year-old temp spared).
 
 - **Decision — age-gate the remote reap at 24 h (`REMOTE_TEMP_REAP_MIN_AGE`); the local reap has no threshold.** The
   local reap deletes every matching sibling unconditionally because edits of one archive serialize on the parent lane,
@@ -230,6 +232,15 @@ reaped, fresh spared, other-archive ignored, delete-failure doesn't fail the edi
   folders first, by the name the zip holds; the walk sorts every listed level the same way before pushing it. A renamed
   duplicate therefore sorts by its new name (`report (1).txt` before `report.txt`).
 
+  **The walk speaks app paths** (`fresh_plan.rs`): each selected item crosses from the caller's `PathBuf` once, in
+  `settle_tops`, and every child joins its folder by the scan walk's rule (`cmdr_fs::app_path::ListedFolder`), so a
+  remote child never gains a host separator, and a selection spelled `/src//sub` lists its children canonically
+  (`/src/sub/d`). A listed name that isn't one plain name (`..`, `a/b`, empty) fails the plan as a read error on the
+  folder that listed it, ❌ never a join: `Path::join` re-listed the parent, or packed a different subtree under this
+  folder's name (`fresh_plan_walk_tests.rs`). The walk's `std::path` helpers (the outage wait, error text, the progress
+  readout, a local entry's file) still take the bridge's exact bytes, one `as_std_legacy` per entry, until they speak
+  the type.
+
   **The compress's tree rows come from the producer's ticks** (`fresh_rows.rs::CompressRows`): entries are written one
   at a time in plan order and every tick says how many are finished, so the entry in flight is always the
   `entries_done`th and its bytes are the source bytes read since the one before it ended. `produce` stays free of any
@@ -276,14 +287,16 @@ reaped, fresh spared, other-archive ignored, delete-failure doesn't fail the edi
   flight. Tier 2 (`backend_abort`) isn't raced here. Pinned by the `cancel_reaches_*` tests in `fresh_compress_tests.rs`
   (a hung remote source and a destination holding a write in flight).
 
-  The producer emits empty directories/files, clamps deflate level to 1–9, and carries Unix modes and each source's
-  mtime (a source with none is dated now) through `cmdr_archive::mutator::with_entry_mtime`: local DOS time plus the
-  exact UTC second, the convention `crates/cmdr-archive/src/mutation/DETAILS.md` owns. It sets `large_file(true)` when
-  zlib's conservative deflate bound for the planned size (`n + n/8 + n/64 + 5`) reaches `zip::ZIP64_BYTES_THR`: `zip`
-  refuses a non-ZIP64 data descriptor once the COMPRESSED size passes 4 GiB, and incompressible input really grows by up
-  to an eighth at level 1, so the input size alone failed near-4 GiB videos. Entries from about 3.76 GiB up pay a
-  20-byte ZIP64 extra. Stream local headers cannot be rewritten; only `finish` writes the central directory and returns
-  the writer (verified against installed zip 8.6 and zlib-rs 0.6.5 source, 2026-09-29).
+  The producer emits empty directories/files, clamps deflate level to 1–9, and carries Unix modes (an entry with a mode
+  declares a Unix creator: the `zip` crate's default is the host's, DOS on Windows, whose attributes a reader takes for
+  the read-only flag alone, so the mode read back as `0o775` on the Windows builder, 2026-11-18) and each source's mtime
+  (a source with none is dated now) through `cmdr_archive::mutator::with_entry_mtime`: local DOS time plus the exact UTC
+  second, the convention `crates/cmdr-archive/src/mutation/DETAILS.md` owns. It sets `large_file(true)` when zlib's
+  conservative deflate bound for the planned size (`n + n/8 + n/64 + 5`) reaches `zip::ZIP64_BYTES_THR`: `zip` refuses a
+  non-ZIP64 data descriptor once the COMPRESSED size passes 4 GiB, and incompressible input really grows by up to an
+  eighth at level 1, so the input size alone failed near-4 GiB videos. Entries from about 3.76 GiB up pay a 20-byte
+  ZIP64 extra. Stream local headers cannot be rewritten; only `finish` writes the central directory and returns the
+  writer (verified against installed zip 8.6 and zlib-rs 0.6.5 source, 2026-09-29).
 
   **Finder tags ride `__MACOSX` sidecars, only when worth keeping.** A LOCAL source file's xattrs are read off the fd
   the producer already holds, a local folder entry's off its folder (`FreshZipSource::Local` on a directory entry is
@@ -297,8 +310,8 @@ reaped, fresh spared, other-archive ignored, delete-failure doesn't fail the edi
   Cmdr, which read the central directory, pass. `zip` 8.6's stream mode did exactly that (#400); 9.0.1 sets no
   descriptor flag on a directory. Pinned for a folder, its files, and their tags by
   `fresh_zip_tests.rs::a_tagged_local_file_and_folder_compress_with_sidecars_ditto_reads` (macOS). A compress that
-  leaves Mac-only files out writes no sidecar at all (`FreshPlan.sidecars`): `../transfer/DETAILS.md` § "Mac-only files
-  a transfer leaves out".
+  leaves a Mac's junk files out writes no sidecar at all (`FreshPlan.sidecars`): `../transfer/DETAILS.md` § "OS junk
+  files a transfer leaves out".
 
   **Validation precedes publication.** After producer close and destination close/sync, producer bytes, writer bytes,
   and staged stat size must agree. `ArchiveVolume` then parses the staged ZIP, which must read back as exactly the

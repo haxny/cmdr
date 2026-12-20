@@ -4,12 +4,18 @@
 //! The transfer engines' twin is `transfer/volume/look_alike_tests.rs`; the rule
 //! both follow is `look_alike.rs`.
 
-use std::path::Path;
+use cmdr_fs::app_path;
+use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic};
 use std::sync::Arc;
 
 use super::create::{create_directory_core_on, create_file_core_on};
 use super::mutation_error::MutationError;
 use crate::testing::TestOperations;
+
+/// Canonical runtime text as the app path a start takes.
+fn canonical(text: &str) -> AppPathBuf {
+    AppPath::from_normalized(text).expect("canonical test text").to_owned()
+}
 use cmdr_fs::volume::InMemoryVolume;
 use cmdr_fs::volume::Volume;
 use cmdr_operation_log::types::Initiator;
@@ -24,14 +30,21 @@ const FOTOK_NFD: &str = "foto\u{301}k";
 async fn share(engine: &TestOperations, label: &str) -> (String, Arc<InMemoryVolume>) {
     let id = format!("look-alike-{label}");
     let volume = Arc::new(InMemoryVolume::new(&id).with_composed_new_names());
-    volume.create_directory(Path::new("/dir")).await.unwrap();
+    volume.create_directory(app_path!("/dir")).await.unwrap();
     engine.volumes().register(&id, Arc::clone(&volume) as Arc<dyn Volume>);
     (id, volume)
 }
 
+/// `/dir/<name>`, the fixture folder's entry.
+fn in_dir(name: &str) -> AppPathBuf {
+    app_path!("/dir")
+        .join(AppName::from_app_spelling(name).expect("one name"))
+        .expect("joins")
+}
+
 async fn names_in(volume: &InMemoryVolume, dir: &str) -> Vec<String> {
     let mut names: Vec<String> = volume
-        .list_directory(Path::new(dir), None)
+        .list_directory(AppPath::from_normalized(dir).expect("a canonical path"), None)
         .await
         .unwrap()
         .into_iter()
@@ -62,14 +75,8 @@ async fn a_new_folder_and_a_new_file_go_out_composed() {
 async fn a_new_folder_or_file_is_refused_beside_its_look_alike() {
     let engine = TestOperations::new();
     let (id, volume) = share(&engine, "taken").await;
-    volume
-        .create_file(Path::new(&format!("/dir/{CAFE_NFD}")), b"x")
-        .await
-        .unwrap();
-    volume
-        .create_directory(Path::new(&format!("/dir/{FOTOK_NFD}")))
-        .await
-        .unwrap();
+    volume.create_file(&in_dir(CAFE_NFD), b"x").await.unwrap();
+    volume.create_directory(&in_dir(FOTOK_NFD)).await.unwrap();
 
     let file = create_file_core_on(engine.host(), Some(id.clone()), "/dir", CAFE_NFC).await;
     let folder = create_directory_core_on(engine.host(), Some(id), "/dir", FOTOK_NFC).await;
@@ -85,12 +92,12 @@ async fn a_new_folder_or_file_is_refused_beside_its_look_alike() {
 async fn a_rename_target_goes_out_composed() {
     let engine = TestOperations::new();
     let (id, volume) = share(&engine, "rename-new").await;
-    volume.create_file(Path::new("/dir/a.txt"), b"x").await.unwrap();
+    volume.create_file(app_path!("/dir/a.txt"), b"x").await.unwrap();
 
     engine
         .rename_managed(
-            "/dir/a.txt".into(),
-            format!("/dir/{CAFE_NFD}").into(),
+            app_path!("/dir/a.txt").to_owned(),
+            crate::testing::rename_target(&canonical(&format!("/dir/{CAFE_NFD}"))),
             false,
             id,
             Initiator::User,
@@ -105,16 +112,13 @@ async fn a_rename_target_goes_out_composed() {
 async fn a_rename_onto_a_look_alike_is_refused_unless_forced_and_then_replaces_it() {
     let engine = TestOperations::new();
     let (id, volume) = share(&engine, "rename-taken").await;
-    volume.create_file(Path::new("/dir/a.txt"), b"NEW").await.unwrap();
-    volume
-        .create_file(Path::new(&format!("/dir/{CAFE_NFD}")), b"OLD")
-        .await
-        .unwrap();
+    volume.create_file(app_path!("/dir/a.txt"), b"NEW").await.unwrap();
+    volume.create_file(&in_dir(CAFE_NFD), b"OLD").await.unwrap();
 
     let refused = engine
         .rename_managed(
-            "/dir/a.txt".into(),
-            format!("/dir/{CAFE_NFC}").into(),
+            app_path!("/dir/a.txt").to_owned(),
+            crate::testing::rename_target(&canonical(&format!("/dir/{CAFE_NFC}"))),
             false,
             id.clone(),
             Initiator::User,
@@ -130,8 +134,8 @@ async fn a_rename_onto_a_look_alike_is_refused_unless_forced_and_then_replaces_i
 
     engine
         .rename_managed(
-            "/dir/a.txt".into(),
-            format!("/dir/{CAFE_NFC}").into(),
+            app_path!("/dir/a.txt").to_owned(),
+            crate::testing::rename_target(&canonical(&format!("/dir/{CAFE_NFC}"))),
             true,
             id,
             Initiator::User,
@@ -151,10 +155,7 @@ async fn a_rename_onto_a_look_alike_is_refused_unless_forced_and_then_replaces_i
 async fn respelling_a_name_is_not_a_clash_with_itself() {
     let engine = TestOperations::new();
     let (id, volume) = share(&engine, "respell").await;
-    volume
-        .create_file(Path::new(&format!("/dir/{CAFE_NFD}")), b"x")
-        .await
-        .unwrap();
+    volume.create_file(&in_dir(CAFE_NFD), b"x").await.unwrap();
 
     let validity = engine
         .check_rename_validity_impl("/dir".into(), CAFE_NFD.into(), CAFE_NFC.into(), id.clone())
@@ -164,8 +165,8 @@ async fn respelling_a_name_is_not_a_clash_with_itself() {
 
     engine
         .rename_managed(
-            format!("/dir/{CAFE_NFD}").into(),
-            format!("/dir/{CAFE_NFC}").into(),
+            canonical(&format!("/dir/{CAFE_NFD}")),
+            crate::testing::rename_target(&canonical(&format!("/dir/{CAFE_NFC}"))),
             false,
             id,
             Initiator::User,
@@ -181,11 +182,8 @@ async fn respelling_a_name_is_not_a_clash_with_itself() {
 async fn the_live_rename_check_reports_a_look_alike() {
     let engine = TestOperations::new();
     let (id, volume) = share(&engine, "validity").await;
-    volume.create_file(Path::new("/dir/a.txt"), b"x").await.unwrap();
-    volume
-        .create_file(Path::new(&format!("/dir/{CAFE_NFD}")), b"x")
-        .await
-        .unwrap();
+    volume.create_file(app_path!("/dir/a.txt"), b"x").await.unwrap();
+    volume.create_file(&in_dir(CAFE_NFD), b"x").await.unwrap();
 
     let validity = engine
         .check_rename_validity_impl("/dir".into(), "a.txt".into(), CAFE_NFC.into(), id)
@@ -203,11 +201,8 @@ async fn the_live_rename_check_reports_a_look_alike() {
 async fn the_live_rename_check_reports_the_name_a_typed_one_composes_onto() {
     let engine = TestOperations::new();
     let (id, volume) = share(&engine, "validity-composed").await;
-    volume.create_file(Path::new("/dir/a.txt"), b"x").await.unwrap();
-    volume
-        .create_file(Path::new(&format!("/dir/{CAFE_NFC}")), b"x")
-        .await
-        .unwrap();
+    volume.create_file(app_path!("/dir/a.txt"), b"x").await.unwrap();
+    volume.create_file(&in_dir(CAFE_NFC), b"x").await.unwrap();
 
     let validity = engine
         .check_rename_validity_impl("/dir".into(), "a.txt".into(), CAFE_NFD.into(), id)

@@ -46,11 +46,15 @@ const m = vi.hoisted(() => ({
   goToLatestDownload: vi.fn<(...a: unknown[]) => Promise<void>>(() => Promise.resolve()),
   goToTrash: vi.fn<(...a: unknown[]) => Promise<void>>(() => Promise.resolve()),
   openExternalUrl: vi.fn<(...a: unknown[]) => Promise<void>>(() => Promise.resolve()),
-  showInFinder: vi.fn<(...a: unknown[]) => Promise<void>>(() => Promise.resolve()),
+  showInFinder: vi.fn<(...a: unknown[]) => Promise<null>>(() => Promise.resolve(null)),
   copyToClipboard: vi.fn<(...a: unknown[]) => Promise<void>>(() => Promise.resolve()),
   quickLookOpen: vi.fn<(...a: unknown[]) => Promise<boolean>>(() => Promise.resolve(true)),
   quickLookClose: vi.fn<(...a: unknown[]) => Promise<void>>(() => Promise.resolve()),
   getInfo: vi.fn<(...a: unknown[]) => Promise<void>>(() => Promise.resolve()),
+  startAbout: vi.fn<(...a: unknown[]) => { requestId: string; cancel: () => Promise<void> }>(() => ({
+    requestId: 'about-1',
+    cancel: () => Promise.resolve(),
+  })),
   // `#lib/text-editor` reads the report, so a plain open has to come back as one.
   openInEditor: vi.fn<(...a: unknown[]) => Promise<unknown>>(() =>
     Promise.resolve({ outcome: 'opened', openedInName: null, otherEditorsInstalled: null }),
@@ -187,6 +191,7 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
   quickLookOpen: (...a: unknown[]) => m.quickLookOpen(...a),
   quickLookClose: (...a: unknown[]) => m.quickLookClose(...a),
   getInfo: (...a: unknown[]) => m.getInfo(...a),
+  startAbout: (...a: unknown[]) => m.startAbout(...a),
   openInEditor: (...a: unknown[]) => m.openInEditor(...a),
   syncMenuShowHidden: (...a: unknown[]) => m.syncMenuShowHidden(...a),
   readClipboardText: () => m.readClipboardText(),
@@ -197,7 +202,7 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
   // `file.openTerminalHere`'s chain. Its own behavior is pinned in
   // `#lib/open-terminal/open-terminal-here.test.ts`; here it only has to exist, so
   // the dispatch arm resolves instead of throwing on an undefined barrel member.
-  listTerminalApps: () => Promise.resolve({ data: { apps: [], chosenId: null }, timedOut: false }),
+  listTerminalApps: () => Promise.resolve({ data: { apps: [], chosenId: null, defaultId: null }, timedOut: false }),
   openTerminalHere: (...a: unknown[]) => m.openTerminalHere(...a),
   terminalAppDisplayName: () => Promise.resolve(null),
   asOpenTerminalError: () => null,
@@ -232,8 +237,8 @@ beforeEach(() => {
 // Self-checks: the dispatchable / exempt sets partition COMMAND_IDS.
 // ===========================================================================
 describe('characterization — id partition self-check', () => {
-  it('exempt set is exactly 101 ids, all real CommandIds', () => {
-    expect(EXEMPT_IDS).toHaveLength(101)
+  it('exempt set is exactly 100 ids, all real CommandIds', () => {
+    expect(EXEMPT_IDS).toHaveLength(100)
     for (const id of EXEMPT_IDS) expect(COMMAND_IDS).toContain(id)
   })
 
@@ -473,6 +478,16 @@ describe('characterization — entry-under-cursor arms', () => {
     explorer.getFileAndPathUnderCursor.mockReturnValue(ENTRY)
     await handleCommandExecute('file.getInfo', makeCtx(explorer))
     expect(getInfo).toHaveBeenCalledExactlyOnceWith(ENTRY.path)
+  })
+
+  it('file.tellMeAbout → startAbout(path, focused volume, folder flag), about the cursor entry', async () => {
+    const explorer = makeExplorerSpy()
+    explorer.getFileAndPathUnderCursor.mockReturnValue({ ...ENTRY, isDirectory: true })
+    await handleCommandExecute('file.tellMeAbout', makeCtx(explorer))
+    expect(m.startAbout).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ path: ENTRY.path, volumeId: m.getVolumeId(), isDirectory: true }),
+      expect.any(Function),
+    )
   })
 
   it('file.copyCurrentDirectoryPath → copyToClipboard(focused pane path) + the copied-path toast', async () => {
@@ -782,6 +797,30 @@ describe('characterization — activeElement input branches', () => {
       await handleCommandExecute('edit.pasteAsMove', makeCtx(explorer))
       expect(explorer.pasteFromClipboard).toHaveBeenCalledExactlyOnceWith(true)
       undoPlatform()
+    })
+  })
+
+  // Regression anchor (review of #1281): from a text field, a stray Alt, then `f`, then `l` opened
+  // File > Delete on a bar the page draws, and with "Skip confirmation" on, that trashes with no
+  // prompt at all. A row reached by the menu's own keys arrives on the `menu` road, so the gate
+  // refuses it before the delete flow (where the skip lives) ever starts; only a click runs.
+  describe('file.delete from a bar the page draws, "Skip confirmation" on, a text field focused', () => {
+    it('opens no delete flow for a row the menu’s own keys reached', async () => {
+      getSetting.mockReturnValue(true)
+      const { cleanup } = focusInput('input')
+      const explorer = makeExplorerSpy()
+      await handleCommandExecute('file.delete', { ...makeCtx(explorer), source: 'menu' })
+      expect(explorer.openDeleteDialog).not.toHaveBeenCalled()
+      cleanup()
+    })
+
+    it('runs the delete flow for a row the person clicked', async () => {
+      getSetting.mockReturnValue(true)
+      const { cleanup } = focusInput('input')
+      const explorer = makeExplorerSpy()
+      await handleCommandExecute('file.delete', { ...makeCtx(explorer), source: 'barClick' })
+      expect(explorer.openDeleteDialog).toHaveBeenCalledOnce()
+      cleanup()
     })
   })
 })

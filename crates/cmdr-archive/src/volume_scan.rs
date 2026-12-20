@@ -5,10 +5,10 @@
 //! subtree from the parsed index, and handing a transfer's tree every entry of
 //! it, is one subject rather than one more `Volume` method.
 
-use std::path::{Path, PathBuf};
-
-use cmdr_fs::mac_only_files::MacOnlyFiles;
-use cmdr_fs::volume::{BatchScanResult, CopyScanResult, ScanBoundary, ScanRecorder, VolumeError, fold_batch};
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
+use cmdr_fs::os_junk_files::OsJunkFiles;
+use cmdr_fs::volume::scan_walk::fold_batch_at;
+use cmdr_fs::volume::{BatchScanResult, CopyScanResult, ScanBoundary, ScanRecorder, VolumeError};
 
 use super::ArchiveVolume;
 
@@ -17,14 +17,12 @@ impl ArchiveVolume {
     /// decompression during a scan.
     pub(super) async fn scan_subtree(
         &self,
-        path: &Path,
-        mac_only: MacOnlyFiles,
+        path: &AppPath,
+        os_junk: OsJunkFiles,
     ) -> Result<CopyScanResult, VolumeError> {
         let inner = self.inner_path(path);
         let index = self.index().await?;
-        let node = index
-            .get(&inner)
-            .ok_or_else(|| VolumeError::NotFound(self.archive_path.join(&inner).display().to_string()))?;
+        let node = index.get(&inner).ok_or_else(|| self.not_found(&inner))?;
         let top_level_modified_at = node.modified.and_then(|secs| u64::try_from(secs).ok());
 
         // A single file: one entry, its uncompressed size.
@@ -51,7 +49,7 @@ impl ArchiveVolume {
         while let Some(dir) = pending.pop() {
             let Some(children) = index.list(&dir) else { continue };
             for child in children {
-                if mac_only.leaves_out_str(&child.name, child.is_dir) {
+                if os_junk.leaves_out_str(&child.name, child.is_dir) {
                     continue;
                 }
                 if child.is_dir {
@@ -79,21 +77,20 @@ impl ArchiveVolume {
     /// draws the selection as a full tree. The counts are the default's.
     pub(super) async fn scan_batch(
         &self,
-        paths: &[PathBuf],
+        paths: &[AppPathBuf],
         boundary: &ScanBoundary<'_>,
     ) -> Result<BatchScanResult, VolumeError> {
         let mut per_path = Vec::with_capacity(paths.len());
         for path in paths {
             boundary.check().await?;
-            let scan = self.scan_subtree(path, boundary.mac_only()).await?;
+            let scan = self.scan_subtree(path, boundary.os_junk()).await?;
             if let Some(recorder) = boundary.recorder() {
-                self.record_subtree(path, recorder.as_ref(), boundary.mac_only())
-                    .await?;
+                self.record_subtree(path, recorder.as_ref(), boundary.os_junk()).await?;
             }
             boundary.counted(&scan).await?;
             per_path.push((path.clone(), scan));
         }
-        let mut batch = fold_batch(per_path);
+        let mut batch = fold_batch_at(per_path);
         // The default's aggregate, which never claims a type for the batch.
         batch.aggregate.top_level_is_directory = false;
         batch.aggregate.top_level_modified_at = None;
@@ -103,17 +100,24 @@ impl ArchiveVolume {
 
     /// Hands `recorder` the entry at `path` and every one below it, named under
     /// `path` as the caller spelled it.
+    ///
+    /// The recorder still speaks `std::path` (it lives in the transfer engine),
+    /// so `path` crosses the bridge once here and the names below it join as
+    /// `Path::join` joined them; that crossing goes when `ScanRecorder` takes app
+    /// paths.
     async fn record_subtree(
         &self,
-        path: &Path,
+        path: &AppPath,
         recorder: &dyn ScanRecorder,
-        mac_only: MacOnlyFiles,
+        os_junk: OsJunkFiles,
     ) -> Result<(), VolumeError> {
         let index = self.index().await?;
         let inner = self.inner_path(path);
         let Some(node) = index.get(&inner) else {
             return Ok(());
         };
+        let path = super::std_view(path);
+        let path: &std::path::Path = &path;
         if !node.is_dir {
             recorder.file(path, node.size.unwrap_or(0));
             return Ok(());
@@ -123,7 +127,7 @@ impl ArchiveVolume {
         while let Some((dir, as_called)) = pending.pop() {
             let Some(children) = index.list(&dir) else { continue };
             for child in children {
-                if mac_only.leaves_out_str(&child.name, child.is_dir) {
+                if os_junk.leaves_out_str(&child.name, child.is_dir) {
                     continue;
                 }
                 let child_as_called = as_called.join(&child.name);

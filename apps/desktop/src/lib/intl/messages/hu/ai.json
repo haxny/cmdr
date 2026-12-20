@@ -55,9 +55,9 @@
   "@ai.translateError.off.title": {
     "sourceHash": "99ce709"
   },
-  "ai.translateError.off.body": "Kapcsolj be egy szolgáltatót itt: Beállítások > AI, hogy használd az AI-keresést.",
+  "ai.translateError.off.body": "{platform, select, windows {Kapcsolj be egy szolgáltatót itt: Beállítások > AI, hogy használd az AI-keresést.} linuxGnome {Kapcsolj be egy szolgáltatót itt: Beállítások > AI, hogy használd az AI-keresést.} linuxKde {Kapcsolj be egy szolgáltatót itt: Cmdr beállítása > AI, hogy használd az AI-keresést.} other {Kapcsolj be egy szolgáltatót itt: Beállítások > AI, hogy használd az AI-keresést.}}",
   "@ai.translateError.off.body": {
-    "sourceHash": "d8d6368"
+    "sourceHash": "c9c11e2"
   },
   "ai.cloudConsent.label": "Felhő-AI engedélyezése",
   "@ai.cloudConsent.label": {
@@ -91,6 +91,70 @@
   "@ai.cloudConsent.selection": {
     "sourceHash": "1e1c3c3"
   },
+  "ai.cloudConsent.aboutThis.title": "<b>Mesélj erről</b>, minden alkalommal, amikor megnyitod a kártyáját egy fájlon vagy mappán, további kérdés nélkül:",
+  "@ai.cloudConsent.aboutThis.title": {
+    "sourceHash": "b60933c"
+  },
+  "ai.cloudConsent.aboutThis.item.identity": "Mi ez (fájl, mappa, app vagy link), a neve, útvonala, mérete és dátumai, egy mappában hány fájl és mappa van, hány további név mutat rá, hová mutat egy link, és hogy rejt-e a neve olyan karaktert, amely megváltoztatja a betűi megjelenési sorrendjét",
+  "@ai.cloudConsent.aboutThis.item.identity": {
+    "sourceHash": "f01c726"
+  },
+  "ai.cloudConsent.aboutThis.item.realType": "Hogy az első bájtjai szerint milyen fajta fájl, vagy a neve, ahol a Cmdr nem olvasta ki őket",
+  "@ai.cloudConsent.aboutThis.item.realType": {
+    "sourceHash": "55e97b9"
+  },
+  "ai.cloudConsent.aboutThis.item.imageIndex": "Egy képnél a címkék, amelyeket a Cmdr képindexe adott neki, és az első szövegsorok, amelyeket talált rajta, a Cmdr indexéből kiolvasva, soha nem maga a kép",
+  "@ai.cloudConsent.aboutThis.item.imageIndex": {
+    "sourceHash": "020f807"
+  },
+  "ai.cloudConsent.aboutThis.item.download": "{platform, select, macos {A webhely, ahonnan a feljegyzés szerint letöltötték (csak a webhely fő címe, például github.com, soha nem egy aldomain vagy a teljes link), hogy mikor, és az app, amely letöltötte. Mail-mellékletnél vagy AirDropnál csak annyi, hogy az volt, soha nem az, hogy ki küldte} other {A webhely, ahonnan a feljegyzés szerint letöltötték (csak a webhely fő címe, például github.com, soha nem egy aldomain vagy a teljes link), hogy mikor, és az app, amely letöltötte}}",
+  "@ai.cloudConsent.aboutThis.item.download": {
+    "sourceHash": "6594500"
+  },
+  "ai.cloudConsent.aboutThis.item.appAndSigner": "{platform, select, macos {Egy appnál vagy programnál a neve, azonosítója és verziója. Ennél vagy egy lemezképnél annak a neve és csapatazonosítója, aki aláírta, hogy a kódja egyezik-e még az aláírással, és hogy csatolva van-e az Apple hitelesítési jegye} windows {Se appadatok, se kódaláírások: a Cmdr ezen a gépen nem olvassa be őket} other {Se appadatok, se kódaláírások: a Cmdr ezen a számítógépen nem olvassa be őket}}",
+  "@ai.cloudConsent.aboutThis.item.appAndSigner": {
+    "sourceHash": "d597a97"
+  },
+  "ai.cloudConsent.aboutThis.item.use": "Mikor nyitottad meg utoljára, hányszor, és melyik app nyitja meg",
+  "@ai.cloudConsent.aboutThis.item.use": {
+    "sourceHash": "9664a6e"
+  },
+  "ai.cloudConsent.aboutThis.item.cmdrHistory": "Honnan és mikor másolta, helyezte át vagy csomagolta ki a Cmdr, beleértve azt az útvonalat, a meghajtó vagy a szerver nevét, és hogy te vagy egy AI-asszisztens indította-e",
+  "@ai.cloudConsent.aboutThis.item.cmdrHistory": {
+    "sourceHash": "1d38db2"
+  },
+  "ai.cloudConsent.aboutThis.item.git": "A git-repójának mappája, ága és állapota, vagy a git előzményeiből származó fájlnál a commit, az ág vagy a címke, ahonnan származik, és hogy ott mikor módosult utoljára",
+  "@ai.cloudConsent.aboutThis.item.git": {
+    "sourceHash": "a06839e"
+  },
+  "ai.cloudConsent.aboutThis.item.owner": "Az app vagy a telepítő, amelyhez tartozik, vagy hogy a rendszer melyik szabványos mappája, és hogy honnan tudja ezt a Cmdr",
+  "@ai.cloudConsent.aboutThis.item.owner": {
+    "sourceHash": "f5d95a6"
+  },
+  "ai.cloudConsent.aboutThis.item.importance": "Egy mappánál az, hogy a Cmdr rangsora szerint mennyire fontos, és milyen gyakran nyitod meg a Cmdrben",
+  "@ai.cloudConsent.aboutThis.item.importance": {
+    "sourceHash": "b358d29"
+  },
+  "ai.cloudConsent.aboutThis.item.inside": "Egy mappánál az, hogy milyen fajta (például gyorsítótár vagy build-kimenet), hány dolog van benne, a legnagyobbak és a legnagyobb fájljai nevei és méretei, milyen fajta fájlokat tartalmaz, és mennyi nem változott belőle egy éve",
+  "@ai.cloudConsent.aboutThis.item.inside": {
+    "sourceHash": "eb93c12"
+  },
+  "ai.cloudConsent.aboutThis.item.appData": "{platform, select, macos {Egy appnál a Könyvtár mappádban tárolt mappái nevei és méretei} other {Egy appnál az általa tárolt adatmappák nevei és méretei}}",
+  "@ai.cloudConsent.aboutThis.item.appData": {
+    "sourceHash": "d61ade2"
+  },
+  "ai.cloudConsent.aboutThis.item.removal": "Hogy mit jelentene az eltávolítása, ahogy a Cmdr a fenti tényekből kikövetkezteti",
+  "@ai.cloudConsent.aboutThis.item.removal": {
+    "sourceHash": "f7ad4bd"
+  },
+  "ai.cloudConsent.aboutThis.item.contentsStayHome": "Egy olyan elemnél, amelynek a tartalma otthon marad (lent, az Ask Cmdr alatt felsorolva), csak a neve, útvonala, mérete, dátumai és az app, amelyhez tartozik",
+  "@ai.cloudConsent.aboutThis.item.contentsStayHome": {
+    "sourceHash": "400db48"
+  },
+  "ai.cloudConsent.aboutThis.lookInside": "Egy rövid belenézés egy fájlba: némi szöveg, egy PDF első oldala és címe, egy archívumban lévő fájlok listája, vagy egy fotó kameraadatai a készítési helye nélkül",
+  "@ai.cloudConsent.aboutThis.lookInside": {
+    "sourceHash": "a78e673"
+  },
   "ai.cloudConsent.askCmdr.title": "<b>Ask Cmdr</b>, amikor csevegsz vele, vagy amikor a Cmdr magától kezd beszélgetést:",
   "@ai.cloudConsent.askCmdr.title": {
     "sourceHash": "bd006c2"
@@ -118,6 +182,10 @@
   "ai.cloudConsent.askCmdr.item.attachments": "Bármely fájl vagy mappa, amit csatolsz egy kérdéshez, csak a neve és útvonala alapján",
   "@ai.cloudConsent.askCmdr.item.attachments": {
     "sourceHash": "b9ad2af"
+  },
+  "ai.cloudConsent.askCmdr.item.aboutThis": "Amikor a Cmdr utánanéz, mi egy fájl vagy mappa, ugyanazok a tények, amelyeket a Mesélj erről küld, a belenézés nélkül",
+  "@ai.cloudConsent.askCmdr.item.aboutThis": {
+    "sourceHash": "1c8e78d"
   },
   "ai.cloudConsent.askCmdr.item.mediaFields": "Fotók és zeneszámok adatai, ha egy átnevezés használja őket: felvétel dátuma, kamera, cím, előadó, album és hasonlók",
   "@ai.cloudConsent.askCmdr.item.mediaFields": {
@@ -179,25 +247,25 @@
   "@ai.translateError.notConfigured.title": {
     "sourceHash": "bf5688a"
   },
-  "ai.translateError.notConfigured.body": "Fejezd be a szolgáltató beállítását itt: Beállítások > AI, majd próbáld újra.",
+  "ai.translateError.notConfigured.body": "{platform, select, windows {Fejezd be a szolgáltató beállítását itt: Beállítások > AI, majd próbáld újra.} linuxGnome {Fejezd be a szolgáltató beállítását itt: Beállítások > AI, majd próbáld újra.} linuxKde {Fejezd be a szolgáltató beállítását itt: Cmdr beállítása > AI, majd próbáld újra.} other {Fejezd be a szolgáltató beállítását itt: Beállítások > AI, majd próbáld újra.}}",
   "@ai.translateError.notConfigured.body": {
-    "sourceHash": "65133a8"
+    "sourceHash": "cdb4ab5"
   },
   "ai.translateError.noCloudConsent.title": "A felhő-AI ki van kapcsolva",
   "@ai.translateError.noCloudConsent.title": {
     "sourceHash": "2e56781"
   },
-  "ai.translateError.noCloudConsent.body": "Engedélyezd itt: Beállítások > AI, majd próbáld újra.",
+  "ai.translateError.noCloudConsent.body": "{platform, select, windows {Engedélyezd itt: Beállítások > AI, majd próbáld újra.} linuxGnome {Engedélyezd itt: Beállítások > AI, majd próbáld újra.} linuxKde {Engedélyezd itt: Cmdr beállítása > AI, majd próbáld újra.} other {Engedélyezd itt: Beállítások > AI, majd próbáld újra.}}",
   "@ai.translateError.noCloudConsent.body": {
-    "sourceHash": "fde3eb5"
+    "sourceHash": "f54d181"
   },
   "ai.translateError.authFailed.title": "Az API-kulcsot elutasították",
   "@ai.translateError.authFailed.title": {
     "sourceHash": "93e6261"
   },
-  "ai.translateError.authFailed.body": "Ellenőrizd a kulcsodat itt: Beállítások > AI – lehet, hogy hibás vagy visszavont.",
+  "ai.translateError.authFailed.body": "{platform, select, windows {Ellenőrizd a kulcsodat itt: Beállítások > AI – lehet, hogy hibás vagy visszavont.} linuxGnome {Ellenőrizd a kulcsodat itt: Beállítások > AI – lehet, hogy hibás vagy visszavont.} linuxKde {Ellenőrizd a kulcsodat itt: Cmdr beállítása > AI – lehet, hogy hibás vagy visszavont.} other {Ellenőrizd a kulcsodat itt: Beállítások > AI – lehet, hogy hibás vagy visszavont.}}",
   "@ai.translateError.authFailed.body": {
-    "sourceHash": "2159d5e"
+    "sourceHash": "efd14fb"
   },
   "ai.translateError.rateLimited.title": "Az AI-szolgáltatódnál elfogyott a hely",
   "@ai.translateError.rateLimited.title": {
@@ -227,9 +295,9 @@
   "@ai.translateError.emptyResponse.title": {
     "sourceHash": "61afc33"
   },
-  "ai.translateError.emptyResponse.body": "Lehet, hogy a modelled elhasználta a tokenkeretét, mielőtt válaszolt volna. Próbálj egy gyorsabb modellt, például a gpt-4.1-mini-t itt: Beállítások > AI.",
+  "ai.translateError.emptyResponse.body": "{platform, select, windows {Lehet, hogy a modelled elhasználta a tokenkeretét, mielőtt válaszolt volna. Próbálj egy gyorsabb modellt, például a gpt-4.1-mini-t itt: Beállítások > AI.} linuxGnome {Lehet, hogy a modelled elhasználta a tokenkeretét, mielőtt válaszolt volna. Próbálj egy gyorsabb modellt, például a gpt-4.1-mini-t itt: Beállítások > AI.} linuxKde {Lehet, hogy a modelled elhasználta a tokenkeretét, mielőtt válaszolt volna. Próbálj egy gyorsabb modellt, például a gpt-4.1-mini-t itt: Cmdr beállítása > AI.} other {Lehet, hogy a modelled elhasználta a tokenkeretét, mielőtt válaszolt volna. Próbálj egy gyorsabb modellt, például a gpt-4.1-mini-t itt: Beállítások > AI.}}",
   "@ai.translateError.emptyResponse.body": {
-    "sourceHash": "d74db0d"
+    "sourceHash": "9068319"
   },
   "ai.translateError.serverError.title": "Az AI-szolgáltatód problémába ütközött",
   "@ai.translateError.serverError.title": {
@@ -243,17 +311,17 @@
   "@ai.translateError.parseError.title": {
     "sourceHash": "02af146"
   },
-  "ai.translateError.parseError.body": "Próbáld újra, vagy válassz másik modellt itt: Beállítások > AI.",
+  "ai.translateError.parseError.body": "{platform, select, windows {Próbáld újra, vagy válassz másik modellt itt: Beállítások > AI.} linuxGnome {Próbáld újra, vagy válassz másik modellt itt: Beállítások > AI.} linuxKde {Próbáld újra, vagy válassz másik modellt itt: Cmdr beállítása > AI.} other {Próbáld újra, vagy válassz másik modellt itt: Beállítások > AI.}}",
   "@ai.translateError.parseError.body": {
-    "sourceHash": "c299ec6"
+    "sourceHash": "5ebf991"
   },
   "ai.translateError.unknownProvider.title": "Ez az AI-szolgáltató nem ismerős",
   "@ai.translateError.unknownProvider.title": {
     "sourceHash": "794a4c7"
   },
-  "ai.translateError.unknownProvider.body": "Válassz egy szolgáltatót itt: Beállítások > AI.",
+  "ai.translateError.unknownProvider.body": "{platform, select, windows {Válassz egy szolgáltatót itt: Beállítások > AI.} linuxGnome {Válassz egy szolgáltatót itt: Beállítások > AI.} linuxKde {Válassz egy szolgáltatót itt: Cmdr beállítása > AI.} other {Válassz egy szolgáltatót itt: Beállítások > AI.}}",
   "@ai.translateError.unknownProvider.body": {
-    "sourceHash": "7042a75"
+    "sourceHash": "a3988aa"
   },
   "ai.translateError.managed.title": "A Cmdrben az AI-t a szervezeted kezeli",
   "@ai.translateError.managed.title": {
@@ -366,6 +434,14 @@
   "ai.cloud.providerRefused": "A szolgáltatás elutasította a kérést (kód: {status}).",
   "@ai.cloud.providerRefused": {
     "sourceHash": "e3496e5"
+  },
+  "ai.cloud.notAnAiApi.webPage": "Ez a cím egy weboldallal válaszol, nem egy AI-szolgáltatással. Ellenőrizd a végpont URL-címét: az OpenAI-kompatibilis cím általában /v1-re végződik.",
+  "@ai.cloud.notAnAiApi.webPage": {
+    "sourceHash": "7b3a1ae"
+  },
+  "ai.cloud.notAnAiApi.other": "Ez a cím nem úgy válaszol, mint egy AI-szolgáltatás. Ellenőrizd a végpont URL-címét: az OpenAI-kompatibilis cím általában /v1-re végződik.",
+  "@ai.cloud.notAnAiApi.other": {
+    "sourceHash": "4d9f40b"
   },
   "ai.cloud.testConnection": "Kapcsolat tesztelése",
   "@ai.cloud.testConnection": {
@@ -529,29 +605,29 @@
   "@ai.local.deleteButton": {
     "sourceHash": "e2d0a54"
   },
-  "ai.secretError.title": "{platform, select, macos {{op, select, save {Nem sikerült elmenteni az API-kulcsodat: a macOS kulcskarika megtagadta a hozzáférést} other {Nem sikerült beolvasni a mentett API-kulcsodat: a macOS kulcskarika megtagadta a hozzáférést}}} windows {{op, select, save {Nem sikerült elmenteni az API-kulcsodat: a Hitelesítőadat-kezelő megtagadta a hozzáférést} other {Nem sikerült beolvasni a mentett API-kulcsodat: a Hitelesítőadat-kezelő megtagadta a hozzáférést}}} other {{op, select, save {Nem sikerült elmenteni az API-kulcsodat: a rendszer kulcstartója megtagadta a hozzáférést} other {Nem sikerült beolvasni a mentett API-kulcsodat: a rendszer kulcstartója megtagadta a hozzáférést}}}}",
+  "ai.secretError.title": "{platform, select, macos {{op, select, save {Nem sikerült elmenteni az API-kulcsodat: a macOS kulcskarika megtagadta a hozzáférést} other {Nem sikerült beolvasni a mentett API-kulcsodat: a macOS kulcskarika megtagadta a hozzáférést}}} windows {{op, select, save {Nem sikerült elmenteni az API-kulcsodat: a Hitelesítőadat-kezelő megtagadta a hozzáférést} other {Nem sikerült beolvasni a mentett API-kulcsodat: a Hitelesítőadat-kezelő megtagadta a hozzáférést}}} linuxKde {{op, select, save {Nem sikerült elmenteni az API-kulcsodat: a KDE jelszókezelő megtagadta a hozzáférést} other {Nem sikerült beolvasni a mentett API-kulcsodat: a KDE jelszókezelő megtagadta a hozzáférést}}} other {{op, select, save {Nem sikerült elmenteni az API-kulcsodat: a rendszer kulcstartója megtagadta a hozzáférést} other {Nem sikerült beolvasni a mentett API-kulcsodat: a rendszer kulcstartója megtagadta a hozzáférést}}}}",
   "@ai.secretError.title": {
-    "sourceHash": "25b34c4"
+    "sourceHash": "4612cfb"
   },
-  "ai.secretError.body": "{platform, select, macos {{op, select, save {Nyisd meg a Kulcskarika-elérés appot, és nézd meg a „Cmdr” bejegyzést, vagy töröld, majd próbáld újra a mentést.} other {Nyisd meg a Kulcskarika-elérés appot, keresd meg a „Cmdr” bejegyzést, és adj hozzáférést, vagy töröld, majd add meg újra a kulcsodat.}}} windows {{op, select, save {Nyisd meg a Hitelesítőadat-kezelőt, és nézd meg a „Cmdr” bejegyzést a „Windows hitelesítő adatok” szakaszban, vagy távolítsd el, majd próbáld újra a mentést.} other {Nyisd meg a Hitelesítőadat-kezelőt, keresd meg a „Cmdr” bejegyzést a „Windows hitelesítő adatok” szakaszban, vagy távolítsd el, majd add meg újra a kulcsodat.}}} other {Oldd fel a kulcstartódat (Jelszavak / Kulcstartók alkalmazás), majd próbáld újra.}}",
+  "ai.secretError.body": "{platform, select, macos {{op, select, save {Nyisd meg a Kulcskarika-elérés appot, és nézd meg a „Cmdr” bejegyzést, vagy töröld, majd próbáld újra a mentést.} other {Nyisd meg a Kulcskarika-elérés appot, keresd meg a „Cmdr” bejegyzést, és adj hozzáférést, vagy töröld, majd add meg újra a kulcsodat.}}} windows {{op, select, save {Nyisd meg a Hitelesítőadat-kezelőt, és nézd meg a „Cmdr” bejegyzést a „Windows hitelesítő adatok” szakaszban, vagy távolítsd el, majd próbáld újra a mentést.} other {Nyisd meg a Hitelesítőadat-kezelőt, keresd meg a „Cmdr” bejegyzést a „Windows hitelesítő adatok” szakaszban, vagy távolítsd el, majd add meg újra a kulcsodat.}}} linuxGnome {Oldd fel a kulcstartódat a Jelszavak és kulcsok appban, majd próbáld újra.} linuxKde {Oldd fel a KWalletet a KWalletManager appban, majd próbáld újra.} other {Oldd fel a kulcstartódat (Jelszavak / Kulcstartók alkalmazás), majd próbáld újra.}}",
   "@ai.secretError.body": {
-    "sourceHash": "d65c5e3"
+    "sourceHash": "8a5496f"
   },
   "ai.secretError.genericTitle": "{op, select, save {Nem sikerült elmenteni az API-kulcsodat.} other {Nem sikerült beolvasni a mentett API-kulcsodat.}}",
   "@ai.secretError.genericTitle": {
     "sourceHash": "c343e42"
   },
-  "ai.secretError.genericBody": "{platform, select, macos {Ellenőrizd, hogy a rendszer kulcstartója elérhető-e, majd próbáld újra. Ha továbbra is fennáll, indítsd újra az appot.} windows {Ellenőrizd, hogy a Hitelesítőadat-kezelő elérhető-e, majd próbáld újra. Ha továbbra is előfordul, indítsd újra a Cmdrt.} other {Ellenőrizd, hogy a rendszer kulcstartója elérhető-e, majd próbáld újra. Ha továbbra is fennáll, indítsd újra az appot.}}",
+  "ai.secretError.genericBody": "{platform, select, macos {Ellenőrizd, hogy a kulcskarikád elérhető-e, majd próbáld újra. Ha továbbra is fennáll, indítsd újra az appot.} windows {Ellenőrizd, hogy a Hitelesítőadat-kezelő elérhető-e, majd próbáld újra. Ha továbbra is előfordul, indítsd újra a Cmdrt.} linuxKde {Ellenőrizd, hogy a KDE jelszókezelő elérhető-e, majd próbáld újra. Ha továbbra is fennáll, indítsd újra az appot.} other {Ellenőrizd, hogy a rendszer kulcstartója elérhető-e, majd próbáld újra. Ha továbbra is fennáll, indítsd újra az appot.}}",
   "@ai.secretError.genericBody": {
-    "sourceHash": "9fc0702"
+    "sourceHash": "1c198ff"
   },
   "ai.secretError.removeTitle": "Nem sikerült eltávolítani a mentett API-kulcsodat.",
   "@ai.secretError.removeTitle": {
     "sourceHash": "5986628"
   },
-  "ai.secretError.removeBody": "{platform, select, macos {Nyisd meg a Kulcskarika-elérés appot, keresd meg a „Cmdr” bejegyzést, és ott töröld.} windows {Nyisd meg a Hitelesítőadat-kezelőt, keresd meg a „Cmdr” bejegyzést a „Windows hitelesítő adatok” szakaszban, és ott távolítsd el.} other {Oldd fel a kulcstartódat (Jelszavak / Kulcstartók alkalmazás), majd próbáld újra.}}",
+  "ai.secretError.removeBody": "{platform, select, macos {Nyisd meg a Kulcskarika-elérés appot, keresd meg a „Cmdr” bejegyzést, és ott töröld.} windows {Nyisd meg a Hitelesítőadat-kezelőt, keresd meg a „Cmdr” bejegyzést a „Windows hitelesítő adatok” szakaszban, és ott távolítsd el.} linuxGnome {Oldd fel a kulcstartódat a Jelszavak és kulcsok appban, majd próbáld újra.} linuxKde {Oldd fel a KWalletet a KWalletManager appban, majd próbáld újra.} other {Oldd fel a kulcstartódat (Jelszavak / Kulcstartók alkalmazás), majd próbáld újra.}}",
   "@ai.secretError.removeBody": {
-    "sourceHash": "3a85511"
+    "sourceHash": "ab0d2ec"
   },
   "ai.managed.aiOff": "A szervezeted kikapcsolta az AI-t a Cmdrben.",
   "@ai.managed.aiOff": {

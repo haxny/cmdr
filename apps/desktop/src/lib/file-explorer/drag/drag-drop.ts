@@ -25,11 +25,14 @@ import {
   clearSelfDragOverlay,
   setSelfDragResolvedOperation,
 } from '#lib/tauri-commands/index.js'
+import { getAppLogger } from '#lib/logging/logger.js'
 import { getSetting } from '#lib/settings/settings-store.js'
 import { readPressedRows, type PressedPane } from '../pane/pressed-rows'
 import { cancelClickToRename } from '../rename/rename-activation'
 import { renderDragImage } from './drag-image-renderer'
 import { isTouchPress } from './touch-hold'
+import { checkTransferSourceGuard } from '../pane/transfer-entry'
+import { addToast } from '#lib/ui/toast/index.js'
 
 /** Gets the drag threshold from settings (minimum distance in pixels to trigger drag) */
 export function getDragThreshold(): number {
@@ -65,6 +68,8 @@ interface SingleFileDragContext {
   index: number
   /** Volume id of the pane this drag originates from (for the self-drag identity). */
   sourceVolumeId: SourceVolumeId
+  /** That pane's own path: what the source guard asks about, as F5 and ⌘C do. */
+  sourcePath: string
   /** File info for the drag image renderer */
   fileInfo?: DragFileInfo
 }
@@ -81,6 +86,8 @@ interface SelectionDragContext {
   includeHidden: boolean
   /** Volume id of the pane this drag originates from (for the self-drag identity). */
   sourceVolumeId: SourceVolumeId
+  /** That pane's own path: what the source guard asks about, as F5 and ⌘C do. */
+  sourcePath: string
   /** Icon ID to use for the drag preview (first selected file) */
   iconId: string
   /** File info for the drag image renderer (first N files of selection) */
@@ -97,6 +104,8 @@ interface PathsDragContext {
   paths: string[]
   /** Volume id of the pane this drag originates from (for the self-drag identity). */
   sourceVolumeId: SourceVolumeId
+  /** That pane's own path: what the source guard asks about, as F5 and ⌘C do. */
+  sourcePath: string
   /** Icon ID to use for the drag preview (first file in `paths`). */
   iconId: string
   /** File info for the drag image renderer (first N files). */
@@ -241,6 +250,31 @@ export async function endSelfDragSession(): Promise<void> {
   if (cleanup) await cleanup()
 }
 
+/**
+ * Ends every trace of a drag of ours the OS is done with, or never began: the self-drag flag,
+ * the recorded identity, the re-entry fingerprint, and the session. Left set, a later drop from
+ * another app would read as ours and move the old selection. Runs when the start is refused and
+ * on Windows' `drag-out-ended`. Leaves press tracking alone: a new press may already be live.
+ */
+export async function endNativeDrag(): Promise<void> {
+  draggingFromSelf = false
+  clearSelfDragIdentity()
+  clearSelfDragFingerprint()
+  await endSelfDragSession()
+}
+
+const log = getAppLogger('drag')
+
+/** Starts the OS drag, ending our side of it if the backend refuses. */
+async function startNativeDrag(paths: string[], iconPath: string, sourceVolumeId: string): Promise<void> {
+  try {
+    await startDragPaths(paths, iconPath, sourceVolumeId)
+  } catch (error: unknown) {
+    log.warn('The drag didn’t start: {error}', { error })
+    await endNativeDrag()
+  }
+}
+
 /** Global state for active drag operation */
 let activeDrag: {
   startX: number
@@ -352,6 +386,17 @@ async function resolveDragIconPath(
 }
 
 /**
+ * Why a drag can't take these rows out (`checkTransferSourceGuard`'s words), or `null`.
+ * Asked about the PANE (`sourcePath`), as F5 and ⌘C are, ❌ never a row's path: on the
+ * `network` volume a Servers row's path is a share list and a share row's reads as the
+ * `network` kind, so a row's path would word each refusal as the other list's.
+ */
+function dragSourceRefusal(ctx: SingleFileDragContext | SelectionDragContext | PathsDragContext): string | null {
+  const source = checkTransferSourceGuard(ctx.sourceVolumeId, ctx.sourcePath)
+  return source.ok ? null : source.alert.message
+}
+
+/**
  * Starts tracking a potential drag operation with selection awareness.
  *
  * For single-file drags (no prior selection), the file is selected only when the
@@ -388,6 +433,16 @@ export function startSelectionDragTracking(
       // Threshold crossed - trigger the drag
       const ctx = activeDrag.context
       const cbs = activeDrag.callbacks
+
+      // The one source guard: a share list's rows are shares, not files to drag out. The
+      // press stays a click (its selection lands), and nothing reaches the pasteboard.
+      const refusal = dragSourceRefusal(ctx)
+      if (refusal !== null) {
+        addToast(refusal, { level: 'info' })
+        cbs.onDragCancel?.()
+        cancelDragTracking()
+        return
+      }
 
       // Stop any pending click-to-rename timer so it doesn't fire mid-drag.
       cancelClickToRename()
@@ -508,7 +563,7 @@ async function performSingleFileDrag(
   // Don't reset draggingFromSelf after the start call; it resolves before the
   // OS delivers drop/leave events. The flag is cleared by the drop handler.
   draggingFromSelf = true
-  await startDragPaths([filePath], resolved.path, sourceVolumeId)
+  await startNativeDrag([filePath], resolved.path, sourceVolumeId)
 }
 
 /**
@@ -546,7 +601,7 @@ async function performSelectionDrag(context: SelectionDragContext): Promise<void
 
   // Don't reset draggingFromSelf after startDrag; see performSingleFileDrag comment.
   draggingFromSelf = true
-  await startDragPaths(sourcePaths, resolved.path, context.sourceVolumeId)
+  await startNativeDrag(sourcePaths, resolved.path, context.sourceVolumeId)
 }
 
 /**
@@ -569,5 +624,5 @@ async function performPathsDrag(context: PathsDragContext): Promise<void> {
   await setSelfDragResolvedOperation('move')
 
   draggingFromSelf = true
-  await startDragPaths(context.paths, resolved.path, context.sourceVolumeId)
+  await startNativeDrag(context.paths, resolved.path, context.sourceVolumeId)
 }

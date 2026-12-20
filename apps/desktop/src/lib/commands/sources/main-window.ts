@@ -204,6 +204,19 @@ export const mainWindowCommands: CommandSource[] = [
     whileDialogOpen: runsOverDialogs('Changes the window, not anything in it, so the dialog stays up and untouched.'),
     needsCapability: 'fullScreen',
   },
+  {
+    id: 'view.toggleMenuBar',
+    nameKey: 'commands.viewToggleMenuBar.label',
+    scope: 'App',
+    showInPalette: true,
+    // No default key: KDE's toggle, `Ctrl+M`, is Multi-rename here, and Windows reaches a hidden bar
+    // with Alt or F10 anyway (`docs/notes/windows-port/menu-model.md`). Bindable in Settings.
+    shortcuts: { macos: [], windows: [], linux: [] },
+    whileDialogOpen: runsOverDialogs(
+      "Shows or hides the window's menu bar, nothing in the window, so the dialog stays up and untouched.",
+    ),
+    needsCapability: 'hideableMenuBar',
+  },
 
   // ============================================================================
   // Main window - Sort commands (also accessible via menu)
@@ -383,9 +396,8 @@ export const mainWindowCommands: CommandSource[] = [
   },
   {
     // The only key that re-reads a directory. Scoped to the whole main window, not
-    // the file list: a pane shows either the file list or the network browser, and
-    // ⌘R refreshes whichever is up (`refreshPane` in `pane-commands.ts` routes it).
-    // That's also why `network.refresh` carries no ⌘R of its own: one combo, one winner.
+    // the file list: ⌘R refreshes whatever the pane shows (`refreshPane` in
+    // `pane-commands.ts` routes it), the Servers list and a failed listing included.
     id: 'pane.refresh',
     nameKey: 'commands.paneRefresh.label',
     scope: 'Main window',
@@ -565,6 +577,21 @@ export const mainWindowCommands: CommandSource[] = [
     scope: 'Main window/Ask Cmdr',
     showInPalette: false,
     shortcuts: concatShortcuts(cmdOrCtrl('⌘⇧G'), sameOnAll('⇧Enter')),
+    whileDialogOpen: BLOCKED_BY_DIALOGS,
+    fixedKey: true,
+  },
+
+  // ============================================================================
+  // The "Tell me about this" card's Stop, fixed: the card's keydown asks `eventMatchesCommand`
+  // for it (`lib/about-this/AboutThisDialog.svelte`) and claims it whenever the card is up, so ⌥S
+  // never types `ß` (nor Alt+S reaches the menu bar, which is inert under a dialog). It stops
+  // only a take that's still writing.
+  {
+    id: 'aboutThis.stopVerdict',
+    nameKey: 'commands.aboutThisStopVerdict.label',
+    scope: 'Main window/Tell me about this',
+    showInPalette: false,
+    shortcuts: { macos: ['⌥S'], windows: ['Alt+S'], linux: ['Alt+S'] },
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     fixedKey: true,
   },

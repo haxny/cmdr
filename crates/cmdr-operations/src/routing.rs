@@ -19,6 +19,7 @@
 //! every function takes an `Arc<dyn OperationEventSink>` and the commands are thin
 //! wrappers that build one and pass it in.
 
+use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -28,45 +29,33 @@ use super::leaf_validation::{LeafIdentity, refuse_per_source_leaves_here, valida
 use super::routed_writes::{first_routed, routed_transfer_refusal};
 use super::source_binding::ExpectedSources;
 use super::target_names::{NotAName, TargetNames};
-use super::transfer::volume::{PathRole, native_roots, on_local_root, unregistered_volume_error};
+use super::transfer::volume::{PathRole, failed_path_text, native_roots, on_local_root, unregistered_volume_error};
 use super::types::{HomeFolderAction, ReadOnlySide, VolumeCopyConfig, WriteOperationError, WriteOperationStartResult};
+use super::wire_paths::{engine_path, engine_paths, engine_twin, text_without_trailing_separators};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::volume::RoutedKind;
 use cmdr_fs::volume::Volume;
 use cmdr_operation_log::types::Initiator;
-
-/// Turns the destination a caller sent into the path the destination volume
-/// accepts: home shortcut expanded (local only), then anchored at the volume's
-/// root.
-///
-/// The transfer dialog's destination box is VOLUME-RELATIVE (`/photos`) because
-/// the volume is a separate dropdown next to it, while a pane sends the absolute
-/// path it displays. `cmdr_fs::volume::root_anchored` folds both into the absolute
-/// form, and it's idempotent, so neither caller has to know which one it holds.
-/// Skipping it is what made a move into an SMB subfolder fail instantly
-/// (ERR-XCP5Q): `SmbVolume` reads `/photos` as an absolute path outside its mount
-/// and answers `NotFound` rather than guessing.
-///
-/// `~` expands for local volumes only, per the "never tilde-expand MTP/network
-/// paths" rule: on a share, `~` is an ordinary folder name.
-pub fn resolve_dest_path(dest_volume: &Arc<dyn Volume>, dest_path: String) -> PathBuf {
-    let expanded = if dest_volume.local_path().is_some() {
-        cmdr_fs::tilde::expand_tilde(&dest_path)
-    } else {
-        dest_path
-    };
-    cmdr_fs::volume::root_anchored(dest_volume.root(), Path::new(&expanded))
-}
+use destination::ResolvedDestination;
+use destination::no_such_destination;
+pub use destination::resolve_dest_path;
+#[cfg(test)]
+use destination::resolve_dest_path_as;
 
 /// The folder a transfer's sources land in, as its engine takes it: a zip's
-/// inner path as given (the archive driver splits it at the boundary), any other
-/// destination resolved on its volume ([`resolve_dest_path`]). The routed start
-/// validates the leaves against this, once.
-fn landing_parent(dest_volume: &Arc<dyn Volume>, dest_path: String, into_zip: bool) -> PathBuf {
+/// inner path as anchored on its drive (the archive driver splits it at the
+/// boundary), any other destination anchored again on the volume that serves it
+/// ([`resolve_dest_path`], idempotent). The routed start validates the leaves
+/// against this, once. Crosses into the engine's `std::path` bodies here.
+fn landing_parent(
+    dest_volume: &Arc<dyn Volume>,
+    dest_path: &AppPath,
+    into_zip: bool,
+) -> Result<AppPathBuf, WriteOperationError> {
     if into_zip {
-        PathBuf::from(dest_path)
-    } else {
-        resolve_dest_path(dest_volume, dest_path)
+        return Ok(dest_path.to_owned());
     }
+    resolve_dest_path(dest_volume, dest_path.as_str()).map_err(|_| no_such_destination(dest_path.as_str()))
 }
 
 /// The routed start's one check of a transfer's leaves
@@ -117,14 +106,15 @@ fn validate_leaves_for_route(
 /// listing path passes through).
 pub(crate) fn transfer_would_land_on_its_source(
     source_volume: &Arc<dyn Volume>,
-    source_path: &Path,
+    source_path: &AppPath,
     dest_volume: &Arc<dyn Volume>,
-    dest_path: &Path,
+    dest_path: &AppPath,
 ) -> bool {
     match (source_volume.local_path(), dest_volume.local_path()) {
+        // Both local: the OS answers by `dev+ino`, on the paths the native engines walk.
         (Some(source_root), Some(dest_root)) => super::validation::may_be_same_file(
-            &source_root.join(source_path),
-            &cmdr_fs::volume::root_anchored(&dest_root, dest_path),
+            &on_local_root(&std_root(&source_root), &engine_path(source_path)),
+            &cmdr_fs::volume::root_anchored(&std_root(&dest_root), &engine_path(dest_path)),
         ),
         _ => super::transfer::volume::is_the_same_item(source_volume, source_path, dest_volume, dest_path),
     }
@@ -145,7 +135,7 @@ impl crate::Operations {
     ///
     /// Cheap for an ordinary batch: a path the lexical gate passes is the
     /// drive's with no I/O, and one inside a route already met is that route's.
-    pub(crate) async fn source_on_another_volume(&self, volume_id: &str, paths: &[PathBuf]) -> Option<PathBuf> {
+    pub(crate) async fn source_on_another_volume(&self, volume_id: &str, paths: &[AppPathBuf]) -> Option<AppPathBuf> {
         let manager = self.host().volumes();
         let mut routes_met: Vec<Arc<dyn Volume>> = Vec::new();
         let mut first: Option<Option<Arc<dyn Volume>>> = None;
@@ -197,7 +187,7 @@ impl crate::Operations {
     pub async fn resolve_source_volume(
         &self,
         volume_id: &str,
-        first_path: Option<&PathBuf>,
+        first_path: Option<&AppPath>,
     ) -> Option<(Arc<dyn Volume>, Option<RoutedKind>)> {
         let manager = self.host().volumes();
         let Some(path) = first_path else {
@@ -218,6 +208,41 @@ impl crate::Operations {
             None => manager.get(volume_id).map(|v| (v, None)),
         }
     }
+
+    /// The one volume a batch's sources read through ([`Self::resolve_source_volume`]),
+    /// and which route it is: refused whole when the batch straddles a route boundary
+    /// ([`Self::source_on_another_volume`]), or when nothing is registered under
+    /// `volume_id`.
+    async fn one_source_volume(
+        &self,
+        volume_id: &str,
+        sources: &[AppPathBuf],
+    ) -> Result<(Arc<dyn Volume>, Option<RoutedKind>), WriteOperationError> {
+        if let Some(path) = self.source_on_another_volume(volume_id, sources).await {
+            return Err(WriteOperationError::SourcesSpanVolumes {
+                path: failed_path_text(&path),
+            });
+        }
+        match self
+            .resolve_source_volume(volume_id, sources.first().map(|p| &**p))
+            .await
+        {
+            Some(found) => Ok(found),
+            None => Err(source_volume_missing(self.host(), volume_id, sources).await),
+        }
+    }
+}
+
+/// A volume's root as the `Path` this module's `std::path` arithmetic and the native
+/// checks take: the sources and the destination still arrive as `PathBuf`s, so a root
+/// crosses here to meet them, losslessly. The module's one crossing into `std::path`.
+pub(super) fn std_root(root: &AppPath) -> Cow<'_, Path> {
+    root.as_std_legacy()
+}
+
+/// A volume's root as a refusal names it: the `Path::display` text it always gave.
+fn shown_root(root: &AppPath) -> String {
+    root.as_std_legacy().display().to_string()
 }
 
 /// Refuses a MOVE whose sources sit on a read-only routed volume that has no
@@ -232,7 +257,7 @@ impl crate::Operations {
 /// that was fine.
 fn source_cannot_give_up_its_files(source_volume: &Arc<dyn Volume>) -> WriteOperationError {
     WriteOperationError::ReadOnlyDevice {
-        path: source_volume.root().display().to_string(),
+        path: shown_root(source_volume.root()),
         device_name: Some(source_volume.name().to_string()),
         side: ReadOnlySide::Source,
     }
@@ -247,7 +272,7 @@ fn source_cannot_give_up_its_files(source_volume: &Arc<dyn Volume>) -> WriteOper
 /// which really does write.
 fn destination_takes_no_writes(dest_volume: &Arc<dyn Volume>) -> WriteOperationError {
     WriteOperationError::ReadOnlyDevice {
-        path: dest_volume.root().display().to_string(),
+        path: shown_root(dest_volume.root()),
         device_name: Some(dest_volume.name().to_string()),
         side: ReadOnlySide::Destination,
     }
@@ -274,11 +299,11 @@ fn route_cannot_hold_a_binding(route: &str) -> WriteOperationError {
 async fn source_volume_missing(
     host: &host::EngineHost,
     volume_id: &str,
-    source_paths: &[PathBuf],
+    source_paths: &[AppPathBuf],
 ) -> WriteOperationError {
     let path = source_paths
         .first()
-        .map_or_else(|| volume_id.to_string(), |p| p.display().to_string());
+        .map_or_else(|| volume_id.to_string(), |p| failed_path_text(p));
     unregistered_volume_error(host, volume_id, &path, PathRole::Source).await
 }
 
@@ -304,7 +329,7 @@ impl crate::Operations {
         &self,
         events: Arc<dyn OperationEventSink>,
         source_volume_id: String,
-        source_paths: Vec<PathBuf>,
+        source_paths: Vec<AppPathBuf>,
         dest_volume_id: String,
         dest_path: String,
         config: VolumeCopyConfig,
@@ -315,38 +340,25 @@ impl crate::Operations {
         // batch to its `ArchiveVolume` (extract-out), a snapshot path to the repo's
         // `GitPortalVolume` (copy out of `.git/branches/<name>/…`). Both then read
         // through the cross-volume engine.
-        if let Some(path) = self.source_on_another_volume(&source_volume_id, &source_paths).await {
-            return Err(WriteOperationError::SourcesSpanVolumes {
-                path: path.display().to_string(),
-            });
-        }
-        let Some((source_volume, _source_route)) = self
-            .resolve_source_volume(&source_volume_id, source_paths.first())
-            .await
-        else {
-            return Err(source_volume_missing(self.host(), &source_volume_id, &source_paths).await);
-        };
+        let (source_volume, _source_route) = self.one_source_volume(&source_volume_id, &source_paths).await?;
+        let typed_sources = source_paths;
+        // `x/link/` names the link, ❌ never its target (`wire_paths.rs`).
+        let source_paths = engine_paths(&typed_sources);
 
-        // Resolve the destination. A `.zip`-crossing dest routes the whole copy to
-        // the managed archive-edit driver (one `{ add }` changeset).
-        let dest_resolved = self
-            .host()
-            .volumes()
-            .resolve(&dest_volume_id, Path::new(&dest_path))
-            .await;
-        let Some(dest_volume) = dest_resolved.volume else {
-            return Err(dest_volume_missing(self.host(), &dest_volume_id, &dest_path).await);
-        };
+        // A `.zip`-crossing dest routes the whole copy to the managed archive-edit
+        // driver (one `{ add }` changeset).
+        let ResolvedDestination {
+            volume: dest_volume,
+            routed: dest_routed,
+            path: dest_path,
+        } = self.resolve_destination(&dest_volume_id, dest_path).await?;
 
-        if dest_resolved.routed.is_some_and(|kind| !kind.takes_writes()) {
-            return Err(destination_takes_no_writes(&dest_volume));
-        }
-
-        let into_zip = dest_resolved.routed == Some(RoutedKind::Archive);
+        let into_zip = dest_routed == Some(RoutedKind::Archive);
         if into_zip && expected_sources.is_some() {
             return Err(route_cannot_hold_a_binding("copy into a zip"));
         }
-        let dest_path = landing_parent(&dest_volume, dest_path, into_zip);
+        let dest_app = landing_parent(&dest_volume, &dest_path, into_zip)?;
+        let dest_path = engine_path(&dest_app);
         if into_zip {
             refuse_per_source_leaves_here(&config.leaves, &dest_path)?;
         }
@@ -382,10 +394,10 @@ impl crate::Operations {
             events,
             source_volume_id,
             source_volume,
-            source_paths,
+            typed_sources,
             dest_volume_id,
             dest_volume,
-            dest_path,
+            dest_app,
             config,
             initiator,
             expected_sources,
@@ -404,13 +416,16 @@ impl crate::Operations {
         &self,
         events: Arc<dyn OperationEventSink>,
         source_volume_id: String,
-        source_paths: Vec<PathBuf>,
+        source_paths: Vec<AppPathBuf>,
         dest_volume_id: String,
         dest_path: String,
         config: VolumeCopyConfig,
         initiator: Initiator,
         expected_sources: Option<ExpectedSources>,
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
+        let typed_sources = source_paths;
+        // `x/link/` names the link, ❌ never its target (`wire_paths.rs`).
+        let source_paths = engine_paths(&typed_sources);
         // Never the person's own home folder, nor a folder holding it: a move onto
         // another volume is copy-then-delete (`home_folder.rs`).
         if let Some(refusal) = self.home_folder_guard(&source_volume_id, &source_paths, HomeFolderAction::Move) {
@@ -420,17 +435,7 @@ impl crate::Operations {
         // engine, then a batch `{ delete }` archive rewrite once the extract lands).
         // A snapshot source (git or restic) has no delete to pair with the copy,
         // so it's refused below rather than routed anywhere.
-        if let Some(path) = self.source_on_another_volume(&source_volume_id, &source_paths).await {
-            return Err(WriteOperationError::SourcesSpanVolumes {
-                path: path.display().to_string(),
-            });
-        }
-        let Some((source_volume, source_route)) = self
-            .resolve_source_volume(&source_volume_id, source_paths.first())
-            .await
-        else {
-            return Err(source_volume_missing(self.host(), &source_volume_id, &source_paths).await);
-        };
+        let (source_volume, source_route) = self.one_source_volume(&source_volume_id, &typed_sources).await?;
 
         // A snapshot can be copied out of, never moved out of: `.git/branches/…` has
         // no file to remove once the copy lands, and neither has a restic
@@ -440,18 +445,11 @@ impl crate::Operations {
             return Err(source_cannot_give_up_its_files(&source_volume));
         }
 
-        let dest_resolved = self
-            .host()
-            .volumes()
-            .resolve(&dest_volume_id, Path::new(&dest_path))
-            .await;
-        let Some(dest_volume) = dest_resolved.volume else {
-            return Err(dest_volume_missing(self.host(), &dest_volume_id, &dest_path).await);
-        };
-
-        if dest_resolved.routed.is_some_and(|kind| !kind.takes_writes()) {
-            return Err(destination_takes_no_writes(&dest_volume));
-        }
+        let ResolvedDestination {
+            volume: dest_volume,
+            routed: dest_routed,
+            path: dest_path,
+        } = self.resolve_destination(&dest_volume_id, dest_path).await?;
 
         // Move OUT of a zip. Takes precedence over the dest-archive branch: a
         // zip→zip move extracts out first (the dest-archive case degrades to a copy
@@ -459,14 +457,15 @@ impl crate::Operations {
         let out_of_zip = source_route == Some(RoutedKind::Archive);
         // A move INTO a zip routes to the managed edit driver as one `{ add }`
         // changeset; the local sources are deleted after the commit (move invariant).
-        let into_zip = !out_of_zip && dest_resolved.routed == Some(RoutedKind::Archive);
+        let into_zip = !out_of_zip && dest_routed == Some(RoutedKind::Archive);
         if out_of_zip && expected_sources.is_some() {
             return Err(route_cannot_hold_a_binding("move out of a zip"));
         }
         if into_zip && expected_sources.is_some() {
             return Err(route_cannot_hold_a_binding("move into a zip"));
         }
-        let dest_path = landing_parent(&dest_volume, dest_path, into_zip);
+        let dest_app = landing_parent(&dest_volume, &dest_path, into_zip)?;
+        let dest_path = engine_path(&dest_app);
         if out_of_zip || into_zip {
             refuse_per_source_leaves_here(&config.leaves, &dest_path)?;
         }
@@ -517,10 +516,10 @@ impl crate::Operations {
             events,
             source_volume_id,
             source_volume,
-            source_paths,
+            typed_sources,
             dest_volume_id,
             dest_volume,
-            dest_path,
+            dest_app,
             config,
             TargetNames::default(),
             initiator,
@@ -539,13 +538,16 @@ impl crate::Operations {
         &self,
         events: Arc<dyn OperationEventSink>,
         source_volume_id: String,
-        source_paths: Vec<PathBuf>,
+        source_paths: Vec<AppPathBuf>,
         dest_volume_id: String,
         dest_path: String,
         config: VolumeCopyConfig,
         initiator: Initiator,
         expected_sources: Option<ExpectedSources>,
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
+        // `x/link/` names the link, ❌ never its target (`wire_paths.rs`): the route
+        // trims the sources as it hands them on.
+        let dest_path = text_without_trailing_separators(dest_path);
         let recipe = retry::RetryRecipe {
             start: retry::RetryStart::Copy,
             events: Arc::clone(&events),
@@ -581,13 +583,16 @@ impl crate::Operations {
         &self,
         events: Arc<dyn OperationEventSink>,
         source_volume_id: String,
-        source_paths: Vec<PathBuf>,
+        source_paths: Vec<AppPathBuf>,
         dest_volume_id: String,
         dest_path: String,
         config: VolumeCopyConfig,
         initiator: Initiator,
         expected_sources: Option<ExpectedSources>,
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
+        // `x/link/` names the link, ❌ never its target (`wire_paths.rs`): the route
+        // trims the sources as it hands them on.
+        let dest_path = text_without_trailing_separators(dest_path);
         let recipe = retry::RetryRecipe {
             start: retry::RetryStart::Move,
             events: Arc::clone(&events),
@@ -629,44 +634,71 @@ impl crate::Operations {
         &self,
         events: Arc<dyn OperationEventSink>,
         volume_id: String,
-        renames: Vec<(PathBuf, String)>,
+        renames: Vec<(AppPathBuf, String)>,
         dest_path: String,
         config: VolumeCopyConfig,
         initiator: Initiator,
         expected_sources: Option<ExpectedSources>,
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
-        let target_names =
-            TargetNames::new(renames.iter().cloned()).map_err(|NotAName(name)| WriteOperationError::InvalidName {
-                path: name,
-                message: "a new name is one name, not a path".into(),
-            })?;
-        let (sources, names): (Vec<PathBuf>, Vec<String>) = renames.into_iter().unzip();
+        let (typed_sources, names): (Vec<AppPathBuf>, Vec<String>) = renames.into_iter().unzip();
+        let dest_path = text_without_trailing_separators(dest_path);
+        // Keyed by the source as the drivers carry it (`engine_twin`: `x/link/` names the
+        // link, so its trailing `/` goes, as `engine_path` trims it for the bodies), each
+        // name read as ONE name by the app path's rules (a POSIX server's `a\b` too). A raw
+        // `/a/x/` keyed as sent missed the driver's `/a/x`, landed under its own name, and
+        // reported done having renamed nothing.
+        let target_names = TargetNames::new(
+            typed_sources
+                .iter()
+                .map(|source| engine_twin(source))
+                .zip(names.iter().cloned()),
+        )
+        .map_err(|NotAName(name)| WriteOperationError::InvalidName {
+            path: name,
+            message: "a new name is one name, not a path".into(),
+        })?;
+        let sources: Vec<PathBuf> = typed_sources.iter().map(|source| engine_path(source)).collect();
         // Never the person's own home folder, nor a folder holding it (`home_folder.rs`).
         if let Some(refusal) = self.home_folder_guard(&volume_id, &sources, HomeFolderAction::Rename) {
             return Err(refusal);
         }
         // Plain `get`: the route gates below refuse an in-zip or `.git` source or target.
         let Some(volume) = self.host().volumes().get(&volume_id) else {
-            return Err(source_volume_missing(self.host(), &volume_id, &sources).await);
+            return Err(source_volume_missing(self.host(), &volume_id, &typed_sources).await);
         };
-        let dest_path = resolve_dest_path(&volume, dest_path);
+        let dest_app = resolve_dest_path(&volume, &dest_path).map_err(|_| no_such_destination(&dest_path))?;
         // A rename runs on the drive itself, and a route (inside a `.zip`, or a repo's
         // `.git/<category>/` trees) serves these paths read-only (`routed_writes.rs`).
-        if let Some((routed, _)) = first_routed(self.host(), &volume_id, sources.iter().map(PathBuf::as_path)).await {
+        if let Some((routed, _)) = first_routed(self.host(), &volume_id, &typed_sources).await {
             return Err(routed_transfer_refusal(&routed, ReadOnlySide::Source));
         }
-        let targets: Vec<PathBuf> = names.iter().map(|name| dest_path.join(name)).collect();
-        if let Some((routed, _)) = first_routed(self.host(), &volume_id, targets.iter().map(PathBuf::as_path)).await {
+        // Each target by the TYPED join under the destination, ❌ never `Path::join`: on
+        // Windows that joins a POSIX volume's `/repo/a.zip` and `x` as `/repo/a.zip\x`, one
+        // name the route gate below can't see inside the zip, so the move went in unrefused.
+        let under = cmdr_fs::app_path::ListedFolder::new(&dest_app);
+        let targets: Vec<AppPathBuf> = names
+            .iter()
+            .map(|name| {
+                cmdr_fs::app_path::AppName::from_listed_text(name)
+                    .ok()
+                    .and_then(|app_name| under.join(&app_name).ok())
+                    .ok_or_else(|| WriteOperationError::InvalidName {
+                        path: name.clone(),
+                        message: "a new name is one name, not a path".into(),
+                    })
+            })
+            .collect::<Result<_, _>>()?;
+        if let Some((routed, _)) = first_routed(self.host(), &volume_id, &targets).await {
             return Err(routed_transfer_refusal(&routed, ReadOnlySide::Destination));
         }
         self.move_between_volumes(
             events,
             volume_id.clone(),
             Arc::clone(&volume),
-            sources,
+            typed_sources,
             volume_id,
             volume,
-            dest_path,
+            dest_app,
             config,
             target_names,
             initiator,
@@ -692,7 +724,7 @@ impl crate::Operations {
         &self,
         events: Arc<dyn OperationEventSink>,
         source_volume_id: String,
-        source_paths: Vec<PathBuf>,
+        source_paths: Vec<AppPathBuf>,
         dest_volume_id: String,
         dest_zip_path: String,
         config: VolumeCopyConfig,
@@ -700,36 +732,30 @@ impl crate::Operations {
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
         // Route a routed source batch to its read-only volume, so compressing reads
         // through it: from inside a `.zip`, or from a repo's snapshots.
-        if let Some(path) = self.source_on_another_volume(&source_volume_id, &source_paths).await {
-            return Err(WriteOperationError::SourcesSpanVolumes {
-                path: path.display().to_string(),
-            });
-        }
-        let Some((source_volume, _source_route)) = self
-            .resolve_source_volume(&source_volume_id, source_paths.first())
-            .await
-        else {
-            return Err(source_volume_missing(self.host(), &source_volume_id, &source_paths).await);
-        };
+        let (source_volume, _source_route) = self.one_source_volume(&source_volume_id, &source_paths).await?;
 
         // A new `.zip` resolves to its PARENT drive (nothing routes through an archive
         // that does not exist). `compress_start` owns staging and publication there.
-        let Some(dest_volume) = self
-            .host()
-            .volumes()
-            .resolve(&dest_volume_id, Path::new(&dest_zip_path))
-            .await
-            .volume
-        else {
+        // Anchored on the drive first, typed, so the route question gets the place
+        // the box names (`resolve_destination` does the same, #1369).
+        let volumes: &dyn host::OperationVolumes = self.host().volumes();
+        let Some(drive) = volumes.get(&dest_volume_id) else {
+            return Err(dest_volume_missing(self.host(), &dest_volume_id, &dest_zip_path).await);
+        };
+        let anchored = resolve_dest_path(&drive, &dest_zip_path).map_err(|_| no_such_destination(&dest_zip_path))?;
+        let Some(dest_volume) = volumes.resolve(&dest_volume_id, &anchored).await.volume else {
             return Err(dest_volume_missing(self.host(), &dest_volume_id, &dest_zip_path).await);
         };
 
-        let dest_zip_path = resolve_dest_path(&dest_volume, dest_zip_path);
+        let dest_zip_path = resolve_dest_path(&dest_volume, anchored.as_str())
+            .map(|anchored| engine_path(&anchored))
+            .map_err(|_| no_such_destination(&dest_zip_path))?;
 
         self.compress_start_leaving_out(
             events,
             source_volume,
-            source_paths,
+            // `x/link/` names the link, ❌ never its target (`wire_paths.rs`).
+            engine_paths(&source_paths),
             dest_zip_path,
             dest_volume_id,
             config.conflict_resolution,
@@ -737,12 +763,13 @@ impl crate::Operations {
             config.compression_level,
             config.preview_id.clone(),
             initiator,
-            config.mac_only_files,
+            config.os_junk_files,
         )
         .await
     }
 }
 
+mod destination;
 mod retry;
 #[cfg(test)]
 mod tests;

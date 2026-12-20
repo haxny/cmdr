@@ -1,10 +1,14 @@
 import type {
   CompressedSizeEstimate,
+  NamePortabilityTally,
   DeviceReadiness,
   FavoriteTarget,
   GitEntryMeta,
   ListingErrorReason,
   ResticSnapshotMeta,
+  ServerMeta,
+  ShareListError,
+  ShareMeta,
   TagRef,
 } from '#lib/ipc/bindings.js'
 
@@ -104,6 +108,18 @@ export interface FileEntry {
    */
   resticMeta?: ResticSnapshotMeta
   /**
+   * What a share row on a server's share list (`smb://<server>`) says about its
+   * share: the server's own description of it, shown as the server set it.
+   */
+  shareMeta?: ShareMeta
+  /**
+   * What a server's row on the Servers list (`smb://` on the `network` volume) says
+   * about its server, as facts: the row's own id, protocol, address, status, and
+   * account. Rust decides the rows (`network/servers_listing.rs`); the frontend words
+   * them.
+   */
+  serverMeta?: ServerMeta
+  /**
    * The file's bytes sit in cold storage (S3 Glacier Flexible Retrieval or Deep
    * Archive) and can't be read until someone restores them. The row shows an
    * "archived" glyph; a read answers `coldStorage`. Set by the backend listing;
@@ -168,7 +184,7 @@ export interface StreamingListingStartResult {
 // tauri-specta. Import them from `#lib/tauri-commands`.
 
 /** Action kind for errors that require a specific user action (mirrors Rust `ErrorActionKind`). */
-export type ErrorActionKind = 'open_privacy_settings' | 'open_smb_encryption_setting'
+export type ErrorActionKind = 'open_privacy_settings' | 'open_smb_encryption_setting' | 'sign_in_to_server'
 
 /**
  * Rendered, displayable error copy for `ErrorPane`. The backend ships a typed,
@@ -192,6 +208,9 @@ export interface FriendlyError {
   /** Set on a folder behind a link to another server nobody allowed: the pair the error
    *  screen's button asks about. */
   linkConsent?: { server: string; target: string }
+  /** Set on a server's share list the server refused: what it answered, which the
+   *  error screen's Sign in asks about and a `missing_dependency` shows the install of. */
+  shareListRefusal?: ShareListError
 }
 
 /**
@@ -259,7 +278,7 @@ export type LocationCategory =
  * and the backoff loop owns recovery, `needs_sign_in` = the backend stopped
  * retrying because a credential is missing, `needs_host_key_approval` = SFTP's
  * server key isn't the trusted one, `saved` = a pinned place that isn't connected
- * and has nothing in flight. A local disk, a favorite, and the hub row carry no
+ * and has nothing in flight. A local disk, a favorite, and the Servers row carry no
  * value at all.
  *
  * ❌ Never test this with `!= null` — that used to mean "is this SMB" and no
@@ -520,4 +539,7 @@ export interface ScanPreviewTotals {
   /** Estimated compressed size (Compress mode, local sources only); `null`
    *  otherwise. Mirrors `ScanPreviewCompleteEvent.estimatedCompressedBytes`. */
   estimatedCompressedBytes?: CompressedSizeEstimate | null
+  /** A transfer's names Windows can't use as they are; `null` otherwise. Mirrors
+   *  `ScanPreviewCompleteEvent.namePortability`. */
+  namePortability?: NamePortabilityTally | null
 }

@@ -67,7 +67,10 @@ async fn smb_integration_copy_100_unique_files_no_cross_contamination() {
     let smb_vol = Arc::new(make_docker_volume().await);
     let src_dir = test_dir_name();
     ensure_clean(&smb_vol, &src_dir).await;
-    smb_vol.create_directory(Path::new(&src_dir)).await.unwrap();
+    smb_vol
+        .create_directory(&cmdr_operations::testing::app_path_of(Path::new(&src_dir)))
+        .await
+        .unwrap();
     let vol: Arc<dyn Volume> = smb_vol.clone();
 
     // Fixture: create 100 files on the SMB source, serially. Parallel
@@ -80,9 +83,12 @@ async fn smb_integration_copy_100_unique_files_no_cross_contamination() {
     for i in 0..FILE_COUNT {
         let name = format!("f_{:03}.bin", i);
         let smb_path = format!("{}/{}", src_dir, name);
-        vol.create_file(Path::new(&smb_path), &expected_content(i))
-            .await
-            .unwrap();
+        vol.create_file(
+            &cmdr_operations::testing::app_path_of(Path::new(&smb_path)),
+            &expected_content(i),
+        )
+        .await
+        .unwrap();
         source_paths.push(PathBuf::from(smb_path));
     }
     log::info!(
@@ -90,12 +96,12 @@ async fn smb_integration_copy_100_unique_files_no_cross_contamination() {
         fixture_start.elapsed()
     );
 
-    // Destination: local TempDir wrapped in a LocalPosixVolume. We feed the
+    // Destination: local TempDir wrapped in a LocalVolume. We feed the
     // copy pipeline the same way production does (SMB volume → Local
     // volume → `copy_volumes_with_progress`). `dest_path` is "/" relative to
     // the local volume root (i.e. the TempDir itself).
     let local_dir = tempfile::TempDir::new().expect("create TempDir");
-    let dest_vol: Arc<dyn Volume> = Arc::new(cmdr_local::LocalPosixVolume::local_folder(
+    let dest_vol: Arc<dyn Volume> = Arc::new(cmdr_local::LocalVolume::local_folder(
         "dest",
         local_dir.path().to_path_buf(),
         crate::volume_host::host(),
@@ -111,9 +117,9 @@ async fn smb_integration_copy_100_unique_files_no_cross_contamination() {
         "test-op-100-unique",
         &state,
         Arc::clone(&vol),
-        &source_paths,
+        &cmdr_operations::testing::app_paths_of(&source_paths),
         Arc::clone(&dest_vol),
-        Path::new("/"),
+        &cmdr_operations::testing::app_path_of(Path::new("/")),
         &config,
     )
     .await;
@@ -337,8 +343,10 @@ async fn run_concurrent_write_pass(
     let unique_prefix = format!("{TEST_PREFIX_ROOT}{pid}-{ts}-n{n_files}");
 
     let dest_dir_abs = mount_path.join(unique_prefix.trim_start_matches('/'));
-    let _ = vol.create_directory(&mount_path.join("_test")).await;
-    vol.create_directory(&dest_dir_abs)
+    let _ = vol
+        .create_directory(&cmdr_operations::testing::app_path_of(&mount_path.join("_test")))
+        .await;
+    vol.create_directory(&cmdr_operations::testing::app_path_of(&dest_dir_abs))
         .await
         .expect("create unique dest dir");
 
@@ -370,7 +378,7 @@ async fn run_concurrent_write_pass(
         let progress = |_| -> std::ops::ControlFlow<()> { std::ops::ControlFlow::Continue(()) };
         let bytes = vol
             .write_from_stream(
-                &dest_abs,
+                &cmdr_operations::testing::app_path_of(&dest_abs),
                 WriteMode::CreateOrReplace,
                 StreamLength::Known(size),
                 stream,
@@ -382,7 +390,7 @@ async fn run_concurrent_write_pass(
     }
     log::info!("regression: pre-upload done");
 
-    let src_vol: Arc<dyn Volume> = Arc::new(cmdr_local::LocalPosixVolume::local_folder(
+    let src_vol: Arc<dyn Volume> = Arc::new(cmdr_local::LocalVolume::local_folder(
         "regression-src",
         local_dir.path().to_path_buf(),
         crate::volume_host::host(),
@@ -409,9 +417,9 @@ async fn run_concurrent_write_pass(
             "regression-op",
             &state,
             Arc::clone(&src_vol),
-            &source_rel_paths,
+            &cmdr_operations::testing::app_paths_of(&source_rel_paths),
             Arc::clone(&dst_vol),
-            &dest_dir_abs,
+            &cmdr_operations::testing::app_path_of(&dest_dir_abs),
             &config,
         ),
     )
@@ -502,7 +510,7 @@ async fn smb_integration_concurrent_streaming_writes_no_deadlock() {
     crate::file_system::set_smb_concurrency(8);
 
     let vol = Arc::new(connect_docker_smb_volume(port, "cmdr-regression-maxreadsize").await);
-    let mount_path = vol.root().to_path_buf();
+    let mount_path = vol.root().as_std_legacy().to_path_buf();
 
     let result = std::panic::AssertUnwindSafe(run_concurrent_write_pass(
         Arc::clone(&vol),

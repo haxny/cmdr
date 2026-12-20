@@ -161,6 +161,29 @@
     },
     {
       "page": "/trust",
+      "anchor": "windows",
+      "paths": [
+        "apps/desktop/src-tauri/src/secrets/platform/windows/**",
+        "apps/desktop/src-tauri/src/secrets/mod.rs",
+        "apps/desktop/src-tauri/src/managed_policy/platform/windows/**",
+        "apps/desktop/src-tauri/src/managed_policy/platform/registry_values.rs",
+        "apps/desktop/src-tauri/src/managed_policy/policies.json",
+        "apps/desktop/src-tauri/src/updater/**",
+        "apps/desktop/src-tauri/tauri.windows.conf.json",
+        "apps/desktop/src-tauri/src/tools/sensitive.rs",
+        "apps/desktop/src-tauri/src/tools/sensitive/**",
+        "apps/desktop/src-tauri/src/config.rs",
+        "apps/desktop/src-tauri/src/data_wipe/**",
+        "apps/desktop/src-tauri/src/crash_reporter/platform/windows.rs",
+        "apps/desktop/src-tauri/src/licensing/device_id/platform/windows.rs",
+        "apps/desktop/src-tauri/src/platform/windows/**",
+        "apps/website/src/lib/trust-mdm.ts",
+        "apps/website/src/lib/release.ts",
+        "scripts/release-assets/manifest/**"
+      ]
+    },
+    {
+      "page": "/trust",
       "anchor": "subprocessor-changes",
       "paths": [
         "apps/website/src/lib/trust.ts",
@@ -206,7 +229,8 @@
         "apps/api-server/src/website/**",
         "apps/api-server/migrations/*.sql",
         "apps/api-server/scripts/setup-cf-infra.sh",
-        "apps/website/src/pages/privacy-policy.astro"
+        "apps/website/src/pages/privacy-policy.astro",
+        "apps/desktop/src-tauri/src/agent/chat/session.rs"
       ]
     },
     {
@@ -250,7 +274,7 @@
         "apps/desktop/src/lib/settings/definitions/ai.ts",
         "apps/desktop/src-tauri/src/tauri_builder.rs",
         "apps/desktop/src-tauri/src/network/mdns_discovery.rs",
-        "apps/desktop/src-tauri/src/updater/local_network_refresh.rs",
+        "apps/desktop/src-tauri/src/updater/platform/macos/local_network_refresh.rs",
         "apps/desktop/src-tauri/src/after_update.rs",
         "crates/cmdr-adb/src/server.rs"
       ]
@@ -275,7 +299,11 @@
         "apps/desktop/src-tauri/src/agent/chat/context/**",
         "apps/desktop/src-tauri/src/agent/suggested_ops/**",
         "crates/cmdr-index/src/media_index/**",
-        "apps/desktop/src/lib/ai/**"
+        "apps/desktop/src/lib/ai/**",
+        "apps/desktop/src-tauri/src/about/model.rs",
+        "apps/desktop/src-tauri/src/about/verdict/**",
+        "crates/cmdr-about/src/model.rs",
+        "apps/desktop/src-tauri/src/agent/prompts/about_verdict*.md"
       ]
     },
     {
@@ -395,7 +423,8 @@
         ".github/rulesets/**",
         "scripts/land/**",
         ".github/workflows/ci.yml",
-        "AGENTS.md"
+        "AGENTS.md",
+        ".github/actions/red-run-issue/**"
       ]
     },
     {
@@ -414,7 +443,9 @@
         "scripts/check/checks/registry.go",
         "fuzz/fuzz_targets/**",
         "apps/desktop/test/**",
-        "scripts/soak-smb.sh"
+        "scripts/soak-smb.sh",
+        ".github/workflows/windows-lane.yml",
+        "scripts/windows-test-baseline/**"
       ]
     },
     {
@@ -448,7 +479,9 @@
         "scripts/release-ci-gate.sh",
         "scripts/release-codeql-gate.sh",
         "scripts/release-mirror/**",
-        "docs/guides/releasing.md"
+        "docs/guides/releasing.md",
+        "crates/cmdr-update-manifest/**",
+        "scripts/release-assets/**"
       ]
     },
     {
@@ -479,7 +512,9 @@
         "docs/guides/releasing.md",
         "docs/notes/system-requirements-and-es2025.md",
         "scripts/check/checks/desktop-rust-macos-availability.go",
-        "SECURITY.md"
+        "SECURITY.md",
+        ".github/workflows/windows-lane.yml",
+        "scripts/windows-test-baseline/**"
       ]
     },
     {
@@ -547,7 +582,12 @@
     {
       "page": "/trust/accessibility-guide",
       "anchor": "screen-readers",
-      "paths": ["apps/desktop/src/lib/file-explorer/**", "apps/desktop/src/lib/ui/**"]
+      "paths": [
+        "apps/desktop/src/lib/file-explorer/**",
+        "apps/desktop/src/lib/ui/**",
+        "apps/desktop/src/lib/settings/components/SettingRow.svelte",
+        "apps/desktop/src/lib/tooltip/**"
+      ]
     },
     {
       "page": "/trust/accessibility-guide",

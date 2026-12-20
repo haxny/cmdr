@@ -7,6 +7,8 @@
 //! queue is `diff_emitter.rs`, and the orphan reaper is `orphan_reaper.rs`.
 
 use crate::rt::Instant;
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -16,10 +18,11 @@ use crate::Inner;
 use crate::diff_emitter::{CacheWrite, Publish};
 use crate::host::{ListingVolumes, ScratchVisibility};
 use crate::name_filter::NameFilter;
+use crate::patch_log::{Observed, PatchLog};
 use crate::path_index::PathIndexCache;
 pub(crate) use crate::pipeline::OverlayRows;
 use crate::pipeline::{ListedDates, Prepared};
-use crate::reread::ReadGeneration;
+use crate::read_generation::ReadGeneration;
 use crate::sorting::{EffectiveSort, sort_entries};
 use crate::visible_rows::{ScratchProjection, VisibleRows, VisibleRowsCache};
 use cmdr_collation::NameCollator;
@@ -77,25 +80,40 @@ impl Inner {
 /// never reached that pane and the user acted on files already gone (ERR-QW42X,
 /// ERR-46A6B). So every stored listing and every lookup builds its path through
 /// [`ListingPath::on_volume`], which asks the volume (`Volume::listing_path`).
-/// ❌ No `From<PathBuf>` and no `PartialEq<Path>`: a raw path can't be stored or
-/// compared without passing through it.
+/// ❌ No `From<AppPathBuf>` and no `PartialEq<AppPath>`: a raw path can't be
+/// stored or compared without passing through it.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct ListingPath(PathBuf);
+pub(crate) struct ListingPath(AppPathBuf);
 
 impl ListingPath {
     /// `path` in the spelling `volume_id`'s volume keys listings under; verbatim
     /// when `volumes` serves nothing under that id.
     ///
     /// ❗ Call it before taking the cache: it asks the host's volume seam.
-    pub(crate) fn on_volume(volumes: &dyn ListingVolumes, volume_id: &str, path: &Path) -> Self {
+    pub(crate) fn on_volume(volumes: &dyn ListingVolumes, volume_id: &str, path: &AppPath) -> Self {
         let volume = volumes.get(volume_id);
-        Self(volume.map_or_else(|| path.to_path_buf(), |volume| volume.listing_path(path)))
+        Self(volume.map_or_else(|| path.to_owned(), |volume| volume.listing_path(path)))
     }
 
     /// The canonical spelling, for a re-read or a log line.
-    pub(crate) fn as_path(&self) -> &Path {
+    pub(crate) fn as_path(&self) -> &AppPath {
         &self.0
     }
+}
+
+/// A path the backends' listing seam (`cmdr_fs::volume::host::ListingHost`) hands
+/// the engine as `std::path`, as the app path the engine keys listings on, byte
+/// for byte. ❗ The engine's one way in from that seam: it speaks `std::path`
+/// until the write engine's oracle callers (`cmdr-operations`) hold app paths, and
+/// every `&Path` entry point (`directory_changed`, `authoritative_listing`,
+/// `refresh_archive_listings`, `listings_for_local_path`) crosses here.
+pub(crate) fn from_host_seam(path: &Path) -> Cow<'_, AppPath> {
+    AppPath::legacy_unchecked(path)
+}
+
+/// [`from_host_seam`]'s way back out, for `open_listing_paths`' answer.
+pub(crate) fn to_host_seam(path: &AppPath) -> PathBuf {
+    path.as_std_legacy().into_owned()
 }
 
 /// Cached directory listing for on-demand virtual scrolling.
@@ -175,6 +193,13 @@ pub(crate) struct CachedListing {
     /// The newest full re-read that landed here, by when it started reading.
     /// A re-read older than this is dropped (`reread.rs`).
     pub(crate) published_generation: ReadGeneration,
+    /// How many reads of this listing are in flight: full re-reads and the
+    /// checks after them (`ReadInFlight`). Only while it's above zero does a
+    /// patch go in `patch_log`, which empties when it's back to zero.
+    pub(crate) reads_in_flight: u32,
+    /// The names patched while a read was in flight, for its landing to check
+    /// again (`patch_log.rs`).
+    pub(crate) patch_log: PatchLog,
     /// The hidden count ([`Self::hidden_count`]) the pane last heard, from any
     /// answer that carries one. A change that moves no row publishes only when
     /// its count moved off this, so a dotfile coming or going in a folder that
@@ -198,7 +223,7 @@ impl CachedListing {
     pub(crate) fn new(
         engine: &Inner,
         volume_id: String,
-        path: PathBuf,
+        path: AppPathBuf,
         prepared: Prepared,
         include_hidden: bool,
         sort_by: SortColumn,
@@ -237,6 +262,8 @@ impl CachedListing {
             epoch: engine.epoch,
             overlay_rows,
             published_generation: ReadGeneration::INSERT,
+            reads_in_flight: 0,
+            patch_log: PatchLog::default(),
             reported_hidden_count: 0,
         }
     }
@@ -250,6 +277,26 @@ impl CachedListing {
     /// the directory.
     pub(crate) fn set_overlay_rows(&mut self, count: usize) {
         self.overlay_rows = count;
+    }
+
+    /// Whether a read of this listing is in flight, so a patch must be noted
+    /// (`patch_log.rs`). False in the normal case, where noting costs nothing.
+    pub(crate) fn tracks_patches(&self) -> bool {
+        self.reads_in_flight > 0
+    }
+
+    /// Notes a patch to `name` that saw `observed`, if a read is in flight.
+    /// Call it under the cache write lock with `Inner::read_generation_now` as
+    /// `now`; `observed` runs only when the patch is noted.
+    pub(crate) fn note_patch(&mut self, name: &str, now: ReadGeneration, observed: impl FnOnce() -> Observed) {
+        if self.tracks_patches() {
+            self.patch_log.note(name, now, observed());
+        }
+    }
+
+    /// Whether a patch to `name` landed at or after `since` (`PatchLog::patched_since`).
+    pub(crate) fn patched_since(&self, name: &str, since: Option<ReadGeneration>) -> bool {
+        since.is_some_and(|since| self.patch_log.patched_since(name, since))
     }
 
     /// Whether a listing overlay contributed any of these rows.

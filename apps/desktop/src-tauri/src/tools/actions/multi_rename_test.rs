@@ -5,6 +5,11 @@ use crate::agent::types::{ProposalStatus, ProposalVerb};
 
 const DIR: &str = "/trips/lisbon";
 
+/// [`DIR`] as the pane's typed folder.
+fn dir() -> &'static AppPath {
+    AppPath::from_normalized(DIR).expect("a canonical folder")
+}
+
 fn file(name: &str) -> FileEntry {
     FileEntry {
         size: Some(100),
@@ -21,6 +26,7 @@ fn preview_of(params: Value, folder: &[FileEntry], batch: &[&str]) -> Vec<Previe
     preview_names(
         &compiled,
         Path::new(DIR),
+        NameRules::POSIX,
         &names,
         folder,
         &NameEdits::default(),
@@ -184,7 +190,7 @@ fn a_dry_run_pages_the_preview_and_counts_every_row() {
     let batch: Vec<&str> = batch.iter().map(String::as_str).collect();
     let rows = preview_of(json!({ "nameMask": "trip_[C]" }), &folder, &batch);
 
-    let page = dry_run_page(Path::new(DIR), &rows, 1, 2, RowFilter::All);
+    let page = dry_run_page(dir(), &rows, 1, 2, RowFilter::All);
     assert_eq!(page.counts.ready, 5);
     assert_eq!((page.total, page.start, page.returned, page.truncated), (5, 1, 2, true));
     let names: Vec<_> = page
@@ -194,7 +200,7 @@ fn a_dry_run_pages_the_preview_and_counts_every_row() {
         .collect();
     assert_eq!(names, vec![("img2.jpg", "trip_2.jpg"), ("img3.jpg", "trip_3.jpg")]);
 
-    let last = dry_run_page(Path::new(DIR), &rows, 4, 2, RowFilter::All);
+    let last = dry_run_page(dir(), &rows, 4, 2, RowFilter::All);
     assert_eq!((last.returned, last.truncated), (1, false));
 }
 
@@ -204,7 +210,7 @@ fn the_problems_filter_keeps_only_flagged_rows() {
     let folder = vec![file("a.jpg"), file("b.jpg"), file("taken.jpg")];
     // `a` and `b` both become `taken.jpg`, which a file that stays already holds.
     let rows = preview_of(json!({ "nameMask": "taken" }), &folder, &["a.jpg", "b.jpg"]);
-    let page = dry_run_page(Path::new(DIR), &rows, 0, 50, RowFilter::Problems);
+    let page = dry_run_page(dir(), &rows, 0, 50, RowFilter::Problems);
     assert_eq!(page.counts.problems, 2);
     assert_eq!(page.total, 2);
     assert!(page.rows.iter().all(|r| r.status.is_problem()));
@@ -231,7 +237,7 @@ fn a_proposal_stages_the_ready_rows_as_one_pending_rename_group() {
     );
     assert_eq!(Counts::of(&rows).problems, 1, "gone.jpg is Missing");
 
-    let group = rename_group("root", Path::new(DIR), &rows, &folder, Some("Tag the trip".into())).expect("ready rows");
+    let group = rename_group("root", dir(), &rows, &folder, Some("Tag the trip".into())).expect("ready rows");
     let conn = migrated_conn();
     let sweep = NewSweep {
         conversation_id: None,
@@ -245,7 +251,7 @@ fn a_proposal_stages_the_ready_rows_as_one_pending_rename_group() {
     let stored = get_group(&conn, group_id).expect("read").expect("group exists");
     assert_eq!(stored.verb, ProposalVerb::Rename);
     assert_eq!(stored.status, ProposalStatus::Pending);
-    assert_eq!(stored.destination.as_deref(), Some(DIR));
+    assert_eq!(stored.destination.as_ref().map(|p| p.as_str()), Some(DIR));
     assert_eq!(stored.display_name, "Rename two files in lisbon");
 
     let ops = page_ops(&conn, group_id, 100, 0).expect("ops");
@@ -266,12 +272,39 @@ fn a_proposal_stages_the_ready_rows_as_one_pending_rename_group() {
     );
 }
 
+/// A drive folder's rows join by the app path's own `/`, on every OS: a `Path` join gave
+/// `C:/trips/lisbon\a.jpg` on Windows, a source the approval couldn't find. A listed name
+/// holding `\` (another OS's listing) can't be one name there, so the batch refuses typed.
+#[test]
+fn a_drive_folders_rows_join_with_the_app_paths_slash() {
+    let folder = AppPath::from_normalized_as("C:/trips/lisbon", cmdr_fs::app_path::PathFlavor::Windows)
+        .expect("a canonical drive folder");
+    let entries = vec![file("a.jpg")];
+    let rows = preview_of(json!({ "nameMask": "[N]_x" }), &entries, &["a.jpg"]);
+    let group = rename_group("root", folder, &rows, &entries, None).expect("a ready row");
+    let GroupIntent::Rename { parent, renames } = group.intent else {
+        panic!("a rename group");
+    };
+    assert_eq!(parent, "C:/trips/lisbon");
+    let sources: Vec<&str> = renames.iter().map(|r| r.source_path.as_str()).collect();
+    assert_eq!(sources, vec!["C:/trips/lisbon/a.jpg"]);
+
+    let entries = vec![file("a\\b.jpg")];
+    let rows = preview_of(json!({ "nameMask": "[N]_x" }), &entries, &["a\\b.jpg"]);
+    assert_eq!(
+        rename_group("root", folder, &rows, &entries, None).expect_err("not one name under a drive"),
+        ProposalRefusal::NameNotJoinable {
+            name: "a\\b.jpg".to_owned()
+        }
+    );
+}
+
 #[test]
 fn a_batch_with_nothing_ready_is_refused_rather_than_staged_empty() {
     let folder = vec![file("a.jpg")];
     let rows = preview_of(json!({}), &folder, &["a.jpg"]);
     assert_eq!(
-        rename_group("root", Path::new(DIR), &rows, &folder, None).expect_err("nothing ready"),
+        rename_group("root", dir(), &rows, &folder, None).expect_err("nothing ready"),
         ProposalRefusal::NothingReady
     );
 }
@@ -279,14 +312,15 @@ fn a_batch_with_nothing_ready_is_refused_rather_than_staged_empty() {
 // ── Media fields ──────────────────────────────────────────────────────────────
 
 mod media {
+    use std::path::PathBuf;
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{Arc, Mutex};
     use std::time::Duration;
 
-    use chrono::NaiveDate;
     use cmdr_listing::testing::{TestListing, TestListingGuard};
     use cmdr_local::reading::list_directory_core;
     use cmdr_media_meta::{MediaFacts, MediaField, ReadError};
+    use jiff::civil::date;
 
     use super::*;
     use crate::ignore_poison::IgnorePoison;
@@ -306,10 +340,15 @@ mod media {
         let entries = list_directory_core(&dir, &crate::listing_host::backends::AppListings).expect("the dir lists");
         let listing = TestListing::new()
             .volume("root")
-            .path(dir.to_path_buf())
+            .path(crate::test_support::native_app_path(&dir).as_str())
             .entries(entries.clone())
             .insert(crate::listing_host::listings(), tag);
         (dir, entries, listing)
+    }
+
+    /// A scratch folder's native path as the app path a pane shows it at.
+    fn as_app(dir: &Path) -> AppPathBuf {
+        AppPathBuf::from_native_unicode(dir).expect("a scratch folder is plain text")
     }
 
     /// Which files a reader was handed.
@@ -343,7 +382,7 @@ mod media {
     fn facts(job: &FileJob) -> Result<MediaFacts, ReadError> {
         match job.name.as_str() {
             "photo.jpg" => Ok(MediaFacts {
-                taken: NaiveDate::from_ymd_opt(2024, 5, 6).and_then(|d| d.and_hms_opt(7, 8, 9)),
+                taken: Some(date(2024, 5, 6).at(7, 8, 9, 0)),
                 ..MediaFacts::default()
             }),
             "song.mp3" => Ok(MediaFacts {
@@ -397,7 +436,7 @@ mod media {
         let sheet = read_sheet(&listing, loader(&Calls::default(), facts)).await;
 
         let media = read_media(
-            &dir,
+            &as_app(&dir),
             &names(&entries),
             &entries,
             &[],
@@ -409,7 +448,14 @@ mod media {
 
         for spec in specs() {
             let compiled = compile(&spec).expect("compiles");
-            let ours = preview(&compiled, &dir, &names(&entries), &entries, Some(&media));
+            let ours = preview(
+                &compiled,
+                &dir,
+                NameRules::POSIX,
+                &names(&entries),
+                &entries,
+                Some(&media),
+            );
             let theirs = app_multi_rename()
                 .preview(&sheet, &spec)
                 .expect("the sheet previews")
@@ -417,7 +463,14 @@ mod media {
             assert_eq!(ours, theirs, "{}", spec.name_mask);
         }
         let compiled = compile(&specs()[0]).expect("compiles");
-        let rows = preview(&compiled, &dir, &names(&entries), &entries, Some(&media));
+        let rows = preview(
+            &compiled,
+            &dir,
+            NameRules::POSIX,
+            &names(&entries),
+            &entries,
+            Some(&media),
+        );
         let mut statuses: Vec<_> = rows.iter().map(|r| (r.old_name.as_str(), r.status.clone())).collect();
         statuses.sort_by_key(|(name, _)| *name);
         let field = MediaField::ExifTaken;
@@ -444,7 +497,7 @@ mod media {
 
         let calls = Calls::default();
         let media = read_media(
-            &dir,
+            &as_app(&dir),
             &names(&entries),
             &entries,
             &open,
@@ -458,7 +511,14 @@ mod media {
         let spec = &specs()[2];
         let compiled = compile(spec).expect("compiles");
         assert_eq!(
-            preview(&compiled, &dir, &names(&entries), &entries, Some(&media)),
+            preview(
+                &compiled,
+                &dir,
+                NameRules::POSIX,
+                &names(&entries),
+                &entries,
+                Some(&media)
+            ),
             app_multi_rename()
                 .preview(&sheet, spec)
                 .expect("the sheet previews")
@@ -473,7 +533,7 @@ mod media {
         let (dir, entries, _listing) = folder("mcp-rename-media-cap", &FILES);
         let calls = Calls::default();
 
-        let err = read_media(&dir, &names(&entries), &entries, &[], loader(&calls, facts), 3)
+        let err = read_media(&as_app(&dir), &names(&entries), &entries, &[], loader(&calls, facts), 3)
             .await
             .err()
             .expect("four media files, a cap of three");
@@ -500,7 +560,8 @@ mod media {
         });
         let names = vec!["slow.jpg".to_string()];
 
-        let call = read_media(&dir, &names, &entries, &[], slow, MAX_MEDIA_READS);
+        let folder = as_app(&dir);
+        let call = read_media(&folder, &names, &entries, &[], slow, MAX_MEDIA_READS);
         let timed_out = tokio::time::timeout(Duration::from_millis(200), call).await;
 
         assert!(timed_out.is_err(), "the read was still going");
@@ -525,7 +586,7 @@ mod media {
         let refused = RefusedReads::default();
 
         let media = read_media(
-            &dir,
+            &as_app(&dir),
             &names(&entries),
             &entries,
             &[],
@@ -536,7 +597,14 @@ mod media {
         .expect("the tool reads");
 
         assert_eq!(refused.take(), vec![Protected::PrivateKey]);
-        let rows = preview(&title_mask(), &dir, &names(&entries), &entries, Some(&media));
+        let rows = preview(
+            &title_mask(),
+            &dir,
+            NameRules::POSIX,
+            &names(&entries),
+            &entries,
+            Some(&media),
+        );
         assert_eq!(
             rows[0].status,
             RowStatus::Unreadable {
@@ -556,7 +624,7 @@ mod media {
         let refused = RefusedReads::default();
 
         let media = read_media(
-            &dir,
+            &as_app(&dir),
             &names(&entries),
             &entries,
             &open,
@@ -567,7 +635,14 @@ mod media {
         .expect("the tool reads");
 
         assert_eq!(refused.take(), vec![Protected::PrivateKey]);
-        let rows = preview(&title_mask(), &dir, &names(&entries), &entries, Some(&media));
+        let rows = preview(
+            &title_mask(),
+            &dir,
+            NameRules::POSIX,
+            &names(&entries),
+            &entries,
+            Some(&media),
+        );
         assert!(!rows[0].new_name.contains("PRIVATE KEY"));
         app_multi_rename().close(&sheet);
     }
@@ -582,7 +657,7 @@ mod media {
         let entries = list_directory_core(&folder, &crate::listing_host::backends::AppListings).expect("the dir lists");
         let listing = TestListing::new()
             .volume("root")
-            .path(folder.clone())
+            .path(crate::test_support::native_app_path(&folder).as_str())
             .entries(entries.clone())
             .insert(crate::listing_host::listings(), tag);
         (folder, entries, listing)
@@ -607,7 +682,7 @@ mod media {
         let refused = RefusedReads::default();
 
         let media = read_media(
-            &folder,
+            &as_app(&folder),
             &names(&entries),
             &entries,
             &[],
@@ -619,7 +694,14 @@ mod media {
 
         assert!(calls.is_empty(), "the gate comes before the file is opened");
         assert_eq!(refused.take(), vec![Protected::Credentials]);
-        let rows = preview(&title_mask(), &folder, &names(&entries), &entries, Some(&media));
+        let rows = preview(
+            &title_mask(),
+            &folder,
+            NameRules::POSIX,
+            &names(&entries),
+            &entries,
+            Some(&media),
+        );
         assert_eq!(
             rows[0].status,
             RowStatus::Unreadable {
@@ -630,17 +712,20 @@ mod media {
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_symlink_to_a_protected_file_reads_nothing() {
+        if cmdr_fs::testing::skip_without_symlinks() {
+            return;
+        }
         let (dir, _, _listing) = folder("mcp-rename-gate-link", &[]);
         std::fs::create_dir(dir.join(".ssh")).unwrap();
         std::fs::write(dir.join(".ssh/song.mp3"), b"x").unwrap();
-        std::os::unix::fs::symlink(dir.join(".ssh/song.mp3"), dir.join("song.mp3")).unwrap();
+        cmdr_fs::testing::symlink(dir.join(".ssh/song.mp3"), dir.join("song.mp3")).unwrap();
         let entries = list_directory_core(&dir, &crate::listing_host::backends::AppListings).unwrap();
         let wanted = vec!["song.mp3".to_string()];
         let calls = Calls::default();
         let refused = RefusedReads::default();
 
         read_media(
-            &dir,
+            &as_app(&dir),
             &wanted,
             &entries,
             &[],
@@ -667,7 +752,7 @@ mod media {
         let refused = RefusedReads::default();
 
         let media = read_media(
-            &folder,
+            &as_app(&folder),
             &names(&entries),
             &entries,
             &open,
@@ -678,7 +763,14 @@ mod media {
         .expect("the tool reads");
 
         assert_eq!(refused.take(), vec![Protected::Credentials]);
-        let rows = preview(&title_mask(), &folder, &names(&entries), &entries, Some(&media));
+        let rows = preview(
+            &title_mask(),
+            &folder,
+            NameRules::POSIX,
+            &names(&entries),
+            &entries,
+            Some(&media),
+        );
         assert_ne!(
             rows[0].new_name, "Harder.mp3",
             "the sheet's answer stayed with the sheet"
@@ -695,13 +787,16 @@ mod media {
     /// A folder's worth of refusals is no sign the volume is dying: the rest still read.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn refused_rows_do_not_make_the_loader_give_up_on_the_volume() {
+        if cmdr_fs::testing::skip_without_symlinks() {
+            return;
+        }
         let (dir, _, _listing) = folder("mcp-rename-gate-many", &["photo.jpg"]);
         std::fs::create_dir(dir.join(".ssh")).unwrap();
         let mut wanted = Vec::new();
         for n in 0..6 {
             let name = format!("link{n}.jpg");
             std::fs::write(dir.join(".ssh").join(&name), b"x").unwrap();
-            std::os::unix::fs::symlink(dir.join(".ssh").join(&name), dir.join(&name)).unwrap();
+            cmdr_fs::testing::symlink(dir.join(".ssh").join(&name), dir.join(&name)).unwrap();
             wanted.push(name);
         }
         wanted.push("photo.jpg".to_string());
@@ -713,9 +808,16 @@ mod media {
             ..loader(&calls, facts)
         };
 
-        read_media(&dir, &wanted, &entries, &[], gated(serial, &refused), MAX_MEDIA_READS)
-            .await
-            .expect("the tool reads");
+        read_media(
+            &as_app(&dir),
+            &wanted,
+            &entries,
+            &[],
+            gated(serial, &refused),
+            MAX_MEDIA_READS,
+        )
+        .await
+        .expect("the tool reads");
 
         assert_eq!(refused.take().len(), 6);
         assert_eq!(*calls.0.lock_ignore_poison(), vec!["photo.jpg".to_string()]);
@@ -736,13 +838,13 @@ mod media {
         let app = tauri::test::mock_app();
         let store = PaneStateStore::new();
         store.set_left(PaneState {
-            path: dir.to_string_lossy().into_owned(),
+            path: as_app(&dir).into_string(),
             volume_id: Some("root".to_string()),
             files: ["photo.jpg", "song.mp3"]
                 .iter()
                 .map(|name| PaneFileEntry {
                     name: name.to_string(),
-                    path: dir.join(name).to_string_lossy().into_owned(),
+                    path: as_app(&dir.join(name)).into_string(),
                     ..PaneFileEntry::default()
                 })
                 .collect(),

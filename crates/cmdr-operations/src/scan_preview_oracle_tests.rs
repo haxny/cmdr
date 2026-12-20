@@ -5,8 +5,11 @@
 //! Tauri `AppHandle` plumbing keeps the tests focused on the
 //! oracle-hit-vs-miss-vs-mid-walk decisions.
 
+use cmdr_fs::app_path;
+use cmdr_fs::app_path::AppPath;
+use cmdr_fs::app_path::AppPathBuf;
 use std::future::Future;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
@@ -52,7 +55,7 @@ impl Volume for CountingWatchedVolume {
     fn name(&self) -> &str {
         self.inner.name()
     }
-    fn root(&self) -> &Path {
+    fn root(&self) -> &AppPath {
         self.inner.root()
     }
     fn as_any(&self) -> &dyn std::any::Any {
@@ -61,7 +64,7 @@ impl Volume for CountingWatchedVolume {
 
     fn list_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         on_progress: Option<&'a (dyn Fn(cmdr_fs::volume::ListingProgress) + Sync)>,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
         self.list_dir_calls.fetch_add(1, Ordering::Relaxed);
@@ -70,23 +73,23 @@ impl Volume for CountingWatchedVolume {
 
     fn get_metadata<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
         self.inner.get_metadata(path)
     }
 
-    fn exists<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+    fn exists<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
         self.inner.exists(path)
     }
 
     fn is_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<bool, VolumeError>> + Send + 'a>> {
         self.inner.is_directory(path)
     }
 
-    fn listing_watch_coverage(&self, _path: &Path) -> WatchCoverage {
+    fn listing_watch_coverage(&self, _path: &AppPath) -> WatchCoverage {
         if self.watched.load(Ordering::Relaxed) {
             WatchCoverage::EveryWriter
         } else {
@@ -96,14 +99,14 @@ impl Volume for CountingWatchedVolume {
 
     fn scan_for_copy<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<CopyScanResult, VolumeError>> + Send + 'a>> {
         self.inner.scan_for_copy(path)
     }
 
     fn scan_for_copy_batch_with_boundary<'a>(
         &'a self,
-        paths: &'a [PathBuf],
+        paths: &'a [AppPathBuf],
         boundary: &'a cmdr_fs::volume::ScanBoundary<'a>,
     ) -> Pin<Box<dyn Future<Output = Result<BatchScanResult, VolumeError>> + Send + 'a>> {
         // Reuse the default trait implementation by calling through self.inner.
@@ -228,7 +231,7 @@ async fn scan_preview_uses_authoritative_listing_for_top_level_files() {
         None,
         &on_progress,
         None,
-        cmdr_fs::mac_only_files::MacOnlyFiles::Include,
+        cmdr_fs::os_junk_files::OsJunkFiles::Include,
     )
     .await
     .expect("oracle-aware batch scan should succeed");
@@ -242,9 +245,9 @@ async fn scan_preview_uses_authoritative_listing_for_top_level_files() {
     assert_eq!(result.aggregate.total_bytes, 6000);
     assert_eq!(result.per_path.len(), 3);
     // Order matches the caller's `sources` order, per BatchScanResult contract.
-    assert_eq!(result.per_path[0].0, PathBuf::from("/dcim/a.jpg"));
-    assert_eq!(result.per_path[1].0, PathBuf::from("/dcim/b.jpg"));
-    assert_eq!(result.per_path[2].0, PathBuf::from("/dcim/c.jpg"));
+    assert_eq!(result.per_path[0].0.as_str(), "/dcim/a.jpg");
+    assert_eq!(result.per_path[1].0.as_str(), "/dcim/b.jpg");
+    assert_eq!(result.per_path[2].0.as_str(), "/dcim/c.jpg");
 }
 
 /// Test 2: when `listing_watch_coverage` returns false (watcher dead), the oracle
@@ -260,7 +263,7 @@ async fn scan_preview_falls_through_when_watcher_dead() {
     let vol = Arc::new(CountingWatchedVolume::new("dead-watcher-vol", false));
     // Seed the backend so the cold-path scan can answer correctly.
     vol.inner
-        .create_file(Path::new("/cold/a.jpg"), b"hello-12byte")
+        .create_file(app_path!("/cold/a.jpg"), b"hello-12byte")
         .await
         .unwrap();
     panes.show_volume(&vid, vol.clone() as Arc<dyn Volume>);
@@ -283,7 +286,7 @@ async fn scan_preview_falls_through_when_watcher_dead() {
         None,
         &on_progress,
         None,
-        cmdr_fs::mac_only_files::MacOnlyFiles::Include,
+        cmdr_fs::os_junk_files::OsJunkFiles::Include,
     )
     .await
     .expect("scan should succeed via fallthrough");
@@ -333,7 +336,7 @@ async fn scan_preview_uses_cached_subfolder_listing_when_other_pane_has_it() {
         None,
         &on_progress,
         None,
-        cmdr_fs::mac_only_files::MacOnlyFiles::Include,
+        cmdr_fs::os_junk_files::OsJunkFiles::Include,
     )
     .await
     .expect("scan should succeed");
@@ -390,7 +393,7 @@ async fn scan_preview_records_what_the_oracle_serves() {
         None,
         &on_progress,
         Some(Arc::clone(&recording) as Arc<dyn cmdr_fs::volume::ScanRecorder>),
-        cmdr_fs::mac_only_files::MacOnlyFiles::Include,
+        cmdr_fs::os_junk_files::OsJunkFiles::Include,
     )
     .await
     .expect("scan should succeed");
@@ -436,7 +439,7 @@ async fn scan_preview_preserves_symlink_semantics() {
         None,
         &on_progress,
         None,
-        cmdr_fs::mac_only_files::MacOnlyFiles::Include,
+        cmdr_fs::os_junk_files::OsJunkFiles::Include,
     )
     .await
     .expect("symlink scan should succeed");
@@ -465,7 +468,7 @@ async fn scan_preview_handles_listing_closed_mid_walk() {
     // Seed the backing volume with what /a/sub really contains, so the
     // fallthrough path produces sensible results.
     vol.inner
-        .create_file(Path::new("/a/sub/real.bin"), b"abcdef")
+        .create_file(app_path!("/a/sub/real.bin"), b"abcdef")
         .await
         .unwrap();
     panes.show_volume(&vid, vol.clone() as Arc<dyn Volume>);
@@ -492,7 +495,7 @@ async fn scan_preview_handles_listing_closed_mid_walk() {
         None,
         &on_progress,
         None,
-        cmdr_fs::mac_only_files::MacOnlyFiles::Include,
+        cmdr_fs::os_junk_files::OsJunkFiles::Include,
     )
     .await
     .expect("mid-walk close scan should succeed");
@@ -511,4 +514,154 @@ async fn scan_preview_handles_listing_closed_mid_walk() {
         result.aggregate.total_bytes, 6,
         "should reflect real file size, not the stale cache"
     );
+}
+
+/// Answers every scan as one empty file, whatever the path: a batch scan that
+/// echoes each source it was handed.
+struct ScansAnyPath {
+    inner: InMemoryVolume,
+}
+
+impl Volume for ScansAnyPath {
+    fn name(&self) -> &str {
+        "scans-any-path"
+    }
+    fn root(&self) -> &AppPath {
+        self.inner.root()
+    }
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+    fn list_directory<'a>(
+        &'a self,
+        _path: &'a AppPath,
+        _on_progress: Option<&'a (dyn Fn(cmdr_fs::volume::ListingProgress) + Sync)>,
+    ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
+        Box::pin(async { Ok(Vec::new()) })
+    }
+    fn get_metadata<'a>(
+        &'a self,
+        _path: &'a AppPath,
+    ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
+        Box::pin(async { Err(VolumeError::NotSupported) })
+    }
+    fn exists<'a>(&'a self, _path: &'a AppPath) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+        Box::pin(async { true })
+    }
+    fn is_directory<'a>(
+        &'a self,
+        _path: &'a AppPath,
+    ) -> Pin<Box<dyn Future<Output = Result<bool, VolumeError>> + Send + 'a>> {
+        Box::pin(async { Ok(false) })
+    }
+    fn scan_for_copy<'a>(
+        &'a self,
+        _path: &'a AppPath,
+    ) -> Pin<Box<dyn Future<Output = Result<CopyScanResult, VolumeError>> + Send + 'a>> {
+        Box::pin(async {
+            Ok(CopyScanResult {
+                file_count: 1,
+                dir_count: 0,
+                total_bytes: 0,
+                dedup_bytes: 0,
+                top_level_is_directory: false,
+                top_level_modified_at: None,
+                top_level_created_at: None,
+            })
+        })
+    }
+}
+
+/// The merged result keys each source by its app path, where a scheme root is
+/// ONE name: `sftp:` and `sftp://` (no authority, so no real volume's path)
+/// are two sources with a result each, as the aggregate already counts them.
+/// Keyed by `std::path`, which reads both as the one component `sftp:`, the
+/// second overwrote the first and the batch listed one result for two.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn scan_preview_keeps_a_result_per_source_that_differs_only_in_a_bare_scheme_root() {
+    let panes = PaneListings::new();
+    let vid = unique("bare_scheme");
+    let vol = ScansAnyPath {
+        inner: InMemoryVolume::new("scans-any-path"),
+    };
+    let sources = vec![PathBuf::from("sftp:"), PathBuf::from("sftp://")];
+    let is_cancelled = || false;
+    let on_progress = |_: cmdr_fs::volume::ListingProgress| {};
+    let result = run_oracle_aware_batch_scan(
+        panes.as_ref(),
+        &vol,
+        &vid,
+        &sources,
+        &is_cancelled,
+        None,
+        &on_progress,
+        None,
+        cmdr_fs::os_junk_files::OsJunkFiles::Include,
+    )
+    .await
+    .expect("scan");
+
+    assert_eq!(result.aggregate.file_count, 2);
+    let keys: Vec<&str> = result.per_path.iter().map(|(path, _)| path.as_str()).collect();
+    assert_eq!(keys, ["sftp:", "sftp://"]);
+}
+
+/// A POSIX volume's `sub\a.jpg` is one name in `/dcim` on every host, so the pane's
+/// listing of `/dcim` answers for it. On Windows `Path` read it as `a.jpg` in
+/// `/dcim/sub`, and a pane showing `/dcim/sub` answered with that other file's size;
+/// the delete's outage re-check (`entry_in_parent_listing`) read the same wrong entry.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn scan_preview_reads_a_backslash_name_from_its_own_folder() {
+    let panes = PaneListings::new();
+    let vid = unique("backslash");
+    let vol = Arc::new(CountingWatchedVolume::new("watched-vol", true));
+    panes.show_volume(&vid, vol.clone() as Arc<dyn Volume>);
+    let mut names = ["sub\\a.jpg", "foo\\..", "..\\bar", "a:b", "trail.", "trail ", "C:\\x"];
+    let _own = insert_listing(
+        &panes,
+        "own",
+        &vid,
+        "/dcim",
+        names.iter().map(|name| make_file_entry(name, "/dcim", 1000)).collect(),
+    );
+    // The decoy `Path`'s Windows split pointed at.
+    let _decoy = insert_listing(
+        &panes,
+        "decoy",
+        &vid,
+        "/dcim/sub",
+        vec![make_file_entry("a.jpg", "/dcim/sub", 9999)],
+    );
+
+    names.sort_unstable();
+    let sources: Vec<PathBuf> = names
+        .iter()
+        .map(|name| PathBuf::from(format!("/dcim/{name}")))
+        .collect();
+    let result = run_oracle_aware_batch_scan(
+        panes.as_ref(),
+        vol.as_ref(),
+        &vid,
+        &sources,
+        &|| false,
+        None,
+        &|_: cmdr_fs::volume::ListingProgress| {},
+        None,
+        cmdr_fs::os_junk_files::OsJunkFiles::Include,
+    )
+    .await
+    .expect("oracle-aware batch scan should succeed");
+
+    assert_eq!(vol.list_dir_count(), 0, "answered from the panes' listings");
+    assert_eq!(result.aggregate.file_count, 7);
+    assert_eq!(result.aggregate.total_bytes, 7000, "no decoy's 9,999 bytes");
+
+    let entry = super::scan_preview::entry_in_parent_listing(
+        panes.as_ref(),
+        vol.as_ref(),
+        &vid,
+        std::path::Path::new("/dcim/sub\\a.jpg"),
+    )
+    .expect("the listed entry");
+    assert_eq!(entry.size, Some(1000), "the entry in /dcim, not the decoy");
 }

@@ -264,20 +264,20 @@ describe('createListingLoader — navigateToFallback / handleCancelLoading / nav
     expect((error as Error).message).toBe('Permission denied')
   })
 
-  it('navigateToParent returns false at the volume root', async () => {
+  it('navigateToParent returns false at the volume root (no `..`: `has-parent.ts` read the listing)', async () => {
     const { loader } = makeHarness({ currentPath: '/', volumePath: '/' })
     await expect(loader.navigateToParent()).resolves.toBe(false)
     expect(h.listDirectoryStart).not.toHaveBeenCalled()
   })
 
   it('navigateToParent returns false when the canonical path is unresolved', async () => {
-    const { loader } = makeHarness({ currentPath: '/a/b', canonicalPath: null })
+    const { loader } = makeHarness({ currentPath: '/a/b', canonicalPath: null, hasParent: true })
     await expect(loader.navigateToParent()).resolves.toBe(false)
     expect(h.listDirectoryStart).not.toHaveBeenCalled()
   })
 
   it('navigateToParent loads the parent and selects the child folder', async () => {
-    const { loader, state } = makeHarness({ currentPath: '/a/b', canonicalPath: '/a/b' })
+    const { loader, state } = makeHarness({ currentPath: '/a/b', canonicalPath: '/a/b', hasParent: true })
     await expect(loader.navigateToParent()).resolves.toBe(true)
     expect(state.currentPath).toBe('/a')
     expect(h.listDirectoryStart).toHaveBeenCalled()
@@ -336,5 +336,19 @@ describe("createListingLoader — a Back / Forward landing restores its entry's 
       expect(state.loading).toBe(false)
     })
     expect(state.cursorIndex).toBe(2)
+  })
+})
+
+describe('createListingLoader — a pane path holding a `..`', () => {
+  it('lands on the folder the `..` climbed out of, never a start the backend refuses', async () => {
+    // The backend refuses a `..` in a pane path (`wire_path::on_volume`), so a stored tab
+    // or history entry holding one would otherwise leave a dead pane showing the refusal.
+    const { loader, state } = makeHarness({ volumeId: 'root' })
+    await loader.loadDirectory({ path: '/a/b/../c' })
+    await vi.waitFor(() => {
+      expect(h.listDirectoryStart).toHaveBeenCalledTimes(1)
+    })
+    expect(h.listDirectoryStart.mock.calls[0][1]).toBe('/a/b')
+    expect(state.currentPath).toBe('/a/b')
   })
 })

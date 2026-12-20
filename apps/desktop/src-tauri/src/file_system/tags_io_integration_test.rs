@@ -7,12 +7,13 @@
 //! a fresh mount, by hand: `docs/notes/smb-finder-tags-2026-10-31.md`.
 
 use super::tags_io::{TagWrites, clear_tags, toggle_color};
+use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::entry::TagRef;
 use cmdr_fs::volume::Volume;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_listing::testing::TestListing;
 use cmdr_smb::volume::{MountAnchor, SmbConnectionParams, SmbVolume, connect_smb_volume};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 
 /// Where no mount is, so nothing can quietly answer through one.
@@ -39,6 +40,20 @@ async fn connect() -> (String, Arc<SmbVolume>) {
     (id, Arc::new(volume))
 }
 
+/// `name` inside `folder`.
+fn child(folder: &AppPath, name: &str) -> AppPathBuf {
+    folder
+        .join(AppName::from_app_spelling(name).expect("a plain name"))
+        .expect("a share folder takes a plain name")
+}
+
+/// A canonical path on the share, as the cells spell it.
+fn share_path(text: &str) -> AppPathBuf {
+    AppPath::from_normalized(text)
+        .expect("a canonical share path")
+        .to_owned()
+}
+
 fn tag(name: &str, color: u8) -> TagRef {
     TagRef {
         name: name.to_string(),
@@ -56,18 +71,18 @@ async fn smb_integration_finder_tags_work_with_no_mount() {
     let manager = crate::file_system::volume::manager::get_volume_manager();
     manager.register(&id, volume.clone());
 
-    let folder = PathBuf::from(NO_MOUNT).join(format!("_cmdr-tags-test-{}", std::process::id()));
+    let folder = share_path(&format!("{NO_MOUNT}/_cmdr-tags-test-{}", std::process::id()));
     volume.create_directory(&folder).await.unwrap();
-    let path_of = |name: &str| folder.join(name).to_string_lossy().into_owned();
+    let path_of = |name: &str| child(&folder, name).into_string();
     for name in ["red.txt", "plain.txt"] {
-        volume.create_file(&folder.join(name), b"x").await.unwrap();
+        volume.create_file(&child(&folder, name), b"x").await.unwrap();
     }
 
     let entries = volume.list_directory(&folder, None).await.unwrap();
     let listings = crate::listing_host::listings();
     let listing = TestListing::new()
         .volume(&id)
-        .path(folder.to_str().unwrap())
+        .path(folder.as_str())
         .entries(entries)
         .insert(listings, "smb-tags-no-mount");
     let row_tags = |name: &str| -> Vec<TagRef> {
@@ -99,7 +114,7 @@ async fn smb_integration_finder_tags_work_with_no_mount() {
     clear_tags(Some(&id), vec![path_of("plain.txt")], &mut TagWrites::default())
         .await
         .unwrap();
-    let paths = [folder.join("red.txt"), folder.join("plain.txt")];
+    let paths = [child(&folder, "red.txt"), child(&folder, "plain.txt")];
     let raw = volume
         .read_xattr_many(&paths, TAGS, cmdr_fs::volume::XattrReadMode::Verified)
         .await;
@@ -113,7 +128,7 @@ async fn smb_integration_finder_tags_work_with_no_mount() {
     drop(listing);
     manager.unregister(&id);
     for name in ["red.txt", "plain.txt"] {
-        volume.delete(&folder.join(name)).await.unwrap();
+        volume.delete(&child(&folder, name)).await.unwrap();
     }
     volume.delete(&folder).await.unwrap();
 }
@@ -131,12 +146,12 @@ async fn nas_a_seeded_folder_sweeps_and_toggles_with_no_mount() {
     let manager = crate::file_system::volume::manager::get_volume_manager();
     manager.register(&id, volume.clone());
 
-    let folder = PathBuf::from(NO_MOUNT).join(&scratch);
+    let folder = share_path(&format!("{NO_MOUNT}/{scratch}"));
     let entries = volume.list_directory(&folder, None).await.unwrap();
     let paths: Vec<String> = entries.iter().map(|entry| entry.path.clone()).collect();
     let listing = TestListing::new()
         .volume(&id)
-        .path(folder.to_str().unwrap())
+        .path(folder.as_str())
         .entries(entries)
         .insert(crate::listing_host::listings(), "nas-tags-no-mount");
 
@@ -146,7 +161,7 @@ async fn nas_a_seeded_folder_sweeps_and_toggles_with_no_mount() {
     let red = shown.iter().filter(|entry| entry.tags == vec![tag("Red", 6)]).count();
     assert!(red > 50, "the seed's tagged rows show, got {red} of {}", shown.len());
 
-    let path_of = |name: &str| folder.join(name).to_string_lossy().into_owned();
+    let path_of = |name: &str| child(&folder, name).into_string();
     toggle_color(Some(&id), vec![path_of("file-00101.txt")], 4, &mut TagWrites::default())
         .await
         .unwrap();
@@ -158,8 +173,8 @@ async fn nas_a_seeded_folder_sweeps_and_toggles_with_no_mount() {
     manager.unregister(&id);
 }
 
-async fn listing_row(volume: &SmbVolume, folder: &Path, name: &str) -> Vec<TagRef> {
-    let paths = [folder.join(name)];
+async fn listing_row(volume: &SmbVolume, folder: &AppPath, name: &str) -> Vec<TagRef> {
+    let paths = [child(folder, name)];
     let mut answers = volume
         .read_xattr_many(&paths, TAGS, cmdr_fs::volume::XattrReadMode::Verified)
         .await;

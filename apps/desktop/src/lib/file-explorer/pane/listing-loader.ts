@@ -35,6 +35,7 @@ import {
   type Location,
   cancelListing,
   findFileIndex,
+  findPathIndex,
   pathExistsChecked,
   resolvePathVolume,
   listDirectoryEnd,
@@ -46,12 +47,16 @@ import {
   onListingComplete,
   onListingError,
   onListingCancelled,
+  shareParentFromWire,
   trackEvent,
   type ListingCompleteEvent,
   type UnlistenFn,
 } from '#lib/tauri-commands/index.js'
 import { sweepListingTags } from './tag-sweep'
 import { resolveValidPath } from '../navigation/path-resolution'
+import { noteShareParent } from '../network/share-parent-row.svelte'
+import type { ListingTop } from './top-folder-parent-pane.svelte'
+import { noteShareListAccount } from '../network/share-list-label'
 import { restoredCursorIndex } from '../navigation/history-cursor'
 import type { HistoryCursor } from '../navigation/navigation-history'
 import { renderListingError } from '#lib/error-messages/listing-error.js'
@@ -70,7 +75,7 @@ import type { VolumeCapabilities } from './volume-capabilities'
 import * as benchmark from '#lib/benchmark.js'
 import { isEventForCurrentLoad } from './listing-token'
 import { trackLiveListing, untrackLiveListing } from './listing-liveness'
-import { lastName } from '#lib/path/grammar.js'
+import { beforeFirstDotDot, lastName } from '#lib/path/grammar.js'
 
 const log = getAppLogger('fileExplorer')
 
@@ -152,6 +157,11 @@ export interface ListingLoaderDeps {
   setLoadingPhase: (phase: ListingPhase | null) => void
   setFinalizingCount: (count: number | undefined) => void
   setVolumeRootFromEvent: (root: string | undefined) => void
+  /**
+   * What a listing (or a failed one) said about its folder's way up: whether it's the volume's
+   * top, and where `..` leads out of it (`top-folder-parent-pane.svelte.ts`).
+   */
+  noteListingTop: (top: ListingTop) => void
 
   // Shared FilePane state the loader pokes (RAW setters — NOT the FilePaneAPI
   // `setCursorIndex`, which scrolls / ticks / syncs MCP; the loader does its own).
@@ -373,7 +383,25 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
     void loadDirectory({ path: target })
   }
 
-  async function loadDirectory({ path, selectName }: LoadDirectoryArgs) {
+  /**
+   * The backend refuses a pane path holding a `..` (`commands/wire_path.rs`), so one that slipped
+   * in (a tab or history entry an older build stored) lands on the folder the `..` climbed out
+   * of, ❌ never a dead pane showing the refusal. Answers whether it redirected.
+   */
+  function landedBeforeDotDot(path: string): boolean {
+    const climbedFrom = beforeFirstDotDot(path)
+    if (climbedFrom === path || beforeFirstDotDot(climbedFrom) !== climbedFrom) return false
+    log.warn('A pane path held a `..`, landing on the folder before it: {path}', { path: climbedFrom })
+    landOnFallback(climbedFrom)
+    return true
+  }
+
+  async function loadDirectory(args: LoadDirectoryArgs) {
+    if (landedBeforeDotDot(args.path)) return
+    await loadDirectoryAt(args)
+  }
+
+  async function loadDirectoryAt({ path, selectName, selectPath }: LoadDirectoryArgs) {
     // Cancel any active rename when navigating
     deps.renameCancel()
     cancelClickToRename()
@@ -410,25 +438,9 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
     const thisGeneration = ++loadGeneration
     log.debug('[FilePane] loadDirectory: generation={generation}', { generation: thisGeneration })
 
-    // Cancel any abandoned listing from previous navigation
-    if (listingId) {
-      log.debug('[FilePane] loadDirectory: cancelling previous listing {listingId}', { listingId })
-      abandonListing(listingId)
-      // Evict the closed directory's per-path icons (no longer visible).
-      evictPerPathIconsForDir(loadedPath)
-      deps.setListingId('')
-      loadedPath = ''
-      deps.setLastSequence(0)
-    }
-
-    // Clean up previous event listeners
-    unlistenOpening?.()
-    unlistenStalled?.()
-    unlistenProgress?.()
-    unlistenReadComplete?.()
-    unlistenComplete?.()
-    unlistenError?.()
-    unlistenCancelled?.()
+    // Cancel any abandoned listing from previous navigation, and its event listeners
+    if (listingId) log.debug('[FilePane] loadDirectory: cancelling previous listing {listingId}', { listingId })
+    endListing()
 
     // Set loading state BEFORE starting IPC call
     // This ensures the UI shows the loading spinner immediately
@@ -452,7 +464,7 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
     // Store the load for use in event handlers, and as the one a cancel would stop
     const loadPath = path
     const historyCursor = deps.takeHistoryCursor(path)
-    const load: ListingLoad = { volumeId, path, selectName, historyCursor }
+    const load: ListingLoad = { volumeId, path, selectName, selectPath, historyCursor }
     inFlight = load
 
     // Loading state is set synchronously above; Svelte will render it on the next
@@ -515,6 +527,8 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
         }),
         onListingError((payload) => {
           if (isEventForCurrentLoad(payload.listingId, captured, loadGeneration)) {
+            // The error screen's way up: a failed server top folder still says where `..` leads.
+            deps.noteListingTop({ path: loadPath, parent: payload.topFolderParent })
             // One line per failed listing, with the typed reason, so a log says why.
             const reason = payload.error?.reason
             log.debug('Listing {listingId} on {volumeId} ended in error: {reason}', {
@@ -685,10 +699,41 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
     return restoredCursorIndex(cursor, foundRowIndex, totalCount + parentRow)
   }
 
+  /**
+   * Where a landed listing puts its cursor: on the row the load named (by name, or by PATH where the rows' names
+   * aren't what the pane left by: the Servers list), else on a history entry's remembered row, else on the first.
+   */
+  async function landingCursorIndex(load: ListingLoad, totalCount: number, includeHidden: boolean): Promise<number> {
+    const parentRow = deps.getHasParent() ? 1 : 0
+    if (load.selectName) {
+      const found = await findFileIndex(deps.getListingId(), load.selectName, includeHidden)
+      return found === null ? 0 : found + parentRow
+    }
+    if (load.selectPath) {
+      const found = await findPathIndex(deps.getListingId(), load.selectPath, includeHidden)
+      return found === null ? 0 : found + parentRow
+    }
+    if (load.historyCursor) return historyCursorIndex(load.historyCursor, totalCount, includeHidden)
+    return 0
+  }
+
   // Handle listing completion event
   async function handleListingComplete(payload: ListingCompleteEvent, load: ListingLoad) {
     benchmark.logEventValue('listing-complete received, totalCount', payload.totalCount)
     trackLanded(deps.getListingId())
+    // ❗ FIRST, before the count, the cursor, and the end of loading: a share's top-folder
+    // listing says where its `..` leads (#1238), and `hasParent` reads it synchronously, so
+    // the row is in the rows' first frame (no late insert shifting every index by one) and
+    // the cursor below counts it. It also replaces a `null` asked before the mount was up.
+    if (payload.shareParent) noteShareParent(load.volumeId, shareParentFromWire(payload.shareParent))
+    // With it, Rust's "top of the volume" and where `..` leads out of it: `hasParent` reads both.
+    deps.noteListingTop({
+      path: payload.storedPath ?? load.path,
+      atVolumeTop: payload.atVolumeTop,
+      parent: payload.topFolderParent,
+    })
+    // A server's share list says who it signed in as, for the path bar's account.
+    if (payload.shareListAccount) noteShareListAccount(load.path, payload.shareListAccount)
     deps.setTotalCount(payload.totalCount)
     deps.setHiddenCount(payload.hiddenCount)
     // With the count, before any await: the rows that land now are in this column's
@@ -698,16 +743,7 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
 
     const includeHidden = deps.getIncludeHidden()
 
-    // Determine initial cursor position
-    if (load.selectName) {
-      const foundIndex = await findFileIndex(deps.getListingId(), load.selectName, includeHidden)
-      const adjustedIndex = deps.getHasParent() ? (foundIndex ?? -1) + 1 : (foundIndex ?? 0)
-      deps.setCursorIndexRaw(adjustedIndex >= 0 ? adjustedIndex : 0)
-    } else if (load.historyCursor) {
-      deps.setCursorIndexRaw(await historyCursorIndex(load.historyCursor, payload.totalCount, includeHidden))
-    } else {
-      deps.setCursorIndexRaw(0)
-    }
+    deps.setCursorIndexRaw(await landingCursorIndex(load, payload.totalCount, includeHidden))
 
     deps.setLoading(false)
     deps.setOpeningFolder(false)
@@ -803,10 +839,9 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
   }
 
   async function navigateToParent(): Promise<boolean> {
-    const currentPath = deps.getCurrentPath()
-    if (currentPath === '/' || currentPath === deps.getVolumePath()) {
-      return false // Already at root
-    }
+    // At the volume's root (Rust's answer, `has-parent.ts`): ❌ never a compare of the path with
+    // the volume's, whose spellings drift (`s3://k@h:443` beside `s3://k@h:443/`).
+    if (!deps.getHasParent()) return false
     const canonical = deps.getCanonicalPath()
     if (!canonical) return false // userHomePath not resolved yet
     const currentFolderName = basenameOf(canonical)
@@ -909,6 +944,25 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
       void cancelListing(listingId)
       void listDirectoryEnd(listingId)
       evictPerPathIconsForDir(loadedPath)
+    }
+    unlistenOpening?.()
+    unlistenStalled?.()
+    unlistenProgress?.()
+    unlistenReadComplete?.()
+    unlistenComplete?.()
+    unlistenError?.()
+    unlistenCancelled?.()
+  }
+
+  /** Abandons the pane's listing (its per-path icons evicted) and drops its event listeners. */
+  function endListing(): void {
+    const listingId = deps.getListingId()
+    if (listingId) {
+      abandonListing(listingId)
+      evictPerPathIconsForDir(loadedPath)
+      deps.setListingId('')
+      loadedPath = ''
+      deps.setLastSequence(0)
     }
     unlistenOpening?.()
     unlistenStalled?.()

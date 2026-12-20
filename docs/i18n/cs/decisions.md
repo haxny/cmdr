@@ -42,7 +42,7 @@ Vybrat; Jump to first/last → Skočit na…. Choosing an option is zvolit where
 
 TC cs writes Porovnat složky although its English says directories.
 
-## Host is hostitel, guest is host (`errors.listing.hostDown.*`, `servers.sheet.connectAsGuest`, `commands.networkRefresh.label`)
+## Host is hostitel, guest is host (`errors.listing.hostDown.*`, `servers.sheet.connectAsGuest`)
 
 Czech host means guest (macOS NetAuthAgent), so a network host is hostitel; the hosts list is síťoví hostitelé (Znovu
 načíst síťové hostitele, Vybrat síťového hostitele).
@@ -160,3 +160,24 @@ neomezená; Rust crates verbatim; ETA zbývá {n} min, lowercase.
 
 Potřebuje odpověď (Čeká is queued); Existující / Příchozí (nový is the create command); Zamítnout for deny, Ukončit a
 znovu spustit (macOS QUIT_APP).
+znovu spustit (macOS QUIT_APP). Shortcut chips Aktivní / Neaktivní; a bare count is Vybráno: #.
+
+## Address is the neutral vy-plural (`onboarding.stepBeta.greeting`, `licensing.dialog.mailtoBody`, `askCmdr.limit.continueMessage`, `onboarding.stepAi.table.renameWith`, `onboarding.stepAi.table.selectWith`, `common.attachEmailPlaceholder`, `operationLog.initiator.user`, `fileOperations.transferProgress.background`, `fileOperations.backgroundStart.background`, `errors.listing.*.suggestion`)
+
+vy-plural, lowercase, per `../formal-informal-decisions.md`: Stiskněte, Zkuste to znovu, můžete; David's welcome Hi →
+Zdravím, the user's mail Hi → Dobrý den; you@ → jmeno@example.com; You as initiator → Vy. Buttons stay infinitive
+(Zařadit do fronty; Přesunout na pozadí for a running operation, Spustit na pozadí in a confirm dialog, where přesunout
+would read as moving files). Only words the USER types to the AI stay ty (Pokračuj prosím…), as Czechs write to a
+chatbot (reviewed).
+
+## Search coverage fallback is toto umístění (`search.coverage.*`)
+
+The unnamed {drive} may be a drive or a server, so toto umístění; every {drive} frame keeps it bare with no head noun
+(Teď se indexuje {drive}).
+
+## Kept after native review (`menu.tab.*`, `menu.app.acknowledgements`, `menu.app.changelog`, `menu.app.onboarding`, `menu.help.whatsNew`, `fileExplorer.quickFilter.intro.gotIt`, `settings.mediaIndex.importanceThreshold.*`, `onboarding.wizard.step*`, `askCmdr.thinking`, `servers.refusal.hostKeyRevoked`, `viewer.statusBar.badge.streaming*`, `viewer.toolbar.tail.*`, `commands.paneLeftVolumeChooser.label`, `settings.appearance.dateColors.opt.wilting`, `ai.local.installStep*`, `commands.aboutOpenUpgrade.label`)
+
+Confirmed as shipped: záložka, Poděkování, Seznam změn, Co je nového, Úvodní průvodce, Rozumím, Problém, Smetí, v/ve per
+plural branch, Krok {step} z {total} (z before a variable, ze before a literal 4), Přemýšlí…, kompromitovaný,
+streamování, Sledovat, přepínač svazků, Vadnutí. Rejected: modul runtime → běhové prostředí, upgradu → s nákupem
+licence.

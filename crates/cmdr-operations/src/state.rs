@@ -87,6 +87,10 @@ pub struct WriteOperationState {
     /// by the first such answer (`refused_name.rs`). Its own latch, apart from
     /// the clash one: a refused name is no clash.
     pub(crate) refused_names: RefusedNames,
+    /// Which names this transfer's destination refuses, resolved once as it
+    /// starts (`name_rules.rs::DestinationNames`), so the engine refuses one
+    /// before any write instead of letting the driver strip or rewrite it.
+    pub(crate) destination_names: crate::name_rules::DestinationNames,
     /// The question a queued operation asks when sources left while it waited:
     /// armed by `queued_sources.rs`, answered by `continue_without_gone_sources`,
     /// and abandoned by a cancel exactly like [`conflict_slot`](Self::conflict_slot).
@@ -241,12 +245,12 @@ pub struct WriteOperationState {
     /// reports it: the confirmed one, until a "… all" answer latches another.
     /// Empty for an operation with no policy. [`super::conflict_policy_cell`].
     pub(crate) conflict_policy: super::conflict_policy_cell::ConflictPolicyCell,
-    /// Whether this transfer leaves Mac-only hidden files (`.DS_Store`, `._*`)
+    /// Whether this transfer leaves OS junk files (`cmdr_fs::os_junk_files`)
     /// out of its destination (#314). Every walk the operation makes asks it of
     /// each LISTED child, and a move's sweep removes the ones a folder that
     /// moved still holds. `Include` for everything but a copy, move, or
     /// compress the person asked to skip them.
-    pub(crate) mac_only: cmdr_fs::mac_only_files::MacOnlyFiles,
+    pub(crate) os_junk: cmdr_fs::os_junk_files::OsJunkFiles,
     /// Destination `.cmdr-tmp-*` paths this operation is CURRENTLY streaming
     /// bytes into, so an abandoned transfer's litter can be found and removed.
     ///
@@ -289,6 +293,9 @@ pub struct WriteOperationState {
     /// Cloning one event per emit is cheap next to the IPC hop it is already
     /// making.
     last_progress: std::sync::Mutex<Option<WriteProgressEvent>>,
+    /// How far each total had to be raised to stay at or above what's done:
+    /// [`super::raised_totals`].
+    raised_totals: super::raised_totals::RaisedTotals,
     /// The names it handed out but hasn't written yet: [`super::unique_name::ClaimedNames`].
     pub(crate) claimed_names: super::unique_name::ClaimedNames,
     /// What this operation couldn't carry of its sources' metadata, per class,
@@ -340,6 +347,7 @@ impl WriteOperationState {
             conflict_slot: ConflictSlot::new(Arc::clone(&human_wait)),
             conflict_dispatch_lock: tokio::sync::Mutex::new(()),
             refused_names: RefusedNames::default(),
+            destination_names: crate::name_rules::DestinationNames::default(),
             sources_gone: SourcesGoneSlot::default(),
             locked_sources: LockedSourcesSlot::new(Arc::clone(&human_wait)),
             waited_in_queue: AtomicBool::new(false),
@@ -360,12 +368,13 @@ impl WriteOperationState {
             sides: None,
             target_names: super::target_names::TargetNames::default(),
             conflict_policy: super::conflict_policy_cell::ConflictPolicyCell::default(),
-            mac_only: cmdr_fs::mac_only_files::MacOnlyFiles::Include,
+            os_junk: cmdr_fs::os_junk_files::OsJunkFiles::Include,
             in_flight_temps: std::sync::Mutex::new(Vec::new()),
             kept_landings: std::sync::Mutex::new(Vec::new()),
             rescued_landings: std::sync::Mutex::new(Vec::new()),
             in_flight_ledger: None,
             last_progress: std::sync::Mutex::new(None),
+            raised_totals: super::raised_totals::RaisedTotals::default(),
             liveness: std::sync::Mutex::new(Some(Arc::new(()))),
             claimed_names: super::unique_name::ClaimedNames::default(),
             metadata_losses: super::metadata_losses::MetadataLosses::default(),
@@ -531,10 +540,10 @@ impl WriteOperationState {
         self
     }
 
-    /// Set what this transfer does with Mac-only files (see
-    /// [`mac_only`](Self::mac_only)). Chained before wrapping the state in an `Arc`.
-    pub(crate) fn leaving_out(mut self, mac_only: cmdr_fs::mac_only_files::MacOnlyFiles) -> Self {
-        self.mac_only = mac_only;
+    /// Set what this transfer does with OS junk files (see
+    /// [`os_junk`](Self::os_junk)). Chained before wrapping the state in an `Arc`.
+    pub(crate) fn leaving_out(mut self, os_junk: cmdr_fs::os_junk_files::OsJunkFiles) -> Self {
+        self.os_junk = os_junk;
         self
     }
 
@@ -661,6 +670,8 @@ impl WriteOperationState {
         if event.activity.is_none() {
             event.activity = self.activity(&event.operation_id, Some(event));
         }
+        // Before anything reads the totals: done never shows past them.
+        self.raised_totals.apply(event);
 
         let now = crate::rt::now();
         // Net of everything skipped: the event keeps the gross counters the two
@@ -688,7 +699,9 @@ impl WriteOperationState {
         });
         event.bytes_per_second = Some(stats.bytes_per_second);
         event.files_per_second = Some(stats.files_per_second);
-        event.eta_seconds = stats.eta_seconds;
+        // Work past its count has no end to count down to: raised totals put
+        // the remaining work at zero, which read as "0s left" while the copy ran on.
+        event.eta_seconds = if event.outgrew_totals { None } else { stats.eta_seconds };
         event.bottleneck = Some(stats.bottleneck);
 
         // Stash the finished event: see [`last_progress`](Self::last_progress).

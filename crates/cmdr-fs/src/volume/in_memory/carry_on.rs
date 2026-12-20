@@ -4,11 +4,11 @@
 //! with [`InMemoryVolume::with_continuable_writes`]).
 
 use std::future::Future;
-use std::path::Path;
 use std::pin::Pin;
 
 use super::device::ContentSink;
 use super::{InMemoryContent, InMemoryEntry, InMemoryVolume};
+use crate::app_path::AppPath;
 use crate::ignore_poison::RwLockIgnorePoison;
 use crate::metadata::MetadataClasses;
 use crate::volume::{StreamLength, StreamWriteProgress, StreamWritten, VolumeError, VolumeReadStream};
@@ -56,7 +56,7 @@ impl InMemoryVolume {
     /// a target that's gone or short, and a volume that doesn't continue writes.
     pub(super) fn continue_write_impl<'a>(
         &'a self,
-        target: &'a Path,
+        target: &'a AppPath,
         at: u64,
         length: StreamLength,
         mut stream: Box<dyn VolumeReadStream>,
@@ -69,7 +69,7 @@ impl InMemoryVolume {
             let prefix = self
                 .entries
                 .read_ignore_poison()
-                .get(&self.normalize(target))
+                .get(&*self.normalize(target))
                 .and_then(|entry| entry.content.clone())
                 .filter(|content| content.len() >= at)
                 .ok_or(VolumeError::NotSupported)?;
@@ -103,10 +103,10 @@ impl InMemoryVolume {
                 .modified_at()
                 .and_then(|date| date.duration_since(std::time::UNIX_EPOCH).ok())
             {
-                self.set_modified_at(target, Some(secs.as_secs()));
+                self.stamp_modified(target, Some(secs.as_secs()));
             }
             if !kept.is_empty() {
-                self.set_carried_metadata(target, kept);
+                self.store_carried_at(target, kept);
             }
             Ok(self.written(target, bytes_written, &carried, stream.modified_at()))
         })

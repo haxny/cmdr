@@ -61,19 +61,20 @@ is the app menu's predefined item, and AppKit adds its own full-screen item to t
 
 **Decision**: the bar keeps its own accelerators (a reviewed snapshot, buildable standalone for the demo), and
 `bar_parity_test.rs` ties them to the frontend registry: on each platform, every row with a command
-(`menu_id_to_command`, plus the left pane's view-mode pair, which holds the active pane's keys at build) registers and
-shows exactly what a push of its first default key would (`rebound_row_key`, the door `update_menu_accelerator` takes),
-compared as modifier set plus key. **Why**: the bar is a second copy of the default keys, and nothing else noticed when
-the two drifted; generating the bar from the registry would move registry data into Rust and lose the deliberate
-per-platform omissions.
+(`menu_id_to_command`, plus the left pane's view-mode pair, which holds the active pane's keys at build) shows exactly
+what a push of its first default key would, and on macOS registers it too (Windows and Linux draw the bar in the page,
+where a key is text either way, and the page fires it: `apps/desktop/src/lib/ui/command-menu/bar-keys.ts`)
+(`rebound_row_key`, the door `update_menu_accelerator` takes), compared as modifier set plus key. **Why**: the bar is a
+second copy of the default keys, and nothing else noticed when the two drifted; generating the bar from the registry
+would move registry data into Rust and lose the deliberate per-platform omissions.
 
 - The registry side is `src/registry_default_keys.tsv` (`platform`, command id, first default key, one line per
   `menuCommands` entry the OS offers under its capability fixture). The frontend's `lib/commands/default-keymap.test.ts`
   writes it with `toMatchFileSnapshot`, so a stale file fails there; the Svelte lane's inputs include it.
 - `EXCEPTIONS` lists each row that differs on purpose with its reason: rows whose first default can't be an accelerator
-  so the bar uses the second (`⌘+`, `Backspace`), and Windows's view-mode rows, which register Linux's `Ctrl+1` /
-  `Ctrl+2` where Windows puts TC's `Ctrl+F2` / `Ctrl+F1` first (the bar leaves F-key chords to keydown dispatch). An
-  exception that stops differing, or names a row the bar no longer builds, fails `every_exception_still_differs`.
+  so the bar uses the second (`⌘+`, `Backspace`). Windows' view-mode rows show TC's `Ctrl+F2` / `Ctrl+F1`, Windows'
+  first keys, and Linux's `Ctrl+1` / `Ctrl+2` (KDE and Xfce take the F-key pair). An exception that stops differing, or
+  names a row the bar no longer builds, fails `every_exception_still_differs`.
 - macOS's bare F-keys, `Tab`, and `Shift+Space`, Select same kind's display-only `⌥⇧=` / `Alt+Shift+=`, and every key a
   Windows or Linux row only shows (the F-keys GTK takes first, `Tab`, the two zoom chords, Go to parent's `Alt+↑`, Move
   here's `Ctrl+Shift+V`) need no exception: a push of a row's own key comes back as the bar built it (`rebound_row_key`;
@@ -82,18 +83,20 @@ per-platform omissions.
 
 ## Keys the page owns
 
-**Decision**: the bar never registers a key the page must get, past a row's own built key. `src/page_owned_keys.tsv`
-(`platform`, frontend combo, why), written by `lib/commands/default-keymap.test.ts` like the registry file, lists them:
-each platform's native text keys (`routes/(main)/native-text-keys.ts`) and, on Windows and Linux, every key of the
-windows that wear the main bar (the operation queue, About). `rebound_row_key` keeps a pushed one display-only
-(`page_owns`), and `bar_parity_test.rs` fails a built accelerator on the list unless `PAGE_OWNED_BY_DESIGN` names it
-(Edit > Copy, whose handler copies a field's text; Select all, the queue's own road to its ⌘A). **Why**: a bar
-accelerator fires before the page. A shadowed `⌘[` hands Go back its last key, `⌥←`, and registered, it fired Go back
-from every text field instead of word-left; Go to parent's `Alt+Up` would sit on the queue window's Move earlier, and
-its macOS `⌘↑` fired from a text field instead of moving the caret to the start, so the row only shows its key on every
-platform. (Verified in the Linux lane with real X keys on 2026-11-12: with `Alt+Up` registered on the Go row, the queue
-window still received `Alt+↑`, so GTK didn't take it there; the row only shows it now regardless, and
-`menu-mnemonic-mask.spec.ts` keeps pressing it.)
+**Decision**: the bar never registers a key the page must get, past a row's own built key. Only macOS's bar registers
+anything (Windows and Linux draw it in the page, task 63 step 6), so `bar_parity_test.rs` checks this there alone; the
+Windows and Linux rows of the file still keep a pushed key display-only, which on a page bar reads the same.
+`src/page_owned_keys.tsv` (`platform`, frontend combo, why), written by `lib/commands/default-keymap.test.ts` like the
+registry file, lists them: each platform's native text keys (`routes/(main)/native-text-keys.ts`) and, on Windows and
+Linux, every key of the operation queue and About windows, which wore the main bar while it was native (the list stays;
+nothing registers off macOS now, so it only keeps those rows display-only). `rebound_row_key` keeps a pushed one
+display-only (`page_owns`), and `bar_parity_test.rs` fails a built accelerator on the list unless `PAGE_OWNED_BY_DESIGN`
+names it (Edit > Copy, whose handler copies a field's text). **Why**: a bar accelerator fires before the page. A
+shadowed `⌘[` hands Go back its last key, `⌥←`, and registered, it fired Go back from every text field instead of
+word-left; Go to parent's `Alt+Up` would sit on the queue window's Move earlier, and its macOS `⌘↑` fired from a text
+field instead of moving the caret to the start, so the row only shows its key on every platform. (Verified in the Linux
+lane with real X keys on 2026-11-12: with `Alt+Up` registered on the Go row, the queue window still received `Alt+↑`, so
+GTK didn't take it there; the row only shows it now regardless, and `menu-bar.spec.ts` keeps pressing it.)
 
 ## Accelerators
 
@@ -137,11 +140,48 @@ the one submenu that had been made data. Now `context_test.rs` snapshots every m
   own separators, since only the host knows whether it shows. The demo has no OS and leaves every slot out. Drive's and
   iCloud's items are still single-sourced here (`DRIVE_ITEMS`, `EVICTION_ITEMS`).
 - **Picks**: `context_click` reads the id. A plain command is `Command` (the bar's unified lane); the rest act on what
-  the popup went up over (a path, a volume, a host row), which the host stashed at popup time, or on what the id itself
-  carries (a tab action, a date-sort pane). A slot's rows (`open-with:…`, `tag-color:…`, `share-service:…`,
-  `fp-action:…`) are the host's and never classify here. The lanes' wire words (`VolumeAction::wire`,
-  `NetworkHostAction::wire`) are the frontend's event enums' kebab-case, pinned by the desktop's
-  `context_click_wire_tests`.
+  the popup went up over (a path, a volume), which the host stashed at popup time, or on what the id itself carries (a
+  tab action, a date-sort pane). A slot's rows (`open-with:…`, `tag-color:…`, `share-service:…`, `fp-action:…`) are the
+  host's and never classify here. The lanes' wire words (`VolumeAction::wire`) are the frontend's event enums'
+  kebab-case, pinned by the desktop's `context_click_wire_tests`.
 - **Typed IPC shared with the desktop**: `ContextMenuShortcuts`, `QueueRowMenuEntry` / `QueueRowMenuAction`, `PaneSide`,
   and `ViewerEditActionKind` live here with `specta` derives (the app's exact `specta`, like `RequestedSort`), and the
   desktop re-exports them, so `bindings.ts` names one type each.
+
+## The menus as a page draws them
+
+**Decision**: `page/` turns the bar, the viewer bar, and every right-click menu into the rows a page draws (`Row`: item,
+check, submenu, header, system, separator), each with its words as a catalog key (`RowLabel`), its shown key in the
+platform's spelling, the same key in `aria-keyshortcuts` spelling, its enabled and checked state, and whether a check is
+a `checkbox` or a `radio`. Both page hosts draw through it: the demo (every platform's rows, macOS's today) and the
+desktop wherever its menus live in the page (task 63 of `docs/specs/windows-port-plan.md`: the in-window bar off macOS,
+the in-page right-click menus on Windows). **Why**: D5 moved Windows' menus into the page; a second drawing of the same
+rows in the desktop would drift from the demo's on the first new row, and a TS one would put menu rules in the frontend.
+
+- **Inputs**: `BarInputs` is every fact the native bar keeps about itself (the enabled fold's inputs, the checks, the
+  three live labels, the license wording, the pushed rebinds). The demo stores its pushes in one; the desktop reads one
+  out of `MenuState` (`apps/desktop/src-tauri/src/menu/page_bar.rs`), pinned equal to `BarInputs::fresh` for a fresh
+  state. A rebind is kept as pushed and drawn through `rebound_row_key`, the door the native rebind takes.
+- **Shown keys** (`src/page/keys.rs`): a registered accelerator prints as its OS would (macOS's glyphs via `glyphs`,
+  else the frontend's `Ctrl+Alt+Shift+Super` order with `Win` on Windows and arrows as arrows, so a row reads like the
+  palette); a display-only one prints as pushed. `aria-keyshortcuts` follows WAI-ARIA 1.2 (`Control`, `Meta`, UI Events
+  key names, `Space`, `Plus`).
+- **Ids**: a top-level menu is named by its spec id on every platform (the native bar gives one only on macOS); a nested
+  submenu by its spec id, else its title key. `src/page/bar_test.rs` keeps every id unique per bar, since a change event
+  names rows by id.
+- **The diff** (`changed_rows`): the rows whose state moved between two answers of the same shape, or `None` when the
+  shape moved (only a full answer describes that). The desktop's change event carries it.
+- **View > Show menu bar** (`SHOW_MENU_BAR_ID`, `windows_and_linux`): a check only a page draws, so its role
+  (`CheckRole::ShowMenuBar`) clicks as a plain command (`view.toggleMenuBar`, which flips `appearance.menuBar`) instead
+  of toggling itself, and its state is `BarInputs::show_menu_bar`, which the setting's push moves. The main-menu button
+  draws the same answer, arranged by the frontend's `primaryMenuRows`
+  (`apps/desktop/src/lib/ui/command-menu/menu-layout.ts`), which adds no row: GNOME's standard group is copies of the
+  bar's own Settings, Keyboard shortcuts, and About rows.
+- **The viewer bar** (`src/page/viewer.rs`) mirrors `menu_structure.rs` with no OS items: File > Close is its own id
+  (`VIEWER_CLOSE_ID`), Cut and Paste are ours on every platform. Its inputs are the viewer page's own state, so it has
+  no store and no event.
+- **Right-click menus** (`src/page/context.rs`): a menu's `ContextRow`s with the `Slot`s left out (a page has no OS to
+  fill them), each enabled id collected so a host refuses a pick of anything else. A date Sort by check is a radio;
+  every other context check is a checkbox.
+- **Pinned by** `src/page/bar_test.rs` (the Windows bar and viewer bar as text, the diff, rebinds) and
+  `src/page/keys_test.rs`.

@@ -1,6 +1,6 @@
 //! One command family for "a server", protocol-agnostic wherever the UI is.
 //!
-//! The hub, the switcher, the sign-in sheet, and the pane banner all speak about
+//! The Servers list, the switcher, the sign-in sheet, and the pane banner all speak about
 //! servers rather than about SFTP, WebDAV, and SMB, so this is the surface they
 //! call. It is a FACADE over the per-protocol commands (`commands/sftp.rs`,
 //! `commands/webdav.rs`, `commands/network.rs`), which keep their tests, their
@@ -48,7 +48,7 @@ use crate::saved_servers::{SavedServer, ServerTarget};
 
 /// Every server the user has saved, across all three stores.
 ///
-/// ❗ Cached state only, ❌ never the wire: the hub re-reads this on every
+/// ❗ Cached state only, ❌ never the wire: the Servers list re-lists from this on every
 /// `volumes-changed`, and a probe here would turn a refresh into a round of
 /// network traffic.
 #[tauri::command]
@@ -59,6 +59,23 @@ pub fn list_saved_servers(app: tauri::AppHandle) -> Vec<SavedServer> {
         known_shares::get_all_known_shares(),
         &crate::network::fresh_discovered_hosts(),
     )
+}
+
+/// The id of the saved server whose Servers row opens the share list at `path`, or `None`:
+/// what Edit server edits on a share list. Cached state only, ❌ never the wire.
+#[tauri::command]
+#[specta::specta]
+pub fn saved_server_of_share_list(app: tauri::AppHandle, path: String) -> Option<String> {
+    crate::network::share_list_volume::saved_server_of_share_list(&app, &path)
+}
+
+/// The host the share list at `path` signs in to, as its listing resolves it, or `None`:
+/// what a share list's sign-in asks for when the frontend holds no host for its server.
+/// Cached state only, ❌ never the wire.
+#[tauri::command]
+#[specta::specta]
+pub fn share_list_host(path: String) -> Option<crate::network::NetworkHost> {
+    crate::network::share_list_volume::share_list_host(&path)
 }
 
 // ============================================================================
@@ -264,8 +281,8 @@ fn set_place_pinned_inner(volume_id: &str, pinned: bool) -> bool {
 /// `apply_auto_reconnect`. An unsaved place has nothing to persist and answers
 /// `false`.
 ///
-/// ❗ Emits `volumes-changed`, which is what makes an open servers hub re-read
-/// the saved list its row menu shows.
+/// ❗ Emits `volumes-changed`, which is what makes an open Servers list re-list
+/// the saved servers its row menu shows.
 #[tauri::command]
 #[specta::specta]
 pub fn set_place_auto_reconnect(volume_id: String, auto_reconnect: bool) -> bool {
@@ -457,7 +474,7 @@ fn forget_smb_entries(names: &[String], shares: &[String]) -> bool {
 /// ❗ A saved edit republishes the volume list, whatever it changed. The rows
 /// carry the label and the landing, and neither an unconnected place's edit nor
 /// a start-folder-only one moves anything in the registry that would announce
-/// it. The servers hub re-reads the saved list on the same broadcast. A second
+/// it. The Servers list re-lists on the same broadcast. A second
 /// request beside the live install's own coalesces in the debounce.
 #[tauri::command]
 #[specta::specta]
@@ -500,8 +517,8 @@ pub fn saved_server_id(server: ServerTarget) -> Option<String> {
 /// no bucket would save the account ROOT as a new place. A bucket's name is the
 /// bucket's own, so an account is the only S3 thing a person names.
 ///
-/// ❗ Emits `volumes-changed`, which is what makes an open servers hub re-read
-/// the saved list and the switcher relabel the account root.
+/// ❗ Emits `volumes-changed`, which is what makes an open Servers list re-list
+/// the saved servers and the switcher relabel the account root.
 #[tauri::command]
 #[specta::specta]
 pub async fn update_saved_s3_account(
@@ -514,6 +531,23 @@ pub async fn update_saved_s3_account(
         crate::volume_broadcast::emit_volumes_changed();
     }
     outcome
+}
+
+/// Saves the root of the S3 account `account_id` names, the place that lists its buckets,
+/// when it isn't saved yet (`s3_known_places::save_account_root`): what Enter on an S3
+/// account's Servers row runs before the pane opens that root. Answers whether the root is
+/// saved now. A save emits `volumes-changed`, so the switcher and the Servers list follow.
+#[tauri::command]
+#[specta::specta]
+pub async fn save_s3_account_root(account_id: String) -> bool {
+    match s3_known_places::save_account_root(&account_id) {
+        s3_known_places::RootSave::Saved => {
+            crate::volume_broadcast::emit_volumes_changed();
+            true
+        }
+        s3_known_places::RootSave::AlreadySaved => true,
+        s3_known_places::RootSave::NothingToCopy => false,
+    }
 }
 
 /// Names the saved SMB host the listing calls `id`, sets the account it's used
@@ -535,8 +569,8 @@ pub async fn update_saved_s3_account(
 /// ❗ Its own command rather than a [`ServerTarget`] arm: an SMB host is a
 /// manual-server entry, not an account with a place to dial.
 ///
-/// ❗ Emits `volumes-changed`, which is what makes an open servers hub re-read
-/// the saved list.
+/// ❗ Emits `volumes-changed`, which is what makes an open Servers list re-list
+/// the saved servers.
 #[tauri::command]
 #[specta::specta]
 pub async fn update_saved_smb_host(
@@ -596,8 +630,10 @@ pub async fn eject_and_update_saved_smb_host(
 /// ❗ Exactly the store rows the listing filed under that host
 /// ([`smb_hosts::smb_host_group`]), found by the listing's id alone: nothing
 /// another host filed goes with it, not even a server on another port of the
-/// same machine. Rows only: nothing is unmounted and no password is touched
-/// ("Forget saved password" is its own request).
+/// same machine. Rows only: nothing is unmounted and no stored password is touched
+/// ("Forget saved password" is its own request), though an account this session
+/// typed for the host stops signing in for it, and the share list it bought is dropped
+/// from the share cache.
 ///
 /// ❗ Emits `volumes-changed`: a pinned share of the host leaves the switcher.
 #[tauri::command]
@@ -606,6 +642,17 @@ pub fn forget_saved_smb_host(id: String, app: tauri::AppHandle) -> bool {
     let Some(group) = smb_hosts::smb_host_group(&id, manual_servers::all(&app)) else {
         return false;
     };
+    // An account this session typed for it goes with the server (memory only: the store
+    // is "Forget saved password"'s). Its names come off the rows, so before they go.
+    let hosts = crate::network::fresh_discovered_hosts();
+    if let Some(scope) = smb_hosts::smb_secret_scope(&id, manual_servers::all(&app), &hosts) {
+        crate::network::keychain::forget_session_credentials(&scope.names);
+    }
+    // And the share lists that credential bought, and who they signed in as, under EVERY
+    // host the row stands for (a server saved by name lists under the discovered host's
+    // id): served from the cache, a re-added server would list again without asking for
+    // the account the person just made Cmdr forget. Before the rows go, which say which.
+    crate::network::share_list_volume::forget_server_share_lists(&id);
     let manual = group.manual && manual_servers::remove_manual_server(&id, &app).is_ok();
     let rows = known_shares::forget_rows(&group.rows);
     let forgotten = manual || rows > 0;
@@ -622,7 +669,7 @@ pub fn forget_saved_smb_host(id: String, app: tauri::AppHandle) -> bool {
 /// ❗ Call it BEFORE [`forget_saved_smb_host`]: the host's names come off the rows
 /// that command takes away. Every name the password can be filed under goes, on the
 /// host's own port ([`smb_hosts::SmbHostGroup::credential_names`]), with each saved
-/// share's share-level entry and the in-memory cache; a server on another port of
+/// share's share-level entry, the in-memory cache, and the session credential; a server on another port of
 /// the same machine keeps its own. Deleting reads nothing, so it raises no prompt to
 /// read a password.
 #[tauri::command]

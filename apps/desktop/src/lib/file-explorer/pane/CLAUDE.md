@@ -32,8 +32,8 @@ their helper siblings are listed in `DETAILS.md` § File map.
   sits in a `PaneBoundary` ABOVE its per-tab `{#key}` (`apps/desktop/src/DETAILS.md` § Error boundaries).
 - **Nav-state persistence fires from ONE subscriber** (`persistence-subscriber.svelte.ts`): mutate the store and let it
   react, ❌ never a scattered `saveAppStatus`.
-- **The `network` pane is the SERVERS HUB** (`NetworkMountView`): it owns its MCP push, so `pane-mcp-sync` skips it, and
-  ❗ its identity is the id `network`, ❌ never its translated name (`../network/DETAILS.md` § Gotchas).
+- **`network` at `smb://` is the Servers list and `smb://<server>` a share list, both real listings**, identified by id
+  and kind, ❌ never the translated name. Doors queue an arrival, ❌ never a host; `..` lands BY PATH (DETAILS).
 - **ONE typed state renders every remote wait** (`remote-connect-state.ts` + `RemoteConnectView`), gating in FRONT of
   the kind chain. ❌ No second renderer, no inert affordance. ❗ `device-connect` is a phone's ONE dialer and HOLDS the
   listing.
@@ -42,6 +42,7 @@ their helper siblings are listed in `DETAILS.md` § File map.
 - **A sub-100 ms navigation keeps the last settled rows visible** (`listing-presentation.svelte.ts`), and the list
   caches replace them only after the new visible range lands. ❌ Don't clear rows at navigation start. A longer load
   lays `LoadingIcon` over the rows (`loadingOverlay`); ❌ never swap the list out for it, or the column header blinks.
+  Its face, like a connect view's, appears through the ONE shared reveal (`#lib/ui/wait-reveal.ts`).
 - **Five behaviors each carry a guardrail that reads like a tidy-up, so read the `DETAILS.md` section before touching
   one**: birth context (a read-only `hasBirthContext()` for flow modules, ❌ never a writer), first-run pane layout,
   Escape during a load (return to what the pane last SHOWED, ❌ never a guess from history), select-same-kind (`⌥⇧=`,

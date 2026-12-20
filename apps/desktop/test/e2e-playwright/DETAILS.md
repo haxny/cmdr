@@ -21,6 +21,10 @@ import, and the auto fixture carrying the post-test leak guard), `global-setup.t
 filesystem fixture tree and the window-title decoration), and `helpers.ts`, a thin re-export of the themed modules in
 `helpers/`. A spec's FILENAME picks its shard (§ Files).
 
+No Playwright browser runs or needs installing: `fixtures.ts` pins `createTauriTest({ mode: 'tauri' })`, so upstream's
+`tauriPage` doesn't depend on Playwright's `page` and no Chromium launches per worker. The `mode` option is our pnpm
+patch of tauri-playwright: `../e2e-linux/DETAILS.md` § "No Playwright browser in the image".
+
 ## Window-title decoration
 
 `fixtures.ts` wraps each test in an auto fixture that updates the main window's OS title via the standard Tauri window
@@ -371,6 +375,11 @@ Only the layout facts that none of those carry live here:
 - **Cargo features gate whole groups.** Every spec needs `playwright-e2e` (it's what grants the plugin's IPC
   permissions); the `mtp*` specs additionally need `virtual-mtp`; `smb.spec.ts` needs `smb-e2e` plus Docker (smb2's
   consumer containers). The two `server-ops-*` specs need no feature, only Docker: § "Real SFTP and WebDAV servers".
+  `smb.spec.ts` skips on macOS (mounting needs a permission prompt), so its SMB pins run only in the Linux Docker lane:
+  `./scripts/e2e-linux.sh --grep SMB` from `apps/desktop`.
+- **`smb.spec.ts` reads a share list through `cmdr://state`** (`paneRows`: volume id, rows, cursor), ❌ never its DOM,
+  and never its pane `path` or `volume` name, so its pins hold while the share list's rendering changes. Reach `..` by
+  `move_cursor { index: 0 }`: a file list's by-name lookup asks the backend listing, which has no `..` row.
 - **`helpers/` submodules may depend on `core.ts`, never on each other.** The single exception is `app-lifecycle` →
   `navigation`. `helpers.ts` is the flat re-export specs import from (`from './helpers.js'`), so a spec never reaches
   into `helpers/` directly.
@@ -387,7 +396,7 @@ Only the layout facts that none of those carry live here:
   tier that runs the restricted-window settings path (typed commands + main-window bridge) under the real capability
   ACL, which vitest can't reproduce.
 - **`keyboard-focus.spec.ts` pins which pane the next ↓ moves after every focus-moving flow** (launch, `Tab`, view
-  toggle, rename, dialogs, menus, palette, a click, the servers hub). It asserts with `expectArrowDownMovesCursorIn`
+  toggle, rename, dialogs, menus, palette, a click, the Servers list). It asserts with `expectArrowDownMovesCursorIn`
   (`helpers/cursor.ts`), ❌ never on which element holds focus or on `aria-selected`: both may change while keys may
   not. `ask-cmdr.spec.ts` (rail Escape) and `search-open-in-pane.spec.ts` carry the same probe for their flows, and
   `app.spec.ts`'s toast test pins the toast-close flow.
@@ -473,7 +482,10 @@ the capture walks, one test per step.
 - **A surface whose trigger is a backend state no fixture produces stubs that one IPC answer**
   (`i18n-capture-ipc-stub.ts`: a server wanting an account, Finder's Automation refusal, an S3 price, a slot with no
   provider). A webview can't replace Tauri's `invoke`, so the `playwright-e2e` backend holds the stub, and the
-  frontend's real code renders the answer. Restore from a `finally`: the app is shared.
+  frontend's real code renders the answer. Restore from a `finally`: the app is shared. A server's share list is a
+  backend listing, no IPC call of its own, so its stub is the pseudo-command `share_list_listing`
+  (`src-tauri/src/commands/e2e.rs`): the `network` volume refuses a person's listing with it before any host lookup or
+  dial.
 - **A step leaves the shared app as it found it**: overlays and windows closed, toasts dismissed, synthetic events
   ended, stubs restored, and the favorite, preset, and policy it added removed. The spec's `afterEach` drains operations
   and restores the fixture tree. Checked by running `archive-editing.spec.ts` straight after it on the same app
@@ -582,11 +594,18 @@ Two rules:
 
 ## Keyboard: no press in this suite is a real one
 
-The one exception is Linux's `helpers/x11-keys.ts`: real X key events through the packaged `xdotool` (XTest), for what
-GTK takes before the webview ever sees a keydown (the menu bar's `Alt+<letter>` mnemonics). Xvfb has no window manager,
-so `focusMainWindow` gives the biggest visible top-level window the X focus first, and an open GTK menu shows up as a
-new visible top-level window (`visibleTopLevelWindows`). `menu-mnemonic-mask.spec.ts` is its user. Not in the
-`helpers.js` barrel: it's Linux-only.
+The one exception is Linux's `helpers/x11-keys.ts`: real X key and mouse events through the packaged `xdotool` (XTest),
+for what only a real press proves: that GTK leaves a key to the page (a lone Alt, F10, an `Alt+<letter>`) and that the
+in-page menu bar answers it. Xvfb has no window manager, so `focusMainWindow` gives the biggest visible top-level window
+the X focus first, a new window (Settings, the queue) shows up as a new visible top-level window
+(`visibleTopLevelWindows`), and `clickRealAt` clicks a page point (the windows have no decorations, so a DOM rect is the
+window's own coordinates). `menu-bar.spec.ts`, `menu-bar-windows.spec.ts`, and `menu-bar-text-field.spec.ts` use it. Not
+in the `helpers.js` barrel: it's Linux-only.
+
+`pressRealKey('F8')` sends a bare F8: the image's xdotool adds Alt to an F-key named by its keysym (the keymap types
+them `CTRL+ALT`), so the helper swaps each F-key for its keycode and keeps the chord's own modifiers (`shift+F8` is
+`shift+74`; `x11-keys.test.ts`). Before it did, a "bare F8" was Alt+F8, and three reviews' child-window F-key checks
+pressed the wrong key (verified on the lane's `xev`, 2026-11-19; review of #1281).
 
 `tauriPage.keyboard.press('Tab')` looks like Playwright's, but `@srsholmes/tauri-playwright` implements it as
 `document.activeElement.dispatchEvent(new KeyboardEvent(...))` inside the webview (read its `TauriKeyboard` class,
@@ -906,6 +925,12 @@ paraphrase, so the thing under test is the string the suite actually ships into 
 line-level scan for a discarded `Promise<boolean>` return, and the trap here had its return value captured and asserted
 (`expect(clicked).toBe(true)`): the lie was inside the predicate, which claimed a press it never made. Same family of
 bug ("a helper reports success it never achieved"), opposite side of the assertion.
+
+**Find a button by its key with a token match** (`button[aria-keyshortcuts~="B"]`), ❌ never `=== 'B'`. On Linux and
+Windows a dialog's access keys (`src/lib/ui/access-keys.ts`) append `Alt+<letter>` to the same attribute one animation
+frame after the body renders, so an exact match passes only when the read beats that frame. It flaked "Move rollback"
+about one run in 10 on both a branch and `main` (Linux Docker lane, `--repeat-each`, 2026-11-18), and twice in a row on
+CI, where the frame usually wins.
 
 ### Ark/zag widgets need a real pointer sequence
 

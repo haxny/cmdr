@@ -1,6 +1,6 @@
 import type { APIContext } from 'astro'
 import { getCollection } from 'astro:content'
-import { version, dmgUrls } from '../lib/release'
+import { version, dmgUrls, otherOsDownloadLines } from '../lib/release'
 import { shippedLanguageCount } from '../lib/shipped-languages'
 
 export async function GET(context: APIContext) {
@@ -23,7 +23,7 @@ Current version: ${version}
 ## Key links
 
 - [Download (Apple Silicon)](${dmgUrls.aarch64}): DMG installer for Apple Silicon Macs
-- [Download (Intel)](${dmgUrls.x86_64}): DMG installer for Intel Macs
+- [Download (Intel)](${dmgUrls.x86_64}): DMG installer for Intel Macs${otherOsDownloadLines}
 - [Live demo](${site}/demo/): The real app running in the browser on a sample drive, nothing to install
 - [Pricing](${site}/pricing/): Free for personal use, $59 once for commercial use
 - [Trust and security](${site}/trust/): What the app sends over the network, where data is stored, signing and updates, and known gaps, for security and IT reviewers
@@ -46,7 +46,7 @@ The full tour, with clips and an honest status (stable, beta, alpha, planned) pe
 - **Multi-rename**: Patterns, counters, search and replace, case changes, and photo and music details, with a live preview and one-step Undo.
 - **File viewer**: Text, Markdown, images, PDFs, binary, and hex views, with search; opens 10+ GB files instantly.
 - **Full-disk index and search**: A live local index powers folder sizes in the listing and search that answers in well under a second, plus on-device image search.
-- **Optional AI** (off by default): A free on-device model or your own provider key. Natural-language search, Ask Cmdr chat about your files, AI rename, and AI file organization; anything that changes files waits for approval.
+- **Optional AI** (off by default): A free on-device model or your own provider key. Natural-language search, Ask Cmdr chat about your files, AI rename, AI file organization, and a short AI take on any file's "Tell me about this" card (the card's facts work with AI off); anything that changes files waits for approval.
 - **Polish**: Follows macOS theme and accessibility settings, works with VoiceOver, translated into ${shippedLanguageCount} languages.
 
 ## Pricing

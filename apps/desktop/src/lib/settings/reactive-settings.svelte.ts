@@ -17,13 +17,14 @@ import {
   type SizeDisplayMode,
   type BriefColumnWidthMode,
   type AppColor,
-  type NearbyServersGroupChoice,
   densityMappings,
 } from '#lib/settings/index.js'
 import { formatDateForDisplay, type FormattedDate } from './format-utils'
 import { getAppLogger } from '#lib/logging/logger.js'
 import { clearExtensionIconCache } from '#lib/icon-cache.js'
 import { getEffectiveScale } from '#lib/text-size.svelte.js'
+import { platformConventions } from '#lib/platform/conventions.js'
+import { menuBarShown, type MenuBarChoice } from '#lib/ui/command-menu/menu-layout.js'
 
 const log = getAppLogger('reactive-settings')
 
@@ -34,6 +35,7 @@ let customDateTimeFormat = $state<string>('YYYY-MM-DD HH:mm')
 let fileSizeFormat = $state<FileSizeFormat>('si')
 let useAppIconsForDocuments = $state<boolean>(true)
 let showFunctionKeyBar = $state<boolean>(true)
+let menuBarChoice = $state<MenuBarChoice>('desktopDefault')
 let showHiddenFiles = $state<boolean>(false)
 let directorySortMode = $state<DirectorySortMode>('likeFiles')
 let foldersFirst = $state<boolean>(true)
@@ -47,7 +49,8 @@ let showTags = $state<boolean>(true)
 let briefColumnWidthMode = $state<BriefColumnWidthMode>('paneWidth')
 let briefColumnWidthMaxPx = $state<number>(400)
 let networkEnabled = $state<boolean>(true)
-let nearbyServersGroup = $state<NearbyServersGroupChoice>('auto')
+let showShareParentRow = $state<boolean>(true)
+let showServerParentRow = $state<boolean>(true)
 let switcherFavoritesExpanded = $state<boolean>(false)
 let typeToJumpResetDelay = $state<number>(1000)
 let quickFilterTypingWindow = $state<number>(1500)
@@ -99,6 +102,7 @@ async function runInit(options?: { restrictedWindow?: boolean }): Promise<void> 
     fileSizeFormat = getSetting('appearance.fileSizeFormat')
     useAppIconsForDocuments = getSetting('appearance.useAppIconsForDocuments')
     showFunctionKeyBar = getSetting('appearance.showFunctionKeyBar')
+    menuBarChoice = getSetting('appearance.menuBar')
     showHiddenFiles = getSetting('listing.showHiddenFiles')
     directorySortMode = getSetting('listing.directorySortMode')
     foldersFirst = getSetting('listing.foldersFirst')
@@ -112,7 +116,8 @@ async function runInit(options?: { restrictedWindow?: boolean }): Promise<void> 
     briefColumnWidthMode = getSetting('listing.briefColumnWidthMode')
     briefColumnWidthMaxPx = getSetting('listing.briefColumnWidthMaxPx')
     networkEnabled = getSetting('network.enabled')
-    nearbyServersGroup = nearbyServersGroupChoiceOf(getSetting('network.nearbyServersGroup'))
+    showShareParentRow = getSetting('network.showShareParentRow')
+    showServerParentRow = getSetting('network.showServerParentRow')
     switcherFavoritesExpanded = getSetting('behavior.switcherFavoritesExpanded')
     typeToJumpResetDelay = getSetting('fileExplorer.typeToJump.resetDelay')
     quickFilterTypingWindow = getSetting('fileExplorer.quickFilter.typingWindow')
@@ -167,6 +172,9 @@ function applySettingChange(id: string, value: unknown): void {
       // Clear the icon cache so icons are re-fetched with the new setting
       void clearExtensionIconCache()
       break
+    case 'appearance.menuBar':
+      menuBarChoice = value as MenuBarChoice
+      break
     case 'appearance.showFunctionKeyBar':
       showFunctionKeyBar = value as boolean
       break
@@ -209,8 +217,11 @@ function applySettingChange(id: string, value: unknown): void {
     case 'network.enabled':
       networkEnabled = value as boolean
       break
-    case 'network.nearbyServersGroup':
-      nearbyServersGroup = nearbyServersGroupChoiceOf(value)
+    case 'network.showShareParentRow':
+      showShareParentRow = value as boolean
+      break
+    case 'network.showServerParentRow':
+      showServerParentRow = value as boolean
       break
     case 'behavior.switcherFavoritesExpanded':
       switcherFavoritesExpanded = value as boolean
@@ -299,6 +310,14 @@ export function getIsCompactDensity(): boolean {
 /** Get current "use app icons for documents" setting */
 export function getUseAppIconsForDocuments(): boolean {
   return useAppIconsForDocuments
+}
+
+/**
+ * Whether the page draws the menu bar (`appearance.menuBar`; off macOS only, where the bar is
+ * the page's): hidden, a main-menu button holds the menus (`#lib/ui/command-menu/menu-layout.ts`).
+ */
+export function getShowMenuBar(): boolean {
+  return menuBarShown(menuBarChoice, platformConventions())
 }
 
 /** Get whether the bottom function key bar (F-key command buttons) is shown. */
@@ -393,22 +412,19 @@ export function getNetworkEnabled(): boolean {
   return networkEnabled
 }
 
-/**
- * Whether the servers hub's "found nearby" group is open: `expanded` or
- * `collapsed` once the person toggled it, `auto` before.
- */
-export function getNearbyServersGroupChoice(): NearbyServersGroupChoice {
-  return nearbyServersGroup
+/** The default for `..` in an SMB share's top folder; a share's own override wins (`network/share-parent-row.svelte.ts`). */
+export function getShowShareParentRow(): boolean {
+  return showShareParentRow
+}
+
+/** Whether `..` in a server's top folder (SFTP, WebDAV, NFS, S3) leads to where it was found (`pane/top-folder-parent-pane.svelte.ts`). */
+export function getShowServerParentRow(): boolean {
+  return showServerParentRow
 }
 
 /** Whether the volume switcher's favorites section was last left open (one value for both panes). */
 export function getSwitcherFavoritesExpanded(): boolean {
   return switcherFavoritesExpanded
-}
-
-/** A stored `string` nothing validates: anything but the two choices reads as "never chose". */
-function nearbyServersGroupChoiceOf(value: unknown): NearbyServersGroupChoice {
-  return value === 'expanded' || value === 'collapsed' ? value : 'auto'
 }
 
 /**

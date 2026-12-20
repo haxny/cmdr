@@ -8,11 +8,13 @@ use crate::event_sinks::{CollectorEventSink, OperationEventSink};
 use crate::manager::{DeferredStart, ManagedTaskGuard, OperationDescriptor};
 use crate::testing::{TestOperations, pause_write_operation, resume_write_operation};
 use crate::types::{OperationSummaryText, RollbackSupport, VolumeCopyConfig, WriteOperationType};
+use cmdr_fs::app_path;
+use cmdr_fs::app_path::AppPath;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::wait_until_async;
 use cmdr_fs::volume::{InMemoryVolume, Volume};
 use cmdr_operation_log::types::{Initiator, OperationId};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::oneshot;
@@ -27,7 +29,10 @@ async fn volumes(name: &str) -> (Arc<InMemoryVolume>, Arc<dyn Volume>) {
             .counting_transfer_holds(),
     );
     for file in ["/a.txt", "/b.txt"] {
-        source.create_file(Path::new(file), b"restored").await.expect("seed");
+        source
+            .create_file(AppPath::from_normalized(file).expect("a canonical path"), b"restored")
+            .await
+            .expect("seed");
     }
     let dest: Arc<dyn Volume> = Arc::new(
         InMemoryVolume::new("Disk")
@@ -83,10 +88,10 @@ async fn paused_copy(
             sink,
             "backup".to_string(),
             Arc::clone(source) as Arc<dyn Volume>,
-            vec![PathBuf::from("/a.txt"), PathBuf::from("/b.txt")],
+            crate::testing::app_paths_of(vec![PathBuf::from("/a.txt"), PathBuf::from("/b.txt")]),
             "disk".to_string(),
             Arc::clone(dest),
-            PathBuf::from("/"),
+            crate::testing::app_path_of(&PathBuf::from("/")),
             VolumeCopyConfig::default(),
             Initiator::User,
             None,
@@ -120,11 +125,11 @@ async fn a_paused_copy_holds_its_source_and_lets_go_when_it_completes() {
         source.live_transfer_holds() == 1
     })
     .await;
-    assert!(!dest.exists(Path::new("/b.txt")).await, "still paused");
+    assert!(!dest.exists(app_path!("/b.txt")).await, "still paused");
 
     assert!(resume_write_operation(&engine, &id));
     settled(&events).await;
-    assert!(dest.exists(Path::new("/b.txt")).await, "the copy finished");
+    assert!(dest.exists(app_path!("/b.txt")).await, "the copy finished");
     assert_eq!(source.live_transfer_holds(), 0, "let go of once settled");
 }
 

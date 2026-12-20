@@ -15,9 +15,9 @@
   "@operationLog.dialog.empty": {
     "sourceHash": "2dea414"
   },
-  "operationLog.dialog.recordingOff": "Das Vorgangsprotokoll zeichnet gerade nicht auf. Was du jetzt kopierst, bewegst, umbenennst oder löschst, erscheint deshalb nicht hier und lässt sich nicht rückgängig machen. Schalte es in den Einstellungen wieder ein, damit es wieder aufgezeichnet wird.",
+  "operationLog.dialog.recordingOff": "{platform, select, windows {Das Vorgangsprotokoll zeichnet gerade nicht auf. Was du jetzt kopierst, bewegst, umbenennst oder löschst, erscheint deshalb nicht hier und lässt sich nicht rückgängig machen. Schalte es in den Einstellungen wieder ein, damit es wieder aufgezeichnet wird.} linuxGnome {Das Vorgangsprotokoll zeichnet gerade nicht auf. Was du jetzt kopierst, bewegst, umbenennst oder löschst, erscheint deshalb nicht hier und lässt sich nicht rückgängig machen. Schalte es in den Einstellungen wieder ein, damit es wieder aufgezeichnet wird.} linuxKde {Das Vorgangsprotokoll zeichnet gerade nicht auf. Was du jetzt kopierst, bewegst, umbenennst oder löschst, erscheint deshalb nicht hier und lässt sich nicht rückgängig machen. Schalte es unter „Cmdr einrichten“ wieder ein, damit es wieder aufgezeichnet wird.} other {Das Vorgangsprotokoll zeichnet gerade nicht auf. Was du jetzt kopierst, bewegst, umbenennst oder löschst, erscheint deshalb nicht hier und lässt sich nicht rückgängig machen. Schalte es in den Einstellungen wieder ein, damit es wieder aufgezeichnet wird.}}",
   "@operationLog.dialog.recordingOff": {
-    "sourceHash": "0519736"
+    "sourceHash": "8b5c5f2"
   },
   "operationLog.dialog.noItems": "Für diesen Vorgang wurden keine Objekte erfasst.",
   "@operationLog.dialog.noItems": {
@@ -238,6 +238,10 @@
   "operationLog.skipReason.locked": "Das Objekt ist geschützt und lässt sich nur mit Administratorrechten entfernen, deshalb hat Cmdr es behalten.",
   "@operationLog.skipReason.locked": {
     "sourceHash": "39e4c78"
+  },
+  "operationLog.skipReason.unreadablePath": "Cmdr konnte aus dem Vorgangsprotokoll nicht genau erkennen, wo sich dieses Objekt befindet, und hat es deshalb unverändert gelassen.",
+  "@operationLog.skipReason.unreadablePath": {
+    "sourceHash": "9fc06ef"
   },
   "operationLog.summary.canceled": "{summary}, dann abgebrochen ({plannedText} geplant)",
   "@operationLog.summary.canceled": {

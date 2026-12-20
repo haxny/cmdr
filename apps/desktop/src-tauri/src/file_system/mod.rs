@@ -4,10 +4,12 @@ pub mod backend_settings;
 pub mod cloud_actions;
 /// Ungated: `open_path` answers with its error type on every platform.
 pub mod default_app;
+/// Whether the startup sweep has registered every discovered volume yet.
+pub(crate) mod discovery;
 #[cfg(target_os = "macos")]
 pub mod file_provider_actions;
-/// A bounded pool of 8 MB-stack OS threads for synchronous macOS framework calls.
-#[cfg(target_os = "macos")]
+/// A bounded pool of 8 MB-stack OS threads for synchronous macOS framework calls, and on
+/// every OS for blocking reads that can hang on a dead mount ("Tell me about this").
 pub(crate) mod framework_pool;
 // Ungated: `get_info` answers with its error type on every platform.
 pub mod get_info;
@@ -17,7 +19,7 @@ pub mod google_drive;
 pub(crate) mod index_provider;
 /// Launching a file in a pinned app, falling back to the system default.
 pub mod open_rules;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 pub mod open_with;
 /// Asking macOS which visible dotted folders are packages.
 pub(crate) mod packages;
@@ -32,23 +34,21 @@ pub mod tags_io;
 #[cfg(not(target_os = "macos"))]
 #[path = "tags_io_off_macos.rs"]
 pub mod tags_io;
-#[cfg(all(test, target_os = "macos"))]
+#[cfg(all(test, target_os = "macos"))] // Finder tags are a macOS xattr
 mod tags_io_integration_test;
 /// A tag write's entry in the operation log, so the history can undo it.
 #[cfg(target_os = "macos")]
 pub mod tags_journal;
-#[cfg(target_os = "macos")]
+/// "Open terminal here": macOS and Windows carry a terminal table; Linux has none yet.
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 pub mod terminal;
 /// Ungated: `open_in_editor` answers with its wire types on every platform.
 pub mod text_editor;
 pub mod volume;
 pub(crate) mod watcher;
 
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use cmdr_fs::log_private::LogPrivate;
-use cmdr_local::LocalPosixVolume;
 use volume::manager::get_volume_manager;
 
 // Re-export volume types (some not used externally yet)
@@ -109,23 +109,13 @@ pub fn smb_concurrency() -> usize {
 ///
 /// This should be called during app startup (after init_watcher_manager).
 /// Registers:
-/// - "root" volume pointing to "/" (the entire filesystem)
+/// - "root": the host's local volume (`volumes::root_volume`: the entire filesystem at "/", or
+///   the system drive on Windows)
 /// - Attached volumes (external drives, USB, etc.)
 /// - Cloud drives (Dropbox, iCloud, Google Drive, etc.)
 pub fn init_volume_manager() {
-    // Register root volume
-    #[cfg(target_os = "macos")]
-    let root_name = "Macintosh HD";
-    #[cfg(not(target_os = "macos"))]
-    let root_name = "Root";
-
-    let root_volume = Arc::new(LocalPosixVolume::local_folder(
-        root_name,
-        "/",
-        crate::volume_host::host(),
-    ));
     let manager = get_volume_manager();
-    manager.register("root", root_volume);
+    manager.register("root", crate::volumes::root_volume());
     manager.set_default("root");
 
     // Attached volumes and cloud drives are discovered and registered OFF the main
@@ -140,6 +130,7 @@ pub fn init_volume_manager() {
         .name("volume-init".into())
         .spawn(|| {
             register_discovered_volumes();
+            discovery::mark_done();
             crate::volume_broadcast::emit_volumes_changed();
         })
         .expect("spawn volume-init thread");
@@ -160,16 +151,18 @@ fn register_discovered_volumes() {
     // Register attached volumes and cloud drives (macOS)
     #[cfg(target_os = "macos")]
     {
+        use cmdr_fs::log_private::LogPrivate;
+
         // The switcher's rows go in with their PRETTY names and their
         // discovery-derived IDs, over the sweep's path-derived names. Same IDs
         // (one funnel), so this replaces nothing: it renames.
         let attached = crate::volumes::get_attached_volumes();
         log::debug!("Registering {} attached volume(s)", attached.len());
         for location in attached {
-            let mount = index_provider::mount_class_at(std::path::Path::new(&location.path));
+            let mount = index_provider::mount_class_at(crate::volumes::os_mount_path(&location.path));
             let volume = crate::network::smb_mount_gate::mount_volume(
                 &location.name,
-                std::path::Path::new(&location.path),
+                crate::volumes::os_mount_path(&location.path),
                 mount,
             );
             get_volume_manager().register(&location.id, volume);
@@ -183,11 +176,11 @@ fn register_discovered_volumes() {
         let cloud = crate::volumes::get_cloud_drives();
         log::debug!("Registering {} cloud drive(s)", cloud.len());
         for location in cloud {
-            let volume = Arc::new(LocalPosixVolume::local_folder(
+            let volume = crate::volumes::local_volume_on_mount(
                 &location.name,
-                &location.path,
-                crate::volume_host::host(),
-            ));
+                crate::volumes::os_mount_path(&location.path),
+                cmdr_fs::volume::MountClass::LocalDisk,
+            );
             get_volume_manager().register(&location.id, volume);
             log::debug!(
                 "  Registered cloud drive: {} -> {}",
@@ -200,6 +193,8 @@ fn register_discovered_volumes() {
     // Register mounted volumes, cloud drives, and network mounts (Linux)
     #[cfg(target_os = "linux")]
     {
+        use cmdr_fs::log_private::LogPrivate;
+
         let locations = crate::volumes::list_locations();
         let non_fav: Vec<_> = locations
             .iter()
@@ -207,10 +202,10 @@ fn register_discovered_volumes() {
             .collect();
         log::debug!("Registering {} volume(s)", non_fav.len());
         for location in non_fav {
-            let mount = index_provider::mount_class_at(std::path::Path::new(&location.path));
+            let mount = index_provider::mount_class_at(crate::volumes::os_mount_path(&location.path));
             let volume = crate::network::smb_mount_gate::mount_volume(
                 &location.name,
-                std::path::Path::new(&location.path),
+                crate::volumes::os_mount_path(&location.path),
                 mount,
             );
             get_volume_manager().register(&location.id, volume);
@@ -244,9 +239,11 @@ fn register_discovered_volumes() {
 ///   mounts here are the developer's own — see
 ///   `test_mode::may_adopt_preexisting_network_mounts`),
 /// - direct-SMB is disabled (`network.directSmbConnection`),
-/// - or the mount table lists no SMB share left to upgrade (no scan cost, no prompt).
-#[cfg(any(target_os = "macos", target_os = "linux"))]
+/// - or the mount table lists no SMB share left to upgrade (no scan cost, no prompt),
+///   counting a share this pass already tried this run as done: each gets one try
+///   from here per run (`smb_upgrade::AdopterTries`).
 pub fn upgrade_existing_smb_mounts() {
+    use crate::ignore_poison::IgnorePoison;
     use crate::network::smb_upgrade::UpgradePass;
 
     // Before the scan, not after: an E2E run must not so much as look at what the
@@ -264,8 +261,14 @@ pub fn upgrade_existing_smb_mounts() {
     // Cheap gate only: is there anything here at all? Kicking off mDNS pops the
     // macOS Local Network prompt, so a machine with no SMB mounts must not reach
     // it. The list this returns is NOT what we act on (see below).
-    if os_mounted_smb_shares().is_empty() {
-        log::debug!("No SMB mounts to upgrade");
+    //
+    // Only shares this pass hasn't tried yet this run (`smb_upgrade::AdopterTries`):
+    // the pass runs on every Servers visit, and re-dialing a share whose try failed
+    // re-reads its Keychain entry each time. The pane-open upgrade owns the retries.
+    let tries = &crate::network::smb_upgrade::ADOPTER_TRIES;
+    let mounted = os_mounted_smb_shares();
+    if tries.lock_ignore_poison().untried(mounted).is_empty() {
+        log::debug!("No SMB mounts left for the adopter pass to try");
         return;
     }
 
@@ -301,7 +304,8 @@ pub fn upgrade_existing_smb_mounts() {
         // a share mounted during the wait wouldn't be in a pre-scan at all. Both
         // halves of that were real: acting on a 15-second-old list is what
         // replaced a healthy volume out from under a running copy.
-        let volumes_to_upgrade = os_mounted_smb_shares();
+        let mounted = os_mounted_smb_shares();
+        let volumes_to_upgrade = tries.lock_ignore_poison().claim(mounted);
         if volumes_to_upgrade.is_empty() {
             log::debug!("Nothing left to upgrade once mDNS settled");
             return;
@@ -351,7 +355,6 @@ pub fn upgrade_existing_smb_mounts() {
 /// already has a session, and a `Disconnected` one owns its own recovery through
 /// `attempt_reconnect` rather than through a replacement. An unreadable table
 /// reads as nothing to do: the next pass asks again.
-#[cfg(any(target_os = "macos", target_os = "linux"))]
 fn os_mounted_smb_shares() -> Vec<(String, crate::volumes::SmbMountInfo)> {
     use crate::volumes::smb_mounts;
 
@@ -372,7 +375,6 @@ fn os_mounted_smb_shares() -> Vec<(String, crate::volumes::SmbMountInfo)> {
 /// Polls every 500ms for up to 15 seconds. If discovery never reaches Active,
 /// proceeds anyway: the upgrade will try without hostname resolution and may
 /// fall back to guest access.
-#[cfg(any(target_os = "macos", target_os = "linux"))]
 async fn wait_for_mdns_ready() {
     use crate::network::{DiscoveryState, get_discovery_state_value};
 
@@ -388,11 +390,11 @@ async fn wait_for_mdns_ready() {
     log::debug!("mDNS discovery didn't reach Active within 15s, proceeding anyway");
 }
 
-#[cfg(all(test, target_os = "macos"))]
+#[cfg(all(test, target_os = "macos"))] // The FSEvents half of the watch
 mod watcher_fsevents_test;
 #[cfg(test)]
 mod watcher_incremental_test;
-#[cfg(all(test, not(target_os = "macos")))]
+#[cfg(all(test, not(target_os = "macos")))] // The `notify` half, which macOS doesn't build
 mod watcher_notify_test;
 #[cfg(test)]
 mod watcher_test;

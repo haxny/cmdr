@@ -128,13 +128,13 @@
   "@fileOperations.delete.foldersPart": {
     "sourceHash": "9bd56b2"
   },
-  "fileOperations.delete.symlinkNoticeSingle": "Dit onderdeel is een symbolische koppeling. Alleen de koppeling wordt verwijderd, niet het doel ervan.",
+  "fileOperations.delete.symlinkNoticeSingle": "{platform, select, windows {Dit onderdeel is een link. Alleen de link wordt verwijderd, niet waar die naar verwijst.} other {Dit onderdeel is een symbolische koppeling. Alleen de koppeling wordt verwijderd, niet het doel ervan.}}",
   "@fileOperations.delete.symlinkNoticeSingle": {
-    "sourceHash": "c5a4259"
+    "sourceHash": "85fb1a0"
   },
-  "fileOperations.delete.symlinkNoticeMany": "Je selectie bevat {countText} {count, plural, one {symbolische koppeling} other {symbolische koppelingen}}. Alleen de koppelingen zelf worden verwijderd, niet hun doelen.",
+  "fileOperations.delete.symlinkNoticeMany": "{platform, select, windows {Je selectie bevat {countText} {count, plural, one {link} other {links}}. Alleen de links zelf worden verwijderd, niet waar ze naar verwijzen.} other {Je selectie bevat {countText} {count, plural, one {symbolische koppeling} other {symbolische koppelingen}}. Alleen de koppelingen zelf worden verwijderd, niet hun doelen.}}",
   "@fileOperations.delete.symlinkNoticeMany": {
-    "sourceHash": "56b3f52"
+    "sourceHash": "9831d2f"
   },
   "fileOperations.mkfile.notCreatedToast": "Cmdr kon het bestand ‘{name}’ niet aanmaken. {reason}",
   "@fileOperations.mkfile.notCreatedToast": {
@@ -154,7 +154,7 @@
   },
   "fileOperations.mkfile.nameAria": "Bestandsnaam",
   "@fileOperations.mkfile.nameAria": {
-    "sourceHash": "3efed3d"
+    "sourceHash": "971b974"
   },
   "fileOperations.mkfile.placeholder": "Voorbeeld: notities.txt",
   "@fileOperations.mkfile.placeholder": {
@@ -405,20 +405,20 @@
   "@fileOperations.transferDialog.rememberedOverwriteNote": {
     "sourceHash": "7456023"
   },
-  "fileOperations.transferDialog.macOnlyFiles.toggle": "Mac-specifieke verborgen bestanden overslaan (.DS_Store, ._*)",
-  "@fileOperations.transferDialog.macOnlyFiles.toggle": {
-    "sourceHash": "0f28753"
+  "fileOperations.transferDialog.osJunkFiles.toggle": "Rommelbestanden van het systeem overslaan (.DS_Store, Thumbs.db en meer)",
+  "@fileOperations.transferDialog.osJunkFiles.toggle": {
+    "sourceHash": "03843fd"
   },
-  "fileOperations.transferDialog.macOnlyFiles.dontAskAgain": "Niet meer vragen",
-  "@fileOperations.transferDialog.macOnlyFiles.dontAskAgain": {
+  "fileOperations.transferDialog.osJunkFiles.dontAskAgain": "Niet meer vragen",
+  "@fileOperations.transferDialog.osJunkFiles.dontAskAgain": {
     "sourceHash": "3f6e4da"
   },
-  "fileOperations.transferDialog.macOnlyFiles.includingByDefault": "Standaard meegenomen",
-  "@fileOperations.transferDialog.macOnlyFiles.includingByDefault": {
+  "fileOperations.transferDialog.osJunkFiles.includingByDefault": "Standaard meegenomen",
+  "@fileOperations.transferDialog.osJunkFiles.includingByDefault": {
     "sourceHash": "23a2743"
   },
-  "fileOperations.transferDialog.macOnlyFiles.skippingByDefault": "Standaard overgeslagen",
-  "@fileOperations.transferDialog.macOnlyFiles.skippingByDefault": {
+  "fileOperations.transferDialog.osJunkFiles.skippingByDefault": "Standaard overgeslagen",
+  "@fileOperations.transferDialog.osJunkFiles.skippingByDefault": {
     "sourceHash": "1837ebb"
   },
   "fileOperations.transferDialog.rememberChoice": "Deze keuze onthouden",
@@ -429,9 +429,9 @@
   "@fileOperations.transferDialog.rememberChoiceInfoLabel": {
     "sourceHash": "30496d1"
   },
-  "fileOperations.transferDialog.rememberChoiceHelp": "Cmdr begint de volgende keer met deze keuze, en je kunt dit wijzigen in Instellingen. Als de keuze bestanden overschrijft, zie je eerst een waarschuwing.",
+  "fileOperations.transferDialog.rememberChoiceHelp": "{platform, select, windows {Cmdr begint de volgende keer met deze keuze, en je kunt dit wijzigen in Instellingen. Als de keuze bestanden overschrijft, zie je eerst een waarschuwing.} linuxGnome {Cmdr begint de volgende keer met deze keuze, en je kunt dit wijzigen in Voorkeuren. Als de keuze bestanden overschrijft, zie je eerst een waarschuwing.} linuxKde {Cmdr begint de volgende keer met deze keuze, en je kunt dit wijzigen in ‘Cmdr configureren’. Als de keuze bestanden overschrijft, zie je eerst een waarschuwing.} other {Cmdr begint de volgende keer met deze keuze, en je kunt dit wijzigen in Instellingen. Als de keuze bestanden overschrijft, zie je eerst een waarschuwing.}}",
   "@fileOperations.transferDialog.rememberChoiceHelp": {
-    "sourceHash": "c26d762"
+    "sourceHash": "b23a78a"
   },
   "fileOperations.transferDialog.typeMismatchWarning": "Bij sommige conflicten botsen een bestand en een map met dezelfde naam. Overschrijven vervangt onderdelen van een ander type, inclusief de volledige inhoud van een map.",
   "@fileOperations.transferDialog.typeMismatchWarning": {
@@ -529,6 +529,14 @@
   "@fileOperations.transferProgress.rollbackUnavailableOtherTooltip": {
     "sourceHash": "e9f64aa"
   },
+  "fileOperations.transferProgress.titleRollingBackCopy": "Bezig met het gekopieerde verwijderen…",
+  "@fileOperations.transferProgress.titleRollingBackCopy": {
+    "sourceHash": "ac027fd"
+  },
+  "fileOperations.transferProgress.titleRollingBackMove": "Bezig met de bestanden terugverplaatsen…",
+  "@fileOperations.transferProgress.titleRollingBackMove": {
+    "sourceHash": "8ccf626"
+  },
   "fileOperations.transferProgress.titleRollingBack": "Bezig met terugdraaien…",
   "@fileOperations.transferProgress.titleRollingBack": {
     "sourceHash": "f89ef2e"
@@ -580,6 +588,10 @@
   "fileOperations.transferProgress.waitingForVolume": "Wachten tot {volume} terug is…",
   "@fileOperations.transferProgress.waitingForVolume": {
     "sourceHash": "41d20d0"
+  },
+  "fileOperations.transferProgress.outgrewCount": "Meer gevonden dan eerst geteld",
+  "@fileOperations.transferProgress.outgrewCount": {
+    "sourceHash": "e731adb"
   },
   "fileOperations.transferProgress.stallNotice": "Al {duration} geen voortgang",
   "@fileOperations.transferProgress.stallNotice": {
@@ -877,13 +889,13 @@
   "@fileOperations.alreadyGone.neverShowAgain": {
     "sourceHash": "c9e19cb"
   },
-  "fileOperations.lockedSources.title": "Beveiligde onderdelen verplaatsen?",
+  "fileOperations.lockedSources.title": "{platform, select, windows {Alleen-lezenonderdelen verplaatsen?} other {Beveiligde onderdelen verplaatsen?}}",
   "@fileOperations.lockedSources.title": {
-    "sourceHash": "69c0785"
+    "sourceHash": "28b2287"
   },
-  "fileOperations.lockedSources.message": "{count, plural, one {{countText} onderdeel dat je verplaatst, is beveiligd. Cmdr kan de beveiliging alleen voor het verplaatsen opheffen en het onderdeel op de nieuwe plek weer beveiligen.} other {{countText} onderdelen die je verplaatst, zijn beveiligd. Cmdr kan de beveiliging alleen voor het verplaatsen opheffen en de onderdelen op de nieuwe plek weer beveiligen.}}",
+  "fileOperations.lockedSources.message": "{platform, select, windows {{count, plural, one {{countText} onderdeel dat je verplaatst, is alleen-lezen. Cmdr kan het onderdeel alleen voor het verplaatsen schrijfbaar maken en het op de nieuwe plek weer alleen-lezen maken.} other {{countText} onderdelen die je verplaatst, zijn alleen-lezen. Cmdr kan de onderdelen alleen voor het verplaatsen schrijfbaar maken en ze op de nieuwe plek weer alleen-lezen maken.}}} other {{count, plural, one {{countText} onderdeel dat je verplaatst, is beveiligd. Cmdr kan de beveiliging alleen voor het verplaatsen opheffen en het onderdeel op de nieuwe plek weer beveiligen.} other {{countText} onderdelen die je verplaatst, zijn beveiligd. Cmdr kan de beveiliging alleen voor het verplaatsen opheffen en de onderdelen op de nieuwe plek weer beveiligen.}}}}",
   "@fileOperations.lockedSources.message": {
-    "sourceHash": "a82868b"
+    "sourceHash": "ee469fc"
   },
   "fileOperations.lockedSources.moreItems": "{count, plural, one {en nog {countText} onderdeel} other {en nog {countText} onderdelen}}",
   "@fileOperations.lockedSources.moreItems": {
@@ -893,13 +905,13 @@
   "@fileOperations.lockedSources.moveAnyway": {
     "sourceHash": "c3d9351"
   },
-  "fileOperations.lockedSources.skip": "Sla beveiligde onderdelen over",
+  "fileOperations.lockedSources.skip": "{platform, select, windows {Sla alleen-lezenonderdelen over} other {Sla beveiligde onderdelen over}}",
   "@fileOperations.lockedSources.skip": {
-    "sourceHash": "e70b85a"
+    "sourceHash": "2fd312f"
   },
-  "fileOperations.lockedSources.heldToast": "Er is een vraag voor je over het verplaatsen van beveiligde onderdelen. Je ziet de vraag zodra het geopende venster sluit.",
+  "fileOperations.lockedSources.heldToast": "{platform, select, windows {Er is een vraag voor je over het verplaatsen van alleen-lezenonderdelen. Je ziet de vraag zodra het geopende venster sluit.} other {Er is een vraag voor je over het verplaatsen van beveiligde onderdelen. Je ziet de vraag zodra het geopende venster sluit.}}",
   "@fileOperations.lockedSources.heldToast": {
-    "sourceHash": "c76d27a"
+    "sourceHash": "4764e05"
   },
   "fileOperations.transferProgress.progressBytes": "Bytes",
   "@fileOperations.transferProgress.progressBytes": {
@@ -1306,9 +1318,9 @@
   "@fileOperations.resticPassword.inputAria": {
     "sourceHash": "3e39703"
   },
-  "fileOperations.resticPassword.remember": "{platform, select, macos {Onthoud in Sleutelhanger} windows {Onthoud wachtwoord} other {Onthoud in sleutelhanger}}",
+  "fileOperations.resticPassword.remember": "{platform, select, macos {Onthoud in Sleutelhanger} windows {Onthoud wachtwoord} linuxKde {Onthoud in KDE-portefeuille} other {Onthoud in sleutelhanger}}",
   "@fileOperations.resticPassword.remember": {
-    "sourceHash": "42237e1"
+    "sourceHash": "62783bd"
   },
   "fileOperations.resticPassword.checking": "Wachtwoord controleren…",
   "@fileOperations.resticPassword.checking": {
@@ -1318,21 +1330,45 @@
   "@fileOperations.resticPassword.unreachable": {
     "sourceHash": "cc4542d"
   },
-  "fileOperations.validation.disallowedChars": "{kind, select, folder {Een mapnaam mag geen ‘/’ of null-tekens bevatten} other {Een bestandsnaam mag geen ‘/’ of null-tekens bevatten}}",
-  "@fileOperations.validation.disallowedChars": {
-    "sourceHash": "1a3c594"
+  "fileOperations.validation.disallowedCharacter": "{kind, select, folder {Mapnamen mogen hier geen ‘{character}’ bevatten} other {Bestandsnamen mogen hier geen ‘{character}’ bevatten}}",
+  "@fileOperations.validation.disallowedCharacter": {
+    "sourceHash": "7bae6c0"
+  },
+  "fileOperations.validation.reservedName": "{kind, select, folder {‘{name}’ is gereserveerd door Windows en kan hier geen mapnaam zijn} other {‘{name}’ is gereserveerd door Windows en kan hier geen bestandsnaam zijn}}",
+  "@fileOperations.validation.reservedName": {
+    "sourceHash": "72cfc4d"
+  },
+  "fileOperations.validation.endsWithSpaceOrPeriod": "{kind, select, folder {Mapnamen mogen hier niet eindigen op een spatie of een punt} other {Bestandsnamen mogen hier niet eindigen op een spatie of een punt}}",
+  "@fileOperations.validation.endsWithSpaceOrPeriod": {
+    "sourceHash": "da6de8e"
   },
   "fileOperations.validation.empty": "{kind, select, folder {Een mapnaam mag niet leeg zijn} other {Een bestandsnaam mag niet leeg zijn}}",
   "@fileOperations.validation.empty": {
     "sourceHash": "2a25343"
   },
-  "fileOperations.validation.nameTooLong": "{kind, select, folder {Mapnaam is te lang ({byteCount}/{maxBytes} {max, plural, one {byte} other {bytes}})} other {Bestandsnaam is te lang ({byteCount}/{maxBytes} {max, plural, one {byte} other {bytes}})}}",
-  "@fileOperations.validation.nameTooLong": {
-    "sourceHash": "4978a6f"
+  "fileOperations.validation.dotName": "{kind, select, folder {Mapnamen kunnen niet ‘.’ of ‘..’ zijn} other {Bestandsnamen kunnen niet ‘.’ of ‘..’ zijn}}",
+  "@fileOperations.validation.dotName": {
+    "sourceHash": "bfa0ccb"
   },
-  "fileOperations.validation.pathTooLong": "Volledig pad is te lang ({byteCount}/{maxBytes} {max, plural, one {byte} other {bytes}})",
-  "@fileOperations.validation.pathTooLong": {
-    "sourceHash": "9aa3b43"
+  "fileOperations.validation.nameLength": "{kind, select, folder {Mapnaam is te lang ({length}/{maxLength} {unit, select, bytes {{max, plural, one {byte} other {bytes}}} other {{max, plural, one {teken} other {tekens}}}})} other {Bestandsnaam is te lang ({length}/{maxLength} {unit, select, bytes {{max, plural, one {byte} other {bytes}}} other {{max, plural, one {teken} other {tekens}}}})}}",
+  "@fileOperations.validation.nameLength": {
+    "sourceHash": "acef623"
+  },
+  "fileOperations.validation.pathLength": "Volledig pad is te lang ({length}/{maxLength} {unit, select, bytes {{max, plural, one {byte} other {bytes}}} other {{max, plural, one {teken} other {tekens}}}})",
+  "@fileOperations.validation.pathLength": {
+    "sourceHash": "1791bc2"
+  },
+  "fileOperations.validation.notPortable.windowsCharacter": "{format, select, smbShare {Namen met ‘{character}’ werken niet op Windows} other {Namen met ‘{character}’ werken niet op Windows of Linux}}",
+  "@fileOperations.validation.notPortable.windowsCharacter": {
+    "sourceHash": "66201fa"
+  },
+  "fileOperations.validation.notPortable.reservedName": "{format, select, smbShare {‘{name}’ is gereserveerd door Windows, dus deze naam werkt daar niet, en de gedeelde map toont dit onderdeel mogelijk onder een andere naam} other {‘{name}’ is gereserveerd door Windows, dus deze naam werkt daar niet}}",
+  "@fileOperations.validation.notPortable.reservedName": {
+    "sourceHash": "b46ff0c"
+  },
+  "fileOperations.validation.notPortable.endsWithSpaceOrPeriod": "{format, select, smbShare {Namen die eindigen op een spatie of een punt werken niet op Windows} other {Namen die eindigen op een spatie of een punt werken niet op Windows of Linux}}",
+  "@fileOperations.validation.notPortable.endsWithSpaceOrPeriod": {
+    "sourceHash": "86ce7a7"
   },
   "fileOperations.validation.extensionChangeBlocked": "De bestandsextensie wijzigen is niet toegestaan (was ‘{oldExt}’)",
   "@fileOperations.validation.extensionChangeBlocked": {
@@ -1362,13 +1398,17 @@
   "@fileOperations.validation.pathNullChar": {
     "sourceHash": "271149f"
   },
-  "fileOperations.validation.pathTotalTooLong": "Pad is te lang ({byteCount}/{maxBytes} {max, plural, one {byte} other {bytes}})",
-  "@fileOperations.validation.pathTotalTooLong": {
-    "sourceHash": "dd75780"
+  "fileOperations.validation.typedPathLength": "Pad is te lang ({length}/{maxLength} {unit, select, bytes {{max, plural, one {byte} other {bytes}}} other {{max, plural, one {teken} other {tekens}}}})",
+  "@fileOperations.validation.typedPathLength": {
+    "sourceHash": "f953ea2"
   },
-  "fileOperations.validation.pathSegmentTooLong": "Een mapnaam in het pad is te lang ({byteCount}/{maxBytes} {max, plural, one {byte} other {bytes}})",
-  "@fileOperations.validation.pathSegmentTooLong": {
-    "sourceHash": "c0773d3"
+  "fileOperations.validation.typedSegmentLength": "Een mapnaam in het pad is te lang ({length}/{maxLength} {unit, select, bytes {{max, plural, one {byte} other {bytes}}} other {{max, plural, one {teken} other {tekens}}}})",
+  "@fileOperations.validation.typedSegmentLength": {
+    "sourceHash": "50ce47b"
+  },
+  "fileOperations.transferDialog.namePortability": "{count, plural, one {{alsoLinux, select, yes {{countText} naam werkt hier niet op Windows of Linux: ‘{example}’} other {{countText} naam werkt hier niet op Windows: ‘{example}’}}} other {{alsoLinux, select, yes {{countText} namen werken hier niet op Windows of Linux, zoals ‘{example}’} other {{countText} namen werken hier niet op Windows, zoals ‘{example}’}}}}",
+  "@fileOperations.transferDialog.namePortability": {
+    "sourceHash": "e8c7d0f"
   },
   "fileOperations.transferTree.treeLabel": "Bestanden in deze bewerking",
   "@fileOperations.transferTree.treeLabel": {

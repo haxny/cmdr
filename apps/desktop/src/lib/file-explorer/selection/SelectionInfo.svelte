@@ -96,6 +96,11 @@
          * the browsable folders add up to less than the used space.
          */
         mtpSpaceHint?: string
+        /**
+         * The pane kind's own count noun for the no-selection line ("8 shares" on a server's
+         * share list), in place of files and dirs (`ListWords.countRows`).
+         */
+        countRows?: (count: number) => string
     }
 
     const {
@@ -110,6 +115,7 @@
         totalMatches,
         showInFolderHint = false,
         mtpSpaceHint,
+        countRows,
     }: Props = $props()
 
     /** The free-space readout: a figure to show, and a pane allowed to show it. */
@@ -249,6 +255,8 @@
                 totalText: formatNumber(totalMatches),
             })
         }
+
+        if (countRows) return tString('fileExplorer.selectionInfo.noSelection', { files: countRows(shown), dirs: '' })
 
         const filesPart = tString('fileExplorer.selectionInfo.noSelectionFiles', {
             count: totalFiles,
@@ -433,17 +441,19 @@
         display: flex;
         align-items: center;
         gap: var(--spacing-sm);
-        /* Horizontal inset = the pane's list gutter (`.listbox-region` /`.brief-list`,
-           `--spacing-xs`) plus `.file-entry`'s own padding (`--spacing-sm`), so this
-           readout starts exactly above the file icons rather than 4px inside them. */
-        padding: var(--spacing-sm) var(--spacing-md);
+        /* Vertical metrics are the shared `--pane-footer-*` set (`app.css`), so this band
+           measures the same on every pane. Horizontal inset = the pane's list
+           gutter (`.listbox-region` /`.brief-list`, `--spacing-xs`) plus `.file-entry`'s
+           own padding (`--spacing-sm`), so this readout starts exactly above the file
+           icons rather than 4px inside them. */
+        padding: var(--pane-footer-padding-block) var(--spacing-md);
         font-family: var(--font-system), sans-serif;
-        font-size: calc(var(--font-size-sm) * 0.95);
+        font-size: var(--pane-footer-font-size);
         color: var(--color-text-secondary);
         /* One surface for all three chrome bands: the volume strip above the list, this
            readout, and the function-key bar below it. */
         background-color: var(--color-bg-secondary);
-        min-height: 1.5em;
+        min-height: var(--pane-footer-min-height);
     }
 
     .name {

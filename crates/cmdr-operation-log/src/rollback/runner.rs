@@ -13,14 +13,15 @@
 //! The implementation lives in `cmdr_operations::rollback`.
 
 use std::future::Future;
-use std::path::Path;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 
 use super::super::store::RollbackUnit;
 use super::super::types::EntryType;
-use super::removal_target;
+use super::target::{StoredPath, removal_target, stored_leaf};
+use cmdr_fs::app_path::{AppPath, Namer};
+use cmdr_fs::volume::app_paths::RootMove;
 use cmdr_fs::volume::{Volume, VolumeError};
 
 /// Which volume serves an id, asked when the gate checks that every volume an
@@ -28,6 +29,28 @@ use cmdr_fs::volume::{Volume, VolumeError};
 pub trait VolumeLookup: Send + Sync {
     /// The volume registered under `volume_id`, or `None` when it isn't connected.
     fn get(&self, volume_id: &str) -> Option<Arc<dyn Volume>>;
+
+    /// Where `volume_id`'s recorded paths move now, when its root moved since the operation
+    /// ran (a Windows drive back on another letter, a disk back at another mount point);
+    /// `None` keeps every recorded path. A volume's id is its identity and its root only an
+    /// address, so an undo follows the DISK, ❌ never whatever now sits at the old root. ❗
+    /// A host answers only for an id that is provably one tree (never seen at two roots at
+    /// once): a cloned disk shares its twin's id. Asked once per volume per run
+    /// ([`super::live_roots::LiveRoots`]). Defaults to `None`: a host that can't tell keeps
+    /// every recorded path, and the planner's snapshot checks still guard each act.
+    fn root_move(&self, _volume_id: &str) -> Option<RootMove> {
+        None
+    }
+
+    /// How `volume_id` spells names natively, for reading a row written before escapes went
+    /// live: its literal escape-range code points spell through it
+    /// (`AppPathBuf::from_literal_store`). `None` for a volume the host can't name, which the
+    /// planner reads as "can't tell" and never guesses; it asks only for a path holding such
+    /// a code point. Defaults to the registered volume's own (`Volume::namer`: its backend's,
+    /// or a 7z archive's UTF-16).
+    fn namer(&self, volume_id: &str) -> Option<Namer> {
+        self.get(volume_id).map(|volume| volume.namer())
+    }
 }
 
 /// One decided inverse act. The planner has already resolved both volumes,
@@ -42,7 +65,7 @@ pub enum InverseAct<'a> {
         /// The volume the file is on.
         volume: &'a Arc<dyn Volume>,
         /// The file.
-        path: &'a Path,
+        path: &'a AppPath,
     },
     /// Delete the directory the operation created at `path` — verified still
     /// empty, so this never needs to recurse.
@@ -50,7 +73,7 @@ pub enum InverseAct<'a> {
         /// The volume the directory is on.
         volume: &'a Arc<dyn Volume>,
         /// The directory.
-        path: &'a Path,
+        path: &'a AppPath,
     },
     /// Move one entry back where it started (move / trash / rename undo). The
     /// target was verified clear, so this never overwrites.
@@ -58,11 +81,11 @@ pub enum InverseAct<'a> {
         /// Where the item sits now.
         from: &'a Arc<dyn Volume>,
         /// Its path there.
-        from_path: &'a Path,
+        from_path: &'a AppPath,
         /// Where it belongs.
         to: &'a Arc<dyn Volume>,
         /// Its path there.
-        to_path: &'a Path,
+        to_path: &'a AppPath,
         /// One volume ⇒ a rename; two ⇒ a staged per-file transfer, which is what
         /// buys mid-file cancel and byte progress.
         same_volume: bool,
@@ -80,7 +103,7 @@ pub enum InverseAct<'a> {
         /// The volume the file is on.
         volume: &'a Arc<dyn Volume>,
         /// The file.
-        path: &'a Path,
+        path: &'a AppPath,
         /// The attribute.
         name: &'a str,
         /// The value to put back.
@@ -189,12 +212,8 @@ impl ProgressStand {
     /// Tell the runner where things stand. `next` is the item about to be
     /// reversed (`None` for the closing frame, which reports the position the run
     /// finished at).
-    pub(super) fn announce(&self, runner: &dyn RollbackRunner, next: Option<&RollbackUnit>) {
-        let acting_on = next.map(|unit| removal_target(unit).1);
-        let current_name = acting_on
-            .as_deref()
-            .and_then(|path| path.file_name())
-            .map(|name| name.to_string_lossy());
+    pub(super) fn announce<P: StoredPath>(&self, runner: &dyn RollbackRunner, next: Option<&RollbackUnit<P>>) {
+        let current_name = next.and_then(|unit| stored_leaf(removal_target(unit).1));
         runner.report_progress(RollbackProgress {
             files_done: self.files_done,
             files_total: self.files_total,
@@ -206,7 +225,7 @@ impl ProgressStand {
 
     /// One item done. Only a file adds bytes: a folder's recorded `size` is an inode
     /// length, never bytes, so the totals carry none for it either.
-    pub(super) fn credit(&mut self, unit: &RollbackUnit) {
+    pub(super) fn credit<P>(&mut self, unit: &RollbackUnit<P>) {
         self.files_done += 1;
         if unit.entry_type == EntryType::File {
             self.bytes_done += unit.size.unwrap_or(0).max(0) as u64;

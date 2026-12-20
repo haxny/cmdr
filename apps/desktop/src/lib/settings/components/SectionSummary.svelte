@@ -19,7 +19,7 @@
     })
 
     // Subsection name (English structural identity) → its summary-blurb catalog
-    // key. A name without a blurb falls back to the generic "Configure …" line.
+    // key. A name without a blurb falls back to the generic "Settings for …" line.
     const SUMMARY_KEY: Partial<Record<string, MessageKey>> = {
         'Colors and formats': 'settings.summary.colorsAndFormats',
         'Zoom and density': 'settings.summary.zoomAndDensity',
@@ -36,7 +36,7 @@
         'Ask Cmdr': 'settings.summary.askCmdr',
         'MCP server': 'settings.summary.mcpServer',
         'SMB/Network shares': 'settings.summary.smbNetworkShares',
-        'Servers (SFTP, WebDAV)': 'settings.summary.servers',
+        'Servers (SFTP, WebDAV, NFS, S3)': 'settings.summary.servers',
         'MTP (Android/Kindle/cameras)': 'settings.summary.mtp',
         'Android (ADB)': 'settings.summary.adb',
         Git: 'settings.summary.git',
@@ -44,11 +44,11 @@
 
     function getSubsectionDescription(subsection: SettingsSection): string {
         const key = SUMMARY_KEY[subsection.name]
-        return key ? tString(key) : `Configure ${subsection.name.toLowerCase()} settings.`
+        return key ? tString(key) : tString('settings.summary.fallback', { section: sectionTitle(subsection.name) })
     }
 </script>
 
-<div class="section-summary" data-summary-section={sectionName}>
+<div data-summary-section={sectionName}>
     <h2 class="summary-title">{sectionTitle(sectionName)}</h2>
 
     {#if section && section.subsections.length > 0}
@@ -71,10 +71,6 @@
 </div>
 
 <style>
-    .section-summary {
-        padding: var(--spacing-lg);
-    }
-
     .summary-title {
         font-size: var(--font-size-xl);
         font-weight: 600;

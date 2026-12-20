@@ -27,7 +27,7 @@ use tempfile::TempDir;
 /// `tempfile::TempDir::new` creates a hidden `.tmpXXX` dir on macOS, which
 /// trips our hidden-component eligibility check on every contained path.
 /// Use a non-dot prefix so positive-path assertions work.
-fn unhidden_tempdir() -> TempDir {
+pub(super) fn unhidden_tempdir() -> TempDir {
     tempfile::Builder::new()
         .prefix("cmdr-downloads-test-")
         .tempdir()
@@ -35,12 +35,12 @@ fn unhidden_tempdir() -> TempDir {
 }
 
 /// Test sink that captures every emitted event.
-struct ChannelSink {
+pub(super) struct ChannelSink {
     tx: Mutex<mpsc::Sender<DownloadDetectedEvent>>,
 }
 
 impl ChannelSink {
-    fn new() -> (Arc<Self>, mpsc::Receiver<DownloadDetectedEvent>) {
+    pub(super) fn new() -> (Arc<Self>, mpsc::Receiver<DownloadDetectedEvent>) {
         let (tx, rx) = mpsc::channel();
         (Arc::new(Self { tx: Mutex::new(tx) }), rx)
     }
@@ -52,7 +52,7 @@ impl EventSink for ChannelSink {
     }
 }
 
-fn touch(dir: &Path, name: &str) -> PathBuf {
+pub(super) fn touch(dir: &Path, name: &str) -> PathBuf {
     let p = dir.join(name);
     fs::write(&p, b"hi").unwrap();
     p
@@ -63,13 +63,17 @@ fn touch(dir: &Path, name: &str) -> PathBuf {
 /// `scan_latest` ranks by mtime, so its tests need one file to be provably newer than another.
 /// Stamping beats writing them a few milliseconds apart: the ordering holds no matter how
 /// coarse the filesystem's timestamp granularity is, and the test costs nothing to run.
-fn touch_stamped(dir: &Path, name: &str, unix_secs: i64) -> PathBuf {
+pub(super) fn touch_stamped(dir: &Path, name: &str, unix_secs: i64) -> PathBuf {
     let p = touch(dir, name);
-    filetime::set_file_mtime(&p, filetime::FileTime::from_unix_time(unix_secs, 0)).unwrap();
+    fs::set_times(
+        &p,
+        fs::FileTimes::new().set_modified(std::time::UNIX_EPOCH + Duration::from_secs(unix_secs as u64)),
+    )
+    .unwrap();
     p
 }
 
-fn make_event(kind: EventKind, paths: Vec<PathBuf>) -> DebouncedEvent {
+pub(super) fn make_event(kind: EventKind, paths: Vec<PathBuf>) -> DebouncedEvent {
     let raw = Event {
         kind,
         paths,
@@ -279,7 +283,7 @@ fn translates_rename_from_alone_to_other() {
     assert_eq!(translate_debounced(&ev), vec![EventSummary::Other]);
 }
 
-// ── scan_latest_fallback unit tests ──────────────────────────────
+// ── scan_latest unit tests ──────────────────────────────
 
 #[test]
 fn scan_latest_returns_none_for_empty_dir() {
@@ -578,7 +582,7 @@ fn rename_half(path: &Path) -> DebouncedEvent {
 
 /// A scripted watcher on a fresh tempdir, plus the dir's canonical spelling:
 /// the one FSEvents reports every path in.
-fn scripted() -> (
+pub(super) fn scripted() -> (
     TempDir,
     PathBuf,
     DownloadsWatcher,
@@ -591,9 +595,9 @@ fn scripted() -> (
     (td, canon_root, watcher, rx)
 }
 
-/// File names of everything the sink got so far. `deliver` is synchronous, so
+/// Filenames of everything the sink got so far. `deliver` is synchronous, so
 /// this is the whole answer, no waiting.
-fn emitted(rx: &mpsc::Receiver<DownloadDetectedEvent>) -> Vec<String> {
+pub(super) fn emitted(rx: &mpsc::Receiver<DownloadDetectedEvent>) -> Vec<String> {
     rx.try_iter().map(|e| e.file_name).collect()
 }
 
@@ -642,11 +646,14 @@ fn note_pending_write_suppresses_matching_event() {
 /// through a symlink OUTSIDE the root isn't registered under the root.
 #[test]
 fn note_pending_write_never_resolves_the_path() {
+    if cmdr_fs::testing::skip_without_symlinks() {
+        return;
+    }
     let td = unhidden_tempdir();
     let root = td.path().join("Downloads");
     fs::create_dir(&root).unwrap();
     let alias = td.path().join("alias");
-    std::os::unix::fs::symlink(&root, &alias).unwrap();
+    cmdr_fs::testing::symlink(&root, &alias).unwrap();
     let (sink, _rx) = ChannelSink::new();
     let watcher = DownloadsWatcher::scripted_at(root.clone(), sink);
 
@@ -669,7 +676,7 @@ fn latest_download_returns_ring_value_after_event() {
     // reported. That it's canonical is the OS's half, pinned by the real
     // `dropping_a_file_emits_one_event`.
     assert_eq!(emitted(&rx), vec!["ring.txt"]);
-    assert_eq!(watcher.latest_download(), Some(root.join("ring.txt")));
+    assert_eq!(watcher.latest_lookup().latest_seen(), Some(root.join("ring.txt")));
 }
 
 /// Regression (ERR-CFHX6): a download renamed away after landing stayed the
@@ -683,20 +690,45 @@ fn latest_download_skips_a_download_renamed_away_since() {
     touch(td.path(), "transaction-history.csv");
     watcher.deliver(vec![created(&root.join("older.pdf"))]);
     watcher.deliver(vec![created(&root.join("transaction-history.csv"))]);
-    assert_eq!(watcher.latest_download(), Some(root.join("transaction-history.csv")));
+    assert_eq!(
+        watcher.latest_lookup().latest_seen(),
+        Some(root.join("transaction-history.csv"))
+    );
 
     fs::rename(
         root.join("transaction-history.csv"),
         root.join("transaction-history.csv.old"),
     )
     .unwrap();
-    assert_eq!(watcher.latest_download(), Some(root.join("older.pdf")));
+    assert_eq!(watcher.latest_lookup().latest_seen(), Some(root.join("older.pdf")));
 
     fs::remove_file(root.join("older.pdf")).unwrap();
     assert_eq!(
-        watcher.latest_download(),
+        watcher.latest_lookup().latest_seen(),
         None,
         "every ring entry is gone, so the scan decides"
+    );
+}
+
+/// "Go to latest" stats and walks the disk, so it runs on a lookup copied out
+/// of the watcher, never under the runtime's lock that the main thread's focus
+/// refresh waits on. Detached means it answers after the watcher is gone.
+#[test]
+fn latest_lookup_answers_without_the_watcher() {
+    let (td, root, watcher, _rx) = scripted();
+    touch(td.path(), "ring.txt");
+    watcher.deliver(vec![created(&root.join("ring.txt"))]);
+
+    let lookup = watcher.latest_lookup();
+    drop(watcher);
+
+    assert_eq!(lookup.find(), Some(root.join("ring.txt")));
+    fs::remove_file(root.join("ring.txt")).unwrap();
+    touch(td.path(), "scanned.txt");
+    assert_eq!(
+        lookup.find(),
+        Some(root.join("scanned.txt")),
+        "an empty ring falls back to the scan"
     );
 }
 
@@ -710,6 +742,6 @@ fn scan_latest_fallback_finds_file_with_no_events() {
 
     // Ring is empty; the fallback finds the file under the canonical root the
     // watcher resolved at start.
-    assert_eq!(watcher.latest_download(), None);
-    assert_eq!(watcher.scan_latest_fallback(), Some(canon_root.join("exists.txt")));
+    assert_eq!(watcher.latest_lookup().latest_seen(), None);
+    assert_eq!(watcher.latest_lookup().scanned(), Some(canon_root.join("exists.txt")));
 }

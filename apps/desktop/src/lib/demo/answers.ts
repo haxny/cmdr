@@ -4,9 +4,11 @@
  * `volumes.ts`.
  */
 import { asset } from '$app/paths'
-import { refuse, type AnswerTable, type Payload, type VoidCommand } from './answer-types.js'
+import { refuse, refuseWith, type AnswerTable, type Payload, type VoidCommand } from './answer-types.js'
 import type { ConfigureAiOutcome } from '#lib/tauri-commands/settings.js'
 import { customShortcuts, restrictedWindowSettings } from './plugins.js'
+import { sayDesktopOnly } from './browser-dialogs.js'
+import { DEMO_HOME } from './demo-tree.js'
 
 /** The bundled generic icon for an icon id: a folder for folder-ish ids (as `FileIcon.svelte` reads them), else a document. */
 function genericIcon(iconId: string): string {
@@ -28,11 +30,21 @@ const empty = () => []
  */
 export const rawAnswers: Partial<Record<string, (payload: Payload) => unknown>> = {
   configure_ai: (): ConfigureAiOutcome => ({ secretStoreError: null }),
+  // Copy path and its kin: text, which a page may write to the clipboard during the click.
+  copy_to_clipboard: async (p): Promise<null> => {
+    try {
+      await navigator.clipboard.writeText(String(p.text))
+    } catch (refusal) {
+      // The browser said no (no focus, a frame without `clipboard-write`): a string, as Tauri rejects.
+      refuseWith(`the browser refused the clipboard: ${String(refusal)}`)
+    }
+    return null
+  },
   // Window syncs that return nothing (the wrappers in `app-state.ts` and `app.html`'s boot guard). The
-  // menu-state pushes aren't here: the menu bar's engine stores them (`menu-engine.ts`).
+  // menu-state pushes (`update_menu_context` too) aren't here: the menu bar's engine stores them
+  // (`menu-engine.ts`), and an answer here would shadow it.
   show_main_window: nothing,
   set_ui_language: nothing,
-  update_menu_context: nothing,
   order_window_to_back: nothing,
 }
 
@@ -42,7 +54,7 @@ export const rawAnswers: Partial<Record<string, (payload: Payload) => unknown>> 
  * `VoidCommand` proves each returns nothing; a command that starts returning a value drops out of
  * the type and needs a real answer.
  */
-export const silentCommands: readonly VoidCommand[] = [
+export const silentCommands = [
   'registerKnownDialogs',
   'setMainWindowVisible',
   'notifyDialogOpened',
@@ -57,7 +69,6 @@ export const silentCommands: readonly VoidCommand[] = [
   'setSecurityLogEnabled',
   'setShowVirtualGitPortal',
   'setDiskSpaceSizeFormat',
-  'askCmdrEnabledChanged',
   'updateFocusedPane',
   'watchVolumeSpace',
   'unwatchVolumeSpace',
@@ -68,15 +79,13 @@ export const silentCommands: readonly VoidCommand[] = [
   'updateRightPaneState',
   'recordBreadcrumb',
   'setChildWindowRect',
-  // A page's menu bar has no mnemonics to suspend.
-  'setMenuMnemonicsSuspended',
   // The swizzle's self-drag state: a page has no OS drag image to swap or badge to draw.
   'prepareSelfDragOverlay',
   'clearSelfDragOverlay',
   'setSelfDragResolvedOp',
-]
+] as const satisfies readonly VoidCommand[]
 
-export const appAnswers: AnswerTable = {
+export const appAnswers = {
   // Run mode and platform
   getAutomatedRun: () => 'none',
   isE2eMode: off,
@@ -84,7 +93,7 @@ export const appAnswers: AnswerTable = {
   getOsLocales: () => ({ ui: navigator.language, format: navigator.language }),
   getOsMajorVersion: () => 26,
   getSystemTextSizeMultiplier: () => 1,
-  getAccentColor: () => '#007aff',
+  getAccentColor: () => ({ hex: '#007aff', fill: null }),
   getGlassTintAmount: none,
   getDisplayAccessibility: () => ({
     reduceTransparency: false,
@@ -92,6 +101,7 @@ export const appAnswers: AnswerTable = {
     differentiateWithoutColor: false,
     invertColors: false,
     showBorders: false,
+    underlineAccessKeys: false,
   }),
   getLocalizedSystemStrings: () => ({
     systemSettings: 'System Settings',
@@ -102,11 +112,21 @@ export const appAnswers: AnswerTable = {
     appearance: 'Appearance',
     automation: 'Automation',
   }),
-  getPathLimits: () => ({ maxNameBytes: 255, maxPathBytes: 1024 }),
+  getHomeFolder: () => DEMO_HOME,
+  // The demo is POSIX: a native path is its own app text, as on macOS.
+  appPathsFromNative: (payload) => (payload.paths as string[]).map((path) => ({ kind: 'app' as const, path })),
+  getPathLimits: () => ({ name: { max: 255, unit: 'utf16Units' }, path: { max: 1023, unit: 'bytes' } }),
+  // The demo's one volume is in memory, which takes what POSIX takes.
+  getNameRules: () => ({
+    format: 'posix',
+    windowsCharacters: 'allow',
+    reservedNames: 'allow',
+    nameLimit: { max: 255, unit: 'bytes' },
+    pathLimit: null,
+  }),
   getIsolatedStorePath: none,
   whatsNewDevOverride: none,
   // The viewer window's native-menu plumbing: a panel has no native menu to sync.
-  viewerSetupMenu: none,
   viewerSetWordWrap: none,
   viewerSetSearchInputFocused: none,
   viewerSetHistoryState: none,
@@ -156,6 +176,15 @@ export const appAnswers: AnswerTable = {
   // A browser has no apps to open a file in: the app's own refusal for a platform without an opener.
   defaultAppName: none,
   openPath: () => refuse('openPath', { type: 'unsupported' }),
+  // A page has no native alert with a checkbox: the app's own answer where none exists (Linux),
+  // so it asks the plain question through `plugin:dialog|message` (`question-dialog.ts`) and
+  // leaves the option unchecked.
+  confirmWithCheckbox: () => ({ kind: 'unsupported' }),
+  // A page can't quit its tab. The bar greys Quit (`menu.rs`); the palette's Quit (Windows and
+  // Linux, where no app menu owns it) says so instead of doing nothing.
+  quitApp: () => {
+    sayDesktopOnly('ui.demoDesktopOnly.quit')
+  },
   // No visit history to feed: the demo has no frecency store.
   recordVisit: none,
   // A demo panel opens centered every time (`windows.ts`): no remembered rect.
@@ -187,7 +216,7 @@ export const appAnswers: AnswerTable = {
   // the AI mode stays off as on a Mac with AI off.
   cloudAiConsentStatus: () => ({
     accepted: false,
-    currentVersion: 2,
+    currentVersion: 3,
     acceptedVersion: null,
     acceptedAt: null,
     managed: null,
@@ -248,4 +277,8 @@ export const appAnswers: AnswerTable = {
     coveredQualifyingCount: null,
     keptCount: null,
   }),
-}
+  // The demo draws its own bar (`menu-bar.svelte.ts`), the page's one, so the app's in-page bars
+  // get no rows: they draw nothing, and their windows fire no bar keys.
+  getMenuBar: () => ({ revision: 1, menus: [] }),
+  getViewerMenuBar: () => [],
+} satisfies AnswerTable

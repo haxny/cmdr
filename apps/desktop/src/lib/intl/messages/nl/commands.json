@@ -35,9 +35,9 @@
   "@commands.appCommandPalette.label": {
     "sourceHash": "c022b19"
   },
-  "commands.appSettings.label": "Open instellingen",
+  "commands.appSettings.label": "{platform, select, windows {Open instellingen} linuxGnome {Open voorkeuren} linuxKde {Cmdr configureren} other {Open instellingen}}",
   "@commands.appSettings.label": {
-    "sourceHash": "ca381c1"
+    "sourceHash": "a28ffff"
   },
   "commands.appCheckForUpdates.label": "Zoek naar updates…",
   "@commands.appCheckForUpdates.label": {
@@ -249,6 +249,10 @@
   "commands.viewToggleFullScreen.label": "{platform, select, macos {Schermvullende weergave aan/uit} windows {Volledig scherm aan/uit} other {Volledig scherm aan/uit}}",
   "@commands.viewToggleFullScreen.label": {
     "sourceHash": "76055d3"
+  },
+  "commands.viewToggleMenuBar.label": "Menubalk aan/uit",
+  "@commands.viewToggleMenuBar.label": {
+    "sourceHash": "aad33a7"
   },
   "commands.sortByName.label": "Sorteer op naam",
   "@commands.sortByName.label": {
@@ -934,17 +938,17 @@
   "@commands.fileGoToTrash.label": {
     "sourceHash": "687dada"
   },
-  "commands.fileGoToTrash.description": "{platform, select, windows {Opent de prullenbak van de schijf die je bekijkt} other {Opent de prullenmand van de schijf die je bekijkt}}",
+  "commands.fileGoToTrash.description": "{platform, select, windows {Opent de prullenbak in Verkenner} other {Opent de prullenmand van de schijf die je bekijkt}}",
   "@commands.fileGoToTrash.description": {
-    "sourceHash": "e4789d0"
+    "sourceHash": "c914053"
   },
   "commands.dialogConfirm.label": "Bevestig dialoogvenster op het scherm",
   "@commands.dialogConfirm.label": {
     "sourceHash": "fef0684"
   },
-  "commands.fileShowInFileManager.label": "{platform, select, macos {Toon in Finder} windows {Toon in Verkenner} other {Toon in bestandsbeheer}}",
+  "commands.fileShowInFileManager.label": "{platform, select, macos {Toon in Finder} windows {Toon in Verkenner} linuxGnome {Toon in Bestanden} linuxKde {Toon in Dolphin} other {Toon in bestandsbeheer}}",
   "@commands.fileShowInFileManager.label": {
-    "sourceHash": "21f1ff1"
+    "sourceHash": "3b11d71"
   },
   "commands.fileOpenTerminalHere.label": "Terminal hier openen",
   "@commands.fileOpenTerminalHere.label": {
@@ -969,6 +973,18 @@
   "commands.fileGetInfo.label": "{platform, select, macos {Toon info} windows {Eigenschappen} other {Bestandseigenschappen}}",
   "@commands.fileGetInfo.label": {
     "sourceHash": "da65a65"
+  },
+  "commands.fileTellMeAbout.label": "Vertel me hierover",
+  "@commands.fileTellMeAbout.label": {
+    "sourceHash": "0d5deaf"
+  },
+  "commands.fileTellMeAbout.description": "Toont waar het onderdeel vandaan komt, wat het is en wat verwijderen zou betekenen",
+  "@commands.fileTellMeAbout.description": {
+    "sourceHash": "66f0488"
+  },
+  "commands.aboutThisStopVerdict.label": "Stop het AI-commentaar",
+  "@commands.aboutThisStopVerdict.label": {
+    "sourceHash": "0ffd7ae"
   },
   "commands.fileQuickLook.label": "{platform, select, macos {Geef snel weer} other {Voorvertoning}}",
   "@commands.fileQuickLook.label": {
@@ -1026,9 +1042,9 @@
   "@commands.resticForgetPassword.label": {
     "sourceHash": "8065fcb"
   },
-  "commands.resticForgetPassword.description": "{platform, select, macos {Verwijdert het opgeslagen wachtwoord van de met restic gemaakte back-up waarin je zit uit Sleutelhanger, en vergrendelt de back-up weer} windows {Verwijdert het opgeslagen wachtwoord van de met restic gemaakte back-up waarin je zit uit Referentiebeheer, en vergrendelt de back-up weer} other {Verwijdert het opgeslagen wachtwoord van de met restic gemaakte back-up waarin je zit uit je sleutelhanger, en vergrendelt de back-up weer}}",
+  "commands.resticForgetPassword.description": "{platform, select, macos {Verwijdert het opgeslagen wachtwoord van de met restic gemaakte back-up waarin je zit uit Sleutelhanger, en vergrendelt de back-up weer} windows {Verwijdert het opgeslagen wachtwoord van de met restic gemaakte back-up waarin je zit uit Referentiebeheer, en vergrendelt de back-up weer} linuxKde {Verwijdert het opgeslagen wachtwoord van de met restic gemaakte back-up waarin je zit uit de KDE-portefeuille, en vergrendelt de back-up weer} other {Verwijdert het opgeslagen wachtwoord van de met restic gemaakte back-up waarin je zit uit je sleutelhanger, en vergrendelt de back-up weer}}",
   "@commands.resticForgetPassword.description": {
-    "sourceHash": "0f616ca"
+    "sourceHash": "e7106da"
   },
   "commands.fileCopyShareLink.label": "Kopieer deellink (zeven dagen)",
   "@commands.fileCopyShareLink.label": {
@@ -1206,10 +1222,6 @@
   "@commands.selectionMcpSelectByNames.label": {
     "sourceHash": "8cfc75d"
   },
-  "commands.networkSelectHost.label": "Selecteer netwerkhost",
-  "@commands.networkSelectHost.label": {
-    "sourceHash": "4a9ede5"
-  },
   "commands.serversShow.label": "Toon servers",
   "@commands.serversShow.label": {
     "sourceHash": "092283a"
@@ -1217,6 +1229,10 @@
   "commands.serversTogglePin.label": "Zet server vast / maak hem los",
   "@commands.serversTogglePin.label": {
     "sourceHash": "7d800c8"
+  },
+  "commands.serversToggleShareParentRow.label": "Toon of verberg ‘..’ in de hoofdmap van deze gedeelde map",
+  "@commands.serversToggleShareParentRow.label": {
+    "sourceHash": "91b0b2e"
   },
   "commands.serversDisconnect.label": "Verbreek verbinding met server",
   "@commands.serversDisconnect.label": {
@@ -1226,6 +1242,14 @@
   "@commands.serversForgetSecret.label": {
     "sourceHash": "ed68566"
   },
+  "commands.serversSignInAs.label": "Log in bij server als…",
+  "@commands.serversSignInAs.label": {
+    "sourceHash": "ea3b934"
+  },
+  "commands.serversBrowseAsGuest.label": "Blader als gast op server",
+  "@commands.serversBrowseAsGuest.label": {
+    "sourceHash": "3120e52"
+  },
   "commands.serversEdit.label": "Wijzig server…",
   "@commands.serversEdit.label": {
     "sourceHash": "a3282a7"
@@ -1234,17 +1258,9 @@
   "@commands.serversConnect.label": {
     "sourceHash": "6188f47"
   },
-  "commands.networkRefresh.label": "Ververs netwerkhosts",
-  "@commands.networkRefresh.label": {
-    "sourceHash": "73966bd"
-  },
-  "commands.shareBack.label": "Terug naar hostlijst",
-  "@commands.shareBack.label": {
-    "sourceHash": "42c44d5"
-  },
-  "commands.shareSelectShare.label": "Verbind met share",
-  "@commands.shareSelectShare.label": {
-    "sourceHash": "6c48c8c"
+  "commands.shareMountBack.label": "Annuleer het openen van een gedeelde map of ga terug",
+  "@commands.shareMountBack.label": {
+    "sourceHash": "ae57399"
   },
   "commands.volumeSelect.label": "Selecteer volume",
   "@commands.volumeSelect.label": {
@@ -1351,29 +1367,33 @@
   "@commands.handler.shareLinkFailed": {
     "sourceHash": "5ff44b7"
   },
-  "commands.handler.openTerminalHere.hint": "Deze map is geopend in je terminal-app. Wil je dat Cmdr de volgende keer een andere app opent? Kies er een in Instellingen, onder ‘Navigatie en bewerkingen’.",
+  "commands.handler.openTerminalHere.hint": "{platform, select, windows {Deze map is geopend in je terminal-app. Wil je dat Cmdr de volgende keer een andere app opent? Kies er een in Instellingen, onder ‘Navigatie en bewerkingen’.} linuxGnome {Deze map is geopend in je terminal-app. Wil je dat Cmdr de volgende keer een andere app opent? Kies er een in Voorkeuren, onder ‘Navigatie en bewerkingen’.} linuxKde {Deze map is geopend in je terminal-app. Wil je dat Cmdr de volgende keer een andere app opent? Kies er een in ‘Cmdr configureren’, onder ‘Navigatie en bewerkingen’.} other {Deze map is geopend in je terminal-app. Wil je dat Cmdr de volgende keer een andere app opent? Kies er een in Instellingen, onder ‘Navigatie en bewerkingen’.}}",
   "@commands.handler.openTerminalHere.hint": {
-    "sourceHash": "b29b744"
+    "sourceHash": "5d6063c"
   },
   "commands.handler.openTerminalHere.dismiss": "Sluit",
   "@commands.handler.openTerminalHere.dismiss": {
     "sourceHash": "48845bf"
   },
-  "commands.handler.openTerminalHere.openSettings": "Open instellingen",
+  "commands.handler.openTerminalHere.openSettings": "{platform, select, windows {Open instellingen} linuxGnome {Open voorkeuren} linuxKde {Cmdr configureren} other {Open instellingen}}",
   "@commands.handler.openTerminalHere.openSettings": {
-    "sourceHash": "ca381c1"
+    "sourceHash": "a28ffff"
   },
-  "commands.handler.openTerminalHere.appMissing": "{app} is niet meer geïnstalleerd, dus dit is geopend in Terminal.",
+  "commands.handler.openTerminalHere.appMissing": "{platform, select, windows {{app} is niet meer geïnstalleerd, dus Cmdr heeft voor deze map een andere terminal-app gekozen.} other {{app} is niet meer geïnstalleerd, dus dit is geopend in Terminal.}}",
   "@commands.handler.openTerminalHere.appMissing": {
-    "sourceHash": "770ded9"
+    "sourceHash": "d0acc66"
   },
-  "commands.handler.openTerminalHere.appMissingUnnamed": "Je terminal-app is niet meer geïnstalleerd, dus dit is geopend in Terminal.",
+  "commands.handler.openTerminalHere.appMissingUnnamed": "{platform, select, windows {Je terminal-app is niet meer geïnstalleerd, dus Cmdr heeft voor deze map een andere gekozen.} other {Je terminal-app is niet meer geïnstalleerd, dus dit is geopend in Terminal.}}",
   "@commands.handler.openTerminalHere.appMissingUnnamed": {
-    "sourceHash": "8e40ade"
+    "sourceHash": "e836a9d"
   },
   "commands.handler.openTerminalHere.noPath": "Deze map heeft geen pad dat een terminal kan openen.",
   "@commands.handler.openTerminalHere.noPath": {
     "sourceHash": "7851182"
+  },
+  "commands.handler.openTerminalHere.commandPromptNetworkFolder": "Opdrachtprompt kan niet starten in een netwerkmap. Kies PowerShell of Windows Terminal in Instellingen, onder ‘Navigatie en bewerkingen’, of koppel de gedeelde map als netwerkschijf aan een stationsletter.",
+  "@commands.handler.openTerminalHere.commandPromptNetworkFolder": {
+    "sourceHash": "5c3fd61"
   },
   "commands.handler.openTerminalHere.launchRefused": "Cmdr kon je terminal-app niet starten. Open hem zelf een keer en probeer het dan opnieuw.",
   "@commands.handler.openTerminalHere.launchRefused": {
@@ -1431,9 +1451,9 @@
   "@commands.helpViewDebugLog.description": {
     "sourceHash": "06f49ab"
   },
-  "commands.handler.viewDebugLog.disabled": "Logopslag staat uit. Zet de schijfruimtelimiet in Instellingen > Geavanceerd op meer dan 0 en herstart daarna Cmdr om het foutopsporingslogbestand te bekijken.",
+  "commands.handler.viewDebugLog.disabled": "{platform, select, windows {Logopslag staat uit. Zet de schijfruimtelimiet in Instellingen > Geavanceerd op meer dan 0 en herstart daarna Cmdr om het foutopsporingslogbestand te bekijken.} linuxGnome {Logopslag staat uit. Zet de schijfruimtelimiet in Voorkeuren > Geavanceerd op meer dan 0 en herstart daarna Cmdr om het foutopsporingslogbestand te bekijken.} linuxKde {Logopslag staat uit. Zet de schijfruimtelimiet in ‘Cmdr configureren’ > Geavanceerd op meer dan 0 en herstart daarna Cmdr om het foutopsporingslogbestand te bekijken.} other {Logopslag staat uit. Zet de schijfruimtelimiet in Instellingen > Geavanceerd op meer dan 0 en herstart daarna Cmdr om het foutopsporingslogbestand te bekijken.}}",
   "@commands.handler.viewDebugLog.disabled": {
-    "sourceHash": "96f16fc"
+    "sourceHash": "1fb0c6a"
   },
   "commands.handler.viewDebugLog.unavailable": "Kon het foutopsporingslogbestand niet openen. Probeer het opnieuw.",
   "@commands.handler.viewDebugLog.unavailable": {

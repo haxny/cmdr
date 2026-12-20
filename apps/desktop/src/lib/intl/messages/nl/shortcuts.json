@@ -44,6 +44,10 @@
   "@shortcuts.scope.operationLog": {
     "sourceHash": "2c97965"
   },
+  "shortcuts.scope.tellMeAbout": "Vertel me hierover",
+  "@shortcuts.scope.tellMeAbout": {
+    "sourceHash": "0d5deaf"
+  },
   "shortcuts.scope.askCmdr": "Ask Cmdr",
   "@shortcuts.scope.askCmdr": {
     "sourceHash": "aafb1ce",
@@ -119,13 +123,9 @@
   "@shortcuts.conflict.takenByWindows": {
     "sourceHash": "ced2a90"
   },
-  "shortcuts.conflict.takenByLinuxDesktops": "Op {desktops} wordt {combo} meestal door de werkomgeving zelf gebruikt, dus bereikt de sneltoets Cmdr mogelijk nooit. Je kunt hem vrijmaken in de toetsenbordinstellingen van je werkomgeving.",
+  "shortcuts.conflict.takenByLinuxDesktops": "{platform, select, linuxGnome {Op {desktops} wordt {combo} meestal door de werkomgeving zelf gebruikt, dus bereikt de sneltoets Cmdr mogelijk nooit. Je kunt hem vrijmaken in Instellingen > Toetsenbord > Sneltoetsen bekijken en aanpassen.} linuxKde {Op {desktops} wordt {combo} meestal door de werkomgeving zelf gebruikt, dus bereikt de sneltoets Cmdr mogelijk nooit. Je kunt hem vrijmaken in Systeeminstellingen > Toetsenbord > Sneltoetsen.} other {Op {desktops} wordt {combo} meestal door de werkomgeving zelf gebruikt, dus bereikt de sneltoets Cmdr mogelijk nooit. Je kunt hem vrijmaken in de toetsenbordinstellingen van je werkomgeving.}}",
   "@shortcuts.conflict.takenByLinuxDesktops": {
-    "sourceHash": "610146a"
-  },
-  "shortcuts.conflict.opensMenuBarMenu": "{combo} opent het menu ‘{menu}’ in de menubalk van Cmdr, dus bereikt de sneltoets deze opdracht niet, tenzij er een dialoogvenster open is.",
-  "@shortcuts.conflict.opensMenuBarMenu": {
-    "sourceHash": "f4b330a"
+    "sourceHash": "8aefc0b"
   },
   "shortcuts.system.spotlight": "Spotlight",
   "@shortcuts.system.spotlight": {
@@ -335,8 +335,8 @@
   "@shortcuts.window.hideEmpty": {
     "sourceHash": "d3cb18e"
   },
-  "shortcuts.window.editInSettings": "Bewerk sneltoetsen in Instellingen",
+  "shortcuts.window.editInSettings": "{platform, select, windows {Bewerk sneltoetsen in Instellingen} linuxGnome {Bewerk sneltoetsen in Voorkeuren} linuxKde {Bewerk sneltoetsen in ‘Cmdr configureren’} other {Bewerk sneltoetsen in Instellingen}}",
   "@shortcuts.window.editInSettings": {
-    "sourceHash": "847b526"
+    "sourceHash": "12661fd"
   }
 }

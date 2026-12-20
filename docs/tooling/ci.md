@@ -5,22 +5,28 @@ How the GitHub workflows fit together, and the invariants that keep them honest.
 
 ## Workflow inventory
 
-| Workflow                      | Trigger                                 | What it does                                                                                        |
-| ----------------------------- | --------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `ci.yml`                      | PRs, pushes to main, nightly, manual    | Main suite: change detection, one `uses:` job per lane (§ Lane files), the deploy, and `CI OK`      |
-| `<lane>-lane.yml`             | Called by `ci.yml`                      | One lane's steps each: `rust`, `rust-fixtures`, `macos`, `svelte`, `e2e-linux`, `website`, `light`  |
-| `windows-lane.yml`            | `main` pushes touching Rust, manual     | Non-blocking, outside `CI OK`: Windows clippy, plus a break report for the rest. § Windows lane     |
-| `ci-upkeep.yml`               | CI finished on a `main` push            | Warms `main`'s build caches, then drops superseded ones. § CI upkeep                                |
-| `slow-checks.yml`             | Nightly (3 AM UTC), manual              | osv-scanner, cargo-deny/udeps, govulncheck, website Docker build, 30-min SMB soak                   |
-| `advisories.yml`              | Daily (4:17 AM UTC), manual             | osv-scanner (every lockfile) and cargo-deny (no compile): new advisories surface in a day           |
-| `deploy-api-server.yml`       | Push to main touching `apps/api-server` | Deploys the Cloudflare Worker.                                                                      |
-| `deploy-dashboard.yml`        | Push to main touching the dashboard     | Builds and deploys the analytics dashboard to Cloudflare Pages.                                     |
-| `release.yml`                 | `v*` tags                               | Only calls `release-pipeline.yml` (so attestations name the reusable workflow as signer).           |
-| `release-pipeline.yml`        | Called by `release.yml`                 | Builds, signs, and publishes the app, and the site's browser demo. `docs/guides/releasing.md`       |
-| `scorecard.yml`               | Push to main, weekly, rule edits        | OpenSSF Scorecard: publishes the score (README badge) and SARIF to code scanning. § below           |
-| `codeql.yml`                  | PRs, push to main, weekly, manual       | CodeQL (Actions, JS/TS, Rust); a high or critical finding fails it and blocks releases. § below     |
-| `gradle-wrapper.yml`          | Push to main, wrapper PRs, weekly       | Checks the IntelliJ plugin's `gradle-wrapper.jar` against Gradle's published checksums. § Scorecard |
-| `sensitive-path-approval.yml` | David approves a PR                     | Reruns `CI OK` where the sensitive-path gate waited for that approval. § Branch protection          |
+| Workflow                      | Trigger                                 | What it does                                                                                         |
+| ----------------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `ci.yml`                      | PRs, pushes to main, nightly, manual    | Main suite: change detection, one `uses:` job per lane (§ Lane files), the deploy, and `CI OK`       |
+| `<lane>-lane.yml`             | Called by `ci.yml`                      | One lane's steps each: `rust`, `rust-fixtures`, `macos`, `windows`, `svelte`, `e2e-linux`, and so on |
+| `windows-lane.yml`            | Called by `ci.yml`, manual              | Required on PR runs that touch Rust: Windows clippy and the Rust suites (native MSVC). § Windows     |
+| `ci-upkeep.yml`               | CI finished on a `main` push            | Warms `main`'s build caches, then drops superseded ones. § CI upkeep                                 |
+| `slow-checks.yml`             | Nightly (3 AM UTC), manual              | osv-scanner, cargo-deny/udeps, govulncheck, website Docker build, 30-min SMB soak                    |
+| `advisories.yml`              | Daily (4:17 AM UTC), manual             | osv-scanner (every lockfile) and cargo-deny (no compile): new advisories surface in a day            |
+| `deploy-api-server.yml`       | Push to main touching `apps/api-server` | Deploys the Cloudflare Worker.                                                                       |
+| `deploy-dashboard.yml`        | Push to main touching the dashboard     | Builds and deploys the analytics dashboard to Cloudflare Pages.                                      |
+| `release.yml`                 | `v*` tags                               | Only calls `release-pipeline.yml` (so attestations name the reusable workflow as signer).            |
+| `release-pipeline.yml`        | Called by `release.yml`                 | Builds, signs, and publishes the app, and the site's browser demo. `docs/guides/releasing.md`        |
+| `windows-store-package.yml`   | MSIX packaging PRs, weekly, manual      | Builds the Store's MSIX as an artifact, publishes nothing. `docs/guides/releasing.md`                |
+| `scorecard.yml`               | Push to main, weekly, rule edits        | OpenSSF Scorecard: publishes the score (README badge) and SARIF to code scanning. § below            |
+| `codeql.yml`                  | PRs, push to main, weekly, manual       | CodeQL (Actions, JS/TS, Rust); a high or critical finding fails it and blocks releases. § below      |
+| `gradle-wrapper.yml`          | Push to main, wrapper PRs, weekly       | Checks the IntelliJ plugin's `gradle-wrapper.jar` against Gradle's published checksums. § Scorecard  |
+| `sensitive-path-approval.yml` | David approves a PR                     | Reruns `CI OK` where the sensitive-path gate waited for that approval. § Branch protection           |
+
+`deny.toml`'s `[graph] targets` includes `x86_64-pc-windows-msvc` (since the Store channel's prep, task 53a of the
+Windows port), so `cargo deny` in `advisories.yml`, the nightly `slow-checks.yml`, and a local `pnpm check cargo-deny`
+also vets crates only the Windows build links. A Windows-only advisory can therefore fail the nightly and block
+landings, like any other; answer it as a real finding (upgrade, or an `ignore` with a reason) and keep the triple.
 
 `slow-checks.yml` also runs the long fuzz job (20 minutes per target, findings uploaded as `fuzz-artifacts`;
 `fuzz/DETAILS.md` § "Running and reproducing"), Miri, property mutants, and the pre-release gates. Kani and Shuttle run
@@ -76,18 +82,21 @@ A filter compares the PR's whole delta against `main`, so a docs fix pushed onto
 lane. `scripts/lane-markers/` hashes each lane's exact inputs (its filters' matches at the commit, its workflow and
 local actions, the toolchain pins, the check runner); a lane that passes saves a `lane-green-<lane>-<hash>` Actions
 cache entry, a later PR run that finds it in a trusted scope skips the lane, and `CI OK` re-proves every such skip.
-Pushes, dispatches, and `run_all` ignore markers. A light run doesn't run the heavy lanes, so it saves no marker for
-them; the land run does, and a later land run on the same inputs skips them (§ Light runs and land runs). Trust
-argument, store choice, the one risk (a filter missing an input) and its guards, and the per-lane wiring:
-`scripts/lane-markers/DETAILS.md`.
+Pushes, dispatches, and `run_all` ignore markers. A light run saves markers for the lanes it runs (the hosted Rust lanes
+included), so a land run on the same inputs skips them; it doesn't run macOS or E2E, so the first land run pays those
+two (§ Light runs and land runs). Trust argument, store choice, the one risk (a filter missing an input) and its guards,
+and the per-lane wiring: `scripts/lane-markers/DETAILS.md`.
 
-The six path-filtered lanes are wired (`desktop-rust`, `desktop-rust-fixtures`, `desktop-rust-macos`, `desktop-svelte`,
-`desktop-e2e-linux`, `website`); the light lane isn't, since it gates on no filter. In `ci.yml`: `changes` plans
-(`lanes` output), each lane's `if:` adds `!fromJSON(needs.changes.outputs.lanes)['<id>'].verified` and passes its `.key`
-as `marker-key`, `e2e-base-image` follows the E2E lane's verdict, and `CI OK` runs `lane-markers verify` after its jq
-gate. In each lane file, the `lane-marker` action saves the key in a `marker` job that `needs` every other job of the
-lane, so one green job can't vouch for another. macOS's `finder-extension`, the Rust lane's `wasm`, and the website
-lane's `demo-suite` run only on demand, so their `marker` takes a skip only when the job wasn't asked for.
+The seven path-filtered lanes are wired (`desktop-rust`, `desktop-rust-fixtures`, `desktop-rust-macos`,
+`desktop-rust-windows`, `desktop-svelte`, `desktop-e2e-linux`, `website`); the light lane isn't, since it gates on no
+filter. In `ci.yml`: `changes` plans (`lanes` output) and touches each marker it trusted
+(`.github/actions/touch-lane-markers`, so LRU eviction doesn't take it before `CI OK` looks again, #1368), each lane's
+`if:` adds `!fromJSON(needs.changes.outputs.lanes)['<id>'].verified` and passes its `.key` as `marker-key`,
+`e2e-base-image` follows the E2E lane's verdict, and `CI OK` runs `lane-markers verify` after its jq gate. In each lane
+file, the `lane-marker` action saves the key in a `marker` job that `needs` every other job of the lane, so one green
+job can't vouch for another. macOS's `finder-extension` and the website lane's `demo-suite` run only on demand, so their
+`marker` takes a skip only when the job wasn't asked for. The Rust lane's `wasm` always runs and skips only its own
+build steps (§ Browser engines for wasm).
 
 A PR run hashes `refs/pull/N/merge`, the PR merged with the current `main`. So a follow-up push skips a lane only while
 `main` hasn't moved any of that lane's inputs since the run that passed; a land that touched them makes a new tree and
@@ -104,6 +113,21 @@ barely moved, since `cmdr` is in nearly every scope and its build dominates; PR 
 and `run_all` never set it and test everything. Every uncertainty widens to `all`. How the scope is computed and why
 it's safe: `scripts/check/checks/DETAILS.md` § "The Rust test scope". Its tests keep the Rust lane filters and the
 scope's rule table in step (every path the scope says a test reads starts a Rust lane).
+
+### Browser engines for wasm
+
+`rust-lane.yml`'s `wasm` job builds the browser demo's engines for `wasm32` (`desktop-rust-listing-wasm`, with its Node
+smoke run and golden traces, and `desktop-rust-viewer-wasm`) whenever the change can reach them. On a pull request it
+runs the same `rust-test-scope` action and builds each engine whose package (`cmdr-listing-wasm`, `cmdr-viewer`) is in
+the scope, or both on `all`; a push, a dispatch, and the nightly (`build-wasm`) build both. The scope is the changed
+crates plus every member depending on them over every edge kind and target, read from `cargo metadata`, so it's a
+superset of the engine's real wasm closure with no path list to drift. The job always runs (about a minute of setup) and
+skips its build steps when neither engine is reached, so the lane's `marker` requires it green.
+
+- **Why**: the `rust` filter starts this lane on any `crates/**` change, but the job used to run on the nightly only,
+  and the website lane's `website-demo` filter watches only the demo's own sources. PR #1329 (`2e5a98eee3`) made
+  `cmdr-operations` call the native-only trash seam from `rollback.rs`, its land run was green, and the wasm break first
+  showed in another branch's demo build (run 44947772760, 2026-11-21).
 
 ## The registry ↔ CI contract (`ci-coverage`)
 
@@ -152,9 +176,9 @@ server).
    `knip.json` it never saw (the CI gate review of 2026-11-05, F1). Narrowings would go in `laneCheckNarrowedInputs`,
    which is empty: each one is a place a marker vouches for a tree it didn't see.
 
-9. A lane file that triggers itself instead of being called (`windows-lane.yml`) holds its `push.paths` to rule 6 and
-   8's contract: the lane file, its local actions, `.mise.toml`, and every input of every check it runs
-   (`scripts/check/checks/ci-standalone-lanes.go`). Its paths are its only filter.
+9. A lane file that triggers itself instead of being called (none today; `windows-lane.yml` was one until it joined the
+   gate) holds its `push.paths` to rule 6 and 8's contract: the lane file, its local actions, `.mise.toml`, and every
+   input of every check it runs (`scripts/check/checks/ci-standalone-lanes.go`). Its paths are its only filter.
 
 Practical consequence: **when you add a check, CI fails until you either add a workflow step for it or set `NotInCI`
 with a reason.** When you rename one, CI fails until every workflow catches up. That's the point.
@@ -162,11 +186,11 @@ with a reason.** When you rename one, CI fails until every workflow catches up. 
 ## Lane files
 
 Each lane's steps live in a reusable workflow of its own (`rust-lane.yml`, `rust-fixtures-lane.yml`, `macos-lane.yml`,
-`svelte-lane.yml`, `e2e-linux-lane.yml`, `website-lane.yml`, `light-lane.yml`; `windows-lane.yml` is the one that
-triggers itself, § Windows lane), and `ci.yml` keeps the triggers, `changes`, one `uses:` job per lane, the base-image,
-publish, and deploy jobs, and `CI OK`. About a third of PR runs touched `ci.yml` (40 runs to 2026-11-04), and with every
-lane's steps in it, each such edit ran every lane: ~2 runner-hours, the macOS lane's 34 min among them. Now an edit to
-one lane file reruns that lane, and editing `ci.yml` itself still reruns all.
+`windows-lane.yml`, `svelte-lane.yml`, `e2e-linux-lane.yml`, `website-lane.yml`, `light-lane.yml`), and `ci.yml` keeps
+the triggers, `changes`, one `uses:` job per lane, the base-image, publish, and deploy jobs, and `CI OK`. About a third
+of PR runs touched `ci.yml` (40 runs to 2026-11-04), and with every lane's steps in it, each such edit ran every lane:
+~2 runner-hours, the macOS lane's 34 min among them. Now an edit to one lane file reruns that lane, and editing `ci.yml`
+itself still reruns all.
 
 - **The calling job keeps the lane's ID and `name:`**, so `CI OK`'s `needs`, the release gate, and `pnpm land`'s
   early-red matching (which reads a reusable workflow's jobs as `<caller name> / <job name>`) see the same lanes. A
@@ -181,6 +205,9 @@ one lane file reruns that lane, and editing `ci.yml` itself still reruns all.
   the Svelte lane's four Vitest slices pass blob reports to `coverage`, the E2E lane's `build` passes the binary to
   three Playwright slices, and the website lane's `demo` passes the released demo bundle to `site`. § Critical path says
   what each split buys.
+- **The website's Lighthouse run serves on a fixed port, 4322** (`apps/website/lighthouserc.cjs`), against the house
+  rule of a random high port per dev service. Accepted: it runs alone inside the lane's container, where nothing else
+  binds that port; a local `lhci` run collides only with another preview on 4322.
 
 ## The light lane
 
@@ -252,8 +279,8 @@ deploys, and `slow-checks` restore pnpm's store before `pnpm install`, at the pa
 keeps it under `$XDG_DATA_HOME`; every job used to cache `~/.pnpm-store`, which didn't exist, so they cached nothing).
 Exact keys only, saved from `main` only, and only by a whole-workspace install (the Svelte lane's `checks`, the
 website's `site`, and `warm-light-cache`, which fills the host entry with `pnpm fetch`); the website's `site` job runs
-in a container with another `HOME`, so it has an entry of its own (`-container-` in the key). `prune-superseded-caches`
-keeps one per family.
+in a container with another `HOME`, so it has an entry of its own (`-container-` in the key). Upkeep's cache prune keeps
+one generation per family.
 
 ## Build caching
 
@@ -335,11 +362,18 @@ silent** (a warning, not a red job):
   the cache, because `apt-get update` ran first (#1098). Every job that apt-installs a build dependency uses the action,
   including the ones that need only `libacl1-dev` (Kani, Shuttle, fuzz): one warm cache covers them all. The action, in
   order:
-  - A cache of the ~64 MB of downloaded `.deb`s (`tauri-apt-<ImageOS>-<ImageVersion>-<hash of the action>`). A new
-    runner image misses once and re-saves. An edit to the action changes the hash, so the restore falls back to any
-    entry for the same image (`restore-keys`) and re-saves it under the new key: an edit that lands during an outage
-    doesn't start every branch cold. `warm-rust-cache` runs the action on every `main` push, even on a Rust cache hit,
-    because a PR reads only its own and `main`'s caches.
+  - A cache of the ~64 MB of downloaded `.deb`s (`tauri-apt-<ImageOS>-<ImageVersion>-<hash of the action>`). A new exact
+    miss falls back (`restore-keys`) to the newest entry for the same image, then the newest for the same OS, and the
+    step re-saves what it used under the exact key. The OS-level fallback matters: GitHub runs several image versions at
+    once (four `ubuntu26` ones on 2026-11-18), so a PR often lands on a version `main` never saved for, and on
+    2026-11-18 three landings went cold to a mirror crawling at ~100 KB/s and failed. `warm-rust-cache` runs the action
+    on every `main` push, even on a Rust cache hit, because a PR reads only its own and `main`'s caches.
+  - Invalidation, so a cache never serves stale packages silently: the key changes with the runner image version and
+    with any edit to the action (the package list lives there). A fallback entry from another image is only a candidate:
+    the offline install below takes it only if apt resolves a complete, consistent set from those files against what the
+    image has installed; a downgrade or a missing dependency fails resolution before `dpkg` runs, and the mirror path
+    takes over. After a mirror install, `apt-get autoclean` drops the leftover versions the mirrors no longer list, so
+    the re-saved entry holds this image's set.
   - With cached packages, `apt-get install` of the files by path with apt's sources hidden for that call: no
     `apt-get update`, no mirror, no network. Naming the files pins their versions, so it doesn't matter that the
     runner's package lists disagree with the cached packages (they did on `libsoup-3.0`, 2026-11-11). `--no-download`
@@ -347,8 +381,10 @@ silent** (a warning, not a red job):
     2026-11-11, run 43052969593). A `dpkg-query` check then confirms every listed package is installed, which catches a
     fallback entry from before a package joined the list.
   - With no cache, or if the cached set doesn't cover the list (a warning annotation says so): `apt-get update` plus a
-    time-boxed download (4 min, then 8), with the second attempt dropping `azure.archive.ubuntu.com` for
-    `archive.ubuntu.com`, under a 20-min step cap.
+    time-boxed download (4 min, then 8), with the second attempt cutting `/etc/apt/apt-mirrors.txt` down to Canonical's
+    `archive.ubuntu.com` and `security.ubuntu.com`, under a 20-min step cap. The regional mirror it drops is whatever
+    the image lists first: Azure's earlier, `us-east-2.ec2.archive.ubuntu.com` on the `20261116` images (2026-11-18, run
+    44403488859, where an Azure-only match left the second attempt on the same crawling mirror).
   - apt's own 30-s connection timeout and retries.
 - **`slow-checks` dependency-checks**: rust-cache for cargo-udeps's nightly `target/`, plus the same "Free disk space"
   step. Kept alive by the 6-day cron (below).
@@ -359,23 +395,28 @@ silent** (a warning, not a red job):
   runner image (`ImageOS`) and the config hash, plus an `install_args` hash for the Go-only install in
   `lane-markers-tool`, so one run touches up to four entries of ~0.1–0.3 GB each; a container job (the website lane's)
   has no `ImageOS`, so mise files it under `self-hosted`. When PRs saved their own, PR #982 alone held 0.4 GB of mise
-  (2026-11-05). `prune-superseded-caches` keeps one `main` entry per variant.
+  (2026-11-05). Upkeep's cache prune keeps one `main` generation per variant.
 
 rust-cache keys per-job, so these are independent caches and each prunes itself. The shared risk is GitHub's **10 GB
-per-repo ceiling**, and lane markers are the first LRU victims, since nothing ever restores one (#981). On 2026-11-05
-the repo sat at ~9.5 GB (`gh api repos/getcmdr/cmdr/actions/caches`): `desktop-rust-macos` 3.6, `desktop-rust` 2.7,
-`light-go` 1.6, `docker-e2e` ~1.2, four mise entries ~0.9 between `main` and one PR, `light-*` `node_modules` 0.27, and
-the pnpm store 0.2. The fixes above put `desktop-rust` at ~1.1, `light-go` at ~0.23, and `light-node-modules` at ~0.19,
+per-repo ceiling**, and LRU eviction takes the least recently used entry first (#981). A lane marker a run trusts is
+touched (a lookup-only restore) as the plan verifies it, so it isn't that entry mid-run (#1368). On 2026-11-05 the repo
+sat at ~9.5 GB (`gh api repos/getcmdr/cmdr/actions/caches`): `desktop-rust-macos` 3.6, `desktop-rust` 2.7, `light-go`
+1.6, `docker-e2e` ~1.2, four mise entries ~0.9 between `main` and one PR, `light-*` `node_modules` 0.27, and the pnpm
+store 0.2. The fixes above put `desktop-rust` at ~1.1, `light-go` at ~0.23, and `light-node-modules` at ~0.19,
 `desktop-rust-macos` at ~1.3 (estimated; § The M1 runner), and PRs no longer add mise. Every PR saves only its markers
 and the lane-markers tool (~2 MB). Before the Rust caches went main-only, every PR also saved ~1.7 GB of Rust and ~1.2
 GB of E2E target, the repo sat at ~12 GB, and LRU evicted entries within minutes.
 
-**Load-bearing companion: the `prune-superseded-caches` job.** A new `Cargo.lock` gives each big entry a new key, and
-the old one lingers until 7 unused days pass, so two generations put the repo at ~11.5 GB (2026-10-22). Post-land on
-`main` (`ci-upkeep.yml`), after every job that saves one, it keeps the most recently used `main` entry per family
-(`v0-rust-*`, `*-docker-e2e-*`, the light lane's `light-*`, and `pnpm-store-*`, the key minus its trailing hash parts;
-for `mise-v1-*`, minus only the last one, since an `install_args` hash before it names a variant) and deletes the rest.
-Protect the per-push `desktop-rust` cache first; the udeps cache is the one to drop under pressure.
+**Load-bearing companion: upkeep's cache prune** (`lane-markers prune`, the `prune-after-*` jobs). A new `Cargo.lock`
+gives each big entry a new key, and the old one lingers until 7 unused days pass, so two generations put the repo past
+10 GB (~11.5 GB on 2026-10-22; 9.71 GB and an evicted lane marker on 2026-11-22, #1368), from a resting ~8 GB. Post-land
+on `main` (`ci-upkeep.yml`), a prune job follows EACH warm job, so a family's old generation goes minutes after its new
+one is saved. In `main`'s scope it keeps each family's most recently used and newest entries and deletes the rest
+(`v0-rust-*`, `*-docker-e2e-*`, `light-*`, `pnpm-store-*`, and `wasm-toolchain-*`, the key minus its trailing hash
+parts; for `mise-v1-*`, minus only the last one, since an `install_args` hash before it names a variant); it also
+deletes every closed PR's caches. Lane markers on `main` stay. Rules and their why: `planPrune` in
+`scripts/lane-markers/prune.go`. Protect the per-push `desktop-rust` cache first; the udeps cache is the one to drop
+under pressure.
 
 **Critical path.** A land run's wall clock is its longest chain of jobs, since every lane gates only on `changes` and
 starts at t=0 (don't re-add a `needs: desktop-svelte` to the E2E lane: it added ~4 min of latency for a compute-saving
@@ -390,8 +431,8 @@ runners, aiming at ~12 min:
   min each: ~2 of setup, ~3 of tests), expected ~12–13 min, now the floor (`apps/desktop/test/e2e-linux/DETAILS.md` §
   CI: build once, test in three slices).
 - **Rust**: the nextest filter coverage (2.7 min, compiling every test binary even when the PR's test scope is narrow)
-  moved to a sibling job, and the wasm builds (~3.8 min) left the land path for the release and the nightly
-  (`apps/website/DETAILS.md` § Browser demo). Expected ~10–11 min, since the suite now compiles its own test binaries.
+  moved to a sibling job, and the wasm builds (~3.8 min) moved to a sibling job that builds only when the change reaches
+  an engine (§ Browser engines for wasm). Expected ~10–11 min, since the suite now compiles its own test binaries.
 - **Fixtures**: the Nextcloud cells (3.2 min) became a sibling job, which compiles its own test build on the shared
   entry; expected ~11 min for the Docker fixtures job.
 - **macOS**: ~7 min on a warm M1 slot, 32–46 min hosted (as of 2026-11-05, § The M1 runner). It stays one job on
@@ -402,27 +443,37 @@ These estimates are from the old jobs' step times; the first land runs on the sp
 
 **The concurrent-job budget.** GitHub's free plan runs at most 20 jobs at once per account (five of them macOS), and a
 job over the cap queues. The splits made a land run wider: at its peak (the first few minutes) one runs about 18 Linux
-jobs (the light lane and `go-tools`; Rust `lane`, `nextest-filters`, `kani`, `shuttle`; fixtures `lane` and `nextcloud`;
-Svelte `checks`, `eslint-typecheck`, and four Vitest slices; the E2E build; the website's `demo`; plus `changes` and the
-gate) and one macOS job, and the three E2E slices start as the Vitest slices finish. Two land runs at once, or a land
-run beside a light run, queue some jobs; a light run alone is far narrower (no Rust, fixtures, macOS, or E2E). If
-queueing eats the gain, shard Vitest three ways before anything else, since its slices are the shortest.
+jobs (the light lane and `go-tools`; Rust `lane`, `nextest-filters`, `module-cycles`, `kani`, `shuttle`; fixtures `lane`
+and `nextcloud`; Svelte `checks`, `eslint-typecheck`, and four Vitest slices; the E2E build; the website's `demo`; plus
+`changes` and the gate), one Windows job (which counts toward the 20), and one macOS job, and the three E2E slices start
+as the Vitest slices finish. Two land runs at once, or a land run beside a light run, queue some jobs; a Rust-touching
+light run is nearly as wide (no macOS or E2E), so several agents pushing Rust milestones at once queue too. If queueing
+eats the gain, shard Vitest three ways before anything else, since its slices are the shortest.
+
+What bounds that queue: a PR's runs share the `ci-pr-<n>` group with `cancel-in-progress`, so a newer push, and the
+`land` label's run, cancel that PR's older run (seen on PR #1328, 2026-11-21: each push cancelled the run before it). A
+cancelled job still runs its `if: always()` steps before the run ends, and the newer run waits `pending` until it does,
+so keep those steps short. Nothing ranks a land run above another PR's light run: GitHub starts queued jobs with no
+priority, so a land run beside several Rust light runs can wait on their slots. If that bites, the fix is a cap on Rust
+light runs (say, through a job-level `concurrency` group) that leaves land runs alone.
 
 ## CI upkeep
 
 `ci-upkeep.yml` holds the post-land cache jobs: `warm-e2e-linux-cache`, `warm-rust-cache`, `warm-rust-macos-cache`,
-`warm-light-cache`, and `prune-superseded-caches` (§ Build caching and § The light lane say what each keeps). They used
-to be `ci.yml` jobs outside `CI OK`'s `needs`, but a job's result still sets the run's conclusion: on 2026-11-05 GitHub
-had no macOS runner for `warm-rust-macos-cache`, cancelled it after 15 min ("The job was not acquired by Runner of type
-hosted"), and `main` runs 42071578000 and 42072334820 read failed though every check passed. `continue-on-error: true`
-doesn't help: a job cancelled by its timeout still concluded the run `cancelled` (probed 2026-11-05). In a workflow of
-its own, an upkeep failure is its own red run, and `main`'s CI verdict is about the code alone.
+`warm-rust-windows-tests-cache`, `warm-light-cache`, and a `prune-after-*` job after each warm job (§ Build caching and
+§ The light lane say what each keeps). They used to be `ci.yml` jobs outside `CI OK`'s `needs`, but a job's result still
+sets the run's conclusion: on 2026-11-05 GitHub had no macOS runner for `warm-rust-macos-cache`, cancelled it after 15
+min ("The job was not acquired by Runner of type hosted"), and `main` runs 42071578000 and 42072334820 read failed
+though every check passed. `continue-on-error: true` doesn't help: a job cancelled by its timeout still concluded the
+run `cancelled` (probed 2026-11-05). In a workflow of its own, an upkeep failure is its own red run, and `main`'s CI
+verdict is about the code alone.
 
 - **Trigger**: `workflow_run` on `CI`, `completed`, branch `main`, and each job's `if:` keeps only a `push` from this
   repo. The nightly schedule, dispatches, and PR runs don't trigger it (no upkeep job ran there before either). It runs
   whatever CI concluded, as the jobs did inside CI: a red lane doesn't say the caches are fresh.
-- **Ordering**: it starts after CI's whole run, so every lane that restores or saves an entry is done before the prune
-  picks the most recently used one; inside it, the prune `needs` the four warm jobs (`always()`).
+- **Ordering**: it starts after CI's whole run, so every lane that restores or saves an entry is done before a prune
+  looks. Each `prune-after-*` job `needs` one warm job (`always()`), since rust-cache and actions/cache save in a post
+  step that only a later job sees; prunes are idempotent, so their overlap is harmless.
 - **No `needs.changes`**: the Linux and E2E warm jobs used to skip when their lane ran on the push. Now they run anyway:
   the lane saved the same key, so they hit it and stop (~1 min).
 - **Same caches**: Actions caches are shared across workflows by branch, and a `workflow_run` run's ref is `main`. The
@@ -430,7 +481,8 @@ its own, an upkeep failure is its own red run, and `main`'s CI verdict is about 
   before each rust-cache step. `save-if: true` replaces `SAVE_RUST_CACHE`, since it only ever runs for `main`.
 - **Cache writes need an opt-in**: GitHub gives `workflow_run` a read-only cache token in the default branch's scope
   (changelog 2026-06-26, against cache poisoning from fork-triggered runs; the save then only warns). The warm jobs set
-  `cache-mode: write`; the prune touches no entry, only deletes through the API (`actions: write`).
+  `cache-mode: write`; the prunes write no entry, only delete through the API (`actions: write`, plus
+  `pull-requests: read` to tell closed PRs from open ones).
 - **Trust**: the file runs from `main` with the repo's secrets, and CI also completes for fork PRs. Two independent
   guards keep it to `main`'s code: every job's `if:` requires `workflow_run.event == 'push'`, `head_branch == 'main'`,
   and the head repo being this one (`workflows-hardening` fails a `workflow_run` job without them), and the
@@ -446,15 +498,16 @@ a `run_all` dispatch, so every lane runs, lane markers and the Rust test scope a
 run, and `CI OK` reds any skipped lane. A `main` tree no single run tested (two PRs that each passed alone, then landed
 as `verified` pushes; a scoped PR run that never reached a crate a landed PR broke; a scope rule that missed a read) is
 caught within a day instead of at the next release's gate. Its lanes save fresh markers and Rust caches into `main`'s
-scope, which seeds every PR. It's also the one CI run that builds the browser demo's engines for wasm (`rust-lane.yml`'s
-`wasm` job, `build-wasm`), which no land does: a host-only dep reaching the engine shows the next morning, not in the
-release's `demo` job (`apps/website/DETAILS.md` § Browser demo); it saves the `website-demo` Rust cache and the wasm
-toolchain cache that job restores. Likewise the website lane's `demo-suite` job (`demo-suite` input) builds the demo
-from `main` and runs the full demo suite (`website-demo-e2e`), which land runs never do: they smoke-test the released
-demo image only, since its tests can't know features `main` added after that release. It doesn't deploy: the deploy jobs
-run on pushes and dispatches only. A red one reaches David the way a red `main` push does: through the digest (§ How a
-red `main` reaches David). A schedule rather than a dispatch from another workflow: dispatching needs `actions: write`,
-which Scorecard's Token-Permissions flags.
+scope, which seeds every PR. It builds the browser demo's engines for wasm unconditionally (`rust-lane.yml`'s `wasm`
+job, `build-wasm`; a PR builds them only when its scope reaches them, § Browser engines for wasm), and saves the
+`website-demo` Rust cache and the wasm toolchain cache that job and the release's `demo` job restore. Likewise the
+website lane's `demo-suite` job (`demo-suite` input) builds the demo from `main` and runs the full demo suite
+(`website-demo-e2e`), which other runs do only when their change touches the demo's own sources (`ci.yml`'s
+`website-demo` filter: `lib/demo/`, `crates/cmdr-listing-wasm`, the demo specs and build scripts). The rest smoke-test
+the released demo image only, since its tests can't know features `main` added after that release. It doesn't deploy:
+the deploy jobs run on pushes and dispatches only. A red one reaches David the way a red `main` push does: through the
+digest (§ How a red `main` reaches David). A schedule rather than a dispatch from another workflow: dispatching needs
+`actions: write`, which Scorecard's Token-Permissions flags.
 
 ### How a red `main` reaches David
 
@@ -482,7 +535,10 @@ crash, then a Kani proof that a new `OpKind` arm made stale). Two things keep it
   run on `main`, comments on it while it stays open, and closes it on the next fully green run, with the green run's
   link added to the body rather than as a comment (one email per incident, not three). The board's "Auto-add to project"
   workflow puts it on the backlog board; set its fields when you pick it up. A cancelled run and a branch dispatch leave
-  it alone.
+  it alone. `codeql.yml`'s `report` job does the same with a `codeql` issue (the shared
+  `.github/actions/red-run-issue`), with two differences: it runs on every push, so a repeat comments only when the open
+  high or critical alerts change, and it closes only when a green run finds none open on `main` (a push that skipped
+  Rust is green either way).
 - **An agent picks the issue up.** The slow-checks fixer on the M1 (the restricted `agents` user, landing as a GitHub
   App) reruns an outside blip, lands a clear fix, opens a PR for David when the fix touches a sensitive path, or writes
   up what needs David, all in the issue body: `scripts/slow-checks-fixer/CLAUDE.md`.
@@ -501,6 +557,25 @@ Gotchas:
   job's udeps one on the nightly toolchain), the total can cross GitHub's 10 GB ceiling and LRU-evict the least-used —
   which is this one. If this job starts compiling cold again despite the cron, check `gh cache list` and consider
   dropping this cache (the per-push one is far more valuable).
+
+## The shipped app's own build
+
+`desktop-rust-clippy` runs a second pass after its workspace one: `cargo clippy --locked --package cmdr -- -D warnings`
+(`shippedAppClippyArgs` in `scripts/check/checks/desktop-rust-clippy.go`), the app alone with its default features, its
+lib and bins only. It runs wherever the check runs: the Linux lane, the macOS lane, the Windows lane, and every local
+`pnpm check clippy`. `pnpm check clippy-windows` asks it too, cross-targeted.
+
+- **Why the workspace pass can't ask it**: cargo unifies features across the selection, and `--all-targets` builds test
+  targets, whose dev-dependencies turn `testing` on in every crate below them. Code only a `testing` build uses reads as
+  used there and as dead in the app a release compiles. So `main` stopped building the Windows app on `unused = "deny"`
+  (`cmdr-local`'s `read_dir_entries`, #1382) while every lane stayed green, and the real-Windows check found it.
+- **What it costs**: on a warm build directory it's free (0.5 s on the laptop, 2026-11-22), and the two passes don't
+  evict each other: a `--fresh` re-run of both took 1.7 s. Cold, it re-checks only the members whose feature set
+  differs, plus the app; third-party crates come warm from the workspace pass.
+- **Never `--fix`**: what it finds is code the tests use and the app doesn't, which wants a gate
+  (`#[cfg(any(..., test, feature = "testing"))]`), a removal, or a real use. ❌ Never an `allow`.
+- **Proof it bites** (2026-11-22): on `main`'s `01407cb5d7`, `pnpm check clippy-windows` went red on this pass alone
+  (`unused import: read_dir_entries`, `function read_dir_entries is never used`), its workspace pass green.
 
 ## macOS lane (`desktop-rust-macos`)
 
@@ -530,9 +605,16 @@ only the newest run of a workflow on a commit, so a newer run without a green `C
 workflows don't shadow each other, as `codeql.yml` and `ci.yml` show. Evidence and what `pnpm land` does about it:
 `scripts/land/DETAILS.md` § Gotcha: GitHub reads only the newest run on a commit.
 
-Last, it runs `desktop-rust-module-cycles`, whose baseline is a macOS module graph (`scripts/check/checks/DETAILS.md` §
-"Rust module cycles"), so it can't move to ubuntu. It first installs the cargo-modules version the check pins;
-rust-cache carries `~/.cargo/bin`, so that multi-minute build runs only on a cold entry or a bump.
+`desktop-rust-module-cycles` measures a macOS module graph (`scripts/check/checks/DETAILS.md` § "Rust module cycles"),
+and the check analyzes for `aarch64-apple-darwin` on every host, so the Linux Rust lane's `module-cycles` job owns it on
+every PR run, light or land. Verified equivalent: the DOT cargo-modules printed on ubuntu was byte-identical to an M1's
+for all 33 library crates, the app crate included (run 44935394792 against a local run, cargo-modules 0.27.0,
+2026-11-21); against a Linux target the app crate has 784 modules instead of 884. Decision: the M1 skips it, saving ~3
+min of its time per landing; a hosted macOS run (the nightly, the release gate, a land while the M1 is busy) still runs
+it last, so a host drift shows there. The one way the two could part: a build script that can't run on Linux for the
+macOS target, whose `rustc-cfg` (like `cmdr_host`) would then gate modules out of the Linux graph. It first installs the
+cargo-modules version the check pins; rust-cache carries `~/.cargo/bin`, so that multi-minute build runs only on a cold
+entry or a bump.
 
 Why one job: a split-out tests job saved ~5 min of wall time, but the account runs at most five macOS jobs at once, and
 with several PRs in flight the second macOS job per run queued for longer than that (§ Build caching, Critical path).
@@ -612,9 +694,16 @@ The CI failure history that motivated it: `docs/notes/ci-health-2026-10.md`.
 
 ## Windows lane
 
-`windows-lane.yml`, one job on `windows-latest`. Cmdr doesn't build for Windows yet (`docs/specs/windows-port-plan.md`),
-and this lane turns the audits' static guesses into a real break list, natively, since a cross-check from Linux stalls
-on any build script that needs MSVC's `cl.exe`.
+`windows-lane.yml`, two jobs on `windows-latest` (`lane`: clippy and the break report; `tests`: the Rust suites) plus a
+marker job, called by `ci.yml`'s `desktop-rust-windows` and in `CI OK`'s `needs`: no land that touches Rust merges
+unless the workspace compiles, passes clippy, and fails no test beyond its known-failures list on Windows. Cmdr doesn't
+ship for Windows yet (`docs/specs/windows-port-plan.md`), but the port lands on `main` daily, and every other lane
+builds for Linux or macOS, so `cfg(windows)` code is compiled nowhere else. Native (MSVC, the target Cmdr will ship),
+since a cross-check from Linux stalls on any build script that needs MSVC's `cl.exe`.
+
+Why it gates (2026-11-19): while the lane ran only after a land, PR #1270 landed a Windows-only `unused_mut` in a
+`cmdr-operations` test (an error under `-D warnings` on Windows alone), and `main`'s Windows lane stayed red until a
+later PR happened to fix it.
 
 - **Must compile (the lane's red)**: `desktop-rust-clippy`, which on a Windows host selects every member whose
   `platforms` allows Windows. That's every member except the `windowsPending` ones in
@@ -623,26 +712,108 @@ on any build script that needs MSVC's `cl.exe`.
   from Linux: `cmdr-collation`, `cmdr-http`, `cmdr-menu`, `cmdr-platform-cfg`, `cmdr-recents`, `cmdr-sort`,
   `cmdr-update-trust`. The list only grows: a member joins by dropping its restriction, and leaving needs an allowlist
   entry, which `workspace-member-coverage` enforces (`scripts/check/checks/DETAILS.md` § "The Windows ratchet").
+  `cmdr-fs` and 16 members above it joined on 2026-11-18 after `cargo clippy --all-targets -D warnings` passed for them
+  on the Windows 10 22H2 builder (MSVC), and `cmdr-index`, `index-query`, `cmdr-local`, `cmdr-operations`,
+  `cmdr-multi-rename`, `cmdr-restic`, and `cmdr-listing-wasm` the same day, and the app (`cmdr`) last, after
+  `cargo clippy -p cmdr --all-targets -D warnings` passed on the builder: `windowsPending` is empty, so every member
+  must compile. Milestones and the builder's test runs: `docs/notes/windows-port/build-progress.md`. The same step also
+  lints the app as it ships, alone and without `testing` (§ The shipped app's own build).
 - **The break report (never red)**: `desktop-rust-windows-breaks` runs one `cargo check --keep-going --all-targets` over
   every other member that builds on Linux, and classifies each: compiles (ready to join), fails (its error count and
   first errors), or blocked (the failing crates in its dependency closure, ours or third-party, a failed build script
   included). It lands in the job summary and in the `windows-break-report` artifact (`summary.md`, plus `errors.md` with
   every error rendered). It runs even when clippy went red. A Phase-6 agent reads the artifact, not the log. On another
   host, `CMDR_WINDOWS_BREAKS_TARGET=x86_64-pc-windows-gnu pnpm check windows-breaks` gives the same report from a mingw
-  cross-check (`apt-get install mingw-w64`, `rustup target add x86_64-pc-windows-gnu`); the 2026-11-11 seed run had
-  `cmdr-fs` failing with 66 errors and blocking all 24 others, `usearch`'s build script and the app's unconditional
-  `xattr` failing too.
-- **When it runs**: after a push to `main` that touches what its checks read (its `push.paths`, held to their
-  fingerprints by `ci-coverage` rule 9), and on demand on any branch: `gh workflow run windows-lane.yml --ref <branch>`,
-  which is how a Windows task checks its branch before landing. Never on a PR run: it would add a Windows job, about as
-  long as the Rust lane, to every land run's concurrent-job budget (§ Build caching, Critical path) while gating
-  nothing. A newer push cancels the run in flight (`cancel-in-progress`): each `main` commit checks a superset of the
-  one before it.
-- **Outside every gate, by construction**: it's its own workflow, not a `ci.yml` job, so `CI OK` and `CI light` never
-  see it (a job inside `ci.yml` would turn the run's conclusion red even outside `CI OK`'s `needs`, as `ci-upkeep.yml`'s
-  history shows, § CI upkeep), and `pnpm land` never waits for it (it runs after the land). It reads no lane marker and
-  saves none (`scripts/lane-markers/` finds lanes in `ci.yml` only), and `apps/api-server/src/ci-health.ts` doesn't
-  watch it, so a red run reaches nobody's digest. Read it from the Actions tab.
+  cross-check (`apt-get install mingw-w64`, `rustup target add x86_64-pc-windows-gnu`). On a Mac, zig stands in for
+  mingw's C compiler and `AWS_LC_SYS_PREBUILT_NASM=1` for NASM; that recipe's in the progress log above.
+- **The tests (`tests`, the lane's other red)**: `cargo nextest run --profile windows-baseline` over what
+  `check.exe --print-host-cargo-args` prints (`HostCargoLaneArgs`: every member but `cmdr-fsevent-stream`, with
+  `cmdr/virtual-mtp`, the app crate included), then `scripts/windows-test-baseline`'s `ratchet` holds the JUnit report
+  against `scripts/windows-test-baseline/ci-known-failures.tsv` and writes its verdict to the job summary. Red on a
+  failure the list doesn't name (a regression), on a `fails` entry that passes now or no longer runs (the list must
+  shrink in the same PR), and on a cell that passed by skipping itself (CI doesn't cover it). Each entry has a status
+  and a reason: `fails`, `flaky` (either outcome is fine; the reason says why it flips), or `builder` (left out of the
+  hosted run through `ratchet -filter`, so the Windows builder covers it; the reason names what the runner lacks).
+- **Retries and flakes**: nextest runs with `--retries 2`. A test that fails a try and then passes is green, and the
+  ratchet names it loudly (a `::warning` per test and a "Passed on a retry" section in the summary) so someone fixes it
+  or lists it `flaky`; it never blocks a landing. A `fails` entry that failed any try still counts as failing. Retries
+  cost little: the 238 known failures took 67 s of test time in all (run 44941795618), and the slowest passing cells
+  (7–8 s against the 8 s cap: the `cmdr-index` disconnect storms) are the ones a busy runner tips over.
+- **Flushes are slow where the tests write**: every `TestDir` and `tempfile` lands under `TEMP`, on the runner's C:, a
+  network-attached disk whose flushes cost 12x or more the local D:'s: a `sync_all` 4 ms against 0.33 ms, a fresh
+  operation-log database 70–190 ms against 6 ms (verified on `windows-latest`, timing cells in diagnostic runs
+  45557993954 and 45562348139, 2026-11-25). Defender's real-time scan is off, so it isn't the cost. A cell that flushes
+  per iteration (a fresh SQLite database, a durable copy, a safe-overwrite save) sits near the 8 s cap there and times
+  out on a busy runner (#1427); the fix is a cheaper fixture (`docs/testing.md` § "Waiting for background work (Rust)"),
+  ❌ never a longer cap. Moving `TEMP` to D: nearly halves the run (the `cmdr-operations` and `cmdr-index` suites: 135 s
+  against 226 s) but fails nine app cells that assume the scratch folder sits on the system drive (`commands::volumes`
+  expecting `root`, `commands::rename`, the recycle-bin trash cells; run 45564041810).
+- **The run must be whole**: nextest exiting with anything but 0 or 100 (some tests failed) turns the step red before
+  the ratchet reads anything, since a binary nextest couldn't list or a bad filterset leaves a partial report. A build
+  failure stops the job at `cargo test --no-run`, a missing report fails the upload, and a report where nothing ran, a
+  truncated one, or one naming a test twice in a crate (a lib and an integration binary sharing a name; rename one)
+  fails the ratchet. A crashed test is its own failure, as nextest runs each in its own process. Doc tests don't run
+  (nextest doesn't run them), and an `#[ignore]`d test reads as not run, never as a self-skip.
+- **The loop, one round (an agent with a Rust PR)**: push (`pnpm land -no-wait`); the light run carries this lane. When
+  `tests` is red, its error (on the run page, and in what `pnpm land` prints for a red job) names the counts and the
+  exact command, `go -C scripts/windows-test-baseline run . ratchet -run <that run's id> -write`: run it, commit the
+  rewritten `ci-known-failures.tsv`, then land. It downloads the run's `windows-test-report` artifact, drops every
+  `fails` entry that passes now and every entry that no longer runs (a test you turned green, renamed, or deleted on
+  purpose), sorts the file, and warns when the run tested another commit than HEAD (after merging `main`, a test the run
+  didn't have would lose its entry). Tightening is free, like every allowlist here. Adding takes a reason:
+  `-write -add "<reason>"` lists the run's new failures as `fails` and its self-skips as `builder`; that's loosening, so
+  it needs David's OK like any allowlist (`scripts/check/checks/DETAILS.md` § "Allowlist consent"). A `flaky` entry is a
+  hand edit with its reason.
+- **Two PRs editing the list merge cleanly**: one sorted line per test, and
+  `scripts/windows-test-baseline/.gitattributes` merges it with `union`, so neighboring edits keep both sides' lines. A
+  line one side dropped can come back; the ratchet then names it (a passing `fails` entry, or a duplicate) and the same
+  one command fixes it. The one silent case is a resurrected `builder` entry, which leaves its test out of the run:
+  check the list's diff after a merge that touched one.
+- **What the list holds** (run 44938012136, 2026-11-21, `main` at `cca9cbea44`): 14,303 tests, 239 failures, 238 `fails`
+  and one `flaky`. By crate: `cmdr-operations` 101, `cmdr` 81, `cmdr-index` 32, `cmdr-listing-wasm` 7, `cmdr-fs` 5,
+  `cmdr-nfs` 4, `cmdr-adb` 3, one each in `cmdr-archive`, `cmdr-http`, `cmdr-listing`, `cmdr-local`,
+  `cmdr-operation-log`, and `cmdr-s3`. By cause, read the way the builder's are (`windows-test-failures.md`): the app
+  path clusters S 87, P 54, and H 23 (#1225), #1226 32, task 35 12, Windows-only expectations eight, task 34 five, Linux
+  errnos five, timeouts five, unread five, and three product gaps. Of four runs over two trees, one cell differed: a
+  `cmdr-index` subtree delete that times out at the 8 s cap three times in four, now `flaky`; the other four timeouts
+  held every time. No `builder` entries yet: the hosted runner holds the symlink privilege (no cell skipped itself), and
+  no cell needed a second drive or a folder mount to pass where the builder passes it. The builder's own record stays
+  `windows-test-failures.tsv`: its two cores time out where a hosted runner doesn't, so the two lists differ on purpose.
+  Since then (run 44944915665, 2026-11-21, after merging `main` at `ff908871f7`): 14,324 tests, 237 `fails` and one
+  `flaky`, as task 36 turned `delete::trash::tests::test_move_to_trash_sync_nonexistent` green. The same day's runs saw
+  `cmdr-operations` `scan_pause_tests::an_operations_own_scan_parks_too` pass on a retry (run 44944918371).
+- **Gotcha, the runner's TEMP is an 8.3 short path** (`C:\Users\RUNNER~1\AppData\Local\Temp`; the builder's `Admin` has
+  no short form): a cell that types a path it built from `TEMP` and compares the answer with `AppTestDir::app_path`
+  (long names) can fail here alone. So test scratch space is spelled long (`cmdr_fs::testing::scratch_root`, which
+  `TestDir` and a bare `tempfile::tempdir()` use); `std::env::temp_dir()` keeps the short form. It found a product gap:
+  typed text holding a short name opens under its short spelling (#1337; the five `go_to_path::tests` entries type the
+  TEMP spelling on purpose and point there). Any user whose name passes eight characters has that TEMP.
+- **What stays the builder's**: anything a hosted runner can't hold (a real second drive, folder mounts, a desktop
+  session for the GUI, `run-on-desktop.sh`), a `builder` entry once one exists, and every run on Windows 10 22H2 (hosted
+  is Windows Server 2025).
+- **When it runs**: any PR run, light or land (§ Light runs and land runs), whose change matches the `rust-windows`
+  filter (the Rust lanes' shared `rust-inputs`, the lane file, and the ratchet tool with its list), and every full run
+  (the nightly, the release gate's `run_all`). A lane marker skips it when its exact inputs already passed, so a land
+  after a green light run on the same tree skips it. By hand on any branch:
+  `gh workflow run windows-lane.yml --ref <branch>` (no marker saved).
+- **Cost, and why native over a Linux cross-compile**: measured on the runs of 2026-11-19, the lane takes 7–11 min cold
+  (run 44462048164: 10.3 min, clippy over the whole workspace 8.7 of it), while a land run's wall clock was 17–22 min,
+  set by Svelte, E2E, and the Rust lanes, so it starts at t=0 and finishes well inside the critical path: about zero
+  added landing time. A `cargo clippy --target x86_64-pc-windows-gnu` job on ubuntu would also be a cold whole-workspace
+  build (no cache budget, § Build caching), so no faster, and it would lint mingw instead of the MSVC target we ship. It
+  costs one more job in the account's 20-job budget (§ Critical path); Windows minutes are free on a public repo. The
+  `tests` job runs beside `lane` from t=0: 17.6 min warm (run 44941795618), inside a land run's ~20 min critical path
+  (the Rust and macOS lanes), so about zero added landing time; cold (the first runs after a `Cargo.lock`, profile, or
+  toolchain change on `main`, until `warm-rust-windows-tests-cache` finishes) it takes ~30 min and sets the critical
+  path. It's a second job in that 20-job budget, on light runs too. Its ~1.0 GB entry pushes the repo past its 10 GB
+  budget (10.7 GB before it, `gh api repos/getcmdr/cmdr/actions/cache/usage`, 2026-11-21), and GitHub evicts the least
+  recently used entries: today that's old CodeQL traps and stale `tauri-apt` keys, next the website-demo Rust and wasm
+  entries (used once per website change), whose lane would then build cold.
+- **Before pushing: `pnpm check clippy-windows`** (`desktop-rust-clippy-windows`), the same clippy question for
+  `x86_64-pc-windows-gnu` from a Mac, in the Linux lanes' Docker container (its image carries mingw-w64; ~2 min warm on
+  the laptop). Run it when a change touches Rust that a `cfg(windows)`, `cfg(not(unix))`, or `target_os` gate hides from
+  the host; it caught the PR #1270 shape locally (2026-11-19). What only differs between mingw and MSVC
+  (`cfg(target_env = "msvc")` code, `build.rs`'s MSVC manifest path) stays this lane's.
 - **Setup, and what differs from the other lanes**:
   - Git Bash for every step (`defaults.run.shell: bash`), and the check runner called directly as `check.exe`, since
     there's no Node: `pnpm check` and `scripts/check.sh` aren't used. The runner builds for Windows, which
@@ -654,17 +825,26 @@ on any build script that needs MSVC's `cl.exe`.
     rustfmt, and rust-analyzer are never downloaded. `pinned-rust-toolchain` isn't used: it exists to keep rust-cache
     keys stable, and this lane has no Rust cache.
   - `core.autocrlf false` and `core.longpaths true` before the checkout, so the tree's bytes match every other OS's.
-  - No Rust cache, on purpose: the repo sits near its 10 GB budget (§ Build caching), a Windows `target/` would be one
-    more multi-GB entry, and a non-blocking lane can afford a cold build. Revisit at promotion.
-- **Promotion to blocking**, once the whole workspace is on the must-compile list (`windowsPending` is empty) and a few
-  runs are green: replace the `push`/`workflow_dispatch` triggers with `workflow_call` (plus a `marker-key` input and a
-  `marker` job, like `macos-lane.yml`), add a `desktop-rust-windows` caller in `ci.yml` gated on a filter of its own and
-  in `CI OK`'s `needs`, and retire the break report. Then `desktop-rust-tests` on Windows is the next question
-  (`docs/notes/windows-port/frontend-build-audit.md` § 3).
-- **Only a real run can prove**: that `jdx/mise-action` installs Go on `windows-latest` through the action's retry
-  wrapper; that `aws-lc-sys` (under `cmdr-http`) builds with the image's MSVC and NASM setup; that the runner's process
-  groups and `taskkill` behave; that `D:` has room for a cold whole-tree `cargo check`; and how long that takes (the
-  75-min cap is a guess). The mingw cross-check stands in for none of these.
+  - `lane` has no Rust cache, on purpose: its cold clippy fits under the critical path, and a clippy entry would be one
+    more ~1 GB in a repo near its 10 GB budget (§ Build caching).
+  - `tests` restores one, `desktop-rust-windows-tests` (~1.0 GB: the registry, `~/.cargo/bin` with cargo-nextest, and
+    the dependencies' build), and never saves it: `ci-upkeep.yml`'s `warm-rust-windows-tests-cache` is its one writer,
+    from a clean `target/` on `main`, like the macOS entry. Its steps up to the cache must match the job's, or the key
+    (rustc plus the `RUST*`/`CARGO*` env) differs and the job builds cold.
+  - Defender's real-time scan is off for the job (`Set-MpPreference`), since it scans every file cargo writes.
+  - The console prints one line per failing test and no output (`--failure-output never`): the known failures' panics
+    filled GitHub's log limit on the first run, and the JUnit report (the `windows-test-report` artifact) holds each one
+    whole.
+- **What's next**: retire the break report (`windowsPending` is empty, so it has nothing left to report), and shrink the
+  known-failures list as the app path milestones (#1225) and tasks 34 and 35 land. The frontend half is in
+  `docs/notes/windows-port/frontend-build-audit.md` § "3. CI, check runner, release".
+- **Windows 10 on real hardware: `ssh mami`**, a 2-core laptop on Windows 10 22H2 with MSVC. Read
+  `~/projects-git/vdavid/infra/mami-laptop/CLAUDE.md` first: the `D:` build drive needs unlocking, and the toolchain and
+  the checkout (`D:\src\cmdr`) live on it. To run Cmdr's GUI on its desktop from the Mac, use
+  `~/projects-git/vdavid/infra/mami-laptop/run-on-desktop.sh --unlock-d -- 'D:\src\cmdr\target\debug\cmdr.exe'`: it
+  returns the program's logs and a screenshot (`--help` lists the options, like `--wait`, `--keys`, and `--close`).
+  Before building there, read `docs/notes/windows-port/build-progress.md` § "Builder hygiene" (one agent at a time,
+  `CARGO_BUILD_JOBS=2`, keep one warm checkout and target pair).
 
 ## OpenSSF Scorecard
 
@@ -747,10 +927,12 @@ through `CODEQL_EXTRACTOR_RUST_OPTION_*` env vars.
 ## Light runs and land runs
 
 An agent pushes each milestone with `pnpm land -no-wait`, and most of those pushes are never landed as they are. So a PR
-run is **light** until someone asks to land its head: `desktop-rust`, `desktop-rust-fixtures`, `desktop-rust-macos`,
-`desktop-e2e-linux`, and `e2e-base-image` skip, and every other lane runs as usual. `pnpm land` asks by adding the PR's
-`land` label; that `labeled` run, any re-run of it, and every later push while the label stays are **land runs**, where
-every lane the change needs runs or skips as a verified marker (§ Lane markers), the same gate as before.
+run is **light** until someone asks to land its head: `desktop-rust-macos`, `desktop-e2e-linux`, and `e2e-base-image`
+skip, and every other lane runs as usual, the hosted Rust lanes (`desktop-rust` with its `module-cycles` job,
+`desktop-rust-fixtures`, `desktop-rust-windows`) included. macOS stays land-only because its runner is David's M1, which
+he works next to; E2E because it builds the whole app and is usually the critical path. `pnpm land` asks by adding the
+PR's `land` label; that `labeled` run, any re-run of it, and every later push while the label stays are **land runs**,
+where every lane the change needs runs or skips as a verified marker (§ Lane markers), the same gate as before.
 
 - **The gate's name is the line `main` holds.** `ci-ok`'s `name:` is `CI OK` on a land run and `CI light` on a light
   one, so a light run's green gate is a check the ruleset doesn't accept. GitHub creates a job's check run only when the
@@ -770,16 +952,25 @@ every lane the change needs runs or skips as a verified marker (§ Lane markers)
   which a fork's author lacks, and a re-run keeps its payload, so it keeps its mode. Asking only ever adds lanes, so no
   fork-controlled input can turn a light run into a passing one. A fork PR's run executes the fork's own workflow, which
   the approval rule for outside contributors guards (§ The light lane).
-- **Any other label** also starts a `labeled` run. It checks nothing (`verified` is set), names its gate `CI light`, and
-  sits in a concurrency group of its own, so it can't cancel the PR's real run.
+- **Any other label** also starts a `labeled` run. It checks nothing (`verified` is set), sits in a concurrency group of
+  its own, so it can't cancel the PR's real run, and is titled `Light: checks nothing (the <label> label): <PR title>`
+  with its gate named `CI label only` (`changes`' `ignored` output). Why: a PR opened with `claude-created` starts one,
+  and when its gate was `CI light` too, it went green in a minute beside the real light run's red one and read as the
+  verdict (PR #1326, 2026-11-21). The title keeps the `Light: ` prefix, so `pnpm land` never waits on it, and the ETA
+  skips it (`isLabelRun`).
 - **`run-name` titles a light run `Light: <PR title>`** (other runs keep GitHub's default, which an empty `run-name`
   falls back to), so `pnpm land` waits only on land runs (`scripts/land/DETAILS.md` § Decision: ask for a land run). It
   mirrors the `mode` step; drift there can only make `land` wait on the wrong run, never land on one.
 - `ci-coverage` rule 5 pins the gate's name expression and the `land` output to `mode`
   (`scripts/check/checks/ci-ok-gate.go`).
-- **Cost of the trade**: a light run runs no clippy, Rust test, or macOS build, so a Rust slip shows at land time
-  instead of at the milestone. Agents run `pnpm check clippy` and the Rust tests they touched before each commit
-  (`AGENTS.md` § Checker script).
+- **Cost of the trade**: a light run runs no macOS build or E2E, so a macOS-only slip or an E2E failure shows at land
+  time instead of at the milestone. Linux clippy and tests, module cycles, and the Windows compile run light since
+  2026-11-21 (David: "CI is free"), after PR #1313 met a module cycle 20+ min into a landing. A Rust-touching push adds
+  about 70 hosted job-minutes (PR #1328's light run 44932475102, 2026-11-21: Rust lane 43 across its six jobs, fixtures
+  18, Windows 7.5) and finished in 16.5 min wall, set by `module-cycles` (13 min cold: 4 of them the cargo-modules
+  install that `warm-rust-cache` removes, 7.5 the analysis). Free on this public repo, but each takes slots from the
+  account's 20-job concurrency budget (§ Build caching, Critical path). Docs-only pushes stay cheap: the Rust filters
+  exclude `CLAUDE.md` and `DETAILS.md`.
 
 ## Branch protection
 

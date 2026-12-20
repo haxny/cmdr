@@ -13,11 +13,12 @@
 //!
 //! A check has no time limit: it reports its count and stops when told ([`super::check`]).
 
+use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic};
 use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use cmdr_fs::deadline::BlockingBudget;
+use cmdr_fs::validation::{NameRules, validate_filename};
 use serde::Serialize;
 use tauri::{AppHandle, Manager, Runtime};
 use tauri_specta::Event;
@@ -28,6 +29,7 @@ use super::store::{
 };
 use crate::agent::AgentDb;
 use crate::agent::store::proposals::AcceptanceOutcome;
+use crate::commands::wire_path::{as_sent_std_path, read_on_volume};
 use cmdr_operations::same_local_file;
 
 /// A row's user-action-time validation result. It deliberately contains no
@@ -76,6 +78,9 @@ pub enum BulkRenameBlockReason {
     SourceChanged,
     TargetExists,
     VolumeUnavailable,
+    /// The folder's filesystem refuses the new name (`cmdr_fs::validation::NameRules`): too
+    /// long for it, or a name its driver refuses or would strip.
+    NameNotAllowed,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
@@ -83,6 +88,9 @@ pub enum BulkRenameBlockReason {
 pub enum BulkRenameWarning {
     ExtensionChanged,
     Cycle,
+    /// The folder takes the new name but won't keep it portable: Windows shows or opens it as
+    /// something else (`cmdr_fs::validation::PortabilityWarning`).
+    NotPortable,
 }
 
 /// Why a check ended without an answer about the rows.
@@ -188,14 +196,84 @@ fn spawn_scan(
     tally: CheckTally,
 ) -> tokio::task::JoinHandle<Result<Option<PreflightOutcome>, tokio::task::JoinError>> {
     tokio::spawn(async move {
+        let rules = folder_name_rules(&proposal).await;
         if volume_uses_local_paths(&proposal.volume_id) {
             LOCAL_SCANS
-                .run(move || preflight_local(&proposal, &allowed_row_ids, &tally))
+                .run(move || preflight_local(&proposal, &allowed_row_ids, &tally, rules))
                 .await
         } else {
-            Ok(preflight_remote(&proposal, &allowed_row_ids, &tally).await)
+            Ok(preflight_remote(&proposal, &allowed_row_ids, &tally, rules).await)
         }
     })
+}
+
+/// How long the folder's name rules may take: one `statfs` on a mounted drive. A hung mount
+/// answers `POSIX` past it, and the rename itself checks again (`cmdr_operations`' bulk run).
+const NAME_RULES_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// The name rules of the folder every row renames in, the same answer every other rename
+/// meets (`Operations::name_rules_at`).
+async fn folder_name_rules(proposal: &RenameProposal) -> NameRules {
+    let (Ok(engine), Some(row)) = (crate::operations_host::operations(), proposal.rows.first()) else {
+        return NameRules::POSIX;
+    };
+    let engine = engine.clone();
+    let volume_id = proposal.volume_id.clone();
+    // The write engine's name rules still take the folder as `std::path` text (10d's starts).
+    let folder = as_sent_std_path(
+        row_source(row)
+            .as_deref()
+            .and_then(PathArithmetic::parent)
+            .map_or("", AppPath::as_str),
+    );
+    cmdr_fs::deadline::blocking_with_timeout(NAME_RULES_TIMEOUT, NameRules::POSIX, move || {
+        engine.name_rules_at(&volume_id, &folder)
+    })
+    .await
+}
+
+/// A stored row's source as the app path it names. Rows were plain app paths when the plan
+/// staged them (`rows.rs::is_plain_path`).
+fn row_source(row: &RenameProposalRow) -> Option<AppPathBuf> {
+    read_on_volume(&row.source_path).ok()
+}
+
+/// Where a row renames its file to: its new name in the source's folder, by the app path's
+/// own join (a `Path` join gave `C:/x\b.jpg` on Windows, so a cycle or a swap went unseen).
+/// `None` when the name can't be one name there.
+fn row_destination(row: &RenameProposalRow) -> Option<AppPathBuf> {
+    let source = row_source(row)?;
+    let name = AppName::from_app_spelling(&row.destination_name).ok()?;
+    source.parent()?.join(name).ok()
+}
+
+/// [`row_destination`]'s comparison key, the fold every rename check compares sources with.
+fn destination_key(row: &RenameProposalRow) -> Option<String> {
+    row_destination(row).map(|destination| cmdr_index::store::normalize_for_comparison(destination.as_str()))
+}
+
+/// Blocks each allowed row whose new name the folder refuses, and warns on one it takes but
+/// won't keep portable.
+fn mark_name_rules(
+    rows: &[&RenameProposalRow],
+    rules: NameRules,
+    statuses: &mut HashMap<String, BulkRenamePreflightRow>,
+) {
+    for row in rows {
+        let Some(status) = statuses.get_mut(&row.row_id) else {
+            continue;
+        };
+        // A name the folder can't hold as one name (a `\` under a drive folder) is one it refuses.
+        if row_destination(row).is_none() {
+            block(status, BulkRenameBlockReason::NameNotAllowed);
+            continue;
+        }
+        match validate_filename(&row.destination_name, rules) {
+            Err(_) => block(status, BulkRenameBlockReason::NameNotAllowed),
+            Ok(Some(_)) => status.warnings.push(BulkRenameWarning::NotPortable),
+            Ok(None) => {}
+        }
+    }
 }
 
 /// Record what the user allowed, as the spine's server-owned acceptance record: every op the
@@ -272,9 +350,14 @@ struct CheckedRows<'a> {
     allowed_sources: HashSet<&'a str>,
 }
 
-fn name_level_checks<'a>(proposal: &'a RenameProposal, allowed_row_ids: &[String]) -> CheckedRows<'a> {
+fn name_level_checks<'a>(
+    proposal: &'a RenameProposal,
+    allowed_row_ids: &[String],
+    rules: NameRules,
+) -> CheckedRows<'a> {
     let mut rows = initial_rows(proposal, allowed_row_ids);
     let allowed = allowed_rows(proposal, allowed_row_ids, &mut rows);
+    mark_name_rules(&allowed, rules, &mut rows);
     mark_duplicate_destinations(&allowed, &mut rows);
     let allowed_sources = allowed.iter().map(|row| row.source_path.as_str()).collect();
     CheckedRows {
@@ -289,12 +372,13 @@ pub(super) fn preflight_local(
     proposal: &RenameProposal,
     allowed_row_ids: &[String],
     tally: &CheckTally,
+    rules: NameRules,
 ) -> Option<PreflightOutcome> {
     let CheckedRows {
         mut rows,
         allowed,
         allowed_sources,
-    } = name_level_checks(proposal, allowed_row_ids);
+    } = name_level_checks(proposal, allowed_row_ids, rules);
     let mut fingerprints = Vec::new();
 
     for (rows_before, row) in allowed.iter().enumerate() {
@@ -307,17 +391,24 @@ pub(super) fn preflight_local(
         if status.status == BulkRenameRowStatus::Blocked {
             continue;
         }
-        let source = PathBuf::from(&row.source_path);
-        let source_meta = match std::fs::symlink_metadata(&source) {
+        // The local disk, so each typed path crosses to its native file here, after the split.
+        let (Some(source), Some(destination)) = (row_source(row), row_destination(row)) else {
+            block(status, BulkRenameBlockReason::SourceMissing);
+            continue;
+        };
+        let (Ok(native_source), Ok(native_destination)) = (source.to_native(), destination.to_native()) else {
+            block(status, BulkRenameBlockReason::SourceMissing);
+            continue;
+        };
+        let source_meta = match std::fs::symlink_metadata(&native_source) {
             Ok(metadata) if !metadata.file_type().is_dir() => metadata,
             _ => {
                 block(status, BulkRenameBlockReason::SourceMissing);
                 continue;
             }
         };
-        let destination = source.parent().unwrap_or(Path::new("")).join(&row.destination_name);
-        if !allowed_sources.contains(destination.to_string_lossy().as_ref()) {
-            match std::fs::symlink_metadata(&destination) {
+        if !allowed_sources.contains(destination.as_str()) {
+            match std::fs::symlink_metadata(&native_destination) {
                 Ok(destination_meta) if !same_local_file(&source_meta, &destination_meta) => {
                     block(status, BulkRenameBlockReason::TargetExists);
                     continue;
@@ -337,12 +428,13 @@ async fn preflight_remote(
     proposal: &RenameProposal,
     allowed_row_ids: &[String],
     tally: &CheckTally,
+    rules: NameRules,
 ) -> Option<PreflightOutcome> {
     let CheckedRows {
         mut rows,
         allowed,
         allowed_sources,
-    } = name_level_checks(proposal, allowed_row_ids);
+    } = name_level_checks(proposal, allowed_row_ids, rules);
     let mut fingerprints = Vec::new();
     let Some(volume) = crate::file_system::volume::manager::get_volume_manager().get(&proposal.volume_id) else {
         for status in rows.values_mut() {
@@ -363,18 +455,18 @@ async fn preflight_remote(
         if status.status == BulkRenameRowStatus::Blocked {
             continue;
         }
-        let source = Path::new(&row.source_path);
-        let source_meta = match volume.get_metadata(source).await {
+        let (Some(source), Some(destination)) = (row_source(row), row_destination(row)) else {
+            block(status, BulkRenameBlockReason::SourceMissing);
+            continue;
+        };
+        let source_meta = match volume.get_metadata(&source).await {
             Ok(metadata) if !metadata.is_directory => metadata,
             _ => {
                 block(status, BulkRenameBlockReason::SourceMissing);
                 continue;
             }
         };
-        let destination = source.parent().unwrap_or(Path::new("")).join(&row.destination_name);
-        if !allowed_sources.contains(destination.to_string_lossy().as_ref())
-            && volume.get_metadata(&destination).await.is_ok()
-        {
+        if !allowed_sources.contains(destination.as_str()) && volume.get_metadata(&destination).await.is_ok() {
             block(status, BulkRenameBlockReason::TargetExists);
             continue;
         }
@@ -417,9 +509,10 @@ pub(super) fn initial_rows(
 }
 
 pub(super) fn rename_warnings(source_path: &str, destination_name: &str) -> Vec<BulkRenameWarning> {
-    let source_name = Path::new(source_path)
-        .file_name()
-        .and_then(|name| name.to_str())
+    let source = read_on_volume(source_path).ok();
+    let source_name = source
+        .as_deref()
+        .and_then(PathArithmetic::file_name)
         .unwrap_or(source_path);
     if extensions_match(source_name, destination_name) {
         Vec::new()
@@ -468,17 +561,11 @@ pub(super) fn mark_duplicate_destinations(
     statuses: &mut HashMap<String, BulkRenamePreflightRow>,
 ) {
     let mut grouped: HashMap<String, Vec<&str>> = HashMap::new();
+    // A row with no destination is blocked already (`mark_name_rules`).
     for row in rows {
-        let destination = Path::new(&row.source_path)
-            .parent()
-            .unwrap_or(Path::new(""))
-            .join(&row.destination_name);
-        grouped
-            .entry(cmdr_index::store::normalize_for_comparison(
-                &destination.to_string_lossy(),
-            ))
-            .or_default()
-            .push(&row.row_id);
+        if let Some(destination) = destination_key(row) {
+            grouped.entry(destination).or_default().push(&row.row_id);
+        }
     }
     for row_ids in grouped.values().filter(|row_ids| row_ids.len() > 1) {
         for row_id in row_ids {
@@ -514,12 +601,8 @@ pub(super) fn mark_cycle_warnings(rows: &[&RenameProposalRow], statuses: &mut Ha
             .filter(|row| remaining.contains(row.row_id.as_str()))
             .filter(|row| {
                 let source = cmdr_index::store::normalize_for_comparison(&row.source_path);
-                let destination = Path::new(&row.source_path)
-                    .parent()
-                    .unwrap_or(Path::new(""))
-                    .join(&row.destination_name);
-                let destination = cmdr_index::store::normalize_for_comparison(&destination.to_string_lossy());
-                source == destination || !source_keys.contains(&destination)
+                destination_key(row)
+                    .is_none_or(|destination| source == destination || !source_keys.contains(&destination))
             })
             .map(|row| row.row_id.as_str())
             .collect();

@@ -69,7 +69,7 @@
   },
   "settings.appearance.sizeColors.description": "Obarví velikosti souborů v seznamu souborů podle velikostní kategorie. „Duha“ používá zelenou, žlutou, oranžovou, červenou a fialovou. „Aplikace“ používá odstíny barvy aplikace.",
   "@settings.appearance.sizeColors.description": {
-    "sourceHash": "ecb064a"
+    "sourceHash": "e790d53"
   },
   "settings.appearance.sizeColors.opt.none": "Žádné",
   "@settings.appearance.sizeColors.opt.none": {
@@ -115,10 +115,6 @@
   "@settings.appearance.dateTimeFormat.label": {
     "sourceHash": "fcfc2a6"
   },
-  "settings.appearance.dateTimeFormat.description": "Jak zobrazovat datum a čas v seznamu souborů.",
-  "@settings.appearance.dateTimeFormat.description": {
-    "sourceHash": "628571a"
-  },
   "settings.appearance.dateTimeFormat.opt.system": "Podle systému",
   "@settings.appearance.dateTimeFormat.opt.system": {
     "sourceHash": "b045921"
@@ -128,17 +124,19 @@
     "sourceHash": "408dd66",
     "sameAsSourceJustification": "Standard name ISO 8601; kept verbatim in every locale (DC and macOS cs keep ISO names untranslated)."
   },
-  "settings.appearance.dateTimeFormat.optDesc.iso": "např. 2025-01-25 14:30",
+  "settings.appearance.dateTimeFormat.optDesc.iso": "2025-01-25 14:30",
   "@settings.appearance.dateTimeFormat.optDesc.iso": {
-    "sourceHash": "63c1f1d"
+    "sourceHash": "dc76ffd",
+    "sameAsSourceJustification": "A literal date-and-time sample in a fixed digit layout, with no words to translate."
   },
   "settings.appearance.dateTimeFormat.opt.short": "Krátký",
   "@settings.appearance.dateTimeFormat.opt.short": {
     "sourceHash": "f5d61ea"
   },
-  "settings.appearance.dateTimeFormat.optDesc.short": "např. 01/25 14:30",
+  "settings.appearance.dateTimeFormat.optDesc.short": "01/25 14:30",
   "@settings.appearance.dateTimeFormat.optDesc.short": {
-    "sourceHash": "4475197"
+    "sourceHash": "72b6f9f",
+    "sameAsSourceJustification": "A literal date-and-time sample in a fixed digit layout, with no words to translate."
   },
   "settings.appearance.dateTimeFormat.opt.custom": "Vlastní…",
   "@settings.appearance.dateTimeFormat.opt.custom": {
@@ -176,10 +174,6 @@
   "@settings.appearance.tintLocal.label": {
     "sourceHash": "d907724"
   },
-  "settings.appearance.tintLocal.description": "Barevné tónování pozadí panelů, které zobrazují místní disk.",
-  "@settings.appearance.tintLocal.description": {
-    "sourceHash": "3c86b48"
-  },
   "settings.appearance.tintLocal.keywords": "tónování, panel, barva, svazek, místní, disk, pozadí, zvýraznění",
   "@settings.appearance.tintLocal.keywords": {
     "sourceHash": "955fcd6"
@@ -187,10 +181,6 @@
   "settings.appearance.tintSmb.label": "Tónování panelů serverů (SMB, SFTP, WebDAV, S3)",
   "@settings.appearance.tintSmb.label": {
     "sourceHash": "d912bcf"
-  },
-  "settings.appearance.tintSmb.description": "Barevné tónování pozadí panelů, které zobrazují sdílenou složku SMB, server SFTP, server WebDAV nebo úložiště S3.",
-  "@settings.appearance.tintSmb.description": {
-    "sourceHash": "bddee40"
   },
   "settings.appearance.tintSmb.keywords": "tónování, panel, barva, svazek, server, síť, síťový, cloud, pozadí, zvýraznění",
   "@settings.appearance.tintSmb.keywords": {
@@ -223,10 +213,6 @@
   "settings.appearance.uiDensity.label": "Hustota rozhraní",
   "@settings.appearance.uiDensity.label": {
     "sourceHash": "81344d8"
-  },
-  "settings.appearance.uiDensity.description": "Určuje rozestupy a velikost prvků rozhraní v celé aplikaci.",
-  "@settings.appearance.uiDensity.description": {
-    "sourceHash": "e7ead7a"
   },
   "settings.appearance.uiDensity.opt.compact": "Kompaktní",
   "@settings.appearance.uiDensity.opt.compact": {
@@ -343,6 +329,30 @@
   "settings.appearance.showFunctionKeyBar.keywords": "funkční klávesy, klávesa, lišta, zkratka, tlačítka, dole, panel nástrojů",
   "@settings.appearance.showFunctionKeyBar.keywords": {
     "sourceHash": "c42e176"
+  },
+  "settings.appearance.menuBar.label": "Zobrazit řádek nabídek",
+  "@settings.appearance.menuBar.label": {
+    "sourceHash": "63809e3"
+  },
+  "settings.appearance.menuBar.description": "Zobrazí nabídky (Soubor, Úpravy, Zobrazení a další) na řádku v horní části každého okna. Když je řádek skrytý, najdete je pod tlačítkem „Hlavní nabídka“ na konci řádku záložek.",
+  "@settings.appearance.menuBar.description": {
+    "sourceHash": "af69e91"
+  },
+  "settings.appearance.menuBar.opt.desktopDefault": "Výchozí pro pracovní prostředí",
+  "@settings.appearance.menuBar.opt.desktopDefault": {
+    "sourceHash": "f3db16c"
+  },
+  "settings.appearance.menuBar.opt.shown": "Zobrazeno",
+  "@settings.appearance.menuBar.opt.shown": {
+    "sourceHash": "6ba2a0e"
+  },
+  "settings.appearance.menuBar.opt.hidden": "Skryto",
+  "@settings.appearance.menuBar.opt.hidden": {
+    "sourceHash": "7e6feff"
+  },
+  "settings.appearance.menuBar.keywords": "nabídka, menu, lišta, panel nabídek, hamburger, skrýt, schovat, Soubor, Úpravy, Zobrazení",
+  "@settings.appearance.menuBar.keywords": {
+    "sourceHash": "7598526"
   },
   "settings.listing.showHiddenFiles.label": "Zobrazit skryté soubory",
   "@settings.listing.showHiddenFiles.label": {
@@ -508,37 +518,41 @@
   "@settings.fileOperations.pasteClipboardAsFile.keywords": {
     "sourceHash": "3e077e3"
   },
-  "settings.fileOperations.macOnlyFiles.label": "Přeskočit skryté soubory jen pro Mac",
-  "@settings.fileOperations.macOnlyFiles.label": {
-    "sourceHash": "be693c6"
+  "settings.fileOperations.osJunkFiles.label": "Přeskočit nepotřebné systémové soubory",
+  "@settings.fileOperations.osJunkFiles.label": {
+    "sourceHash": "e19a76b"
   },
-  "settings.fileOperations.macOnlyFiles.description": "Při kopírování, přesouvání nebo komprimování přeskočí soubory .DS_Store a ._*.",
-  "@settings.fileOperations.macOnlyFiles.description": {
-    "sourceHash": "02578a7"
+  "settings.fileOperations.osJunkFiles.description": "Při kopírování, přesouvání nebo komprimování přeskočí soubory, které operační systémy odkládají vedle vašich vlastních: .DS_Store, ._*, Thumbs.db, ehthumbs*.db, .nfs* a .fuse_hidden*.",
+  "@settings.fileOperations.osJunkFiles.description": {
+    "sourceHash": "d509ebd"
   },
-  "settings.fileOperations.macOnlyFiles.opt.include": "Zahrnout",
-  "@settings.fileOperations.macOnlyFiles.opt.include": {
+  "settings.fileOperations.osJunkFiles.opt.include": "Zahrnout",
+  "@settings.fileOperations.osJunkFiles.opt.include": {
     "sourceHash": "7285576"
   },
-  "settings.fileOperations.macOnlyFiles.opt.skip": "Přeskočit",
-  "@settings.fileOperations.macOnlyFiles.opt.skip": {
+  "settings.fileOperations.osJunkFiles.opt.skip": "Přeskočit",
+  "@settings.fileOperations.osJunkFiles.opt.skip": {
     "sourceHash": "28d0359"
   },
-  "settings.fileOperations.macOnlyFiles.opt.ask": "Vždy se zeptat",
-  "@settings.fileOperations.macOnlyFiles.opt.ask": {
+  "settings.fileOperations.osJunkFiles.opt.ask": "Vždy se zeptat",
+  "@settings.fileOperations.osJunkFiles.opt.ask": {
     "sourceHash": "3c42771"
   },
-  "settings.fileOperations.macOnlyFiles.keywords": "tečkové soubory, metadata, nepořádek, smetí, nepotřebné soubory, resource fork, archiv, komprese, kopírování, přesun, jiné systémy, sdílení",
-  "@settings.fileOperations.macOnlyFiles.keywords": {
-    "sourceHash": "b668774"
+  "settings.fileOperations.osJunkFiles.keywords": "tečkové soubory, metadata, nepořádek, smetí, nepotřebné soubory, zbytky, pozůstatky, náhledy, miniatury, mezipaměť, cache, resource fork, archiv, komprese, kopírování, přesun, jiné systémy, sdílení",
+  "@settings.fileOperations.osJunkFiles.keywords": {
+    "sourceHash": "952738c"
   },
   "settings.fileOperations.skipConfirmation.label": "{platform, select, windows {Přeskočit potvrzení u kopírování, přesunu a smazání} other {Přeskočit potvrzení u kopírování, přesunu a koše}}",
   "@settings.fileOperations.skipConfirmation.label": {
     "sourceHash": "6af6546"
   },
-  "settings.fileOperations.skipConfirmation.explanation": "{platform, select, windows {Příkazy „Kopírovat“ a „Přesunout“ kopírují a přesouvají do druhého panelu hned a „Smazat“ přesouvá do koše bez ptaní. Trochu riskantní, protože jedno stisknutí klávesy hned něco provede. Trvalé smazání se vždy nejdřív zeptá.} other {Příkazy „Kopírovat“ a „Přesunout“ kopírují a přesouvají do druhého panelu hned a „Smazat“ přesouvá do koše bez ptaní. Trochu riskantní, protože jedno stisknutí klávesy hned něco provede. Trvalé smazání se vždy nejdřív zeptá.}}",
+  "settings.fileOperations.skipConfirmation.explanation": "{platform, select, windows {Příkazy „Kopírovat“ a „Přesunout“ kopírují a přesouvají do druhého panelu hned a „Smazat“ přesouvá do koše bez ptaní.} other {Příkazy „Kopírovat“ a „Přesunout“ kopírují a přesouvají do druhého panelu hned a „Smazat“ přesouvá do koše bez ptaní.}}",
   "@settings.fileOperations.skipConfirmation.explanation": {
-    "sourceHash": "564f000"
+    "sourceHash": "9c53630"
+  },
+  "settings.fileOperations.skipConfirmation.summary": "Trochu riskantní: jedno stisknutí klávesy hned něco provede. Trvalé smazání se i tak zeptá.",
+  "@settings.fileOperations.skipConfirmation.summary": {
+    "sourceHash": "ca6d8db"
   },
   "settings.fileOperations.skipConfirmation.keywords": "{platform, select, windows {potvrdit, potvrzení, dialog, zeptat se, kopírovat, přesunout, koš, smazat, přeskočit, kliknutí} other {potvrdit, potvrzení, dialog, zeptat se, kopírovat, přesunout, koš, smazat, přeskočit, kliknutí}}",
   "@settings.fileOperations.skipConfirmation.keywords": {
@@ -764,6 +778,10 @@
   "@settings.mediaIndex.enabled.description": {
     "sourceHash": "118fc8d"
   },
+  "settings.mediaIndex.enabled.summary": "{platform, select, macos {Umožní prohledávat text ve vašich obrázcích. Text nikdy neopustí váš Mac.} windows {Umožní prohledávat text ve vašich obrázcích. Text nikdy neopustí váš počítač.} other {Umožní prohledávat text ve vašich obrázcích. Text nikdy neopustí váš počítač.}}",
+  "@settings.mediaIndex.enabled.summary": {
+    "sourceHash": "2a55989"
+  },
   "settings.mediaIndex.enabled.keywords": "obrázek, fotka, fotografie, text, hledání, index, snímek obrazovky, obsah, OCR",
   "@settings.mediaIndex.enabled.keywords": {
     "sourceHash": "a451d8e"
@@ -944,9 +962,9 @@
   "@settings.mediaIndex.importanceThreshold.keywords": {
     "sourceHash": "419756c"
   },
-  "settings.mediaIndex.progress.local": "Tento Mac",
+  "settings.mediaIndex.progress.local": "{platform, select, macos {Tento Mac} windows {Tento počítač} other {Tento počítač}}",
   "@settings.mediaIndex.progress.local": {
-    "sourceHash": "79a4aef"
+    "sourceHash": "80e7006"
   },
   "settings.mediaIndex.progress.ofTotal": "{total, plural, one {Zaindexováno {enrichedText} z {totalText} obrázku} few {Zaindexováno {enrichedText} z {totalText} obrázků} many {Zaindexováno {enrichedText} z {totalText} obrázku} other {Zaindexováno {enrichedText} z {totalText} obrázků}}",
   "@settings.mediaIndex.progress.ofTotal": {
@@ -1015,6 +1033,10 @@
   "settings.indexing.staleNotify.keywords": "disk, index, zastaralý, neaktuální, upozornit, oznámení, odpojení, síť",
   "@settings.indexing.staleNotify.keywords": {
     "sourceHash": "12276c3"
+  },
+  "settings.indexing.pausedForSpaceNote": "{platform, select, macos {Indexování je pozastaveno, protože startovací disk je téměř plný. Jakmile bude víc místa, bude pokračovat tam, kde skončilo. <thresholdLink>Změnit, kdy se pozastaví</thresholdLink>} windows {Indexování je pozastaveno, protože systémová jednotka je téměř plná. Jakmile bude víc místa, bude pokračovat tam, kde skončilo. <thresholdLink>Změnit, kdy se pozastaví</thresholdLink>} other {Indexování je pozastaveno, protože systémový disk je téměř plný. Jakmile bude víc místa, bude pokračovat tam, kde skončilo. <thresholdLink>Změnit, kdy se pozastaví</thresholdLink>}}",
+  "@settings.indexing.pausedForSpaceNote": {
+    "sourceHash": "0d75966"
   },
   "settings.indexing.masterOffNote": "Indexování disků je vypnuté, takže se žádný disk neindexuje a velikosti složek zůstávají skryté. Každý disk si ponechá vlastní volbu zapnutí nebo vypnutí, připravenou na chvíli, kdy tohle znovu zapneš.",
   "@settings.indexing.masterOffNote": {
@@ -1097,9 +1119,9 @@
   "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.label": {
     "sourceHash": "492d0b6"
   },
-  "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.summary": "Přejděte na naposledy stažený soubor z jakékoli aplikace pomocí globální klávesové zkratky. Vyžaduje plný přístup k disku.",
+  "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.summary": "{platform, select, macos {Přejděte na naposledy stažený soubor z jakékoli aplikace pomocí globální klávesové zkratky. Vyžaduje plný přístup k disku.} other {Přejděte na naposledy stažený soubor z jakékoli aplikace pomocí globální klávesové zkratky.}}",
   "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.summary": {
-    "sourceHash": "88e2e48"
+    "sourceHash": "9748f9b"
   },
   "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.keywords": "zkratka, klávesová zkratka, globální, stahování, stažené soubory, skok, přejít, otevřít",
   "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.keywords": {
@@ -1194,6 +1216,10 @@
   "@settings.search.autoApply.description": {
     "sourceHash": "19fcaf7"
   },
+  "settings.search.autoApply.summary": "Spouští hledání podle názvu a podle regulárního výrazu už během psaní. Hledání pomocí AI čeká na klávesu Enter.",
+  "@settings.search.autoApply.summary": {
+    "sourceHash": "ebc6780"
+  },
   "settings.search.autoApply.keywords": "hledání, automaticky, použít, živě, průběžně, název souboru, okamžitě",
   "@settings.search.autoApply.keywords": {
     "sourceHash": "2e0e223"
@@ -1242,10 +1268,6 @@
   "@settings.ai.cloudConsent.keywords": {
     "sourceHash": "c0a0566"
   },
-  "settings.ai.cloudProvider.description": "Kterou službu cloudové AI používat.",
-  "@settings.ai.cloudProvider.description": {
-    "sourceHash": "3300ce9"
-  },
   "settings.ai.cloudProvider.keywords": "cloud, poskytovatel, služba, vlastní",
   "@settings.ai.cloudProvider.keywords": {
     "sourceHash": "0ccf0ad"
@@ -1274,6 +1296,10 @@
   "@settings.ai.reasoningEfforts.description": {
     "sourceHash": "2c0938f"
   },
+  "settings.ai.reasoningEfforts.summary": "Delší přemýšlení pomáhá u složitých úloh, ale odpovědi pak přicházejí pomaleji a stojí víc.",
+  "@settings.ai.reasoningEfforts.summary": {
+    "sourceHash": "5c3f87f"
+  },
   "settings.ai.reasoningEfforts.keywords": "úsilí, uvažování, přemýšlení, myšlení, rychlost, cena, kvalita, náročnost",
   "@settings.ai.reasoningEfforts.keywords": {
     "sourceHash": "3bbb127"
@@ -1285,6 +1311,22 @@
   "settings.ai.localContextSize.description": "Počet tokenů, které místní model zpracuje najednou. Vyšší hodnoty spotřebují víc paměti.",
   "@settings.ai.localContextSize.description": {
     "sourceHash": "14256da"
+  },
+  "settings.aboutThis.aiVerdict.label": "Komentář AI v „Povězte mi o tom“",
+  "@settings.aboutThis.aiVerdict.label": {
+    "sourceHash": "4c84599"
+  },
+  "settings.aboutThis.aiVerdict.description": "Když otevřete kartu, AI napíše dvě nebo tři věty z údajů, které karta zobrazuje. Děje se to při každém otevření.",
+  "@settings.aboutThis.aiVerdict.description": {
+    "sourceHash": "4c0ef49"
+  },
+  "settings.aboutThis.aiVerdict.summary": "U cloudové AI se údaje z karty a výňatek ze souboru odesílají vašemu poskytovateli.",
+  "@settings.aboutThis.aiVerdict.summary": {
+    "sourceHash": "4e34358"
+  },
+  "settings.aboutThis.aiVerdict.keywords": "vysvětlit, vysvětlení, shrnutí, popis, co to je, informace o souboru, hodnocení, názor",
+  "@settings.aboutThis.aiVerdict.keywords": {
+    "sourceHash": "56b9db5"
   },
   "settings.ai.localContextSize.keywords": "kontext, kontextové okno, tokeny, paměť, velikost, místní, lokální",
   "@settings.ai.localContextSize.keywords": {
@@ -1298,6 +1340,10 @@
   "@settings.network.enabled.description": {
     "sourceHash": "72a0854"
   },
+  "settings.network.enabled.summary": "Najde servery SMB ve vaší síti. Připojené sdílené složky fungují tak jako tak.",
+  "@settings.network.enabled.summary": {
+    "sourceHash": "1da1cd9"
+  },
   "settings.network.enabled.keywords": "síť, zapnout, povolit, vyhledávání, místní síť, oprávnění",
   "@settings.network.enabled.keywords": {
     "sourceHash": "a2d95a0"
@@ -1309,10 +1355,6 @@
   "settings.network.firstTriggerDone.description": "Interní: sleduje, jestli už bylo vyhledávání aspoň jednou spuštěno. V rozhraní je skryto.",
   "@settings.network.firstTriggerDone.description": {
     "sourceHash": "7982e11"
-  },
-  "settings.network.nearbyServersGroup.label": "Skupina serverů poblíž",
-  "@settings.network.nearbyServersGroup.label": {
-    "sourceHash": "cfa28b1"
   },
   "settings.network.directSmbConnection.label": "Připojit se přímo ke sdíleným složkám SMB",
   "@settings.network.directSmbConnection.label": {
@@ -1330,13 +1372,41 @@
   "@settings.network.requireSmbEncryption.label": {
     "sourceHash": "4519b09"
   },
-  "settings.network.requireSmbEncryption.description": "{platform, select, macos {Cmdr šifruje svá připojení ke sdíleným složkám SMB, i když to server nevyžaduje, a neotevře sdílenou složku, jejíž připojení zašifrovat nejde, a to ani takovou, kterou váš Mac připojil bez šifrování. Připojení jako host zašifrovat nejde, takže se budete muset přihlásit. Připojení, která už Cmdr má otevřená, zůstanou beze změny, dokud se znovu nepřipojí.} windows {Cmdr šifruje svá připojení ke sdíleným složkám SMB, i když to server nevyžaduje, a neotevře sdílenou složku, jejíž připojení zašifrovat nejde, a to ani takovou, kterou váš počítač připojil bez šifrování. Připojení jako host zašifrovat nejde, takže se budete muset přihlásit. Připojení, která už Cmdr má otevřená, zůstanou beze změny, dokud se znovu nepřipojí.} other {Cmdr šifruje svá připojení ke sdíleným složkám SMB, i když to server nevyžaduje, a neotevře sdílenou složku, jejíž připojení zašifrovat nejde, a to ani takovou, kterou váš počítač připojil bez šifrování. Připojení jako host zašifrovat nejde, takže se budete muset přihlásit. Připojení, která už Cmdr má otevřená, zůstanou beze změny, dokud se znovu nepřipojí.}}",
+  "settings.network.requireSmbEncryption.description": "{platform, select, macos {Cmdr šifruje svá připojení SMB, i když to server nevyžaduje, a to i u sdílených složek, které váš Mac připojil bez šifrování. Připojení, která už Cmdr má otevřená, zůstanou beze změny, dokud se znovu nepřipojí.} windows {Cmdr šifruje svá připojení SMB, i když to server nevyžaduje, a to i u sdílených složek, které váš počítač připojil bez šifrování. Připojení, která už Cmdr má otevřená, zůstanou beze změny, dokud se znovu nepřipojí.} other {Cmdr šifruje svá připojení SMB, i když to server nevyžaduje, a to i u sdílených složek, které váš počítač připojil bez šifrování. Připojení, která už Cmdr má otevřená, zůstanou beze změny, dokud se znovu nepřipojí.}}",
   "@settings.network.requireSmbEncryption.description": {
-    "sourceHash": "26291fe"
+    "sourceHash": "6025cf4"
+  },
+  "settings.network.requireSmbEncryption.summary": "Sdílené složky, jejichž připojení nejde zašifrovat, se neotevřou a hosté se musí přihlásit.",
+  "@settings.network.requireSmbEncryption.summary": {
+    "sourceHash": "bc73348"
   },
   "settings.network.requireSmbEncryption.keywords": "šifrovat, šifrované, zašifrovat, zabezpečení, bezpečnost, soukromí, ochrana, bezpečné připojení",
   "@settings.network.requireSmbEncryption.keywords": {
     "sourceHash": "1fc0e27"
+  },
+  "settings.network.showShareParentRow.label": "Zobrazit „..“ v kořenové složce každé sdílené složky",
+  "@settings.network.showShareParentRow.label": {
+    "sourceHash": "4f3f7b4"
+  },
+  "settings.network.showShareParentRow.description": "Položka „..“ vás zavede na seznam sdílených složek serveru. Zvlášť pro každou sdílenou složku to změňte v její nabídce v přepínači svazků.",
+  "@settings.network.showShareParentRow.description": {
+    "sourceHash": "0cb9461"
+  },
+  "settings.network.showShareParentRow.keywords": "nadřazená složka, nahoru, zpět, o úroveň výš, ostatní sdílené složky, kořen, sousední, dvě tečky, síťový disk",
+  "@settings.network.showShareParentRow.keywords": {
+    "sourceHash": "3d7f35d"
+  },
+  "settings.network.showServerParentRow.label": "Zobrazit „..“ v kořenové složce každého serveru",
+  "@settings.network.showServerParentRow.label": {
+    "sourceHash": "a79a327"
+  },
+  "settings.network.showServerParentRow.description": "Položka „..“ vás vrátí zpět do seznamu Servery. V bucketu S3 vede na seznam bucketů daného účtu.",
+  "@settings.network.showServerParentRow.description": {
+    "sourceHash": "e36dc67"
+  },
+  "settings.network.showServerParentRow.keywords": "nadřazená složka, nahoru, zpět, o úroveň výš, kořen, seznam serverů, seznam bucketů, dvě tečky",
+  "@settings.network.showServerParentRow.keywords": {
+    "sourceHash": "0a7bade"
   },
   "settings.network.shareCacheDuration.label": "Platnost mezipaměti sdílených složek",
   "@settings.network.shareCacheDuration.label": {
@@ -1370,49 +1440,17 @@
   "@settings.network.shareCacheDuration.keywords": {
     "sourceHash": "df14578"
   },
-  "settings.network.timeoutMode.label": "Režim časového limitu sítě",
-  "@settings.network.timeoutMode.label": {
-    "sourceHash": "5d1c989"
+  "settings.network.timeout.label": "Časový limit sítě",
+  "@settings.network.timeout.label": {
+    "sourceHash": "fdd0d76"
   },
-  "settings.network.timeoutMode.description": "Jak dlouho čekat při připojování ke sdíleným síťovým složkám.",
-  "@settings.network.timeoutMode.description": {
-    "sourceHash": "9f6de9d"
+  "settings.network.timeout.description": "Jak dlouho Cmdr čeká na sdílenou složku v síti, než to vzdá. Pro běžné místní sítě se hodí 15 sekund; pro VPN nebo připojení s vysokou latencí zkuste 45.",
+  "@settings.network.timeout.description": {
+    "sourceHash": "8cc6def"
   },
-  "settings.network.timeoutMode.opt.normal": "Normální",
-  "@settings.network.timeoutMode.opt.normal": {
-    "sourceHash": "a7248ee"
-  },
-  "settings.network.timeoutMode.optDesc.normal": "Pro běžné místní sítě (časový limit 15 s)",
-  "@settings.network.timeoutMode.optDesc.normal": {
-    "sourceHash": "e20eca1"
-  },
-  "settings.network.timeoutMode.opt.slow": "Pomalá síť",
-  "@settings.network.timeoutMode.opt.slow": {
-    "sourceHash": "3f940f4"
-  },
-  "settings.network.timeoutMode.optDesc.slow": "Pro VPN nebo připojení s vysokou latencí (časový limit 45 s)",
-  "@settings.network.timeoutMode.optDesc.slow": {
-    "sourceHash": "f8ebf3c"
-  },
-  "settings.network.timeoutMode.opt.custom": "Vlastní",
-  "@settings.network.timeoutMode.opt.custom": {
-    "sourceHash": "494ca78"
-  },
-  "settings.network.timeoutMode.keywords": "časový limit, timeout, síť, pomalé, připojení, latence, odezva",
-  "@settings.network.timeoutMode.keywords": {
-    "sourceHash": "a00bb47"
-  },
-  "settings.network.customTimeout.label": "Vlastní časový limit",
-  "@settings.network.customTimeout.label": {
-    "sourceHash": "ea49e01"
-  },
-  "settings.network.customTimeout.description": "Vlastní časový limit síťových operací v sekundách.",
-  "@settings.network.customTimeout.description": {
-    "sourceHash": "28a8d46"
-  },
-  "settings.network.customTimeout.keywords": "časový limit, timeout, vlastní, sekundy",
-  "@settings.network.customTimeout.keywords": {
-    "sourceHash": "cf816c7"
+  "settings.network.timeout.keywords": "čekání, pomalé, pomalá síť, sekundy, odezva, latence, prodleva, vypršení, timeout, vpn",
+  "@settings.network.timeout.keywords": {
+    "sourceHash": "bb8a9ac"
   },
   "settings.network.smbConcurrency.label": "Souběžné operace na jedno připojení SMB",
   "@settings.network.smbConcurrency.label": {
@@ -1434,6 +1472,10 @@
   "@settings.fileOperations.mtpEnabled.description": {
     "sourceHash": "c66df04"
   },
+  "settings.fileOperations.mtpEnabled.summary": "Na telefonu nastavte připojení USB na „Přenos souborů“ nebo podobnou možnost.",
+  "@settings.fileOperations.mtpEnabled.summary": {
+    "sourceHash": "355c987"
+  },
   "settings.fileOperations.mtpEnabled.keywords": "zařízení, telefon, mobil, čtečka, fotoaparát",
   "@settings.fileOperations.mtpEnabled.keywords": {
     "sourceHash": "ce40ecb"
@@ -1446,6 +1488,10 @@
   "@settings.fileOperations.adbEnabled.description": {
     "sourceHash": "a89c957"
   },
+  "settings.fileOperations.adbEnabled.summary": "{platform, select, macos {Vyžaduje zapnuté ladění přes USB na telefonu a nástroj adb na tomto Macu.} windows {Vyžaduje zapnuté ladění přes USB na telefonu a nástroj adb na tomto počítači.} other {Vyžaduje zapnuté ladění přes USB na telefonu a nástroj adb na tomto počítači.}}",
+  "@settings.fileOperations.adbEnabled.summary": {
+    "sourceHash": "b20dbc7"
+  },
   "settings.fileOperations.adbEnabled.keywords": "ladění USB, možnosti pro vývojáře, telefon, zařízení, mobil",
   "@settings.fileOperations.adbEnabled.keywords": {
     "sourceHash": "95bcc86"
@@ -1457,6 +1503,10 @@
   "settings.fileOperations.adbBinaryPath.description": "{platform, select, macos {Když pole necháš prázdné, Cmdr hledá adb obvyklým způsobem, včetně Android SDK a Homebrew. Pokud máš nástroje platformy na vlastním místě, zadej sem jejich umístění.} other {Když pole necháš prázdné, Cmdr hledá adb obvyklým způsobem, včetně Android SDK a proměnné PATH. Pokud máš nástroje platformy na vlastním místě, zadej sem jejich umístění.}}",
   "@settings.fileOperations.adbBinaryPath.description": {
     "sourceHash": "940ff29"
+  },
+  "settings.fileOperations.adbBinaryPath.summary": "Když pole necháte prázdné, Cmdr najde adb sám.",
+  "@settings.fileOperations.adbBinaryPath.summary": {
+    "sourceHash": "e62a0d3"
   },
   "settings.fileOperations.adbBinaryPath.keywords": "cesta, program, umístění",
   "@settings.fileOperations.adbBinaryPath.keywords": {
@@ -1514,10 +1564,6 @@
   "@settings.viewer.wordWrap.label": {
     "sourceHash": "9e210f3"
   },
-  "settings.viewer.wordWrap.description": "V prohlížeči souborů zalomí dlouhé řádky na okraji okna, takže není potřeba posouvat vodorovně.",
-  "@settings.viewer.wordWrap.description": {
-    "sourceHash": "8a87bd2"
-  },
   "settings.viewer.wordWrap.keywords": "prohlížeč, zalamování, zalomení, řádek, vodorovné, posouvání",
   "@settings.viewer.wordWrap.keywords": {
     "sourceHash": "5d0a24b"
@@ -1555,6 +1601,10 @@
   "@settings.developer.mcpPort.description": {
     "sourceHash": "174e807"
   },
+  "settings.developer.mcpPort.summary": "{platform, select, macos {Když necháte 0, váš Mac vybere volný port.} windows {Když necháte 0, váš počítač vybere volný port.} other {Když necháte 0, váš počítač vybere volný port.}}",
+  "@settings.developer.mcpPort.summary": {
+    "sourceHash": "cee7df5"
+  },
   "settings.developer.mcpPort.keywords": "port, síť, dočasný, náhodný",
   "@settings.developer.mcpPort.keywords": {
     "sourceHash": "2b54226"
@@ -1574,10 +1624,6 @@
   "settings.updates.autoCheck.label": "Automaticky vyhledávat aktualizace",
   "@settings.updates.autoCheck.label": {
     "sourceHash": "409e6a1"
-  },
-  "settings.updates.autoCheck.description": "Pravidelně na pozadí kontroluje, jestli jsou k dispozici nové verze.",
-  "@settings.updates.autoCheck.description": {
-    "sourceHash": "1ff0b1a"
   },
   "settings.updates.autoCheck.keywords": "aktualizace, automaticky, kontrola, verze, pozadí",
   "@settings.updates.autoCheck.keywords": {
@@ -1643,6 +1689,10 @@
   "@settings.updates.crashReports.description": {
     "sourceHash": "e726766"
   },
+  "settings.updates.crashReports.summary": "Nikdy neobsahuje názvy souborů ani osobní údaje.",
+  "@settings.updates.crashReports.summary": {
+    "sourceHash": "94dc717"
+  },
   "settings.updates.crashReports.keywords": "havárie, pád, zpráva, soukromí, telemetrie, chyba",
   "@settings.updates.crashReports.keywords": {
     "sourceHash": "5fbf552"
@@ -1654,6 +1704,10 @@
   "settings.updates.errorReports.description": "Když dojde k chybě, odešle vývojáři krátký výňatek z protokolu. Pomáhá rychleji opravovat chyby. Ve výchozím stavu vypnuto. Ruční zprávu můžeš kdykoli odeslat z nabídky Nápověda.",
   "@settings.updates.errorReports.description": {
     "sourceHash": "f3e41eb"
+  },
+  "settings.updates.errorReports.summary": "Když se něco pokazí, pošle nám krátký výňatek z protokolu, abychom mohli chyby opravovat rychleji.",
+  "@settings.updates.errorReports.summary": {
+    "sourceHash": "0fdd0ae"
   },
   "settings.updates.errorReports.keywords": "chyba, zpráva, automaticky, odeslat, soukromí, telemetrie, protokol, log, výňatek, diagnostika",
   "@settings.updates.errorReports.keywords": {
@@ -1701,7 +1755,7 @@
   },
   "settings.advanced.virtualizationBufferColumns.description": "Kolik sloupců navíc vykreslit v zobrazení Seznam.",
   "@settings.advanced.virtualizationBufferColumns.description": {
-    "sourceHash": "a1cbd98"
+    "sourceHash": "a66189f"
   },
   "settings.advanced.virtualizationBufferColumns.keywords": "virtualizace, vyrovnávací paměť, buffer, sloupec, sloupce, seznam",
   "@settings.advanced.virtualizationBufferColumns.keywords": {
@@ -1735,9 +1789,13 @@
   "@settings.advanced.indexPauseFreeSpacePercent.label": {
     "sourceHash": "c6fe418"
   },
-  "settings.advanced.indexPauseFreeSpacePercent.description": "{platform, select, macos {Cmdr pozastaví indexování disků, když volné místo na startovacím disku klesne pod toto procento, aby index nezabíral místo, které potřebují vaše vlastní soubory. Indexování pokračuje tam, kde skončilo, jakmile volné místo stoupne o jeden procentní bod nad tuto hranici. Funguje to bez ohledu na to, jestli je „Varování při nedostatku volného místa na disku“ zapnuté, nebo vypnuté.} windows {Cmdr pozastaví indexování disků, když volné místo na systémové jednotce klesne pod toto procento, aby index nezabíral místo, které potřebují vaše vlastní soubory. Indexování pokračuje tam, kde skončilo, jakmile volné místo stoupne o jeden procentní bod nad tuto hranici. Funguje to bez ohledu na to, jestli je „Varování při nedostatku volného místa na disku“ zapnuté, nebo vypnuté.} other {Cmdr pozastaví indexování disků, když volné místo na systémovém disku klesne pod toto procento, aby index nezabíral místo, které potřebují vaše vlastní soubory. Indexování pokračuje tam, kde skončilo, jakmile volné místo stoupne o jeden procentní bod nad tuto hranici. Funguje to bez ohledu na to, jestli je „Varování při nedostatku volného místa na disku“ zapnuté, nebo vypnuté.}}",
+  "settings.advanced.indexPauseFreeSpacePercent.description": "Indexování se pozastaví, jen když je volného místa méně než toto procento a zároveň méně než 10 GB, takže velký disk se indexuje dál. Pokračuje tam, kde skončilo, jakmile je volného místa o jeden procentní bod víc než toto procento nebo víc než 11 GB. Funguje to bez ohledu na to, jestli je „Varování při nedostatku volného místa na disku“ zapnuté, nebo vypnuté.",
   "@settings.advanced.indexPauseFreeSpacePercent.description": {
-    "sourceHash": "bb41d41"
+    "sourceHash": "69929a4"
+  },
+  "settings.advanced.indexPauseFreeSpacePercent.summary": "Index tak nezabere místo, které potřebují vaše vlastní soubory.",
+  "@settings.advanced.indexPauseFreeSpacePercent.summary": {
+    "sourceHash": "965796f"
   },
   "settings.advanced.indexPauseFreeSpacePercent.keywords": "disk, místo, plný, zaplněný, volné, úložiště, práh, hranice, procenta, málo, zastavit, pauza",
   "@settings.advanced.indexPauseFreeSpacePercent.keywords": {
@@ -1747,9 +1805,9 @@
   "@settings.fileViewer.suppressBinaryWarning.label": {
     "sourceHash": "8cdaada"
   },
-  "settings.fileViewer.suppressBinaryWarning.explanation": "{platform, select, macos {Prohlížeč souborů v Cmdru zobrazuje surové bajty (obsah, který není text, ztrátově jako UTF-8). Když otevřete obrázek, PDF, archiv nebo jiný binární soubor, prohlížeč zobrazí červený pruh s vysvětlením, že se spíš hodí Rychlý náhled nebo otevření v přiřazené aplikaci. Zapněte tuto volbu (nebo v pruhu klikněte na „Toto varování už nikdy nezobrazovat“) a varování se už nikdy nezobrazí.} windows {Prohlížeč souborů v Cmdru zobrazuje surové bajty (obsah, který není text, ztrátově jako UTF-8). Když otevřete obrázek, PDF, archiv nebo jiný binární soubor, prohlížeč zobrazí červený pruh s vysvětlením, že se spíš hodí otevření v přiřazené aplikaci. Zapněte tuto volbu (nebo v pruhu vyberte „Toto varování už nikdy nezobrazovat“) a varování se už nikdy nezobrazí.} other {Prohlížeč souborů v Cmdru zobrazuje surové bajty (obsah, který není text, ztrátově jako UTF-8). Když otevřete obrázek, PDF, archiv nebo jiný binární soubor, prohlížeč zobrazí červený pruh s vysvětlením, že se spíš hodí otevření v přiřazené aplikaci. Zapněte tuto volbu (nebo v pruhu klikněte na „Toto varování už nikdy nezobrazovat“) a varování se už nikdy nezobrazí.}}",
+  "settings.fileViewer.suppressBinaryWarning.explanation": "{platform, select, macos {Prohlížeč souborů v Cmdru zobrazuje surový obsah souboru. Když otevřete obrázek, PDF, archiv nebo jiný binární soubor, prohlížeč zobrazí červený pruh s vysvětlením, že se spíš hodí Rychlý náhled nebo otevření v přiřazené aplikaci. Zapněte tuto volbu (nebo v pruhu klikněte na „Toto varování už nikdy nezobrazovat“) a varování se už nikdy nezobrazí.} windows {Prohlížeč souborů v Cmdru zobrazuje surový obsah souboru. Když otevřete obrázek, PDF, archiv nebo jiný binární soubor, prohlížeč zobrazí červený pruh s vysvětlením, že se spíš hodí otevření v přiřazené aplikaci. Zapněte tuto volbu (nebo v pruhu vyberte „Toto varování už nikdy nezobrazovat“) a varování se už nikdy nezobrazí.} other {Prohlížeč souborů v Cmdru zobrazuje surový obsah souboru. Když otevřete obrázek, PDF, archiv nebo jiný binární soubor, prohlížeč zobrazí červený pruh s vysvětlením, že se spíš hodí otevření v přiřazené aplikaci. Zapněte tuto volbu (nebo v pruhu klikněte na „Toto varování už nikdy nezobrazovat“) a varování se už nikdy nezobrazí.}}",
   "@settings.fileViewer.suppressBinaryWarning.explanation": {
-    "sourceHash": "9f90a50"
+    "sourceHash": "c255df8"
   },
   "settings.fileViewer.suppressBinaryWarning.keywords": "prohlížeč, binární, obrázek, surový, upozornění, varování, pruh, rychlý náhled",
   "@settings.fileViewer.suppressBinaryWarning.keywords": {
@@ -1931,9 +1989,9 @@
   "@settings.advanced.maxLogStorageMb.label": {
     "sourceHash": "d6af6b4"
   },
-  "settings.advanced.maxLogStorageMb.description": "Maximální místo na disku pro soubory protokolu. Hodnota 0 ukládání protokolů vypne; bez protokolů nelze odesílat zprávy o chybách. Změna na nenulovou hodnotu se projeví při příštím spuštění aplikace.",
+  "settings.advanced.maxLogStorageMb.description": "Když nastavíte 0, žádné protokoly se neukládají, ale pak nejde odesílat zprávy o chybách.",
   "@settings.advanced.maxLogStorageMb.description": {
-    "sourceHash": "725bb26"
+    "sourceHash": "2efc7db"
   },
   "settings.advanced.maxLogStorageMb.keywords": "protokol, log, úložiště, disk, limit, rotace, chyba, zpráva, soukromí",
   "@settings.advanced.maxLogStorageMb.keywords": {
@@ -1942,10 +2000,6 @@
   "settings.advanced.mountTimeout.label": "Časový limit připojení",
   "@settings.advanced.mountTimeout.label": {
     "sourceHash": "b5bce4f"
-  },
-  "settings.advanced.mountTimeout.description": "Časový limit pro připojování sdílených síťových složek.",
-  "@settings.advanced.mountTimeout.description": {
-    "sourceHash": "3da30e1"
   },
   "settings.advanced.mountTimeout.keywords": "připojení, časový limit, timeout, síť, sdílená složka",
   "@settings.advanced.mountTimeout.keywords": {
@@ -1982,6 +2036,10 @@
   "settings.advanced.logLlmCalls.description": "{platform, select, macos {Uloží každý požadavek na AI a každou odpověď do místní složky (llm-logs) pro účely ladění. Tyto soubory zůstávají na tvém Macu a obsahují názvy souborů a cesty, které Cmdr odesílá tvému poskytovateli.} windows {Uloží každý požadavek na AI a každou odpověď do místní složky (llm-logs) pro účely ladění. Tyto soubory zůstávají na tvém počítači a obsahují názvy souborů a cesty, které Cmdr odesílá tvému poskytovateli.} other {Uloží každý požadavek na AI a každou odpověď do místní složky (llm-logs) pro účely ladění. Tyto soubory zůstávají na tvém počítači a obsahují názvy souborů a cesty, které Cmdr odesílá tvému poskytovateli.}}",
   "@settings.advanced.logLlmCalls.description": {
     "sourceHash": "86b3d34"
+  },
+  "settings.advanced.logLlmCalls.summary": "Ukládá místně každý požadavek na AI a každou odpověď, včetně cest k souborům.",
+  "@settings.advanced.logLlmCalls.summary": {
+    "sourceHash": "8b9e485"
   },
   "settings.advanced.logLlmCalls.keywords": "AI, protokol, log, ladění, požadavek, odpověď, zadání, prompt",
   "@settings.advanced.logLlmCalls.keywords": {
@@ -2066,10 +2124,6 @@
   "settings.advanced.updateCheckInterval.label": "Interval kontroly aktualizací",
   "@settings.advanced.updateCheckInterval.label": {
     "sourceHash": "91912bc"
-  },
-  "settings.advanced.updateCheckInterval.description": "Jak často na pozadí kontrolovat aktualizace.",
-  "@settings.advanced.updateCheckInterval.description": {
-    "sourceHash": "2bdd38a"
   },
   "settings.advanced.updateCheckInterval.keywords": "aktualizace, interval, pozadí, kontrola",
   "@settings.advanced.updateCheckInterval.keywords": {
@@ -2243,6 +2297,10 @@
   "@settings.behavior.textEditorApp.systemDefaultUnnamed": {
     "sourceHash": "b045921"
   },
+  "settings.appChoice.pickerFilterName": "Aplikace",
+  "@settings.appChoice.pickerFilterName": {
+    "sourceHash": "89dd748"
+  },
   "settings.behavior.textEditorApp.chooseApp": "Vybrat aplikaci…",
   "@settings.behavior.textEditorApp.chooseApp": {
     "sourceHash": "26c3b61"
@@ -2359,6 +2417,18 @@
   "@settings.behavior.serversPinHintSeen.description": {
     "sourceHash": "fc0722f"
   },
+  "settings.behavior.shareParentRowHintSeen.label": "Potlačit tip k „..“ v kořenových složkách sdílených složek",
+  "@settings.behavior.shareParentRowHintSeen.label": {
+    "sourceHash": "15d8995"
+  },
+  "settings.behavior.shareParentRowHintSeen.description": "Když vás „..“ poprvé zavede z kořenové složky sdílené složky ke sdíleným složkám serveru, Cmdr to vysvětlí. Vypněte tuto volbu a vysvětlení se zobrazí ještě jednou.",
+  "@settings.behavior.shareParentRowHintSeen.description": {
+    "sourceHash": "8a4fb17"
+  },
+  "settings.behavior.shareParentRowHintSeen.keywords": "sdílená složka, nadřazená složka, kořen, nápověda, oznámení, upozornění, dvě tečky",
+  "@settings.behavior.shareParentRowHintSeen.keywords": {
+    "sourceHash": "6b1ec34"
+  },
   "settings.behavior.serversPinHintSeen.keywords": "servery, připnout, odepnout, síť, seznam disků, oznámení, nápověda",
   "@settings.behavior.serversPinHintSeen.keywords": {
     "sourceHash": "64da081"
@@ -2418,6 +2488,18 @@
   "settings.behavior.adbHintDismissed.keywords": "telefon, mobil, ladění, vývojář, možnosti pro vývojáře, nápověda, tip",
   "@settings.behavior.adbHintDismissed.keywords": {
     "sourceHash": "c520d8c"
+  },
+  "settings.aboutThis.aiHintDismissed.label": "Potlačit tip k AI na kartě „Povězte mi o tom“",
+  "@settings.aboutThis.aiHintDismissed.label": {
+    "sourceHash": "fd81e08"
+  },
+  "settings.aboutThis.aiHintDismissed.description": "Když je AI vypnutá nebo ještě není nastavená, karta „Povězte mi o tom“ zobrazuje pod svými tlačítky řádek s tím, že AI přidá podrobnější pohled. Když řádek zavřete jeho ×, tato volba se zapne. Vypněte ji a řádek se zobrazí znovu.",
+  "@settings.aboutThis.aiHintDismissed.description": {
+    "sourceHash": "7141d88"
+  },
+  "settings.aboutThis.aiHintDismissed.keywords": "tip, nápověda, informace o souboru, karta, podrobnější pohled, vysvětlení, upozornění",
+  "@settings.aboutThis.aiHintDismissed.keywords": {
+    "sourceHash": "2e77845"
   },
   "settings.section.notifications": "Oznámení",
   "@settings.section.notifications": {
@@ -2490,6 +2572,14 @@
   "@settings.askCmdr.provider.off": {
     "sourceHash": "5cc1481"
   },
+  "settings.askCmdr.provider.usesProvider": "Ask Cmdr používá stejnou AI jako zbytek Cmdru: {provider}. <providerLink>Změnit v části AI > Poskytovatel</providerLink>",
+  "@settings.askCmdr.provider.usesProvider": {
+    "sourceHash": "978e715"
+  },
+  "settings.askCmdr.provider.none": "Pokud chcete začít chatovat, zapněte poskytovatele AI v části <providerLink>AI > Poskytovatel</providerLink>.",
+  "@settings.askCmdr.provider.none": {
+    "sourceHash": "0e73e8e"
+  },
   "settings.askCmdr.interactiveModel.label": "Model pro Ask Cmdr",
   "@settings.askCmdr.interactiveModel.label": {
     "sourceHash": "194255a"
@@ -2501,6 +2591,14 @@
   "settings.askCmdr.interactiveModel.placeholder": "Stejný jako AI v Cmdru",
   "@settings.askCmdr.interactiveModel.placeholder": {
     "sourceHash": "2631f3d"
+  },
+  "settings.askCmdr.interactiveModel.sameAs": "Stejný jako AI v Cmdru ({model})",
+  "@settings.askCmdr.interactiveModel.sameAs": {
+    "sourceHash": "e290ccc"
+  },
+  "settings.askCmdr.interactiveModel.localNote": "Místní AI má jen jeden model, a ten používá i chat.",
+  "@settings.askCmdr.interactiveModel.localNote": {
+    "sourceHash": "b2447b5"
   },
   "settings.askCmdr.interactiveModel.keywords": "AI, chat, asistent, model, přepsat, jiný model",
   "@settings.askCmdr.interactiveModel.keywords": {
@@ -2553,6 +2651,10 @@
   "settings.askCmdr.proactive.description": "Cmdr sleduje složky, ve kterých pracuješ, a když má co navrhnout, zahájí chat. Nic se nespustí, dokud to neschválíš.",
   "@settings.askCmdr.proactive.description": {
     "sourceHash": "556f155"
+  },
+  "settings.askCmdr.proactive.summary": "Cmdr zahájí chat s návrhem. Nic se nespustí, dokud to neschválíte.",
+  "@settings.askCmdr.proactive.summary": {
+    "sourceHash": "675ea47"
   },
   "settings.askCmdr.proactive.keywords": "proaktivní, návrhy, automaticky, upozornění, sledování, probuzení, AI",
   "@settings.askCmdr.proactive.keywords": {
@@ -2630,9 +2732,9 @@
   "@settings.section.smbNetworkShares": {
     "sourceHash": "d971dec"
   },
-  "settings.section.servers": "Servery (SFTP, WebDAV)",
+  "settings.section.servers": "Servery (SFTP, WebDAV, NFS, S3)",
   "@settings.section.servers": {
-    "sourceHash": "58704f8"
+    "sourceHash": "1598634"
   },
   "settings.section.adb": "Android (ADB)",
   "@settings.section.adb": {
@@ -2668,6 +2770,10 @@
   "@settings.operationLog.enabled.description": {
     "sourceHash": "41f90d4"
   },
+  "settings.operationLog.enabled.summary": "Když je volba vypnutá, Cmdr nové změny nezaznamenává, takže je nemůžete odvolat.",
+  "@settings.operationLog.enabled.summary": {
+    "sourceHash": "94d4870"
+  },
   "settings.operationLog.enabled.keywords": "operace, protokol, historie, záznam, zaznamenávání, odvolat, zpět, deník, soukromí, vypnout",
   "@settings.operationLog.enabled.keywords": {
     "sourceHash": "25f39cc"
@@ -2675,10 +2781,6 @@
   "settings.operationLog.maxAge.label": "Uchovávat historii",
   "@settings.operationLog.maxAge.label": {
     "sourceHash": "ca05015"
-  },
-  "settings.operationLog.maxAge.description": "Jak dlouho Cmdr uchovává zaznamenané operace, než nejstarší z nich automaticky odstraní.",
-  "@settings.operationLog.maxAge.description": {
-    "sourceHash": "7d35887"
   },
   "settings.operationLog.maxAge.opt.forever": "Navždy",
   "@settings.operationLog.maxAge.opt.forever": {
@@ -2804,9 +2906,17 @@
   "@settings.summary.imageIndexing": {
     "sourceHash": "cbeb785"
   },
+  "settings.summary.fallback": "Nastavení pro sekci {section}.",
+  "@settings.summary.fallback": {
+    "sourceHash": "83b4a28"
+  },
   "settings.summary.noSubsections": "Tato sekce nemá žádné podsekce.",
   "@settings.summary.noSubsections": {
     "sourceHash": "ba4b5b5"
+  },
+  "settings.control.moreAbout": "Další informace o volbě „{setting}“",
+  "@settings.control.moreAbout": {
+    "sourceHash": "57968f3"
   },
   "settings.control.resetToDefault": "Obnovit výchozí",
   "@settings.control.resetToDefault": {
@@ -2933,9 +3043,9 @@
   "@settings.sidebar.clearSearch": {
     "sourceHash": "3b7ea51"
   },
-  "settings.sidebar.sections": "Sekce nastavení",
+  "settings.sidebar.sections": "{platform, select, windows {Sekce nastavení} linuxGnome {Sekce předvoleb} linuxKde {Sekce okna Nastavit Cmdr} other {Sekce nastavení}}",
   "@settings.sidebar.sections": {
-    "sourceHash": "e26d51d"
+    "sourceHash": "7de6a12"
   },
   "settings.sidebar.matchCount": "{count, plural, =0 {Žádné nastavení neodpovídá} one {Odpovídá {countText} sekce} few {Odpovídají {countText} sekce} many {Odpovídá {countText} sekce} other {Odpovídá {countText} sekcí}}",
   "@settings.sidebar.matchCount": {
@@ -3097,6 +3207,10 @@
   "@settings.appearance.card.namesAndIcons": {
     "sourceHash": "8386169"
   },
+  "settings.appearance.card.sorting": "Řazení",
+  "@settings.appearance.card.sorting": {
+    "sourceHash": "cb24f7d"
+  },
   "settings.appearance.card.briefMode": "Režim Seznam",
   "@settings.appearance.card.briefMode": {
     "sourceHash": "b75e4b3"
@@ -3104,6 +3218,10 @@
   "settings.network.card.connection": "Připojení",
   "@settings.network.card.connection": {
     "sourceHash": "639a40e"
+  },
+  "settings.network.card.behavior": "Chování",
+  "@settings.network.card.behavior": {
+    "sourceHash": "edf8d3f"
   },
   "settings.network.card.performanceAndTimeouts": "Výkon a časové limity",
   "@settings.network.card.performanceAndTimeouts": {
@@ -3190,6 +3308,10 @@
   "@settings.securityLog.enabled.description": {
     "sourceHash": "11361eb"
   },
+  "settings.securityLog.enabled.summary": "{platform, select, macos {Malý místní záznam bezpečnostních událostí. Nikdy neopustí váš Mac.} windows {Malý místní záznam bezpečnostních událostí. Nikdy neopustí váš počítač.} other {Malý místní záznam bezpečnostních událostí. Nikdy neopustí váš počítač.}}",
+  "@settings.securityLog.enabled.summary": {
+    "sourceHash": "84a9146"
+  },
   "settings.securityLog.enabled.keywords": "bezpečnost, zabezpečení, protokol, log, audit, záznam, události, přístup, soukromí",
   "@settings.securityLog.enabled.keywords": {
     "sourceHash": "6f113c0"
@@ -3235,8 +3357,8 @@
   "@settings.network.permissionWithout": {
     "sourceHash": "a563afd"
   },
-  "settings.network.customTimeoutUnit": "s",
-  "@settings.network.customTimeoutUnit": {
+  "settings.network.timeoutUnit": "s",
+  "@settings.network.timeoutUnit": {
     "sourceHash": "59f006d"
   },
   "settings.updates.emailPlaceholder": "ty@example.com",
@@ -3403,9 +3525,9 @@
   "@settings.mediaIndex.chosenFolders.removeAria": {
     "sourceHash": "338e30a"
   },
-  "settings.window.title": "Nastavení",
+  "settings.window.title": "{platform, select, windows {Nastavení} linuxGnome {Předvolby} linuxKde {Nastavit – Cmdr} other {Nastavení}}",
   "@settings.window.title": {
-    "sourceHash": "74a883a"
+    "sourceHash": "394b03a"
   },
   "settings.window.loading": "Načítání nastavení…",
   "@settings.window.loading": {
@@ -3499,9 +3621,9 @@
   "@settings.adb.install.intro": {
     "sourceHash": "9f7a0f4"
   },
-  "settings.adb.pathPlaceholder": "Cmdr hledá adb obvyklým způsobem",
+  "settings.adb.pathPlaceholder": "Najde se automaticky",
   "@settings.adb.pathPlaceholder": {
-    "sourceHash": "538b307"
+    "sourceHash": "14fac78"
   },
   "settings.adb.browse": "Procházet…",
   "@settings.adb.browse": {

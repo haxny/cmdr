@@ -2,9 +2,10 @@
 //! the modules that do the work. Every answer here is deliberate: a default this
 //! backend accepts silently is a promise it may not be able to keep.
 
+use cmdr_fs::app_path::AppPath;
+use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::volume::Presence;
 use std::ops::ControlFlow;
-use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::time::Duration;
 
@@ -36,8 +37,8 @@ impl Volume for NfsVolume {
         &self.name
     }
 
-    fn root(&self) -> &Path {
-        self.root.app_root()
+    fn root(&self) -> &AppPath {
+        self.root.app_root().app()
     }
 
     fn as_any(&self) -> &dyn std::any::Any {
@@ -57,43 +58,52 @@ impl Volume for NfsVolume {
 
     fn list_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
-        Box::pin(self.noting(self.list_for_pane(path, on_progress, None)))
+        Box::pin(async move { self.noting(self.list_for_pane(path, on_progress, None)).await })
     }
 
     fn list_directory_with_cancel<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
         cancel: Option<&'a CancellationToken>,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
-        Box::pin(self.noting(self.list_for_pane(path, on_progress, cancel)))
+        Box::pin(async move { self.noting(self.list_for_pane(path, on_progress, cancel)).await })
     }
 
     fn get_metadata<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
-        Box::pin(self.noting(self.get_metadata_impl(path)))
+        Box::pin(async move { self.noting(self.get_metadata_impl(path)).await })
     }
 
     /// Kept rather than taken from the trait default, which routes through the
     /// `noting`-wrapped `get_metadata`: a bare existence probe on a dropped link
     /// would report a connection transition. An existence question stays a
     /// question.
-    fn presence<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = Presence> + Send + 'a>> {
-        Box::pin(self.presence_impl(path))
+    fn presence<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = Presence> + Send + 'a>> {
+        Box::pin(async move { self.presence_impl(path).await })
     }
 
     /// LOOKUP's own attributes, which don't follow a link: a link to a folder
     /// is a `Symlink`, ❌ never the folder.
     fn entry_kind<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<EntryKind, VolumeError>> + Send + 'a>> {
-        Box::pin(self.noting(self.entry_kind_impl(path)))
+        Box::pin(async move { self.noting(self.entry_kind_impl(path)).await })
+    }
+
+    /// `fsid` + `fileid` of what a following LOOKUP reaches, for the copy's
+    /// link-loop check. A failed lookup is "can't say", never a lost connection.
+    fn reached_node<'a>(
+        &'a self,
+        path: &'a AppPath,
+    ) -> Pin<Box<dyn Future<Output = Option<cmdr_fs::file_identity::FileId>> + Send + 'a>> {
+        Box::pin(self.reached_node_impl(path))
     }
 
     // ── The byte path ────────────────────────────────────────────────
@@ -113,7 +123,7 @@ impl Volume for NfsVolume {
     )]
     fn open_read_stream<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
         Box::pin(self.noting(async move {
             let stream = self.open_read_stream_impl(path, 0).await?;
@@ -127,7 +137,7 @@ impl Volume for NfsVolume {
     )]
     fn open_read_stream_at_offset<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         offset: u64,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
         Box::pin(self.noting(async move {
@@ -142,11 +152,11 @@ impl Volume for NfsVolume {
     )]
     fn read_range<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         offset: u64,
         len: usize,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<u8>, VolumeError>> + Send + 'a>> {
-        Box::pin(self.noting(self.read_range_impl(path, offset, len)))
+        Box::pin(async move { self.noting(self.read_range_impl(path, offset, len)).await })
     }
 
     // ── The write path ───────────────────────────────────────────────
@@ -158,25 +168,25 @@ impl Volume for NfsVolume {
     /// ❗ `CREATE GUARDED`'s refusal, ❌ never a check of ours.
     fn create_file<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         content: &'a [u8],
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
-        Box::pin(self.noting(self.create_file_impl(path, content)))
+        Box::pin(async move { self.noting(self.create_file_impl(path, content)).await })
     }
 
     fn create_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
-        Box::pin(self.noting(self.create_directory_impl(path)))
+        Box::pin(async move { self.noting(self.create_directory_impl(path)).await })
     }
 
     /// ❗ Overridden: the trait default spends one `exists()` per ancestor.
     fn create_directory_all<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<DirectoryCreation, VolumeError>> + Send + 'a>> {
-        Box::pin(self.noting(self.create_directory_all_impl(path)))
+        Box::pin(async move { self.noting(self.create_directory_all_impl(path)).await })
     }
 
     /// `MKDIR` refuses a taken name with `NFS3ERR_EXIST`, so the folder-merge
@@ -192,17 +202,17 @@ impl Volume for NfsVolume {
         true
     }
 
-    fn delete<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
-        Box::pin(self.noting(self.delete_impl(path)))
+    fn delete<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
+        Box::pin(async move { self.noting(self.delete_impl(path)).await })
     }
 
     fn rename<'a>(
         &'a self,
-        from: &'a Path,
-        to: &'a Path,
+        from: &'a AppPath,
+        to: &'a AppPath,
         force: bool,
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
-        Box::pin(self.noting(self.rename_impl(from, to, force)))
+        Box::pin(async move { self.noting(self.rename_impl(from, to, force)).await })
     }
 
     /// A forced rename is one `RENAME`, which replaces its target atomically.
@@ -215,7 +225,7 @@ impl Volume for NfsVolume {
     /// wears the user's filename.
     fn write_from_stream<'a>(
         &'a self,
-        dest: &'a Path,
+        dest: &'a AppPath,
         mode: WriteMode,
         length: StreamLength,
         stream: Box<dyn VolumeReadStream>,
@@ -226,7 +236,10 @@ impl Volume for NfsVolume {
         if length.known().is_none() {
             return Box::pin(async { Err(VolumeError::NotSupported) });
         }
-        Box::pin(self.noting(self.write_from_stream_impl(dest, mode, length, stream, on_progress)))
+        Box::pin(async move {
+            self.noting(self.write_from_stream_impl(dest, mode, length, stream, on_progress))
+                .await
+        })
     }
 
     fn metadata_caps(&self) -> MetadataCaps {
@@ -235,45 +248,48 @@ impl Volume for NfsVolume {
 
     fn apply_metadata<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         carried: &'a CarriedMetadata,
         modified: Option<std::time::SystemTime>,
     ) -> Pin<Box<dyn Future<Output = MetadataReport> + Send + 'a>> {
-        Box::pin(self.apply_metadata_impl(path, carried, modified))
+        Box::pin(async move { self.apply_metadata_impl(path, carried, modified).await })
     }
 
     fn notify_mutation<'a>(
         &'a self,
         _volume_id: &'a str,
-        parent_path: &'a Path,
+        parent_path: &'a AppPath,
         mutation: MutationEvent,
     ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
-        Box::pin(patching::patch_mutation(self, parent_path, mutation))
+        Box::pin(async move { patching::patch_mutation_at(self, parent_path, mutation).await })
     }
 
     // ── Scanning, before a copy runs ─────────────────────────────────
 
     fn scan_for_copy<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<CopyScanResult, VolumeError>> + Send + 'a>> {
-        Box::pin(self.noting(scan_walk::scan_one(self, path)))
+        Box::pin(async move { self.noting(scan_walk::scan_one_at(self, path)).await })
     }
 
     fn scan_for_copy_batch_with_boundary<'a>(
         &'a self,
-        paths: &'a [PathBuf],
+        paths: &'a [AppPathBuf],
         boundary: &'a ScanBoundary<'a>,
     ) -> Pin<Box<dyn Future<Output = Result<BatchScanResult, VolumeError>> + Send + 'a>> {
-        Box::pin(self.noting(scan_walk::scan_trees(self, paths, boundary)))
+        Box::pin(async move { self.noting(scan_walk::scan_trees_at(self, paths, boundary)).await })
     }
 
     fn scan_for_conflicts<'a>(
         &'a self,
         source_items: &'a [SourceItemInfo],
-        dest_path: &'a Path,
+        dest_path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<ScanConflict>, VolumeError>> + Send + 'a>> {
-        Box::pin(self.noting(scan_walk::scan_conflicts(self, source_items, dest_path)))
+        Box::pin(async move {
+            self.noting(scan_walk::scan_conflicts_at(self, source_items, dest_path))
+                .await
+        })
     }
 
     // ── Lifecycle ────────────────────────────────────────────────────
@@ -329,7 +345,7 @@ impl Volume for NfsVolume {
         false
     }
 
-    fn local_path(&self) -> Option<PathBuf> {
+    fn local_path(&self) -> Option<AppPathBuf> {
         None
     }
 
@@ -343,7 +359,7 @@ impl Volume for NfsVolume {
         false
     }
 
-    fn listing_watch_coverage(&self, _path: &Path) -> WatchCoverage {
+    fn listing_watch_coverage(&self, _path: &AppPath) -> WatchCoverage {
         WatchCoverage::None
     }
 
@@ -357,7 +373,7 @@ impl Volume for NfsVolume {
     }
 
     /// The server's own `ACCESS` answer for this identity.
-    fn write_access_at<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = WriteAccess> + Send + 'a>> {
-        Box::pin(self.write_access_impl(path))
+    fn write_access_at<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = WriteAccess> + Send + 'a>> {
+        Box::pin(async move { self.write_access_impl(path).await })
     }
 }

@@ -43,7 +43,8 @@ describe('the return point', () => {
 
   it('is forgotten when the destination shows without a listing', () => {
     const h = makeHarness({ left: { volumeId: 'root', path: '/Users/me' } })
-    selectVolume(h, 'network', 'smb://')
+    // The search-results snapshot: rendered from its own rows, never listed.
+    selectVolume(h, 'search-results', 'search-results://snapshot-1')
     expect(returnPointFor(h.deps, 'left')).toBeNull()
   })
 
@@ -146,15 +147,13 @@ describe('the { returnTo } arm', () => {
     expect(h.tab('left')).toMatchObject({ volumeId: 'root', path: '/Users/me' })
   })
 
-  it('reopens the Servers hub host the pane showed', () => {
-    const h = makeHarness({ left: { volumeId: 'network', path: 'smb://' } })
-    const host = { name: 'nas', hostname: 'testnas.local' } as never
-    h.tab('left').history = { stack: [{ volumeId: 'network', path: 'smb://', networkHost: host }], currentIndex: 0 }
+  it('reopens the share list the pane showed', () => {
+    const h = makeHarness({ left: { volumeId: 'network', path: 'smb://testnas' } })
+    h.tab('left').history = { stack: [{ volumeId: 'network', path: 'smb://testnas' }], currentIndex: 0 }
     selectVolume(h, 'ext', '/Volumes/Ext')
 
     returnToShown(h)
 
-    expect(h.tab('left').volumeId).toBe('network')
-    expect(h.paneState.left.paneRef?.setNetworkHost).toHaveBeenLastCalledWith(host)
+    expect(h.tab('left')).toMatchObject({ volumeId: 'network', path: 'smb://testnas' })
   })
 })

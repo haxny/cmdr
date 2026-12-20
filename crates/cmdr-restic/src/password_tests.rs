@@ -188,7 +188,7 @@ async fn forgetting_the_saved_password_locks_the_repo_until_the_next_unlock() {
         Arc::new(InMemoryCredentials::new().with_entry(KEYCHAIN_SERVICE, Some(&scope(ROOT)), &scope(ROOT), PASSWORD));
     let rig = locked_rig(Arc::clone(&store) as Arc<dyn CredentialStore>).await;
     let file = find_file(&rig.volume, latest(ROOT), "a.txt").await;
-    let inside = file.parent().expect("a folder inside the snapshot").to_path_buf();
+    let inside = file.parent().expect("a folder inside the snapshot").to_owned();
     let locked = rig.volume.as_password_locked().expect("a repo is password-locked");
 
     assert_eq!(locked.forget_saved_password().await, PasswordForgotten::Everywhere);
@@ -207,8 +207,7 @@ async fn forgetting_the_saved_password_locks_the_repo_until_the_next_unlock() {
                     wrong_attempt: false,
                 })
             ),
-            "{} asks again: {listing:?}",
-            path.display()
+            "{path:?} asks again: {listing:?}"
         );
     }
 

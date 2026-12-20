@@ -81,6 +81,11 @@ The opt-in Tags window (fork, setting `multiRename.tagEditor`) has its own docs:
   readers), never the error color: it isn't a problem and clears by itself. A missing or unreadable media field names
   the field in its label and reason (`statusWords` words the nested field key), and a missing date's reason points at
   the token editor's `|modified` fallback (`multiRename.reason.noDate`).
+- **A ready row that won't work on Windows** (`PreviewRow.warning`, set only on ready rows: a `:` on a Mac's exFAT
+  stick, `CON` on a share) is NOT a problem: it renames. It shows a warning glyph in the warning color (`warnedRowView`,
+  worded per the preview's `nameFormat`), and a line under the list counts every such row across the batch
+  (`counts.notPortable`, `multiRename.notPortableSummary`; "or Linux" when `counts.notPortableOnLinux`), since the list
+  only holds the rows in view.
 - **Problems only**: the "N problems" in the footer's summary (`multiRename.summary`, a `Trans` `<problemsToggle>` tag)
   is a `LinkButton` with `aria-pressed`: pressed, the state lists the problem rows alone, paged by the backend
   (`get_multi_rename_preview_rows` with `PreviewFilter::Problems`, offsets counted among the problems), so a 200k-row
@@ -192,15 +197,15 @@ The opt-in Tags window (fork, setting `multiRename.tagEditor`) has its own docs:
   Remove diacritics, and Normalize Unicode (`WHOLE_NAME_TOGGLES`), each with its dim key chip. Each `Checkbox` sits in a
   wrapper span, since it renders more than one element.
 - **Minimum width** (`MIN_WIDTH_PX`, 880 px, under the app window's 950 px floor): the grid and the footer's four
-  buttons still fit; the footer's buttons sit in one non-shrinking `.footer-actions`, so at the floor with Undo rename
-  showing, the summary beside Presets wraps (to three short lines) rather than a button's label leaving its chip.
+  buttons still fit; the footer's buttons sit in `ModalDialog`'s non-shrinking button row, so at the floor with Undo
+  rename showing, the summary beside Presets wraps (to three short lines) rather than a button's label leaving its chip.
 - **Search option chips** (`SearchOptionChips`): Match case `Aa`, First match only `1×`, Include extension `.ext`,
   Regular expression `.*`, Replace whole name `^$` (the regex way to say "the whole string"). Code-editor style find
   toggles: house `Chip`s, `variant="toggle"` (`aria-pressed`, the full name as `aria-label`), mono glyphs, tinted when
   on like a set filter chip (the chip family's one "on" look, `#lib/ui/DETAILS.md` § Chip), and `size="field"` so they
   stand as tall as the text fields. Each tooltip names the option, shows its key chip, and gives one tiny replace on a
   made-up file with the option on and off: "Replacing `photo` with `pic` in `Photo photo.jpg`:", then
-  `On  Photo pic.jpg` / `Off  pic pic.jpg`, the text the replace put in bold, the rest quiet. Each option's file name is
+  `On  Photo pic.jpg` / `Off  pic pic.jpg`, the text the replace put in bold, the rest quiet. Each option's filename is
   chosen so the option changes the result (`search-option-help.ts`).
 - **Option keys**: ⌘⌥U opens Letter case (focus + click on its `.select-trigger`, `Select`'s stable class, so the menu
   opens on the checked row as a click would), and ⌘⌥ G/N/P/I/F/E/R/W flip Greek to Latin, Remove diacritics, Normalize
@@ -209,9 +214,8 @@ The opt-in Tags window (fork, setting `multiRename.tagEditor`) has its own docs:
   Fixed-key registry commands in `Main window/Multi-rename` (`sources/multi-rename.ts`), so Settings and the Help window
   list them and `registry-conflicts.test.ts` guards the defaults. On Windows and Linux the same letters take `Alt` alone
   (`Alt+U`, `Alt+G`, …, `Alt+Z`): `Ctrl+Alt+<letter>` is AltGr there, which types `@`, `&`, or `[` on Hungarian, German,
-  Czech, and Polish layouts (`docs/notes/windows-port/keymap-decisions.md`). On Linux the GTK bar's title mnemonics
-  would take `Alt+F`, `Alt+E`, and `Alt+G` first; the sheet registers with the dialog gate, which masks them while it's
-  up (`src-tauri/src/menu/DETAILS.md` § "A modal surface"), and `menu-mnemonic-mask.spec.ts` presses all 11 with real X
+  Czech, and Polish layouts (`docs/notes/windows-port/keymap-decisions.md`). The in-page menu bar is inert while the
+  sheet is up, so its titles never take `Alt+F`, `Alt+E`, or `Alt+G`, and `menu-bar.spec.ts` presses all 11 with real X
   key events. The sheet's keydown asks `optionKeyOf` → `eventMatchesCommand` (⌘⌥X through `SHEET_COMMANDS`) and claims
   the key.
   - ⌥ composes a character in `key` (`®`, `ƒ`, `∑`, or `Dead`), so the match runs on the key position:
@@ -311,7 +315,7 @@ The session reads its files' EXIF and tags in the background from the moment it 
 
 ## Tooltip examples
 
-- **Made-up files, rendered by the real engine.** Every example is a `RenameExample` (a file name and a full spec on
+- **Made-up files, rendered by the real engine.** Every example is a `RenameExample` (a filename and a full spec on
   `DEFAULT_SPEC`), all asked in ONE `render_multi_rename_examples` call on open (`renderExamples`, keyed by mask or by
   `searchExampleKey`) and answered by `plan::render_examples`, which runs `Compiled::render` (what the preview runs) on
   the file in `Trips/Lisbon 2026`, last changed 2026-07-14 09:05:30. So an example can't drift from what a rename does,

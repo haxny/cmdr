@@ -190,7 +190,7 @@ fn os_junk_names_ship_verbatim() {
 
 /// A failed move's two WARN lines (`move` and `write_operations`) printed its
 /// `WriteOperationError::PermissionDenied` through the derived `Debug`, unmarked. The fallback
-/// ends a prose path at `, ` after its last separator, so a file name holding a comma-space
+/// ends a prose path at `, ` after its last separator, so a filename holding a comma-space
 /// shipped its tail in clear (cmdr-reports#103, ERR-KU8UY). Both lines log `log_detail()`.
 #[test]
 fn a_failed_move_ships_no_part_of_a_file_name_holding_a_comma() {
@@ -225,6 +225,72 @@ fn a_failed_move_ships_no_part_of_a_file_name_holding_a_comma() {
     // path only up to the `, `. Pinned so the site fix stays the fix.
     let derived = format!("WARN move: move operation op-1 failed: {error:?}");
     assert!(r(&derived).contains("Test"), "{}", r(&derived));
+}
+
+/// A refused trash's OS sentence names the item (`“Test App.app” couldn’t be moved…`) with no
+/// key beside it. The backend's `write_operations` line marks the path in front of it, whose leaf
+/// teaches the echo scrub the name. The frontend's `Trash error` line echoed the same JSON
+/// unmarked, and a path inside external text teaches nothing, so the name shipped (ERR-RB2XQ,
+/// cmdr-reports#122). The frontend now leaves `message` to the backend's line
+/// (`write-error-for-log.ts`); the old echo is pinned so the site fix stays the fix.
+#[test]
+fn a_refused_trash_ships_no_part_of_the_name_its_os_sentence_repeats() {
+    use cmdr_fs::error_detail::ErrorDetail;
+    use cmdr_operations::WriteOperationError;
+    use cmdr_operations::testing::TrashRefusalKind;
+
+    let path = "/Applications/Test App.app";
+    let words = ": the Trash refused it (TrashNotWritable): “Test App.app” couldn’t be moved to the trash because you don’t have permission to access it.";
+    let error = WriteOperationError::TrashRefused {
+        item_count: 1,
+        reason: TrashRefusalKind::TrashNotWritable,
+        // The shape that shipped, before the codes had a field of their own.
+        codes: None,
+        // `refused_summary`'s shape: each refused path, marked, then the OS's words about it.
+        message: ErrorDetail::path_then(path, words),
+        online_only: false,
+    };
+    let backend = format!(
+        "WARN write_operations: op op-1 (Trash) failed: detail={:?}",
+        error.log_detail()
+    );
+    assert_ships_none(&backend, &["Test App"]);
+
+    let frontend_echo = format!(
+        "WARN FE:transferProgress: Trash error: detail={:?}",
+        serde_json::to_string(&error).expect("the error serializes")
+    );
+    assert!(r(&frontend_echo).contains("Test App"), "{}", r(&frontend_echo));
+}
+
+/// A report caps a `detail=` value at `REPORT_DETAIL_MAX_CHARS`, and a refused trash's NSError
+/// codes rode at the END of its `message`, behind the item's path and the OS's sentence: every
+/// `trash_refused` WARN in ERR-J3GAK (cmdr-reports#121) was cut before them. As their own field,
+/// ahead of `message`, they make the cut under any path.
+#[test]
+fn a_refused_trash_keeps_its_os_error_codes_under_the_report_cap() {
+    use cmdr_fs::error_detail::ErrorDetail;
+    use cmdr_operations::WriteOperationError;
+    use cmdr_operations::testing::TrashRefusalKind;
+
+    let codes = "NSCocoaErrorDomain 513 < NSOSStatusErrorDomain -5000";
+    let path = "/Users/me/Projects/Clients/2026/Quarterly Reports/Exports/access_and_usage_2026-11-24.csv";
+    let error = WriteOperationError::TrashRefused {
+        item_count: 14,
+        reason: TrashRefusalKind::TrashNotWritable,
+        codes: Some(codes.to_string()),
+        message: ErrorDetail::path_then(
+            path,
+            ": the Trash refused it (TrashNotWritable): “access_and_usage_2026-11-24.csv” couldn’t be moved to the trash because you don’t have permission to access it.",
+        ),
+        online_only: false,
+    };
+    let backend = format!(
+        "WARN write_operations: op op-1 (Trash) failed: detail={:?}",
+        error.log_detail()
+    );
+    let reported = context().redact_line(&backend).into_owned();
+    assert!(reported.contains(codes), "{reported}");
 }
 
 #[test]

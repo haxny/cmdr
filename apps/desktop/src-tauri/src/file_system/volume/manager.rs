@@ -6,8 +6,9 @@
 
 use super::Volume;
 use crate::ignore_poison::RwLockIgnorePoison;
+use cmdr_fs::app_path::{AppPath, PathArithmetic};
 use cmdr_fs::log_private::LogPrivate;
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::Path;
 use std::sync::{Arc, LazyLock, Mutex, RwLock};
 
@@ -38,7 +39,8 @@ pub use root_move::RootMove;
 pub use root_replace::RootReplacement;
 use roots::Registration;
 pub use roots::{RootRemoval, StaleRootOutcome, is_stale_mount};
-pub use routing::path_routes_over_its_parent;
+pub(crate) use routing::lexical_spelling;
+pub use routing::{app_path_routes_over_its_parent, path_routes_over_its_parent};
 
 #[cfg(test)]
 pub(crate) mod test_support;
@@ -66,6 +68,13 @@ pub struct VolumeManager {
     /// Who wants to hear that a volume has become available. See
     /// [`Self::on_volume_arrival`].
     arrival_listeners: RwLock<Vec<VolumeArrivalListener>>,
+    /// Every id this run has seen at two roots at once (an identity conflict), so not
+    /// provably one disk: a cloned disk, a double mount, a btrfs subvolume, a bind mount.
+    /// Never cleared while the app runs, even once a root leaves. See
+    /// [`Self::has_shared_identity`].
+    shared_ids: RwLock<HashSet<String>>,
+    /// Who wants to hear that an id turned out shared. See [`Self::on_identity_conflict`].
+    conflict_listeners: RwLock<Vec<VolumeArrivalListener>>,
 }
 
 /// Notified with the ID of a volume the registry has just taken on.
@@ -110,15 +119,16 @@ const ROOT_RECORDED_RESOLUTION: &str =
 /// exception is [`identity_conflict_level`]'s nested case, which can only be a
 /// double mount.
 fn report_identity_conflict(id: &str, existing: &Arc<dyn Volume>, incoming: &Arc<dyn Volume>, resolution: &str) {
-    if !is_identity_conflict(existing.root(), incoming.root()) {
+    let (existing, incoming) = (existing.root(), incoming.root());
+    if !is_identity_conflict(existing, incoming) {
         return;
     }
     log::log!(
         target: "cmdr_lib::file_system::volume",
-        identity_conflict_level(existing.root(), incoming.root()),
+        identity_conflict_level(existing, incoming),
         "Two different mount roots ({} and {}) claim volume ID {id}; {resolution}, so the two share per-volume state. Expected only for a cloned volume or a doubly-mounted filesystem.",
-        LogPrivate::dir_path(existing.root()),
-        LogPrivate::dir_path(incoming.root()),
+        LogPrivate::dir_path(existing.as_str()),
+        LogPrivate::dir_path(incoming.as_str()),
     );
 }
 
@@ -129,7 +139,7 @@ fn report_identity_conflict(id: &str, existing: &Arc<dyn Volume>, incoming: &Arc
 /// `/System/Volumes/Update` and its `mnt1` snapshot mount during an OS update
 /// (seen 10 times in a week of dev logs, 2026-11-03). That's routine, so it logs at
 /// info. Two sibling roots stay a warning, since one of them could be a clone.
-fn identity_conflict_level(existing_root: &Path, incoming_root: &Path) -> log::Level {
+fn identity_conflict_level(existing_root: &AppPath, incoming_root: &AppPath) -> log::Level {
     if existing_root.starts_with(incoming_root) || incoming_root.starts_with(existing_root) {
         log::Level::Info
     } else {
@@ -139,8 +149,8 @@ fn identity_conflict_level(existing_root: &Path, incoming_root: &Path) -> log::L
 
 /// Whether re-registering `id` means two DIFFERENT mounts, rather than the same
 /// mount changing backends (which is routine: that's the SMB upgrade).
-fn is_identity_conflict(existing_root: &Path, incoming_root: &Path) -> bool {
-    existing_root != incoming_root
+fn is_identity_conflict(existing_root: &AppPath, incoming_root: &AppPath) -> bool {
+    !roots::same_root(existing_root, incoming_root)
 }
 
 impl VolumeManager {
@@ -153,6 +163,39 @@ impl VolumeManager {
             git_portal_lru: Mutex::new(VecDeque::new()),
             restic_routes: Mutex::new(restic_routing::ResticRoutes::default()),
             arrival_listeners: RwLock::new(Vec::new()),
+            shared_ids: RwLock::new(HashSet::new()),
+            conflict_listeners: RwLock::new(Vec::new()),
+        }
+    }
+
+    /// Asks to be told, once per id and run, when an id turns out to be reached at two
+    /// different roots at once. Runs outside the `volumes` lock, but still inside the
+    /// registration: return at once, hand real work to a task.
+    pub fn on_identity_conflict(&self, listener: impl Fn(&str) + Send + Sync + 'static) {
+        self.conflict_listeners.write_ignore_poison().push(Box::new(listener));
+    }
+
+    /// Whether `id` is not provably one tree: it holds two roots now, or held two at once
+    /// earlier this run. Anything that would carry a path from one of an id's roots to
+    /// another (the saved-root rebase) must refuse such an id, or it could land on a clone.
+    pub fn has_shared_identity(&self, id: &str) -> bool {
+        if self.shared_ids.read_ignore_poison().contains(id) {
+            return true;
+        }
+        self.volumes
+            .read_ignore_poison()
+            .get(id)
+            .is_some_and(|entry| entry.roots.len() > 1)
+    }
+
+    /// Note `id` as shared, telling the listeners the first time. ❌ Never call this while
+    /// holding the `volumes` lock.
+    fn note_identity_conflict(&self, id: &str) {
+        let first = self.shared_ids.write_ignore_poison().insert(id.to_string());
+        if first {
+            for listener in self.conflict_listeners.read_ignore_poison().iter() {
+                listener(id);
+            }
         }
     }
 
@@ -199,27 +242,30 @@ impl VolumeManager {
     /// those mounts before they get here (`volumes::mounts::collapse_by_volume_id`);
     /// this is the registry's own guard, and it stays loud either way.
     pub fn register(&self, id: &str, volume: Arc<dyn Volume>) {
-        self.register_locked(id, volume);
+        if self.register_locked(id, volume) {
+            self.note_identity_conflict(id);
+        }
         // Outside the `volumes` guard, and unconditional: every arm above leaves
         // a usable volume serving `id`, whether it's the newcomer or a kept
         // incumbent.
         self.announce_arrival(id);
     }
 
-    /// [`register`](Self::register)'s body, so the announcement happens after the
-    /// `volumes` guard is gone.
-    fn register_locked(&self, id: &str, volume: Arc<dyn Volume>) {
+    /// [`register`](Self::register)'s body, so the announcements happen after the
+    /// `volumes` guard is gone. `true` on an identity conflict.
+    fn register_locked(&self, id: &str, volume: Arc<dyn Volume>) -> bool {
         let mut volumes = self.volumes.write_ignore_poison();
         if let Some(existing) = volumes.get_mut(id) {
             report_identity_conflict(id, &existing.volume, &volume, ROOT_RECORDED_RESOLUTION);
             if is_identity_conflict(existing.volume.root(), volume.root()) {
                 existing.record_root(volume.root());
-                return;
+                return true;
             }
             existing.replace_volume(volume);
-            return;
+            return false;
         }
         volumes.insert(id.to_string(), Registration::new(volume));
+        false
     }
 
     /// Registers a volume under `id`, replacing whatever is there even across a
@@ -249,7 +295,7 @@ impl VolumeManager {
     /// sees its own changes.
     ///
     /// [`register`]: Self::register
-    pub fn would_keep_incumbent(&self, id: &str, root: &Path) -> bool {
+    pub fn would_keep_incumbent(&self, id: &str, root: &AppPath) -> bool {
         self.volumes
             .read_ignore_poison()
             .get(id)
@@ -266,18 +312,22 @@ impl VolumeManager {
     /// and the new mount point is recorded as a fallback root.
     pub fn register_if_absent(&self, id: &str, volume: Arc<dyn Volume>) -> bool {
         use std::collections::hash_map::Entry;
-        let registered = match self.volumes.write_ignore_poison().entry(id.to_string()) {
+        let (registered, conflict) = match self.volumes.write_ignore_poison().entry(id.to_string()) {
             Entry::Occupied(mut existing) => {
                 let entry = existing.get_mut();
                 report_identity_conflict(id, &entry.volume, &volume, ROOT_RECORDED_RESOLUTION);
+                let conflict = is_identity_conflict(entry.volume.root(), volume.root());
                 entry.record_root(volume.root());
-                false
+                (false, conflict)
             }
             Entry::Vacant(e) => {
                 e.insert(Registration::new(volume));
-                true
+                (true, false)
             }
         };
+        if conflict {
+            self.note_identity_conflict(id);
+        }
         if registered {
             self.announce_arrival(id);
         }
@@ -324,7 +374,15 @@ impl VolumeManager {
     ///
     /// The returned volume is the entry's ACTIVE one, which for a fallback-root
     /// hit is rooted somewhere else. Callers that care compare `volume.root()`.
+    ///
+    /// Takes the native mount path the OS reported (an unmount event, a disk's mount
+    /// point); [`Self::find_by_app_root`] is the same lookup for an app path in hand.
     pub fn find_by_root(&self, root: &Path) -> Option<(String, Arc<dyn Volume>)> {
+        self.find_by_app_root(&roots::mount_root_from_os(root))
+    }
+
+    /// [`Self::find_by_root`] for a root already an app path (a volume's own `root()`).
+    pub fn find_by_app_root(&self, root: &AppPath) -> Option<(String, Arc<dyn Volume>)> {
         self.volumes
             .read_ignore_poison()
             .iter()
@@ -340,7 +398,7 @@ impl VolumeManager {
     }
 
     /// Gets the default volume ID.
-    #[cfg(any(target_os = "macos", test))]
+    #[cfg(any(target_os = "macos", target_os = "windows", test))]
     pub fn default_volume_id(&self) -> Option<String> {
         self.default_volume_id.read_ignore_poison().clone()
     }
@@ -432,3 +490,7 @@ mod tests;
 #[cfg(test)]
 #[path = "manager/arrival_tests.rs"]
 mod arrival_tests;
+
+#[cfg(test)]
+#[path = "manager/shared_identity_tests.rs"]
+mod shared_identity_tests;

@@ -17,6 +17,7 @@ import type {
   RangeSample,
   RowMove,
 } from '#lib/tauri-commands/index.js'
+import type { NameFormat } from '#lib/ipc/bindings.js'
 import type { ColumnListWindowedSource } from '#lib/ui/column-list-types.js'
 
 /**
@@ -55,6 +56,8 @@ export interface SampleRows {
 export interface MultiRenameState {
   readonly spec: MultiRenameSpec
   readonly counts: PreviewCounts
+  /** What the folder is, for the words a row's portability warning uses. */
+  readonly nameFormat: NameFormat
   /** How many rows the list shows: the preview's, or its problem rows' with `problemsOnly`. */
   readonly total: number
   /** The list shows the problem rows alone. */

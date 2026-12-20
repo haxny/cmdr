@@ -48,6 +48,12 @@ impl RotatingFile {
         }
     }
 
+    /// Changes how many rotated files the next rotation keeps. Files already beyond the new
+    /// count stay until that rotation (or `eager_prune`) removes them.
+    pub(crate) fn set_rotated_keep(&mut self, rotated_keep: usize) {
+        self.rotated_keep = rotated_keep;
+    }
+
     fn live_file(&mut self) -> io::Result<&mut File> {
         let file = match self.file.take() {
             Some(file) => file,
@@ -80,7 +86,7 @@ impl RotatingFile {
     fn sibling(&self, n: usize) -> PathBuf {
         let mut name = self.path.as_os_str().to_owned();
         name.push(format!(".{n}"));
-        PathBuf::from(name)
+        crate::native_text::os_path_buf(name)
     }
 
     /// Shift every file one slot older, dropping the oldest, and leave the live slot empty for

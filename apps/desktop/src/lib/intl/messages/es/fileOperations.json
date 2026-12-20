@@ -127,13 +127,13 @@
   "@fileOperations.delete.foldersPart": {
     "sourceHash": "9bd56b2"
   },
-  "fileOperations.delete.symlinkNoticeSingle": "Este elemento es un enlace simbólico. Solo se eliminará el enlace, no su destino.",
+  "fileOperations.delete.symlinkNoticeSingle": "{platform, select, windows {Este elemento es un enlace. Solo se eliminará el enlace, no aquello a lo que apunta.} other {Este elemento es un enlace simbólico. Solo se eliminará el enlace, no su destino.}}",
   "@fileOperations.delete.symlinkNoticeSingle": {
-    "sourceHash": "c5a4259"
+    "sourceHash": "85fb1a0"
   },
-  "fileOperations.delete.symlinkNoticeMany": "Tu selección incluye {countText} {count, plural, one {enlace simbólico} many {enlaces simbólicos} other {enlaces simbólicos}}. Solo se eliminarán los enlaces en sí, no sus destinos.",
+  "fileOperations.delete.symlinkNoticeMany": "{platform, select, windows {Tu selección incluye {countText} {count, plural, one {enlace} many {enlaces} other {enlaces}}. Solo se eliminarán los enlaces en sí, no aquello a lo que apuntan.} other {Tu selección incluye {countText} {count, plural, one {enlace simbólico} many {enlaces simbólicos} other {enlaces simbólicos}}. Solo se eliminarán los enlaces en sí, no sus destinos.}}",
   "@fileOperations.delete.symlinkNoticeMany": {
-    "sourceHash": "56b3f52"
+    "sourceHash": "9831d2f"
   },
   "fileOperations.mkfile.notCreatedToast": "Cmdr no ha podido crear el archivo “{name}”. {reason}",
   "@fileOperations.mkfile.notCreatedToast": {
@@ -151,9 +151,9 @@
   "@fileOperations.mkfile.createIn": {
     "sourceHash": "20f4a68"
   },
-  "fileOperations.mkfile.nameAria": "Nombre del archivo",
+  "fileOperations.mkfile.nameAria": "Nombre de archivo",
   "@fileOperations.mkfile.nameAria": {
-    "sourceHash": "3efed3d"
+    "sourceHash": "971b974"
   },
   "fileOperations.mkfile.placeholder": "Ejemplo: notas.txt",
   "@fileOperations.mkfile.placeholder": {
@@ -404,20 +404,20 @@
   "@fileOperations.transferDialog.rememberedOverwriteNote": {
     "sourceHash": "7456023"
   },
-  "fileOperations.transferDialog.macOnlyFiles.toggle": "Omitir archivos ocultos propios del Mac (.DS_Store, ._*)",
-  "@fileOperations.transferDialog.macOnlyFiles.toggle": {
-    "sourceHash": "0f28753"
+  "fileOperations.transferDialog.osJunkFiles.toggle": "Omitir archivos basura del sistema (.DS_Store, Thumbs.db y otros)",
+  "@fileOperations.transferDialog.osJunkFiles.toggle": {
+    "sourceHash": "03843fd"
   },
-  "fileOperations.transferDialog.macOnlyFiles.dontAskAgain": "No volver a preguntar",
-  "@fileOperations.transferDialog.macOnlyFiles.dontAskAgain": {
+  "fileOperations.transferDialog.osJunkFiles.dontAskAgain": "No volver a preguntar",
+  "@fileOperations.transferDialog.osJunkFiles.dontAskAgain": {
     "sourceHash": "3f6e4da"
   },
-  "fileOperations.transferDialog.macOnlyFiles.includingByDefault": "Por omisión, se incluyen",
-  "@fileOperations.transferDialog.macOnlyFiles.includingByDefault": {
+  "fileOperations.transferDialog.osJunkFiles.includingByDefault": "Por omisión, se incluyen",
+  "@fileOperations.transferDialog.osJunkFiles.includingByDefault": {
     "sourceHash": "23a2743"
   },
-  "fileOperations.transferDialog.macOnlyFiles.skippingByDefault": "Por omisión, no se incluyen",
-  "@fileOperations.transferDialog.macOnlyFiles.skippingByDefault": {
+  "fileOperations.transferDialog.osJunkFiles.skippingByDefault": "Por omisión, no se incluyen",
+  "@fileOperations.transferDialog.osJunkFiles.skippingByDefault": {
     "sourceHash": "1837ebb"
   },
   "fileOperations.transferDialog.rememberChoice": "Recordar esta opción",
@@ -428,9 +428,9 @@
   "@fileOperations.transferDialog.rememberChoiceInfoLabel": {
     "sourceHash": "30496d1"
   },
-  "fileOperations.transferDialog.rememberChoiceHelp": "La próxima vez, Cmdr empieza con esta opción, y puedes cambiarla en Ajustes. Si sobrescribe archivos, verás un aviso antes.",
+  "fileOperations.transferDialog.rememberChoiceHelp": "{platform, select, windows {La próxima vez, Cmdr empieza con esta opción, y puedes cambiarla en Configuración. Si sobrescribe archivos, verás un aviso antes.} linuxGnome {La próxima vez, Cmdr empieza con esta opción, y puedes cambiarla en Preferencias. Si sobrescribe archivos, verás un aviso antes.} linuxKde {La próxima vez, Cmdr empieza con esta opción, y puedes cambiarla en Configurar Cmdr. Si sobrescribe archivos, verás un aviso antes.} other {La próxima vez, Cmdr empieza con esta opción, y puedes cambiarla en Ajustes. Si sobrescribe archivos, verás un aviso antes.}}",
   "@fileOperations.transferDialog.rememberChoiceHelp": {
-    "sourceHash": "c26d762"
+    "sourceHash": "b23a78a"
   },
   "fileOperations.transferDialog.typeMismatchWarning": "Algunos conflictos mezclan un archivo y una carpeta con el mismo nombre. Sobrescribir reemplazará elementos de distinto tipo, incluido todo el contenido de una carpeta.",
   "@fileOperations.transferDialog.typeMismatchWarning": {
@@ -528,6 +528,14 @@
   "@fileOperations.transferProgress.rollbackUnavailableOtherTooltip": {
     "sourceHash": "e9f64aa"
   },
+  "fileOperations.transferProgress.titleRollingBackCopy": "Eliminando lo copiado…",
+  "@fileOperations.transferProgress.titleRollingBackCopy": {
+    "sourceHash": "ac027fd"
+  },
+  "fileOperations.transferProgress.titleRollingBackMove": "Moviendo los archivos de vuelta…",
+  "@fileOperations.transferProgress.titleRollingBackMove": {
+    "sourceHash": "8ccf626"
+  },
   "fileOperations.transferProgress.titleRollingBack": "Revirtiendo…",
   "@fileOperations.transferProgress.titleRollingBack": {
     "sourceHash": "f89ef2e"
@@ -579,6 +587,10 @@
   "fileOperations.transferProgress.waitingForVolume": "Esperando a que {volume} vuelva…",
   "@fileOperations.transferProgress.waitingForVolume": {
     "sourceHash": "41d20d0"
+  },
+  "fileOperations.transferProgress.outgrewCount": "Hay más de lo contado al principio",
+  "@fileOperations.transferProgress.outgrewCount": {
+    "sourceHash": "e731adb"
   },
   "fileOperations.transferProgress.stallNotice": "Sin progreso desde hace {duration}",
   "@fileOperations.transferProgress.stallNotice": {
@@ -876,13 +888,13 @@
   "@fileOperations.alreadyGone.neverShowAgain": {
     "sourceHash": "c9e19cb"
   },
-  "fileOperations.lockedSources.title": "¿Mover elementos bloqueados?",
+  "fileOperations.lockedSources.title": "{platform, select, windows {¿Mover elementos de solo lectura?} other {¿Mover elementos bloqueados?}}",
   "@fileOperations.lockedSources.title": {
-    "sourceHash": "69c0785"
+    "sourceHash": "28b2287"
   },
-  "fileOperations.lockedSources.message": "{count, plural, one {{countText} elemento que estás moviendo está bloqueado. Cmdr puede desbloquearlo solo para moverlo y volver a bloquearlo al llegar.} many {{countText} elementos que estás moviendo están bloqueados. Cmdr puede desbloquearlos solo para moverlos y volver a bloquearlos al llegar.} other {{countText} elementos que estás moviendo están bloqueados. Cmdr puede desbloquearlos solo para moverlos y volver a bloquearlos al llegar.}}",
+  "fileOperations.lockedSources.message": "{platform, select, windows {{count, plural, one {{countText} elemento que estás moviendo es de solo lectura. Cmdr puede quitarle el atributo de solo lectura solo para moverlo y volver a ponérselo al llegar.} many {{countText} elementos que estás moviendo son de solo lectura. Cmdr puede quitarles el atributo de solo lectura solo para moverlos y volver a ponérselo al llegar.} other {{countText} elementos que estás moviendo son de solo lectura. Cmdr puede quitarles el atributo de solo lectura solo para moverlos y volver a ponérselo al llegar.}}} other {{count, plural, one {{countText} elemento que estás moviendo está bloqueado. Cmdr puede desbloquearlo solo para moverlo y volver a bloquearlo al llegar.} many {{countText} elementos que estás moviendo están bloqueados. Cmdr puede desbloquearlos solo para moverlos y volver a bloquearlos al llegar.} other {{countText} elementos que estás moviendo están bloqueados. Cmdr puede desbloquearlos solo para moverlos y volver a bloquearlos al llegar.}}}}",
   "@fileOperations.lockedSources.message": {
-    "sourceHash": "a82868b"
+    "sourceHash": "ee469fc"
   },
   "fileOperations.lockedSources.moreItems": "{count, plural, one {y {countText} elemento más} many {y {countText} elementos más} other {y {countText} elementos más}}",
   "@fileOperations.lockedSources.moreItems": {
@@ -892,13 +904,13 @@
   "@fileOperations.lockedSources.moveAnyway": {
     "sourceHash": "c3d9351"
   },
-  "fileOperations.lockedSources.skip": "Omitir elementos bloqueados",
+  "fileOperations.lockedSources.skip": "{platform, select, windows {Omitir elementos de solo lectura} other {Omitir elementos bloqueados}}",
   "@fileOperations.lockedSources.skip": {
-    "sourceHash": "e70b85a"
+    "sourceHash": "2fd312f"
   },
-  "fileOperations.lockedSources.heldToast": "Un movimiento tiene una pregunta para ti sobre elementos bloqueados. La verás en cuanto se cierre el diálogo que está abierto.",
+  "fileOperations.lockedSources.heldToast": "{platform, select, windows {Un movimiento tiene una pregunta para ti sobre elementos de solo lectura. La verás en cuanto se cierre el diálogo que está abierto.} other {Un movimiento tiene una pregunta para ti sobre elementos bloqueados. La verás en cuanto se cierre el diálogo que está abierto.}}",
   "@fileOperations.lockedSources.heldToast": {
-    "sourceHash": "c76d27a"
+    "sourceHash": "4764e05"
   },
   "fileOperations.transferProgress.progressBytes": "Bytes",
   "@fileOperations.transferProgress.progressBytes": {
@@ -1305,9 +1317,9 @@
   "@fileOperations.resticPassword.inputAria": {
     "sourceHash": "3e39703"
   },
-  "fileOperations.resticPassword.remember": "{platform, select, macos {Recordar en el Llavero} windows {Recordar contraseña} other {Recordar en el llavero}}",
+  "fileOperations.resticPassword.remember": "{platform, select, macos {Recordar en el Llavero} windows {Recordar contraseña} linuxKde {Recordar en la cartera de KDE} other {Recordar en el llavero}}",
   "@fileOperations.resticPassword.remember": {
-    "sourceHash": "42237e1"
+    "sourceHash": "62783bd"
   },
   "fileOperations.resticPassword.checking": "Comprobando la contraseña…",
   "@fileOperations.resticPassword.checking": {
@@ -1317,21 +1329,45 @@
   "@fileOperations.resticPassword.unreachable": {
     "sourceHash": "cc4542d"
   },
-  "fileOperations.validation.disallowedChars": "{kind, select, folder {El nombre de la carpeta no puede contener “/” ni caracteres nulos} other {El nombre del archivo no puede contener “/” ni caracteres nulos}}",
-  "@fileOperations.validation.disallowedChars": {
-    "sourceHash": "1a3c594"
+  "fileOperations.validation.disallowedCharacter": "{kind, select, folder {Aquí los nombres de carpeta no pueden contener “{character}”} other {Aquí los nombres de archivo no pueden contener “{character}”}}",
+  "@fileOperations.validation.disallowedCharacter": {
+    "sourceHash": "7bae6c0"
+  },
+  "fileOperations.validation.reservedName": "{kind, select, folder {El nombre “{name}” está reservado por Windows, así que aquí no puede usarse como nombre de carpeta} other {El nombre “{name}” está reservado por Windows, así que aquí no puede usarse como nombre de archivo}}",
+  "@fileOperations.validation.reservedName": {
+    "sourceHash": "72cfc4d"
+  },
+  "fileOperations.validation.endsWithSpaceOrPeriod": "{kind, select, folder {Aquí los nombres de carpeta no pueden terminar en espacio ni en punto} other {Aquí los nombres de archivo no pueden terminar en espacio ni en punto}}",
+  "@fileOperations.validation.endsWithSpaceOrPeriod": {
+    "sourceHash": "da6de8e"
   },
   "fileOperations.validation.empty": "{kind, select, folder {El nombre de la carpeta no puede estar vacío} other {El nombre del archivo no puede estar vacío}}",
   "@fileOperations.validation.empty": {
     "sourceHash": "2a25343"
   },
-  "fileOperations.validation.nameTooLong": "{kind, select, folder {El nombre de la carpeta es demasiado largo ({byteCount}/{maxBytes} {max, plural, one {byte} many {bytes} other {bytes}})} other {El nombre del archivo es demasiado largo ({byteCount}/{maxBytes} {max, plural, one {byte} many {bytes} other {bytes}})}}",
-  "@fileOperations.validation.nameTooLong": {
-    "sourceHash": "4978a6f"
+  "fileOperations.validation.dotName": "{kind, select, folder {Los nombres de carpeta no pueden ser “.” ni “..”} other {Los nombres de archivo no pueden ser “.” ni “..”}}",
+  "@fileOperations.validation.dotName": {
+    "sourceHash": "bfa0ccb"
   },
-  "fileOperations.validation.pathTooLong": "La ruta completa es demasiado larga ({byteCount}/{maxBytes} {max, plural, one {byte} many {bytes} other {bytes}})",
-  "@fileOperations.validation.pathTooLong": {
-    "sourceHash": "9aa3b43"
+  "fileOperations.validation.nameLength": "{kind, select, folder {El nombre de carpeta es demasiado largo ({length}/{maxLength} {unit, select, bytes {{max, plural, one {byte} many {bytes} other {bytes}}} other {{max, plural, one {carácter} many {caracteres} other {caracteres}}}})} other {El nombre de archivo es demasiado largo ({length}/{maxLength} {unit, select, bytes {{max, plural, one {byte} many {bytes} other {bytes}}} other {{max, plural, one {carácter} many {caracteres} other {caracteres}}}})}}",
+  "@fileOperations.validation.nameLength": {
+    "sourceHash": "acef623"
+  },
+  "fileOperations.validation.pathLength": "La ruta completa es demasiado larga ({length}/{maxLength} {unit, select, bytes {{max, plural, one {byte} many {bytes} other {bytes}}} other {{max, plural, one {carácter} many {caracteres} other {caracteres}}}})",
+  "@fileOperations.validation.pathLength": {
+    "sourceHash": "1791bc2"
+  },
+  "fileOperations.validation.notPortable.windowsCharacter": "{format, select, smbShare {Los nombres con “{character}” no funcionarán en Windows} other {Los nombres con “{character}” no funcionarán en Windows ni en Linux}}",
+  "@fileOperations.validation.notPortable.windowsCharacter": {
+    "sourceHash": "66201fa"
+  },
+  "fileOperations.validation.notPortable.reservedName": "{format, select, smbShare {Windows reserva “{name}”, así que este nombre no funcionará en Windows, y puede que el recurso compartido muestre el elemento en la lista con otro nombre} other {Windows reserva “{name}”, así que este nombre no funcionará en Windows}}",
+  "@fileOperations.validation.notPortable.reservedName": {
+    "sourceHash": "b46ff0c"
+  },
+  "fileOperations.validation.notPortable.endsWithSpaceOrPeriod": "{format, select, smbShare {Los nombres que terminan en espacio o en punto no funcionarán en Windows} other {Los nombres que terminan en espacio o en punto no funcionarán en Windows ni en Linux}}",
+  "@fileOperations.validation.notPortable.endsWithSpaceOrPeriod": {
+    "sourceHash": "86ce7a7"
   },
   "fileOperations.validation.extensionChangeBlocked": "No se permite cambiar la extensión del archivo (era “{oldExt}”)",
   "@fileOperations.validation.extensionChangeBlocked": {
@@ -1361,13 +1397,17 @@
   "@fileOperations.validation.pathNullChar": {
     "sourceHash": "271149f"
   },
-  "fileOperations.validation.pathTotalTooLong": "La ruta es demasiado larga ({byteCount}/{maxBytes} {max, plural, one {byte} many {bytes} other {bytes}})",
-  "@fileOperations.validation.pathTotalTooLong": {
-    "sourceHash": "dd75780"
+  "fileOperations.validation.typedPathLength": "La ruta es demasiado larga ({length}/{maxLength} {unit, select, bytes {{max, plural, one {byte} many {bytes} other {bytes}}} other {{max, plural, one {carácter} many {caracteres} other {caracteres}}}})",
+  "@fileOperations.validation.typedPathLength": {
+    "sourceHash": "f953ea2"
   },
-  "fileOperations.validation.pathSegmentTooLong": "Un nombre de carpeta de la ruta es demasiado largo ({byteCount}/{maxBytes} {max, plural, one {byte} many {bytes} other {bytes}})",
-  "@fileOperations.validation.pathSegmentTooLong": {
-    "sourceHash": "c0773d3"
+  "fileOperations.validation.typedSegmentLength": "Un nombre de carpeta de la ruta es demasiado largo ({length}/{maxLength} {unit, select, bytes {{max, plural, one {byte} many {bytes} other {bytes}}} other {{max, plural, one {carácter} many {caracteres} other {caracteres}}}})",
+  "@fileOperations.validation.typedSegmentLength": {
+    "sourceHash": "50ce47b"
+  },
+  "fileOperations.transferDialog.namePortability": "{count, plural, one {{alsoLinux, select, yes {En el destino, {countText} nombre no funcionará en Windows ni en Linux: “{example}”} other {En el destino, {countText} nombre no funcionará en Windows: “{example}”}}} many {{alsoLinux, select, yes {En el destino, {countText} nombres no funcionarán en Windows ni en Linux, como “{example}”} other {En el destino, {countText} nombres no funcionarán en Windows, como “{example}”}}} other {{alsoLinux, select, yes {En el destino, {countText} nombres no funcionarán en Windows ni en Linux, como “{example}”} other {En el destino, {countText} nombres no funcionarán en Windows, como “{example}”}}}}",
+  "@fileOperations.transferDialog.namePortability": {
+    "sourceHash": "e8c7d0f"
   },
   "fileOperations.transferTree.treeLabel": "Archivos de esta operación",
   "@fileOperations.transferTree.treeLabel": {

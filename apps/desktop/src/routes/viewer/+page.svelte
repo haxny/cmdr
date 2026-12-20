@@ -10,7 +10,6 @@
         viewerOpenAsText,
         viewerGetLines,
         viewerClose,
-        viewerSetupMenu,
         viewerSetWordWrap,
         viewerSetSearchInputFocused,
         onViewerPullProgress,
@@ -47,6 +46,12 @@
     import { handleOpenFailure } from './viewer-open-failure'
     import { createViewerKeyboard, isSearchInputFocused } from './viewer-keyboard'
     import { editSurfaceFor, runViewerContextMenuAction, runViewerEditAction } from './viewer-menu-actions'
+    import ViewerMenuBar from './ViewerMenuBar.svelte'
+    import { pageDrawsMenuBar, platformConventions } from '#lib/platform/index.js'
+    import MainMenuButton from '#lib/ui/MainMenuButton.svelte'
+    import { menuLayout, showsMainMenuButton } from '#lib/ui/command-menu/menu-layout.js'
+    import type { BarMenuView, BarPickVia } from '#lib/ipc/bindings.js'
+    import { pickMenuBarItem } from '#lib/tauri-commands/index.js'
     import { createViewerTail } from './viewer-tail.svelte'
     import { logSessionOpFailure, sessionOpFailureKey, type SessionOp } from './viewer-session-op-failure'
     import type { ViewerError } from '#lib/tauri-commands/index.js'
@@ -64,7 +69,7 @@
     import { createViewerPointerDrag } from './viewer-pointer-drag.svelte'
     import { createViewerTextCursor } from './viewer-text-cursor.svelte'
     import ViewerTextCursor from './ViewerTextCursor.svelte'
-    import { getViewerShowTextCursor } from '#lib/settings/reactive-settings.svelte.js'
+    import { getShowMenuBar, getViewerShowTextCursor } from '#lib/settings/reactive-settings.svelte.js'
     import ViewerToolbar from './ViewerToolbar.svelte'
     import ViewerStatusBar from './ViewerStatusBar.svelte'
     import ViewerSearchBar from './ViewerSearchBar.svelte'
@@ -91,6 +96,17 @@
     import { lastName } from '#lib/path/grammar.js'
 
     const log = getAppLogger('viewer')
+
+    /** Where the viewer's menus live off macOS: its bar, the bar hidden until Alt, or the main-menu button. */
+    const menuChrome = $derived(menuLayout(platformConventions(), getShowMenuBar()))
+    /** The viewer bar's rows, bound out of `ViewerMenuBar` for the main-menu button. */
+    let viewerMenus = $state<BarMenuView[]>([])
+
+    function pickViewerMenuRow(menuId: string, via: BarPickVia, textField: HTMLElement | null): void {
+        pickMenuBarItem(menuId, via, textField).catch((error: unknown) => {
+            log.warn("Couldn't run a menu bar pick: {error}", { error })
+        })
+    }
 
     let fileName = $state('')
     /**
@@ -672,8 +688,12 @@
      * window. Chrome only — ⌘X / ⌘V reach the box whatever the items look like.
      */
     function pushSearchInputFocused(focused: boolean) {
+        searchInputFocused = focused
         viewerSetSearchInputFocused(getCurrentWindow().label, focused).catch(() => {})
     }
+
+    /** Whether the search box holds focus, for the bar this page draws (its Edit > Cut / Paste). */
+    let searchInputFocused = $state(false)
 
     /**
      * The search bar closing has to push too: removing a focused input from the DOM fires no
@@ -879,11 +899,7 @@
         await setupMcpListeners(path)
 
         const windowLabel = getCurrentWindow().label
-        viewerSetupMenu(windowLabel)
-            .then(() => {
-                if (scroll.wordWrap) viewerSetWordWrap(windowLabel, true).catch(() => {})
-            })
-            .catch(() => {})
+        if (scroll.wordWrap) viewerSetWordWrap(windowLabel, true).catch(() => {})
 
         unlistenWordWrap = await onViewerWordWrapToggled(() => {
             toggleWordWrap(true)
@@ -1079,7 +1095,7 @@
         // This webview has its own i18n runtime, so it needs its own language and
         // formatting sync: without it the viewer sits on the webview's tag and
         // formats sizes and dates differently from the main pane.
-        // Until the file loads, the opener's bare file name stays the title.
+        // Until the file loads, the opener's bare filename stays the title.
         unsubscribeLanguage = initWindowLanguageSync({
             title: () => (fileName ? tString('viewer.window.titleSuffix', { fileName }) : null),
         })
@@ -1197,6 +1213,29 @@
         void copyFlow.handleCopy()
     }}
 >
+    {#if pageDrawsMenuBar()}
+        <ViewerMenuBar
+            inputs={{
+                wordWrap: scroll.wordWrap,
+                canGoBack: navigation.canGoBack,
+                canGoForward: navigation.canGoForward,
+                searchFocused: searchInputFocused,
+                showMenuBar: getShowMenuBar(),
+            }}
+            layout={menuChrome}
+            bind:menus={viewerMenus}
+        />
+    {/if}
+    {#snippet viewerMainMenuButton()}
+        {#if viewerMenus.length > 0}
+            <MainMenuButton
+                menus={viewerMenus}
+                onPick={pickViewerMenuRow}
+                label={tString('ui.mainMenu.label')}
+                opensOnF10={menuChrome === 'mainMenu'}
+            />
+        {/if}
+    {/snippet}
     <h1 class="sr-only">{tString('viewer.srHeading')}</h1>
     <ViewerToolbar
         {fileName}
@@ -1214,6 +1253,7 @@
         onToggleTail={() => {
             void setTailMode(!tailMode)
         }}
+        trailing={pageDrawsMenuBar() && showsMainMenuButton(menuChrome) ? viewerMainMenuButton : undefined}
     />
     <!--
         ARIA live region: announces selection state to assistive tech. Updates whenever

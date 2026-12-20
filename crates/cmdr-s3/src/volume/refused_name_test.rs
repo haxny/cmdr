@@ -14,6 +14,7 @@ use std::time::Duration;
 use cmdr_fs::volume::{ServerCopyProgress, Volume, VolumeError, VolumeReadStream, WriteMode};
 
 use super::fake_s3::FakeS3;
+use super::test_support::at;
 use super::testing::BytesSource;
 use crate::params::S3Provider;
 
@@ -33,7 +34,7 @@ async fn every_write_path(provider: S3Provider, name: &str) {
     let s3 = FakeS3::start(Duration::ZERO).await;
     s3.seed("source.txt", 5);
     let volume = s3.volume_for(provider);
-    let at = |key: &str| volume.root().join(key);
+    let at = |key: &str| at(&volume, key);
     let source = BytesSource::new(b"hello".to_vec());
     let length = source.total_size();
     let uploaded = volume
@@ -85,7 +86,7 @@ async fn b2_refuses_a_control_character_before_sending_anything() {
 async fn r2_stores_a_tab_in_a_name() {
     let s3 = FakeS3::start(Duration::ZERO).await;
     let volume = s3.volume();
-    let created = volume.create_file(&volume.root().join("tab\there.txt"), b"hello").await;
+    let created = volume.create_file(&at(&volume, "tab\there.txt"), b"hello").await;
     assert!(created.is_ok(), "{created:?}");
     assert_eq!(s3.object("tab\there.txt").map(|s| s.len), Some(5));
 }

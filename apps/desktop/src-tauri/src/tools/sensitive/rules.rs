@@ -7,7 +7,7 @@
 //! Where each location comes from, with its evidence: `../DETAILS.md` § The protected locations.
 
 use super::Protected;
-use Dir::{Anywhere, MacCaches, MacSupport, WinLocal, WinRoaming, XdgCache, XdgConfig, XdgData};
+use Dir::{Anywhere, Home, MacCaches, MacSupport, WinLocal, WinRoaming, XdgCache, XdgConfig, XdgData};
 use Protected::{BrowserData, Credentials, MessageStore};
 
 /// The per-user dir a rule sits in. Each has the spellings it takes inside a home folder, and
@@ -16,6 +16,10 @@ use Protected::{BrowserData, Credentials, MessageStore};
 pub(crate) enum Dir {
     /// No parent: the rule's own parts are the anchor, at any depth.
     Anywhere,
+    /// Directly in a home folder (`Users/<name>` on macOS and Windows, `home/<name>` on
+    /// Linux), at any depth so a backup of one counts: for names a project's own folders
+    /// carry too (`library/calendars`, `snap/slack`).
+    Home,
     /// macOS `~/Library/Application Support`.
     MacSupport,
     /// macOS `~/Library/Caches`.
@@ -39,6 +43,7 @@ impl Dir {
     fn spellings(self) -> &'static [&'static [&'static str]] {
         match self {
             Anywhere => &[&[]],
+            Home => &[&["users", ANY], &["home", ANY]],
             MacSupport => &[&["library", "application support"]],
             MacCaches => &[&["library", "caches"]],
             XdgConfig => &[&[".config"]],
@@ -49,6 +54,9 @@ impl Dir {
         }
     }
 }
+
+/// A spelling part that matches any one component: a home folder's user name.
+const ANY: &str = "*";
 
 /// A run of folded path components, under any of `dirs`, that protects whatever sits at or
 /// under it.
@@ -83,7 +91,9 @@ const fn family(dirs: &'static [Dir], parts: &'static [&'static str], reason: Pr
 ///
 /// ❌ Never a bare `notes`, `edge`, `arc`, `brave`, `chrome`, `safari`, `opera`, `mozilla`, or
 /// `firefox` under [`Anywhere`]: at any depth, case-folded, those would refuse
-/// `~/Documents/notes/*`. Apps stay anchored under a [`Dir`] or a parent only they use.
+/// `~/Documents/notes/*`. Apps stay anchored under a [`Dir`] or a parent only they use, and a
+/// run a project's own folders can carry too (`library/calendars`, `snap/slack`) sits under
+/// [`Home`].
 const RULES: &[Rule] = &[
     // Keys and tool credentials. The dot folders sit in the home folder on every OS.
     rule(&[Anywhere], &[".ssh"], Credentials),
@@ -96,7 +106,12 @@ const RULES: &[Rule] = &[
     rule(&[XdgConfig, WinRoaming], &["gcloud"], Credentials),
     rule(&[XdgConfig], &["gh"], Credentials),
     rule(&[WinRoaming], &["github cli"], Credentials),
+    rule(&[XdgConfig], &["hcloud"], Credentials),
     rule(&[Anywhere], &[".docker", "config.json"], Credentials),
+    // Podman, Buildah, and Skopeo registry logins: `$XDG_RUNTIME_DIR` on Linux, `.config` elsewhere.
+    rule(&[Anywhere], &["containers", "auth.json"], Credentials),
+    // `git credential-store`'s second home, beside `~/.git-credentials`.
+    rule(&[XdgConfig], &["git", "credentials"], Credentials),
     // Tokens in remote URLs.
     rule(&[Anywhere], &[".git", "config"], Credentials),
     rule(&[Anywhere], &[".cargo", "credentials.toml"], Credentials),
@@ -135,13 +150,19 @@ const RULES: &[Rule] = &[
         &["library", "group containers", "2bua8c4s2c.com.agilebits"],
         Credentials,
     ),
+    // 1Password 7's helper keeps its vault in a plain container.
+    family(
+        &[Anywhere],
+        &["library", "containers", "2bua8c4s2c.com.agilebits"],
+        Credentials,
+    ),
     rule(&[XdgConfig, WinLocal], &["1password"], Credentials),
     rule(
         &[Anywhere],
         &[".var", "app", "com.onepassword.onepassword"],
         Credentials,
     ),
-    // Mail, messages, and notes.
+    // Mail, messages, and notes (chat apps and macOS personal data follow the mail clients).
     rule(&[Anywhere], &["library", "mail"], MessageStore),
     rule(&[Anywhere], &["library", "messages"], MessageStore),
     family(&[Anywhere], &["library", "containers", "com.apple.mail"], MessageStore),
@@ -172,6 +193,11 @@ const RULES: &[Rule] = &[
     ),
     rule(&[WinLocal, WinRoaming], &["microsoft", "outlook"], MessageStore),
     rule(&[WinLocal], &["microsoft", "olk"], MessageStore),
+    family(
+        &[WinLocal],
+        &["packages", "microsoft.windowscommunicationsapps"],
+        MessageStore,
+    ),
     rule(&[Anywhere], &["documents", "outlook files"], MessageStore),
     rule(&[XdgData, XdgConfig, XdgCache], &["evolution"], MessageStore),
     rule(&[Anywhere], &[".var", "app", "org.gnome.evolution"], MessageStore),
@@ -180,6 +206,103 @@ const RULES: &[Rule] = &[
     family(&[XdgData], &["local-mail"], MessageStore),
     family(&[XdgData], &[".local-mail"], MessageStore),
     rule(&[XdgData], &["akonadi"], MessageStore),
+    rule(&[Anywhere], &[".claws-mail"], MessageStore),
+    // macOS Contacts, Calendar, and Reminders: personal data that rides with the message category.
+    rule(&[MacSupport], &["addressbook"], MessageStore),
+    rule(&[Home], &["library", "calendars"], MessageStore),
+    rule(&[Home], &["library", "reminders"], MessageStore),
+    family(
+        &[Anywhere],
+        &["library", "containers", "com.apple.addressbook"],
+        MessageStore,
+    ),
+    family(&[Anywhere], &["library", "containers", "com.apple.ical"], MessageStore),
+    family(
+        &[Anywhere],
+        &["library", "containers", "com.apple.reminders"],
+        MessageStore,
+    ),
+    rule(
+        &[Anywhere],
+        &["library", "group containers", "group.com.apple.contacts"],
+        MessageStore,
+    ),
+    rule(
+        &[Anywhere],
+        &["library", "group containers", "group.com.apple.calendar"],
+        MessageStore,
+    ),
+    rule(
+        &[Anywhere],
+        &["library", "group containers", "group.com.apple.reminders"],
+        MessageStore,
+    ),
+    // Chat apps: their databases are often encrypted, but the key sits beside them, and
+    // attachments and caches sit in the clear.
+    family(&[MacSupport, XdgConfig, WinRoaming], &["signal"], MessageStore),
+    rule(&[Home], &["snap", "signal-desktop"], MessageStore),
+    rule(&[Anywhere], &[".var", "app", "org.signal.signal"], MessageStore),
+    rule(&[MacSupport, WinRoaming, WinLocal], &["whatsapp"], MessageStore),
+    family(
+        &[Anywhere],
+        &["library", "group containers", "group.net.whatsapp"],
+        MessageStore,
+    ),
+    family(
+        &[Anywhere],
+        &["library", "containers", "net.whatsapp.whatsapp"],
+        MessageStore,
+    ),
+    family(&[WinLocal], &["packages", "5319275a.whatsappdesktop"], MessageStore),
+    rule(&[MacSupport, WinRoaming], &["telegram desktop"], MessageStore),
+    rule(&[XdgData], &["telegramdesktop"], MessageStore),
+    rule(&[Home], &[".telegramdesktop"], MessageStore),
+    rule(&[Home], &["snap", "telegram-desktop"], MessageStore),
+    rule(&[Anywhere], &[".var", "app", "org.telegram.desktop"], MessageStore),
+    family(
+        &[Anywhere],
+        &["library", "group containers", "6n38vws5bx.ru.keepcoder.telegram"],
+        MessageStore,
+    ),
+    family(
+        &[WinLocal],
+        &["packages", "telegrammessengerllp.telegramdesktop"],
+        MessageStore,
+    ),
+    rule(&[MacSupport, XdgConfig, WinRoaming], &["slack"], MessageStore),
+    rule(
+        &[Anywhere],
+        &["library", "containers", "com.tinyspeck.slackmacgap"],
+        MessageStore,
+    ),
+    rule(&[Home], &["snap", "slack"], MessageStore),
+    rule(&[Anywhere], &[".var", "app", "com.slack.slack"], MessageStore),
+    family(&[WinLocal], &["packages", "91750d7e.slack"], MessageStore),
+    rule(&[MacSupport, XdgConfig, WinRoaming], &["discord"], MessageStore),
+    rule(&[MacSupport, XdgConfig, WinRoaming], &["discordptb"], MessageStore),
+    rule(&[MacSupport, XdgConfig, WinRoaming], &["discordcanary"], MessageStore),
+    rule(&[Home], &["snap", "discord"], MessageStore),
+    rule(&[Anywhere], &[".var", "app", "com.discordapp.discord"], MessageStore),
+    family(&[MacSupport, XdgConfig, WinRoaming], &["element"], MessageStore),
+    rule(&[Anywhere], &[".var", "app", "im.riot.riot"], MessageStore),
+    rule(&[MacSupport, WinRoaming], &["microsoft", "teams"], MessageStore),
+    rule(&[XdgConfig], &["microsoft", "microsoft teams"], MessageStore),
+    family(
+        &[Anywhere],
+        &["library", "containers", "com.microsoft.teams"],
+        MessageStore,
+    ),
+    family(
+        &[Anywhere],
+        &["library", "containers", "com.microsoft.teams2"],
+        MessageStore,
+    ),
+    family(
+        &[Anywhere],
+        &["library", "group containers", "ubf8t346g9.com.microsoft.teams"],
+        MessageStore,
+    ),
+    family(&[WinLocal], &["packages", "msteams"], MessageStore),
     // Browsers: Safari and the system cookie store.
     rule(&[Anywhere], &["library", "cookies"], BrowserData),
     rule(&[Anywhere], &["library", "safari"], BrowserData),
@@ -198,6 +321,25 @@ const RULES: &[Rule] = &[
     family(&[WinLocal], &["packages", "mozilla.firefox"], BrowserData),
     rule(&[Anywhere], &["snap", "firefox"], BrowserData),
     rule(&[Anywhere], &[".var", "app", "org.mozilla.firefox"], BrowserData),
+    // Browsers: Firefox's forks, each in its own folder with Firefox's layout inside.
+    rule(&[Anywhere], &[".zen"], BrowserData),
+    rule(
+        &[MacSupport, MacCaches, XdgConfig, WinRoaming, WinLocal],
+        &["zen"],
+        BrowserData,
+    ),
+    rule(&[Anywhere], &[".var", "app", "app.zen_browser.zen"], BrowserData),
+    rule(&[Anywhere], &[".librewolf"], BrowserData),
+    rule(
+        &[MacSupport, MacCaches, XdgConfig, WinRoaming, WinLocal],
+        &["librewolf"],
+        BrowserData,
+    ),
+    rule(
+        &[Anywhere],
+        &[".var", "app", "io.gitlab.librewolf-community"],
+        BrowserData,
+    ),
     // Browsers: the Chromium family.
     family(&[MacSupport, MacCaches, WinLocal], &["google", "chrome"], BrowserData),
     family(&[XdgConfig, XdgCache], &["google-chrome"], BrowserData),
@@ -247,6 +389,8 @@ const CREDENTIAL_FILE_NAMES: &[&str] = &[
     "pgpass.conf",
     ".vault-token",
     "rclone.conf",
+    ".s3cfg",
+    "credentials.tfrc.json",
 ];
 
 /// What may follow a family rule's last part in a longer name of the same family.
@@ -280,7 +424,10 @@ impl Rule {
                 (0..parts.len()).any(|at| {
                     let tail = &parts[at..];
                     tail.len() > spelling.len()
-                        && tail.iter().zip(*spelling).all(|(have, want)| have == want)
+                        && tail
+                            .iter()
+                            .zip(*spelling)
+                            .all(|(have, want)| *want == ANY || have == want)
                         && self.starts(&tail[spelling.len()..])
                 })
             });

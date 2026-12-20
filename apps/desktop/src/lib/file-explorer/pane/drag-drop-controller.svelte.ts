@@ -1,12 +1,13 @@
 import {
   onDragImageSize,
+  getHomeFolder,
   onDragModifiers,
+  onAppPathDragDrop,
   setSelfDragResolvedOperation,
   type UnlistenFn,
 } from '#lib/tauri-commands/index.js'
-import { getCurrentWebview } from '@tauri-apps/api/webview'
-import { homeDir } from '@tauri-apps/api/path'
 import { toCanonical } from '#lib/path/canonical.js'
+import { tString } from '#lib/intl/messages.svelte.js'
 import { toViewportPosition } from '../drag/drag-position'
 import {
   getIsDraggingFromSelf,
@@ -74,7 +75,7 @@ export interface DragDropControllerDeps {
    * so the controller stays headless-testable; defaults to the real command.
    */
   resolvePathVolume?: (path: string) => Promise<PathVolumeResolution>
-  /** The user's home folder, for a `~` pane path; injected for the same reason. Defaults to Tauri's. */
+  /** The user's home folder, for a `~` pane path; injected for the same reason. Defaults to the backend's app-path spelling (`getHomeFolder`). */
   homeDir?: () => Promise<string>
 }
 
@@ -102,7 +103,7 @@ export function createDragDropController(deps: DragDropControllerDeps) {
   // A pane can sit at `~` (a first run, the Home shortcut), which no volume root matches, so the
   // drop rules compare its spelled-out path. Empty until it lands: `~` stays as is meanwhile.
   let home = ''
-  ;(deps.homeDir ?? homeDir)()
+  ;(deps.homeDir ?? getHomeFolder)()
     .then((dir) => {
       // eslint-disable-next-line cmdr/no-raw-path-arithmetic -- the home folder is never a volume root, so its trailing slash can go
       home = dir.endsWith('/') ? dir.slice(0, -1) : dir
@@ -132,8 +133,8 @@ export function createDragDropController(deps: DragDropControllerDeps) {
   // after auto-scroll reveals a different row under a stationary cursor.
   let lastDragPosition: { x: number; y: number } | null = null
 
-  // Last resolved op pushed to the native swizzle. Dedupe for IPC traffic.
-  let lastPushedSelfDragOp: 'move' | 'copy' | null = null
+  // Last resolved op pushed to the native side. Dedupe for IPC traffic.
+  let lastPushedSelfDragOp: 'move' | 'copy' | 'none' | null = null
 
   let dragAutoScrollPane: 'left' | 'right' | null = null
   let dragAutoScrollPosition: { x: number; y: number } | null = null
@@ -504,16 +505,16 @@ export function createDragDropController(deps: DragDropControllerDeps) {
 
     updateOverlay(position.x, position.y, targetName, canDrop, operation)
 
-    pushSelfDragOpIfChanged(operation)
+    pushSelfDragOpIfChanged(canDrop ? operation : 'none')
   }
 
   /**
-   * Pushes the resolved op to the native swizzle so the OS-rendered "+" copy badge
-   * tracks reality (Copy → +, Move → no badge). Deduped via `lastPushedSelfDragOp`
-   * to keep IPC traffic to op transitions only.
+   * Pushes the resolved op to the native side so the OS-drawn feedback tracks reality: on macOS
+   * the "+" copy badge of a self-drag (Copy → +, Move → no badge; `none` is ignored there), on
+   * Windows the drop target's cursor for every drag (Copy, Move, or the no-drop cursor). Deduped
+   * via `lastPushedSelfDragOp` to keep IPC traffic to op transitions only.
    */
-  function pushSelfDragOpIfChanged(operation: 'move' | 'copy') {
-    if (!getIsDraggingFromSelf()) return
+  function pushSelfDragOpIfChanged(operation: 'move' | 'copy' | 'none') {
     if (operation === lastPushedSelfDragOp) return
     lastPushedSelfDragOp = operation
     void setSelfDragResolvedOperation(operation)
@@ -599,6 +600,17 @@ export function createDragDropController(deps: DragDropControllerDeps) {
       operation,
       recordedIdentity,
     )
+  }
+
+  /** An external drop holding a path no app path names (#1311): left whole and the person told,
+   * ❌ never a transfer of the rest, which would quietly copy fewer items than were dragged. */
+  function refuseUncrossedDrop(itemCount: number) {
+    clearDropTargets()
+    stopDragAutoScroll()
+    hideOverlay()
+    stopModifierTracking()
+    reportDropReceived('external', 'nothingUsable', 'copy', itemCount)
+    addToast(tString('fileExplorer.drop.uncrossedPaths'), { level: 'warn' })
   }
 
   /**
@@ -690,11 +702,12 @@ export function createDragDropController(deps: DragDropControllerDeps) {
       }
     })
 
-    // Register drag-and-drop target handler for external and pane-to-pane drops
-    unlistenDragDrop = await getCurrentWebview().onDragDropEvent((event) => {
-      const { type } = event.payload
+    // Register drag-and-drop target handler for external and pane-to-pane drops.
+    // Its `paths` arrive as app paths: the OS's native `C:\…` crosses at the door (#1311).
+    unlistenDragDrop = await onAppPathDragDrop((event) => {
+      const { type } = event
       if (type === 'enter') {
-        const paths = event.payload.paths
+        const paths = event.paths
         // Re-entry detection: if not currently flagged as self-drag but
         // fingerprint matches, restore the flag before any highlight logic
         if (!getIsDraggingFromSelf() && matchesSelfDragFingerprint(paths)) {
@@ -704,14 +717,21 @@ export function createDragDropController(deps: DragDropControllerDeps) {
         if (getIsDraggingFromSelf() && !matchesSelfDragFingerprint(paths)) {
           storeSelfDragFingerprint(paths)
         }
+        // Every enter pushes its first op afresh: the last drag's may not hold natively.
+        lastPushedSelfDragOp = null
         currentDragSourcePaths = paths
-        handleDragEnter(paths, toViewportPosition(event.payload.position))
+        handleDragEnter(paths, toViewportPosition(event.position))
       } else if (type === 'over') {
-        handleDragOver(toViewportPosition(event.payload.position))
+        handleDragOver(toViewportPosition(event.position))
       } else if (type === 'drop') {
         // `handleDrop` consumes the recorded self-drag identity (if any) while
-        // the self-drag flag is still set, BEFORE the resets below clear it.
-        handleDrop(event.payload.paths, toViewportPosition(event.payload.position))
+        // the self-drag flag is still set, BEFORE the resets below clear it. Only an
+        // external drop's paths can fail to cross (a self-drag's come from app state).
+        if (event.refused > 0 && !getIsDraggingFromSelf()) {
+          refuseUncrossedDrop(event.paths.length + event.refused)
+        } else {
+          handleDrop(event.paths, toViewportPosition(event.position))
+        }
         resetDraggingFromSelf()
         clearSelfDragFingerprint()
         // Terminal: a new drag re-records its own identity. Cleared here (not on
@@ -740,9 +760,8 @@ export function createDragDropController(deps: DragDropControllerDeps) {
         externalDragHasLargeImage = false
         currentDragSourcePaths = []
         lastDragPosition = null
-        // Keep lastPushedSelfDragOp set so re-entry doesn't redundantly re-push the
-        // same op. clear_self_drag_state on the native side resets the AtomicU8 too.
-        // Do NOT clear the fingerprint here; that's the key to re-entry detection
+        // lastPushedSelfDragOp resets on the next enter. Do NOT clear the fingerprint
+        // here; that's the key to re-entry detection
       }
     })
   }

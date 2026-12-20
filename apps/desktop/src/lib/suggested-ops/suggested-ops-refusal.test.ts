@@ -8,8 +8,7 @@ import { describe, it, expect } from 'vitest'
 import type { ServerProposalView, WriteOperationError } from '#lib/ipc/bindings.js'
 import { getUserFriendlyMessage } from '#lib/file-operations/transfer/transfer-error-messages.js'
 import { wordConnectRefusal } from '#lib/servers/connect-refusals.js'
-import { refusalReason } from './suggested-ops-refusal'
-import type { ServerRefusal } from './suggested-ops-trigger.svelte'
+import { refusalReason, type ServerRefusal } from './suggested-ops-refusal'
 
 const sourceGone: WriteOperationError = { type: 'source_not_found', path: '/Users/someone/Downloads/one.dmg' }
 
@@ -40,6 +39,15 @@ describe('refusalReason', () => {
     expect(refusalReason({ kind: 'nothingToRun' }, 'trash').message).toContain('nothing ran')
     expect(refusalReason({ kind: 'nothingSelected' }, 'move').message).toContain('nothing ran')
     expect(refusalReason({ kind: 'couldNotStart' }, 'move').message).toContain('nothing ran')
+  })
+
+  // #1524: files another suggestion renamed are gone, not unreadable, and the words say so.
+  it('says gone files are gone, never that Cmdr couldn’t read them', () => {
+    const gone = refusalReason({ kind: 'sourcesGone' }, 'rename')
+
+    expect(gone.message).toContain('aren’t where this suggestion expected them')
+    expect(gone.message).not.toContain('couldn’t read')
+    expect(gone.message).not.toBe(refusalReason({ kind: 'nothingToRun' }, 'rename').message)
   })
 })
 

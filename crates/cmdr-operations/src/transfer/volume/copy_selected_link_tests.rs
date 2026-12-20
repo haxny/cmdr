@@ -10,6 +10,7 @@
 //! dialog does, and copy through it.
 
 use crate::testing::TestOperations;
+use cmdr_fs::app_path::AppPath;
 use cmdr_fs::testing::symlink;
 use std::collections::HashSet;
 use std::time::{Duration, Instant};
@@ -24,7 +25,7 @@ use crate::types::{VolumeCopyConfig, WriteOperationPhase, WriteProgressEvent};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::TestDir;
 use cmdr_fs::volume::{InMemoryVolume, Volume};
-use cmdr_local::LocalPosixVolume;
+use cmdr_local::LocalVolume;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -45,7 +46,7 @@ fn publish_local_preview(engine: &TestOperations, preview_id: &str, sources: &[P
         on_file: None,
         online_only: None,
         sidecars: &sidecars,
-        mac_only: cmdr_fs::mac_only_files::MacOnlyFiles::Include,
+        os_junk: cmdr_fs::os_junk_files::OsJunkFiles::Include,
     };
     let (mut files, mut dirs) = (Vec::new(), Vec::new());
     let (mut total_bytes, mut dedup_bytes) = (0u64, 0u64);
@@ -80,7 +81,7 @@ fn publish_local_preview(engine: &TestOperations, preview_id: &str, sources: &[P
 /// The boot volume as production registers it: rooted at `/`, so the
 /// preview's absolute paths are the volume's own paths.
 fn boot_volume() -> Arc<dyn Volume> {
-    Arc::new(LocalPosixVolume::local_folder(
+    Arc::new(LocalVolume::local_folder(
         "Macintosh HD",
         PathBuf::from("/"),
         crate::host::testing::pane_order_host(),
@@ -109,7 +110,7 @@ fn plant_linked_folder(root: &Path) -> PathBuf {
 }
 
 async fn read_dest(dest: &Arc<dyn Volume>, path: &str) -> Vec<u8> {
-    dest.read_range(Path::new(path), 0, 1024)
+    dest.read_range(AppPath::from_normalized(path).expect("a canonical path"), 0, 1024)
         .await
         .unwrap_or_else(|e| panic!("{path} should have landed: {e:?}"))
 }
@@ -130,9 +131,9 @@ async fn a_selected_link_to_a_folder_copies_as_the_folder_through_a_preview() {
         "op-selected-link-folder",
         &make_state(&engine),
         boot_volume(),
-        std::slice::from_ref(&link),
+        &crate::testing::app_paths_of(std::slice::from_ref(&link)),
         Arc::clone(&dest),
-        Path::new("/"),
+        &crate::testing::app_path_of(Path::new("/")),
         &config_with_preview(preview_id),
     )
     .await;
@@ -158,9 +159,9 @@ async fn a_selected_link_counts_what_it_points_at() {
         "op-selected-link-totals",
         &make_state(&engine),
         boot_volume(),
-        std::slice::from_ref(&link),
+        &crate::testing::app_paths_of(std::slice::from_ref(&link)),
         dest_volume(),
-        Path::new("/"),
+        &crate::testing::app_path_of(Path::new("/")),
         &config_with_preview(preview_id),
     )
     .await;
@@ -203,9 +204,9 @@ async fn a_selected_link_to_a_file_copies_the_file_through_a_preview() {
         "op-selected-link-file",
         &make_state(&engine),
         boot_volume(),
-        std::slice::from_ref(&link),
+        &crate::testing::app_paths_of(std::slice::from_ref(&link)),
         Arc::clone(&dest),
-        Path::new("/"),
+        &crate::testing::app_path_of(Path::new("/")),
         &config_with_preview(preview_id),
     )
     .await;
@@ -236,9 +237,9 @@ async fn a_selected_link_moved_through_a_preview_removes_the_link_never_the_targ
         "op-selected-link-move",
         &make_state(&engine),
         boot_volume(),
-        std::slice::from_ref(&link),
+        &crate::testing::app_paths_of(std::slice::from_ref(&link)),
         Arc::clone(&dest),
-        Path::new("/"),
+        &crate::testing::app_path_of(Path::new("/")),
         &config_with_preview(preview_id),
     )
     .await;

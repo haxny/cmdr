@@ -27,7 +27,7 @@
     import RenameOverlay from '../rename/RenameOverlay.svelte'
     import { shouldMountRenameEditor } from '../rename/rename-mount'
     import { glyphFor, labelFor } from '../git/status-column'
-    import { getImageIndexBadge, getFolderCoverageBadge } from './file-list-utils'
+    import { getImageIndexBadge, getFolderCoverageBadge, rowBadgeFor } from './file-list-utils'
     import { fileRowAttributes, fileRowName, renderedCursorRow, rowSizeText } from './file-row-a11y'
     import { createFullListCache } from './full-list-cache.svelte'
     import { createListFocus } from './list-focus.svelte'
@@ -64,6 +64,7 @@
         hasSizeMismatch,
         extCellText,
         wordResticSnapshot,
+        rowDescription,
         getNameColumnText,
         pickSizeDisplay,
         isHiddenRowDimmed,
@@ -96,6 +97,9 @@
     import type { RenameState, RenameSessionId } from '../rename/rename-state.svelte'
     import type { RenameStepDirection } from '../rename/rename-step'
     import { formatByteSizeTiered } from '#lib/units/index.js'
+    import type { ListWords } from './list-words'
+    import { cursorRowCount, trailingRowIndex, trailingRowWithin, type TrailingRow } from './trailing-row'
+    import TrailingActionRow from './TrailingActionRow.svelte'
 
     interface Props {
         listingId: string
@@ -112,6 +116,8 @@
         totalCount: number
         /** Hidden items the pane hides while it shows no rows: the empty state's hint (`EmptyFolderState`). */
         hiddenCount?: number
+        /** The pane kind's own words for the `..` row, the empty state, and (Full) the Ext header. */
+        listWords?: ListWords
         includeHidden: boolean
         cacheGeneration?: number
         /**
@@ -208,6 +214,10 @@
         listLabel?: string
         /** The cursor row just landed as the active descendant after focus or a navigation. */
         onCursorRowLanded?: () => void
+        /** The kind's last action row, drawn after every entry (`trailing-row.ts`). */
+        trailingRow?: TrailingRow
+        /** Runs the trailing row (a double-click or double tap on it). */
+        onActivateTrailingRow?: () => void
     }
 
     const {
@@ -216,6 +226,7 @@
         volumeId,
         totalCount,
         hiddenCount = 0,
+        listWords,
         includeHidden,
         cacheGeneration = 0,
         softRefreshTick = 0,
@@ -256,7 +267,13 @@
         loadingOverlay,
         listLabel,
         onCursorRowLanded,
+        trailingRow,
+        onActivateTrailingRow,
     }: Props = $props()
+
+    /** Every row the list draws: the entries (`..` included, `totalCount`) and the trailing row. */
+    const rowCount = $derived(cursorRowCount(totalCount, trailingRow))
+    const trailingIndex = $derived(trailingRowIndex(totalCount, trailingRow))
 
     // Unique per mounted list, so the two panes (and a search-results list) never render the same row id.
     const listId = $props.id()
@@ -455,6 +472,8 @@
      * widths measured with the `showExtensionInName` SETTING, never the fitted
      * layout, or a dropped Ext would measure 0 and fit again.
      */
+    /** Whether the Size column takes a track: off only for a kind whose rows carry no sizes (a share list). */
+    const showSizeColumn = $derived(listWords?.rowsHaveNoSizes !== true)
     const columnFit = $derived(
         fitFullListColumns({
             rowAreaWidth: listClientWidth,
@@ -462,6 +481,8 @@
             gitWidth: gitColumnVisible ? GIT_COLUMN_WIDTH : 0,
             widths: fitWidths,
             scale: getEffectiveScale(),
+            hasDates: listWords?.rowsHaveNoDates !== true,
+            hasSizes: showSizeColumn,
         }),
     )
     const showDateColumn = $derived(columnFit.showDate)
@@ -473,12 +494,15 @@
     const extInName = $derived(showExtensionInName || !columnFit.showExt)
 
     const gridTemplate = $derived.by(() => {
-        const icon = `${String(iconColWidth)}px`
-        const ext = extInName ? '' : `${String(columnWidths.ext)}px `
-        const size = `${String(columnWidths.size)}px`
-        const date = showDateColumn ? ` ${String(columnWidths.date)}px` : ''
-        const git = gitColumnVisible ? `${String(GIT_COLUMN_WIDTH)}px ` : ''
-        return `${icon} 1fr ${git}${ext}${size}${date}`
+        const px = (width: number) => `${String(width)}px`
+        return [
+            px(iconColWidth),
+            '1fr',
+            ...(gitColumnVisible ? [px(GIT_COLUMN_WIDTH)] : []),
+            ...(extInName ? [] : [px(columnWidths.ext)]),
+            ...(showSizeColumn ? [px(columnWidths.size)] : []),
+            ...(showDateColumn ? [px(columnWidths.date)] : []),
+        ].join(' ')
     })
     /**
      * `.listbox-region`'s gutter sits ABOVE the spacer in the scroll content, so the
@@ -497,7 +521,7 @@
             bufferSize,
             containerSize: rowAreaHeight,
             scrollOffset: spacerScrollTop,
-            totalItems: totalCount,
+            totalItems: rowCount,
         }),
     )
 
@@ -515,21 +539,16 @@
     const firstVisibleGlobalIndex = $derived(rowHeight > 0 ? Math.floor(spacerScrollTop / rowHeight) : 0)
     const lastVisibleGlobalIndex = $derived(
         rowHeight > 0 && rowAreaHeight > 0
-            ? Math.min(totalCount - 1, Math.floor((spacerScrollTop + rowAreaHeight - 1) / rowHeight))
+            ? Math.min(rowCount - 1, Math.floor((spacerScrollTop + rowAreaHeight - 1) / rowHeight))
             : -1,
     )
     const isParentRowVisible = $derived(hasParent && firstVisibleGlobalIndex === 0)
 
-    $effect(() => {
-        // Re-run when the scale settles (canvas measurer was just invalidated).
-        // Reading the tick keeps it as a Svelte dep without affecting any logic.
-        dependOn(scaleSettleTick)
-        const first = firstVisibleGlobalIndex
-        const last = lastVisibleGlobalIndex
+    /** The cached entries on screen, by UI index range (`..` excluded). */
+    function cachedEntriesBetween(first: number, last: number): FileEntry[] {
         const parentOffset = hasParent ? 1 : 0
         const firstBackend = Math.max(0, first - parentOffset)
         const lastBackend = last - parentOffset
-
         const entries = cache.entries
         const range = cache.range
         const visible: FileEntry[] = []
@@ -538,6 +557,16 @@
                 visible.push(entries[i - range.start])
             }
         }
+        return visible
+    }
+
+    $effect(() => {
+        // Re-run when the scale settles (canvas measurer was just invalidated).
+        // Reading the tick keeps it as a Svelte dep without affecting any logic.
+        dependOn(scaleSettleTick)
+        const first = firstVisibleGlobalIndex
+        const last = lastVisibleGlobalIndex
+        const visible = cachedEntriesBetween(first, last)
 
         const parentStats = isParentRowVisible ? cache.parentDirStats : null
         if (visible.length === 0 && !parentStats) return
@@ -563,6 +592,9 @@
             sizeFormatOpts,
             isRestricted,
             showExtensionInName,
+            extHeader: listWords?.extHeader,
+            extProse: listWords?.extIsProse,
+            dateHeader: listWords?.dateHeader,
         })
         // Which rows are on screen and how they're measured: while this stays put, only in-place
         // data changed (index sizes, the hourglass), and `holdSizeColumnWidth` keeps Size from
@@ -581,6 +613,7 @@
             dateFallbackNote,
             showSizeMismatchWarning,
             showExtensionInName,
+            listWords?.extIsProse === true,
             spacePause !== undefined,
             scale,
         ].join('|')
@@ -621,16 +654,26 @@
     }
 
     /** Fetches the entries the current virtual window needs. */
+    // The window over the ENTRY rows: the trailing row is no entry, so the cache never fetches it.
+    const entryWindowEnd = $derived(Math.min(virtualWindow.endIndex, totalCount))
+
     function fetchVisibleRange(force = false): void {
-        void cache.fetch({ startIndex: virtualWindow.startIndex, endIndex: virtualWindow.endIndex, force })
+        void cache.fetch({ startIndex: virtualWindow.startIndex, endIndex: entryWindowEnd, force })
     }
 
     const visibleFiles = $derived.by(() =>
-        cache.windowRows({ startIndex: virtualWindow.startIndex, endIndex: virtualWindow.endIndex }),
+        cache.windowRows({ startIndex: virtualWindow.startIndex, endIndex: entryWindowEnd }),
+    )
+
+    /** The trailing row's index while the window reaches it, else `null`. */
+    const renderedTrailingIndex = $derived(
+        trailingRowWithin(trailingIndex, virtualWindow.startIndex, virtualWindow.endIndex),
     )
 
     // What `aria-activedescendant` may name: the cursor row, only while it's rendered.
-    const cursorRow = $derived(renderedCursorRow(listId, cursorIndex, visibleFiles))
+    const cursorRow = $derived(
+        renderedCursorRow(listId, cursorIndex, visibleFiles, { index: renderedTrailingIndex }),
+    )
     // The listbox, not the scroller around it: focus and `aria-activedescendant` share one element.
     let listboxElement: HTMLDivElement | undefined = $state()
     /** The renamed row's empty name slot, which `RenameOverlay` lays the field over. */
@@ -676,6 +719,11 @@
     // Selects and initiates drag tracking. `planRowMouseDown` (full-list-mouse.ts)
     // owns the decision and the drag payload; this only performs it.
     function handleMouseDown(event: MouseEvent, index: number) {
+        // The trailing row only takes the cursor: no modifier selects it, and it never drags.
+        if (index === trailingIndex) {
+            onSelect({ index })
+            return
+        }
         const plan = planRowMouseDown({
             event,
             index,
@@ -684,6 +732,7 @@
             getEntryAt: cache.getEntryAt,
             pressedPane,
             volumeId,
+            currentPath,
             includeHidden,
             usingStaticEntries,
             isRenaming: renameState?.active ?? false,
@@ -726,6 +775,10 @@
         hold: handleMouseDown,
         activate: (actualIndex) => {
             cancelClickToRename()
+            if (actualIndex === trailingIndex) {
+                onActivateTrailingRow?.()
+                return
+            }
             const entry = cache.getEntryAt(actualIndex)
             if (entry) onNavigate(entry)
         },
@@ -786,7 +839,7 @@
     // read sees the clamped value; declared before the refresh effect below so its
     // fetch already uses the corrected window.
     $effect(() => {
-        dependOn(totalCount, rowAreaHeight, rowHeight)
+        dependOn(rowCount, rowAreaHeight, rowHeight)
         untrack(() => {
             if (!scrollContainer || scrollContainer.scrollTop === scrollTop) return
             scrollTop = scrollContainer.scrollTop
@@ -856,10 +909,13 @@
         {dateFallbackNote}
         showExtensionInName={extInName}
         {showDateColumn}
+        {showSizeColumn}
         {gitColumnVisible}
         {skipTransition}
         {scrollbarWidth}
         {clearsSortLabel}
+        extHeader={listWords?.extHeader}
+        dateHeader={listWords?.dateHeader}
         {onSortChange}
         {onSortMenu}
     />
@@ -890,7 +946,8 @@
             role="listbox"
             aria-multiselectable="true"
             aria-label={listLabel ?? tString('fileExplorer.list.fileListAriaLabel')}
-            aria-activedescendant={listFocus.activeDescendant()}
+            aria-activedescendant={loadingOverlay ? undefined : listFocus.activeDescendant()}
+            aria-busy={loadingOverlay ? 'true' : undefined}
             tabindex="-1"
             onfocus={listFocus.handleFocus}
             onblur={listFocus.handleBlur}
@@ -935,7 +992,7 @@
                         {...fileRowAttributes({
                             listId,
                             globalIndex,
-                            totalCount,
+                            totalCount: rowCount,
                             isMarked: selectedIndices.has(globalIndex),
                             name: fileRowName({
                                 entry: file,
@@ -943,16 +1000,20 @@
                                 isRestricted: fileIsRestricted,
                                 details: {
                                     host: extInName ? undefined : file.resticMeta?.hostname,
-                                    size: rowSizeText({
-                                        override: sizeOverride.override,
-                                        triads: sizeTriads,
-                                        dirState: dirSizeState,
-                                    }),
+                                    description: extInName ? undefined : rowDescription(file),
+                                    size: showSizeColumn
+                                        ? rowSizeText({
+                                              override: sizeOverride.override,
+                                              triads: sizeTriads,
+                                              dirState: dirSizeState,
+                                          })
+                                        : undefined,
                                     // Named even when a narrow pane hides the date column: a screen
                                     // reader hears the same row at any width.
-                                    date: { column: dateColumn, text: date.text },
+                                    date: { column: dateColumn, text: date.text, label: listWords?.dateHeader },
                                     gitStatus: gitStatus ? labelFor(gitStatus) : undefined,
                                 },
+                                parentRowName: listWords?.parentRowName,
                             }),
                         })}
                         class="file-entry"
@@ -987,6 +1048,7 @@
                     >
                         <FileIcon
                             {file}
+                            statusBadge={rowBadgeFor(file)}
                             syncStatus={syncStatusMap[file.path]}
                             {imageIndexBadge}
                             dimmed={rowIsHiddenDimmed}
@@ -1044,6 +1106,7 @@
                                 ></span>
                             {/if}
                         {/if}
+                        {#if showSizeColumn}
                         <span
                             class="col-size"
                             aria-label={sizeOverride.tooltip ?? sizeOverride.override}
@@ -1135,6 +1198,7 @@
                                 >
                             {/if}
                         </span>
+                        {/if}
                         {#if showDateColumn}
                             <!-- Every date the entry carries, built on hover only: a row renders far more often than anyone hovers it. -->
                             <span class="col-date" use:tooltip={{ html: () => buildDateTooltip(file, formattedDate, dateColumn).html }}>
@@ -1145,6 +1209,22 @@
                         {/if}
                     </div>
                 {/each}
+                {#if trailingRow && renderedTrailingIndex !== null}
+                    {@const trailingAt = renderedTrailingIndex}
+                    <TrailingActionRow
+                        row={trailingRow}
+                        {listId}
+                        index={trailingAt}
+                        {rowCount}
+                        isUnderCursor={trailingAt === cursorIndex}
+                        isStriped={stripedRows && trailingAt % 2 === 1}
+                        {rowHeight}
+                        onPress={() => { onSelect({ index: trailingAt }) }}
+                        onPointerDown={(e: PointerEvent) => { rowActivation.onPointerDown(e, trailingAt) }}
+                        onClick={() => { rowActivation.onClick(trailingAt) }}
+                        onDoubleClick={() => { rowActivation.onDoubleClick(trailingAt) }}
+                    />
+                {/if}
             </div>
         </div>
         </div>
@@ -1182,7 +1262,7 @@
     {:else if (hasParent ? totalCount - 1 : totalCount) === 0}
         <!-- Laid over the row area, beside the listbox, never in it (an EMPTY listbox is
              fine): see `EmptyFolderState`. Inside the block scroller it sat right under `..`. -->
-        <EmptyFolderState {hiddenCount} />
+        <EmptyFolderState {hiddenCount} emptyText={listWords?.emptyText} />
     {/if}
     </div>
 </div>
@@ -1210,8 +1290,19 @@
     }
 
     /* The previous folder's rows stay laid out (scroll and measurements hold) but
-       unpainted and out of the a11y tree while the loading view stands in for them. */
+       unpainted and out of the a11y tree while the loading view stands in for them.
+       ❗ The listbox itself stays visible: it holds the pane's focus, and WebKit drops a
+       hidden element's focus to `<body>`, which left arrows and Escape (cancel the load)
+       going nowhere. It paints nothing of its own, and says `aria-busy` meanwhile. */
     .full-list.is-covered {
+        visibility: hidden;
+    }
+
+    .is-covered .listbox-region {
+        visibility: visible;
+    }
+
+    .is-covered .listbox-region > :global(*) {
         visibility: hidden;
     }
 

@@ -147,6 +147,12 @@ pub enum ContentTool {
     MultiRename,
     /// `cmdr://logs`, the one resource that reads a file's text.
     CmdrLogs,
+    /// `about_item`: no contents, but what Cmdr's Full Disk Access reads about an item (where it
+    /// was downloaded from, when it was last opened), which a process without it can't.
+    AboutItem,
+    /// The "Tell me about this" card's verdict, whose short look inside a file goes through
+    /// `inspect_file`'s core and its gate.
+    AboutVerdict,
 }
 
 /// Why an AI tool wasn't given a file's contents.
@@ -304,7 +310,7 @@ impl LogLine {
     pub fn now(event: SecurityEvent) -> Self {
         Self {
             v: FORMAT_VERSION,
-            at: chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true),
+            at: crate::timestamps::now_rfc3339_millis_z(),
             event,
         }
     }
@@ -509,6 +515,11 @@ mod tests {
             "{json}"
         );
         assert!(line.at.ends_with('Z'), "UTC, not local time: {}", line.at);
-        chrono::DateTime::parse_from_rfc3339(&line.at).expect("ISO 8601");
+        let parsed = crate::timestamps::parse_rfc3339(&line.at).expect("parses");
+        assert_eq!(
+            crate::timestamps::rfc3339_millis_z(parsed),
+            line.at,
+            "always three digits and `Z`"
+        );
     }
 }

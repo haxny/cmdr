@@ -4,8 +4,9 @@
 //! because the operation outlives the call that started it, and two in-memory connections are
 //! two different databases. This is the production shape.
 
+use cmdr_fs::app_path;
+use cmdr_fs::app_path::AppPathBuf;
 use std::collections::HashMap;
-use std::path::PathBuf;
 use std::sync::Arc;
 
 use rusqlite::Connection;
@@ -23,6 +24,18 @@ use cmdr_operations::testing::CollectorEventSink;
 use cmdr_operations::{
     OperationEventSink, SourceItemOutcome, WriteOperationType, WriteSettledEvent, WriteSourceItemDoneEvent,
 };
+
+/// A scratch path as the proposal store holds it: app text (`C:/…` on Windows), as the
+/// drive index hands the agent a path, ❌ never the native `C:\…` spelling, which the
+/// approval's command edge refuses. Its TEXT (`to_text`), ❌ never `into_string`: while escapes
+/// aren't live that spells an escape-range name as escapes the store reads back as another file.
+fn stored_text(path: &std::path::Path) -> String {
+    AppPathBuf::from_native(path)
+        .expect("a scratch path is an app path")
+        .to_text()
+        .expect("a Unicode scratch path has text")
+        .into_owned()
+}
 
 /// A trash group over two sources on a real file DB, plus a second connection for the
 /// decorator to own.
@@ -62,7 +75,10 @@ fn sink_over(
     reporting: Connection,
 ) -> (Arc<CollectorEventSink>, ProposalReportingSink) {
     let collector = Arc::new(CollectorEventSink::new());
-    let op_ids: HashMap<PathBuf, i64> = ops.iter().map(|op| (PathBuf::from(&op.source_path), op.id)).collect();
+    let op_ids: HashMap<AppPathBuf, i64> = ops
+        .iter()
+        .filter_map(|op| Some((super::decorator::op_key(&op.source_path)?, op.id)))
+        .collect();
     let sink = ProposalReportingSink::new(collector.clone(), group_id, op_ids, reporting, None);
     (collector, sink)
 }
@@ -218,6 +234,70 @@ fn a_group_the_decorator_settled_survives_the_next_launch_sweep() {
     assert_eq!(group_status(&conn, group_id), ProposalStatus::Completed);
 }
 
+/// #1524: a suggestion proposed while another one ran names a file that run then trashed. At the
+/// run's settle the later op learns its file is gone, so it can't be approved into a refusal,
+/// and a group left with nothing to offer retires. (A skipped file staying put:
+/// `store/proposals/tests/overlap.rs`.)
+#[test]
+fn a_settled_run_retires_other_suggestions_ops_on_the_files_it_changed() {
+    let dir = TestDir::new("bridge_handled_elsewhere");
+    let (conn, reporting, group_id, ops) = fixture(&dir);
+    crate::agent::store::proposals::record_acceptance(
+        &conn,
+        group_id,
+        0,
+        &crate::agent::store::proposals::OpSelection::all_except(&[]),
+        200,
+    )
+    .expect("preflight");
+    crate::agent::store::proposals::claim_group_for_execution(&conn, group_id, 200).expect("claim");
+    // Proposed while the run is in flight: an approved group is the user's answer, so nothing
+    // supersedes it, and these overlap it.
+    let later_group = |paths: &[&str]| {
+        let set_id = create_sweep(&conn, &NewSweep::default(), 210).expect("sweep");
+        create_group(
+            &conn,
+            set_id,
+            &NewGroup {
+                intent: GroupIntent::Trash {
+                    sources: paths
+                        .iter()
+                        .map(|path| NewOp {
+                            source_path: (*path).to_string(),
+                            snapshot: None,
+                        })
+                        .collect(),
+                },
+                source_volume_id: "root".to_string(),
+                display_name: "later".to_string(),
+                rationale: None,
+                selector: None,
+            },
+            210,
+        )
+        .expect("group")
+    };
+    // Each names its own file: two PENDING groups never share one (newest wins).
+    let shrinks = later_group(&["/Users/someone/Downloads/one.dmg", "/Users/someone/Downloads/three.dmg"]);
+    let retires = later_group(&["/Users/someone/Downloads/two.dmg"]);
+    let (_collector, sink) = sink_over(&ops, group_id, reporting);
+
+    sink.emit_source_item_done(done("/Users/someone/Downloads/one.dmg", SourceItemOutcome::Done));
+    sink.emit_source_item_done(done("/Users/someone/Downloads/two.dmg", SourceItemOutcome::Done));
+    sink.emit_settled(settled());
+
+    assert_eq!(
+        status_of_op(&conn, shrinks, "/Users/someone/Downloads/one.dmg"),
+        OpStatus::HandledElsewhere
+    );
+    assert_eq!(
+        status_of_op(&conn, shrinks, "/Users/someone/Downloads/three.dmg"),
+        OpStatus::Pending
+    );
+    assert_eq!(group_status(&conn, shrinks), ProposalStatus::Pending);
+    assert_eq!(group_status(&conn, retires), ProposalStatus::Retired);
+}
+
 /// ⚠️ **An approval's real outcome is only known at SETTLE.** Recording it at the claim would
 /// tell the agent the user got what they approved; here, one of the two files was skipped, and
 /// the lesson has to say so or the agent learns from a claim rather than from what happened.
@@ -229,7 +309,10 @@ fn what_the_agent_learns_from_an_approval_is_what_actually_ran() {
     std::fs::create_dir_all(&memory_root).expect("memory root");
     let memory = crate::agent::memory::MemoryStore::new(&memory_root);
     let collector = Arc::new(CollectorEventSink::new());
-    let op_ids: HashMap<PathBuf, i64> = ops.iter().map(|op| (PathBuf::from(&op.source_path), op.id)).collect();
+    let op_ids: HashMap<AppPathBuf, i64> = ops
+        .iter()
+        .filter_map(|op| Some((super::decorator::op_key(&op.source_path)?, op.id)))
+        .collect();
     let sink = ProposalReportingSink::new(collector, group_id, op_ids, reporting, Some(memory));
 
     sink.emit_source_item_done(done("/Users/someone/Downloads/one.dmg", SourceItemOutcome::Done));
@@ -254,9 +337,9 @@ async fn the_binding_holds_what_preflight_saw_not_what_the_agent_saw() {
     let reviewed = dir.join("reviewed.dmg");
     std::fs::write(&reviewed, b"as reviewed").expect("seed");
 
-    let volume = cmdr_local::LocalPosixVolume::local_folder("Root", "/", crate::volume_host::host());
+    let volume = cmdr_local::LocalVolume::local_folder("Root", "/", crate::volume_host::host());
     let sources = vec![reviewed.clone()];
-    let expected = super::capture_expected_sources(&volume, &sources).await;
+    let expected = super::capture_expected_sources(&volume, &sources).await.expected;
 
     // Somebody rewrites it between the review and the operation getting its turn.
     std::fs::write(&reviewed, b"edited while it waited in the queue").expect("rewrite");
@@ -282,9 +365,9 @@ async fn an_untouched_source_survives_its_own_binding() {
     let reviewed = dir.join("reviewed.dmg");
     std::fs::write(&reviewed, b"as reviewed").expect("seed");
 
-    let volume = cmdr_local::LocalPosixVolume::local_folder("Root", "/", crate::volume_host::host());
+    let volume = cmdr_local::LocalVolume::local_folder("Root", "/", crate::volume_host::host());
     let sources = vec![reviewed.clone()];
-    let expected = super::capture_expected_sources(&volume, &sources).await;
+    let expected = super::capture_expected_sources(&volume, &sources).await.expected;
 
     let sink = CollectorEventSink::new();
     let kept = cmdr_operations::testing::retain_bound_sources(
@@ -307,8 +390,9 @@ async fn a_source_that_vanished_before_preflight_is_left_out_of_the_binding() {
     let dir = TestDir::new("bridge_live_binding_gone");
     let gone = dir.join("gone.dmg");
 
-    let volume = cmdr_local::LocalPosixVolume::local_folder("Root", "/", crate::volume_host::host());
-    let expected = super::capture_expected_sources(&volume, std::slice::from_ref(&gone)).await;
+    let volume = cmdr_local::LocalVolume::local_folder("Root", "/", crate::volume_host::host());
+    let preflight = super::capture_expected_sources(&volume, std::slice::from_ref(&gone)).await;
+    assert_eq!(preflight.nothing_left(), Some(super::NothingLeft::Gone));
 
     let sink = CollectorEventSink::new();
     let kept = cmdr_operations::testing::retain_bound_sources(
@@ -316,22 +400,99 @@ async fn a_source_that_vanished_before_preflight_is_left_out_of_the_binding() {
         "op-1",
         WriteOperationType::Trash,
         &cmdr_operations::testing::new_operation_state(app_engine(), std::time::Duration::ZERO),
-        Some(&expected),
+        Some(&preflight.expected),
         vec![gone],
     );
 
     assert!(kept.is_none());
 }
 
-/// Registers the local-FS "root" volume the bridge resolves a group's sources through.
+/// #1524: a file whose folder won't let Cmdr look is NOT gone, so a batch left with nothing says
+/// "couldn't read", never "isn't there". Typed by the errno's kind, never its message.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_source_that_refuses_its_stat_reads_as_unreadable_not_gone() {
+    use std::os::unix::fs::PermissionsExt;
+    // Root stats through a `0o000` folder, so nothing refuses (the Linux Docker lane runs as root).
+    if cmdr_fs::testing::is_root() {
+        return;
+    }
+    let dir = TestDir::new("bridge_live_binding_unreadable");
+    let locked = dir.join("locked");
+    std::fs::create_dir_all(&locked).expect("folder");
+    let inside = locked.join("hidden.dmg");
+    std::fs::write(&inside, b"here").expect("seed");
+    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).expect("lock");
+
+    let volume = cmdr_local::LocalVolume::local_folder("Root", "/", crate::volume_host::host());
+    let preflight = super::capture_expected_sources(&volume, std::slice::from_ref(&inside)).await;
+    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755)).expect("unlock");
+
+    assert_eq!(preflight.nothing_left(), Some(super::NothingLeft::Unreadable));
+}
+
+/// One readable file means something runs, so there's no "nothing left" to word.
+#[tokio::test]
+async fn one_present_file_leaves_something_to_run() {
+    let dir = TestDir::new("bridge_live_binding_some");
+    let here = dir.join("here.dmg");
+    std::fs::write(&here, b"here").expect("seed");
+
+    let volume = cmdr_local::LocalVolume::local_folder("Root", "/", crate::volume_host::host());
+    let preflight = super::capture_expected_sources(&volume, &[here, dir.join("gone.dmg")]).await;
+
+    assert_eq!(preflight.nothing_left(), None);
+}
+
+/// #1524's item-4 twin: preflight stats the path the review's live facts stat, the stored text
+/// decoded through the app path (`wire_path::read_on_volume`, then the engine's own crossing),
+/// ❌ never the text as a `PathBuf`. The cases are where the two could part: a name holding an
+/// escape-range code point (stored literally while escapes aren't live, as escapes once they
+/// are: `stored_text` writes the text either way), and a trailing `/`, which the app path drops
+/// and a stat of a file refuses.
+#[cfg(unix)]
+#[tokio::test]
+async fn preflight_stats_the_path_the_live_facts_stat() {
+    let dir = TestDir::new("bridge_escape_range_name");
+    let odd = char::from_u32(0x10_FEFF).expect("a scalar value");
+    let file = dir.join(format!("caf{odd}.txt"));
+    std::fs::write(&file, b"here").expect("seed");
+    let volume = cmdr_local::LocalVolume::local_folder("Root", "/", crate::volume_host::host());
+
+    for stored in [stored_text(&file), format!("{}/", stored_text(&file))] {
+        let live = crate::commands::wire_path::read_on_volume(&stored).expect("the live facts' app path");
+        let typed = crate::commands::wire_path::start_paths([stored.as_str()]).expect("the start's app path");
+
+        let spelled = super::stored_spellings(&typed);
+        let preflight = super::capture_expected_sources(&volume, &spelled).await;
+
+        assert_eq!(
+            spelled[0],
+            live.to_native().expect("a local path"),
+            "{stored:?}: the file the live facts stat"
+        );
+        assert_eq!(spelled[0], file, "{stored:?}: the file on disk");
+        assert_eq!(
+            preflight.nothing_left(),
+            None,
+            "{stored:?}: the file is there, so it's bound"
+        );
+    }
+}
+
+/// Registers the local-FS "root" volume the bridge resolves a group's sources through, rooted
+/// at the scratch folder's filesystem root (`/`, or its drive on Windows, where `/` is a
+/// drive-relative path), as the real `root` volume is.
 fn ensure_root_volume() {
     use crate::file_system::volume::manager::get_volume_manager;
-    use cmdr_local::LocalPosixVolume;
+    use cmdr_local::LocalVolume;
+    let scratch = cmdr_fs::testing::scratch_root();
+    let fs_root = scratch.ancestors().last().expect("an absolute path has a root");
     get_volume_manager().register_if_absent(
         "root",
-        Arc::new(LocalPosixVolume::local_folder(
+        Arc::new(LocalVolume::local_folder(
             "Test root",
-            "/",
+            fs_root,
             crate::volume_host::host(),
         )),
     );
@@ -343,7 +504,11 @@ fn vanished_rename_group(dir: &TestDir) -> (Connection, Connection, i64) {
     let db_path = dir.join("main.db");
     let conn = open_write_connection(&db_path).expect("open");
     let set_id = create_sweep(&conn, &NewSweep::default(), 100).expect("sweep");
-    let parent = dir.join("shots").display().to_string();
+    // A stored place is an app path (`C:/Users/…` on Windows), as the tool that proposes it
+    // writes one.
+    let parent = AppPathBuf::from_native(&dir.join("shots"))
+        .expect("a scratch dir is an app path")
+        .into_string();
     let group_id = create_group(
         &conn,
         set_id,
@@ -393,8 +558,11 @@ async fn an_approval_the_engine_refuses_returns_the_group_to_pending() {
     .expect("the store answers");
 
     assert!(
-        matches!(outcome, super::ApprovalOutcome::Refused(_)),
-        "nothing could start: {outcome:?}"
+        matches!(
+            outcome,
+            super::ApprovalOutcome::Refused(super::ApprovalRefusal::NothingToRun(super::NothingLeft::Gone))
+        ),
+        "nothing could start, because the file is gone, ❌ not unreadable (#1524): {outcome:?}"
     );
     assert_eq!(
         group_status(&conn, group_id),
@@ -519,12 +687,9 @@ async fn a_trash_group_approved_as_a_permanent_delete_on_a_drive_with_no_trash_d
     use crate::file_system::volume::{InMemoryVolume, Volume};
     let volume_id = "bridge-no-trash-delete-test";
     let volume = Arc::new(InMemoryVolume::new("testshare"));
+    volume.create_directory(app_path!("/public")).await.expect("seed dir");
     volume
-        .create_directory(std::path::Path::new("/public"))
-        .await
-        .expect("seed dir");
-    volume
-        .create_file(std::path::Path::new("/public/old.iso"), b"an old image")
+        .create_file(app_path!("/public/old.iso"), b"an old image")
         .await
         .expect("seed file");
     let _registration = TestVolumeRegistration::install(volume_id, volume.clone() as Arc<dyn Volume>);
@@ -537,7 +702,7 @@ async fn a_trash_group_approved_as_a_permanent_delete_on_a_drive_with_no_trash_d
     let gone = || {
         tokio::task::block_in_place(|| {
             tokio::runtime::Handle::current()
-                .block_on(volume.get_metadata(std::path::Path::new("/public/old.iso")))
+                .block_on(volume.get_metadata(app_path!("/public/old.iso")))
                 .is_err()
         })
     };
@@ -573,7 +738,7 @@ async fn an_approved_delete_group_on_the_local_disk_records_its_op_done() {
         &NewGroup {
             intent: GroupIntent::Delete {
                 sources: vec![NewOp {
-                    source_path: file.display().to_string(),
+                    source_path: stored_text(&file),
                     snapshot: None,
                 }],
             },
@@ -701,7 +866,7 @@ async fn a_rename_the_review_started_settles_its_group_and_its_thread_line() {
         ..NewSweep::default()
     };
     let set_id = create_sweep(&conn, &sweep, 100).expect("sweep");
-    let parent = dir.join("shots").display().to_string();
+    let parent = stored_text(&dir.join("shots"));
     std::fs::create_dir_all(dir.join("shots")).expect("parent");
     std::fs::write(dir.join("shots").join("old.png"), b"pixels").expect("seed");
     let group_id = create_group(
@@ -733,12 +898,17 @@ async fn a_rename_the_review_started_settles_its_group_and_its_thread_line() {
     )
     .expect("preflight");
     let ops = page_ops(&conn, group_id, 10, 0).expect("ops");
-    let sources: Vec<PathBuf> = ops.iter().map(|op| PathBuf::from(&op.source_path)).collect();
+    let typed =
+        crate::commands::wire_path::start_paths(ops.iter().map(|op| op.source_path.as_str())).expect("app paths");
+    let sources = super::stored_spellings(&typed);
     let volume = crate::file_system::volume::manager::get_volume_manager()
         .get("root")
         .expect("root volume");
-    let expected = super::capture_expected_sources(volume.as_ref(), &sources).await;
-    let rows = super::rename_rows(&parent, &ops, &expected).expect("rows");
+    let expected = super::capture_expected_sources(volume.as_ref(), &sources)
+        .await
+        .expected;
+    let parent = crate::commands::wire_path::start_path(&parent).expect("the parent's app path");
+    let rows = super::rename_rows(&parent, &ops, &sources, &expected).expect("rows");
     let ClaimOutcome::Claimed(claimed) = crate::agent::suggested_ops::approve(&conn, group_id, 200).expect("approve")
     else {
         panic!("the claim is refused");
@@ -799,9 +969,9 @@ async fn the_names_a_move_carries_are_keyed_by_the_sources_the_binding_keeps() {
     std::fs::write(&renamed, b"invoice").expect("seed");
     std::fs::write(&kept, b"receipt").expect("seed");
 
-    let volume = cmdr_local::LocalPosixVolume::local_folder("Root", "/", crate::volume_host::host());
+    let volume = cmdr_local::LocalVolume::local_folder("Root", "/", crate::volume_host::host());
     let sources = vec![renamed.clone(), kept.clone(), gone.clone()];
-    let expected = super::capture_expected_sources(&volume, &sources).await;
+    let expected = super::capture_expected_sources(&volume, &sources).await.expected;
     let op = |id: i64, path: &std::path::Path, name: Option<&str>| ProposalOp {
         id,
         group_id: 1,
@@ -820,7 +990,7 @@ async fn the_names_a_move_carries_are_keyed_by_the_sources_the_binding_keeps() {
     ];
 
     assert_eq!(
-        super::transfer_names(&ops, &expected),
+        super::transfer_names(&ops, &sources, &expected),
         vec![(renamed, "2026 OpenAI.pdf".to_string())]
     );
 }
@@ -842,7 +1012,7 @@ async fn an_approved_named_move_lands_each_file_under_its_name() {
     let conn = open_write_connection(&db_path).expect("open");
     let set_id = create_sweep(&conn, &NewSweep::default(), 100).expect("sweep");
     let transfer = |file: &str, name: Option<&str>| crate::agent::store::proposals::TransferOp {
-        source_path: inbox.join(file).display().to_string(),
+        source_path: stored_text(&inbox.join(file)),
         new_name: name.map(str::to_string),
         snapshot: None,
     };
@@ -853,7 +1023,9 @@ async fn an_approved_named_move_lands_each_file_under_its_name() {
             intent: GroupIntent::Move {
                 destination: crate::agent::store::proposals::WritableDestination::new(crate::location::Location {
                     volume_id: "root".to_string(),
-                    path: paid.display().to_string(),
+                    path: AppPathBuf::from_native(&paid)
+                        .expect("a scratch dir is an app path")
+                        .into_string(),
                 })
                 .expect("an ordinary folder"),
                 sources: vec![

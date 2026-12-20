@@ -1217,7 +1217,8 @@
     "confidence": "high",
     "exceptions": {
       "settings.indexing.overriddenBadge": "The badge sits inside the Indexation section, so it drops du disque to stay three words: Désactivé avec l'indexation.",
-      "settings.indexing.silencedDrives.label": "The prompts ask whether to index a drive; Demandes d'indexation names them without stacking disque."
+      "settings.indexing.silencedDrives.label": "The prompts ask whether to index a drive; Demandes d'indexation names them without stacking disque.",
+      "commands.handler.openTerminalHere.commandPromptNetworkFolder": "Windows-only toast: names a drive the way Windows does (Map network drive), the ruling's windows form."
     },
     "forms": "masculine (le disque, ce disque); network drive → disque réseau",
     "sources": "macOS Finder (Disque de démarrage, Disques externes)",
@@ -1263,10 +1264,7 @@
     "chosen": "Activer",
     "confidence": "high",
     "forms": "turn it on in Settings → Activez-la dans les Réglages; Couldn’t turn on X → Activation de X impossible; button Activer Ask Cmdr",
-    "sources": "macOS; catalog",
-    "exceptions": {
-      "servers.hub.emptyMessage": "turn on a computer or NAS means powering it on (allumer), not enabling a setting"
-    }
+    "sources": "macOS; catalog"
   },
   "encoding": {
     "chosen": "encodage",
@@ -1275,7 +1273,7 @@
     "sources": "MS terminology FRA; macOS"
   },
   "encrypted": {
-    "accept": ["chiffrement"],
+    "accept": ["chiffrement", "chiffrer", "chiffre"],
     "chosen": "chiffré",
     "confidence": "high",
     "forms": "agrees with its subject (archive chiffrée, fichier chiffré)",
@@ -1412,7 +1410,7 @@
     "chosen": "récupérer",
     "confidence": "high",
     "decision": "La visionneuse récupère d'abord le fichier",
-    "forms": "status noun Récupération…; title follows Finder’s progress moule (Préparation de la copie de « ^1 »), with the file name in « »",
+    "forms": "status noun Récupération…; title follows Finder’s progress moule (Préparation de la copie de « ^1 »), with the filename in « »",
     "sources": "macOS Réglages Système Localizable.json (Fetching… → Récupération…)"
   },
   "history": {
@@ -1488,7 +1486,7 @@
   "fingerprint": {
     "chosen": "empreinte",
     "confidence": "high",
-    "decision": "Le hub des serveurs : la feuille",
+    "decision": "Les serveurs : la feuille",
     "forms": "feminine; Key fingerprint → Empreinte de la clé; certificate → Empreinte du certificat (SHA-256)",
     "sources": "macOS Security Certificate.loctable (Fingerprints → Empreintes); Safari (empreinte numérique)"
   },
@@ -1889,7 +1887,7 @@
     "chosen": "adresse IP",
     "confidence": "high",
     "forms": "feminine: une adresse IP",
-    "sources": "MS terminology FRA (IP address → adresse IP); catalog (fileExplorer.network.browser.tooltip.resolving)"
+    "sources": "MS terminology FRA (IP address → adresse IP)"
   },
   "item": {
     "avoid": [
@@ -1929,7 +1927,7 @@
     "accept": ["phrase secrète"],
     "chosen": "fichier de clé",
     "confidence": "high",
-    "decision": "Le hub des serveurs : la feuille",
+    "decision": "Les serveurs : la feuille",
     "forms": "Key passphrase → Phrase secrète de la clé; mot de passe stays the account’s",
     "sources": "AuthenticationServices Localizable.strings (Passphrase → Phrase secrète, macOS 26.6.2 build 25G83, 2026-09-07)"
   },
@@ -1942,9 +1940,10 @@
     ],
     "chosen": "trousseau",
     "confidence": "high",
-    "decision": "Le hub des serveurs : la table",
+    "decision": "Les serveurs : la table",
     "forms": "the store → le trousseau (Mémoriser dans le trousseau); the app Keychain Access → Trousseaux d’accès (Apple’s plural); ai.secretError says Trousseau macOS",
-    "sources": "Keychain Access.app InfoPlist.loctable CFBundleDisplayName (macOS 26.6.2 build 25G83, 2026-09-06)"
+    "sources": "Keychain Access.app InfoPlist.loctable CFBundleDisplayName (macOS 26.6.2 build 25G83, 2026-09-06)",
+    "note": "Linux desktop branches: KDE's password store KDE Wallet → le portefeuille KDE (kwalletd6.po fr: Use the KDE wallet … → Utiliser le portefeuille KDE …, KDE Wallet Service → Service de portefeuilles de KDE; kwalletmanager.po: Wallet → Portefeuille), so Mémoriser dans le portefeuille KDE; KDE keeps KWalletManager as the app's name; GNOME's Passwords and Keys (Seahorse) → Mots de passe et clés, its keyring → trousseau (seahorse.po). Verified read-only on l10n.gnome.org seahorse.main fr.po and websvn.kde.org trunk/l10n-kf6 fr (kwallet/kwalletd6.po, kwalletmanager.po), 2026-11-18."
   },
   "keyword": {
     "accept": ["mots-clés"],
@@ -2016,7 +2015,10 @@
     "chosen": "liste",
     "confidence": "high",
     "forms": "the Servers list → la liste Serveurs (row name unquoted, as shipped); stops listing it → n’affiche plus",
-    "sources": "MS terminology FRA (list → liste); catalog (la liste, 33 uses)"
+    "sources": "MS terminology FRA (list → liste); catalog (la liste, 33 uses)",
+    "exceptions": {
+      "fileOperations.validation.notPortable.reservedName": "\"list\" is the verb here (a share lists the item under another name): afficher, as the ruling's stops listing it → n’affiche plus."
+    }
   },
   "listing": {
     "accept": ["consultation", "consulté", "consulter"],
@@ -2071,7 +2073,7 @@
     "sources": "MS terminology FRA"
   },
   "look-inside": {
-    "accept": ["regarde", "inspecter", "lit", "contenu"],
+    "accept": ["regarde", "inspecter", "lit", "contenu", "regard"],
     "chosen": "regarder à l’intérieur",
     "confidence": "high",
     "decision": "IA dans le cloud et lecture des fichiers",
@@ -2199,7 +2201,7 @@
     "chosen": "nom",
     "confidence": "high",
     "decision": "Renommage et création",
-    "forms": "Name column → Nom; Ext → Ext",
+    "forms": "Name column → Nom; Ext → Ext; filename as a label or a generic rule → nom de fichier (Nom de fichier, the queryUi mode label and fileOperations.mkfile.nameAria; Un nom de fichier ne peut pas être…); one file's own name in a sentence → le nom du fichier (Le nom du fichier est trop long)",
     "sources": "macOS; catalog"
   },
   "nas": {
@@ -2582,7 +2584,7 @@
     ],
     "chosen": "épingler",
     "confidence": "high",
-    "decision": "Le hub des serveurs : la table",
+    "decision": "Les serveurs : la table",
     "exceptions": {
       "main.dockPinNudge.body": "Pinned next to Finder is carried by qu'il reste (the icon stays when the app is closed)."
     },
@@ -2755,7 +2757,7 @@
     "accept": ["reconnecte", "reconnexion", "reconnecté"],
     "chosen": "se reconnecter",
     "confidence": "high",
-    "decision": "Le hub des serveurs : la table",
+    "decision": "Les serveurs : la table",
     "exceptions": {
       "errors.listing.deviceProblem.suggestion": "The advice is physical (Débranchez puis rebranchez), which French says with brancher."
     },
@@ -2819,7 +2821,7 @@
     ],
     "chosen": "distant",
     "confidence": "high",
-    "decision": "Le hub des serveurs : la feuille",
+    "decision": "Les serveurs : la feuille",
     "forms": "postposed (serveur distant, dossier distant)",
     "sources": "macOS Directory Utility, ScreenSharing, WorkflowKit"
   },
@@ -3000,7 +3002,7 @@
     ],
     "chosen": "dossier racine",
     "confidence": "high",
-    "decision": "Le hub des serveurs : la feuille",
+    "decision": "Les serveurs : la feuille",
     "forms": "a saved server’s ceiling, a volume’s top folder → dossier racine; the folder a server opens in → dossier initial (tentative)",
     "sources": "MS terminology FRA id 2130701; Double Commander; Xfce Thunar"
   },
@@ -3147,7 +3149,7 @@
   "server": {
     "chosen": "serveur",
     "confidence": "high",
-    "decision": "Le hub des serveurs : la table",
+    "decision": "Les serveurs : la table",
     "forms": "the switcher row and shortcut scope → Serveurs (inside the Réseau group)",
     "sources": "macOS Finder (Serveur :, Serveurs favoris :, serveurs récents)"
   },
@@ -3169,14 +3171,17 @@
     "confidence": "high",
     "decision": "Réglages : sections et présentation",
     "exceptions": {
-      "servers.sheet.s3GcsKeyHelp": "Third-party UI: Google Cloud’s French console names Cloud Storage’s settings page Paramètres, so the hint quotes the vendor’s word (tentative)."
+      "servers.sheet.s3GcsKeyHelp": "Third-party UI: Google Cloud’s French console names Cloud Storage’s settings page Paramètres, so the hint quotes the vendor’s word (tentative).",
+      "shortcuts.conflict.takenByLinuxDesktops": "The linuxGnome and linuxKde branches quote the desktop's own settings app, never Cmdr's Réglages: GNOME Paramètres > Clavier > Voir et personnaliser les raccourcis (gnome-control-center.po fr) and KDE Configuration du système > Clavier > Raccourcis (systemsettings.po fr, kcm_keyboard and kcm_keys metadata). Verified read-only, 2026-11-18.",
+      "settings.fileOperations.mtpEnabled.description": "Quotes Android's own path on the phone: French Android names its Settings app Paramètres (see usb-preferences), not Apple's Réglages.",
+      "commands.handler.openTerminalHere.commandPromptNetworkFolder": "Windows-only toast: names Cmdr's settings window with Windows' word, the ruling's windows form."
     },
     "forms": "Cmdr’s own window → les Réglages (Ouvrir les réglages, Activez-la dans les Réglages); breadcrumbs Réglages > IA, Réglages › Mises à jour et confidentialité (mirror EN’s separator); Apple’s app is Réglages Système",
     "sources": "macOS (Réglages Système CFBundleName)",
     "windows": {
       "chosen": "Paramètres",
-      "accept": ["paramètre", "paramètres", "réglage", "réglages", "Réglages"],
-      "note": "Windows names its own Settings app Paramètres (Paramètres > Système > Stockage, Paramètres > Réseau et Internet; a setting on the PC is un paramètre); Cmdr’s own Réglages and a server’s réglages keep the base form."
+      "accept": ["paramètre", "paramètres", "réglage", "réglages"],
+      "note": "Microsoft's French for an app's settings is Paramètres (fr/microsoft-terminology/FRENCH.tbx: Settings → Paramètres, 'the feature in an app that allows users to change its properties'; also Windows' own Settings app), so every windows branch naming Cmdr's window takes it: title and menu row Paramètres (settings.window.title, menu.app.settings), buttons Ouvrir les paramètres (commands.appSettings.label), pointers dans les Paramètres / Paramètres > IA / Paramètres › Mises à jour et confidentialité; masculine plural like Réglages, so the grammar around it doesn't change. A setting on the PC is un paramètre (les paramètres avancés). A server's own configuration keeps the base réglages (les réglages du serveur, vos réglages SSH): it isn't a Windows surface."
     }
   },
   "share-menu": {
@@ -3336,10 +3341,10 @@
     "sources": "macOS Finder (Le Finder souhaite supprimer l’instantané de sauvegarde créé le ^0); catalog (fileExplorer.readOnly.gitPortalMessage, search.coverage.declined)"
   },
   "sort": {
-    "accept": ["trié", "tri ", "croissant", "ordre de tri"],
+    "accept": ["trié", "tri ", "croissant", "ordre de tri", "Tri"],
     "chosen": "Trier",
     "confidence": "high",
-    "forms": "Sort by → Trier par; ascending / descending → ordre croissant / décroissant (menu Croissant / Décroissant)",
+    "forms": "Sort by → Trier par; the Sorting card heading → Tri; ascending / descending → ordre croissant / décroissant (menu Croissant / Décroissant)",
     "sources": "macOS Finder MenuBar (Trier par); Nautilus, Thunar, Dolphin, Double Commander"
   },
   "source": {
@@ -3373,13 +3378,21 @@
   "startup-disk": {
     "chosen": "disque de démarrage",
     "confidence": "high",
-    "sources": "macOS Finder (Startup Disk… → Disque de démarrage…)"
+    "sources": "macOS Finder (Startup Disk… → Disque de démarrage…)",
+    "windows": {
+      "chosen": "lecteur système",
+      "note": "Windows names a drive lecteur (the fr drive ruling's Windows form); MS TBX system drive."
+    },
+    "other": {
+      "chosen": "disque système",
+      "note": "The English Linux branch says system disk; disque is the fr drive ruling."
+    }
   },
   "status": {
     "accept": ["statut"],
     "chosen": "état",
     "confidence": "high",
-    "decision": "Le hub des serveurs : la table",
+    "decision": "Les serveurs : la table",
     "forms": "columns and labels → État (keep the accent on the capital), État Git; the drive’s colored indicator → le statut jaune",
     "sources": "Feedback Assistant CommonStrings.loctable (STATUS_SECTION_TITLE → État); Bluetooth settings (État : %@)"
   },
@@ -3499,7 +3512,8 @@
     "sources": "macOS SystemSettings CFBundleName",
     "exceptions": {
       "settings.appearance.themeColorSwatchAria": "The Linux branch names no app: les réglages de votre système is a common noun, never Apple’s Réglages Système.",
-      "servers.refusal.clockSkewed": "other (Linux) branch names the desktop’s own settings generically (les réglages de votre système), not Apple’s Réglages Système"
+      "servers.refusal.clockSkewed": "other (Linux) branch names the desktop’s own settings generically (les réglages de votre système), not Apple’s Réglages Système",
+      "shortcuts.conflict.takenByLinuxDesktops": "The linuxKde branch names KDE Plasma's System Settings, which KDE French calls Configuration du système (systemsettings.po fr, websvn.kde.org trunk/l10n-kf6, 2026-11-18), not Apple's Réglages Système."
     }
   },
   "system-settings-pane": {
@@ -3609,7 +3623,12 @@
     "chosen": "vignette",
     "confidence": "high",
     "decision": "IA dans le cloud et lecture des fichiers",
-    "sources": "macOS AppKit (Taille de vignette :); Total Commander; Double Commander"
+    "sources": "macOS AppKit (Taille de vignette :); Total Commander; Double Commander",
+    "windows": {
+      "chosen": "miniature",
+      "accept": ["miniature"],
+      "note": "Windows branch: Microsoft's word (FRENCH.tbx thumbnail → miniature), as in settings.fileOperations.osJunkFiles.label."
+    }
   },
   "time-ago": {
     "chosen": "il y a",
@@ -3679,7 +3698,8 @@
     "chosen": "transfert",
     "confidence": "high",
     "forms": "a copy or move in flight (the progress dialog keeps Garder ce transfert en cours en arrière-plan)",
-    "sources": "MS terminology FRA; macOS Touch Bar"
+    "sources": "MS terminology FRA; macOS Touch Bar",
+    "accept": ["transférer"]
   },
   "trash": {
     "chosen": "corbeille",
@@ -3702,7 +3722,7 @@
     ],
     "chosen": "approuver",
     "confidence": "high",
-    "decision": "Le hub des serveurs : la table",
+    "decision": "Les serveurs : la table",
     "forms": "a key or certificate → approuver (Approuver la nouvelle clé, Clés d’hôte approuvées, Approuvée le <date>); trusting Cmdr the app (a person’s trust) → faire confiance",
     "sources": "Security.framework authorization.prompts.loctable, SecErrorMessages.loctable (macOS 26.6.2 build 25G83, 2026-09-06)"
   },
@@ -4226,7 +4246,8 @@
     "chosen": "gestionnaire de fichiers",
     "confidence": "high",
     "forms": "masculine (votre gestionnaire de fichiers)",
-    "sources": "MS terminology file manager → gestionnaire de fichiers; Thunar and Dolphin File Manager → Gestionnaire de fichiers"
+    "sources": "MS terminology file manager → gestionnaire de fichiers; Thunar and Dolphin File Manager → Gestionnaire de fichiers",
+    "note": "Desktop branches name the app: GNOME Files → Fichiers (fr/gnome-nautilus/nautilus.po Files → Fichiers): Afficher dans Fichiers; KDE → Afficher dans Dolphin."
   },
   "user-folder": {
     "chosen": "dossier utilisateur",
@@ -4337,5 +4358,119 @@
     "accept": ["autorisations"],
     "confidence": "high",
     "sources": "macOS fr Confidentialité et sécurité (autorisations); catalog onboarding.stepOptional.networking.desc"
+  },
+  "font": {
+    "chosen": "police",
+    "confidence": "confirmed",
+    "forms": "the file kind → Police",
+    "sources": "macOS AppKit FontManager (Font → Police); GNOME Nautilus and Double Commander (Police); MS FRA (police)"
+  },
+  "importance": {
+    "chosen": "importance",
+    "confidence": "high",
+    "forms": "the row label → Importance; bands Élevée / Moyenne / Faible, left out → Hors classement; to rank → classer, the ranking → classement",
+    "sources": "the catalog (askCmdr.tool.folderImportance: l’importance d’un dossier)",
+    "decision": "Parlez-moi de ceci",
+    "accept": ["important", "compt"]
+  },
+  "macos-package": {
+    "chosen": "paquet",
+    "confidence": "confirmed",
+    "sources": "macOS Finder N158 (Show Package Contents → Afficher le contenu du paquet)"
+  },
+  "it-team": {
+    "chosen": "équipe informatique",
+    "confidence": "high",
+    "forms": "your IT team → votre équipe informatique",
+    "sources": "the catalog (Votre équipe informatique peut vous dire quels services d’IA vous pouvez utiliser); no hit in the pile"
+  },
+  "on-disk-size": {
+    "chosen": "sur le disque",
+    "confidence": "confirmed",
+    "forms": "the On disk label and option → Sur le disque; Finder’s compact <size> on disk → <size> sur disque",
+    "sources": "macOS Finder IN_G1 (^1 (^0 sur disque)); Thunar and Double Commander (Taille sur le disque)",
+    "accept": ["sur disque"]
+  },
+  "generate": {
+    "chosen": "générer",
+    "confidence": "high",
+    "accept": ["généré", "générés", "générée", "générées"],
+    "sources": "MS FRA (generated code → code généré); git.po (généré)"
+  },
+  "powershell": {
+    "chosen": "PowerShell",
+    "confidence": "high",
+    "forms": "kept English, no article: Dans PowerShell, lancez …",
+    "sources": "ms TBX fr (PowerShell → PowerShell); the catalog's Windows branches already write Dans PowerShell"
+  },
+  "preferences": {
+    "chosen": "Préférences",
+    "confidence": "high",
+    "sources": "macOS AppKit MenuCommands (Preferences → Préférences); fr/gnome-nautilus/nautilus.po _Preferences → _Préférences; fr/xfce-thunar/thunar.po Préfé_rences…",
+    "note": "Cmdr's settings window per desktop: GNOME titles it Préférences (fr/gnome-nautilus/nautilus.po _Preferences → _Préférences), with no ellipsis on the app-menu row (menu.app.settings), so linuxGnome pointers say dans Préférences > IA / dans les Préférences and buttons Ouvrir les préférences. KDE titles it Configurer – Cmdr (fr/kde-dolphin/dolphin.po @title:window Configure → Configurer); its menu row is Configurer Cmdr… (Configure… → Configurer...), every button Configurer Cmdr, and pointers quote it: dans « Configurer Cmdr » > IA."
+  },
+  "bug": {
+    "chosen": "bug",
+    "confidence": "high",
+    "accept": ["bugs", "bogue"],
+    "note": "The catalog says bug in prose (corriger les bugs, 3 keys); bogue (MS TBX, git.po) is kept as a search keyword only.",
+    "sources": "catalog count (bugs ×3 vs bogue ×0 in prose); MS TBX bug → bogue; fr/git/git.po bogue"
+  },
+  "detect": {
+    "chosen": "détecter",
+    "confidence": "high",
+    "accept": ["détecte", "détecté", "détection"],
+    "sources": "fr/gnome-nautilus/nautilus.po _Detect Media → _Détecter le média; fr/double-commander/doublecmd.po Detect archive type → Détecter le type d’archives; catalog Cmdr détecte un téléphone"
+  },
+  "help-menu": {
+    "chosen": "menu Aide",
+    "confidence": "high",
+    "forms": "from the Help menu → depuis le menu Aide",
+    "sources": "menu.bar.help → Aide (French macOS menu bar); catalog depuis le menu Aide ×2",
+    "accept": ["Aide"]
+  },
+  "open-beta": {
+    "chosen": "bêta ouverte",
+    "confidence": "high",
+    "accept": ["bêta"],
+    "forms": "during the open beta → pendant la bêta ouverte; the beta → la bêta",
+    "sources": "catalog onboarding.stepBeta.analyticsLede, Version {version} (bêta ouverte), Cmdr est en bêta ouverte; no pile hits"
+  },
+  "prompt": {
+    "chosen": "prompt",
+    "confidence": "tentative",
+    "accept": ["prompts", "invite", "demande", "question"],
+    "forms": "text sent to an AI model → prompt (ni de prompts); a question Cmdr itself asks (the indexing prompt) → demande; a system dialog asking something → invite système; accept any prompt the phone shows → acceptez toute demande qu’il affiche",
+    "note": "MS TBX offers requête for the AI sense, but requête is this catalog's ruling for an API request, so the loanword keeps the two apart.",
+    "sources": "MS TBX prompt → prompt (bot) / requête (generative AI) / invite; catalog invite système, keywords invite, prompt"
+  },
+  "speed": {
+    "chosen": "vitesse",
+    "confidence": "high",
+    "accept": ["rapide", "rapides", "plus vite", "accélérer", "accélèr"],
+    "forms": "faster file operations → des opérations sur les fichiers plus rapides; fix bugs faster → corriger les bugs plus vite",
+    "sources": "MS TBX playback speed → vitesse de lecture; fr/double-commander/doublecmd.po Speed → Vitesse"
+  },
+  "usb-preferences": {
+    "chosen": "Préférences USB",
+    "confidence": "tentative",
+    "sources": "catalog (settings.fileOperations.mtpEnabled.description); no pile source carries Android's strings",
+    "note": "Quote the label French Android shows on the phone. The path's first step is Android's own Settings app, which French Android names Paramètres (never Apple's Réglages): Paramètres > Préférences USB."
+  },
+  "mac-os-extended": {
+    "chosen": "Mac OS étendu",
+    "confidence": "high",
+    "sources": "Disk Utility format menu: StorageKit Localizable.loctable, key HFS Not Journaled (verified on macOS 27.0.1 (26A434), plutil, 2026-11-19)"
+  },
+  "main-menu": {
+    "chosen": "Menu principal",
+    "confidence": "high",
+    "sources": "GNOME Nautilus and gnome-control-center (Main Menu)"
+  },
+  "last-used": {
+    "chosen": "Dernière utilisation",
+    "confidence": "high",
+    "forms": "the Servers list date column header; stays a noun phrase, unlike the participle date columns (Modifié, Créé), because « Utilisé » alone reads as a used/unused flag",
+    "sources": "GNOME gnome-control-center « Last used » → « Dernière utilisation »; macOS AppKit « Last Opened » → « Dernière ouverture » (same noun-phrase shape, also aboutThis.label.lastOpened)"
   }
 }

@@ -92,6 +92,22 @@
   "@askCmdr.tool.folderImportance.done": {
     "sourceHash": "c7f397f"
   },
+  "askCmdr.tool.aboutItem.doing": "Zjišťuje se, co je to za položku",
+  "@askCmdr.tool.aboutItem.doing": {
+    "sourceHash": "dfc0d31"
+  },
+  "askCmdr.tool.aboutItem.done": "Zjištěno, co je to za položku",
+  "@askCmdr.tool.aboutItem.done": {
+    "sourceHash": "5370586"
+  },
+  "askCmdr.tool.aboutItem.place.doing": "Zjišťuje se, co je <place>{name}</place>",
+  "@askCmdr.tool.aboutItem.place.doing": {
+    "sourceHash": "06dadca"
+  },
+  "askCmdr.tool.aboutItem.place.done": "Zjištěno, co je <place>{name}</place>",
+  "@askCmdr.tool.aboutItem.place.done": {
+    "sourceHash": "5c635d1"
+  },
   "askCmdr.tool.listVolumes.doing": "Kontrolují se tvoje disky",
   "@askCmdr.tool.listVolumes.doing": {
     "sourceHash": "2ed1808"
@@ -465,6 +481,10 @@
   "@askCmdr.tool.outcome.miss.notFound": {
     "sourceHash": "56ee722"
   },
+  "askCmdr.tool.outcome.miss.notAFolder": "je to soubor",
+  "@askCmdr.tool.outcome.miss.notAFolder": {
+    "sourceHash": "d2f52a3"
+  },
   "askCmdr.tool.outcome.miss.excluded": "přeskočená systémová složka",
   "@askCmdr.tool.outcome.miss.excluded": {
     "sourceHash": "8198768"
@@ -729,21 +749,21 @@
   "@askCmdr.error.rateLimited": {
     "sourceHash": "7b441e9"
   },
-  "askCmdr.error.modelNotInPlan.named": "Váš tarif u poskytovatele {provider} tento model nezahrnuje. Vyberte v Nastavení jiný model, nebo přejděte na vyšší tarif.",
+  "askCmdr.error.modelNotInPlan.named": "{platform, select, windows {Váš tarif u poskytovatele {provider} tento model nezahrnuje. Vyberte v Nastavení jiný model, nebo přejděte na vyšší tarif.} linuxGnome {Váš tarif u poskytovatele {provider} tento model nezahrnuje. Vyberte v Předvolbách jiný model, nebo přejděte na vyšší tarif.} linuxKde {Váš tarif u poskytovatele {provider} tento model nezahrnuje. Vyberte v okně Nastavit Cmdr jiný model, nebo přejděte na vyšší tarif.} other {Váš tarif u poskytovatele {provider} tento model nezahrnuje. Vyberte v Nastavení jiný model, nebo přejděte na vyšší tarif.}}",
   "@askCmdr.error.modelNotInPlan.named": {
-    "sourceHash": "9f2c237"
+    "sourceHash": "72f16d4"
   },
-  "askCmdr.error.modelNotInPlan.unnamed": "Váš tarif u tohoto poskytovatele AI tento model nezahrnuje. Vyberte v Nastavení jiný model, nebo přejděte na vyšší tarif.",
+  "askCmdr.error.modelNotInPlan.unnamed": "{platform, select, windows {Váš tarif u tohoto poskytovatele AI tento model nezahrnuje. Vyberte v Nastavení jiný model, nebo přejděte na vyšší tarif.} linuxGnome {Váš tarif u tohoto poskytovatele AI tento model nezahrnuje. Vyberte v Předvolbách jiný model, nebo přejděte na vyšší tarif.} linuxKde {Váš tarif u tohoto poskytovatele AI tento model nezahrnuje. Vyberte v okně Nastavit Cmdr jiný model, nebo přejděte na vyšší tarif.} other {Váš tarif u tohoto poskytovatele AI tento model nezahrnuje. Vyberte v Nastavení jiný model, nebo přejděte na vyšší tarif.}}",
   "@askCmdr.error.modelNotInPlan.unnamed": {
-    "sourceHash": "b90bf30"
+    "sourceHash": "4b84567"
   },
-  "askCmdr.error.requestTooLarge.named": "Poskytovatel {provider} tento požadavek odmítl: limit vašeho tarifu je menší než jediný požadavek z Cmdru, protože každý požadavek vždy obsahuje pokyny Cmdru. Kratší zpráva nepomůže. Zkuste u poskytovatele {provider} větší tarif nebo v Nastavení vyberte jiného poskytovatele.",
+  "askCmdr.error.requestTooLarge.named": "{platform, select, windows {Poskytovatel {provider} tento požadavek odmítl: limit vašeho tarifu je menší než jediný požadavek z Cmdru, protože každý požadavek vždy obsahuje pokyny Cmdru. Kratší zpráva nepomůže. Zkuste u poskytovatele {provider} větší tarif nebo v Nastavení vyberte jiného poskytovatele.} linuxGnome {Poskytovatel {provider} tento požadavek odmítl: limit vašeho tarifu je menší než jediný požadavek z Cmdru, protože každý požadavek vždy obsahuje pokyny Cmdru. Kratší zpráva nepomůže. Zkuste u poskytovatele {provider} větší tarif nebo v Předvolbách vyberte jiného poskytovatele.} linuxKde {Poskytovatel {provider} tento požadavek odmítl: limit vašeho tarifu je menší než jediný požadavek z Cmdru, protože každý požadavek vždy obsahuje pokyny Cmdru. Kratší zpráva nepomůže. Zkuste u poskytovatele {provider} větší tarif nebo v okně Nastavit Cmdr vyberte jiného poskytovatele.} other {Poskytovatel {provider} tento požadavek odmítl: limit vašeho tarifu je menší než jediný požadavek z Cmdru, protože každý požadavek vždy obsahuje pokyny Cmdru. Kratší zpráva nepomůže. Zkuste u poskytovatele {provider} větší tarif nebo v Nastavení vyberte jiného poskytovatele.}}",
   "@askCmdr.error.requestTooLarge.named": {
-    "sourceHash": "f878555"
+    "sourceHash": "956dae8"
   },
-  "askCmdr.error.requestTooLarge.unnamed": "Váš poskytovatel AI tento požadavek odmítl: limit vašeho tarifu je menší než jediný požadavek z Cmdru, protože každý požadavek vždy obsahuje pokyny Cmdru. Kratší zpráva nepomůže. Zkuste větší tarif nebo v Nastavení vyberte jiného poskytovatele.",
+  "askCmdr.error.requestTooLarge.unnamed": "{platform, select, windows {Váš poskytovatel AI tento požadavek odmítl: limit vašeho tarifu je menší než jediný požadavek z Cmdru, protože každý požadavek vždy obsahuje pokyny Cmdru. Kratší zpráva nepomůže. Zkuste větší tarif nebo v Nastavení vyberte jiného poskytovatele.} linuxGnome {Váš poskytovatel AI tento požadavek odmítl: limit vašeho tarifu je menší než jediný požadavek z Cmdru, protože každý požadavek vždy obsahuje pokyny Cmdru. Kratší zpráva nepomůže. Zkuste větší tarif nebo v Předvolbách vyberte jiného poskytovatele.} linuxKde {Váš poskytovatel AI tento požadavek odmítl: limit vašeho tarifu je menší než jediný požadavek z Cmdru, protože každý požadavek vždy obsahuje pokyny Cmdru. Kratší zpráva nepomůže. Zkuste větší tarif nebo v okně Nastavit Cmdr vyberte jiného poskytovatele.} other {Váš poskytovatel AI tento požadavek odmítl: limit vašeho tarifu je menší než jediný požadavek z Cmdru, protože každý požadavek vždy obsahuje pokyny Cmdru. Kratší zpráva nepomůže. Zkuste větší tarif nebo v Nastavení vyberte jiného poskytovatele.}}",
   "@askCmdr.error.requestTooLarge.unnamed": {
-    "sourceHash": "b81536f"
+    "sourceHash": "aace2fc"
   },
   "askCmdr.error.providerBusy.named": "Poskytovatel {provider} je teď příliš zaneprázdněný a ani po několika pokusech neodpověděl. Počkejte pár minut a pak zprávu odešlete znovu.",
   "@askCmdr.error.providerBusy.named": {
@@ -824,6 +844,10 @@
   "askCmdr.error.unfinishedReply": "Odpověď se nedokončila. Zkusíš to znovu?",
   "@askCmdr.error.unfinishedReply": {
     "sourceHash": "7cc85f5"
+  },
+  "askCmdr.error.notAnAiApi": "{platform, select, windows {Adresa koncového bodu nastavená pro vaši službu AI nereaguje jako služba AI, takže nepřišla žádná odpověď. Zkontrolujte adresu URL koncového bodu v Nastavení, v části AI.} linuxGnome {Adresa koncového bodu nastavená pro vaši službu AI nereaguje jako služba AI, takže nepřišla žádná odpověď. Zkontrolujte adresu URL koncového bodu v Předvolbách, v části AI.} linuxKde {Adresa koncového bodu nastavená pro vaši službu AI nereaguje jako služba AI, takže nepřišla žádná odpověď. Zkontrolujte adresu URL koncového bodu v okně Nastavit Cmdr, v části AI.} other {Adresa koncového bodu nastavená pro vaši službu AI nereaguje jako služba AI, takže nepřišla žádná odpověď. Zkontrolujte adresu URL koncového bodu v Nastavení, v části AI.}}",
+  "@askCmdr.error.notAnAiApi": {
+    "sourceHash": "a38b8c8"
   },
   "askCmdr.error.provider": "Na straně poskytovatele se něco nečekaně pokazilo. Zkusíš to znovu?",
   "@askCmdr.error.provider": {
@@ -1176,6 +1200,23 @@
   "askCmdr.renameReview.sourceMissingTooltip": "Tento zdrojový soubor už neexistuje. Možná byl smazán nebo přejmenován mimo Cmdr.",
   "@askCmdr.renameReview.sourceMissingTooltip": {
     "sourceHash": "acd6306"
+  },
+  "askCmdr.renameReview.nameNotAllowedBadge": "(tady nepovoleno)",
+  "@askCmdr.renameReview.nameNotAllowedBadge": {
+    "sourceHash": "b699ad0"
+  },
+  "askCmdr.renameReview.nameNotAllowedTooltip": "Tento disk takový název uložit nedokáže. Pokud chcete soubor přejmenovat, název upravte.",
+  "@askCmdr.renameReview.nameNotAllowedTooltip": {
+    "sourceHash": "8cb209e"
+  },
+  "askCmdr.renameReview.notPortableBadge": "(Windows)",
+  "@askCmdr.renameReview.notPortableBadge": {
+    "sourceHash": "dc44dab",
+    "sameAsSourceJustification": "Product name Windows in brackets; the description says to keep it as is, and Czech writes Windows verbatim (MS TBX)."
+  },
+  "askCmdr.renameReview.notPortableTooltip": "Ve Windows tento název nebude fungovat. Cmdr soubor přesto přejmenuje.",
+  "@askCmdr.renameReview.notPortableTooltip": {
+    "sourceHash": "f7ffcc2"
   },
   "askCmdr.renameReview.extensionBadge": "(přípona)",
   "@askCmdr.renameReview.extensionBadge": {

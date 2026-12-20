@@ -20,6 +20,7 @@
 //! `Reversal::stop` / `pause` / `resume` are `cancel_write_operation` and the
 //! live half of `pause_operation` / `resume_operation`, by operation id.
 
+use cmdr_fs::app_path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
@@ -295,7 +296,7 @@ async fn stopping_inside_one_large_file_leaves_no_partial_and_loses_nothing() {
         "no partial at the restore target: the staged bytes were abandoned"
     );
     let leftovers = src
-        .list_directory(std::path::Path::new("/"), None)
+        .list_directory(app_path!("/"), None)
         .await
         .expect("list the restore target's folder");
     assert!(

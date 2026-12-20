@@ -24,8 +24,6 @@ use crate::rollback::Reversal;
 use crate::testing::{TestOperationLog, TestOperations};
 use crate::types::{ConflictResolution, WriteOperationConfig};
 use crate::{journal, journal_search};
-use cmdr_fs::volume::Volume;
-use cmdr_local::LocalPosixVolume;
 use cmdr_operation_log::query::{OperationItemView, get_operation};
 use cmdr_operation_log::rollback::{RollbackRefusal, RollbackReport, execute_rollback, rollback_operation};
 use cmdr_operation_log::store::{OperationRow, open_read_connection, read_operation};
@@ -50,16 +48,7 @@ impl MoveLoop {
         let engine = TestOperations::journaling_into(&log);
 
         let vm = FakeVolumes::default();
-        // Rooted at `/` so the fixture's absolute paths resolve, matching how the
-        // real `root` volume is registered.
-        vm.register(
-            "root",
-            Arc::new(LocalPosixVolume::local_folder(
-                "Test root",
-                "/",
-                crate::host::testing::pane_order_host(),
-            )) as Arc<dyn Volume>,
-        );
+        vm.register("root", crate::host::testing::scratch_disk_root());
 
         MoveLoop {
             engine,
@@ -82,7 +71,11 @@ impl MoveLoop {
         let path = self.path(rel);
         std::fs::create_dir_all(path.parent().expect("a parent")).expect("mk parents");
         std::fs::write(&path, contents).expect("write fixture");
-        filetime::set_file_mtime(&path, filetime::FileTime::from_unix_time(1_700_000_000, 0)).expect("pin mtime");
+        std::fs::set_times(
+            &path,
+            std::fs::FileTimes::new().set_modified(std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_000)),
+        )
+        .expect("pin mtime");
         path
     }
 
@@ -207,6 +200,13 @@ fn install_canned_leaves(names: &[&str]) {
     });
 }
 
+/// The app text a journal row stores for the native `path` (`journal::journal_split`).
+fn app_text(path: &Path) -> String {
+    cmdr_fs::app_path::AppPathBuf::from_native_unicode(path)
+        .expect("a fixture path is plain Unicode text")
+        .into_string()
+}
+
 /// The destination path a moved item's row names.
 fn dest_of(item: &OperationItemView) -> &str {
     item.dest_path.as_deref().expect("a moved item names a destination")
@@ -321,7 +321,7 @@ async fn a_move_that_landed_aside_reverses_its_own_file_and_leaves_the_other_alo
     assert_eq!(items.len(), 1, "one top-level row, got {items:?}");
     assert_eq!(
         dest_of(&items[0]),
-        fixture.path("dst").join(&landed).to_string_lossy(),
+        app_text(&fixture.path("dst").join(&landed)),
         "the row names where the file landed, not the name that was taken"
     );
 
@@ -380,7 +380,7 @@ async fn a_move_that_landed_aside_rebases_its_search_leaves_onto_the_landed_path
         .expect("the subtree's leaf is recorded for search");
     assert_eq!(
         dest_of(leaf),
-        fixture.path("dst").join(&landed).join("deep.txt").to_string_lossy(),
+        app_text(&fixture.path("dst").join(&landed).join("deep.txt")),
         "a search leaf points at where its file actually is"
     );
 }
@@ -411,7 +411,7 @@ async fn a_cross_fs_move_records_final_paths_and_really_puts_the_file_back() {
     assert_eq!(items.len(), 1, "one leaf row, got {items:?}");
     assert_eq!(
         dest_of(&items[0]),
-        fixture.path("dst/notes.txt").to_string_lossy(),
+        app_text(&fixture.path("dst/notes.txt")),
         "the row names the final destination, never the staging directory"
     );
 
@@ -428,6 +428,38 @@ async fn a_cross_fs_move_records_final_paths_and_really_puts_the_file_back() {
         "the file is actually restored, not merely reported as reversed"
     );
     assert!(!fixture.exists("dst/notes.txt"));
+}
+
+/// A staged move journals each file while it sits in the staging folder, and the
+/// node it records there is the node at the final path: the rename into place keeps
+/// it. So the row's identity matches an `lstat` of where the file ended up (which
+/// is what lets the reversal above pass its node check).
+#[tokio::test]
+async fn a_cross_fs_move_records_the_node_that_ends_up_at_the_final_path() {
+    use cmdr_fs::volume::NodeIdentity;
+    use cmdr_operation_log::store::read_typed_rollback_units;
+
+    let fixture = MoveLoop::new("op-cross-fs-node");
+    let source = fixture.write("src/album/notes.txt", b"NOTES");
+    std::fs::create_dir_all(fixture.path("dst")).expect("mk dst");
+
+    fixture.move_cross_fs(
+        &[source.parent().expect("album").to_path_buf()],
+        &fixture.path("dst"),
+        &WriteOperationConfig::default(),
+    );
+
+    let landed = fixture.path("dst/album/notes.txt");
+    let conn = open_read_connection(fixture.log.db()).expect("read conn");
+    let units = read_typed_rollback_units(&conn, &fixture.op_id, i64::MAX, 100).expect("units");
+    let unit = units
+        .iter()
+        .find(|unit| unit.dest_path.as_ref().map(|p| p.as_str()) == Some(app_text(&landed).as_str()))
+        .expect("the file's row names its final path");
+    let expected = crate::local_disk::keeps_node_identity(&landed)
+        .then(|| NodeIdentity::of(&std::fs::symlink_metadata(&landed).expect("landed")))
+        .flatten();
+    assert_eq!(unit.dest_identity, expected);
 }
 
 /// Phase 2 journals against the staging area; phase 3 resolves conflicts at the

@@ -32,6 +32,7 @@ use crate::config;
 use crate::ignore_poison::IgnorePoison;
 use crate::state_recovery;
 use cmdr_fs::volume::app_paths::{path_under, rebase};
+use cmdr_fs::volume::path_grammar::{PathFlavor, app_spelling};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -52,7 +53,7 @@ pub struct Favorite {
     pub id: String,
     /// Absolute filesystem path the favorite points at.
     pub path: String,
-    /// Display label. Defaults to the path's file name on add; the user can override via rename.
+    /// Display label. Defaults to the path's filename on add; the user can override via rename.
     pub name: String,
     /// Optional unmodified A–Z key that opens this favorite while its menu is visible.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -61,6 +62,18 @@ pub struct Favorite {
     /// that no listing has claimed yet (`claim_volumes`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub volume: Option<FavoriteVolume>,
+}
+
+impl Favorite {
+    /// The folder as this OS names it, for a mount lookup, a stat, or the local walker: the
+    /// stored path read as an app path (its escape-range code points literal while escapes
+    /// aren't live, a trailing `/` dropped) and crossed once in the plain form
+    /// (`app_text::native_plain`): the priority walker dedupes it against the plain home and tab
+    /// spellings, which a verbatim `\\?\` path never `starts_with`. `None` for a favorite on a
+    /// server or a phone (a scheme path) and for text that's no app path here.
+    pub(crate) fn native_path(&self) -> Option<PathBuf> {
+        crate::app_text::native_plain(&self.path)
+    }
 }
 
 /// Which volume a favorite's folder lives on, as it was when last seen live.
@@ -128,7 +141,9 @@ fn default_favorites() -> Vec<Favorite> {
         .into_iter()
         .map(|(path, name)| Favorite {
             id: new_id(),
-            path: path.to_string_lossy().to_string(),
+            // The app path (`C:/Users/…` on Windows), which the location resolver and the panes
+            // read: a native `C:\Users\…` resolves to no volume.
+            path: app_spelling(&path.to_string_lossy(), PathFlavor::HOST),
             name: name.to_string(),
             shortcut: None,
             // The first listing claims them (boot volume), so the seed stays syscall-free.
@@ -144,11 +159,7 @@ fn new_id() -> String {
 /// Derives a display label from a path: the last component, falling back to the full path when there
 /// isn't one (for example `/`).
 fn name_from_path(path: &str) -> String {
-    Path::new(path)
-        .file_name()
-        .map(|n| n.to_string_lossy().to_string())
-        .filter(|n| !n.is_empty())
-        .unwrap_or_else(|| path.to_string())
+    crate::app_text::last_name(path).unwrap_or_else(|| path.to_string())
 }
 
 /// Normalizes a path for dedup comparison: strips a single trailing separator (but never the root
@@ -570,7 +581,7 @@ pub fn list_cached() -> Option<Vec<Favorite>> {
 
 /// Adds a favorite for `path` on `volume` (the add gate's answer), deduping by the same folder on
 /// the same volume (a re-add moves the existing entry to the end). When `name` is `None`, the label
-/// defaults to the path's file name.
+/// defaults to the path's filename.
 pub fn add(path: &str, name: Option<String>, volume: FavoriteVolume) {
     mutate_and_persist(StoreChange::Gesture(FavoriteAction::Added), |store| {
         // allowed-discarded-outcome: nobody consumes the new id; both callers answer with `()`.

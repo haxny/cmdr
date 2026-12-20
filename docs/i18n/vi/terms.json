@@ -363,7 +363,7 @@
     "chosen": "bộ chứa",
     "forms": "All buckets → Tất cả bộ chứa",
     "confidence": "tentative",
-    "sources": "catalog servers.sheet.s3Bucket and servers.hub.openAccountHint; no AWS console ships Vietnamese"
+    "sources": "catalog servers.sheet.s3Bucket; no AWS console ships Vietnamese"
   },
   "button": {
     "chosen": "nút",
@@ -629,8 +629,8 @@
     "accept": ["thiết lập"],
     "chosen": "cấu hình",
     "confidence": "high",
-    "forms": "menu item Cấu hình… (opens Settings); configuration profile → hồ sơ cấu hình; set up → thiết lập",
-    "sources": "MS terminology (configure → cấu hình), macOS SystemSettings (Hồ sơ Cấu hình)"
+    "forms": "menu item Cấu hình… (opens Settings); configuration profile → hồ sơ cấu hình; set up → thiết lập; KDE settings window (linuxKde): title Cấu hình – Cmdr, menu row Cấu hình Cmdr…, command, buttons, and pointers Cấu hình Cmdr (trong Cấu hình Cmdr > AI)",
+    "sources": "MS terminology (configure → cấu hình), macOS SystemSettings (Hồ sơ Cấu hình); KDE kconfigwidgets6 vi.po (@title:window Configure → Cấu hình; &Configure %1… → &Cấu hình %1...), Dolphin vi (Configuring Dolphin → Cấu hình Dolphin)"
   },
   "confirm": {
     "chosen": "xác nhận",
@@ -692,7 +692,7 @@
     "chosen": "phần mở rộng Finder",
     "accept": ["phần mở rộng"],
     "confidence": "high",
-    "sources": "macOS pane Mục đăng nhập & Phần mở rộng (errors.provider.pCloudFuse.needsAction); kept apart from the file name ending đuôi tệp"
+    "sources": "macOS pane Mục đăng nhập & Phần mở rộng (errors.provider.pCloudFuse.needsAction); kept apart from the filename ending đuôi tệp"
   },
   "learn-more": {
     "exceptions": {
@@ -1255,7 +1255,12 @@
       "errors.write.trashRefused.suggestion.notPermitted": "Windows branch: file only appears in the app name File Explorer, kept in English by vi Windows"
     },
     "sources": "macOS/MS convention (tệp). Total Commander vi uses the older tập tin throughout (332 strings, no tệp), the folder-vs-directory kind of split; first-party vendors outrank it",
-    "accept": ["File Explorer"]
+    "accept": ["File Explorer"],
+    "other": {
+      "chosen": "tệp",
+      "accept": ["Tập tin"],
+      "note": "Linux branches say tệp; only the linuxGnome branch names GNOME's file manager by its vi app name Tập tin (Nautilus vi Files → Tập tin), as in Hiển thị trong Tập tin"
+    }
   },
   "file-list": {
     "chosen": "danh sách tệp",
@@ -1708,7 +1713,7 @@
   "ip-address": {
     "chosen": "địa chỉ IP",
     "confidence": "high",
-    "sources": "MS terminology (IP address → địa chỉ IP); GNOME Nautilus (smb://[địa chỉ IP]); catalog fileExplorer.network.browser.tooltip.resolving"
+    "sources": "MS terminology (IP address → địa chỉ IP); GNOME Nautilus (smb://[địa chỉ IP])"
   },
   "item": {
     "chosen": "mục",
@@ -1752,7 +1757,18 @@
     "chosen": "chuỗi khóa",
     "confidence": "confirmed",
     "forms": "Keychain Access (the app) → Truy cập chuỗi khóa; a Linux keyring → kho khóa",
-    "sources": "Keychain Access.app InfoPlist.loctable; Apple vi support guide"
+    "sources": "Keychain Access.app InfoPlist.loctable; Apple vi support guide",
+    "other": {
+      "chosen": "kho khóa",
+      "accept": ["chùm chìa khóa", "Ví KDE"],
+      "avoid": [
+        {
+          "form": "KWallet",
+          "why": "English now says KDE Wallet, which KDE's vi catalogs translate as Ví KDE (kwalletd6.po: KDE Wallet Service → Dịch vụ Ví KDE, The KDE Wallet System → Hệ thống Ví KDE; kwalletmanager.po: KDE Wallet Management Tool → Công cụ quản lí Ví KDE)"
+        }
+      ],
+      "note": "Linux branches: the generic keyring is kho khóa; the linuxGnome branch uses GNOME's own word chùm chìa khóa and its app Mật khẩu và Chìa khóa (seahorse vi.po); the linuxKde branch names KDE's store Ví KDE (capital V, as a name: Ghi nhớ trong Ví KDE) and keeps the app name KWalletManager as is"
+    }
   },
   "kind": {
     "chosen": "Loại",
@@ -2171,7 +2187,10 @@
     "chosen": "ghi chú",
     "confidence": "high",
     "forms": "a feedback message → lời nhắn; sample filename ghi-chu.txt (ASCII-folded)",
-    "sources": "MS terminology"
+    "sources": "MS terminology",
+    "exceptions": {
+      "settings.securityLog.enabled.description": "English \"It notes security-relevant changes\" is the verb (records), not a written note; vi says ghi nhận, as the aboutThis family does for recorded."
+    }
   },
   "notification": {
     "chosen": "thông báo",
@@ -2218,7 +2237,7 @@
     "accept": ["beta"],
     "chosen": "mở",
     "confidence": "high",
-    "forms": "entering a server row → Mở (same as menu.file.open); an app name after Mở goes bare (Mở Cmdr), a file name is quoted",
+    "forms": "entering a server row → Mở (same as menu.file.open); an app name after Mở goes bare (Mở Cmdr), a filename is quoted",
     "sources": "macOS AppKit (Mở), Dock.app (OPEN_FILENAME Mở “%@”)"
   },
   "open-beta": {
@@ -2651,7 +2670,7 @@
     "decision": "Rà soát trôi thuật ngữ toàn catalog",
     "exceptions": {
       "commands.cloudRemoveDownload.description": "The local copy really is deleted, so `xóa` (Finder: Remove Download → Xóa bản tải về).",
-      "commands.resticForgetPassword.description": "The backup's saved password is deleted from the keychain, so `xóa` (like `fileExplorer.network.share.forgetPasswordTooltip`).",
+      "commands.resticForgetPassword.description": "The backup's saved password is deleted from the keychain, so `xóa` (like `fileExplorer.network.forgotPassword`).",
       "commands.cloudRemoveDownload.label": "Finder's own item: Remove Download → `Xóa bản tải về` (N153.4_V1); the local bytes really go.",
       "commands.handler.cloudRemoveDownloadFailed": "Same deletion as `commands.cloudRemoveDownload.label`, so `xóa`.",
       "menu.context.removeDownload": "Finder's own item: Remove Download → `Xóa bản tải về`; identical to `commands.cloudRemoveDownload.label`.",
@@ -2901,7 +2920,17 @@
       "settings.fileOperations.mtpEnabled.description": "`Settings > USB Preferences` names the PHONE's own English menu, quoted as the phone shows it."
     },
     "forms": "the Settings window → Cài đặt; a single setting in prose may be thiết lập; System Settings → Cài đặt hệ thống",
-    "sources": "macOS (Cài đặt)"
+    "sources": "macOS (Cài đặt)",
+    "windows": {
+      "chosen": "cài đặt",
+      "accept": ["thiết lập"],
+      "note": "Windows names an app's settings Cài đặt too (MS TBX: Settings, the Windows app → Cài đặt), so the windows branch matches macOS: window Cài đặt, command Mở cài đặt; a single setting in prose may be thiết lập"
+    },
+    "other": {
+      "chosen": "cài đặt",
+      "accept": ["thiết lập", "Tùy thích", "Cấu hình"],
+      "note": "Cmdr's settings window per Linux desktop: linuxGnome Tùy thích (see preferences), linuxKde Cấu hình (see configure); other Linux desktops keep Cài đặt; a single setting in prose may be thiết lập, and KDE's own System Settings is Thiết lập hệ thống"
+    }
   },
   "share-menu": {
     "chosen": "Chia sẻ",
@@ -3042,7 +3071,10 @@
     "chosen": "dừng",
     "confidence": "high",
     "forms": "Stopped after … → Đã dừng sau khi …; the rollback tooltip button → Dừng lại; stopped doing X → đã dừng + verb; something that quit on its own → ngừng",
-    "sources": "macOS Finder (Dừng xóa, Dừng nén), Keychain First Aid"
+    "sources": "macOS Finder (Dừng xóa, Dừng nén), Keychain First Aid",
+    "exceptions": {
+      "aboutThis.verdict.problem.managed": "a policy blocking a request before it leaves, not halting something that runs → chặn (as askCmdr.error.managedByOrganization's không cho phép sense)"
+    }
   },
   "storage": {
     "accept": ["dung lượng", "bộ nhớ"],
@@ -3128,7 +3160,10 @@
     "chosen": "Cài đặt hệ thống",
     "confidence": "high",
     "forms": "usually the {system_settings} token; write it by hand only where no token exists",
-    "sources": "macOS"
+    "sources": "macOS",
+    "exceptions": {
+      "shortcuts.conflict.takenByLinuxDesktops": "The linuxKde branch names KDE's System Settings app as KDE vi does, Thiết lập hệ thống (systemsettings vi.po); Cài đặt hệ thống is the macOS app and GNOME's Settings."
+    }
   },
   "system-settings-pane": {
     "accept": ["Mục đăng nhập"],
@@ -3165,7 +3200,12 @@
     "confidence": "high",
     "decision": "Rà soát trôi thuật ngữ toàn catalog",
     "forms": "tag colors Đỏ, Cam, Vàng, Lục, Lam, Tía, Xám (Cyan → Xanh ngọc); a song's or video's metadata tags (ID3, MP4) are thẻ too (Đang đọc thẻ, Không đọc được thẻ)",
-    "sources": "macOS Finder (Thẻ…, Thêm thẻ…, TG_COLOR_*); macOS Music ConvertID3 (ID3 tag version → Phiên bản thẻ ID3)"
+    "sources": "macOS Finder (Thẻ…, Thêm thẻ…, TG_COLOR_*); macOS Music ConvertID3 (ID3 tag version → Phiên bản thẻ ID3)",
+    "exceptions": {
+      "aboutThis.gitSnapshot.from": "a git tag, not a Finder color tag: the catalog keeps git's tag (fileExplorer.readOnly.gitPortalMessage, fileExplorer.git.portalIntro.what)",
+      "aboutThis.headline.fromGitHistory": "a git tag, not a Finder color tag: the catalog keeps git's tag (fileExplorer.git.portalIntro.what)",
+      "ai.cloudConsent.aboutThis.item.git": "a git tag, not a Finder color tag: the catalog keeps git's tag (fileExplorer.git.portalIntro.what)"
+    }
   },
   "tail": {
     "accept": ["bám theo"],
@@ -3205,10 +3245,10 @@
   },
   "text-editor": {
     "exceptions": {
-      "ai.cloudConsent.askCmdr.actions": "The editor here is the inline field on a file name, not an editor app: ô đổi tên, same as askCmdr.tool.rename.*",
-      "askCmdr.tool.rename.doing": "The rename editor is the inline field on a file name, not an editor app: ô đổi tên",
-      "askCmdr.tool.rename.done": "The rename editor is the inline field on a file name, not an editor app: ô đổi tên",
-      "askCmdr.tool.rename.tried": "The rename editor is the inline field on a file name, not an editor app: ô đổi tên"
+      "ai.cloudConsent.askCmdr.actions": "The editor here is the inline field on a filename, not an editor app: ô đổi tên, same as askCmdr.tool.rename.*",
+      "askCmdr.tool.rename.doing": "The rename editor is the inline field on a filename, not an editor app: ô đổi tên",
+      "askCmdr.tool.rename.done": "The rename editor is the inline field on a filename, not an editor app: ô đổi tên",
+      "askCmdr.tool.rename.tried": "The rename editor is the inline field on a filename, not an editor app: ô đổi tên"
     },
     "chosen": "trình soạn thảo",
     "confidence": "high",
@@ -3545,7 +3585,12 @@
     "confidence": "high",
     "decision": "Hộp thoại thoát khi thao tác đang chạy",
     "forms": "partly written → đã được ghi một phần (predicative); half-written file → tệp ghi dở (attributive)",
-    "sources": "macOS Finder (ghi đè)"
+    "sources": "macOS Finder (ghi đè)",
+    "exceptions": {
+      "aboutThis.verdict.writing": "the AI composing text, not data landing on a drive → viết",
+      "aboutThis.verdict.problem.noAnswer": "the AI composing text, not data landing on a drive → viết",
+      "settings.aboutThis.aiVerdict.description": "the AI composing text, not data landing on a drive → viết"
+    }
   },
   "zip": {
     "chosen": "tệp zip",
@@ -3910,5 +3955,131 @@
     "chosen": "các thiết lập bảo mật đã thống nhất",
     "confidence": "tentative",
     "sources": "catalog (fileExplorer.network.osMountFallback.negotiationInvalid macOS branch)"
+  },
+  "database": {
+    "chosen": "cơ sở dữ liệu",
+    "confidence": "high",
+    "sources": "Microsoft TBX (database → cơ sở dữ liệu); git.po (cơ sở dữ liệu đối tượng)"
+  },
+  "desktop": {
+    "chosen": "Màn hình nền",
+    "confidence": "confirmed",
+    "forms": "the Desktop folder → thư mục Màn hình nền; a Linux desktop environment → môi trường máy tính để bàn",
+    "sources": "macOS SystemFolderLocalizations vi.lproj (Desktop → Màn hình nền, read with plutil, macOS 27, 2026-11-14); catalog (onboarding.stepFda.pro.body)",
+    "exceptions": {
+      "errors.listing.couldntReadUnknown.suggestion": "The Linux desktop environment (môi trường máy tính để bàn), not the Desktop folder.",
+      "errors.listing.diskReadProblem.suggestion": "The Linux desktop environment (môi trường máy tính để bàn), not the Desktop folder.",
+      "errors.listing.ioSerious.suggestion": "The Linux desktop environment (môi trường máy tính để bàn), not the Desktop folder.",
+      "errors.listing.unexpectedSystemResponse.suggestion": "The Linux desktop environment (môi trường máy tính để bàn), not the Desktop folder.",
+      "mtp.ptpcameradDialog.explanation": "“your desktop” is the Linux desktop environment (môi trường máy tính để bàn), not the Desktop folder.",
+      "onboarding.stepOptional.mtp.desc": "“your desktop” is the Linux desktop environment (môi trường máy tính để bàn), not the Desktop folder."
+    }
+  },
+  "font": {
+    "chosen": "phông chữ",
+    "confidence": "high",
+    "sources": "macOS AppKit FontManager (Font → Phông chữ); Microsoft TBX (font → phông chữ); GNOME Nautilus (Phông chữ)"
+  },
+  "importance": {
+    "chosen": "mức độ quan trọng",
+    "confidence": "high",
+    "forms": "the row label → Mức độ quan trọng; the bands Cao / Trung bình / Thấp; left out of the ranking → Không xếp hạng; important folders in prose → các thư mục quan trọng",
+    "sources": "catalog (askCmdr.tool.folderImportance.*: mức độ quan trọng); Microsoft TBX (high importance → tầm quan trọng cao)",
+    "accept": ["quan trọng"]
+  },
+  "it-team": {
+    "chosen": "nhóm IT",
+    "confidence": "high",
+    "accept": ["bộ phận IT"],
+    "sources": "catalog (errors.listing.authRequiredEauth.suggestion: nhóm IT; askCmdr.error.managedByOrganization: Bộ phận IT); the pile has no IT administrator entry"
+  },
+  "macos-package": {
+    "chosen": "gói",
+    "confidence": "confirmed",
+    "forms": "Show Package Contents → Hiển thị nội dung gói",
+    "sources": "macOS Finder (N158 Show Package Contents → Hiển thị nội dung gói)"
+  },
+  "on-disk-size": {
+    "chosen": "trên đĩa",
+    "confidence": "high",
+    "forms": "<size> on disk → <size> trên đĩa; the size-display option and tooltip header → Trên đĩa",
+    "sources": "catalog (settings.listing.sizeDisplay.opt.physical, fileExplorer.dirSize.onDiskLabel, fileExplorer.selectionTooltip.onDiskHeader: Trên đĩa); Xfce Thunar (Size on Disk → Kích cỡ trên đĩa); macOS Finder writes trên ổ đĩa (IN_G1), accepted",
+    "accept": ["trên ổ đĩa"]
+  },
+  "powershell": {
+    "chosen": "PowerShell",
+    "confidence": "high",
+    "forms": "kept English, no classifier: Trong PowerShell, chạy …",
+    "sources": "ms TBX vi (PowerShell → Windows PowerShell, the product name kept English); the catalog's Windows branches already write Trong PowerShell"
+  },
+  "preferences": {
+    "chosen": "Tùy chọn",
+    "confidence": "high",
+    "sources": "macOS AppKit MenuCommands (Preferences… → Tùy chọn…); MS TBX Preferences → Tùy chọn",
+    "other": {
+      "chosen": "Tùy thích",
+      "note": "GNOME's name for an app's preferences window: Nautilus vi _Preferences → Tù_y thích, Show Preferences → Hiển thị Tùy thích; Thunar Tùy thích. linuxGnome branches: window title (`settings.window.title`) and menu row (`menu.app.settings`) Tùy thích, the command and buttons Mở Tùy thích, pointers trong Tùy thích > AI. Always capitalized as the window's name, since lowercase tùy thích reads as the adverb (as you like). KDE's row is Cấu hình Cmdr… (see configure)"
+    }
+  },
+  "bug": {
+    "chosen": "lỗi",
+    "confidence": "high",
+    "forms": "fix bugs → sửa lỗi (catalog, errorReports); a bug report → báo cáo lỗi",
+    "sources": "git vi (lỗi đã được sửa chữa, báo cáo lỗi); KDE Dolphin vi (báo lỗi); catalog sửa lỗi"
+  },
+  "help-menu": {
+    "chosen": "menu Trợ giúp",
+    "confidence": "high",
+    "forms": "from the Help menu → từ menu Trợ giúp",
+    "sources": "catalog menu.bar.help (Trợ giúp, macOS Finder vi); style.md § menu <Tên>",
+    "accept": ["Trợ giúp"]
+  },
+  "prompt": {
+    "chosen": "lời nhắc",
+    "confidence": "tentative",
+    "forms": "AI prompts → lời nhắc gửi cho AI; a prompt asking the user → lời nhắc (settings.indexing.*); a question waiting for the user's answer → câu hỏi (queue.row.awaitingAnswerTooltip)",
+    "sources": "MS TBX (prompt → lời nhắc; yêu cầu for generative AI); catalog (settings.indexing.reEnableNotifications.*, logLlmCalls.keywords)",
+    "accept": ["câu hỏi"]
+  },
+  "speed": {
+    "chosen": "tốc độ",
+    "confidence": "high",
+    "accept": ["nhanh hơn", "tăng tốc"],
+    "forms": "faster → nhanh hơn (thao tác tệp nhanh hơn, sửa lỗi nhanh hơn); speed up → tăng tốc",
+    "sources": "MS TBX (clock speed → tốc độ đồng hồ); Nautilus vi (Thỏa hiệp tốc độ); git vi (nâng cao tốc độ)"
+  },
+  "usb-preferences": {
+    "chosen": "Lựa chọn ưu tiên về USB",
+    "confidence": "high",
+    "sources": "AOSP packages/apps/Settings res/values-vi/strings.xml usb_preference → Lựa chọn ưu tiên về USB, settings_label → Cài đặt, usb_use_file_transfers → Truyền tệp (aosp-mirror main, 2026-11-18)",
+    "note": "Android phone labels quoted in settings.fileOperations.mtpEnabled.description: Cài đặt > Lựa chọn ưu tiên về USB, mode “Truyền tệp”. A vi phone shows them in Vietnamese, so they are not kept English."
+  },
+  "mac-os-extended": {
+    "chosen": "Mac OS Extended",
+    "confidence": "high",
+    "sources": "Disk Utility format menu: StorageKit Localizable.loctable, key HFS Not Journaled (verified on macOS 27.0.1 (26A434), plutil, 2026-11-19)"
+  },
+  "main-menu": {
+    "chosen": "Menu chính",
+    "confidence": "tentative",
+    "sources": "menu ruling (menu → menu); GNOME Nautilus says Trình đơn chính",
+    "avoid": [
+      {
+        "form": "Trình đơn chính",
+        "why": "GNOME word; Cmdr says menu everywhere (menu ruling)"
+      }
+    ]
+  },
+  "last-used": {
+    "chosen": "Dùng lần cuối",
+    "confidence": "high",
+    "forms": "the Servers list date column → Dùng lần cuối (header); same word order as aboutThis.label.lastOpened (Mở lần cuối)",
+    "avoid": [
+      {
+        "form": "Đã sửa đổi",
+        "why": "the modified column; a server was used, not changed"
+      }
+    ],
+    "sources": "GNOME Control Center (Last used → Dùng lần cuối), Nautilus (Last _used → Lần _dùng cuối); macOS has only Date Last Opened → Ngày mở cuối cùng (Finder N169.32)"
   }
 }

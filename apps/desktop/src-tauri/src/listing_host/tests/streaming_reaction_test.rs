@@ -9,8 +9,9 @@
 //! `start` read's task does (`read_as_task`). These cells are the proof that the
 //! policy behind the `ListingEvents` seam kept every reaction.
 
+use cmdr_fs::app_path;
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::future::Future;
-use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
@@ -19,6 +20,10 @@ use std::time::Duration;
 use tokio_util::sync::CancellationToken;
 
 use crate::listing_host::events::{ListingEndEffects, TauriListingEvents, WireCollector, error_analytics_category};
+use crate::network::share_list_volume::ShareListAccount;
+use crate::network::smb_share_parent::ShareParent;
+use crate::network::top_folder_parent::{ParentRowSwitch, TopFolderParent};
+use crate::network::{HostSource, NetworkHost};
 use crate::test_support::{TestDir, wait_until_async};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -34,14 +39,25 @@ use cmdr_listing::{DirectoryDiffBatch, ListingId, StalledOn};
 enum Effect {
     /// The MCP ring got an entry, with this typed reason.
     RecentError(String),
-    RecordDenial(PathBuf),
-    ClearRestricted(PathBuf),
+    RecordDenial(AppPathBuf),
+    ClearRestricted(AppPathBuf),
     NoteRootFailure(String),
 }
 
 #[derive(Default)]
 struct RecordingEffects {
     calls: std::sync::Mutex<Vec<Effect>>,
+    /// What `share_parent` answers, and the volume ids it was asked about.
+    share_parent: Option<ShareParent>,
+    share_parent_asks: std::sync::Mutex<Vec<String>>,
+    /// What `share_list_account` answers, and the listings it was asked about.
+    share_list_account: Option<ShareListAccount>,
+    share_list_account_asks: std::sync::Mutex<Vec<(String, AppPathBuf)>>,
+    /// What `top_folder_parent` answers, and what it was asked: the path and whether it's the top.
+    top_folder_parent: Option<TopFolderParent>,
+    top_folder_parent_asks: std::sync::Mutex<Vec<(AppPathBuf, bool)>>,
+    /// What `volume_root` answers, for a failed listing.
+    volume_root: Option<AppPathBuf>,
 }
 
 impl RecordingEffects {
@@ -55,7 +71,7 @@ impl ListingEndEffects for Arc<RecordingEffects> {
         &self,
         _listing_id: &str,
         _volume_id: &str,
-        _path: &Path,
+        _path: &AppPath,
         _message: &str,
         error: &ListingError,
     ) {
@@ -64,22 +80,51 @@ impl ListingEndEffects for Arc<RecordingEffects> {
             .push(Effect::RecentError(format!("{:?}", error.reason)));
     }
 
-    fn record_denial(&self, path: &Path) {
+    fn record_denial(&self, path: &AppPath) {
         self.calls
             .lock_ignore_poison()
-            .push(Effect::RecordDenial(path.to_path_buf()));
+            .push(Effect::RecordDenial(path.to_owned()));
     }
 
-    fn clear_restricted(&self, path: &Path) {
+    fn clear_restricted(&self, path: &AppPath) {
         self.calls
             .lock_ignore_poison()
-            .push(Effect::ClearRestricted(path.to_path_buf()));
+            .push(Effect::ClearRestricted(path.to_owned()));
     }
 
     fn note_root_failure(&self, volume_id: &str, _error: &VolumeError) {
         self.calls
             .lock_ignore_poison()
             .push(Effect::NoteRootFailure(volume_id.to_string()));
+    }
+
+    fn share_parent(&self, volume_id: &str) -> Option<ShareParent> {
+        self.share_parent_asks.lock_ignore_poison().push(volume_id.to_string());
+        self.share_parent.clone()
+    }
+
+    fn top_folder_parent(
+        &self,
+        _volume_id: &str,
+        path: &AppPath,
+        at_volume_top: bool,
+        _share: Option<&ShareParent>,
+    ) -> Option<TopFolderParent> {
+        self.top_folder_parent_asks
+            .lock_ignore_poison()
+            .push((path.to_owned(), at_volume_top));
+        self.top_folder_parent.clone()
+    }
+
+    fn volume_root(&self, _volume_id: &str) -> Option<AppPathBuf> {
+        self.volume_root.clone()
+    }
+
+    fn share_list_account(&self, volume_id: &str, path: &AppPath) -> Option<ShareListAccount> {
+        self.share_list_account_asks
+            .lock_ignore_poison()
+            .push((volume_id.to_string(), path.to_owned()));
+        self.share_list_account.clone()
     }
 }
 
@@ -106,6 +151,33 @@ impl App {
     /// An engine serving `volume`.
     fn serving(volume: &Registered) -> Self {
         Self::build(volume, None, |reaction| reaction)
+    }
+
+    /// An engine serving `volume`, whose share `..` leads out of as `parent` says.
+    fn serving_share(volume: &Registered, parent: ShareParent) -> Self {
+        Self::with_effects(
+            volume,
+            RecordingEffects {
+                share_parent: Some(parent),
+                ..RecordingEffects::default()
+            },
+        )
+    }
+
+    /// An engine serving `volume`, its bookkeeping answering as `effects` says.
+    fn with_effects(volume: &Registered, effects: RecordingEffects) -> Self {
+        let wire = Arc::new(WireCollector::default());
+        let effects = Arc::new(effects);
+        let reaction: Arc<dyn ListingEvents> =
+            Arc::new(TauriListingEvents::with(Arc::clone(&wire), Arc::clone(&effects)));
+        Self {
+            engine: TestEngine::builder()
+                .volume(&volume.0, Arc::clone(&volume.1))
+                .events(reaction)
+                .build(),
+            wire,
+            effects,
+        }
     }
 
     /// An engine serving `volume`, with `overlay` folded into its reads and
@@ -139,10 +211,10 @@ impl App {
 
     /// Runs one streaming listing of `path` on `volume_id` through the spawned
     /// task's two steps, given the read's state.
-    async fn run(&self, volume_id: &str, path: &Path, state: Arc<StreamingListingState>) -> Ended {
+    async fn run(&self, volume_id: &str, path: &AppPath, state: Arc<StreamingListingState>) -> Ended {
         let listing = TestListingGuard::adopt(&self.engine, unique_test_id("reaction"));
         self.engine
-            .read_as_task(&state, &request(listing.id(), volume_id, path))
+            .read_as_task(&state, &request(listing.id(), volume_id, path.as_str()))
             .await;
         let errors: Vec<Option<ListingError>> = self
             .wire
@@ -164,7 +236,7 @@ impl App {
 
 /// Runs one listing of `path` on `volume` through a fresh app engine, given a
 /// way to set up the read's state.
-async fn run_listing(volume: &Registered, path: &Path, setup: impl FnOnce(&StreamingListingState)) -> Ended {
+async fn run_listing(volume: &Registered, path: &AppPath, setup: impl FnOnce(&StreamingListingState)) -> Ended {
     let app = App::serving(volume);
     let state = app.state();
     setup(&state);
@@ -195,11 +267,13 @@ fn refused_with(tag: &str, error: VolumeError) -> Registered {
 }
 
 /// A path inside a Dropbox folder, which provider detection reads lexically.
-fn cloud_path(name: &str) -> PathBuf {
-    dirs::home_dir()
-        .expect("a test runner has a home directory")
-        .join("Library/CloudStorage/Dropbox-seam-pins")
-        .join(name)
+fn cloud_path(name: &str) -> AppPathBuf {
+    crate::test_support::native_app_path(
+        dirs::home_dir()
+            .expect("a test runner has a home directory")
+            .join("Library/CloudStorage/Dropbox-seam-pins")
+            .join(name),
+    )
 }
 
 fn reason_of(ended: &Ended) -> String {
@@ -219,12 +293,173 @@ async fn a_listing_that_lands_completes_and_clears_its_path_from_the_restricted_
         "reaction-ok",
         Arc::new(InMemoryVolume::with_entries("Ok", vec![entry("a.txt")])),
     );
-    let ended = run_listing(&volume, Path::new("/"), as_is).await;
+    let ended = run_listing(&volume, app_path!("/"), as_is).await;
 
     assert_eq!(ended.events, ["opening", "read_complete", "complete"]);
-    assert_eq!(ended.effects, [Effect::ClearRestricted(PathBuf::from("/"))]);
+    assert_eq!(ended.effects, [Effect::ClearRestricted(app_path!("/").to_owned())]);
     assert!(ended.analytics.is_empty(), "no error, no analytics");
     assert!(ended.listing.is_cached());
+}
+
+fn testnas_media() -> ShareParent {
+    ShareParent {
+        host: NetworkHost {
+            id: "testnas".to_string(),
+            name: "Testnas".to_string(),
+            hostname: Some("testnas.local".to_string()),
+            ip_address: Some("198.51.100.7".to_string()),
+            port: 445,
+            source: HostSource::Discovered,
+        },
+        server_label: "Testnas".to_string(),
+        share_name: "media".to_string(),
+        show_parent_row: None,
+    }
+}
+
+fn share_with_a_folder(tag: &str) -> Registered {
+    let folder = FileEntry::new("photos".to_string(), "/photos".to_string(), true, false);
+    let inside = FileEntry::new("b.jpg".to_string(), "/photos/b.jpg".to_string(), false, false);
+    Registered::new(
+        tag,
+        Arc::new(InMemoryVolume::with_entries(
+            "Media",
+            vec![entry("a.txt"), folder, inside],
+        )),
+    )
+}
+
+/// Regression anchor (#1238): a share's top folder showed no `..` when the pane asked
+/// before the share's mount was up and that `null` stuck. Every listing of the top
+/// folder now carries the answer itself, so the next one after the mount brings it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_listing_of_a_shares_top_folder_carries_where_dot_dot_leads() {
+    let volume = share_with_a_folder("reaction-share-top");
+    let app = App::serving_share(&volume, testnas_media());
+    let ended = app.run(&volume.0, app_path!("/"), app.state()).await;
+
+    assert_eq!(ended.events, ["opening", "read_complete", "complete"]);
+    let completes = app.wire.completes.lock_ignore_poison();
+    let carried = completes[0]
+        .share_parent
+        .as_ref()
+        .expect("the top folder carries its `..`");
+    assert_eq!(carried.share_name, "media");
+    assert_eq!(carried.host.id, "testnas");
+    assert_eq!(
+        *app.effects.share_parent_asks.lock_ignore_poison(),
+        std::slice::from_ref(&volume.0)
+    );
+}
+
+/// Below the top folder, `..` is an ordinary parent: nothing is asked, nothing carried.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_listing_below_a_shares_top_folder_carries_no_share_parent() {
+    let volume = share_with_a_folder("reaction-share-sub");
+    let app = App::serving_share(&volume, testnas_media());
+    app.run(&volume.0, app_path!("/photos"), app.state()).await;
+
+    let completes = app.wire.completes.lock_ignore_poison();
+    assert_eq!(completes.len(), 1);
+    assert!(completes[0].share_parent.is_none());
+    assert!(app.effects.share_parent_asks.lock_ignore_poison().is_empty());
+}
+
+fn servers_list_on(row: &str) -> TopFolderParent {
+    TopFolderParent {
+        volume_id: "network".to_string(),
+        path: "smb://".to_string(),
+        select_path: Some(row.to_string()),
+        switch: ParentRowSwitch::Server,
+    }
+}
+
+/// The pane's `..` reads Rust's own "this is the volume's top", ❌ never a compare of its
+/// path with `volume_root`: `s3://k@h:443` and `s3://k@h:443/` are one root.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_listing_says_whether_it_is_its_volumes_top_and_where_dot_dot_leads_from_there() {
+    let volume = share_with_a_folder("reaction-place-top");
+    let app = App::with_effects(
+        &volume,
+        RecordingEffects {
+            top_folder_parent: Some(servers_list_on("sftp://test_user_1@testnas.local:22/")),
+            ..RecordingEffects::default()
+        },
+    );
+    app.run(&volume.0, app_path!("/"), app.state()).await;
+    app.run(&volume.0, app_path!("/photos"), app.state()).await;
+
+    let completes = app.wire.completes.lock_ignore_poison();
+    assert!(completes[0].at_volume_top);
+    assert_eq!(
+        completes[0].top_folder_parent,
+        Some(servers_list_on("sftp://test_user_1@testnas.local:22/"))
+    );
+    assert!(!completes[1].at_volume_top);
+    assert_eq!(
+        *app.effects.top_folder_parent_asks.lock_ignore_poison(),
+        [
+            (app_path!("/").to_owned(), true),
+            (app_path!("/photos").to_owned(), false)
+        ]
+    );
+}
+
+/// A refused top folder (a bucket the key may not list) has no listing to carry its `..`,
+/// so its error does: the error screen's way up (David's QA, 2026-11-26).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_failed_listing_of_a_servers_top_folder_carries_its_way_up() {
+    let volume = refused_with(
+        "reaction-refused-top",
+        VolumeError::PermissionDenied {
+            path: "/".to_string(),
+            raw_os_error: Some(13), // EACCES; `libc` isn't a Windows dependency
+        },
+    );
+    let app = App::with_effects(
+        &volume,
+        RecordingEffects {
+            top_folder_parent: Some(servers_list_on("s3://test_key_1@s3.example.com:443/")),
+            volume_root: Some(app_path!("/").to_owned()),
+            ..RecordingEffects::default()
+        },
+    );
+    let ended = app.run(&volume.0, app_path!("/"), app.state()).await;
+
+    assert_eq!(ended.events, ["opening", "error"]);
+    assert_eq!(
+        *app.wire.error_parents.lock_ignore_poison(),
+        [Some(servers_list_on("s3://test_key_1@s3.example.com:443/"))]
+    );
+    assert_eq!(
+        *app.effects.top_folder_parent_asks.lock_ignore_poison(),
+        [(app_path!("/").to_owned(), true)]
+    );
+}
+
+/// A share list's listing carries the account it signed in as (the pane's "as
+/// <account>"), asked of the listed volume and path.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_listing_carries_the_account_its_share_list_signed_in_as() {
+    let volume = share_with_a_folder("reaction-share-list-account");
+    let testuser = ShareListAccount::User {
+        username: "testuser".to_string(),
+    };
+    let app = App::with_effects(
+        &volume,
+        RecordingEffects {
+            share_list_account: Some(testuser.clone()),
+            ..RecordingEffects::default()
+        },
+    );
+    app.run(&volume.0, app_path!("/photos"), app.state()).await;
+
+    let completes = app.wire.completes.lock_ignore_poison();
+    assert_eq!(completes[0].share_list_account, Some(testuser));
+    assert_eq!(
+        *app.effects.share_list_account_asks.lock_ignore_poison(),
+        vec![(volume.0.clone(), app_path!("/photos").to_owned())]
+    );
 }
 
 // ============================================================================
@@ -233,9 +468,9 @@ async fn a_listing_that_lands_completes_and_clears_its_path_from_the_restricted_
 
 /// Every cancel ends `Ok`, so the task clears the path from the restricted set
 /// exactly as a success does, and nothing reaches the error bookkeeping.
-fn assert_cancelled(ended: &Ended, events: &[&str], path: &Path) {
+fn assert_cancelled(ended: &Ended, events: &[&str], path: &AppPath) {
     assert_eq!(ended.events, events);
-    assert_eq!(ended.effects, [Effect::ClearRestricted(path.to_path_buf())]);
+    assert_eq!(ended.effects, [Effect::ClearRestricted(path.to_owned())]);
     assert!(ended.analytics.is_empty());
     assert!(!ended.listing.is_cached(), "a cancelled read never lands in the cache");
 }
@@ -246,15 +481,15 @@ async fn a_cancel_before_the_read_ends_the_listing_unread() {
         "reaction-cancel-before",
         Arc::new(InMemoryVolume::with_entries("Before", vec![entry("a.txt")])),
     );
-    let ended = run_listing(&volume, Path::new("/"), |state| state.cancel.cancel()).await;
+    let ended = run_listing(&volume, app_path!("/"), |state| state.cancel.cancel()).await;
 
-    assert_cancelled(&ended, &["opening", "cancelled"], Path::new("/"));
+    assert_cancelled(&ended, &["opening", "cancelled"], app_path!("/"));
 }
 
 /// A volume whose read waits until the listing is cancelled, and says when it
 /// started.
 struct WaitsForCancel {
-    root: PathBuf,
+    root: &'static AppPath,
     started: Arc<AtomicBool>,
 }
 
@@ -263,8 +498,8 @@ impl Volume for WaitsForCancel {
         "Waits for cancel"
     }
 
-    fn root(&self) -> &Path {
-        &self.root
+    fn root(&self) -> &AppPath {
+        self.root
     }
 
     fn as_any(&self) -> &dyn std::any::Any {
@@ -273,7 +508,7 @@ impl Volume for WaitsForCancel {
 
     fn list_directory<'a>(
         &'a self,
-        _path: &'a Path,
+        _path: &'a AppPath,
         _on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
         Box::pin(async { Err(VolumeError::NotSupported) })
@@ -281,7 +516,7 @@ impl Volume for WaitsForCancel {
 
     fn list_directory_with_cancel<'a>(
         &'a self,
-        _path: &'a Path,
+        _path: &'a AppPath,
         _on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
         cancel: Option<&'a CancellationToken>,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
@@ -297,18 +532,18 @@ impl Volume for WaitsForCancel {
 
     fn get_metadata<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
-        Box::pin(async move { Err(VolumeError::NotFound(path.display().to_string())) })
+        Box::pin(async move { Err(VolumeError::NotFound(path.as_str().to_string())) })
     }
 
-    fn exists<'a>(&'a self, _path: &'a Path) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+    fn exists<'a>(&'a self, _path: &'a AppPath) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
         Box::pin(async { true })
     }
 
     fn is_directory<'a>(
         &'a self,
-        _path: &'a Path,
+        _path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<bool, VolumeError>> + Send + 'a>> {
         Box::pin(async { Ok(true) })
     }
@@ -320,7 +555,7 @@ async fn a_cancel_during_the_read_ends_the_listing_without_waiting_for_it() {
     let volume = Registered::new(
         "reaction-cancel-during",
         Arc::new(WaitsForCancel {
-            root: PathBuf::from("/"),
+            root: app_path!("/"),
             started: Arc::clone(&started),
         }),
     );
@@ -331,7 +566,7 @@ async fn a_cancel_during_the_read_ends_the_listing_without_waiting_for_it() {
         let app = Arc::clone(&app);
         let volume_id = volume.0.clone();
         let state = Arc::clone(&state);
-        tokio::spawn(async move { app.run(&volume_id, Path::new("/"), state).await })
+        tokio::spawn(async move { app.run(&volume_id, app_path!("/"), state).await })
     };
     wait_until_async(Duration::from_secs(10), "the read to start", || {
         started.load(Ordering::SeqCst)
@@ -340,7 +575,7 @@ async fn a_cancel_during_the_read_ends_the_listing_without_waiting_for_it() {
     state.cancel.cancel();
     let ended = run.await.expect("the listing task doesn't panic");
 
-    assert_cancelled(&ended, &["opening", "cancelled"], Path::new("/"));
+    assert_cancelled(&ended, &["opening", "cancelled"], app_path!("/"));
 }
 
 /// Cancels the listing the moment the read reports complete: after the read,
@@ -373,7 +608,7 @@ impl ListingEvents for CancelOnReadComplete {
     fn diff(&self, id: &ListingId, batches: Vec<DirectoryDiffBatch>) {
         self.inner.diff(id, batches);
     }
-    fn respelled(&self, id: &ListingId, path: &Path) {
+    fn respelled(&self, id: &ListingId, path: &AppPath) {
         self.inner.respelled(id, path);
     }
 }
@@ -394,11 +629,11 @@ async fn a_cancel_after_the_read_ends_the_listing_before_it_is_cached() {
     let state = app.state();
     let _ = cancel.set(state.cancel.clone());
 
-    let ended = app.run(&volume.0, Path::new("/"), state).await;
+    let ended = app.run(&volume.0, app_path!("/"), state).await;
     let (collector, effects, listing) = (&app.wire, &app.effects, &ended.listing);
 
     assert_eq!(collector.sequence(), ["opening", "read_complete", "cancelled"]);
-    assert_eq!(effects.calls(), [Effect::ClearRestricted(PathBuf::from("/"))]);
+    assert_eq!(effects.calls(), [Effect::ClearRestricted(app_path!("/").to_owned())]);
     assert!(!listing.is_cached(), "a cancelled read never lands in the cache");
 }
 
@@ -414,7 +649,7 @@ impl ListingOverlay for CancelAtDecorate {
         "cancel-at-decorate"
     }
 
-    fn applies_to(&self, volume: &dyn Volume, _path: &Path, _entries: &[FileEntry]) -> bool {
+    fn applies_to(&self, volume: &dyn Volume, _path: &AppPath, _entries: &[FileEntry]) -> bool {
         if volume.name() == self.volume_name
             && let Some(cancel) = self.cancel.get()
         {
@@ -423,7 +658,7 @@ impl ListingOverlay for CancelAtDecorate {
         false
     }
 
-    fn extra_entries(&self, _volume_id: &str, _volume: &dyn Volume, _path: &Path) -> Vec<FileEntry> {
+    fn extra_entries(&self, _volume_id: &str, _volume: &dyn Volume, _path: &AppPath) -> Vec<FileEntry> {
         Vec::new()
     }
 }
@@ -448,23 +683,24 @@ async fn a_cancel_at_the_cache_insert_leaves_nothing_cached() {
     let state = app.state();
     let _ = cancel.set(state.cancel.clone());
 
-    let ended = app.run(&volume.0, Path::new("/"), state).await;
+    let ended = app.run(&volume.0, app_path!("/"), state).await;
 
-    assert_cancelled(&ended, &["opening", "read_complete", "cancelled"], Path::new("/"));
+    assert_cancelled(&ended, &["opening", "read_complete", "cancelled"], app_path!("/"));
 }
 
 // ============================================================================
 // Refusals and errors
 // ============================================================================
 
+#[cfg(unix)] // A `libc` errno, which the host's error table reads in its own numbering.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_permission_denied_listing_records_the_denial() {
-    let path = Path::new("/denied");
+    let path = app_path!("/denied");
     let volume = refused_with(
         "reaction-denied",
         VolumeError::PermissionDenied {
             path: "/denied".to_string(),
-            raw_os_error: Some(libc::EACCES),
+            raw_os_error: Some(13), // EACCES; `libc` isn't a Windows dependency
         },
     );
 
@@ -475,7 +711,7 @@ async fn a_permission_denied_listing_records_the_denial() {
     assert_eq!(
         ended.effects,
         [
-            Effect::RecordDenial(path.to_path_buf()),
+            Effect::RecordDenial(path.to_owned()),
             Effect::NoteRootFailure(volume.0.clone()),
             Effect::RecentError(reason),
         ]
@@ -531,7 +767,7 @@ async fn a_damaged_archive_reads_as_unreadable() {
     std::fs::write(&archive, b"not a zip at all").expect("scratch dir is writable");
     let volume = refused_with("reaction-damaged", VolumeError::NotSupported);
 
-    let ended = run_listing(&volume, &archive, as_is).await;
+    let ended = run_listing(&volume, &crate::test_support::native_app_path(&archive), as_is).await;
 
     assert_eq!(ended.events, ["opening", "error"]);
     assert!(
@@ -556,6 +792,7 @@ async fn a_damaged_archive_reads_as_unreadable() {
     assert_eq!(ended.analytics, [Some("serious".to_string())]);
 }
 
+#[cfg(unix)] // A `libc` errno, which the host's error table reads in its own numbering.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_generic_error_names_the_cloud_provider_behind_the_path() {
     let path = cloud_path("folder");
@@ -607,7 +844,7 @@ async fn an_empty_icloud_root_reads_as_restricted_yet_clears_the_path() {
         Arc::new(InMemoryVolume::new("iCloud Drive")),
     );
 
-    let ended = run_listing(&volume, Path::new("/"), as_is).await;
+    let ended = run_listing(&volume, app_path!("/"), as_is).await;
 
     assert_eq!(ended.events, ["opening", "read_complete", "error"]);
     assert!(
@@ -625,7 +862,7 @@ async fn an_empty_icloud_root_reads_as_restricted_yet_clears_the_path() {
         ended.effects,
         [
             Effect::RecentError(reason_of(&ended)),
-            Effect::ClearRestricted(PathBuf::from("/")),
+            Effect::ClearRestricted(app_path!("/").to_owned()),
         ],
         "the restricted root goes into the MCP ring once, before the path clears"
     );

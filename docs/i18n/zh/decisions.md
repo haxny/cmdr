@@ -1,8 +1,8 @@
 # zh decisions
 
-"X over Y because Z" rulings, each defending a choice against a well-meant "fix"; the brief pulls a section whose
-heading cites a batch key. Forms: `terms.json`; voice and typography: `style.md`. Tiers: macOS zh-CN (1), Microsoft
-zh-Hans (2), file managers (3); pile `_ignored/i18n/zh/` in the main clone.
+"X over Y because Z" rulings, each defending a choice against a well-meant "fix"; the brief pulls a section citing a
+batch key. Forms: `terms.json`; voice and typography: `style.md`. Tiers: macOS zh-CN (1), Microsoft zh-Hans (2), file
+managers (3); pile `_ignored/i18n/zh/` in the main clone.
 
 ## Settings vocabulary (`settings.section.*`, `settings.appearance.*`, `settings.summary.*`)
 
@@ -183,7 +183,7 @@ Header `检查更改` without `正在`, like `首次完整扫描` / `快速更�
 
 ## Usage stats (`settings.analytics.enabled.label`/`.description`, `settings.updates.emailPrivacyNote`, `onboarding.stepBeta.analyticsLede`/`.analyticsTitle`)
 
-`使用统计`, no `匿名` (a stable random id was never anonymous); `一个随机标识符` over an `ID` loan; `关联到`. ❌ Never
+`使用统计`, no `匿名` (a stable random id isn't anonymous); `一个随机标识符` over an `ID` loan; `关联到`. ❌ Never
 `假名化` / `匿名化`.
 
 ## Awaiting-answer row + rollback confirm (`queue.row.statusAwaitingAnswer`/`.awaitingAnswerTooltip`, `fileOperations.rollbackConfirm.*`, `fileOperations.transferProgress.foregroundBusyToast`/`.rollbackTooltip`)
@@ -342,7 +342,7 @@ them.
   is `忘记` (`forgetConfirmButton`), the checkbox `同时清除保存的密码`. "Nothing gets unmounted" `卸载`
   (`removeHostConfirm`): `推出` would read as disconnecting.
 
-## Servers hub (`servers.hub.*`, `commands.servers*`, `fileExplorer.navigation.*Pin*`, `shortcuts.scope.servers`/`places`)
+## Servers list (`servers.hub.*`, `commands.servers*`, `fileExplorer.navigation.*Pin*`, `shortcuts.scope.servers`/`places`)
 
 - `上次使用时间` (Keychain Access). Type `类型` (protocol), never `种类` (file kind). Signed out never `被拒绝` /
   `认证失败`.
@@ -356,8 +356,8 @@ them.
 
 - `登录 {name}`, no preposition; `已从 {name} 退出登录`. Passphrase `密码短语`, the key's `密钥密码短语` (bare `密码` is
   the account's).
-- Guest `客人` (macOS; `来宾` is Microsoft's): `servers.sheet.connectAsGuest`,
-  `fileExplorer.network.browser.status.guest`, `errors.shareList.signingRequired` change together.
+- Guest `客人` (macOS; `来宾` is Microsoft's): `servers.sheet.connectAsGuest`, `errors.shareList.signingRequired` change
+  together.
 - `连接方式` over NetAuthAgent's `连接身份` (asks whether to use an account). `有东西夹在你和它之间`, never
   `中间人攻击`.
 - Owner `所有者`, not `管理员`; `我核对过密钥了` / `证书了`; `仍然添加` (like `仍然使用`); Sign in as… `用其他账户登录…`
@@ -392,7 +392,7 @@ field). `{name} 没有保存的密码。`, no `过` ("never saved").
 The retry totals keep the `plural` shell, no preposition or `。` (parts of `retryKeepsTrying`). `Cmdr 不会连接到 {name}`
 (standing), never `已停止`. A server row's Open `打开`, as in Finder.
 
-## AI subject (`suggestedOps.agentReason`, `suggestedOps.reversible.moveBack`, `askCmdr.error.notConfigured`, `settings.askCmdr.provider.off`)
+## AI subject (`suggestedOps.agentReason`, `suggestedOps.reversible.moveBack`, `askCmdr.error.notConfigured`, `settings.askCmdr.provider.none`)
 
 The rule is in `style.md`. `AI` in `suggestedOps.*` keeps what the model said apart from what Cmdr checked; ❗ don't
 unify. Subjectless `聊天` / `开始聊天`; `Cmdr 发送的内容` pairs `Cmdr 记住的内容`.
@@ -549,3 +549,10 @@ Total Commander zh-CN labels: `批量重命名`, mask `名称规则` (TC `重命
 
 - Genuine `真正的` (`不是真正的 Cmdr 版本`): a real release, never `正版` (piracy). Guest session `客人会话`, pairing
   the shipped `以客人身份连接`. Both await a native read (`review-queue.md`).
+
+## Tell me about this (`aboutThis.*`, `commands.fileTellMeAbout.*`, `menu.file.tellMeAbout`, `ai.cloudConsent.aboutThis.*`)
+
+- Command `介绍一下这个` (a spoken request), its draft `再详细介绍一下这个。`; AI take and deeper read share `解读`; AI
+  wrote this `由 AI 写成`.
+- Recorded claims `据 macOS 记录，…`; Finder folder names quoted (`“资源库”`, `“图片”`); notarization ticket `公证票据`
+  (Apple CN developer docs), tentative.

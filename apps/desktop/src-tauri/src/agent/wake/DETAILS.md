@@ -104,9 +104,10 @@ anyway.
 (`AskCmdrSection.svelte`). Nothing enforces either pair mechanically, so a stop or a multiple changes on both sides at
 once or the settings row describes a cadence the loop does not run.
 
-**A change arrives as a control message, never as a poll.** `settings-applier.ts` calls `ask_cmdr_wake_settings_changed`
-for all three rows, which sends `WakeControl::SettingsChanged`; the writer thread re-reads and the loop recomputes its
-park, so a shortened cadence re-arms the timer immediately.
+**A change arrives as a control message, never as a poll.** Once the settings store holds a change to
+`askCmdr.proactive` or `askCmdr.wakeDelay` and has saved it, `settings::store_watch` calls `agent::follow_settings_move`,
+which sends `WakeControl::SettingsChanged`; the writer thread re-reads and the loop recomputes its park, so a shortened
+cadence re-arms the timer immediately. The save comes first because the loop re-reads the FILE.
 
 ⚠️ **Re-pricing is the half that is easy to miss.** `Inbox::admit` merges min-only on purpose (the starvation guard), so
 a LENGTHENED cadence would reach only bundles arriving AFTER the change: somebody asking for a calmer agent would keep
@@ -522,8 +523,8 @@ with, so the two cannot disagree across a midnight or a timezone move.
 
 `runner::completion_for_failure` classifies a failed turn by TYPED variant (❌ never by the
 provider's wording; `error-string-match` forbids it and wording drifts). `AgentErrorKind::NoKey`,
-`AuthFailed`, `RateLimited`, `ModelNotInPlan` (a plan without the model), and `RequestTooLarge` (a plan too small
-for one prompt) become `WakeCompletion::ProviderRefused`: all five are settled
+`AuthFailed`, `RateLimited`, `ModelNotInPlan` (a plan without the model), `RequestTooLarge` (a plan too small
+for one prompt), and `NotAnAiApi` (a website at the endpoint, `ERR-V6AR3`) become `WakeCompletion::ProviderRefused`: all six are settled
 facts about the rest of the day rather than something worth retrying at the ordinary pace. The
 verdict rides home on the `WakeFinished` message the turn thread already sends, which is the only
 path by which a provider's answer reaches the scheduler.
@@ -577,7 +578,7 @@ batch's own instant, ❌ never a window start**.
 ## Readiness is a cached atomic
 
 `snapshot.rs` keeps one `AtomicU8`, refreshed by `refresh_readiness` on the Ask Cmdr switch
-(`ask_cmdr_enabled_changed`), on every cloud consent write (`ai::cloud_consent`), on the Full Disk
+(`agent::follow_settings_move`, once `settings.json` holds it), on every cloud consent write (`ai::cloud_consent`), on the Full Disk
 Access decision, and on `configure_ai`. ⚠️ Reading `WakeReadiness` per batch would mean a
 `settings.json` read and a SQLite round trip on the live loop's path, since cloud consent lives in
 `main.db`. It fails CLOSED: before anything is read the answer is `AskCmdrOff`, so nothing is

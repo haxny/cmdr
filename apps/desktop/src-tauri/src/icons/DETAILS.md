@@ -19,6 +19,59 @@ unrelated.)
 
 Decision/Why: this replaced the `file_icon_provider` crate, which did the same drawing but also reached `UTType` from a caching struct Cmdr never constructed. That reference alone hard-linked `UniformTypeIdentifiers.framework` into the binary, and since that framework arrived in macOS 11, dyld refused to launch Cmdr at all on the 10.15 floor `tauri.macos.conf.json` promises. Sixty lines of `NSWorkspace` we own beats a dependency that can put a framework in the binary for code we don't run, and it drops `gio`, `gtk`, and `windows` from the macOS graph as a side effect. `desktop-macos-framework-floor` now fails the build on any framework newer than the floor; the version evidence is in `docs/notes/system-requirements-and-es2025.md`.
 
+## Asking Windows for the pixels (`platform/windows/`)
+
+`shell_image.rs` asks `IShellItemImageFactory::GetImage(32×32, SIIGBF_ICONONLY)` on a Shell item made from the path, and reads the `HBITMAP` back with `GetDIBits` as 32-bit top-down BGRA, then converts premultiplied BGRA to straight RGBA. Every arm then encodes at `ICON_SIZE` (32), which the list draws at 16 CSS px, so 100–200% scaling is covered as on macOS.
+
+- **Decision/Why `IShellItemImageFactory`, not `SHGetFileInfoW`**: `GetImage` hands back exactly the size asked for, picking the icon resource's own frame for it (the hand-drawn 32 px frame, not a resample), whatever the process's DPI. `SHGetFileInfoW` only knows the system's small and large sizes (`SM_CXICON`, which moves with DPI), and its `SHGetImageList(SHIL_JUMBO)` route draws a type with no 256 px frame as a 48 px icon in the corner of a 256 px canvas. (Microsoft Learn: `IShellItemImageFactory::GetImage`, `SHGetImageList`, read 2026-11-24; the pixels are unverified on hardware, see the real-Windows checklist in #942 task 41.)
+- **`SIIGBF_ICONONLY`, always**: a thumbnail would read the file's content, and on a cloud placeholder start a download.
+- **Premultiplied unless proven straight**: the Shell's 32-bit icons come back premultiplied, so each color is divided by its alpha. A buffer where some color exceeds its alpha can't be premultiplied and is taken as straight; a buffer with every alpha 0 (an old 24-bit icon) is opaque; a buffer of nothing but zero bytes is no icon (`None`), not a black square. Pinned by the `bgra_*` and `an_all_zero_buffer_is_no_icon` tests.
+- **One STA per asking thread** (`../platform/windows/apartment.rs`'s `ensure_on_this_thread`, a `thread_local`, left when the thread ends): the image factory and `ShellLink` are documented for STA, and an apartment-threaded third-party icon handler can fail quietly from an MTA. A thread another library already put in an MTA keeps it. The same pattern as `cmdr-operations`' trash and `commands/file_actions/platform/windows.rs`.
+- **Type ids ask Cmdr's own samples**, as on macOS: `ext:{x}` an empty `<temp>/cmdr-icon-samples/sample.{x}`, `dir` the sample folder, and `file` / `symlink*` an extensionless `sample-file` (the Unix arms' `/etc/hosts` has no Windows twin). So a type lookup never touches a user's file, and samples skip the no-touch rule (a `%TEMP%` on a network home folder still draws every type).
+
+**Files with their own icon (`path:{file}`).** Explorer draws a program, a shortcut, and an icon file with the icon it holds or points at, so `file_extension::has_own_icon` (a pure name check, `crates/cmdr-fs/src/file_extension/platform/windows.rs` holds the list) gives such a file its `path:` key during listing (`cmdr_fs::icons::own_icons`). It shares the `path:` lifecycle (LRU-capped, never in localStorage) and the disk tier, whose mtime token tracks a rebuilt `.exe`. A shortcut (`.lnk`, `.appref-ms`) stays out of the disk tier (`own_icons::keeps_on_disk`): its icon follows a file its own mtime can't see.
+
+- Decision/Why no `.url`: an Internet shortcut's `IconFile=` can name `\\host\…`, and drawing it opens an SMB connection on listing, which can offer the user's NTLM credentials. It always shows its type icon.
+
+**The no-touch rule (`place.rs`, `may_read_own_icon`).** The Shell reads the file to draw its own icon, so a real place is asked only when it sits on a fixed, removable, or RAM drive (`GetDriveTypeW` on the letter; a UNC path and a verbatim `\\?\` one answer no by shape, a mapped drive from its letter's kind, none reaching the server), isn't itself a symlink or junction (its reparse tag, read with `FindFirstFileW`, never followed; Cloud Files tags don't count), and holds its bytes (`GetFileAttributesW` shows no `OFFLINE` / `RECALL_ON_OPEN` / `RECALL_ON_DATA_ACCESS`; reading attributes opens no stream, so it starts no download). A path that doesn't exist (inside an archive, on a phone or a protocol share whose path has no native form) answers no too. `get_icons` asks this BEFORE the disk tier and shows the type's icon instead (`stand_in_icon_id`: `ext:{x}` for an own-icon file, `dir` for a folder id), cached in memory under the original id only.
+
+- **A shortcut also needs both its places local** (`shortcut.rs`): its icon location and target, read through `IShellLinkW` + `IPersistFile::Load`, `GetIconLocation`, and `GetPath(SLGP_RAWPATH)`, ❌ never `Resolve` (which searches for a moved target, network included). `%VAR%`s expand first. A shortcut that fails shows the `.lnk` type icon. This check is COM, so it runs at fetch time on the icon thread, not in the cheap `may_read_own_icon`.
+- Known gap: a junction in a PARENT folder (`C:\x` pointing at `\\nas\share`, then `C:\x\tool.exe`) passes, and `GetFileAttributesW` on such a place reaches the share. Catching it would cost a check per ancestor. The bounded fetch (below) keeps a hang there to that one icon.
+- Special folders work through the same path: `real_path_for_real_folder_id` hands their location over as app text (`of_native`), since Windows names it `C:\Users\…`.
+
+**The shortcut arrow (`overlay.rs`).** Explorer draws a link (`.lnk`, `.url`, `.appref-ms`: any type whose registration carries `IsShortcut`) with the small arrow, and `GetImage` doesn't: overlays are the view's job, and no `SIIGBF_*` flag asks for them. So `shell_image::render` asks the Shell item for `SFGAO_LINK` (answered from the type, no file read) and composites the stock `SIID_LINK` overlay (a full-size icon with the arrow in its corner, read at 32 px from the location `SHGetStockIconInfo` names, which honors a user's `Shell Icons` override) over the image, Porter-Duff "over". `render_plain` is the Shell's image alone. This covers real links and the `ext:lnk` / `ext:url` type samples alike, so a shortcut Cmdr may not read shows the generic shortcut icon WITH the arrow; changing those bounded keys' pixels took `CACHE_SCHEMA` 4. Pinned by `the_shells_image_of_a_link_has_no_arrow_and_ours_does` (which also pins the premise: the link's plain image equals its target's, so the arrow is never drawn twice).
+
+- Decision/Why symlinks and junctions don't get it: the FE already draws Cmdr's link badge on every symlink row on every OS (`FileIcon.svelte`'s `.symlink-badge`), with no lookup. The arrow on top would mark the same row twice; parity with Explorer's arrow there is David's call (`#942` task 41).
+- A stock icon location that `place::may_read` refuses (an override on `\\host\…`) draws nothing: the link shows without its arrow, and no connection opens.
+
+**`desktop.ini` folders (`desktop_ini.rs`).** Threat model: **a listed folder is attacker-controlled input.** An extracted archive (7-Zip restores the read-only and system attributes) or a mounted VHDX (a "fixed" drive) can hold a folder whose `desktop.ini` names `\\host\…`, and a Shell asked for that folder's icon opens an SMB connection just because it was listed, which can offer the user's NTLM credentials. So:
+
+- **What Cmdr never hands to the Shell:** a plain folder (not special, not a drive root), ❌ ever. Its icon comes from `overlay::extract_icon` (`SHDefExtractIconW`) on the one icon file Cmdr vetted, so no second reader of `desktop.ini` can decide differently. (An earlier cut vetted the file and then asked the Shell, which reads the FIRST key where Cmdr kept the last: `IconResource=\\attacker…` then a local line passed.)
+- **What Cmdr reads:** the folder's attributes (read-only or system, Windows' own "customized" mark), then its `desktop.ini` as `GetPrivateProfileString` would: the first `[.ShellClassInfo]` section, the first line of each key (an empty first `IconResource=,0` names nothing), `IconResource=` over `IconFile=` + `IconIndex=`. Refused, showing the plain folder: a file over 64 KiB (`MAX_LEN`, so no key hides past the cap), any `CLSID` / `CLSID2` / `UICLSID` key in any section (`CLSID2={0AFACED1-…}` plus a `target.lnk` is a folder shortcut the Shell resolves), an icon file that isn't an icon kind (`.ico`, `.dll`, `.exe`, …), and any `.` or `..` step.
+- **Which icon files pass (`vet_icon_file`):** a relative name inside the folder with no reparse point on any step from the folder to the file (checked step by step with `GetFileAttributesW`, which never follows a link, so nothing past a junction to a share is read), or an absolute path under the Windows or Program Files folders as the known-folder API names them, ❌ never as the text does. Everything else, a UNC path included, is the plain folder.
+- **No `desktop.ini` icons on removable drives** (`place::on_fixed_drive`): one rule with the drive rows' stock icon for a stick.
+- The visible-folder ask (`custom_folder_icon_ids` → `per_path::custom_folder_icon`, which asks the `platform::draws_own_folder_icon` seam before any xattr; a bool, so `platform` never depends on `per_path`, a module cycle) answers `Artwork` for a vetted folder, and the fetch (`own_icon`) vets again, answering `None` for a folder that no longer qualifies so the row keeps the gold `dir`.
+- Decision/Why the attribute is read per visible folder, not carried on `FileEntry`: the lister's find data holds it, but plumbing a new IPC field through every entry costs more than the ~50 `GetFileAttributesW` calls on the visible set, which `place::local_attributes` makes anyway for the no-touch rule.
+- Special folders (Documents and friends) keep coming from their known location through the Shell (`special:`), never from `desktop.ini`.
+- Tinting: a customized folder draws untinted, like macOS artwork (`Artwork` keeps it out of the filter). The standard folders (`special:*`) stay out of it on Windows too: the `standardFolderIcons` convention (`ownColors` on Windows, `accentTinted` elsewhere, `src-tauri/src/platform/conventions.rs`) gates them in `FileIcon.svelte`, since Windows draws them as full-color artwork the grayscale-first filter flattened into plain gold folders (#1479). So under Cmdr gold on Windows only the generic `dir` / `symlink-dir` turn gold; whether even those should is David's open call (#942, Needs David 5).
+- The disk tier's token on Windows is the later of the folder's and its `desktop.ini`'s mtime (`icon_source_modified`): the Customize tab rewrites the file in place, leaving the folder's mtime alone.
+- Real-Windows check (#942 task 41): an extracted archive holding a folder whose `desktop.ini` names a UNC icon opens no connection (`net use` and a packet capture before and after listing it).
+
+**Drive icons (`apps/desktop/src-tauri/src/volumes/platform/windows/drive_icons.rs`).** The switcher's rows carry `LocationInfo.icon`, as on macOS. Only the system drive asks the Shell (its Windows logo), on its own 8 MB thread (`system_drive_icon`, waited on for 400 ms; the answer is kept for the run, and one that lands late republishes the list through `emit_volumes_changed`). Every other drive shows its kind's stock icon (`SHGetStockIconInfo`) with no call to it, so nothing on the `list_locations` thread touches a non-system drive:
+
+- Another fixed drive: Decision/Why stock: external USB disks and mounted downloaded VHDXs report as fixed, and the Shell would parse their `autorun.inf` `icon=` or root `desktop.ini`, either of which can name a UNC path. The cost is that a second internal disk shows the generic drive.
+- A share (mapped or UNC): a dead or sleeping server hangs any call.
+- An optical drive: the Shell reads the disc's `autorun.inf`, spinning it up.
+- A removable drive: its `autorun.inf` icon is a file off a stick anyone could hand over.
+- A `subst` letter and a folder mount.
+
+A favorite row asks for its `special:` id (through `get_icons_within`) only when it lies on the system drive, so a Desktop redirected to `D:` or a share is never touched; it shows no icon there. Only `list_locations` fills icons, never `resolve_path_volume_fast` (per navigation).
+
+**What the new keys do to the caches.** A `desktop.ini` folder is one `path:` entry per customized folder seen, bounded by `PATH_KEY_CAP` in memory and `MAX_ENTRIES` on disk. The system drive's icon is one value kept for the run; stock icons live in a per-run map of at most six entries; neither touches the disk tier.
+
+
+**One slow place costs only its own icon (`per_place_fetch.rs`).** `get_icons` runs under the IPC command's 2 s deadline, and a timed-out call answers NOTHING, so a real-place lookup stuck on a dead share used to blank the whole batch (types included), and the frontend retries only once. So `get_icons` resolves the type ids first, then hands real places to `per_place_fetch`, which runs each on its own detached thread and waits only for what's left of a 1.5 s budget (`PER_PLACE_BUDGET`). A lookup that outlives the wait keeps running and caches its icon (memory, plus disk where allowed) when it lands, so the next request hits it. At most `MAX_IN_FLIGHT` (16) run at once, and a place already in flight isn't asked again, so stuck threads can't pile up with every visit. Pinned by `per_place_fetch_test.rs`.
+
 ## Cache tiers and persistence
 
 `mod.rs` holds the fetch paths; the hot in-memory tier (`IconCache`, its LRU, the `clear_*` entry points) lives in
@@ -144,7 +197,7 @@ detection during listing; the cost is bounded to the ~50 visible rows.
 
 **An icon that was never fetched from the OS** still reaches the frontend in the same base64 WebP form:
 `rgba_to_data_url(rgba, w, h)` encodes a raw buffer at `ICON_SIZE`. Its one caller is the "open terminal here" app list
-(`../file_system/terminal.rs`), which reads each app's `.icns` straight out of its bundle rather than asking NSWorkspace,
+(`../file_system/terminal/platform/macos.rs`), which reads each app's `.icns` straight out of its bundle rather than asking NSWorkspace,
 so it needs no TCC permission and can't descend into a FileProvider XPC chain. Nothing here caches it: that list is a
 handful of apps, rendered when the settings row opens. It's `#[cfg(target_os = "macos")]` for the same reason its caller
 is: `.app` bundles are a macOS thing, and an ungated copy is dead code in the Linux build.
@@ -173,6 +226,9 @@ too and would repaint the user's artwork; it applies only when `isAccentTintedCu
 away / unmount), keeping the working set tight and re-detecting a re-icon next time the folder is shown.
 
 ## Persistent on-disk cache (`disk_cache.rs`)
+
+**Capped at `MAX_ENTRIES` (4,096), oldest written dropped first**: every 64th store lists the directory and prunes
+(`prune_in`). Folders alone rarely reach it, but on Windows every program and icon file visited is an entry of its own.
 
 Real-folder icons (`special:*`, `pkg:*`, `path:*`) rarely change, so they persist across restarts in a warm on-disk
 tier under `<data_dir>/icon-cache/` (env-resolved via `CMDR_DATA_DIR`, like the secret store). Each entry is a small

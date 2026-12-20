@@ -161,7 +161,7 @@ pub(crate) async fn refuse_moving_a_volume_mount(
 
 /// Runs `find_mount` on the blocking pool over `paths`' spots on disk, for a
 /// volume backed by a local folder (`Volume::local_path`): a drive or share
-/// mounted inside a `LocalPosixVolume` pane's tree is reachable through it.
+/// mounted inside a `LocalVolume` pane's tree is reachable through it.
 /// Other backends have no local path to ask about; what's mounted on a server
 /// is the server's.
 async fn on_local_disk(
@@ -175,7 +175,7 @@ async fn on_local_disk(
     };
     let on_disk: Vec<PathBuf> = paths
         .iter()
-        .map(|path| cmdr_fs::volume::root_anchored(&root, path))
+        .map(|path| cmdr_fs::volume::root_anchored(&root.as_std_legacy(), path))
         .collect();
     state
         .scope()
@@ -205,6 +205,7 @@ pub(crate) fn refused_at(mount_point: &Path, action: MountedVolumeAction) -> Wri
     }
 }
 
+// A real mount inside a folder needs `testing::disk_images`, which is `hdiutil` (macOS)
 #[cfg(all(test, target_os = "macos"))]
 #[path = "mount_boundary_test_support.rs"]
 pub(crate) mod test_support;

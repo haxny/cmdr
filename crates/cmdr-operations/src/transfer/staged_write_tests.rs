@@ -10,6 +10,8 @@ use super::*;
 use crate::in_flight_temps::{ItemKind, Ledger, Record, TrackedItem};
 use crate::testing::TestOperations;
 use crate::transfer::volume::forward_volume_methods;
+use cmdr_fs::app_path;
+use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::InMemoryVolume;
 use std::sync::Mutex;
@@ -18,7 +20,11 @@ use std::time::Duration;
 /// What `path` reports right now, which is how these cells tell "the
 /// destination is untouched" from "we replaced it".
 async fn size_of(volume: &InMemoryVolume, path: &str) -> Option<u64> {
-    volume.get_metadata(Path::new(path)).await.ok().and_then(|e| e.size)
+    volume
+        .get_metadata(AppPath::from_normalized(path).expect("a canonical path"))
+        .await
+        .ok()
+        .and_then(|e| e.size)
 }
 
 fn state(engine: &TestOperations) -> Arc<WriteOperationState> {
@@ -37,18 +43,50 @@ async fn land_unrecorded(
 ) -> Result<(), FinalizeFailure> {
     let engine = TestOperations::new();
     let state = state(&engine);
+    let temp = Temp::adopt(cmdr_fs::staging::StagingTemp::adopt(
+        temp.to_path_buf(),
+        state.liveness_token(),
+    ));
     let size = dest
-        .get_metadata(temp)
+        .get_metadata(temp.app())
         .await
         .ok()
         .and_then(|entry| entry.size)
         .unwrap_or(0);
-    let temp = StagingTemp::adopt(temp.to_path_buf(), state.liveness_token());
     let home_volume = state.dest_volume_id().map(str::to_owned);
+    let final_path = Spelled::new(&crate::testing::app_path_of(final_path));
     match land(dest, Landing::new(&state, temp, final_path, landing, size, home_volume)).await {
         Ok(()) => Ok(()),
         Err(LandingError::Failed(failure)) => Err(failure),
         Err(LandingError::CutOff(cut_off)) => cut_off.give_up(dest).await,
+    }
+}
+
+/// A temp is minted beside its final name by the app path's own split, on every host: a
+/// POSIX server's `a\b`, `foo\..`, and `..\bar` each stay ONE name, so the temp is their
+/// sibling in the same folder (on Windows a `std::path` split read `foo\..` as a climb and
+/// `a\b` as a file in a folder `a`), and the in-flight registry hides it under the name the
+/// destination's listing shows.
+#[test]
+fn a_temp_beside_a_backslash_name_is_its_sibling_on_every_host() {
+    use cmdr_fs::app_path::{AppPath, PathArithmetic, PathFlavor};
+    let engine = TestOperations::new();
+    let state = state(&engine);
+    for name in [r"a\b", r"foo\..", r"..\bar"] {
+        let text = format!("/dst/{name}");
+        let final_path = AppPath::from_normalized_as(&text, PathFlavor::Posix).expect("a canonical path");
+        let staged = StagedWrite::begin_unannounced(&state, final_path, WriteStaging::Stage);
+        let temp = staged.target_app();
+        assert_eq!(temp.parent().map(AppPath::as_str), Some("/dst"), "{name:?}: {temp}");
+        let temp_name = temp.file_name().expect("a temp has a name");
+        assert!(
+            temp_name.starts_with(&format!("{name}.cmdr-tmp-")),
+            "{name:?}: {temp_name:?}"
+        );
+        assert!(
+            cmdr_fs::staging::is_staging_temp_in_flight(temp_name),
+            "{name:?}: the pane hides the temp by its listed name"
+        );
     }
 }
 
@@ -58,7 +96,7 @@ async fn land_unrecorded(
 fn staging_writes_to_a_recognizable_temp_sibling() {
     let engine = TestOperations::new();
     let state = state(&engine);
-    let staged = StagedWrite::begin_unannounced(&state, Path::new("/dir/notes.txt"), WriteStaging::Stage);
+    let staged = StagedWrite::begin_unannounced(&state, app_path!("/dir/notes.txt"), WriteStaging::Stage);
     assert_ne!(staged.target(), Path::new("/dir/notes.txt"));
     assert_eq!(staged.target().parent(), Some(Path::new("/dir")));
     assert!(
@@ -84,7 +122,7 @@ fn a_write_over_an_original_stages_and_is_never_single_shot() {
     for single_shot in [false, true] {
         let staging = resolve_staging(WriteStaging::StageOverOriginal, single_shot);
         assert_eq!(staging, WriteStaging::StageOverOriginal, "single-shot: {single_shot}");
-        let staged = StagedWrite::begin_unannounced(&state, Path::new("/dir/notes.txt"), staging);
+        let staged = StagedWrite::begin_unannounced(&state, app_path!("/dir/notes.txt"), staging);
         assert_ne!(staged.target(), Path::new("/dir/notes.txt"));
         assert_eq!(staged.target().parent(), Some(Path::new("/dir")));
         assert!(staged.target().to_string_lossy().contains(".cmdr-tmp-"));
@@ -102,8 +140,12 @@ fn a_write_over_an_original_stages_and_is_never_single_shot() {
 /// What a destination was asked to do, in order.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Call {
-    Delete(PathBuf),
-    Rename { from: PathBuf, to: PathBuf, force: bool },
+    Delete(AppPathBuf),
+    Rename {
+        from: AppPathBuf,
+        to: AppPathBuf,
+        force: bool,
+    },
 }
 
 /// A destination that logs every delete and rename it gets.
@@ -118,7 +160,7 @@ struct CallLog {
 impl CallLog {
     async fn over_an_original(replaces_atomically: bool) -> (Arc<InMemoryVolume>, Arc<Self>) {
         let inner = Arc::new(InMemoryVolume::new("dest"));
-        inner.create_file(Path::new("/notes.txt"), b"OLD").await.unwrap();
+        inner.create_file(app_path!("/notes.txt"), b"OLD").await.unwrap();
         let log = Arc::new(CallLog {
             inner: Arc::clone(&inner),
             calls: Mutex::new(Vec::new()),
@@ -140,20 +182,20 @@ impl Volume for CallLog {
     }
     fn delete<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> std::pin::Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
-        self.calls.lock_ignore_poison().push(Call::Delete(path.to_path_buf()));
+        self.calls.lock_ignore_poison().push(Call::Delete(path.to_owned()));
         self.inner.delete(path)
     }
     fn rename<'a>(
         &'a self,
-        from: &'a Path,
-        to: &'a Path,
+        from: &'a AppPath,
+        to: &'a AppPath,
         force: bool,
     ) -> std::pin::Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         self.calls.lock_ignore_poison().push(Call::Rename {
-            from: from.to_path_buf(),
-            to: to.to_path_buf(),
+            from: from.to_owned(),
+            to: to.to_owned(),
             force,
         });
         self.inner.rename(from, to, force)
@@ -172,9 +214,9 @@ async fn a_swap_moves_the_original_aside_first_and_never_renames_with_force() {
     let (inner, log) = CallLog::over_an_original(false).await;
     let dest: Arc<dyn Volume> = Arc::clone(&log) as Arc<dyn Volume>;
 
-    let staged = StagedWrite::begin_unannounced(&state, Path::new("/notes.txt"), WriteStaging::StageOverOriginal);
-    let temp = staged.target().to_path_buf();
-    inner.create_file(&temp, b"NEW").await.unwrap();
+    let staged = StagedWrite::begin_unannounced(&state, app_path!("/notes.txt"), WriteStaging::StageOverOriginal);
+    let temp_app = staged.target_app().to_owned();
+    inner.create_file(&temp_app, b"NEW").await.unwrap();
     staged.commit(&dest, 3).await.expect("the swap lands");
 
     let calls = log.calls.lock_ignore_poison().clone();
@@ -182,20 +224,20 @@ async fn a_swap_moves_the_original_aside_first_and_never_renames_with_force() {
         panic!("the original moves first: {calls:?}");
     };
     assert!(
-        aside.to_string_lossy().contains(".cmdr-temp-"),
+        aside.as_str().contains(".cmdr-temp-"),
         "onto an aside name no stale-temp reap takes: {aside:?}"
     );
     assert_eq!(
         calls,
         vec![
             Call::Rename {
-                from: PathBuf::from("/notes.txt"),
+                from: app_path!("/notes.txt").to_owned(),
                 to: aside.clone(),
                 force: false,
             },
             Call::Rename {
-                from: temp.clone(),
-                to: PathBuf::from("/notes.txt"),
+                from: temp_app.clone(),
+                to: app_path!("/notes.txt").to_owned(),
                 force: false,
             },
             Call::Delete(aside.clone()),
@@ -206,7 +248,7 @@ async fn a_swap_moves_the_original_aside_first_and_never_renames_with_force() {
         Some(3),
         "the new bytes replaced the original"
     );
-    assert!(!inner.exists(&temp).await);
+    assert!(!inner.exists(&temp_app).await);
     assert!(!inner.exists(aside).await, "and the aside is gone");
     assert!(state.in_flight_temps.lock_ignore_poison().is_empty());
 }
@@ -222,16 +264,16 @@ async fn a_swap_on_an_atomic_replace_backend_lands_in_one_replacing_rename() {
     let (inner, log) = CallLog::over_an_original(true).await;
     let dest: Arc<dyn Volume> = Arc::clone(&log) as Arc<dyn Volume>;
 
-    let staged = StagedWrite::begin_unannounced(&state, Path::new("/notes.txt"), WriteStaging::StageOverOriginal);
-    let temp = staged.target().to_path_buf();
-    inner.create_file(&temp, b"THE NEW BYTES").await.unwrap();
+    let staged = StagedWrite::begin_unannounced(&state, app_path!("/notes.txt"), WriteStaging::StageOverOriginal);
+    let temp_app = staged.target_app().to_owned();
+    inner.create_file(&temp_app, b"THE NEW BYTES").await.unwrap();
     staged.commit(&dest, 13).await.expect("the swap lands");
 
     assert_eq!(
         *log.calls.lock_ignore_poison(),
         vec![Call::Rename {
-            from: temp.clone(),
-            to: PathBuf::from("/notes.txt"),
+            from: temp_app.clone(),
+            to: app_path!("/notes.txt").to_owned(),
             force: true,
         }],
         "one replacing rename, ❌ no delete of the original",
@@ -241,7 +283,7 @@ async fn a_swap_on_an_atomic_replace_backend_lands_in_one_replacing_rename() {
         Some(13),
         "the new bytes replaced the original"
     );
-    assert!(!inner.exists(&temp).await);
+    assert!(!inner.exists(&temp_app).await);
     assert!(state.in_flight_temps.lock_ignore_poison().is_empty());
 }
 
@@ -257,16 +299,16 @@ async fn a_refused_replacing_rename_leaves_the_original_and_takes_the_temp_away(
             raw_os_error: None,
         }),
     );
-    inner.create_file(Path::new("/notes.txt"), b"OLD").await.unwrap();
+    inner.create_file(app_path!("/notes.txt"), b"OLD").await.unwrap();
     let log = Arc::new(CallLog {
         inner: Arc::clone(&inner),
         calls: Mutex::new(Vec::new()),
         replaces_atomically: true,
     });
     let dest: Arc<dyn Volume> = Arc::clone(&log) as Arc<dyn Volume>;
-    let staged = StagedWrite::begin_unannounced(&state, Path::new("/notes.txt"), WriteStaging::StageOverOriginal);
-    let temp = staged.target().to_path_buf();
-    inner.create_file(&temp, b"THE NEW BYTES").await.unwrap();
+    let staged = StagedWrite::begin_unannounced(&state, app_path!("/notes.txt"), WriteStaging::StageOverOriginal);
+    let temp_app = staged.target_app().to_owned();
+    inner.create_file(&temp_app, b"THE NEW BYTES").await.unwrap();
 
     let failure = staged
         .commit(&dest, 13)
@@ -280,7 +322,7 @@ async fn a_refused_replacing_rename_leaves_the_original_and_takes_the_temp_away(
         "nothing was cleared, so nothing was rescued"
     );
     assert_eq!(size_of(&inner, "/notes.txt").await, Some(3), "the original stays");
-    assert!(!inner.exists(&temp).await, "the spare temp goes");
+    assert!(!inner.exists(&temp_app).await, "the spare temp goes");
     assert!(state.in_flight_temps.lock_ignore_poison().is_empty());
 }
 
@@ -296,7 +338,7 @@ async fn a_single_shot_write_targets_the_final_name_and_needs_no_landing() {
 
     let staged = StagedWrite::begin_unannounced(
         &state,
-        Path::new("/notes.txt"),
+        app_path!("/notes.txt"),
         WriteStaging::SingleShot(LandingName::ExpectedFree),
     );
     assert_eq!(staged.target(), Path::new("/notes.txt"));
@@ -304,9 +346,9 @@ async fn a_single_shot_write_targets_the_final_name_and_needs_no_landing() {
 
     // The backend wrote the whole file in one shot; committing is a no-op
     // that must not touch the destination.
-    inner.create_file(Path::new("/notes.txt"), b"NEW").await.unwrap();
+    inner.create_file(app_path!("/notes.txt"), b"NEW").await.unwrap();
     staged.commit(&dest, 3).await.unwrap();
-    assert!(inner.exists(Path::new("/notes.txt")).await);
+    assert!(inner.exists(app_path!("/notes.txt")).await);
 }
 
 /// A write that goes straight to a final name nobody resolved a conflict for
@@ -318,7 +360,7 @@ fn only_a_single_shot_write_onto_a_name_expected_free_must_create_new() {
     let engine = TestOperations::new();
     let state = state(&engine);
     let mode_for = |requested: WriteStaging, single_shot: bool| {
-        StagedWrite::begin_unannounced(&state, Path::new("/notes.txt"), resolve_staging(requested, single_shot))
+        StagedWrite::begin_unannounced(&state, app_path!("/notes.txt"), resolve_staging(requested, single_shot))
             .write_mode()
     };
 
@@ -364,14 +406,14 @@ async fn commit_lands_the_bytes_and_stops_tracking_them() {
     let inner = Arc::new(InMemoryVolume::new("dest"));
     let dest: Arc<dyn Volume> = Arc::clone(&inner) as Arc<dyn Volume>;
 
-    let staged = StagedWrite::begin_unannounced(&state, Path::new("/notes.txt"), WriteStaging::Stage);
-    let temp = staged.target().to_path_buf();
-    inner.create_file(&temp, b"NEW").await.unwrap();
+    let staged = StagedWrite::begin_unannounced(&state, app_path!("/notes.txt"), WriteStaging::Stage);
+    let temp_app = staged.target_app().to_owned();
+    inner.create_file(&temp_app, b"NEW").await.unwrap();
 
     staged.commit(&dest, 3).await.unwrap();
 
-    assert!(inner.exists(Path::new("/notes.txt")).await);
-    assert!(!inner.exists(&temp).await);
+    assert!(inner.exists(app_path!("/notes.txt")).await);
+    assert!(!inner.exists(&temp_app).await);
     assert!(state.in_flight_temps.lock_ignore_poison().is_empty());
 }
 
@@ -382,8 +424,8 @@ async fn commit_lands_the_bytes_and_stops_tracking_them() {
 async fn landing_clears_a_claimed_name_that_is_genuinely_in_the_way() {
     let inner = Arc::new(InMemoryVolume::new("dest"));
     let dest: Arc<dyn Volume> = Arc::clone(&inner) as Arc<dyn Volume>;
-    inner.create_file(Path::new("/notes.txt"), b"").await.unwrap();
-    inner.create_file(Path::new("/temp"), b"NEW").await.unwrap();
+    inner.create_file(app_path!("/notes.txt"), b"").await.unwrap();
+    inner.create_file(app_path!("/temp"), b"NEW").await.unwrap();
 
     land_unrecorded(
         &dest,
@@ -394,7 +436,7 @@ async fn landing_clears_a_claimed_name_that_is_genuinely_in_the_way() {
     .await
     .unwrap();
 
-    assert!(!inner.exists(Path::new("/temp")).await);
+    assert!(!inner.exists(app_path!("/temp")).await);
     assert_eq!(size_of(&inner, "/notes.txt").await, Some(3), "the new bytes landed");
 }
 
@@ -410,10 +452,10 @@ async fn landing_onto_a_name_believed_free_leaves_it_alone() {
     let inner = Arc::new(InMemoryVolume::new("dest"));
     let dest: Arc<dyn Volume> = Arc::clone(&inner) as Arc<dyn Volume>;
     inner
-        .create_file(Path::new("/notes.txt"), b"THE USER'S FILE")
+        .create_file(app_path!("/notes.txt"), b"THE USER'S FILE")
         .await
         .unwrap();
-    inner.create_file(Path::new("/temp"), b"NEW").await.unwrap();
+    inner.create_file(app_path!("/temp"), b"NEW").await.unwrap();
 
     let outcome = land_unrecorded(
         &dest,
@@ -439,7 +481,7 @@ async fn landing_onto_a_name_believed_free_leaves_it_alone() {
         "a name nobody resolved a conflict for must still hold the user's bytes"
     );
     assert!(
-        !inner.exists(Path::new("/temp")).await,
+        !inner.exists(app_path!("/temp")).await,
         "and our complete-but-unplaced temp goes at once: the source still holds those bytes"
     );
 }
@@ -473,7 +515,7 @@ async fn a_rename_that_failed_for_another_reason_leaves_the_destination_alone() 
         "a rename that never said the destination was in the way must not have cost the user their file"
     );
     assert!(
-        inner.exists(Path::new("/temp")).await,
+        inner.exists(app_path!("/temp")).await,
         "and a transport failure leaves the temp for the caller's settle: the server may have performed the rename, \
          and only a temp no discard of ours touched proves it was ours"
     );
@@ -501,7 +543,7 @@ async fn a_refused_rename_takes_its_temp_away_at_once() {
         "got {outcome:?}"
     );
     assert_eq!(size_of(&inner, "/notes.txt").await, Some(15));
-    assert!(!inner.exists(Path::new("/temp")).await, "the refused temp goes at once");
+    assert!(!inner.exists(app_path!("/temp")).await, "the refused temp goes at once");
 }
 
 /// The same shape, one flavor further: a backend that can delete but can't
@@ -520,7 +562,7 @@ async fn a_backend_without_rename_does_not_delete_what_it_cannot_replace() {
         ),
         "got {outcome:?}"
     );
-    assert!(inner.exists(Path::new("/notes.txt")).await);
+    assert!(inner.exists(app_path!("/notes.txt")).await);
 }
 
 /// A landing onto a destination the user already has, over a backend whose
@@ -530,10 +572,10 @@ async fn land_with_a_rename_that_fails(failure: VolumeError) -> (Arc<InMemoryVol
     let inner = Arc::new(InMemoryVolume::new("dest").with_rename_failing(failure));
     let dest: Arc<dyn Volume> = Arc::clone(&inner) as Arc<dyn Volume>;
     inner
-        .create_file(Path::new("/notes.txt"), b"THE USER'S FILE")
+        .create_file(app_path!("/notes.txt"), b"THE USER'S FILE")
         .await
         .unwrap();
-    inner.create_file(Path::new("/temp"), b"NEW").await.unwrap();
+    inner.create_file(app_path!("/temp"), b"NEW").await.unwrap();
 
     // The claimed reading, so the cell is about the rename's error and not
     // about who owns the name.
@@ -558,9 +600,9 @@ async fn a_landing_that_cleared_the_way_and_then_could_not_rename_rescues_the_ne
     let inner = Arc::new(InMemoryVolume::new("dest"));
     let dest: Arc<dyn Volume> = Arc::clone(&inner) as Arc<dyn Volume>;
     // A `Rename` pick's placeholder: the name this write claimed.
-    inner.create_file(Path::new("/notes.txt"), b"").await.unwrap();
+    inner.create_file(app_path!("/notes.txt"), b"").await.unwrap();
     inner
-        .create_file(Path::new("/notes.txt.cmdr-tmp-abc"), b"THE NEW BYTES")
+        .create_file(app_path!("/notes.txt.cmdr-tmp-abc"), b"THE NEW BYTES")
         .await
         .unwrap();
     // Only the final name is refused, so the rescue's own rename can land.
@@ -576,7 +618,7 @@ async fn a_landing_that_cleared_the_way_and_then_could_not_rename_rescues_the_ne
     .expect_err("a landing that can't rename has to fail");
 
     assert!(
-        !inner.exists(Path::new("/notes.txt.cmdr-tmp-abc")).await,
+        !inner.exists(app_path!("/notes.txt.cmdr-tmp-abc")).await,
         "committed data may not be left under a name the stale-temp reap matches"
     );
     assert_eq!(
@@ -599,13 +641,13 @@ async fn abandon_removes_the_partial() {
     let inner = Arc::new(InMemoryVolume::new("dest"));
     let dest: Arc<dyn Volume> = Arc::clone(&inner) as Arc<dyn Volume>;
 
-    let staged = StagedWrite::begin_unannounced(&state, Path::new("/notes.txt"), WriteStaging::Stage);
-    let temp = staged.target().to_path_buf();
-    inner.create_file(&temp, b"half").await.unwrap();
+    let staged = StagedWrite::begin_unannounced(&state, app_path!("/notes.txt"), WriteStaging::Stage);
+    let temp_app = staged.target_app().to_owned();
+    inner.create_file(&temp_app, b"half").await.unwrap();
 
     staged.abandon(&dest).await;
 
-    assert!(!inner.exists(&temp).await);
+    assert!(!inner.exists(&temp_app).await);
     assert!(state.in_flight_temps.lock_ignore_poison().is_empty());
 }
 
@@ -620,8 +662,9 @@ async fn a_cut_off_upload_that_lands_after_the_abandon_is_taken_on_the_recheck()
     let inner = Arc::new(InMemoryVolume::new("dest").with_cut_off_writes_landing_late());
     let dest: Arc<dyn Volume> = Arc::clone(&inner) as Arc<dyn Volume>;
 
-    let staged = StagedWrite::begin_unannounced(&state, Path::new("/notes.txt"), WriteStaging::Stage);
+    let staged = StagedWrite::begin_unannounced(&state, app_path!("/notes.txt"), WriteStaging::Stage);
     let temp = staged.target().to_path_buf();
+    let temp_app = staged.target_app().to_owned();
     // Nothing there yet: the server hasn't got to the dropped upload.
     staged.abandon(&dest).await;
     assert_eq!(
@@ -630,11 +673,11 @@ async fn a_cut_off_upload_that_lands_after_the_abandon_is_taken_on_the_recheck()
         "kept on record until the recheck"
     );
     // The server stores what arrived only now.
-    inner.create_file(&temp, b"half").await.unwrap();
+    inner.create_file(&temp_app, b"half").await.unwrap();
 
     engine.leftover_cleanups_settled().await;
 
-    assert!(!inner.exists(&temp).await, "the recheck takes the late partial");
+    assert!(!inner.exists(&temp_app).await, "the recheck takes the late partial");
     assert!(state.in_flight_temps.lock_ignore_poison().is_empty());
 }
 
@@ -649,13 +692,14 @@ async fn an_abandon_the_destination_refuses_keeps_the_temp_listed() {
     let inner = Arc::new(InMemoryVolume::new("dest").with_delete_failing());
     let dest: Arc<dyn Volume> = Arc::clone(&inner) as Arc<dyn Volume>;
 
-    let staged = StagedWrite::begin_unannounced(&state, Path::new("/notes.txt"), WriteStaging::Stage);
+    let staged = StagedWrite::begin_unannounced(&state, app_path!("/notes.txt"), WriteStaging::Stage);
     let temp = staged.target().to_path_buf();
-    inner.create_file(&temp, b"half").await.unwrap();
+    let temp_app = staged.target_app().to_owned();
+    inner.create_file(&temp_app, b"half").await.unwrap();
 
     staged.abandon(&dest).await;
 
-    assert!(inner.exists(&temp).await, "the fixture refuses the delete");
+    assert!(inner.exists(&temp_app).await, "the fixture refuses the delete");
     assert_eq!(*state.in_flight_temps.lock_ignore_poison(), vec![temp]);
 }
 
@@ -669,13 +713,13 @@ async fn a_refused_landing_takes_its_temp_away_and_stops_tracking_it() {
     let inner = Arc::new(InMemoryVolume::new("dest"));
     let dest: Arc<dyn Volume> = Arc::clone(&inner) as Arc<dyn Volume>;
     inner
-        .create_file(Path::new("/notes.txt"), b"THE USER'S FILE")
+        .create_file(app_path!("/notes.txt"), b"THE USER'S FILE")
         .await
         .unwrap();
 
-    let staged = StagedWrite::begin_unannounced(&state, Path::new("/notes.txt"), WriteStaging::Stage);
-    let temp = staged.target().to_path_buf();
-    inner.create_file(&temp, b"NEW").await.unwrap();
+    let staged = StagedWrite::begin_unannounced(&state, app_path!("/notes.txt"), WriteStaging::Stage);
+    let temp_app = staged.target_app().to_owned();
+    inner.create_file(&temp_app, b"NEW").await.unwrap();
 
     let outcome = staged.commit(&dest, 3).await.map_err(LandingError::ended);
 
@@ -690,7 +734,7 @@ async fn a_refused_landing_takes_its_temp_away_and_stops_tracking_it() {
         "got {outcome:?}"
     );
     assert_eq!(size_of(&inner, "/notes.txt").await, Some(15), "the user's file stays");
-    assert!(!inner.exists(&temp).await, "our temp goes");
+    assert!(!inner.exists(&temp_app).await, "our temp goes");
     assert!(state.in_flight_temps.lock_ignore_poison().is_empty());
 }
 
@@ -706,18 +750,26 @@ async fn a_refused_displacement_preserves_the_original_and_cleans_the_generated_
         Arc::new(InMemoryVolume::new("dest").with_rename_failing(VolumeError::DeviceDisconnected("blip".into())));
     let dest: Arc<dyn Volume> = Arc::clone(&inner) as Arc<dyn Volume>;
     inner
-        .create_file(Path::new("/notes.txt"), b"THE USER'S FILE")
+        .create_file(app_path!("/notes.txt"), b"THE USER'S FILE")
         .await
         .unwrap();
-    let staged = StagedWrite::begin_generated(&state, dest.as_ref(), Announced::assumed(Path::new("/notes.txt")), true);
-    let temp = staged.target().to_path_buf();
-    inner.create_file(&temp, b"NEW").await.unwrap();
+    let staged = StagedWrite::begin_generated(
+        &state,
+        dest.as_ref(),
+        AnnouncedOnVolume::assumed(app_path!("/notes.txt")),
+        true,
+    );
+    let temp_app = staged.target_app().to_owned();
+    inner.create_file(&temp_app, b"NEW").await.unwrap();
 
     let outcome = staged.commit_with_displaced_original(&dest, 3).await;
 
     assert!(outcome.is_err());
     assert_eq!(size_of(&inner, "/notes.txt").await, Some(15));
-    assert!(!inner.exists(&temp).await, "the completed but unpublished stage goes");
+    assert!(
+        !inner.exists(&temp_app).await,
+        "the completed but unpublished stage goes"
+    );
     assert!(
         state.in_flight_temps.lock_ignore_poison().is_empty(),
         "a stage deleted after displacement refusal must not remain recovery-owned"
@@ -739,8 +791,8 @@ impl Volume for RenameNeverAnswers {
     }
     fn rename<'a>(
         &'a self,
-        _from: &'a Path,
-        _to: &'a Path,
+        _from: &'a AppPath,
+        _to: &'a AppPath,
         _force: bool,
     ) -> std::pin::Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         Box::pin(std::future::pending())
@@ -761,9 +813,10 @@ async fn a_landing_dropped_midway_leaves_its_temp_to_the_abandoned_write_sweep()
         inner: Arc::clone(&inner),
     });
 
-    let staged = StagedWrite::begin_unannounced(&state, Path::new("/notes.txt"), WriteStaging::Stage);
+    let staged = StagedWrite::begin_unannounced(&state, app_path!("/notes.txt"), WriteStaging::Stage);
     let temp = staged.target().to_path_buf();
-    inner.create_file(&temp, b"NEW").await.unwrap();
+    let temp_app = staged.target_app().to_owned();
+    inner.create_file(&temp_app, b"NEW").await.unwrap();
 
     let landed = tokio::time::timeout(Duration::from_millis(50), staged.commit(&dest, 3)).await;
 

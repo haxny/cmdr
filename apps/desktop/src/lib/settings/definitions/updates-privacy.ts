@@ -21,7 +21,6 @@ export const updatesPrivacySettings: SettingDefinitionSource[] = [
     section: ['Updates & privacy'],
     cardKey: 'settings.updates.card.updates',
     labelKey: 'settings.updates.autoCheck.label',
-    descriptionKey: 'settings.updates.autoCheck.description',
     keywordsKey: 'settings.updates.autoCheck.keywords',
     type: 'boolean',
     // Off in this fork's build: an official update would replace it with upstream Cmdr.
@@ -34,6 +33,7 @@ export const updatesPrivacySettings: SettingDefinitionSource[] = [
     cardKey: 'settings.updates.card.updates',
     labelKey: 'settings.whatsNew.showOnUpdate.label',
     descriptionKey: 'settings.whatsNew.showOnUpdate.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.whatsNew.showOnUpdate.keywords',
     type: 'boolean',
     default: true,
@@ -41,6 +41,7 @@ export const updatesPrivacySettings: SettingDefinitionSource[] = [
   },
   {
     id: 'whatsNew.lastSeenVersion',
+    kind: 'state',
     section: ['Advanced'],
     labelKey: 'settings.whatsNew.lastSeenVersion.label',
     descriptionKey: 'settings.whatsNew.lastSeenVersion.description',
@@ -51,6 +52,7 @@ export const updatesPrivacySettings: SettingDefinitionSource[] = [
   },
   {
     id: 'updates.unwritableNoticeVersion',
+    kind: 'state',
     section: ['Advanced'],
     labelKey: 'settings.updates.unwritableNoticeVersion.label',
     descriptionKey: 'settings.updates.unwritableNoticeVersion.description',
@@ -77,7 +79,6 @@ export const updatesPrivacySettings: SettingDefinitionSource[] = [
     section: ['Updates & privacy'],
     cardKey: 'settings.updates.card.privacyAndDataSharing',
     labelKey: 'settings.analytics.email.label',
-    descriptionKey: 'settings.analytics.email.description',
     keywordsKey: 'settings.analytics.email.keywords',
     type: 'string',
     default: '',
@@ -90,6 +91,7 @@ export const updatesPrivacySettings: SettingDefinitionSource[] = [
     cardKey: 'settings.updates.card.privacyAndDataSharing',
     labelKey: 'settings.updates.crashReports.label',
     descriptionKey: 'settings.updates.crashReports.description',
+    descriptionInTip: { summaryKey: 'settings.updates.crashReports.summary' },
     keywordsKey: 'settings.updates.crashReports.keywords',
     type: 'boolean',
     // Default ON, unlike `updates.errorReports` right below. A crash report is narrow and
@@ -107,6 +109,7 @@ export const updatesPrivacySettings: SettingDefinitionSource[] = [
     cardKey: 'settings.updates.card.privacyAndDataSharing',
     labelKey: 'settings.updates.errorReports.label',
     descriptionKey: 'settings.updates.errorReports.description',
+    descriptionInTip: { summaryKey: 'settings.updates.errorReports.summary' },
     keywordsKey: 'settings.updates.errorReports.keywords',
     type: 'boolean',
     default: false,
@@ -120,6 +123,7 @@ export const updatesPrivacySettings: SettingDefinitionSource[] = [
     cardKey: 'settings.updates.card.securityEvents',
     labelKey: 'settings.securityLog.enabled.label',
     descriptionKey: 'settings.securityLog.enabled.description',
+    descriptionInTip: { summaryKey: 'settings.securityLog.enabled.summary' },
     keywordsKey: 'settings.securityLog.enabled.keywords',
     terms: ['cra'],
     type: 'boolean',

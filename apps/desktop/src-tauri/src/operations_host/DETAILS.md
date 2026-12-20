@@ -97,7 +97,10 @@ backfill steps, emitted by `commands/operation_log.rs`), here because it needs t
 
 ## What each fact becomes
 
-- `operations_changed` → the `operations-changed` event (a failed emit `warn!`s under `op_manager`).
+- `operations_changed` → the `operations-changed` event (a failed emit `warn!`s under `op_manager`). The
+  snapshot also reaches `shell_progress::note_operations` first, the OS progress bar's row set
+  (`apps/desktop/src-tauri/src/shell_progress/CLAUDE.md`). So do `scan_wait_progress` and the sink's `emit_progress`
+  (`note_progress`) and `emit_complete` (`note_completed`), each before its emit.
 - `volumes_busy_changed` → `volumes-busy-changed`, wrapped in `VolumesBusyChanged`, an event struct this module owns
   outright since the engine only reports the ids (a failed emit is a `log_error!` under `eject`).
 - `transfer_started` / `transfer_finished` → `priority::transfers::note_transfer_started` / `_finished`.
@@ -127,6 +130,11 @@ called beside a syscall on every file landing, so it stays one prefix-checked in
 `downloads/own_write_recorder.rs`, which is how `own_writes::tests::an_announce_reaches_the_downloads_hook` pins that an
 announce reaches the hook. The engine's own announce order is pinned against its seam, in
 `crates/cmdr-operations/src/own_write_announce_tests.rs`.
+
+Each announce also goes to `watcher::release_watches_at_or_below`: a Windows listing watch on the announced folder or
+below it closes its handle first, since NTFS refuses to rename a folder above an open one (#1340). An announce with no
+such watch costs a read lock and a prefix compare per open listing; FSEvents and inotify watches never match.
+`file_system/DETAILS.md` § "Windows listing watches".
 
 ## The drive index (`index.rs`)
 
@@ -196,7 +204,10 @@ room").
   taken as `(remote: Arc<dyn Volume>, dir: PathBuf)` (a live volume plus a scratch dir it owns and removes), so a claim
   proved against one backend is proved in the same words against the others and the suites can't drift. Each backend
   file connects its own fixture (`sftp_test_support::fixture`, `smb_test_support::fixture`, `webdav_test_support::fixture`, `nfs_test_support::fixture`) and
-  delegates. Six files, by what they prove:
+  delegates. A cell hands a start or a volume call its `PathBuf` through `cmdr_operations::testing::app_path_of`: a
+  native or app-text path reads typed, a volume-relative one (a share's `cmdr-test-…/a.txt`) goes on as a bridge
+  value, byte for byte. The shared helpers here still call the bridge directly, as their callers hand them both
+  shapes. Six files, by what they prove:
   - `network_transfer_test_support.rs`: the byte path (below).
   - `network_semantics_test_support.rs`: merges under Skip / Overwrite / Rename / OverwriteSmaller, a move-merge that
     spares what it skipped, whole-folder moves both ways, same-server move-merge, move, and copy, a missing nested

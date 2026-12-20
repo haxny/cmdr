@@ -183,6 +183,7 @@ impl IndexManager {
             "scan_completed_at",
             phases::HOME_COVERED_AT_KEY,
             crate::indexing::store::INDEX_NEEDS_REBUILD_KEY,
+            crate::indexing::store::RESCAN_IN_PLACE_KEY,
         ] {
             let _ = self.writer.send(WriteMessage::DeleteMeta(key.to_string()));
         }
@@ -308,12 +309,14 @@ impl IndexManager {
         if self.pending_phases != PendingPhases::Owed {
             return None;
         }
+        // The phase machine runs the local pipeline, so only a root the OS opens has one.
+        let volume_root = self.native_root.clone()?;
         self.pending_phases = PendingPhases::BeingStarted;
         Some(PhaseStart {
             db_path: self.writer.db_path(),
             context: MachineContext {
                 volume_id: self.volume_id.clone(),
-                volume_root: self.volume_root.clone(),
+                volume_root,
                 space: self.path_space(),
                 writer: self.writer.clone(),
                 events: Arc::clone(&self.events),

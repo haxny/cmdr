@@ -5,10 +5,6 @@ edition = "2024"
 license = "LicenseRef-BSL-1.1"
 publish = false
 
-[package.metadata.cmdr]
-# Not on Windows yet; see `docs/tooling/ci.md` § Windows lane.
-platforms = ["linux", "macos"]
-
 # The house lint set lives in the workspace root's `[workspace.lints]`, so this
 # crate can't quietly become a lint-free zone. `unused_crate_dependencies` is the
 # one lint that stays at the crate root instead (it's judged per compilation unit).
@@ -35,8 +31,10 @@ cmdr-operation-log = { path = "../cmdr-operation-log" }
 cmdr-operations = { path = "../cmdr-operations" }
 # The list rules presets' last settings and the field history follow (`RecentItem`).
 cmdr-recents = { path = "../cmdr-recents" }
-# The mask's dates; `Local` reads the offset from JS `Date` in the browser (default `wasmbind`).
-chrono = "0.4"
+# The mask's dates (`civil::DateTime`, a wall clock) and the zone that makes a
+# modified time one. In the browser the zone comes from `Intl` only with jiff's `js`
+# feature, which the host (`cmdr-listing-wasm`) turns on; without it, UTC.
+jiff = "0.2.43"
 # Apply's remote fingerprints, several at once, and the host's `rename_place` future.
 futures-util = "0.3"
 log = "0.4"
@@ -47,7 +45,7 @@ serde = { version = "1", features = ["derive"] }
 specta = { version = "=2.0.0-rc.24", features = ["derive"] }
 unicode-normalization = "0.1"
 # Preset and history ids. In the browser, `cmdr-fs` turns on uuid's `js` feature.
-uuid = { version = "1.29.1", features = ["v4"] }
+uuid = { version = "1.29.3", features = ["v4"] }
 
 [target.'cfg(unix)'.dependencies]
 # The Results file's private folder (`geteuid`), `O_NOFOLLOW`, and the orphan sweep's `kill(pid, 0)`.

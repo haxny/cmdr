@@ -2,13 +2,16 @@ name: CI
 
 # A light run (a PR push nobody asked to land yet) is titled `Light: <PR title>`, so `pnpm land`
 # can tell it from a land run on the same head before either finishes; every other run keeps
-# GitHub's default title (an empty `run-name` falls back to it). The condition mirrors `changes`'
+# GitHub's default title (an empty `run-name` falls back to it). A run some other label started
+# (it checks nothing) is `Light: checks nothing (the <label> label): <PR title>`: still a light
+# run to `land`, and plainly not the light run to judge. The condition mirrors `changes`'
 # `mode` step; drift only makes `land` wait on the wrong run, never land one: the gate's name
 # comes from `mode` alone (`docs/tooling/ci.md` § Light runs and land runs).
 run-name: >-
-  ${{ github.event_name == 'pull_request' && ((github.event.action == 'labeled' && github.event.label.name != 'land') ||
-  (!contains(github.event.pull_request.labels.*.name, 'land') && github.event.pull_request.user.type != 'Bot')) &&
-  format('Light: {0}', github.event.pull_request.title) || '' }}
+  ${{ github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name != 'land' &&
+  format('Light: checks nothing (the {0} label): {1}', github.event.label.name, github.event.pull_request.title) ||
+  github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'land') &&
+  github.event.pull_request.user.type != 'Bot' && format('Light: {0}', github.event.pull_request.title) || '' }}
 
 on:
   workflow_dispatch:
@@ -97,24 +100,29 @@ jobs:
       same-tree: ${{ steps.same-tree.outputs.same-tree }}
       # A land run: every event but a pull request, and a pull request that `pnpm land` asked to
       # land (the `land` label) or a bot opened (Renovate automerges on green `CI OK`). Only a land
-      # run runs the heavy lanes and names its gate `CI OK`; a light run's gate is `CI light`,
+      # run runs the macOS and E2E lanes and names its gate `CI OK`; a light run's gate is `CI light`,
       # which `main`'s ruleset doesn't accept (`mode` step).
       land: ${{ steps.mode.outputs.land }}
-      # The heavy lanes (the three Rust lanes and Linux E2E) run on a land run only.
-      rust:
-        ${{ steps.verified.outputs.verified != 'true' && steps.mode.outputs.land == 'true' && steps.filter.outputs.rust
-        || 'false' }}
-      rust-fixtures:
-        ${{ steps.verified.outputs.verified != 'true' && steps.mode.outputs.land == 'true' &&
-        steps.filter.outputs.rust-fixtures || 'false' }}
+      # A run some other label started (`mode` step): it checks nothing, so its gate reports
+      # `CI label only`, never a `CI light` that could pass for the real light run beside it.
+      ignored: ${{ steps.mode.outputs.ignored }}
+      # The hosted Rust lanes (Linux, fixtures, Windows) run on light runs too, so a branch push
+      # sees clippy, the tests, module cycles, and the Windows compile before anyone asks to land;
+      # their green markers then let the land run on the same tree skip them. Only the macOS lane
+      # (David's M1, which he works next to) and Linux E2E (a full app build, usually the critical
+      # path) wait for a land run.
+      rust: ${{ steps.verified.outputs.verified != 'true' && steps.filter.outputs.rust || 'false' }}
+      rust-fixtures: ${{ steps.verified.outputs.verified != 'true' && steps.filter.outputs.rust-fixtures || 'false' }}
       rust-macos:
         ${{ steps.verified.outputs.verified != 'true' && steps.mode.outputs.land == 'true' &&
         steps.filter.outputs.rust-macos || 'false' }}
+      rust-windows: ${{ steps.verified.outputs.verified != 'true' && steps.filter.outputs.rust-windows || 'false' }}
       svelte: ${{ steps.verified.outputs.verified != 'true' && steps.filter.outputs.svelte || 'false' }}
       desktop:
         ${{ steps.verified.outputs.verified != 'true' && steps.mode.outputs.land == 'true' &&
         steps.filter.outputs.desktop || 'false' }}
       website: ${{ steps.verified.outputs.verified != 'true' && steps.filter.outputs.website || 'false' }}
+      website-demo: ${{ steps.verified.outputs.verified != 'true' && steps.filter.outputs.website-demo || 'false' }}
       api-server: ${{ steps.verified.outputs.verified != 'true' && steps.filter.outputs.api-server || 'false' }}
       dashboard: ${{ steps.verified.outputs.verified != 'true' && steps.filter.outputs.dashboard || 'false' }}
       scripts: ${{ steps.verified.outputs.verified != 'true' && steps.filter.outputs.scripts || 'false' }}
@@ -145,7 +153,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      # Light run or land run. A pull request runs light (the cheap lanes, gate `CI light`) until
+      # Light run or land run. A pull request runs light (every lane but macOS and E2E, gate `CI light`) until
       # `pnpm land` asks to land it by adding the `land` label; then that run, any re-run of it, and
       # every later push while the label stays run as a land run (every lane the change needs, gate
       # `CI OK`). Everything here is the event payload GitHub writes: only someone with triage
@@ -176,7 +184,7 @@ jobs:
             land=true
             echo "A bot's PR, which lands on green CI by itself: a land run."
           else
-            echo "Nobody asked to land this PR yet: a light run. The Rust lanes and Linux E2E wait for 'pnpm land', and the gate reports 'CI light', which main doesn't accept."
+            echo "Nobody asked to land this PR yet: a light run. The macOS lane and Linux E2E wait for 'pnpm land', and the gate reports 'CI light', which main doesn't accept."
           fi
           echo "land=$land" >>"$GITHUB_OUTPUT"
           echo "ignored=$ignored" >>"$GITHUB_OUTPUT"
@@ -210,7 +218,7 @@ jobs:
         run: |
           if [[ "$IGNORED" == "true" ]]; then
             echo "verified=true" >>"$GITHUB_OUTPUT"
-            echo "An unrelated label started this run, so every lane skips; its gate reports 'CI light'."
+            echo "An unrelated label started this run, so every lane skips; its gate reports 'CI label only'."
             exit 0
           fi
           green_ci_ok() {
@@ -351,6 +359,8 @@ jobs:
               - 'apps/website/src/lib/trust-mdm.ts'
               # The browser listing engine's event drift guard embeds this (`cmdr-listing-wasm`).
               - 'apps/desktop/src/lib/ipc/bindings.ts'
+              # Its engine-command drift guard reads this (`engine_command_names_test.rs`).
+              - 'apps/desktop/src/lib/demo/engine-command-names.ts'
               # Built and smoke-run by `desktop-rust-listing-wasm`.
               - 'scripts/build-listing-wasm.sh'
               - 'scripts/build-listing-wasm/**'
@@ -361,10 +371,15 @@ jobs:
               - 'apps/desktop/src/lib/commands/command-ids.ts'
               - 'apps/desktop/src/lib/logging/bridge-redaction-cases.json'
               - 'apps/desktop/src/lib/logging/log-markers.json'
+              - 'apps/desktop/src/lib/platform/conventions-on.json'
+              - 'scripts/release-assets/testdata/v0.61.0/latest.json'
+              - 'scripts/release-assets/testdata/v0.61.0/latest.built.json'
+              - 'apps/desktop/src/lib/servers/share-list-path-cases.json'
               - 'apps/desktop/src/lib/settings/types.ts'
               - 'apps/desktop/src/lib/units/drive-figure-cases.json'
               - 'apps/desktop/src/lib/units/free-percent-cases.json'
               - 'apps/desktop/src/lib/intl/messages/**'
+              - 'apps/desktop/src/lib/intl/platform-select-cases.json'
               - 'apps/desktop/src/lib/ask-cmdr/ask-cmdr-tool-label-keys.ts'
               - 'apps/desktop/test/fixtures/encodings/**'
               - 'apps/desktop/scripts/download-llama-server.go'
@@ -393,13 +408,18 @@ jobs:
               - '!**/DETAILS.md'
             rust:
               - *rust-inputs
-              # `desktop-third-party-notices` and `desktop-rust-fuzz-lock-in-step`, which only
-              # this lane runs.
+              # `desktop-third-party-notices`, `desktop-rust-fuzz-lock-in-step`, and
+              # `desktop-rust-fuzz-targets-compile`, which only this lane runs.
               - 'deny.toml'
               - 'pnpm-lock.yaml'
               - 'THIRD-PARTY-NOTICES.md'
               - 'apps/desktop/src/lib/licensing/third-party-packages.gen.json'
+              # A vendored file credited in `third-party-vendored.json` (outside `src-tauri/**`).
+              - 'apps/desktop/src/lib/ui/icons/BucketIcon.svelte'
+              - 'apps/desktop/src/lib/ui/icons/MonitorFilledIcon.svelte'
               - 'fuzz/Cargo.lock'
+              - 'fuzz/Cargo.toml'
+              - 'fuzz/fuzz_targets/**'
               - '.github/workflows/rust-lane.yml'
               - '.github/actions/free-disk-if-small/**'
               - '.github/actions/pinned-rust-toolchain/**'
@@ -415,6 +435,13 @@ jobs:
               - *rust-inputs
               - '.github/workflows/macos-lane.yml'
               - '.github/actions/pinned-rust-toolchain/**'
+            rust-windows:
+              - *rust-inputs
+              - '.github/workflows/windows-lane.yml'
+              # The `tests` job's ratchet and its known-failures list: a list edit alone must
+              # rerun the job, or a loosened list could land on an older green marker.
+              - 'scripts/windows-test-baseline/**'
+              - '!scripts/windows-test-baseline/**/*_test.go'
             # Gates the macOS lane's Finder extension compile, about a minute on a cold runner,
             # so it runs only when something it builds or runs changed (and on `run_all`).
             finder-extension:
@@ -441,7 +468,7 @@ jobs:
               - 'crates/cmdr-multi-rename/src/**/*_token_vectors.json'
               # The backend's per-OS capability arms, which `capabilities-possible-on.test.ts` reads.
               - 'apps/desktop/src-tauri/src/platform/macos.rs'
-              - 'apps/desktop/src-tauri/src/platform/windows.rs'
+              - 'apps/desktop/src-tauri/src/platform/windows/mod.rs'
               - 'apps/desktop/src-tauri/src/platform/linux/mod.rs'
               # The menu bar's parity file and its page-owned keys, which `default-keymap.test.ts` writes and checks for staleness.
               - 'crates/cmdr-menu/src/registry_default_keys.tsv'
@@ -530,9 +557,42 @@ jobs:
               - 'feature-status.json'
               # Counted for the "translated into N languages" copy (`src/lib/shipped-languages.ts`).
               - 'apps/desktop/src-tauri/src/intl/shipped_locales.gen.rs'
+              # The policy names and kinds `/trust` lists (`src/lib/trust-mdm.ts`).
+              - 'apps/desktop/src-tauri/src/managed_policy/policies.json'
+              # `PUBLIC_DOWNLOAD_OSES`, the OSes the download buttons offer, so turning one on redeploys the
+              # site (`apps/website/src/lib/download-platforms.ts`).
+              - 'apps/api-server/wrangler.toml'
               - 'scripts/check.sh'
               - 'scripts/check/**'
               - '!scripts/check/**/*_test.go'
+              - '!**/CLAUDE.md'
+              - '!**/DETAILS.md'
+            # The browser demo's own sources and its full suite: a change here builds the demo from
+            # this commit and runs the whole suite on it (the website lane's `demo-suite` job), so a
+            # demo change is tested before it lands, not first by the nightly or the release.
+            # The rest of the desktop frontend feeds the demo too, but runs the suite nightly only.
+            website-demo:
+              - 'apps/desktop/src/lib/demo/**'
+              - 'apps/desktop/src/hooks.client.ts'
+              - 'apps/desktop/vite.config.js'
+              - 'apps/desktop/scripts/precompress-demo.ts'
+              - 'apps/desktop/scripts/vite-demo-void-commands.ts'
+              - 'crates/cmdr-listing-wasm/**'
+              - 'apps/website/e2e/demo*.ts'
+              - 'apps/website/playwright.config.ts'
+              - 'apps/website/src/plugins/demo.ts'
+              - 'scripts/check/checks/website-e2e.go'
+              - '.github/actions/website-demo-suite/**'
+              - '.github/actions/build-website-demo/**'
+              # The lane's own definition, as the `website` filter lists it (`ci-coverage`).
+              - '.mise.toml'
+              - '.github/workflows/ci.yml'
+              - '.github/workflows/website-lane.yml'
+              - '.github/actions/install-mise/**'
+              - '.github/actions/lane-marker/**'
+              - '.github/actions/pnpm-store/**'
+              - '.github/actions/pinned-rust-toolchain/**'
+              - '.github/actions/wasm-toolchain/**'
               - '!**/CLAUDE.md'
               - '!**/DETAILS.md'
             api-server:
@@ -570,6 +630,8 @@ jobs:
               - '.github/workflows/ci.yml'
               - '.github/workflows/light-lane.yml'
               - '.github/actions/light-cache/**'
+              # The release pipeline dry run (`scripts/release-assets/pipeline_test.go`) runs its jobs.
+              - '.github/workflows/release-pipeline.yml'
               - '!**/CLAUDE.md'
               - '!**/DETAILS.md'
             # The light lane's gated hygiene checks. Each lists its check's fingerprint inputs
@@ -778,6 +840,13 @@ jobs:
           ./scripts/lane-markers/lane-markers plan -event "$EVENT" -ref "$REF" -repo "$REPO" -head-repo "$HEAD_REPO"
           -run-all="$RUN_ALL" -author-type "$AUTHOR_TYPE" -author "$AUTHOR"
 
+      # Marks each marker the plan trusted as used, so LRU eviction takes it last before `CI OK`
+      # looks it up again (#1368; the action says why).
+      - name: Touch the trusted lane markers
+        uses: ./.github/actions/touch-lane-markers
+        with:
+          keys: ${{ steps.lanes.outputs.verified-keys }}
+
       # The Website job runs inside this image. Its visual baselines
       # (`apps/website/e2e/visual.spec.ts`) are pixel comparisons, so the renderer that verifies
       # them has to be the renderer that shot them, and
@@ -872,7 +941,8 @@ jobs:
   # `docs/tooling/ci.md` § Lane files.
 
   # Linux: the platform-blind scanners, clippy, rustdoc, and the suite, plus the browser engines
-  # for wasm on the nightly run only (the release pipeline builds them for every release).
+  # for wasm whenever the change reaches them, and unscoped on the nightly (`build-wasm`).
+  # `docs/tooling/ci.md` § Browser engines for wasm.
   desktop-rust:
     name: Desktop (Rust)
     needs: changes
@@ -902,9 +972,9 @@ jobs:
   # `cmdr-fsevent-stream` member) was compiled, linted, and tested only on whichever Mac last ran
   # `pnpm check`. This lane asks the three questions Linux can't answer for that code: does it
   # lint clean, do its intra-doc links resolve, and do its tests pass. Everything platform-blind
-  # (the static scanners, rustfmt, notices, jscpd) stays in `desktop-rust` alone. Last, it runs
-  # module cycles, whose baseline is a macOS module graph (an ubuntu analysis drops the
-  # macOS-gated modules).
+  # (the static scanners, rustfmt, notices, jscpd) stays in `desktop-rust` alone. On a hosted
+  # runner only, it last runs module cycles, which `desktop-rust`'s `module-cycles` job measures
+  # for the macOS target on every run (the M1 skips it; the lane file says why).
   #
   # One job, deliberately: splitting the suite into a second macOS job saved ~5 min of wall
   # time, but the account runs at most five macOS jobs at once (of 20), and with several PRs
@@ -944,6 +1014,22 @@ jobs:
       marker-key: ${{ fromJSON(needs.changes.outputs.lanes)['desktop-rust-macos'].key }}
       runs-on: ${{ needs.changes.outputs.macos-runs-on }}
       self-hosted: ${{ needs.changes.outputs.macos-self-hosted == 'true' }}
+
+  # Windows: the whole workspace's clippy on native `windows-latest` (MSVC), so code under
+  # `cfg(windows)` can't land uncompiled. Every other lane builds for Linux or macOS, so a
+  # Windows-only `unused_mut` in a test landed in PR #1270 and left `main`'s Windows build red
+  # (2026-11-19). Cold every run (no Rust cache), ~10 min, so it sits under the Rust and E2E
+  # lanes on the critical path. `pnpm check clippy-windows` asks the same before pushing.
+  # `docs/tooling/ci.md` § Windows lane.
+  desktop-rust-windows:
+    name: Desktop (Rust, Windows)
+    needs: changes
+    if: >-
+      needs.changes.outputs.full == 'true' || (needs.changes.outputs.rust-windows == 'true' &&
+      !fromJSON(needs.changes.outputs.lanes)['desktop-rust-windows'].verified)
+    uses: ./.github/workflows/windows-lane.yml
+    with:
+      marker-key: ${{ fromJSON(needs.changes.outputs.lanes)['desktop-rust-windows'].key }}
 
   # The desktop frontend: the Svelte checks, i18n, and Vitest, plus the type-aware ESLint passes
   # in a parallel job.
@@ -1033,13 +1119,13 @@ jobs:
     name: Website
     needs: changes
     if: >-
-      needs.changes.outputs.full == 'true' || (needs.changes.outputs.website == 'true' &&
-      !fromJSON(needs.changes.outputs.lanes)['website'].verified)
+      needs.changes.outputs.full == 'true' || ((needs.changes.outputs.website == 'true' ||
+      needs.changes.outputs.website-demo == 'true') && !fromJSON(needs.changes.outputs.lanes)['website'].verified)
     uses: ./.github/workflows/website-lane.yml
     with:
-      # The nightly builds the demo from `main` and runs its full suite; land runs smoke-test the
-      # released demo only.
-      demo-suite: ${{ github.event_name == 'schedule' }}
+      # The nightly, and any change to the demo's own sources (`website-demo`), build the demo from
+      # this commit and run its full suite; every other run smoke-tests the released demo only.
+      demo-suite: ${{ github.event_name == 'schedule' || needs.changes.outputs.website-demo == 'true' }}
       playwright-image: ${{ needs.changes.outputs.playwright-image }}
       marker-key: ${{ fromJSON(needs.changes.outputs.lanes)['website'].key }}
     secrets:
@@ -1085,7 +1171,8 @@ jobs:
   deploy-website:
     name: Deploy website
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # 15 minutes of waiting for the API (the first step) plus the deploy itself.
+    timeout-minutes: 25
     # Deploys when the website lane passed in this run, or when it skipped because the landed
     # commit was already verified on its PR and the push touched the website.
     needs: [changes, website]
@@ -1098,6 +1185,12 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      # The site and the API read one switch (`PUBLIC_DOWNLOAD_OSES`) but deploy separately, so the new site goes
+      # live only once the API serves every OS download it will offer. A timeout fails this job and the old site
+      # stays up (`apps/website/scripts/wait-for-public-downloads.sh`).
+      - name: Wait for the API to serve every public OS
+        run: ./apps/website/scripts/wait-for-public-downloads.sh
 
       - name: Find the released demo image
         id: demo
@@ -1156,13 +1249,17 @@ jobs:
   #   has moved past this commit, because a newer push replaced it in the lane's shared group
   #   and that run checks this code too. Any failed lookup keeps it red.
   # - Its name is `CI OK` only on a land run (`changes`' `mode`; every non-PR event is one). A
-  #   light run skipped the heavy lanes because nobody asked to land, so its gate is `CI light`:
+  #   light run skipped the macOS and E2E lanes because nobody asked to land, so its gate is `CI light`:
   #   green when the lanes that ran passed, and never the check `main` requires. A failed
-  #   `changes` on a pull request names it `CI light` too, red either way. The name is never
+  #   `changes` on a pull request names it `CI light` too, red either way. A run some other
+  #   label started checks nothing, so its gate is `CI label only`: a green `CI light` there
+  #   sat beside a red real light run and read as the verdict (PR #1326). The name is never
   #   `CI OK` on a skipped job, since this job never skips (`always()`).
   # `docs/tooling/ci.md` § Branch protection.
   ci-ok:
-    name: ${{ (github.event_name != 'pull_request' || needs.changes.outputs.land == 'true') && 'CI OK' || 'CI light' }}
+    name:
+      ${{ (github.event_name != 'pull_request' || needs.changes.outputs.land == 'true') && 'CI OK' ||
+      needs.changes.outputs.ignored == 'true' && 'CI label only' || 'CI light' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     needs:
@@ -1172,6 +1269,7 @@ jobs:
         desktop-rust,
         desktop-rust-fixtures,
         desktop-rust-macos,
+        desktop-rust-windows,
         desktop-svelte,
         e2e-base-image,
         desktop-e2e-linux,
@@ -1218,8 +1316,10 @@ jobs:
             exit 1
           fi
           echo "All jobs passed or were skipped by change detection"
-          if [[ "$EVENT" == "pull_request" && "$(jq -r '.changes.outputs.land' <<<"$NEEDS")" != "true" ]]; then
-            echo "A light run: the Rust lanes and Linux E2E wait for 'pnpm land', so this gate is 'CI light', never the 'CI OK' main requires."
+          if [[ "$(jq -r '.changes.outputs.ignored' <<<"$NEEDS")" == "true" ]]; then
+            echo "A run another label started: it checks nothing, so this gate is 'CI label only'. Judge the PR by its light or land run."
+          elif [[ "$EVENT" == "pull_request" && "$(jq -r '.changes.outputs.land' <<<"$NEEDS")" != "true" ]]; then
+            echo "A light run: the macOS lane and Linux E2E wait for 'pnpm land', so this gate is 'CI light', never the 'CI OK' main requires."
           fi
 
       # A change by the Cmdr M1 agents GitHub App (the headless slow-checks fixer) that touches a

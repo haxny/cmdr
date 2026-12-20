@@ -126,6 +126,14 @@ pub(super) fn empty_operation_error(
             "Nothing to {verb}: no files are selected in the {pane} pane and the cursor is on the parent entry (..). Use select or move_cursor first."
         ));
     }
+    if let Some(entry) = window_index.and_then(|i| state.files.get(i))
+        && entry.is_action()
+    {
+        return Some(format!(
+            "Nothing to {verb}: no files are selected in the {pane} pane and the cursor is on the \"{}\" action row, not a file. Use select or move_cursor first.",
+            entry.name
+        ));
+    }
     // An empty folder renders no file rows at all (the FE shows an empty-state overlay
     // instead, and skips even the `..` row), so the push carries zero files while
     // `total_files` still counts the parent entry. Nothing is actionable either way.
@@ -247,10 +255,9 @@ pub async fn execute_rename<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, param
     }
     let (_pane, state) = target_pane_state(app, params)?;
     let (current_name, from_path) = resolve_rename_target(&state, name_param)?;
-    let parent = std::path::Path::new(&from_path)
-        .parent()
-        .ok_or_else(|| ToolError::internal(format!("Couldn't derive the parent of {from_path}")))?;
-    let to_path = parent.join(&new_name).to_string_lossy().into_owned();
+    let to_path = renamed_path(&from_path, &new_name).ok_or_else(|| {
+        ToolError::invalid_params(format!("'{new_name}' can't be one name in the folder of {from_path}."))
+    })?;
     refuse_portal_rename(&from_path, &to_path)?;
 
     let payload = json!({ "pane": pane, "name": current_name, "newName": new_name });
@@ -271,15 +278,26 @@ fn already_editing(mut refusal: ToolError) -> ToolError {
     refusal
 }
 
+/// `new_name` beside `from`, by the app path's own join (a `Path` join gave `C:/x\b` on
+/// Windows). `None` at a root, for text that's no app path, and for a name the folder can't
+/// hold as one name.
+fn renamed_path(from: &str, new_name: &str) -> Option<String> {
+    use cmdr_fs::app_path::{AppName, PathArithmetic};
+    let from = crate::commands::wire_path::read_on_volume(from).ok()?;
+    let name = AppName::from_app_spelling(new_name).ok()?;
+    Some(from.parent()?.join(name).ok()?.into_string())
+}
+
 /// Refuses a rename a person's F2 refuses: one whose source or
 /// target the `.git` portal serves. That's every row of a read-only portal pane
 /// (`.git/worktrees/`), and a `.git/` listing's category rows, which stand in for
 /// git's real `worktrees/` and `branches/` folders at the same path. The engine
 /// refuses these too; this answers first, in the agent's terms.
 pub(super) fn refuse_portal_rename(from: &str, to: &str) -> Result<(), ToolError> {
+    use crate::commands::wire_path::as_sent_std_path;
     use crate::file_system::git::wiring::portal_serves;
 
-    if portal_serves(std::path::Path::new(from)) || portal_serves(std::path::Path::new(to)) {
+    if portal_serves(&as_sent_std_path(from)) || portal_serves(&as_sent_std_path(to)) {
         return Err(ToolError::invalid_params(format!(
             "Can't rename '{from}': it's in the read-only git portal (branches, tags, commits, stash, worktrees, and submodules are snapshots, and a person can't rename them either)"
         )));
@@ -299,7 +317,7 @@ fn resolve_rename_target(
         let entry = state
             .files
             .iter()
-            .find(|f| f.name == name)
+            .find(|f| f.name == name && !f.is_action())
             .ok_or_else(|| ToolError::invalid_params(format!("'{name}' isn't in the listing")))?;
         return Ok((entry.name.clone(), entry.path.clone()));
     }
@@ -307,6 +325,7 @@ fn resolve_rename_target(
         .cursor_index
         .checked_sub(state.loaded_start)
         .and_then(|i| state.files.get(i))
+        .filter(|entry| !entry.is_action())
         .ok_or_else(|| ToolError::invalid_params("the cursor isn't on a listed item; pass 'name'"))?;
     if entry.name == ".." {
         return Err(ToolError::invalid_params(

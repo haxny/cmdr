@@ -55,9 +55,9 @@
   "@ai.translateError.off.title": {
     "sourceHash": "99ce709"
   },
-  "ai.translateError.off.body": "Ative um provedor em Ajustes > IA para usar a busca com IA.",
+  "ai.translateError.off.body": "{platform, select, windows {Ative um provedor em Configurações > IA para usar a busca com IA.} linuxGnome {Ative um provedor em Preferências > IA para usar a busca com IA.} linuxKde {Ative um provedor em Configurar Cmdr > IA para usar a busca com IA.} other {Ative um provedor em Ajustes > IA para usar a busca com IA.}}",
   "@ai.translateError.off.body": {
-    "sourceHash": "d8d6368"
+    "sourceHash": "c9c11e2"
   },
   "ai.cloudConsent.label": "Permitir IA na nuvem",
   "@ai.cloudConsent.label": {
@@ -91,6 +91,70 @@
   "@ai.cloudConsent.selection": {
     "sourceHash": "1e1c3c3"
   },
+  "ai.cloudConsent.aboutThis.title": "<b>Fale sobre isto</b>, sempre que você abrir a ficha de um arquivo ou pasta, sem outra pergunta:",
+  "@ai.cloudConsent.aboutThis.title": {
+    "sourceHash": "b60933c"
+  },
+  "ai.cloudConsent.aboutThis.item.identity": "O que é (um arquivo, uma pasta, um app ou um link), o nome, caminho, tamanho e datas, quantos arquivos e pastas uma pasta contém, quantos outros nomes apontam para o item, para onde um link aponta e se o nome oculta um caractere que muda a ordem em que as letras aparecem",
+  "@ai.cloudConsent.aboutThis.item.identity": {
+    "sourceHash": "f01c726"
+  },
+  "ai.cloudConsent.aboutThis.item.realType": "Que tipo de arquivo os primeiros bytes dizem que ele é, ou o nome, quando o Cmdr não leu os bytes",
+  "@ai.cloudConsent.aboutThis.item.realType": {
+    "sourceHash": "55e97b9"
+  },
+  "ai.cloudConsent.aboutThis.item.imageIndex": "Para uma imagem, os rótulos que o índice de imagens do Cmdr deu a ela e as primeiras linhas de texto encontradas nela, lidos do índice do Cmdr, nunca da própria imagem",
+  "@ai.cloudConsent.aboutThis.item.imageIndex": {
+    "sourceHash": "020f807"
+  },
+  "ai.cloudConsent.aboutThis.item.download": "{platform, select, macos {O site de onde, segundo o registro, o item foi baixado (só o endereço principal do site, como github.com, nunca um subdomínio ou o link completo), quando, e o app que baixou. Para um anexo do Mail ou um AirDrop, só que era um, nunca quem enviou} other {O site de onde, segundo o registro, o item foi baixado (só o endereço principal do site, como github.com, nunca um subdomínio ou o link completo), quando, e o app que baixou}}",
+  "@ai.cloudConsent.aboutThis.item.download": {
+    "sourceHash": "6594500"
+  },
+  "ai.cloudConsent.aboutThis.item.appAndSigner": "{platform, select, macos {Para um app ou programa, o nome, o ID e a versão. Para ele ou uma imagem de disco, o nome e o ID da equipe de quem assinou, se o código ainda confere com essa assinatura, e se o comprovante de notarização da Apple está anexado} windows {Nenhum detalhe de app e nenhuma assinatura de código: o Cmdr não os lê neste PC} other {Nenhum detalhe de app e nenhuma assinatura de código: o Cmdr não os lê neste computador}}",
+  "@ai.cloudConsent.aboutThis.item.appAndSigner": {
+    "sourceHash": "d597a97"
+  },
+  "ai.cloudConsent.aboutThis.item.use": "Quando você abriu o item pela última vez, quantas vezes e qual app o abre",
+  "@ai.cloudConsent.aboutThis.item.use": {
+    "sourceHash": "9664a6e"
+  },
+  "ai.cloudConsent.aboutThis.item.cmdrHistory": "De onde o Cmdr copiou, moveu ou extraiu o item e quando, incluindo esse caminho, o nome do disco ou servidor, e se foi você ou um assistente de IA que começou",
+  "@ai.cloudConsent.aboutThis.item.cmdrHistory": {
+    "sourceHash": "1d38db2"
+  },
+  "ai.cloudConsent.aboutThis.item.git": "A pasta, o branch e o status do repositório git, ou, para um arquivo do histórico do git, o commit, branch ou tag de onde vem e quando mudou lá pela última vez",
+  "@ai.cloudConsent.aboutThis.item.git": {
+    "sourceHash": "a06839e"
+  },
+  "ai.cloudConsent.aboutThis.item.owner": "O app ou instalador a que o item pertence, ou qual pasta padrão do sistema ele é, e como o Cmdr sabe",
+  "@ai.cloudConsent.aboutThis.item.owner": {
+    "sourceHash": "f5d95a6"
+  },
+  "ai.cloudConsent.aboutThis.item.importance": "Para uma pasta, o quanto ela importa pela classificação do Cmdr, e com que frequência você a abre no Cmdr",
+  "@ai.cloudConsent.aboutThis.item.importance": {
+    "sourceHash": "b358d29"
+  },
+  "ai.cloudConsent.aboutThis.item.inside": "Para uma pasta, de que tipo ela é (como um cache ou resultado de compilação), quantas coisas há nela, os nomes e tamanhos das maiores e dos maiores arquivos, que tipos de arquivo contém e quanto dela não muda há um ano",
+  "@ai.cloudConsent.aboutThis.item.inside": {
+    "sourceHash": "eb93c12"
+  },
+  "ai.cloudConsent.aboutThis.item.appData": "{platform, select, macos {Para um app, os nomes e tamanhos das pastas que ele mantém na sua Biblioteca} other {Para um app, os nomes e tamanhos das pastas de dados que ele mantém}}",
+  "@ai.cloudConsent.aboutThis.item.appData": {
+    "sourceHash": "d61ade2"
+  },
+  "ai.cloudConsent.aboutThis.item.removal": "O que significaria apagar o item, como o Cmdr deduz a partir das informações acima",
+  "@ai.cloudConsent.aboutThis.item.removal": {
+    "sourceHash": "f7ad4bd"
+  },
+  "ai.cloudConsent.aboutThis.item.contentsStayHome": "Para um item cujo conteúdo não sai do computador (listados em Ask Cmdr abaixo), só o nome, caminho, tamanho, datas e o app a que pertence",
+  "@ai.cloudConsent.aboutThis.item.contentsStayHome": {
+    "sourceHash": "400db48"
+  },
+  "ai.cloudConsent.aboutThis.lookInside": "Um rápido olhar dentro de um arquivo: um trecho de texto, a primeira página e o título de um PDF, a lista de arquivos de um arquivo compactado ou os detalhes da câmera de uma foto, sem a localização",
+  "@ai.cloudConsent.aboutThis.lookInside": {
+    "sourceHash": "a78e673"
+  },
   "ai.cloudConsent.askCmdr.title": "<b>Ask Cmdr</b>, quando você conversa ou quando o Cmdr abre uma conversa por conta própria:",
   "@ai.cloudConsent.askCmdr.title": {
     "sourceHash": "bd006c2"
@@ -118,6 +182,10 @@
   "ai.cloudConsent.askCmdr.item.attachments": "Qualquer arquivo ou pasta que você anexar a uma pergunta, apenas pelo nome e caminho",
   "@ai.cloudConsent.askCmdr.item.attachments": {
     "sourceHash": "b9ad2af"
+  },
+  "ai.cloudConsent.askCmdr.item.aboutThis": "Quando o Cmdr consulta o que é um arquivo ou pasta, as mesmas informações que Fale sobre isto envia, sem olhar dentro",
+  "@ai.cloudConsent.askCmdr.item.aboutThis": {
+    "sourceHash": "1c8e78d"
   },
   "ai.cloudConsent.askCmdr.item.mediaFields": "Detalhes de fotos e músicas quando uma renomeação usa esses dados: data de captura, câmera, título, artista, álbum e afins",
   "@ai.cloudConsent.askCmdr.item.mediaFields": {
@@ -163,7 +231,7 @@
   "@ai.cloudConsent.askCmdr.chatsStayLocal": {
     "sourceHash": "9557acc"
   },
-  "ai.cloudConsent.logsNote": "{platform, select, macos {Se você ativar “Registrar chamadas do modelo de IA” nos ajustes avançados, o Cmdr também salva cada solicitação e resposta em uma pasta no seu Mac. Esses registros de chamadas ficam locais e nunca são enviados a lugar nenhum.} windows {Se você ativar “Registrar chamadas do modelo de IA” nos ajustes avançados, o Cmdr também salva cada solicitação e resposta em uma pasta no seu PC. Esses registros de chamadas ficam locais e nunca são enviados a lugar nenhum.} other {Se você ativar “Registrar chamadas do modelo de IA” nos ajustes avançados, o Cmdr também salva cada solicitação e resposta em uma pasta no seu computador. Esses registros de chamadas ficam locais e nunca são enviados a lugar nenhum.}}",
+  "ai.cloudConsent.logsNote": "{platform, select, macos {Se você ativar “Registrar chamadas do modelo de IA” nos ajustes avançados, o Cmdr também salva cada solicitação e resposta em uma pasta no seu Mac. Esses registros de chamadas ficam locais e nunca são enviados a lugar nenhum.} windows {Se você ativar “Registrar chamadas do modelo de IA” nas configurações avançadas, o Cmdr também salva cada solicitação e resposta em uma pasta no seu PC. Esses registros de chamadas ficam locais e nunca são enviados a lugar nenhum.} other {Se você ativar “Registrar chamadas do modelo de IA” nos ajustes avançados, o Cmdr também salva cada solicitação e resposta em uma pasta no seu computador. Esses registros de chamadas ficam locais e nunca são enviados a lugar nenhum.}}",
   "@ai.cloudConsent.logsNote": {
     "sourceHash": "e34c082"
   },
@@ -179,25 +247,25 @@
   "@ai.translateError.notConfigured.title": {
     "sourceHash": "bf5688a"
   },
-  "ai.translateError.notConfigured.body": "Conclua a configuração do provedor em Ajustes > IA e tente novamente.",
+  "ai.translateError.notConfigured.body": "{platform, select, windows {Conclua a configuração do provedor em Configurações > IA e tente novamente.} linuxGnome {Conclua a configuração do provedor em Preferências > IA e tente novamente.} linuxKde {Conclua a configuração do provedor em Configurar Cmdr > IA e tente novamente.} other {Conclua a configuração do provedor em Ajustes > IA e tente novamente.}}",
   "@ai.translateError.notConfigured.body": {
-    "sourceHash": "65133a8"
+    "sourceHash": "cdb4ab5"
   },
   "ai.translateError.noCloudConsent.title": "A IA na nuvem está desativada",
   "@ai.translateError.noCloudConsent.title": {
     "sourceHash": "2e56781"
   },
-  "ai.translateError.noCloudConsent.body": "Permita-a em Ajustes > IA e tente novamente.",
+  "ai.translateError.noCloudConsent.body": "{platform, select, windows {Permita-a em Configurações > IA e tente novamente.} linuxGnome {Permita-a em Preferências > IA e tente novamente.} linuxKde {Permita-a em Configurar Cmdr > IA e tente novamente.} other {Permita-a em Ajustes > IA e tente novamente.}}",
   "@ai.translateError.noCloudConsent.body": {
-    "sourceHash": "fde3eb5"
+    "sourceHash": "f54d181"
   },
   "ai.translateError.authFailed.title": "Essa chave de API foi recusada",
   "@ai.translateError.authFailed.title": {
     "sourceHash": "93e6261"
   },
-  "ai.translateError.authFailed.body": "Verifique sua chave em Ajustes > IA - ela pode estar incorreta ou revogada.",
+  "ai.translateError.authFailed.body": "{platform, select, windows {Verifique sua chave em Configurações > IA - ela pode estar incorreta ou revogada.} linuxGnome {Verifique sua chave em Preferências > IA - ela pode estar incorreta ou revogada.} linuxKde {Verifique sua chave em Configurar Cmdr > IA - ela pode estar incorreta ou revogada.} other {Verifique sua chave em Ajustes > IA - ela pode estar incorreta ou revogada.}}",
   "@ai.translateError.authFailed.body": {
-    "sourceHash": "2159d5e"
+    "sourceHash": "efd14fb"
   },
   "ai.translateError.rateLimited.title": "Seu provedor de IA está sem espaço",
   "@ai.translateError.rateLimited.title": {
@@ -227,9 +295,9 @@
   "@ai.translateError.emptyResponse.title": {
     "sourceHash": "61afc33"
   },
-  "ai.translateError.emptyResponse.body": "Seu modelo pode ter gastado todo o orçamento de tokens antes de responder. Experimente um modelo mais rápido como gpt-4.1-mini em Ajustes > IA.",
+  "ai.translateError.emptyResponse.body": "{platform, select, windows {Seu modelo pode ter gastado todo o orçamento de tokens antes de responder. Experimente um modelo mais rápido como gpt-4.1-mini em Configurações > IA.} linuxGnome {Seu modelo pode ter gastado todo o orçamento de tokens antes de responder. Experimente um modelo mais rápido como gpt-4.1-mini em Preferências > IA.} linuxKde {Seu modelo pode ter gastado todo o orçamento de tokens antes de responder. Experimente um modelo mais rápido como gpt-4.1-mini em Configurar Cmdr > IA.} other {Seu modelo pode ter gastado todo o orçamento de tokens antes de responder. Experimente um modelo mais rápido como gpt-4.1-mini em Ajustes > IA.}}",
   "@ai.translateError.emptyResponse.body": {
-    "sourceHash": "d74db0d"
+    "sourceHash": "9068319"
   },
   "ai.translateError.serverError.title": "Seu provedor de IA encontrou um problema",
   "@ai.translateError.serverError.title": {
@@ -243,17 +311,17 @@
   "@ai.translateError.parseError.title": {
     "sourceHash": "02af146"
   },
-  "ai.translateError.parseError.body": "Tente novamente ou escolha um modelo diferente em Ajustes > IA.",
+  "ai.translateError.parseError.body": "{platform, select, windows {Tente novamente ou escolha um modelo diferente em Configurações > IA.} linuxGnome {Tente novamente ou escolha um modelo diferente em Preferências > IA.} linuxKde {Tente novamente ou escolha um modelo diferente em Configurar Cmdr > IA.} other {Tente novamente ou escolha um modelo diferente em Ajustes > IA.}}",
   "@ai.translateError.parseError.body": {
-    "sourceHash": "c299ec6"
+    "sourceHash": "5ebf991"
   },
   "ai.translateError.unknownProvider.title": "Esse provedor de IA não é reconhecido",
   "@ai.translateError.unknownProvider.title": {
     "sourceHash": "794a4c7"
   },
-  "ai.translateError.unknownProvider.body": "Escolha um provedor em Ajustes > IA.",
+  "ai.translateError.unknownProvider.body": "{platform, select, windows {Escolha um provedor em Configurações > IA.} linuxGnome {Escolha um provedor em Preferências > IA.} linuxKde {Escolha um provedor em Configurar Cmdr > IA.} other {Escolha um provedor em Ajustes > IA.}}",
   "@ai.translateError.unknownProvider.body": {
-    "sourceHash": "7042a75"
+    "sourceHash": "a3988aa"
   },
   "ai.translateError.managed.title": "Sua organização gerencia a IA no Cmdr",
   "@ai.translateError.managed.title": {
@@ -366,6 +434,14 @@
   "ai.cloud.providerRefused": "O serviço recusou a solicitação (código {status}).",
   "@ai.cloud.providerRefused": {
     "sourceHash": "e3496e5"
+  },
+  "ai.cloud.notAnAiApi.webPage": "Este endereço responde com uma página da web, não com um serviço de IA. Verifique a URL do ponto de extremidade: uma URL compatível com a OpenAI costuma terminar em /v1.",
+  "@ai.cloud.notAnAiApi.webPage": {
+    "sourceHash": "7b3a1ae"
+  },
+  "ai.cloud.notAnAiApi.other": "Este endereço não responde como um serviço de IA. Verifique a URL do ponto de extremidade: uma URL compatível com a OpenAI costuma terminar em /v1.",
+  "@ai.cloud.notAnAiApi.other": {
+    "sourceHash": "4d9f40b"
   },
   "ai.cloud.testConnection": "Testar conexão",
   "@ai.cloud.testConnection": {
@@ -528,29 +604,29 @@
   "@ai.local.deleteButton": {
     "sourceHash": "e2d0a54"
   },
-  "ai.secretError.title": "{platform, select, macos {{op, select, save {Não foi possível salvar sua chave de API: o Acesso às Chaves do macOS negou o acesso} other {Não foi possível ler sua chave de API salva: o Acesso às Chaves do macOS negou o acesso}}} windows {{op, select, save {Não foi possível salvar sua chave de API: o Gerenciador de Credenciais negou o acesso} other {Não foi possível ler sua chave de API salva: o Gerenciador de Credenciais negou o acesso}}} other {{op, select, save {Não foi possível salvar sua chave de API: o chaveiro do sistema negou o acesso} other {Não foi possível ler sua chave de API salva: o chaveiro do sistema negou o acesso}}}}",
+  "ai.secretError.title": "{platform, select, macos {{op, select, save {Não foi possível salvar sua chave de API: o Acesso às Chaves do macOS negou o acesso} other {Não foi possível ler sua chave de API salva: o Acesso às Chaves do macOS negou o acesso}}} windows {{op, select, save {Não foi possível salvar sua chave de API: o Gerenciador de Credenciais negou o acesso} other {Não foi possível ler sua chave de API salva: o Gerenciador de Credenciais negou o acesso}}} linuxKde {{op, select, save {Não foi possível salvar sua chave de API: a Carteira do KDE negou o acesso} other {Não foi possível ler sua chave de API salva: a Carteira do KDE negou o acesso}}} other {{op, select, save {Não foi possível salvar sua chave de API: o chaveiro do sistema negou o acesso} other {Não foi possível ler sua chave de API salva: o chaveiro do sistema negou o acesso}}}}",
   "@ai.secretError.title": {
-    "sourceHash": "25b34c4"
+    "sourceHash": "4612cfb"
   },
-  "ai.secretError.body": "{platform, select, macos {{op, select, save {Abra o Acesso às Chaves e verifique o item “Cmdr”, ou apague-o e tente salvar de novo.} other {Abra o Acesso às Chaves, encontre o item “Cmdr”, conceda acesso, ou apague-o e digite sua chave outra vez.}}} windows {{op, select, save {Abra o Gerenciador de Credenciais, verifique o item “Cmdr” em Credenciais do Windows, ou remova-o e tente salvar de novo.} other {Abra o Gerenciador de Credenciais, encontre o item “Cmdr” em Credenciais do Windows, ou remova-o e digite sua chave outra vez.}}} other {Desbloqueie seu chaveiro (app Senhas / Chaveiros) e tente novamente.}}",
+  "ai.secretError.body": "{platform, select, macos {{op, select, save {Abra o Acesso às Chaves e verifique o item “Cmdr”, ou apague-o e tente salvar de novo.} other {Abra o Acesso às Chaves, encontre o item “Cmdr”, conceda acesso, ou apague-o e digite sua chave outra vez.}}} windows {{op, select, save {Abra o Gerenciador de Credenciais, verifique o item “Cmdr” em Credenciais do Windows, ou remova-o e tente salvar de novo.} other {Abra o Gerenciador de Credenciais, encontre o item “Cmdr” em Credenciais do Windows, ou remova-o e digite sua chave outra vez.}}} linuxGnome {Desbloqueie seu chaveiro em Senhas e chaves e tente novamente.} linuxKde {Desbloqueie sua carteira no KWalletManager e tente novamente.} other {Desbloqueie seu chaveiro (app Senhas / Chaveiros) e tente novamente.}}",
   "@ai.secretError.body": {
-    "sourceHash": "d65c5e3"
+    "sourceHash": "8a5496f"
   },
   "ai.secretError.genericTitle": "{op, select, save {Não foi possível salvar sua chave de API.} other {Não foi possível ler sua chave de API salva.}}",
   "@ai.secretError.genericTitle": {
     "sourceHash": "c343e42"
   },
-  "ai.secretError.genericBody": "{platform, select, macos {Verifique se o chaveiro do sistema está disponível e tente novamente. Se continuar, reinicie o app.} windows {Verifique se o Gerenciador de Credenciais está disponível e tente novamente. Se continuar acontecendo, reinicie o Cmdr.} other {Verifique se o chaveiro do sistema está disponível e tente novamente. Se continuar, reinicie o app.}}",
+  "ai.secretError.genericBody": "{platform, select, macos {Verifique se o Acesso às Chaves está disponível e tente novamente. Se continuar, reinicie o app.} windows {Verifique se o Gerenciador de Credenciais está disponível e tente novamente. Se continuar acontecendo, reinicie o Cmdr.} linuxKde {Verifique se a Carteira do KDE está disponível e tente novamente. Se continuar, reinicie o app.} other {Verifique se o chaveiro do sistema está disponível e tente novamente. Se continuar, reinicie o app.}}",
   "@ai.secretError.genericBody": {
-    "sourceHash": "9fc0702"
+    "sourceHash": "1c198ff"
   },
   "ai.secretError.removeTitle": "Não foi possível remover sua chave de API salva.",
   "@ai.secretError.removeTitle": {
     "sourceHash": "5986628"
   },
-  "ai.secretError.removeBody": "{platform, select, macos {Abra o Acesso às Chaves, encontre o item “Cmdr” e apague-o lá.} windows {Abra o Gerenciador de Credenciais, encontre o item “Cmdr” em Credenciais do Windows e remova-o lá.} other {Desbloqueie seu chaveiro (app Senhas / Chaveiros) e tente novamente.}}",
+  "ai.secretError.removeBody": "{platform, select, macos {Abra o Acesso às Chaves, encontre o item “Cmdr” e apague-o lá.} windows {Abra o Gerenciador de Credenciais, encontre o item “Cmdr” em Credenciais do Windows e remova-o lá.} linuxGnome {Desbloqueie seu chaveiro em Senhas e chaves e tente novamente.} linuxKde {Desbloqueie sua carteira no KWalletManager e tente novamente.} other {Desbloqueie seu chaveiro (app Senhas / Chaveiros) e tente novamente.}}",
   "@ai.secretError.removeBody": {
-    "sourceHash": "3a85511"
+    "sourceHash": "ab0d2ec"
   },
   "ai.managed.aiOff": "Sua organização desativou a IA no Cmdr.",
   "@ai.managed.aiOff": {

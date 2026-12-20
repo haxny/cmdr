@@ -70,6 +70,14 @@ re-homes a deleted entry's `dir_stats`. The boot disk (APFS) and every trait-sca
 the local pre-pass) are `true`. `for_volume` / `mount_rooted` default to trustworthy; `with_inodes_trustworthy` carries
 the FAT/exFAT fact.
 
+**`root` on Windows is mount-rooted at the system drive.** Each drive is its own volume there (plan D1), so `root`'s
+index starts at `cmdr_fs::mount_layout::boot_volume_root()` (`C:/`) and every `root` branch here (the space,
+`index_read_path`, `exclusion_scope_for_volume`) strips that root like any mount; `routing::root_mount_root` is `None`
+on macOS and Linux, where those branches stay the `/`-rooted pass-through. A path on another drive (`D:/…`, a share)
+routes to that drive's own id (`is_off_the_boot_volume`), so `root` never claims it. ❌ Never start `root` at a bare `/`
+on Windows: it reads as the process's CURRENT drive. The scanner's `std_read_dir` and the `notify` watcher hand back
+app-spelled paths there (`C:/Windows/x`), since Windows joins children with `\`.
+
 ## `index_read_path` — the read side (`routing.rs`)
 
 The READ side needs the same transform as the SMB/MTP write side. Enrichment and the dir-stats IPC receive
@@ -158,3 +166,69 @@ on the real directory's `(parent_id, name_folded)` slot) lives with the exclusio
 Absolute-path prefix checks that respect path components, so `/a/bc` is never treated as a child of `/a/b`. Shared by
 the rescan ancestor-collapse and removal-storm coalescing (owned by `../reconcile/DETAILS.md` and
 `../watch/DETAILS.md`), and by `index_read_path`'s deepest-hot-path selection.
+
+## App paths at the edges (`app_text.rs`)
+
+The index takes each volume's root, and walks a share or a phone, by the typed app path the `Volume` names
+(`cmdr_fs::app_path`; `crates/cmdr-fs/DETAILS.md` § "App paths"). Inside, it keeps the TEXT it always kept: stores, path
+spaces, claims, and exclusion scopes compare strings. `app_text.rs` holds every crossing between the two, so no body
+does `std::path` arithmetic on a share's path (on Windows `Path::join` put a `\` into `sftp://…` and `/Volumes/…` text,
+and `Path::file_name` split on one).
+
+- **Root, app path → text**: `stored_text`. A root's own text, or, for a root the transition bridge escaped (a mount
+  point that isn't Unicode text; no escape is live before `cmdr_fs::app_path::ESCAPES_LIVE`), the lossy spelling the
+  index always stored: byte for byte `as_std_legacy().to_string_lossy()` (verified on macOS 27, 2,000,000 generated
+  roots, 0 differences, a throwaway harness, 2026-11-21).
+- **Root, app path → native**: `native_root`, once per `IndexManager` (`../lifecycle/manager/root.rs`: `root_text`,
+  `local_root`). `None` for a root no OS opens (`mtp://`, `adb://`): those volumes never run the local pipeline, so the
+  space and mount questions are skipped where they used to ask `statvfs` about `mtp://…` and log a warning. Byte-exact
+  for every canonical root. A root is the bridge's unnormalized text of what its registration got
+  (`LocalPosixVolume::on_mount`), so a bridge-only shape (a trailing `/`, `//`, `.`) crosses as its canonical twin, the
+  place the OS opens for that text; only a `..` refuses. A `None` there would send a local drive to the SMB gate, never
+  to be indexed. ❗ A `//`-led root of three names reads as UNC on POSIX (#1309) and refuses `WrongFlavor`. On Windows
+  the root crosses PLAIN (`D:\src`, `\\nas\s`), verbatim only past what a plain path can spell: the host's mount answers
+  compare `Path`s, and a verbatim prefix equals no plain one, so with `to_native` a share classified as a local drive
+  and a drive's mount identity went unanswered (verified on Windows 10 22H2, the builder's `cmdr-index` suite,
+  2026-11-21).
+- **Row, text → app path**: `app_path_of` (`FileEntry.path`, a frontier root on a share). Borrowed when the text is
+  canonical, which every backend's row is; else the canonical place it names; `None` for text naming no place, which no
+  walk descends into. ❗ The respelling folds separators only: non-canonical text holding an escape-range code point is
+  `None`, since canonicalizing escapes respells a name (two byte escapes of `é`'s UTF-8 become `é`) and a walk would
+  list a look-alike folder's children under the row (pinned by
+  `a_fresh_walk_never_lists_a_look_alike_for_a_folder_spelled_with_escape_code_points`). A cover root came from stored
+  text, so its row lookup reads the app path's own text, ❌ never `stored_text`, which is for a volume's root. The same
+  text the bridge handed the volume for every canonical row but one class: a name holding a literal escape-range code
+  point, which the bridge re-escaped and the typed path keeps as the row spelled it (#1310, settled with the escape's
+  landing).
+- **Child, folder + listed name**: `network_scanner::child_of`, the app path's own join. A name that isn't one plain
+  name (`..`, empty, `a/b`) gives `None`, and the folder is indexed as a row, never descended: the reconcile walk used
+  to ask the volume to list `dir/..`.
+- **Stored text → local walker**: `local_path`, `Path::new` over text the local pipeline spelled from the OS's own names
+  (Windows opens `D:/x` as it opens `D:\x`). The local scanner, reconciler, watcher, and phase machine stay native
+  inside.
+- **Native → stored text, the local pipeline's way up**: `native_text` for a path (a walked child, a watcher event, a
+  scan or rescan root, a path set's key), `native_name` for a walked child's name. ❌ Never `to_string_lossy` on a path
+  headed for index text: on Windows it spells `D:\x`, which no root, strip, or `resolve_path` (all splitting on `/`)
+  reads, so rows landed as `D:\src\…` names or not at all (#1232). `native_text` crosses through
+  `AppPathBuf::from_native_unicode` (`D:\x` → `D:/x`, `\\?\D:\x` → `D:/x`).
+  - **Byte-exact on macOS and Linux, and free**: there `native_text` IS `to_string_lossy`, by construction (the native
+    text of a Unicode path is its app text, a non-canonical shape such as a trailing `/` or `//` stays as spelled, and a
+    path the app path can't hold keeps the lossy text either way), so the walk pays what it always did. `native_name`
+    adds one byte scan for `0xF4` per name (every escape code point sits in plane 16) to count the lossy ones. On
+    Windows a path already spelled with `/` is borrowed; a `\` one allocates its respelling. Verified on macOS 27
+    (2026-11-21, a throwaway harness against `to_string_lossy`): 2,000,000 generated paths (NFC and NFD, `\`, `:`,
+    invalid bytes, literal escape code points, `//`, a trailing `/`) and 1,713,933 names, 0 differ; 3,011,023 real paths
+    under a home folder and Dropbox (539 non-ASCII, 329 NFD), 0 differ, every one borrowed. Folded names are computed
+    from those same bytes, so they match too.
+  - **A name the app path can't hold yet** (not Unicode text, or a literal escape-range code point, while
+    `cmdr_fs::app_path::ESCAPES_LIVE` is false) keeps today's lossy row and is COUNTED (`names_kept_lossy`, logged once
+    and at each walk's end), ❌ never dropped. Counted at the NAME crossing only (`native_name`), once per crossing: a
+    path under a lossy folder is lossy too, and the walker crosses each child's path and name both, so counting paths
+    would report one odd name as thousands. Milestone 10f swaps in `from_native`, which escapes it, and the row's name
+    changes once (one remove, one add, then convergence).
+- **Text put back together from names**: `path_prefix::rooted`, the one join every helper that rebuilds a path uses
+  (`store`'s `reconstruct_path`, `capped_prefix`, `deepest_common_ancestor`), and `compute_parent_path` and
+  `self_and_ancestors` stop at the same root. On Windows a first name that is a drive (`D:`) roots the text at `D:/`, so
+  a row chain `D:` → `src` reads back `D:/src`, never `/D:/src`, and an ancestor chain ends at `D:/`. Gated on
+  `PathFlavor::HOST`: on macOS and Linux a top-level folder named `D:` is a folder, and every answer is byte for byte
+  what it was.

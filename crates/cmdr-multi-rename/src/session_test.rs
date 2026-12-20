@@ -7,6 +7,7 @@ fn session(last_used: Instant) -> Session {
         listing_id: String::new(),
         volume_id: "root".to_string(),
         dir: PathBuf::new(),
+        name_rules: NameRules::POSIX,
         names: Vec::new().into(),
         edits: Arc::default(),
         written: None,
@@ -27,6 +28,7 @@ fn row(status: RowStatus) -> PreviewRow {
         icon_id: None,
         is_directory: false,
         edited: false,
+        warning: None,
     }
 }
 
@@ -44,12 +46,14 @@ fn rows_still_reading_count_as_reading_and_never_as_problems() {
     ];
 
     assert_eq!(
-        PreviewCounts::of(&rows),
+        PreviewCounts::of(&rows, NameRules::POSIX),
         PreviewCounts {
             ready: 1,
             unchanged: 1,
             problems: 3,
             reading: 2,
+            not_portable: 0,
+            not_portable_on_linux: 0,
         }
     );
 }

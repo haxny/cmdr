@@ -402,6 +402,39 @@ export function setupSmb(): void {
 }
 
 /** Full SMB test teardown: unmount shares (containers left running for reuse). */
+/**
+ * Linux: the guest server's IPv4 address, for a server added by IP (the way someone adds a NAS by its Tailscale IP),
+ * or `null` off Linux or when the container's name doesn't resolve to one.
+ */
+export function guestServerIp(): string | null {
+  return ipv4Of(SMB_GUEST_HOST)
+}
+
+/**
+ * Linux: the auth server's IPv4 address. A server added by it is a host of its own (its own id, share list, account,
+ * and Forget), so a spec can sign in on it and forget it without touching the discovered `SMB Test (Auth)`, whose
+ * first-sign-in flows `smb.spec.ts` pins on a host nobody signed in to this session.
+ */
+export function authServerIp(): string | null {
+  return ipv4Of(SMB_AUTH_HOST)
+}
+
+function ipv4Of(host: string): string | null {
+  if (!IS_LINUX) return null
+  const resolved = execSync(`getent ahostsv4 '${host}'`, { encoding: 'utf-8', timeout: 10_000 })
+  return /^(\d+\.\d+\.\d+\.\d+)\s/m.exec(resolved)?.[1] ?? null
+}
+
+/** Linux: unmounts the guest share mounted from `server` (an address other than the fixture's own), if it is. */
+export function unmountGuestShareFrom(server: string): void {
+  if (!IS_LINUX) return
+  try {
+    execSync(`gio mount -u 'smb://${server}/${SMB_GUEST_SHARE}'`, { encoding: 'utf-8', timeout: 30_000 })
+  } catch {
+    // Not mounted: nothing to undo.
+  }
+}
+
 export function teardownSmb(): void {
   unmountSmbShares()
 }

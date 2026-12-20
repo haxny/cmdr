@@ -13,6 +13,11 @@ import type { Location } from './tauri-commands'
 import type { NamePattern, TagField } from './ipc/bindings'
 import { TAG_FIELDS } from './multi-rename/tag-editor/field-labels'
 import { parseColumnWidths, type ColumnWidths } from './multi-rename/tag-editor/track-columns'
+import type { RestoredTabPath } from '#lib/ipc/bindings.js'
+import { isShareListLocation } from './servers/share-list-path'
+
+/** The Servers list's path on the `network` volume, where a restored share-list tab lands. */
+const SERVERS_LIST_PATH = 'smb://'
 
 const STORE_NAME = 'app-status.json'
 const DEFAULT_PATH = '~'
@@ -113,6 +118,81 @@ export async function resolvePersistedPath(
  * `file-explorer/pane/initialization.ts::restoreShareTab` decides, with the saved
  * list in hand, and walks it with [`resolvePersistedPath`] when it isn't one.
  */
+/**
+ * Where a stored tab opens: as stored, on its volume's live root, or `notReady` while the
+ * startup sweep hasn't registered its volume. Production passes `liveVolumePath`
+ * (`#lib/tauri-commands`); the rule is the backend's `location/last_roots.rs`.
+ */
+export type LivePathFn = (args: { volumeId: string; path: string }) => Promise<RestoredTabPath>
+
+const noLivePath: LivePathFn = () => Promise.resolve({ kind: 'keep' })
+
+/** A pane's loaded tabs, plus the ones whose volume the startup sweep hadn't registered yet. */
+export interface LoadedPaneTabs extends PersistedPaneTabs {
+  /**
+   * Tabs kept exactly as stored (path and volume id, unprobed) because nothing could tell
+   * where their volume is yet. ❌ Never re-key one from an incomplete registry.
+   */
+  registryPendingTabIds: string[]
+  /**
+   * Tabs that were on a server's share list, restored as the Servers list: the share-list
+   * path each one's Servers list lands its cursor on (`restoreShareListLocation`). Absent when none.
+   */
+  landOnServerByTabId?: Record<string, string>
+}
+
+/**
+ * A stored tab, its path rebased when its volume's root moved since the tab was saved (a drive
+ * back on another letter), BEFORE the existence walk: walking first would probe the old root,
+ * which may now be another disk. ❌ Never let the path follow the letter instead of the disk.
+ */
+async function followMovedRoot(
+  location: Location,
+  livePathFn: LivePathFn,
+): Promise<{ location: Location; pending: boolean }> {
+  const live = await livePathFn({ volumeId: location.volumeId, path: location.path })
+  if (live.kind === 'moved') return { location: { ...location, path: live.path }, pending: false }
+  return { location, pending: live.kind === 'notReady' }
+}
+
+/** A restored tab's location, plus the server its Servers list lands on when it was a share list. */
+interface RestoredLocation {
+  location: Location
+  pending: boolean
+  landOnServer?: string
+}
+
+/**
+ * A stored location on a server's share list comes back as the Servers list, with the
+ * share-list path kept as where the cursor lands. ❗ Never the share list itself:
+ * that would list the server at launch, which nobody asked for (#324, and a possible
+ * Keychain read). `null` for any other location.
+ */
+export function restoreShareListLocation(location: Location): { location: Location; landOnServer: string } | null {
+  if (!isShareListLocation(location.volumeId, location.path)) return null
+  return { location: { volumeId: 'network', path: SERVERS_LIST_PATH }, landOnServer: location.path }
+}
+
+/** A stored tab's location, restored: share list to the Servers list, snapshot swapped, root followed, then walked. */
+async function restoreTabLocation(
+  location: Location,
+  pathExistsFn: (p: string) => Promise<boolean>,
+  livePathFn: LivePathFn,
+): Promise<RestoredLocation> {
+  // FIRST, so nothing below (`live_volume_path`, the existence walk) is ever asked about a server.
+  const shareList = restoreShareListLocation(location)
+  if (shareList) return { location: shareList.location, pending: false, landOnServer: shareList.landOnServer }
+  // A stored snapshot path can't come back; it's swapped for a real folder first.
+  const followed = await followMovedRoot(await restoreSnapshotLocation(location.path, location.volumeId), livePathFn)
+  // Pending: keep the stored path unprobed. Walking it would probe the old root, which may
+  // be another disk now.
+  if (followed.pending) return followed
+  return {
+    location: { ...followed.location, path: await resolveTabPath(followed.location, pathExistsFn) },
+    pending: false,
+  }
+}
+
 async function resolveTabPath(location: Location, pathExistsFn: (p: string) => Promise<boolean>): Promise<string> {
   if (location.volumeId === 'network' || volumeScheme(location.volumeId) === 'smb') return location.path
   return await resolvePersistedPath(location.path, pathExistsFn)
@@ -180,9 +260,14 @@ export async function loadAppStatus(pathExists: (p: string) => Promise<boolean>)
     const askCmdrRailWidth = parseRailWidth(await store.get('askCmdrRailWidth'))
     const firstRunLayoutApplied = (await store.get('firstRunLayoutApplied')) === true
 
-    // A stored snapshot path can't come back; it's swapped for a real folder first.
-    const left = await restoreSnapshotLocation(leftPath, leftVolumeId)
-    const right = await restoreSnapshotLocation(rightPath, rightVolumeId)
+    // A stored snapshot path can't come back; it's swapped for a real folder first. A share
+    // list comes back as the Servers list, as a tab does (these keys feed no pane: symmetry only).
+    const asStored = (path: string, volumeId: string): Location =>
+      restoreShareListLocation({ volumeId, path })?.location ?? { volumeId, path }
+    const leftStored = asStored(leftPath, leftVolumeId)
+    const rightStored = asStored(rightPath, rightVolumeId)
+    const left = await restoreSnapshotLocation(leftStored.path, leftStored.volumeId)
+    const right = await restoreSnapshotLocation(rightStored.path, rightStored.volumeId)
 
     // Resolve paths with fallback - skip for virtual 'network' volume
     const resolvedLeftPath = left.volumeId === 'network' ? left.path : await resolvePersistedPath(left.path, pathExists)
@@ -685,6 +770,13 @@ function isValidPersistedPaneTabs(raw: unknown): raw is PersistedPaneTabs {
   return obj.tabs.length > 0 && obj.tabs.every(isValidPersistedTab)
 }
 
+/** The restored tabs' Servers-list landings, by tab id. */
+function landingsByTabId(restored: { tab: PersistedTab; landOnServer?: string }[]): Record<string, string> {
+  const byId: Record<string, string> = {}
+  for (const { tab, landOnServer } of restored) if (landOnServer !== undefined) byId[tab.id] = landOnServer
+  return byId
+}
+
 /**
  * Loads persisted tab state for a pane side.
  * Falls back to migration from old scalar keys if no tab data exists.
@@ -692,7 +784,8 @@ function isValidPersistedPaneTabs(raw: unknown): raw is PersistedPaneTabs {
 export async function loadPaneTabs(
   side: 'left' | 'right',
   pathExistsFn: (p: string) => Promise<boolean>,
-): Promise<PersistedPaneTabs> {
+  livePathFn: LivePathFn = noLivePath,
+): Promise<LoadedPaneTabs> {
   try {
     const store = await getStore()
     const key = `${side}Tabs`
@@ -700,15 +793,18 @@ export async function loadPaneTabs(
 
     if (isValidPersistedPaneTabs(raw)) {
       // Validate paths exist, fall back for any that don't
-      const validatedTabs = await Promise.all(
+      const restored = await Promise.all(
         raw.tabs.map(async (tab) => {
-          // A stored snapshot path can't come back; it's swapped for a real folder first.
-          const restored = await restoreSnapshotLocation(tab.path, tab.volumeId)
-          const resolvedPath = await resolveTabPath(restored, pathExistsFn)
-          return { ...tab, ...restored, path: resolvedPath }
+          const { location, pending, landOnServer } = await restoreTabLocation(tab, pathExistsFn, livePathFn)
+          return { tab: { ...tab, ...location }, pending, landOnServer }
         }),
       )
-      return { tabs: validatedTabs, activeTabId: raw.activeTabId }
+      return {
+        tabs: restored.map(({ tab }) => tab),
+        activeTabId: raw.activeTabId,
+        registryPendingTabIds: restored.filter(({ pending }) => pending).map(({ tab }) => tab.id),
+        landOnServerByTabId: landingsByTabId(restored),
+      }
     }
 
     // TODO(2026-04-01): remove migration
@@ -717,20 +813,24 @@ export async function loadPaneTabs(
     const volumeId = ((await store.get(`${side}VolumeId`)) as string) || DEFAULT_VOLUME_ID
     const sortBy = parseSortColumn(await store.get(`${side}SortBy`))
     const viewMode = parseViewMode(await store.get(`${side}ViewMode`))
-    const restored = await restoreSnapshotLocation(path, volumeId)
-    const resolvedPath = await resolveTabPath(restored, pathExistsFn)
+    const { location, pending, landOnServer } = await restoreTabLocation({ path, volumeId }, pathExistsFn, livePathFn)
 
     const tab: PersistedTab = {
       id: crypto.randomUUID(),
-      path: resolvedPath,
-      volumeId: restored.volumeId,
+      path: location.path,
+      volumeId: location.volumeId,
       sortBy,
       sortOrder: defaultSortOrders[sortBy],
       viewMode,
       pinned: false,
     }
 
-    return { tabs: [tab], activeTabId: tab.id }
+    return {
+      tabs: [tab],
+      activeTabId: tab.id,
+      registryPendingTabIds: pending ? [tab.id] : [],
+      landOnServerByTabId: landingsByTabId([{ tab, landOnServer }]),
+    }
   } catch {
     const id = crypto.randomUUID()
     return {
@@ -746,6 +846,7 @@ export async function loadPaneTabs(
         },
       ],
       activeTabId: id,
+      registryPendingTabIds: [],
     }
   }
 }

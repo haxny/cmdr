@@ -69,11 +69,13 @@ It returns a `Prepared`, which nothing else can build, and `CachedListing::new` 
 nothing else, so a read path that skips the overlays doesn't compile. Five paths go through it, each pinned by
 `overlay_read_paths_test.rs`: the streaming read, the test-only sync start (`operations.rs`), a backend's `FullRefresh`
 (`refresh.rs`'s `notify_full_refresh_locked`), a backend swap's re-read (`foreign_path::respell_listing`), and the
-watcher's full re-read, also ⌘R (`Listings::refresh`, `reread.rs`). Its `std::fs` fallback, with no volume to decorate
-through, keeps the count the listing had (`OverlayRows::Unchanged`). A device backend's `Replaced` hand-over is
-synchronous and can't wait on the overlays' blocking gather, so it asks only their zero-I/O `applies_to`, over the
-handed-over entries (`Inner::prepare_handed_over`): none applies (every device backend today) and it records zero
-contributed rows; one applies and the arm drops the backend's entries and re-reads the directory as a `FullRefresh`
+watcher's full re-read, also ⌘R (`Listings::refresh`, `reread.rs`, which lists through
+`Volume::list_directory_for_refresh`: a re-read comes because the cache may be stale, so a backend whose cheap listing
+can lag reads past it there, `crates/cmdr-local/DETAILS.md` § "The Windows sibling"). Its `std::fs` fallback, with no
+volume to decorate through, keeps the count the listing had (`OverlayRows::Unchanged`). A device backend's `Replaced`
+hand-over is synchronous and can't wait on the overlays' blocking gather, so it asks only their zero-I/O `applies_to`,
+over the handed-over entries (`Inner::prepare_handed_over`): none applies (every device backend today) and it records
+zero contributed rows; one applies and the arm drops the backend's entries and re-reads the directory as a `FullRefresh`
 does.
 
 Today's one contributor is the git portal, which puts the six virtual category rows into a repo's `.git/` listing.
@@ -501,7 +503,10 @@ asking for Added on an smbfs mount gets Modified order.
   `EffectiveSort::resolve(requested, order, dir_mode, supported)`, and `entry_comparator` and `sort_entries` take
   nothing else.** Why: the fallback rule lives in ONE function, and a sort site that forgets it doesn't compile. Rule:
   Created or Added that `supported` lacks becomes Modified; every other column, the order, and the directory mode stay
-  as asked.
+  as asked, except on a volume whose Modified is a LAST USE (`supported.modified_is_last_use`, the Servers list): there
+  a row with no date (never used) ranks after every dated one in both orders, A→Z among themselves, and `AlwaysByName`
+  resolves to `LikeFiles`, since every row is a folder standing for a place the person orders by use (pinned by
+  `sorting_effective_test.rs::a_last_use_date_sorts_folders_by_use_with_the_never_used_last_in_both_orders`).
 - **Decision: `CachedListing` stores the requested column plus the reading volume's `SupportedDates`, and `effective()`
   derives the column.** Why: no stored effective column can drift from its inputs, and nothing holding a resolved column
   can hand it back as the next request or persist it. Only `CachedListing` holds sort state (the cache lookups return
@@ -708,7 +713,7 @@ stall clock, and the reaper tick.
 - **Instant row for entry creation** (the app's `crates/cmdr-operations/src/create.rs::patch_listings_after_create`):
   `create_directory` / `create_file` and the paste writer return before the watcher fires; without it the new entry
   wouldn't appear until the next debounce (~200 ms). The create hands the local backend's mutation patch a
-  `MutationEvent::Created` for `new_path`'s file name, which stats the entry and sends an `Added` through the app's
+  `MutationEvent::Created` for `new_path`'s filename, which stats the entry and sends an `Added` through the app's
   composer (index, badges, panes), like every other local mutation. `notify_added` upserts, so a row the watcher added
   first gets the create's fresher stat, and the watcher's later duplicate is a modify. Upsert is safe because no create
   overwrites (mkdir and mkfile refuse a taken name, paste retries `pasted (N)` on `O_EXCL`), so a row already at the
@@ -772,11 +777,34 @@ without full re-reads. Callers outside the crate reach them through `Listings`' 
   different path space than the notifier's resolved parent. That's the case for MTP: `MtpVolume` stores each entry's
   `path` as the storage-relative inner form (`/Documents/notes.txt`) while `notify_mutation` resolves the parent to the
   absolute `mtp://…` URL, so a full-path match never matched and `notify_mutation(Deleted)` silently no-oped (moved or
-  deleted MTP files lingered in the source pane until a manual refresh).
+  deleted MTP files lingered in the source pane until a manual refresh). The reported name goes straight in, and an
+  entry's name is read off its path text by `mutate::last_name` (`Path::file_name`'s rule over `/` alone, its exact text
+  on macOS and Linux): joining the name onto the parent with `Path::join` and splitting it off again cut a remote name
+  holding `\` in two on Windows and removed the wrong row.
 - `update_entry_sorted(listing_id, entry)`: updates an existing entry (remove + re-insert if sort position changed),
   returns the pane rows before and after; a pair that differs is a `Move`.
 - `has_entry(listing_id, path)`: whether a path exists in the cached listing (classifies watcher events add vs modify).
 - `Listings::location(id)`: a listing's volume id and directory (the watcher filters its events to direct children).
+
+## App paths at the engine's edge
+
+The `Volume` trait speaks app paths (`crates/cmdr-fs/DETAILS.md` § "App paths"), and so does the engine inside:
+`ListingPath`, the cache keys, the refresh turnstiles, every volume call, `ListingRequest.path`, `ListingEnd`'s paths,
+`ReadTicket`, `RefreshOutcome::DirectoryGone`, and the engine's own seams (`ListingVolumes`, `ListingOverlay`,
+`ListingIndex::verify_directory`, `ListingEvents::respelled`, `OpenedListing`). The OS-facing seams stay native:
+`MountTable::mount_of` (the stalled-on wording crosses with `to_native` past the backend split) and `observe_children`
+(the app's OS watcher).
+
+The `Listings` methods the backends' `cmdr_fs` `ListingHost` and the write engine's oracle callers reach
+(`directory_changed`, `authoritative_listing`, `cached_entries`, `listings_for_path_on_volume`,
+`listings_for_local_path`, `refresh_archive_listings`, `location`, `open_listing_paths`, `ListingSummary.path`) keep
+`std::path` at their edge and cross once, in `cached_listing.rs` (`from_host_seam` / `to_host_seam`, the bridge).
+**Why:** typing them moves the crossing into `cmdr-operations`' engine (its scan walkers, pre-flights, and
+`name_rules_at` hold `PathBuf`s) and into every backend's `ListingHost` call, which grows the bridge total; they go
+typed with the write engine's starts (the plan's milestone 10d, `docs/specs/app-path-plan.md`). Nothing in the engine
+does `std::path` arithmetic on a listed name: a removal matches by name (`mutate::last_name`), never by
+`parent.join(name)`. Tests build volume paths with `testing::app` / `app_child` / `app_text` (the app path's own join),
+never `Path::join`, which adds `\` on Windows.
 
 ## One spelling per directory (`ListingPath`)
 
@@ -809,6 +837,11 @@ kernel mount, which decomposes every name) on a backend that matches names byte-
 the share stores composed answers the kernel's decomposed spelling with `STATUS_OBJECT_PATH_NOT_FOUND` (ERR-VETBX,
 `crates/cmdr-smb/DETAILS.md` § "SMB names are opaque bytes").
 
+- **The pane's open is the volume's pane read.** `list_as_stored` reads through `Volume::list_directory_for_pane`, the
+  one read a backend may spend a dial or a Keychain ask on (a server's share list,
+  `apps/desktop/src-tauri/src/network/DETAILS.md` § "A server's share list is a listing on the `network` volume").
+  `entries_as_stored` (Ask Cmdr's `list_dir`) and a respell take the plain `list_directory_with_cancel`: no person
+  opened anything there.
 - **The pane seam lists as stored.** `read_directory_with_progress` lists through `list_as_stored`: as given first (free
   on the happy path), and only on `NotFound` asks `Volume::find_stored_spelling`, then lists what it answers. From there
   on the listing IS the stored spelling: `CachedListing::path`, the watch, the overlays, the index enrich, and every
@@ -1189,9 +1222,48 @@ When each one takes it, because a generation taken too early drops a FRESHER rea
 
 Equal generations both land: the respell writes one read twice when the spelling changed.
 
-**Incremental patches take none and bump none.** A re-read that started before an `Added`, `Removed`, `Modified`, or
-`observe_children` patch can still land after it and carry the older state, as it always could; bumping on every patch
-would drop every re-read during a busy burst. Don't "fix" it silently.
+Every full re-read starts through `Inner::start_read(listing_ids)`, which hands out its generation under the cache write
+lock and answers a `ReadInFlight` guard that counts the read on each listing (`reads_in_flight`) until it drops, however
+the read ends: landed, superseded, failed, or a host `ReadTicket` never handed over. When a listing's last read ends,
+its patch log empties.
+
+**Incremental patches take none and bump none**: bumping on every patch would drop every re-read during a busy burst.
+Instead, a re-read's landing checks again what was patched while it read (`patch_log.rs`, `settle.rs`, #1342). Without
+that, a re-read that started before an `Added`, `Removed`, `Modified`, or `observe_children` patch and landed after it
+carried the older state, and nothing corrected it: a 3,000-file `cmd` loop on Windows left a pane at 3,000 of 3,002.
+
+- **Noting.** Every patch helper in `mutate.rs` calls `CachedListing::note_patch` under the write lock, with the last
+  generation handed out as its stamp and what the patch saw (`Observed`: the entry, or gone with the row's path). It
+  notes only while `reads_in_flight > 0`, so the normal case costs one comparison. A remove notes even a name the
+  listing never held, since the read may have seen it; `observe_children` routes such a gone child through the remove
+  only while a read is in flight, so the normal case still takes no lock and doesn't `touch()` a background listing. A
+  name that isn't plain UTF-8 can't be checked on its own, so it's noted as "unnamed" and forces a re-read.
+- **Why the stamp works.** `start_read` hands out generations under the same lock patches stamp under, so a read with
+  generation `G` started before every patch stamped `G` or later. On landing, `PatchLog::landing(G)` owes the names
+  stamped `>= G` and keeps only those stamped `> G`, for a newer read still in flight.
+- **The check is a read too.** `settle_patches` (no lock held) takes its own `ReadInFlight` at generation `R`, stats
+  each owed name, and applies through the `_since(R)` helpers, which skip any name patched at or after `R`: that patch
+  saw a newer disk than the stat did (a stat that found a file must not bring it back over a newer remove, nor the
+  reverse). A held name is statted through its row's own path.
+- **Bounds.** At most `MAX_TRACKED_PATCHES` (32) names, since each is a round trip on a network volume; past it, or for
+  an unnamed patch, or two owed names that differ only in case (a case-only rename, where a stat finds both spellings),
+  the landing re-reads the folder once more instead. A volume whose stat lists the parent
+  (`Volume::stat_lists_the_parent`, MTP) always re-reads instead. The `FullRefresh` and the respell settle after
+  releasing the folder's turn, and each stat pass waits at most 2 s on stats spawned on their own tasks (never dropped
+  mid-call, so an MTP phone or SMB session isn't cut off).
+- **Can't tell.** A stat that fails with anything but `NotFound`, or runs out of time, gets one retry; then the patch's
+  own observation stands, with no re-read. So does every owed name when nothing serves the volume (the host's `std::fs`
+  read): a change after the patch sends its own event. Only a landing that owed a re-read answers `NoVolume` there, and
+  the watcher reads again at most three times.
+- **Known gap.** A backend's `Replaced` is dated on arrival (above), so a patch that landed while the backend itself was
+  reading isn't owed a check: #1415.
+- **Module shape.** `read_generation.rs` and `patch_log.rs` are pure-data leaves; the listing holds a `PatchLog`, and
+  `settle.rs` acts on what a landing owes. Keep it that way: `CachedListing` methods in `patch_log.rs` closed a
+  `cached_listing` / `patch_log` / `reread` cycle that `module-cycles` rejects.
+- **Pinned by** `reread_patch_race_test.rs`: add, remove (held and unheld), modify, a name the read also saw, the check
+  racing a newer patch both ways, overlapping reads in both landing orders, the `FullRefresh`, respell, and `Replaced`
+  paths, the overflow, unnamed, case-only, and stat-lists-the-parent fallbacks, a stat that can't tell, stats that never
+  answer, a failed read and a dropped ticket, the host read, and the quiet cases.
 
 **Why not put `refresh` through the turnstile.** Three breaks: `notify_full_refresh` returns early when the waiting
 berth is taken, so an awaited ⌘R would return before its read landed and E2E's `flush_file_watcher` would go flaky; a

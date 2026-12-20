@@ -3,16 +3,44 @@
 //! Splits the typed text at the last `/` into a dir part and a name prefix,
 //! reads that directory, and returns the matching sub-folders as the typed dir
 //! part + name + `/`, so the caller can swap the text in verbatim (a typed `~/`
-//! stays `~/`). Input handling is shared with `resolve` via `resolve_input_path`.
+//! stays `~/`). The typed text is read against the pane's folder lexically (`resolve_input_path`, local
+//! paths only; `resolve` itself now asks the volumes, which a Tab press never waits for).
 //!
 //! No remote completion in v1: `scheme://` input answers an empty list.
 
 use std::fs;
+use std::path::{Component, Path, PathBuf};
 
 use cmdr_collation::NameCollator;
 use unicode_normalization::UnicodeNormalization;
 
-use super::resolve_input_path;
+/// Turns typed input into a lexically normalized path: expands a leading `~`, joins a relative
+/// input against `base_dir`, then drops `.` and resolves `..`. Touches no disk.
+fn resolve_input_path(input: &str, base_dir: &str) -> PathBuf {
+    let expanded = cmdr_fs::tilde::expand_tilde(input);
+    let expanded_path = Path::new(&expanded);
+    let joined = if expanded_path.is_absolute() {
+        expanded_path.to_path_buf()
+    } else {
+        Path::new(base_dir).join(expanded_path)
+    };
+    let mut out = PathBuf::new();
+    for component in joined.components() {
+        match component {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                // A leading `..`, or one after the root, has nothing to pop and stays.
+                if matches!(out.components().next_back(), Some(Component::Normal(_))) {
+                    out.pop();
+                } else {
+                    out.push("..");
+                }
+            }
+            other => out.push(other.as_os_str()),
+        }
+    }
+    out
+}
 
 /// Most entries returned; the command line shows a short candidate list.
 pub const MAX_COMPLETIONS: usize = 50;

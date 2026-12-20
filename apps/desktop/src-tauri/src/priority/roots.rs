@@ -102,9 +102,14 @@ fn cached_roots() -> Vec<PathBuf> {
         return roots.clone();
     }
 
-    let roots = collect_inputs()
+    let roots: Vec<PathBuf> = collect_inputs()
         .map(|inputs| rank_roots(&inputs, &is_on_another_volume))
-        .unwrap_or_default();
+        .unwrap_or_default()
+        .into_iter()
+        // On Windows the ranking joins names onto the native home; the root index holds app
+        // paths (plan D1).
+        .map(cmdr_fs::volume::path_grammar::host_app_path)
+        .collect();
     *cached = Some((Instant::now(), roots.clone()));
     roots
 }
@@ -136,18 +141,23 @@ fn collect_inputs() -> Option<RootInputs> {
 fn local_favorite_path(favorite: crate::favorites::store::Favorite) -> Option<PathBuf> {
     let on_an_os_path = match &favorite.volume {
         Some(volume) => cmdr_fs::volume::VolumeScheme::of(&volume.id).is_mount_rooted(),
-        None => Path::new(&favorite.path).is_absolute(),
+        None => true,
     };
-    on_an_os_path.then(|| PathBuf::from(favorite.path))
+    // A scheme path has no native form, so an unclaimed one on a server or phone is out too.
+    on_an_os_path.then(|| favorite.native_path()).flatten()
 }
 
 /// Whether some mount other than the boot volume covers `path`. An in-memory registry
 /// lookup, ❌ never a `statfs`: a probe of a wedged share can block for a minute or two,
 /// and this runs on the index's own thread.
 fn is_on_another_volume(path: &Path) -> bool {
-    crate::file_system::volume::manager::get_volume_manager()
-        .mount_id_for_path(&path.to_string_lossy())
-        .is_some()
+    // The walker's native folder as the app path a mount root is compared with; a name
+    // that isn't Unicode text stays on the boot volume's walk, as no app path names it.
+    cmdr_fs::app_path::AppPathBuf::from_native_unicode(path).is_ok_and(|app| {
+        crate::file_system::volume::manager::get_volume_manager()
+            .mount_id_for_path(app.as_str())
+            .is_some()
+    })
 }
 
 /// Where the panes were pointing last time, from the frontend's `app-status.json`.

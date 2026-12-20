@@ -5,7 +5,6 @@
 //! `cmdr_fs::testing::tcp_proxy::TcpProxy` in front of the fixture are
 //! `connection_drop_test.rs`.
 
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
@@ -53,8 +52,8 @@ fn reported(events: &RecordingVolumeEvents) -> Vec<VolumeConnection> {
 }
 
 /// `remote` as a pane addresses it on `volume`.
-fn at(volume: &NfsVolume, remote: &str) -> PathBuf {
-    PathBuf::from(format!("{}{remote}", volume.root().display()))
+fn at(volume: &NfsVolume, remote: &str) -> cmdr_fs::app_path::AppPathBuf {
+    crate::volume::testing::app_path(volume, remote)
 }
 
 /// Every 16-byte line holds its own number, so any offset says where it
@@ -275,5 +274,5 @@ async fn a_start_folder_edit_moves_the_params_every_instance_and_the_next_redial
     volume.simulate_session_loss().await;
     volume.attempt_reconnect().await.expect("no secret needed to redial");
     assert_eq!(volume.params().start_folder.as_deref(), Some("/photos"));
-    assert!(volume.exists(Path::new(&at(&volume, "/photos"))).await);
+    assert!(volume.exists(&at(&volume, "/photos")).await);
 }

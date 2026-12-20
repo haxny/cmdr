@@ -88,7 +88,7 @@ Depth for the handlers shared with outside clients. `CLAUDE.md` holds the must-k
   `commands::memory_diagnostics::get_memory_diagnostics` straight through. It exists so the reading can be taken from
   OUTSIDE the app — the command ships in release builds precisely because the interesting numbers only appear in one
   under a real workload, and until this tool nothing could call it there. `sizesPerTag` defaults to 8 (the command
-  clamps at 24). macOS only: the tool isn't offered elsewhere (`needs: ProcessDiagnostics`), since a payload of zeros would read as a
+  clamps at 24). macOS only: the tool isn't offered elsewhere (`needs: MemoryDiagnostics`), since a payload of zeros would read as a
   measurement. How to read the payload: `../../commands/memory_diagnostics.rs` module docs and
   `docs/tooling/memory-debugging.md`.
 - **`multi_rename.rs`**: `multi_rename`, the Multi-Rename Tool (⌃M) for an external agent, `Access::Propose`. Every
@@ -114,8 +114,8 @@ Depth for the handlers shared with outside clients. `CLAUDE.md` holds the must-k
 - **`cpu.rs`**: `cpu_diagnostics`, `memory_diagnostics`' CPU sibling, over `cmdr_fs::process_cpu` (the FFI and the
   diff live there). `measure` (default) blocks for `windowSeconds` (default 10, max 60, the `await` tool's ceiling);
   `mark` stores one process-wide baseline and `sinceMark` diffs against it without blocking, so an idle census of
-  20 minutes never holds an MCP call open. The mark stays put, so repeated reads are cumulative. macOS only, not offered
-  elsewhere, like its sibling.
+  20 minutes never holds an MCP call open. The mark stays put, so repeated reads are cumulative. Offered on macOS and Linux
+  (`PlatformCapabilities::cpu_diagnostics`), not on Windows yet.
 - **`tests.rs`**: unit tests for the dispatcher and shared helpers; per-category tests live alongside their handlers.
 
 ## The search result
@@ -275,6 +275,11 @@ its reply is allowed to mean (`parse_mcp_response`, `parse_operation_start_respo
 `user_path_param(params, key)` for a required path param (extract, missing-param error, tilde expansion);
 `expand_user_path(s)` for optional or conditional sites (the `dialog` tool's optional `path`, the `await` tool's `value`
 when path-shaped). Both in `mod.rs`. Virtual paths (`mtp://…`) don't start with `~`, so expansion is a no-op for them.
+
+No handler here sees an agent's `..`: the dispatch resolves every declared path field first (`../agent_path.rs`,
+`../DETAILS.md` § "An agent's path"), so `nav_to_path` takes a pane where the volume says `x/link/../y` leads, and a
+pane never stands on a path holding a `..` (every row under it would refuse its delete, trash, or move as a bug,
+`../../commands/DETAILS.md` § "Sent paths").
 
 ## Empty-operation fast-fail (`file_ops.rs`)
 
@@ -469,8 +474,8 @@ tool contract sequences it instead), which is cheaper and honest.
 `select_volume` resolves against the completed volume pipeline, the same rows the switcher receives. `volumeId` is the stable selector and wins if both fields arrive, so two rows called "Pixel 9" still choose MTP or ADB exactly; a name-only call with multiple matches is refused with typed `ambiguousVolumeName` data and the matching ids. This also retires the hand-built MTP naming that could drift from its provider. The tool is a round-trip on `mcp-volume-select` (`mcp_nav_round_trip`). The FE switches the pane, waits for the switch's background correction (which reopens the folder last used on that volume), then for the pane to go quiet, and replies with the typed landing `outcome` plus the folder the pane opened (`src/routes/(main)/mcp-volume-select.ts`). `select_volume_result` (`nav.rs`) words it: `navigated` is the only `OK`, and it names that folder. ❌ Don't ack earlier, when the pane first shows the volume: the correction then lands after the reply and supersedes the agent's next `nav_to_path` with "Superseded by new navigation". After a `navigated` reply the handler still polls the pane in `PaneStateStore` (5 s) until it reports the selected row (`pane_reports_volume`, by id), so a `cmdr://state` read right after the tool returns names the volume. A favorite skips that poll: it is a folder on some volume, so the pane reports THAT volume ("Macintosh HD"), as `paneVolumeOf` does. A favorite the pane can't go to (an unplugged phone, a forgotten server; its `reach` in `cmdr://state` `favorites:`) leaves the pane put and replies `ok: false` with the sentence the user's toast shows. Worth knowing:
 
 - **Re-selecting the volume a pane already shows is fast**: nothing re-lists, so the FE doesn't wait for a new listing, and the id already matches.
-- **The virtual `Servers` volume** has no listing, so the FE replies once the correction settles, and the hub pushes its own state, whose volume id (`network`) the poll waits for. ❗ Id, never the name: the pushed name is the UI's word (`Servery` in Czech), so comparing names failed every hub select outside English. `cmdr://volumes` still lists it as `volume_listing::SERVERS_VOLUME_NAME` in every language, equal to the English `fileExplorer.navigation.networkVolume` value.
-- **The servers hub's rows carry their columns inside `name`**, as `<name>  protocol=<p>  status=<s>  address=<a>` (plus `shares=<n>` on an SMB host whose shares were listed), because `PaneFileEntry` has only `name` / `path` / `isDirectory`. The servers that were only found nearby follow one `Found nearby  kind=group  state=<expanded|collapsed>  servers=<n>` entry (`smb://nearby`) and are listed whatever its state; `move_cursor` onto a hidden one opens the group, and `open_under_cursor` on the entry itself toggles it. The status token is deliberately NOT translated: it is a wire an agent parses, and `smb.spec.ts` polls on it. A one-place server's `path` is its app root (`sftp://user@host:port/…`), an SMB host's is `smb://<address>`, and the last row is always `+ Add server…` at `smb://add`. Owned by `src/lib/file-explorer/network/servers-hub-mcp.ts`.
+- **The virtual `Servers` volume** lists `smb://`, so the FE waits for that listing like any volume's, and the poll waits for the pushed volume id (`network`). ❗ Id, never the name: the pushed name is the UI's word (`Servery` in Czech), so comparing names failed every select of `Servers` outside English. `cmdr://volumes` still lists it as `volume_listing::SERVERS_VOLUME_NAME` in every language, equal to the English `fileExplorer.navigation.networkVolume` value.
+- **A Servers row (`smb://`) carries its facts inside `name`**, as `<name>  protocol=<p>  status=<s>  address=<a>` (plus `account=<kind or user>` when one is known), because `PaneFileEntry` has no field for them; the list is the standard mirror, so indices match the screen. The status token is deliberately NOT translated: it is a wire an agent parses. A one-place server's `path` is its app root (`sftp://user@host:port/…`), an SMB server's is its share list (`smb://<key>`), and the last row is the trailing `+ Add server…  kind=action command=servers.connect`, which every file tool refuses (`PaneFileEntry::is_action`). Owned by `src/lib/file-explorer/pane/mcp-row-name.ts`.
 
 `volume_name` flows through `PaneState` from the FE via `update_left_pane_state` / `update_right_pane_state` on every state push (`FilePane.svelte`).
 

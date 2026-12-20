@@ -28,7 +28,7 @@ fn a_remote_path_normalizes_to_one_absolute_spelling() {
 fn the_app_root_is_the_prefix_plus_the_remote_root() {
     let root = rooted_at("/srv/data");
     assert_eq!(
-        root.app_root(),
+        root.app_root().as_path(),
         Path::new("sftp://test_user_1@testnas.local:22/srv/data")
     );
     assert_eq!(root.remote_root(), Path::new("/srv/data"));
@@ -39,7 +39,10 @@ fn the_app_root_is_the_prefix_plus_the_remote_root() {
 #[test]
 fn a_volume_at_the_server_root_still_carries_the_prefix() {
     let root = rooted_at("/");
-    assert_eq!(root.app_root(), Path::new("sftp://test_user_1@testnas.local:22/"));
+    assert_eq!(
+        root.app_root().as_path(),
+        Path::new("sftp://test_user_1@testnas.local:22/")
+    );
     assert_eq!(root.remote_root(), Path::new("/"));
 }
 
@@ -415,4 +418,169 @@ fn a_refusal_names_the_backend_the_path_is_on() {
     ] {
         assert_eq!(refuser_of_path(path), None, "{path}");
     }
+}
+
+// ── The typed twins ─────────────────────────────────────────────────
+
+fn app(text: &str) -> &AppPath {
+    AppPath::from_normalized(text).unwrap_or_else(|why| panic!("{text:?}: {why}"))
+}
+
+/// The typed root is the bridged root's place, canonical: a server-rooted volume ends in
+/// the scheme root's `/`, and an NFS export's trailing `/` goes.
+#[test]
+fn the_typed_root_names_the_same_place_as_the_bridged_one() {
+    assert_eq!(
+        rooted_at("/srv/data").app().map(AppPath::as_str),
+        Ok("sftp://test_user_1@testnas.local:22/srv/data")
+    );
+    assert_eq!(
+        rooted_at("/").app().map(AppPath::as_str),
+        Ok("sftp://test_user_1@testnas.local:22/")
+    );
+    let export = RemoteRoot::new(nfs_app_root("testnas.local", 2049, "/Public"), Path::new("/"));
+    assert_eq!(export.app().map(AppPath::as_str), Ok("nfs://testnas.local:2049/Public"));
+    let phone = RemoteRoot::new(adb_app_root("192.168.1.5:5555"), Path::new("/sdcard"));
+    assert_eq!(phone.app().map(AppPath::as_str), Ok("adb://192.168.1.5:5555/sdcard"));
+}
+
+/// `to_remote` answers what `to_remote_path` answers for the same text, every refusal
+/// included: one set of rules, two input types.
+#[test]
+fn the_typed_translation_agrees_with_the_path_one() {
+    let root = rooted_at("/srv/data");
+    for text in [
+        "sftp://test_user_1@testnas.local:22/srv/data",
+        "sftp://test_user_1@testnas.local:22/srv/data/photos",
+        "sftp://test_user_1@testnas.local:22/srv",
+        "sftp://test_user_1@testnas.local:22/srv/data-1/photos",
+        "sftp://test_user_1@testnas.local:2222/srv/data/photos",
+        "sftp://test_user_2@testnas.local:22/srv/data/photos",
+        "webdav://test_user_1@testnas.local:22/srv/data/photos",
+        "/srv/data/photos",
+        "/",
+    ] {
+        assert_eq!(
+            root.to_remote(app(text)),
+            root.to_remote_path(Path::new(text)),
+            "{text}"
+        );
+    }
+    assert_eq!(
+        root.to_app("/srv/data/photos").map(AppPathBuf::into_string),
+        Ok("sftp://test_user_1@testnas.local:22/srv/data/photos".to_string())
+    );
+    assert_eq!(
+        root.to_app("/srv/data/photos/../..").map(AppPathBuf::into_string),
+        Err(RemoteAppRefusal::OffRoot)
+    );
+}
+
+/// ❗ A server path is POSIX on every host: `\` and `:` are name characters, a drive-shaped
+/// name is a name, and only `/` separates, so a Windows host never reads `a\b` as a
+/// subfolder or `C:` as a drive. Pure, so it runs on every OS.
+#[test]
+fn only_a_slash_separates_a_server_path_on_every_host() {
+    let root = rooted_at("/srv/data");
+    let prefixed = |tail: &str| format!("{PREFIX}/srv/data/{tail}");
+    for (tail, remote) in [
+        ("a\\b", "/srv/data/a\\b"),
+        ("C:", "/srv/data/C:"),
+        ("C:\\x", "/srv/data/C:\\x"),
+        ("a:b.txt", "/srv/data/a:b.txt"),
+        ("..\\..\\etc", "/srv/data/..\\..\\etc"),
+        ("CON", "/srv/data/CON"),
+        ("trailing.", "/srv/data/trailing."),
+        ("trailing ", "/srv/data/trailing "),
+        ("Ünï", "/srv/data/Ünï"),
+    ] {
+        assert_eq!(
+            root.to_remote(app(&prefixed(tail))).as_deref(),
+            Some(remote),
+            "{tail:?}"
+        );
+        assert_eq!(
+            root.to_remote_path(Path::new(&prefixed(tail))).as_deref(),
+            Some(remote),
+            "{tail:?}"
+        );
+        assert_eq!(
+            root.to_app(remote).map(AppPathBuf::into_string),
+            Ok(prefixed(tail)),
+            "{tail:?} round-trips"
+        );
+    }
+    assert_eq!(normalize_remote_text("\\srv\\data"), "/\\srv\\data");
+    assert_eq!(normalize_remote_text("C:/x/../y"), "/C:/y");
+    assert_eq!(normalize_remote_path(Path::new("srv\\x")), Path::new("/srv\\x"));
+}
+
+/// #1310: a name a server lists with an escape-range code point (`x\u{10FEFF}`, which the
+/// row carries as is) reaches the server as that same text, whichever door the app's value
+/// came through: the wire's (`from_literal_store`, what a command reads a row's path by; the
+/// bridge spells the same, `app_path::tests`), or the volume's own [`RemoteRoot::to_app`] (a
+/// patch, a link target), and a walk child of it, named likewise, too.
+#[test]
+fn a_listed_escape_range_name_reaches_the_server_as_listed_through_every_door() {
+    use crate::app_path::{AppName, ListedFolder, Namer};
+    let root = rooted_at("/srv/data");
+    for name in [
+        "x\u{10FEFF}",
+        "x\u{10FE80}",
+        "x\u{10E800}",
+        "\u{10EFFF}\u{10FEC3}\u{10FEA9}",
+    ] {
+        let listed = format!("/srv/data/{name}");
+        let row = format!("{PREFIX}{listed}");
+        let sent = AppPathBuf::from_literal_store(&row, Namer::HOST).expect("an app path");
+        assert_eq!(
+            root.to_remote(&sent).as_deref(),
+            Some(listed.as_str()),
+            "{name:?}: wire"
+        );
+        assert_eq!(
+            root.to_remote(&sent),
+            root.to_remote_path(Path::new(&row)),
+            "{name:?}: the typed door sends what the `std::path` one sends"
+        );
+        let own = root.to_app(&listed).expect("an app path");
+        assert_eq!(own, sent, "{name:?}: the volume's own spelling is the wire's");
+        let child = ListedFolder::new(&own)
+            .join(&AppName::from_listed_text(name).expect("a name"))
+            .expect("a child");
+        assert_eq!(
+            root.to_remote(&child).as_deref(),
+            Some(format!("{listed}/{name}").as_str()),
+            "{name:?}: walk child"
+        );
+    }
+}
+
+/// App text no listed name escapes to (a live escape: a native name that isn't text) is
+/// refused, ❌ never sent as its code points' own bytes, a file literally named with the
+/// escape. (A look-alike, `caf\u{10FEC3}\u{10FEA9}` for `café`, isn't canonical, so no app
+/// path holds one; `listed_text` refuses it too.)
+#[test]
+fn app_text_no_listed_name_escapes_to_is_refused() {
+    let root = rooted_at("/srv/data");
+    for name in [
+        crate::app_path::escape_bytes(b"caf\xe9.txt").into_owned(),
+        crate::app_path::escape_units(&[0xD800]),
+        "x\u{10FEFF}".to_string(),
+    ] {
+        let text = format!("{PREFIX}/srv/data/{name}");
+        assert_eq!(root.to_remote(app(&text)), None, "{name:?}");
+    }
+}
+
+/// A server answer no app path holds is a typed refusal the caller keeps the old spelling
+/// for, ❌ never an entry it drops.
+#[test]
+fn a_server_answer_no_app_path_holds_is_a_typed_refusal() {
+    let root = rooted_at("/srv/data");
+    assert_eq!(
+        root.to_app("/srv/data/a\0b"),
+        Err(RemoteAppRefusal::NotAppText(NotAnAppPath::Nul))
+    );
+    assert!(root.to_app_path("/srv/data/a\0b").is_some(), "the old spelling stays");
 }

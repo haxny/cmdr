@@ -272,10 +272,10 @@ parent). A grant of "one item" for such a type is `RootPromises` moving by one a
   One question — "live watching lost continuity, so the index can no longer claim it has seen every change" — asked in
   two scopes (a volume, a whole device).
 - **`volume_kind` + `stop_indexing` ⇒ `Index::stop_removable_volume`.** Two call sites (`volume/eject/`,
-  `volumes/platform/macos/lifecycle.rs`) each open with the identical `!= LocalExternal` guard, because only that kind
-  holds a watcher and open database handles that can wedge an unmount. That's the index's knowledge, not the app's. So
-  is WHEN the drive has been let go: the call waits for it, bounded by the host's `wait_at_most`, and answers a
-  `RemovableStop` (§ "The 14 the glob was hiding").
+  `volumes/platform/lifecycle.rs`) each open with the identical `!= LocalExternal` guard, because only that kind holds a
+  watcher and open database handles that can wedge an unmount. That's the index's knowledge, not the app's. So is WHEN
+  the drive has been let go: the call waits for it, bounded by the host's `wait_at_most`, and answers a `RemovableStop`
+  (§ "The 14 the glob was hiding").
 - **`is_active` + `get_freshness` ⇒ `Index::is_fresh`.** The operation log's coverage gate wants one predicate: can
   these rows be trusted as a complete answer?
 - **`should_auto_start` + `set_master_enabled` ⇒ `IndexBuilder::indexing_enabled`.** The stored setting is
@@ -325,9 +325,12 @@ parent). A grant of "one item" for such a type is `RootPromises` moving by one a
   the disk-footprint pair below. The cold-volume bootstrap took none of it: it went behind `cover` rather than becoming
   a method (above, "Why standing a cold volume's index up is NOT a method of its own"). No reserved slot is left, so the
   next method has to be argued the way these were.
-- **17 public modules** and **156 public items inside them** — the surface the root re-exports don't capture, which is
+- **17 public modules** and **157 public items inside them** — the surface the root re-exports don't capture, which is
   where `media_index` and `importance` live. Unchanged: the coverage module is `pub(crate)`, reaching a host only
-  through the handle and the root re-exports.
+  through the handle and the root re-exports. The 157th (2026-11-14) is `MediaKind::enriches_extension`, the predicate's
+  own format list asked by name: the About card's "What it shows" row plans from it, and the alternative was a second
+  list in `cmdr-about`, which had already drifted (it missed camera RAWs). No disposition fit: no existing call answers
+  it, and the counter counts an associated fn like a free one.
 - **10 gated items**, counted apart: the `testing` / `tooling` doors aren't the API.
 
 It counts source, not rustdoc JSON, because that output is nightly-only and a check needing a second toolchain is a

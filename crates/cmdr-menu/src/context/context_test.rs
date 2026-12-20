@@ -5,15 +5,14 @@
 //! back; the rows are the menu, so a snapshot of them pins what the user sees. `render` writes one
 //! line per row, so a change shows up here as a diff to review.
 
-use super::click::{ContextClick, NetworkHostAction, ViewerEditActionKind, VolumeAction, context_click};
+use super::click::{ContextClick, ViewerEditActionKind, VolumeAction, context_click};
 use super::file::{
     FILENAME_MAX_CHARS, FileMenuFacts, PaneFacts, SELECTION_ROWS, SelectionRow, TargetFacts, file_menu, header_label,
 };
 use super::image_index::ImageIndexMenuState;
 use super::popups::{
-    BreadcrumbVolume, DetachWord, NetworkHostFacts, PaneSide, QueueRowMenuAction, QueueRowMenuEntry, breadcrumb_menu,
-    date_sort_menu, date_sort_pick, function_key_bar_menu, network_host_menu, parent_row_menu, queue_row_menu,
-    tab_menu, viewer_text_menu,
+    BreadcrumbVolume, DetachWord, PaneSide, QueueRowMenuAction, QueueRowMenuEntry, breadcrumb_menu, date_sort_menu,
+    date_sort_pick, function_key_bar_menu, parent_row_menu, queue_row_menu, tab_menu, viewer_text_menu,
 };
 use super::{ContextLabel, ContextMenuShortcuts, ContextRow, Shortcut, Slot, truncate_for_menu_label};
 use crate::ids::{
@@ -155,6 +154,7 @@ slot ICloudEviction
 slot FileProvider
 separator
 item get_info menu.file.getInfo [own]
+item tell_me_about_context menu.file.tellMeAbout [of tell_me_about]
 item quick_look menu.file.quickLook
 slot Services
 ";
@@ -203,10 +203,13 @@ item favorites_add_context menu.context.addToFavorites
 separator
 item media_index_add_folder menu.mediaIndex.addFolder
 item media_index_exclude_folder menu.mediaIndex.excludeFolder
+separator
+item tell_me_about_context menu.file.tellMeAbout [of tell_me_about]
 ";
 
 /// Windows and Linux have none of the macOS rows and no slot (no OS hook to fill one); a folder
-/// has no Open group and no share link, and gets favorites and the image-search group.
+/// has no Open group and no share link, and gets favorites and the image-search group. Tell me
+/// about this ends the menu on every OS.
 #[test]
 fn a_windows_or_linux_folder_row_has_no_mac_rows() {
     let facts = FileMenuFacts {
@@ -332,12 +335,6 @@ fn every_menu() -> Vec<Vec<ContextRow>> {
         offer_eject_all: true,
     })));
     menus.push(tab_menu(false, true, true));
-    menus.push(network_host_menu(NetworkHostFacts {
-        is_manual: true,
-        is_saved: true,
-        has_credentials: true,
-        has_mounts: true,
-    }));
     for pane in [PaneSide::Left, PaneSide::Right] {
         menus.push(date_sort_menu(pane, None));
     }
@@ -369,6 +366,70 @@ fn every_row_the_crate_builds_has_a_click() {
     }
 }
 
+/// Every row a native menu has, minus the OS-filled slots, in the same order and state.
+fn native_rows(rows: &[ContextRow], out: &mut Vec<String>) {
+    for row in rows {
+        match row {
+            ContextRow::Item(item) => out.push(format!("item {} {}", item.id, item.enabled)),
+            ContextRow::Check { item, checked } => out.push(format!("check {} {} {checked}", item.id, item.enabled)),
+            ContextRow::Submenu { rows, .. } => {
+                out.push("submenu".to_string());
+                native_rows(rows, out);
+            }
+            ContextRow::Header(text) => out.push(format!("header {text}")),
+            ContextRow::Separator => out.push("separator".to_string()),
+            ContextRow::Slot(_) => {}
+        }
+    }
+}
+
+fn page_drawn(rows: &[crate::page::Row], out: &mut Vec<String>) {
+    use crate::page::{Row, RowLabel};
+    for row in rows {
+        match row {
+            Row::Item { id, enabled, .. } => out.push(format!("item {id} {enabled}")),
+            Row::Check {
+                id, enabled, checked, ..
+            } => out.push(format!("check {id} {enabled} {checked}")),
+            Row::Submenu { rows, .. } => {
+                out.push("submenu".to_string());
+                page_drawn(rows, out);
+            }
+            Row::Header {
+                label: RowLabel::Text { text },
+            } => out.push(format!("header {text}")),
+            Row::Separator => out.push("separator".to_string()),
+            other => out.push(format!("unexpected {other:?}")),
+        }
+    }
+}
+
+/// A page draws each right-click menu with the native menu's rows (Windows' in-page menus, the
+/// demo): every row but the OS's slots, in order, enabled and checked alike, and exactly the
+/// enabled ids are pickable.
+#[test]
+fn a_page_draws_every_menu_with_the_native_rows() {
+    for menu in every_menu() {
+        let mut live = std::collections::HashSet::new();
+        let drawn =
+            crate::page::context::page_rows(&menu, &ContextMenuShortcuts::default(), Platform::Windows, &mut live);
+        let (mut native, mut page) = (Vec::new(), Vec::new());
+        native_rows(&menu, &mut native);
+        page_drawn(&drawn, &mut page);
+        assert_eq!(page, native);
+        let enabled: std::collections::HashSet<String> = native
+            .iter()
+            .filter_map(|line| line.strip_prefix("item ").or_else(|| line.strip_prefix("check ")))
+            .filter_map(|rest| {
+                let mut parts = rest.split(' ');
+                let id = parts.next()?;
+                (parts.next() == Some("true")).then(|| id.to_string())
+            })
+            .collect();
+        assert_eq!(live, enabled);
+    }
+}
+
 /// Every lane that isn't a command, read off its id.
 #[test]
 fn the_special_lanes_read_off_their_ids() {
@@ -377,10 +438,6 @@ fn the_special_lanes_read_off_their_ids() {
     assert_eq!(
         context_click("eject_all_volumes"),
         Some(ContextClick::Volume(VolumeAction::EjectAll))
-    );
-    assert_eq!(
-        context_click("network_host_forget_secret"),
-        Some(ContextClick::NetworkHost(NetworkHostAction::ForgetSecret))
     );
     assert_eq!(
         context_click("viewer_context_copy"),
@@ -403,6 +460,19 @@ fn the_special_lanes_read_off_their_ids() {
             command_id: "file.copy",
             ..
         })
+    ));
+    // The file menu's own "Tell me about this" row says it came from a right-click; the bar's
+    // shared id stays a plain command.
+    assert_eq!(
+        context_click("tell_me_about_context"),
+        Some(ContextClick::RowCommand {
+            command_id: "file.tellMeAbout",
+            scope: crate::ids::CommandScope::FileScoped,
+        })
+    );
+    assert!(matches!(
+        context_click("tell_me_about"),
+        Some(ContextClick::Command { .. })
     ));
     // A slot's rows are the host's: they never classify here.
     assert_eq!(context_click("tag-color:1"), None);
@@ -538,40 +608,6 @@ item viewer_context_select_all menu.select.all [Ctrl+A]
     );
 }
 
-/// ❗ An SMB host's menu offers only what does something, in one group: no Disconnect with nothing
-/// mounted (QA round 2).
-#[test]
-fn a_host_menu_offers_only_what_does_something() {
-    let ids = |facts| {
-        let mut ids = Vec::new();
-        item_ids(&network_host_menu(facts), &mut ids);
-        ids
-    };
-    assert_eq!(
-        ids(NetworkHostFacts {
-            is_manual: true,
-            is_saved: true,
-            ..NetworkHostFacts::default()
-        }),
-        ["network_host_edit", "network_host_forget_server"]
-    );
-    assert_eq!(
-        ids(NetworkHostFacts {
-            is_manual: true,
-            is_saved: true,
-            has_credentials: true,
-            has_mounts: true,
-        }),
-        [
-            "network_host_edit",
-            "network_host_disconnect",
-            "network_host_forget_secret",
-            "network_host_forget_server"
-        ]
-    );
-    assert!(ids(NetworkHostFacts::default()).is_empty());
-}
-
 #[test]
 fn the_date_popup_checks_the_requested_date_only() {
     assert_eq!(
@@ -648,17 +684,73 @@ fn pane_facts_read_the_frontend_s_payload() {
     );
 }
 
+/// macOS fills every slot; Windows only "Open with" (from the Shell's handlers, in the page);
+/// Linux none.
 #[test]
-fn slots_appear_on_macos_only() {
-    for platform in [Platform::Windows, Platform::Linux] {
-        let rows = file_menu(&facts("a", false, EVERY_PANE_FACT), platform);
-        assert!(
-            !rows.iter().any(|row| matches!(row, ContextRow::Slot(_))),
-            "on {platform:?}"
-        );
+fn slots_appear_where_the_os_fills_them() {
+    let slots = |platform| -> Vec<Slot> {
+        file_menu(&facts("a", false, EVERY_PANE_FACT), platform)
+            .into_iter()
+            .filter_map(|row| match row {
+                ContextRow::Slot(slot) => Some(slot),
+                _ => None,
+            })
+            .collect()
+    };
+    assert_eq!(slots(Platform::Linux), Vec::<Slot>::new());
+    assert_eq!(slots(Platform::Windows), vec![Slot::OpenWith]);
+    let mac = slots(Platform::MacOs);
+    assert!(mac.contains(&Slot::OpenWith) && mac.contains(&Slot::Services));
+}
+
+/// A folder has no "Open with" on any platform.
+#[test]
+fn a_folder_offers_no_open_with() {
+    for platform in [Platform::MacOs, Platform::Windows] {
+        let rows = file_menu(&facts("a", true, EVERY_PANE_FACT), platform);
+        assert!(!rows.contains(&ContextRow::Slot(Slot::OpenWith)), "on {platform:?}");
     }
-    let mac = file_menu(&facts("a", false, EVERY_PANE_FACT), Platform::MacOs);
-    assert!(mac.contains(&ContextRow::Slot(Slot::Services)));
+}
+
+/// A page draws a slot as the rows its host fills it with, their ids live; unfilled, it's left out.
+#[test]
+fn a_page_draws_a_slot_as_its_host_fills_it() {
+    use crate::page::{Row, RowLabel};
+    use std::collections::HashSet;
+
+    let rows = file_menu(&facts("a", false, EVERY_PANE_FACT), Platform::Windows);
+    let mut live = HashSet::new();
+    let filled = crate::page::context::page_rows_with(
+        &rows,
+        &ContextMenuShortcuts::default(),
+        Platform::Windows,
+        &mut live,
+        &mut |slot, live| {
+            assert_eq!(slot, Slot::OpenWith);
+            live.insert("open-with:test_app".to_string());
+            vec![Row::Item {
+                id: "open-with:test_app".to_string(),
+                label: RowLabel::Text {
+                    text: "Test app".to_string(),
+                },
+                shortcut: None,
+                aria_keyshortcuts: None,
+                enabled: true,
+                icon: Some("data:image/webp;base64,AA".to_string()),
+            }]
+        },
+    );
+    assert!(live.contains("open-with:test_app"));
+    assert!(
+        filled
+            .iter()
+            .any(|row| matches!(row, Row::Item { id, .. } if id == "open-with:test_app"))
+    );
+
+    let mut live = HashSet::new();
+    let unfilled =
+        crate::page::context::page_rows(&rows, &ContextMenuShortcuts::default(), Platform::Windows, &mut live);
+    assert_eq!(unfilled.len(), filled.len() - 1);
 }
 
 // --- The header line ---

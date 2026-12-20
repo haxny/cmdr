@@ -8,7 +8,7 @@
 use std::io::{Cursor, Write};
 
 use zip::write::SimpleFileOptions;
-use zip::{CompressionMethod, ZipWriter};
+use zip::{CompressionMethod, System, ZipWriter};
 
 /// A file to write into a fixture zip.
 pub struct FixtureFile {
@@ -117,7 +117,9 @@ pub fn build_zip(entries: &[FixtureFile]) -> Vec<u8> {
             .compression_method(entry.method)
             .large_file(entry.zip64);
         if let Some(mode) = entry.unix_mode {
-            opts = opts.unix_permissions(mode);
+            // A Unix creator, or a Windows-built fixture declares DOS and the mode
+            // reads back as the DOS stand-in.
+            opts = opts.unix_permissions(mode).system(System::Unix);
         }
         if entry.name.ends_with('/') {
             writer
@@ -201,7 +203,7 @@ pub fn overstate_record_count(bytes: &mut [u8]) {
 /// original name. `to` must be as long as the stored name, so offsets hold.
 pub fn cloak_first_central_name(bytes: &mut [u8], to: &[u8]) {
     let cd = find(bytes, &CD_HEADER_SIG).expect("central-directory header not found");
-    // File name length is a u16 LE at offset 28; the name starts at offset 46.
+    // Filename length is a u16 LE at offset 28; the name starts at offset 46.
     let name_len = usize::from(u16::from_le_bytes([bytes[cd + 28], bytes[cd + 29]]));
     assert_eq!(
         name_len,

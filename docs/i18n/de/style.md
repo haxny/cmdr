@@ -260,8 +260,8 @@ Dateien".
   gerade in Verwendung …“), der Menü-Marker bleibt `in Benutzung`, weil `menu.volume.ejectBusy` ihn gesetzt hat.
 - **Zwei Nomen mit verschiedenem Genus vertragen kein gemeinsames Pronomen.** Wo das Englische mit „it“ auf eine
   Aufzählung zurückzeigt („turn on a Mac or NAS … and Cmdr will find it“), braucht das Deutsche ein Oberbegriff-Nomen,
-  weil `ein Mac` maskulin und `ein NAS` neutrum ist: „… und Cmdr findet **das Gerät**.“ (`servers.hub.emptyMessage`).
-  Dieselbe Mechanik wie die `{name}`-Regel oben, nur ohne Platzhalter.
+  weil `ein Mac` maskulin und `ein NAS` neutrum ist: „… und Cmdr findet **das Gerät**.“. Dieselbe Mechanik wie die
+  `{name}`-Regel oben, nur ohne Platzhalter.
 - **Ein Bedienelement trägt im Deutschen EINEN Namen, auch wenn das Englische zwei hat.** „volume chooser“ und „volume
   switcher“ meinen dasselbe Aufklappmenü und heißen beide `Volume-Auswahl`. Beim Übersetzen eines neuen Strings prüfen,
   ob der Katalog die Fläche schon benannt hat, statt das englische Synonym mitzuübersetzen.
@@ -293,7 +293,7 @@ Dateien".
   Einrichten des Festplattenzugriffs klicken“ würde den Terminus `Festplattenzugriff einrichten` in einen Genitiv
   auflösen, den `search.coverage.setUpFullDiskAccess` nicht kennt.
 - **„to start chatting“ → „um loszuchatten“.** Die entfernte Meldung askCmdr.error.noConsent hatte die Wendung schon für
-  genau dasselbe Englisch; `settings.askCmdr.provider.off` übernimmt sie, statt ein zweites Wort dafür zu erfinden.
+  genau dasselbe Englisch; `settings.askCmdr.provider.none` übernimmt sie, statt ein zweites Wort dafür zu erfinden.
 - **`pin`/`unpin` hat im Deutschen ZWEI Wortpaare, je nach Fläche.** Für Tabs und Server heißt es `fixieren` / `lösen`
   (`menu.tab.unpinTab`, `commands.serversTogglePin.label`, Safari `de` „Tab fixieren“); für das Dock heißt es
   `im Dock behalten` / `aus dem Dock entfernen`, weil Apples Dock-Menü genau dieses Paar führt

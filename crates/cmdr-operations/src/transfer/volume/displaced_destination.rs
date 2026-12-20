@@ -14,6 +14,7 @@
 //! settle when it ends. The local-FS twin is
 //! `crates/cmdr-operations/src/overwrite.rs::DisplacedEntry`.
 
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -21,6 +22,7 @@ use super::super::super::in_flight_temps::{self, ItemKind, NotOnDisk, RecordHome
 use super::super::super::state::WriteOperationState;
 use super::super::super::types::RecoveredOriginal;
 use super::super::recovered_name::rescue_out_of_temp_space;
+use super::super::staged_paths::{native_spelling, typed_aside};
 use super::super::volume_outage::{OutageEnd, OutageFailure, StartedOn, lost_connection, wait_after_failure};
 use super::cleanup::{TreeRemoval, remove_tree};
 use super::transfer_error::{PathRole, PathedVolumeError};
@@ -52,6 +54,10 @@ use cmdr_fs::volume::{Volume, VolumeError};
 pub(crate) struct DisplacedDestination {
     aside: StagingTemp,
     original: PathBuf,
+    /// The two paths in the volume's own spelling, made once ([`Self::new`]): every
+    /// volume call here addresses one of them.
+    aside_app: AppPathBuf,
+    original_app: AppPathBuf,
     /// Whether it's a FOLDER, which only a cross-type Overwrite sets aside and
     /// which [`DisplacedDestination::discard`] has to take down as a tree.
     is_directory: bool,
@@ -97,9 +103,12 @@ impl std::fmt::Debug for DisplacedDestination {
 pub(crate) async fn displace_destination(
     state: &Arc<WriteOperationState>,
     volume: &Arc<dyn Volume>,
-    original: &Path,
+    original_app: &AppPath,
     is_directory: bool,
 ) -> Result<Option<DisplacedDestination>, PathedVolumeError> {
+    // The record, the mount check, and the logs read the `std::path` spelling.
+    let original_std = native_spelling(original_app);
+    let original: &Path = &original_std;
     // A folder aside goes as a tree once its replacement lands
     // ([`DisplacedDestination::discard`]), so one with a drive mounted inside it
     // is refused before it's set aside.
@@ -108,7 +117,7 @@ pub(crate) async fn displace_destination(
             .await
             .map_err(|refusal| PathedVolumeError::refused(original, refusal))?;
     }
-    let aside = StagingTemp::mint_aside(original, uuid::Uuid::new_v4(), state.liveness_token());
+    let (aside, aside_app) = mint_aside(original_app, state);
     // On disk before the rename below puts the original here (`track_in`). The
     // rename goes ahead whether or not the line made it.
     let record = match state.dest_volume_id() {
@@ -126,18 +135,15 @@ pub(crate) async fn displace_destination(
         ),
         None => None,
     };
-    let displaced = DisplacedDestination {
-        aside,
-        original: original.to_path_buf(),
-        is_directory,
-        record,
-        state: Arc::clone(state),
-    };
+    let displaced = DisplacedDestination::new(aside, aside_app, original_app, is_directory, record, state);
     let volumes = [volume];
     let mut outages = 0;
     loop {
         let started_on = StartedOn::now(&volumes);
-        let mut error = match volume.rename(original, displaced.aside.path(), false).await {
+        let mut error = match volume
+            .rename(&displaced.original_app, &displaced.aside_app, false)
+            .await
+        {
             Ok(()) => return Ok(Some(displaced)),
             Err(VolumeError::NotFound(_)) => {
                 displaced.forget();
@@ -157,7 +163,7 @@ pub(crate) async fn displace_destination(
                 ended => break ended,
             }
             started_on = StartedOn::now(&volumes);
-            match volume.get_metadata(displaced.aside.path()).await {
+            match volume.get_metadata(&displaced.aside_app).await {
                 Ok(_) => return Ok(Some(displaced)),
                 Err(VolumeError::NotFound(_)) => break OutageEnd::Back,
                 Err(stat) if stat.transport_fault().is_some() => error = stat,
@@ -191,7 +197,7 @@ pub(crate) async fn displace_destination(
 /// so it goes back home now. Can't tell (the share is still out): the record
 /// waits for the share's next arrival, whose sweep does the same.
 async fn settle_unfinished_aside(displaced: DisplacedDestination, volume: &Arc<dyn Volume>) {
-    match volume.get_metadata(displaced.aside.path()).await {
+    match volume.get_metadata(&displaced.aside_app).await {
         Err(VolumeError::NotFound(_)) => displaced.forget(),
         Ok(_) => {
             if let Some(kept_at) = displaced.restore(volume).await {
@@ -214,7 +220,43 @@ fn retire(state: &Arc<WriteOperationState>, record: Option<&TrackedRecord>) {
     }
 }
 
+/// The `.cmdr-temp-*` aside beside `original` and its app spelling: minted by the
+/// app path's own split and join (a POSIX server's `a\b.txt` sets aside BESIDE
+/// itself on Windows too, where `Path` minted it inside a folder `a`), else, for a
+/// path the typed mint leaves alone (a bridge value, an escape-range name), through
+/// `std::path` as it always was.
+fn mint_aside(original: &AppPath, state: &Arc<WriteOperationState>) -> (StagingTemp, AppPathBuf) {
+    let uuid = uuid::Uuid::new_v4();
+    if let Some((app, name)) = typed_aside(original, uuid) {
+        let path = native_spelling(&app).into_owned();
+        return (StagingTemp::adopt_named(path, name, state.liveness_token()), app);
+    }
+    let aside = StagingTemp::mint_aside(&native_spelling(original), uuid, state.liveness_token());
+    let app = AppPath::legacy_unchecked(aside.path()).into_owned();
+    (aside, app)
+}
+
 impl DisplacedDestination {
+    /// Holds `aside` as the place `original_app` goes, both spelled for the volume.
+    fn new(
+        aside: StagingTemp,
+        aside_app: AppPathBuf,
+        original_app: &AppPath,
+        is_directory: bool,
+        record: Option<TrackedRecord>,
+        state: &Arc<WriteOperationState>,
+    ) -> Self {
+        Self {
+            aside_app,
+            original_app: original_app.to_owned(),
+            aside,
+            original: native_spelling(original_app).into_owned(),
+            is_directory,
+            record,
+            state: Arc::clone(state),
+        }
+    }
+
     /// Records where a file→file Overwrite's landing is about to set the user's
     /// original at `original` aside, for a replacement of `replacement_size`
     /// bytes: on disk before this resolves (`in_flight_temps::hold_aside`), so
@@ -229,23 +271,23 @@ impl DisplacedDestination {
     pub(crate) async fn hold_for_swap(
         state: &Arc<WriteOperationState>,
         home: Option<RecordHome>,
-        original: &Path,
+        original_app: &AppPath,
         replacement_size: u64,
     ) -> Result<Self, NotOnDisk> {
-        let aside = StagingTemp::mint_aside(original, uuid::Uuid::new_v4(), state.liveness_token());
-        let record = in_flight_temps::hold_aside(state, home, aside.path(), original, replacement_size).await?;
-        Ok(Self {
-            aside,
-            original: original.to_path_buf(),
-            is_directory: false,
-            record,
-            state: Arc::clone(state),
-        })
+        let (aside, aside_app) = mint_aside(original_app, state);
+        let original = native_spelling(original_app);
+        let record = in_flight_temps::hold_aside(state, home, aside.path(), &original, replacement_size).await?;
+        Ok(Self::new(aside, aside_app, original_app, false, record, state))
     }
 
     /// Where the original goes (or went).
     pub(crate) fn aside_path(&self) -> &Path {
         self.aside.path()
+    }
+
+    /// [`aside_path`](Self::aside_path) as the volume addresses it.
+    pub(crate) fn aside_app(&self) -> &AppPath {
+        &self.aside_app
     }
 
     /// Nothing was set aside after all: its record goes, so nothing is claimed
@@ -270,11 +312,11 @@ impl DisplacedDestination {
     /// prompt naming both types, and what replaced it has fully landed.
     pub(crate) async fn discard(self, volume: &Arc<dyn Volume>) {
         let removed = if self.is_directory {
-            remove_tree(volume, self.aside.path(), TreeRemoval::UserChoseOverwriteAcrossTypes)
+            remove_tree(volume, &self.aside_app, TreeRemoval::UserChoseOverwriteAcrossTypes)
                 .await
                 .map_err(|e| e.error)
         } else {
-            volume.delete(self.aside.path()).await
+            volume.delete(&self.aside_app).await
         };
         match removed {
             Ok(()) => retire(&self.state, self.record.as_ref()),
@@ -301,10 +343,10 @@ impl DisplacedDestination {
     /// original, still recognizable as the aside, goes home later on its own.
     #[must_use = "an original that couldn't go back must be kept for the volume's next sweep"]
     pub(crate) async fn put_back(self, volume: &Arc<dyn Volume>) -> Option<Self> {
-        let back = match volume.rename(self.aside.path(), &self.original, false).await {
+        let back = match volume.rename(&self.aside_app, &self.original_app, false).await {
             Ok(()) => true,
             Err(cut_off) if cut_off.transport_fault().is_some() => matches!(
-                volume.get_metadata(self.aside.path()).await,
+                volume.get_metadata(&self.aside_app).await,
                 Err(VolumeError::NotFound(_))
             ),
             Err(e) => {
@@ -340,13 +382,13 @@ impl DisplacedDestination {
     /// and the bytes are where the aside is. A rescue on the raw error would
     /// report a file that was already home as kept under its scratch name.
     pub(crate) async fn restore(self, volume: &Arc<dyn Volume>) -> Option<PathBuf> {
-        let mut result = volume.rename(self.aside.path(), &self.original, false).await;
+        let mut result = volume.rename(&self.aside_app, &self.original_app, false).await;
         if let Err(cut_off) = &result
             && cut_off.transport_fault().is_some()
         {
-            match volume.get_metadata(self.aside.path()).await {
+            match volume.get_metadata(&self.aside_app).await {
                 Err(VolumeError::NotFound(_)) => result = Ok(()),
-                Ok(_) => result = volume.rename(self.aside.path(), &self.original, false).await,
+                Ok(_) => result = volume.rename(&self.aside_app, &self.original_app, false).await,
                 Err(_) => {
                     let kept_at = self.aside.path().to_path_buf();
                     self.keep_for_arrival();

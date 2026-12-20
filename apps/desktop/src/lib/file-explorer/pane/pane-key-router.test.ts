@@ -79,7 +79,7 @@ describe('createPaneKeyRouter', () => {
   }
   let state: {
     renameActive: boolean
-    isNetworkView: boolean
+    shareMountHoldsKeys: boolean
     isSearchResultsView: boolean
     viewMode: 'brief' | 'full'
     hasParent: boolean
@@ -95,7 +95,7 @@ describe('createPaneKeyRouter', () => {
     shortcuts.eventMatchesCommand.mockReturnValue(false)
     state = {
       renameActive: false,
-      isNetworkView: false,
+      shareMountHoldsKeys: false,
       isSearchResultsView: false,
       viewMode: 'full',
       hasParent: true,
@@ -103,12 +103,11 @@ describe('createPaneKeyRouter', () => {
     }
     deps = {
       getRenameActive: vi.fn(() => state.renameActive),
-      getIsNetworkView: vi.fn(() => state.isNetworkView),
+      handleShareMountKeyDown: vi.fn(() => state.shareMountHoldsKeys),
       getIsSearchResultsView: vi.fn(() => state.isSearchResultsView),
       getViewMode: vi.fn(() => state.viewMode),
       getHasParent: vi.fn(() => state.hasParent),
       getEntryUnderCursor: vi.fn(() => state.cursorEntry),
-      handleNetworkKeyDown: vi.fn(),
       handleSearchResultsKeyDown: vi.fn(),
       handleBriefModeKeys: vi.fn(),
       handleFullModeKeys: vi.fn(),
@@ -134,18 +133,19 @@ describe('createPaneKeyRouter', () => {
       expect(deps.handleFullModeKeys).not.toHaveBeenCalled()
     })
 
+    it('hands every key to a share’s mount while it’s up, and none to the list under it (Enter starts nothing)', () => {
+      state.shareMountHoldsKeys = true
+      shortcuts.eventMatchesCommand.mockImplementation((_e: KeyboardEvent, id: string) => id === 'nav.open')
+      const e = keyEvent()
+      router().handleKeyDown(e)
+      expect(deps.handleShareMountKeyDown).toHaveBeenCalledWith(e)
+      expect(deps.openEntry).not.toHaveBeenCalled()
+      expect(deps.handleFullModeKeys).not.toHaveBeenCalled()
+    })
+
     it('cancels a pending click-to-rename on any other keystroke', () => {
       router().handleKeyDown(keyEvent())
       expect(renameActivation.cancelClickToRename).toHaveBeenCalledTimes(1)
-    })
-
-    it('hands the whole event to the network view', () => {
-      state.isNetworkView = true
-      onlyCommand('nav.open')
-      const e = keyEvent()
-      router().handleKeyDown(e)
-      expect(deps.handleNetworkKeyDown).toHaveBeenCalledWith(e)
-      expect(deps.openEntry).not.toHaveBeenCalled()
     })
 
     it('hands the whole event to the search-results view', () => {
@@ -170,6 +170,26 @@ describe('createPaneKeyRouter', () => {
       // `sendKeyToFocusedPane('Enter')` opened the entry a second time — two browser
       // tabs for one Enter on a Google Drive file.
       expect(e.stopPropagation).toHaveBeenCalled()
+    })
+
+    it("runs a kind's trailing action row on Enter, opens no entry, and stops there", () => {
+      // The cursor on "Add server…": no entry under it, and the row's command runs.
+      state.cursorEntry = undefined
+      deps.activateTrailingRow = vi.fn(() => true)
+      onlyCommand('nav.open')
+      const e = keyEvent()
+      router().handleKeyDown(e)
+      expect(deps.activateTrailingRow).toHaveBeenCalledOnce()
+      expect(deps.openEntry).not.toHaveBeenCalled()
+      expect(deps.handleFullModeKeys).not.toHaveBeenCalled()
+      expect(e.stopPropagation).toHaveBeenCalled()
+    })
+
+    it('opens the entry when the cursor is off the trailing row', () => {
+      deps.activateTrailingRow = vi.fn(() => false)
+      onlyCommand('nav.open')
+      router().handleKeyDown(keyEvent())
+      expect(deps.openEntry).toHaveBeenCalledWith(entry)
     })
 
     it('stops propagation for ⌘↓ so the document dispatcher cannot double-open', () => {

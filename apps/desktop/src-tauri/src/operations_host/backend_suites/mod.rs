@@ -23,15 +23,19 @@ mod network_transfer_test_support;
 // Merges, moves, safety, look-alikes, archives: every server backend drives these.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod network_archive_test_support;
+// A live server suite: its Docker fixture stacks run on Linux and macOS only.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod network_look_alike_test_support;
+// A live server suite: its Docker fixture stacks run on Linux and macOS only.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod network_move_drift_test_support;
 // Filing onto a server or a phone, each item under its own name, then undone.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod network_named_leaves_test_support;
+// A live server suite: its Docker fixture stacks run on Linux and macOS only.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod network_safety_test_support;
+// A live server suite: its Docker fixture stacks run on Linux and macOS only.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod network_semantics_test_support;
 
@@ -78,14 +82,19 @@ mod rename_merge_mtp_tests;
 // SFTP: gated on the Docker fixture and named for the `sftp_integration_` lane.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod sftp_archive_integration_test;
+// A live server suite: its Docker fixture stacks run on Linux and macOS only.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod sftp_look_alike_test;
+// A live server suite: its Docker fixture stacks run on Linux and macOS only.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod sftp_test_support;
+// A live server suite: its Docker fixture stacks run on Linux and macOS only.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod sftp_transfer_integration_test;
+// A live server suite: its Docker fixture stacks run on Linux and macOS only.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod sftp_transfer_safety_test;
+// A live server suite: its Docker fixture stacks run on Linux and macOS only.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod sftp_transfer_semantics_test;
 
@@ -98,23 +107,29 @@ mod smb_archive_integration_test;
 // Hidden and Locked onto and off a share: the local half needs macOS's flags.
 #[cfg(target_os = "macos")]
 mod smb_flags_test;
-// Finder tags and other xattrs onto and off a share: the local half writes `com.apple.*` xattrs.
+// A live server suite: its Docker fixture stacks run on Linux and macOS only.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod smb_full_concurrency_test;
+// A live server suite: its Docker fixture stacks run on Linux and macOS only.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod smb_look_alike_test;
+// Finder tags and other xattrs onto and off a share: the local half writes `com.apple.*` xattrs.
 #[cfg(target_os = "macos")]
 mod smb_xattrs_test;
 // A copy that loses the network mid-transfer waits for it (`#398`), through a
 // proxy of the test's own so the shared stack is never touched.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod outage_proxy_test_support;
+// A live server suite: its Docker fixture stacks run on Linux and macOS only.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod smb_outage_test;
+// A live server suite: its Docker fixture stacks run on Linux and macOS only.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod smb_soak_test;
+// A live server suite: its Docker fixture stacks run on Linux and macOS only.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod smb_stream_write_integration_test;
+// A live server suite: its Docker fixture stacks run on Linux and macOS only.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod smb_stress_test;
 // The fixture wiring the SMB suites share, plus the three outside this
@@ -123,22 +138,29 @@ mod smb_stress_test;
 // `network::smb_upgrade_respell_test`), which reach it by path.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 pub(crate) mod smb_test_support;
+// A live server suite: its Docker fixture stacks run on Linux and macOS only.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod smb_transfer_safety_test;
+// A live server suite: its Docker fixture stacks run on Linux and macOS only.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod smb_transfer_semantics_test;
 // Measurement harnesses for the volume copy over SMB, `#[ignore]`d and run by
 // hand: a NAS baseline and a concurrency-window sweep.
+#[cfg(all(test, unix))] // Hand-run benches against the NAS and the Docker SMB stack, from a Mac or Linux box.
 mod copy_bench;
+#[cfg(all(test, unix))] // Hand-run benches against the NAS and the Docker SMB stack, from a Mac or Linux box.
 mod copy_concurrency_bench;
 
 // NFS: gated on the knfsd fixture and named for the `nfs_integration_` lane.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod nfs_test_support;
+// A live server suite: its Docker fixture stacks run on Linux and macOS only.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod nfs_transfer_integration_test;
+// A live server suite: its Docker fixture stacks run on Linux and macOS only.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod nfs_transfer_safety_test;
+// A live server suite: its Docker fixture stacks run on Linux and macOS only.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod nfs_transfer_semantics_test;
 
@@ -149,35 +171,49 @@ mod nfs_transfer_semantics_test;
 // against real accounts (skipped unless `CMDR_S3_LIVE=1`).
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod s3_engine_integration_test;
+// A live server suite: its Docker fixture stacks run on Linux and macOS only.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod s3_live_engine_test;
+// A live server suite: its Docker fixture stacks run on Linux and macOS only.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod s3_rename_integration_test;
+// A live server suite: its Docker fixture stacks run on Linux and macOS only.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod s3_transfer_integration_test;
+// A live server suite: its Docker fixture stacks run on Linux and macOS only.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod s3_transfer_safety_test;
+// A live server suite: its Docker fixture stacks run on Linux and macOS only.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod s3_transfer_semantics_test;
 
 // WebDAV: gated on the Docker fixture and named for the `webdav_integration_` lane.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod webdav_archive_integration_test;
+// A live server suite: its Docker fixture stacks run on Linux and macOS only.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod webdav_look_alike_test;
+// A live server suite: its Docker fixture stacks run on Linux and macOS only.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod webdav_pause_test;
+// A live server suite: its Docker fixture stacks run on Linux and macOS only.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod webdav_refusal_test;
+// A live server suite: its Docker fixture stacks run on Linux and macOS only.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod webdav_refusing_proxy_test_support;
+// A live server suite: its Docker fixture stacks run on Linux and macOS only.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod webdav_test_support;
+// A live server suite: its Docker fixture stacks run on Linux and macOS only.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod webdav_transfer_integration_test;
+// A live server suite: its Docker fixture stacks run on Linux and macOS only.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod webdav_transfer_safety_test;
+// A live server suite: its Docker fixture stacks run on Linux and macOS only.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod webdav_transfer_semantics_test;
+// A live server suite: its Docker fixture stacks run on Linux and macOS only.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod webdav_wire_cost_test;

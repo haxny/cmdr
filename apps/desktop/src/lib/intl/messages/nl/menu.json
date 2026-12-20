@@ -73,9 +73,9 @@
   "@menu.app.cliCommandHomebrew": {
     "sourceHash": "cc4c0fd"
   },
-  "menu.app.settings": "{platform, select, windows {Instellingen} other {Instellingen…}}",
+  "menu.app.settings": "{platform, select, windows {Instellingen} linuxGnome {Voorkeuren} linuxKde {Cmdr configureren…} other {Instellingen…}}",
   "@menu.app.settings": {
-    "sourceHash": "7af8e23"
+    "sourceHash": "4b21626"
   },
   "menu.app.services": "Voorzieningen",
   "@menu.app.services": {
@@ -150,9 +150,9 @@
   "@menu.context.showInFolder": {
     "sourceHash": "da47876"
   },
-  "menu.file.showInFileManager": "{platform, select, macos {Toon in Finder} windows {Toon in Verkenner} other {Toon in bestandsbeheer}}",
+  "menu.file.showInFileManager": "{platform, select, macos {Toon in Finder} windows {Toon in Verkenner} linuxGnome {Toon in Bestanden} linuxKde {Toon in Dolphin} other {Toon in bestandsbeheer}}",
   "@menu.file.showInFileManager": {
-    "sourceHash": "21f1ff1"
+    "sourceHash": "3b11d71"
   },
   "menu.file.openTerminalHere": "Terminal hier openen",
   "@menu.file.openTerminalHere": {
@@ -161,6 +161,10 @@
   "menu.file.getInfo": "Toon info",
   "@menu.file.getInfo": {
     "sourceHash": "91c64ca"
+  },
+  "menu.file.tellMeAbout": "Vertel me hierover",
+  "@menu.file.tellMeAbout": {
+    "sourceHash": "0d5deaf"
   },
   "menu.file.quit": "{platform, select, windows {Sluit Cmdr af} other {Stop Cmdr}}",
   "@menu.file.quit": {
@@ -306,6 +310,10 @@
   "menu.view.fullScreen": "Volledig scherm",
   "@menu.view.fullScreen": {
     "sourceHash": "674fe2a"
+  },
+  "menu.view.showMenuBar": "Menubalk tonen",
+  "@menu.view.showMenuBar": {
+    "sourceHash": "63809e3"
   },
   "menu.view.commandPalette": "Opdrachtenpalet…",
   "@menu.view.commandPalette": {
@@ -592,6 +600,10 @@
   "menu.context.openWithAlwaysSystem": "Use the macOS default",
   "@menu.context.openWithAlwaysSystem": {
     "sourceHash": "6a5833f"
+  },
+  "menu.context.openWithChooseAnother": "Een andere app kiezen",
+  "@menu.context.openWithChooseAnother": {
+    "sourceHash": "2d57ca6"
   },
   "menu.context.openWithOther": "Andere…",
   "@menu.context.openWithOther": {

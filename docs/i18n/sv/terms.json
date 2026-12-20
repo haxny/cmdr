@@ -741,11 +741,12 @@
     "sources": "standard Swedish security text; no first-party source"
   },
   "configure": {
-    "accept": ["konfiguration", "ställ in", "ställer in"],
+    "accept": ["konfiguration", "ställ in", "ställer in", "anpassa"],
     "chosen": "konfigurera",
     "confidence": "high",
     "forms": "Konfigurera…; configuration profile → konfigurationsprofil",
-    "sources": "macOS/MS (Konfigurera), macOS SystemSettings (Konfigurationsprofil)"
+    "sources": "macOS/MS (Konfigurera), macOS SystemSettings (Konfigurationsprofil)",
+    "note": "anpassa is accepted for KDE's settings window, which KDE Swedish names Anpassa (sv/kde-dolphin/dolphin.po @title:window Configure → Anpassa, Configure… → Anpassa…; kconfigwidgets6.po Configure %1… → Anpassa %1…): the window title Anpassa – Cmdr, the menu row and every button Anpassa Cmdr(…), and pointers i ”Anpassa Cmdr” > AI. Cmdr's own buttons elsewhere keep Konfigurera."
   },
   "confirm": {
     "accept": ["bekräftade", "bekräftelse", "bekräftat", "obekräftad"],
@@ -793,9 +794,6 @@
     "sources": "catalog crashReporter.dialog.showDetails, askCmdr.tool.readResource.doing, ai.cloudConsent.askCmdr.item.mediaFields"
   },
   "direct-connection": {
-    "exceptions": {
-      "settings.network.directSmbConnection.description": "Verb form with the subject between: ansluter Cmdr direkt."
-    },
     "accept": [
       "anslut direkt",
       "ansluta direkt",
@@ -1416,7 +1414,7 @@
   "fingerprint": {
     "chosen": "fingeravtryck",
     "confidence": "high",
-    "decision": "Server hub: connect sheet",
+    "decision": "Servers: connect sheet",
     "forms": "neuter; Nyckelns fingeravtryck",
     "sources": "macOS Security.framework Certificate.loctable (Fingeravtryck)"
   },
@@ -1765,7 +1763,7 @@
     "accept": ["nyckel", "värdnycklar"],
     "chosen": "värdnyckel",
     "confidence": "tentative",
-    "decision": "Server hub: connect sheet",
+    "decision": "Servers: connect sheet",
     "forms": "only where English writes host key (Betrodda värdnycklar); where English says key, Swedish says nyckel; never a genitive on {host}: nyckeln från {host}",
     "sources": "compound of värd (Certificate Assistant Värdnamn) and nyckel"
   },
@@ -1931,7 +1929,8 @@
     "confidence": "high",
     "decision": "Apple translates Quick Look and Keychain",
     "forms": "the store nyckelringen (Kom ihåg i nyckelringen); the app Keychain Access → Nyckelhanterare",
-    "sources": "macOS Keychain Access.app InfoPlist.loctable (CFBundleDisplayName = Nyckelhanterare), Localizable (nyckelring)"
+    "sources": "macOS Keychain Access.app InfoPlist.loctable (CFBundleDisplayName = Nyckelhanterare), Localizable (nyckelring)",
+    "note": "Linux desktop branches: KDE's password store KDE Wallet → KDE:s plånbok (kwalletd6.po sv: The KDE Wallet System → KDE:s plånbokssystem, Use the KDE wallet … → … KDE:s plånbok …; kwalletmanager.po: Wallet → Plånbok), so Kom ihåg i KDE:s plånbok; KDE keeps KWalletManager as the app's name; GNOME's Passwords and Keys (Seahorse) → Lösenord och nycklar, its keyring → nyckelring (seahorse.po). GNOME's keyboard path is Inställningar > Tangentbord > Visa och anpassa kortkommandon (gnome-control-center.po: _View and Customize Shortcuts → _Visa och anpassa kortkommandon), KDE's Systeminställningar > Tangentbord > Genvägar. Verified read-only on l10n.gnome.org and websvn.kde.org trunk/l10n-kf6 sv (kwallet/kwalletd6.po, kwalletmanager.po), 2026-11-18."
   },
   "kind": {
     "chosen": "typ",
@@ -1988,7 +1987,8 @@
     "accept": ["list"],
     "chosen": "lista",
     "exceptions": {
-      "ai.cloudConsent.askCmdr.contentsRule": "the list of files inside an archive reads naturally as vilka filer som finns i ett arkiv; nothing names a list"
+      "ai.cloudConsent.askCmdr.contentsRule": "the list of files inside an archive reads naturally as vilka filer som finns i ett arkiv; nothing names a list",
+      "fileOperations.validation.notPortable.reservedName": "\"list\" is the verb here (a share lists the item under another name): visa, not the noun lista."
     },
     "confidence": "high",
     "forms": "listan; compound stem list- (Listfärgläggning); a named list by apposition: listan Servrar; compounds serverlista, värdlista, volymlista",
@@ -2009,7 +2009,7 @@
     "sources": "macOS Finder (Lokal volym, Lokala volymer); catalog (Lokal LLM, lokala volymer)"
   },
   "load": {
-    "accept": ["läser in", "lästs in", "läsa in", "lästes in", "läste in"],
+    "accept": ["läser in", "lästs in", "läsa in", "lästes in", "läste in", "läst in"],
     "chosen": "läs in",
     "confidence": "high",
     "forms": "Läser in…; Läs in 50 till",
@@ -2055,7 +2055,7 @@
     "sources": "catalog (settings.logging.openLogFile)"
   },
   "look-inside": {
-    "accept": ["tittar in i", "tittade in i"],
+    "accept": ["tittar in i", "tittade in i", "tittade inte in i", "tittar inte in", "titt in i", "titten in i"],
     "chosen": "titta in i",
     "confidence": "tentative",
     "decision": "Ask Cmdr looks inside files",
@@ -2264,7 +2264,7 @@
     ],
     "chosen": "export",
     "confidence": "tentative",
-    "decision": "Server hub: connect sheet",
+    "decision": "Servers: connect sheet",
     "forms": "en-word: en export, exporten, exporter, exporterna; field label Export; compound NFS-export",
     "sources": "Swedish Synology / TrueNAS guides (NFS-exporten, NFS-export: zmanda.com/sv, tech-insider.org/sv, web search 2026-10-22); MS terminology has only the verb; no NAS UI in the pile"
   },
@@ -2294,7 +2294,10 @@
     "confidence": "high",
     "decision": "Amending a sent error report",
     "forms": "a note on a report → notering; Ask Cmdr's notes about you → anteckningar",
-    "sources": "catalog (Lägg till en notering)"
+    "sources": "catalog (Lägg till en notering)",
+    "exceptions": {
+      "settings.securityLog.enabled.description": "English 'It notes …' is the verb record, not a written note; Swedish says registrerar"
+    }
   },
   "notification": {
     "avoid": [
@@ -2542,7 +2545,7 @@
     ],
     "chosen": "fäst",
     "confidence": "high",
-    "decision": "Server hub: table and statuses",
+    "decision": "Servers: table and statuses",
     "exceptions": {
       "main.dockPinNudge.body": "The Dock takes Apple's own verbs, not fäst; Vill du ha den kvar … bredvid Finder reads naturally in the question."
     },
@@ -2686,7 +2689,7 @@
     "sources": "catalog (reclaim.freed Frigjorde)"
   },
   "recent": {
-    "accept": ["senast", "nyligen"],
+    "accept": ["senast", "nyligen", "nylig", "nyliga"],
     "chosen": "senaste",
     "confidence": "high",
     "forms": "recent folders → Senaste mappar; recent searches → Senaste sökningar; the Recents group → Senaste",
@@ -2817,7 +2820,8 @@
       "massbyte av namn",
       "massbytet av namn",
       "namnmönster",
-      "namnbytt"
+      "namnbytt",
+      "döptes om"
     ],
     "avoid": [
       {
@@ -2965,7 +2969,7 @@
     "accept": ["startmapp"],
     "chosen": "rotmapp",
     "confidence": "high",
-    "decision": "Server hub: connect sheet",
+    "decision": "Servers: connect sheet",
     "forms": "rotmappen; start folder → startmapp (tentative)",
     "sources": "Thunar (Rotmappen har ingen förälder), Total Commander (Gå till rotmappen), MS (root folder → rotmapp)"
   },
@@ -3092,7 +3096,7 @@
     "accept": ["servrar"],
     "chosen": "server",
     "confidence": "high",
-    "decision": "Server hub: table and statuses",
+    "decision": "Servers: table and statuses",
     "forms": "plural servrar",
     "sources": "macOS Finder (Anslut till server, Anslutna servrar)"
   },
@@ -3100,7 +3104,7 @@
     "accept": ["adress"],
     "chosen": "serveradress",
     "confidence": "high",
-    "forms": "the sheet's field and hub column → Adress",
+    "forms": "the sheet's field → Adress",
     "sources": "macOS Finder ConnectToWindow (Serveradress)"
   },
   "service": {
@@ -3113,7 +3117,12 @@
     "chosen": "inställningar",
     "confidence": "high",
     "forms": "window Inställningar; paths Inställningar > AI",
-    "sources": "macOS Finder (Inställningar…)"
+    "sources": "macOS Finder (Inställningar…)",
+    "windows": {
+      "chosen": "Inställningar",
+      "accept": ["inställning", "inställningar"],
+      "note": "Microsoft names an app's settings Inställningar too (sv/microsoft-terminology/SWEDISH.tbx: Settings → Inställningar, 'the feature in an app that allows users to change its properties'), so every windows branch naming Cmdr's window (settings.window.title, commands.appSettings.label, each i inställningarna / Inställningar > AI pointer) reads like macOS."
+    }
   },
   "share-menu": {
     "accept": ["delning"],
@@ -3269,7 +3278,15 @@
   "startup-disk": {
     "chosen": "startskiva",
     "confidence": "high",
-    "sources": "macOS Finder (Startskiva)"
+    "sources": "macOS Finder (Startskiva)",
+    "windows": {
+      "chosen": "systemenhet",
+      "note": "MS TBX system drive → systemenhet (tentative: from the TBX sense, not re-mined per entry)."
+    },
+    "other": {
+      "chosen": "systemdisk",
+      "note": "The English Linux branch says system disk; disk is the sv drive ruling's word for the English disk."
+    }
   },
   "status": {
     "accept": ["statusen"],
@@ -3559,7 +3576,7 @@
     ],
     "chosen": "lita på",
     "confidence": "high",
-    "decision": "Server hub: connection state",
+    "decision": "Servers: connection state",
     "forms": "button Lita på nyckeln och anslut / Lita på certifikatet och anslut (Trust and connect always names its object, since lita på needs one); trusted → betrodd / betrott / betrodda",
     "sources": "macOS SecurityInterface.framework (Lita på), Certificate Assistant (Betrodd rot)"
   },
@@ -3933,7 +3950,7 @@
         "why": "style.md bans fel as a bare label; problem is the calm noun"
       }
     ],
-    "sources": "catalog (crashReporter.dialog.body.unknown stötte på ett problem, fileExplorer.network.browser.status.error Problem, errors.listing.deviceProblem.title Problem med enheten); style.md voice rule",
+    "sources": "catalog (crashReporter.dialog.body.unknown stötte på ett problem, errors.listing.deviceProblem.title Problem med enheten); style.md voice rule",
     "exceptions": {
       "errors.listing.unexpectedSystemResponse.suggestion": "pre-existing: “run First Aid … to check for file system problems” is rendered as kör Skivkontroll … för att kontrollera filsystemet, which keeps the meaning without the noun"
     }
@@ -4005,7 +4022,8 @@
     "chosen": "filhanterare",
     "confidence": "high",
     "forms": "the Linux branch's generic app → din filhanterare",
-    "sources": "kde-dolphin, xfce-thunar (File Manager → Filhanterare), 2026-11-13"
+    "sources": "kde-dolphin, xfce-thunar (File Manager → Filhanterare), 2026-11-13",
+    "note": "Desktop branches name the app: GNOME Files → Filer (sv/gnome-nautilus/nautilus.po Files → Filer): Visa i Filer; KDE → Visa i Dolphin."
   },
   "powershell": {
     "chosen": "PowerShell",
@@ -4160,5 +4178,77 @@
     "chosen": "uppdateringsnoteringar",
     "confidence": "tentative",
     "sources": "catalog: whatsNew.optOutToast macOS/Linux branch (inga fler uppdateringsnoteringar), 2026-11-13"
+  },
+  "preferences": {
+    "chosen": "Inställningar",
+    "confidence": "high",
+    "sources": "macOS AppKit MenuCommands (Preferences → Inställningar); sv/gnome-nautilus/nautilus.po _Preferences → _Inställningar; sv/xfce-thunar/thunar.po Inställninga_r...",
+    "note": "GNOME titles Cmdr's settings window Inställningar too (sv/gnome-nautilus/nautilus.po _Preferences → _Inställningar), so the linuxGnome branches read like macOS and Windows, and the app-menu row (menu.app.settings) has no ellipsis. KDE's window is Anpassa – Cmdr (see configure).",
+    "accept": ["inställnings"]
+  },
+  "bug": {
+    "chosen": "bugg",
+    "accept": ["buggar", "buggarna"],
+    "confidence": "high",
+    "forms": "en bugg, buggar; fix bugs → fixa buggar",
+    "sources": "MS terminology (bug, an error in coding or logic → bugg); catalog (onboarding.stepBeta.openBeta fixa buggar, settings.updates.*.keywords bugg)",
+    "avoid": [
+      {
+        "form": "fel (for a bug)",
+        "why": "style.md bans fel as a bare label, and MS's fel is the work-item sense"
+      }
+    ],
+    "exceptions": {
+      "errors.listing.tccRestricted.explanation": "not a bug in Cmdr → inte ett fel i Cmdr: a reassuring contrast in an explanation, where the everyday fel reads calmer than bugg"
+    }
+  },
+  "help-menu": {
+    "chosen": "Hjälp-menyn",
+    "confidence": "high",
+    "forms": "always definite in prose: från Hjälp-menyn",
+    "sources": "catalog (menu.bar.help Hjälp, from macOS's localized menu bar); style.md compounds rule (Hjälp-menyn)",
+    "accept": ["Hjälp"]
+  },
+  "usb-preferences": {
+    "chosen": "USB-inställningar",
+    "confidence": "tentative",
+    "sources": "catalog (settings.fileOperations.mtpEnabled.description: Inställningar > USB-inställningar); no pile source carries Android's strings",
+    "note": "Quote the label Swedish Android shows on the phone; the path's first step is Android's Inställningar app."
+  },
+  "mac-os-extended": {
+    "chosen": "Mac OS Extended",
+    "confidence": "high",
+    "sources": "Disk Utility format menu: StorageKit Localizable.loctable, key HFS Not Journaled (verified on macOS 27.0.1 (26A434), plutil, 2026-11-19)"
+  },
+  "main-menu": {
+    "chosen": "Huvudmeny",
+    "confidence": "high",
+    "sources": "GNOME Nautilus and gnome-control-center (Main Menu)"
+  },
+  "up-to-date": {
+    "chosen": "uppdaterad",
+    "accept": ["uppdater"],
+    "confidence": "high",
+    "forms": "indexed and up to date → Indexerad och uppdaterad; X keeps Y up to date → håller Y uppdaterad",
+    "sources": "catalog (fileExplorer.navigation.driveIndex.tooltipFresh, tooltipFreshNoScan: Indexerad och uppdaterad); gnome-control-center.po uppdaterad färgprofil",
+    "avoid": [
+      {
+        "form": "à jour",
+        "why": "git.po's bookish loan; the catalog and GNOME say uppdaterad"
+      }
+    ]
+  },
+  "last-used": {
+    "chosen": "senast använd",
+    "confidence": "high",
+    "accept": ["senast använda", "senast använt"],
+    "forms": "column header Senast använd (agrees with servern)",
+    "avoid": [
+      {
+        "form": "Senast öppnad",
+        "why": "Finder's Date Last Opened column for files; the server column's English says used, and GNOME's Last used is Senast använd"
+      }
+    ],
+    "sources": "GNOME Control Center (Last used → Senast använd); GNOME Nautilus (senast använd eller senast ändrad); macOS Finder (Date Last Opened → Senast öppnad, the file sense)"
   }
 }

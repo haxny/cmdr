@@ -87,7 +87,7 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
   `s3+<scheme>://<host>:<port>` + the access key id, shared by every bucket under the key), `get_known_s3_places` (each
   saved place with its provider, which an edit sheet resends), and `get_s3_unattended_reconnect`. Connecting, saving,
   pinning, and forgetting all go through `servers.rs`. The flow is `network::s3_volume_wiring`.
-- **`servers.rs`**: the protocol-agnostic server family, a FACADE over the three above. The hub, the switcher, the
+- **`servers.rs`**: the protocol-agnostic server family, a FACADE over the three above. The Servers list, the switcher, the
   sign-in sheet, and the pane banner speak about servers rather than about SFTP, WebDAV, and SMB, so this is the
   surface they call: `list_saved_servers` (the union of the two saved-server stores plus SMB hosts from
   `known_shares.rs` and `manual_servers.rs`), `connect_saved_place`, `connect_server`, `cancel_server_connect`,
@@ -150,8 +150,8 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
     `unreachable`, ❌ never a quiet re-save. All three commands are `async`, because a live edit asks the server.
   - ❗ **A saved edit republishes the volume list, whatever it changed** (`update_saved_server` requests
     `volumes-changed` on `Saved`). The rows carry each place's label and landing, and neither an unconnected place's
-    edit nor a start-folder-only one moves anything in the registry that would announce it. The servers hub re-reads
-    `list_saved_servers` on the same broadcast, which is how it learns an edit landed.
+    edit nor a start-folder-only one moves anything in the registry that would announce it. The Servers list re-lists
+    from `list_saved_servers` on the same broadcast, which is how it learns an edit landed.
   - ❗ **A start folder outside the remote root is a typed refusal on both writers a person types into.**
     `update_saved_server` answers `start_folder_outside_root`, and `connect_server` answers
     `ServerConnectOutcome::StartFolderOutsideRoot` BEFORE dialing, so nothing is registered or saved. Landing the pane
@@ -174,7 +174,9 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
   connect result and ❌ never derived from the protocol or the sheet's mode; an unregistered id and a backend with no
   story of its own both answer `password`, the safe way to be wrong, and a share answers `username_password` because
   the share is the identity and the account is a field on it). Real on every OS.
-- **`network.rs`**: SMB/network shares: discovery, share listing, keychain, mounting, direct-connection upgrade,
+- **`network.rs`**: SMB/network shares: discovery, share listing (the memory-only account ladder is
+  `../network/smb_account_ladder.rs`), keychain, mounting (with no credentials sent, `mount_network_share` signs in
+  through `../network/share_list_sign_in.rs`), direct-connection upgrade,
   per-volume disconnect (`disconnect_smb_volume`: macOS shells out to
   `diskutil unmount`, Linux drops the smb2 session). Borrow Finder's saved password (macOS):
   `system_has_saved_smb_password` (prompt-free probe driving the "Use saved password" offer) and
@@ -268,12 +270,15 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
   `viewer_get_lines` runs through `get_lines_within`, which flips the fetch's cancel flag when its deadline fires
   (`apps/desktop/src-tauri/src/file_viewer/DETAILS.md` § Tauri commands).
 - **`menu.rs`**: the context-menu popups (file / breadcrumb / parent row / tab / a file list header's date Sort by /
-  network host / function key bar),
-  plus `update_menu_context`.
+  function key bar / the viewer's text / a queue row), plus `update_menu_context`, and their in-page twin in
+  `menu_in_page.rs`, `open_context_menu_in_page` + `pick_context_menu_item` (Windows), which stash through the same helpers
+  (`apps/desktop/src-tauri/src/menu/DETAILS.md` § Right-click menus a page draws).
 - **`menu_state.rs`**: the pushes that keep the menu BAR in step with the frontend: the view-mode + hidden-files +
   pin-tab + reopen-tab + same-kind-label + UI-language sync commands, the greying setters, and `activate_window_menu`
   (per-window focus-gain: swaps the macOS app menu bar between main/viewer, then enables/disables file-scoped items via
-  `menu::set_menu_context`, in `menu/item_states.rs`; see `menu/DETAILS.md`).
+  `menu::set_menu_context`, in `menu/item_states.rs`; see `menu/DETAILS.md`). Each push ends in
+  `menu::page_bar::notify_bar_changed`. Also the bar for a page that draws it: `get_menu_bar`, `get_viewer_menu_bar`,
+  and `pick_menu_bar_item`, pass-throughs to `apps/desktop/src-tauri/src/menu/page_bar.rs` (`menu/DETAILS.md` § The bar a page draws).
   - ❗ **`show_file_context_menu` holds a `ServicesLoan` across `popup()`** (macOS): AppKit's one Services menu is
     borrowed for the life of the menu and pointed at the right-clicked rows. `popup()` runs the whole tracking loop, so
     the binding is `let _services_loan = …` and ❌ never `let _ = …`; see `menu/DETAILS.md` § Services in the
@@ -292,7 +297,7 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
     on the open menu. It arms the `Share` offer itself, with this thread's `MainThreadMarker`, because
     `file_system::share` pairs the offer with the click by index through a main-thread thread-local.
     `menu/DETAILS.md` § "Slow facts and the live menu".
-  - No popup here for a volume switcher row, a favorite, or a servers-hub place: their actions are the in-app `Menu`'s
+  - No popup here for a volume switcher row, a favorite, or a Servers row: their actions are the in-app `Menu`'s
     (`apps/desktop/src/lib/file-explorer/navigation/row-menu.ts`), which read Rust's busy set from the pushed
     `volumes-busy-changed` store rather than calling in here.
   - ❗ **The breadcrumb's Eject crosses as the typed `VolumeContextActionKind`**, ❌ never a free string.
@@ -318,7 +323,7 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
   `set_focus`, which tao makes a silent no-op on a minimized or hidden window, so a minimized queue window used to
   ignore every click on the corner chip (verified in the tao 0.37.1 source of its macOS `set_focus`, from
   ERR-APXNK, 2026-10-24).
-- **`file_actions.rs`**: direct file actions from the palette / menus: `reveal_in_file_manager`, `get_info`, `open_in_editor`,
+- **`file_actions.rs`**: direct file actions from the palette / menus: `reveal_in_file_manager` (async; Finder; File Explorer with the item selected via `SHOpenFolderAndSelectItems` on Windows, waited on for 5 s; the parent folder on Linux; a typed `RevealError` the frontend words in `../../../src/lib/file-explorer/file-manager-reveal.ts`), `open_trash_view` (Windows' Recycle Bin opens in File Explorer, a typed `TrashView`; `noView` elsewhere, `crates/cmdr-operations/src/delete/DETAILS.md` § "Windows: the Recycle Bin"), `get_info`, `open_in_editor`,
   `copy_to_clipboard`, and `cloud_make_available_offline` / `cloud_remove_download` (iCloud Drive download/eviction via
   `FileManager` ubiquity APIs; see `file_system/cloud_actions.rs`). `google_drive_links(path)` returns a Drive item's
   `viewUrl` plus its `geminiUrl` (absent for folders) or `None`, backing the three Drive menu items from ONE
@@ -326,16 +331,16 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
   because a missing link only means the caller shows nothing. Plus the "open terminal
   here" pair,
   `list_terminal_apps(app_choice)`, `open_terminal_here(path, volume_id, app_choice)`, and the sync
-  `terminal_app_display_name(app_choice)`, all pass-throughs to `../file_system/terminal.rs`, which owns the table, the
+  `terminal_app_display_name(app_choice)`, all pass-throughs to `../file_system/terminal/mod.rs`, which owns the table, the
   recipes, and the volume gate. The chosen app arrives as an argument because the frontend owns the settings store.
   The display-name lookup is I/O-free on purpose: the toast that needs it fires exactly when the app it names has been
   uninstalled, so the table is all that's left to read a name from. `open_in_editor(path, app_choice,
-  ask_about_other_editors)` is F4's launch, passing through to `../file_system/text_editor.rs`: async on macOS (5 s),
+  ask_about_other_editors)` is F4's launch, passing through to `../file_system/text_editor/`: async on macOS (5 s),
   answering an `EditorOpenReport` or a typed `OpenInEditorError`, and a sync `xdg-open` with a plain report on Linux.
   Beside it sits the macOS-only `list_text_editors(app_choice)` (2 s, `TimedOut`). `open_path(path, volume_id)` is the
   default-app open, async on every platform and passing through to `../file_system/default_app.rs`, answering a typed
   `OpenPathError`. `open_path`, `open_in_editor`,
-  `open_terminal_here`, and `reveal_in_file_manager` all record into `crate::open_mock` instead of launching under
+  `open_terminal_here`, `reveal_in_file_manager`, and `open_trash_view` all record into `crate::open_mock` instead of launching under
   `playwright-e2e`, so a suite run leaves no orphan windows, and `get_info` skips Finder there too: Finder takes the
   front position, which blanks capture shots.
 - **`child_window_state.rs`**: also `show_child_window(label)` and `close_child_window(label)`, pass-throughs to
@@ -380,8 +385,10 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
   typed kind, failure-silent by contract. Rationale: `importance/DETAILS.md` § "The visit signal".
 - **`clipboard.rs`**: `copy_paths_to_clipboard` / `cut_paths_to_clipboard` (paths by value: the frontend resolves a
   pane selection through the revision-checked `get_selection_snapshot` first, never sends row numbers),
-  `read_clipboard_files`, `clear_clipboard_cut_state`. macOS uses NSPasteboard via `clipboard::pasteboard`; non-macOS
-  stubs return errors. `read_clipboard_files` returns `ClipboardReadResult { paths, is_cut, is_directory }` where
+  `read_clipboard_files`, `clear_clipboard_cut_state`, each refusing with `ClipboardFilesError`. Each OS's clipboard is
+  `clipboard::platform` (NSPasteboard on macOS, `CF_HDROP` on Windows, unsupported on Linux), called in
+  `spawn_blocking`. `read_clipboard_files` returns `ClipboardReadResult { paths, is_cut, is_directory }` (app paths;
+  `is_cut` from Cmdr's cut state or the clipboard's own cut mark) where
   `is_directory` is an index-aligned `Vec<Option<bool>>` from a batched off-main-thread `stat_paths_kinds_blocking`, so
   the paste toast can split files vs. folders without walking trees.
 - **`crash_reporter.rs`**: `check_pending_crash_report`, `dismiss_crash_report`, `send_crash_report`. Send passes only
@@ -437,7 +444,8 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
   loop's real channel and makes it act now, on that folder alone; it skips the timer and the proactive toggle, never a
   gate, and its `quiet` flag picks which script the wake's fake assistant plays), `stage_agent_rollup` (the same
   staging without the wake, so a spec can prove the force reports on its own folder). Both are in
-  `agent/wake/DETAILS.md` § Forcing a wake. `e2e_propose_suggestions` (dispatch-only) runs the real
+  `agent/wake/DETAILS.md` § Forcing a wake. `hold_about_verdict` (dispatch-only) holds or releases the card's AI take
+fake before its last delta (`about/DETAILS.md` § The E2E fake). `e2e_propose_suggestions` (dispatch-only) runs the real
   `propose_suggestions` handler over a spec's own call, so a spec reviews exactly the group a model would have staged
   (`suggested-ops-named-move.spec.ts`). `e2e_propose_server` (dispatch-only) does the same for `propose_server`, as on
   a turn the user started (`suggested-ops-server-card.spec.ts`).
@@ -493,6 +501,111 @@ server, where unreachable, timed out, refused, an unreadable answer, and a reque
 is; a command with failures of its own nests it (`ErrorReportSendError::Server`). The frontend renders every variant
 from the message catalog: `docs/guides/error-handling.md`.
 
+### Sent paths
+
+A path the frontend sends is read as an app path at the command edge, `wire_path.rs`, through
+`AppPathBuf::from_wire` (`docs/specs/app-path-plan.md` § "Normalization"):
+
+- **A trailing `/`, a repeated `/`, and a `.` name go.** POSIX resolves `x/link/` THROUGH a symlink, so a stat named
+  the target and a delete emptied it. Rows never carry one (`join` builds them), so only odd senders see a change.
+- **A `..` name is refused, typed, and logged as a bug** (`log_error!`): the OS reads `x/link/../y` as the link
+  target's sibling, and only a volume answers that. Every sender of these paths builds them from a row or a pane's own
+  path; text a person or an agent types resolves first (go-to-path's typed-path resolver). A write start answers the
+  generic `IoError` ("Couldn't delete the file", the path in the technical details), a volume call `VolumeError::IoError`,
+  and the drag-and-drop stat an unknown kind. No new copy: it's a bug-class event.
+- **A write start takes app paths** (`start_path` / `start_paths`, which are `on_volume`): copy, move, delete, trash,
+  rename, rename-by-move, and compress, plus the suggested-ops approval's sources. Text that names no place (relative,
+  empty) is refused with the `..`, as no row or pane sends it. The same-`root` move's destination anchors on the boot
+  volume through the typed `anchor_at_root` (`start_destination`, after `transfer_destination` resolved a `..`).
+  The local fast path's route guard (`write_ops.rs::reject_if_routed_over_a_parent`) then crosses each path at
+  `to_native` and ❗ REFUSES one with no native spelling (a scheme path, a POSIX `/x` on Windows, a name Win32 can't
+  store), fail closed: skipping it let a Windows box's native `C:\…\a.zip/x`, anchored as one name under `C:/`, past
+  every route check (`write_ops_destination_test.rs`).
+  The engine entry points that still take `std::path` (the single trash, the trash-folder lookup, the rename
+  pre-flight, the home-folder pre-check, the scan preview) get the text as sent (`checked`, `pre_check_rows`), and
+  each drops a trailing `/` itself (`crates/cmdr-operations/src/wire_paths.rs`).
+- **A volume call takes the typed path** (`on_volume`), a POSIX `/x` on Windows read as volume-relative; text that names
+  no place is refused like a `..`. `read_on_volume` is the same without the bug report, for an agent's stored text.
+  The unlock commands (and the MCP `unlock` tool) read their container path through `on_volume` before the route;
+  the probes pick their volume through `path_checks::box_volume` (`resolve` on the text's `read_on_volume` reading,
+  else the volume by id); `stat_paths_kinds` routes a route-served path through `app_path`. The scan preview's route
+  reads its first source through `app_path` too (text that is no app path scans through the parent).
+- **An OS integration takes the native file** (`native`: `app_path`, then `to_native`): Finder's Get Info, the
+  editor and terminal launches, iCloud's download and eviction, Google Drive links, the clipboard's files (in their
+  PLAIN form, `to_native_plain`, which other apps read: `clipboard/DETAILS.md` § Windows), the
+  context menu's services and facts, the git chip, the viewer's Save as, the media thumbnail, a favorite's mount
+  lookup. Text with no native file (a `..`, relative text, a scheme path) is refused typed (`NoNativePath`), and each
+  command answers it as "nothing to open there" in its own vocabulary: the terminal's `NotALocalPath`, an empty link,
+  a clipboard copy refused whole (a partial copy would toast a success). ❌ Never a `Path::new` of wire text: on
+  Windows it isn't the native spelling. `native` is the verbatim `\\?\` form on Windows; code that compares with plain
+  OS spellings (home, tabs, mounts) or feeds the shell takes `app_text::native_plain`.
+- **The route gate reads the app path too** (`routes_over_its_parent`, over `app_path_routes_over_its_parent`): no
+  route serves text that's no app path.
+- **One reading of app text for every layer**: `apps/desktop/src-tauri/src/app_text.rs` (`parse`, `native`, `routes_over_its_parent`) is what
+  `wire_path` reads through, and what the subsystems that get rows as `String`s use below the command edge (the sync
+  badges' cache, a favorite's folder, the About card's probe and route, the icons, the Dock menu's names), ❌ never a
+  `Path::new` of a row. `parse_on_volume` reads text that may be ANY volume's (a journal row, a card's place, an index
+  row): host flavor, else POSIX, so a phone's `/DCIM/x` reads on Windows too. `last_name` reads through it.
+- **Native text has its own doors**: `apps/desktop/src-tauri/src/native_text.rs` (`os_path`, `os_path_buf`,
+  `env_path`) for a path the OS or the environment spelled (an env var, a settings value naming a binary or key file, a
+  process's executable, a test's native fixture literal), and `volumes::os_mount_path` for mount-table text. ❌ Neither
+  takes app text.
+- **A `std::path` API that reads the text lexically gets it as sent** (`as_sent_std_path` at the edge, `app_text::as_std_path_text`
+  below it, `pre_check_rows`): the write pre-checks, `get_name_rules`, the stored-spelling lookup, `root_echo`, the git
+  portal's rows (commit counts, the About card's snapshot), the operation log's lookup, the inspect tool's viewer and
+  archive seams, a promise drag's rows, and the git chip's `repo_root` (❌ never rows another app or the OS opens:
+  Open with, Services, a local drag, and the inspect tool's plain read cross through `app_text::native`) (Gotcha:
+  that's NATIVE text `RepoInfo` reported, `\\?\C:\…` on Windows, so `native` refused it and the chip went dark; Why:
+  the frontend hands back the root it was given). Byte for byte; it goes as each
+  engine's entry points take app paths.
+- **While escapes aren't live, an escape-range code point is literal** (`from_literal_store`), so a path crosses byte
+  for byte.
+- **The transfer dialog's destination box is person-typed and VOLUME-RELATIVE.** Its probes (`path_exists` /
+  `destination_exists`, `destination_write_access`) anchor through the typed `anchor_at_root` (`anchored`): `/photos`
+  on a share is under its root. Another volume's path has no anchor, so the probe answers "couldn't tell". The writes
+  themselves and `get_name_rules` anchor through `cmdr_operations::resolve_dest_path`: on Windows the boot volume's
+  `C:/` takes the Move dialog's `/Users/x` as `C:/Users/x` (`move_files` once handed the engine the bare `/Users/x`,
+  which its `from_wire` refused as "a path shaped for another OS"). The other same-root commands (delete, trash,
+  rename, create) take row or pane paths, never the box.
+- **A `..` in the box is the person's, and the backend resolves it** (`wire_path::destination`): the part before the
+  first `..` anchors on the root, then `AppHost::on_volume(dest).resolve_typed(…, TypedBy::Person)` asks the volume
+  doing the write, so `x/link/../dst` (with `x/link -> real/sub`) is `real/dst`, where `ls` puts it. The probes resolve
+  inside their own detached budget (a hung volume is "couldn't tell"), and the starts (`copy_between_volumes`,
+  `move_between_volumes`, `move_files`, `compress_files`) and `scan_volume_for_conflicts` take `transfer_destination` /
+  `box_destination`, so the engine never sees a `..`. A refusal is typed: a volume that didn't answer in 2 s is
+  `ConnectionInterrupted`, a `..` that leads off the volume (a link to another disk, above a share's root) or names no
+  place is `DestinationNotFound`. Text with no `..` is untouched, byte for byte. The frontend keeps only a relative
+  input's LEADING `..`s (lexical, from the source folder, as the pane's `..` row goes) and sends every later `..` as
+  typed (`transfer-dialog-utils.ts::toAbsoluteTarget`). `on_volume`, ❌ not `registry()`: the registry's longest-root
+  pick ties between volumes sharing a root, and a mounted share under the boot volume is written through the boot
+  volume's OS calls. The probes then ask the place's own volume (`probed_destination` routes it again), so
+  `x/a.zip/sub/../y` is checked inside the archive, as `x/a.zip/y` is. Known limit: the frontend picks a local
+  destination's volume by the text before the `..`, so `/Volumes/Ext/../Users/x` lands on `Ext`, resolves off it, and
+  refuses as `DestinationNotFound` (never a wrong place). No "lands through a link" preview line in the dialog yet
+  (go-to's `crossedLink`).
+- **A pane never stands on a `..`**, or every row under it would carry one and each delete, trash, or move from it
+  would refuse as a bug: the listing start takes its path as sent, so the senders that can hold a `..` are closed
+  before a pane takes one. The CLI refuses it (`cli/open_url.rs`), go-to-path resolves it, and every MCP tool's path input
+  resolves it as the volume does before a handler reads it (`apps/desktop/src-tauri/src/tools/agent_path.rs`). A tab persisted on a `..` path
+  before that still lists, and its rows' writes refuse.
+- **`move_files`' destination on macOS and Linux** is the one sent for every absolute path (the root is `/`); a relative
+  or empty one now anchors on `/` as a copy's does (`foo` is `/foo`, as the dialog's own validation already read it),
+  where it used to reach the engine relative.
+- **Which edges read this way**: `delete_files`, `trash_files`, `move_to_trash` (the single trash, its refusal
+  `MutationError::Unexpected`), and `move_files` (sources), `stat_paths_kinds`,
+  `share_link`, and the three destination probes (the agent's destination check reads the store's typed
+  `ProposalGroup.destination`, `agent/store/proposals/mod.rs::typed_place`); the transfer box's destination at every start and the conflict scan (above). The
+  listing start, the create commands, rename, the pre-checks (`check_home_folder_guard`, `trash_routing_for_paths`),
+  the scan preview's sources, and the volume transfers' sources take the text as sent: rows, pane paths, or typed text, and a listing of `x/link/` lists the target's rows under `x/link` either way.
+
+**Native text the OS handed the WEBVIEW crosses at `native_paths.rs`** (`app_paths_from_native`, #1311): a drop's
+`paths` and a folder picker's or Save panel's answer are the OS's spelling (`C:\Users\…` on Windows), so the frontend's
+door (`src/lib/tauri-commands/native-paths.ts`) sends them here before anything compares or stores them. The crossing is
+`AppPathBuf::from_native_unicode` (no escape made); a path no app path names answers `Refused`, warned with the path as
+`LogPrivate`, and the caller says so. macOS and Linux answer the text sent. Pure text, no I/O, so no deadline; async
+only to keep a big drop off the main thread. What stays native on purpose: the adb binary and an SFTP key file (only the
+OS reads them, and a person types the same native text into those fields), and the macOS `.app` picker.
+
 **JSON for all Tauri IPC, not binary (MessagePack/Protobuf).** Benchmarked with real directory listings: MessagePack is
 34-58% SLOWER than JSON despite being 17-19% smaller. Tauri serializes `Vec<u8>` as a JSON array of numbers, so binary
 data gets wrapped in JSON anyway, negating size benefits and adding decode overhead. See
@@ -511,8 +624,11 @@ frequently-changing implementation. Space-poller commands: `watch_volume_space`,
 
 ## Drag session locality
 
-`start_drag_paths` runs on the main thread (`run_drag_on_main_thread`) and picks a `DragSessionLocality` through
-`locality_for_volume`, keyed on `Volume::paths_are_os_visible()`. The question a drop
+`start_drag_paths` picks a session locality through `file_system/drag/platform/locality.rs` (shared by the macOS and Windows arms),
+keyed on `Volume::paths_are_os_visible()`. macOS builds the session on the main thread (`run_drag_on_main_thread`);
+Windows returns at once and runs `SHDoDragDrop` on the UI thread after a worker builds the items
+(`apps/desktop/src/lib/file-explorer/drag/DETAILS.md` § Windows, which also says what Windows offers per locality). The
+question a drop
 target asks is whether a `file://` URL built from the path opens in ANOTHER app, not whether Cmdr can read it through
 `std::fs`:
 

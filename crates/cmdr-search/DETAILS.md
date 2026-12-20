@@ -11,7 +11,7 @@ and `cfg!(target_os)`. As a crate: (1) desktop tests the core over an in-memory 
 are a compiler-enforced boundary, and the platform name rules are a value (macOS rules testable on Linux CI); (2) the
 browser demo runs the real search over its in-memory tree (`crates/cmdr-listing-wasm/DETAILS.md` § Search).
 
-- **The name**: it's the drive search (file names over a volume). Media and OCR search stay in `cmdr-index`'s
+- **The name**: it's the drive search (filenames over a volume). Media and OCR search stay in `cmdr-index`'s
   `media_index` read API, which this crate doesn't touch.
 - **Decision: the index-backed source stays in the app** (`apps/desktop/src-tauri/src/search/index_source.rs`, the
   `listing_host/` pattern): it's SQL, threads, and the app's arena lifecycle, and the demo's rows come from its own
@@ -32,7 +32,7 @@ Each is what a review of this crate checks first.
 3. The scan runs over a concrete arena inside the crate; every source call is per query, never per row.
 4. One matcher, one exclusion set, one `NameRules` per run: no case folding or normalization derived outside it.
 5. No statics, and no ambient clock, zone, home, platform, or runtime (`clippy.toml` bans the reads; `NameRules::host()`
-   is the one `cfg`, and it's the host's to call).
+   is the one platform pick, made at compile time by its `name_rules/platform/` seam, and it's the host's to call).
 6. `SearchEntry` is 40 bytes, the arena is id-sorted with no id map, and `OptU64` is the only read of size and date.
 7. Every source read error fails the search as `SourceUnreadable` (a live run's `IndexUnreadable`); a scope is a typed
    `ResolvedScope`, never a sentinel id.
@@ -81,9 +81,15 @@ would be millions of virtual calls and, worse, a `dyn` iterator can't `par_chunk
 - **Two traits** because they read different stores (desktop: `entries` vs `dir_stats`) and, in a browser host, come
   from different producers.
 - **The scope path pipeline keeps one order**: `~` (`query::expand_tilde`, against the context's home), then the host's
-  `realpath`, then the mount strip (`query::to_index_relative`, in `resolve_scope`), because an index-relative path
-  can't be canonicalized. So `search_covered` takes `(original, canonical)` pairs: the original is what `unresolved`
-  reports, the canonical is what is looked up.
+  `realpath`, then the root strip (`query::to_index_relative`, in `resolve_scope`), because an index-relative path can't
+  be canonicalized. The strip takes `SearchRows::index_root` (defaults to `path_prefix`; the Windows boot volume's is
+  `C:/` while its prefix is empty), and the root's own shape picks the grammar both are read in, ❌ never the host's: a
+  Windows host holds POSIX-rooted volumes too (the in-memory one, a test's fake mount). A POSIX `/` root is chosen by
+  shape (`/…`, not `//…`), since the Windows grammar refuses a `\` before it reads the root. A `/…` scope passes through
+  as volume-relative only on a drive root whose rows read `/…` (an empty `path_prefix`: the Windows boot volume), so
+  `/Users/x` never looks up `D:/Users/x`. A scope the typed parse refuses (a `..` left after a `realpath` timeout, a
+  mixed-escape name) is unresolved. So `search_covered` takes `(original, canonical)` pairs: the original is what
+  `unresolved` reports, the canonical is what is looked up.
 - **`ResolvedScope`** (`Whole`, `Ids`, `Nothing`) replaced the `[i64::MIN]` sentinel; the engine takes it as a
   parameter. `SearchQuery::include_path_ids` stays on the wire type, read only by the test wrapper `engine::search`.
 - **Decision: the seam sits ABOVE the engine, never beside it.** `seam.rs` resolves and orchestrates, `engine.rs` scans,
@@ -301,8 +307,8 @@ the same query would answer differently depending on whether the drive happened 
 that plan forbids. So both paths call `CompiledQuery::matches`, and the module owns the rules that break silently when
 duplicated: the case-folding resolution (the scope filter and the ranker read it back rather than deriving it again) and
 the Unicode forms the pattern compiles in. Both come from the volume's `NameRules` (`name_rules.rs`), a value the host
-passes in: `NameRules::host()` is the `cfg`-derived desktop answer, and `MACOS` / `LINUX` let a test run either
-platform's rules anywhere (`the_other_platforms_goldens_hold_under_its_rules`).
+passes in: `NameRules::host()` is the desktop answer its `platform/` seam picks, and `MACOS` / `LINUX` / `WINDOWS` let a
+test run any platform's rules anywhere (`the_other_platforms_goldens_hold_under_its_rules`).
 
 It isn't in `cmdr-index` because `index-crate-isolation` forbids that crate from depending on the search side. That
 constraint is also why `Index::cover` hands back `CoveredEntry` batches instead of taking a match callback, and why the

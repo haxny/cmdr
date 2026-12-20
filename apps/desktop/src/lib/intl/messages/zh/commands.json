@@ -35,9 +35,9 @@
   "@commands.appCommandPalette.label": {
     "sourceHash": "c022b19"
   },
-  "commands.appSettings.label": "打开设置",
+  "commands.appSettings.label": "{platform, select, windows {打开设置} linuxGnome {打开首选项} linuxKde {配置 Cmdr} other {打开设置}}",
   "@commands.appSettings.label": {
-    "sourceHash": "ca381c1"
+    "sourceHash": "a28ffff"
   },
   "commands.appCheckForUpdates.label": "检查更新…",
   "@commands.appCheckForUpdates.label": {
@@ -247,6 +247,10 @@
   "commands.viewToggleFullScreen.label": "{platform, select, macos {切换全屏幕} windows {切换全屏} other {切换全屏模式}}",
   "@commands.viewToggleFullScreen.label": {
     "sourceHash": "76055d3"
+  },
+  "commands.viewToggleMenuBar.label": "切换菜单栏",
+  "@commands.viewToggleMenuBar.label": {
+    "sourceHash": "aad33a7"
   },
   "commands.sortByName.label": "按名称排序",
   "@commands.sortByName.label": {
@@ -932,17 +936,17 @@
   "@commands.fileGoToTrash.label": {
     "sourceHash": "687dada"
   },
-  "commands.fileGoToTrash.description": "{platform, select, windows {打开你正在浏览的驱动器上的回收站} other {打开你正在浏览的驱动器上的废纸篓}}",
+  "commands.fileGoToTrash.description": "{platform, select, windows {在文件资源管理器中打开回收站} other {打开你正在浏览的驱动器上的废纸篓}}",
   "@commands.fileGoToTrash.description": {
-    "sourceHash": "e4789d0"
+    "sourceHash": "c914053"
   },
   "commands.dialogConfirm.label": "确认屏幕上的对话框",
   "@commands.dialogConfirm.label": {
     "sourceHash": "fef0684"
   },
-  "commands.fileShowInFileManager.label": "{platform, select, macos {在 Finder 中显示} windows {在文件资源管理器中显示} other {在文件管理器中显示}}",
+  "commands.fileShowInFileManager.label": "{platform, select, macos {在 Finder 中显示} windows {在文件资源管理器中显示} linuxGnome {在“文件”中显示} linuxKde {在 Dolphin 中显示} other {在文件管理器中显示}}",
   "@commands.fileShowInFileManager.label": {
-    "sourceHash": "21f1ff1"
+    "sourceHash": "3b11d71"
   },
   "commands.fileOpenTerminalHere.label": "在此处打开终端",
   "@commands.fileOpenTerminalHere.label": {
@@ -967,6 +971,18 @@
   "commands.fileGetInfo.label": "{platform, select, macos {显示简介} windows {属性} other {文件属性}}",
   "@commands.fileGetInfo.label": {
     "sourceHash": "da65a65"
+  },
+  "commands.fileTellMeAbout.label": "介绍一下这个",
+  "@commands.fileTellMeAbout.label": {
+    "sourceHash": "0d5deaf"
+  },
+  "commands.fileTellMeAbout.description": "显示这个项目来自哪里、它是什么，以及移除它意味着什么",
+  "@commands.fileTellMeAbout.description": {
+    "sourceHash": "66f0488"
+  },
+  "commands.aboutThisStopVerdict.label": "停止 AI 解读",
+  "@commands.aboutThisStopVerdict.label": {
+    "sourceHash": "0ffd7ae"
   },
   "commands.fileQuickLook.label": "{platform, select, macos {快速查看} other {预览}}",
   "@commands.fileQuickLook.label": {
@@ -1024,9 +1040,9 @@
   "@commands.resticForgetPassword.label": {
     "sourceHash": "8065fcb"
   },
-  "commands.resticForgetPassword.description": "{platform, select, macos {从钥匙串中移除你所在的 restic 备份保存的密码，并重新锁定这个备份} windows {从凭据管理器中移除你所在的 restic 备份保存的密码，并重新锁定这个备份} other {从你的密钥环中移除你所在的 restic 备份保存的密码，并重新锁定这个备份}}",
+  "commands.resticForgetPassword.description": "{platform, select, macos {从钥匙串中移除你所在的 restic 备份保存的密码，并重新锁定这个备份} windows {从凭据管理器中移除你所在的 restic 备份保存的密码，并重新锁定这个备份} linuxKde {从 KDE 密码库中移除你所在的 restic 备份保存的密码，并重新锁定这个备份} other {从你的密钥环中移除你所在的 restic 备份保存的密码，并重新锁定这个备份}}",
   "@commands.resticForgetPassword.description": {
-    "sourceHash": "0f616ca"
+    "sourceHash": "e7106da"
   },
   "commands.fileCopyShareLink.label": "拷贝共享链接（7 天）",
   "@commands.fileCopyShareLink.label": {
@@ -1204,10 +1220,6 @@
   "@commands.selectionMcpSelectByNames.label": {
     "sourceHash": "8cfc75d"
   },
-  "commands.networkSelectHost.label": "选择网络主机",
-  "@commands.networkSelectHost.label": {
-    "sourceHash": "4a9ede5"
-  },
   "commands.serversShow.label": "显示服务器",
   "@commands.serversShow.label": {
     "sourceHash": "092283a"
@@ -1215,6 +1227,10 @@
   "commands.serversTogglePin.label": "固定/取消固定服务器",
   "@commands.serversTogglePin.label": {
     "sourceHash": "7d800c8"
+  },
+  "commands.serversToggleShareParentRow.label": "显示或隐藏这个共享顶层文件夹中的“..”",
+  "@commands.serversToggleShareParentRow.label": {
+    "sourceHash": "91b0b2e"
   },
   "commands.serversDisconnect.label": "断开服务器连接",
   "@commands.serversDisconnect.label": {
@@ -1224,6 +1240,14 @@
   "@commands.serversForgetSecret.label": {
     "sourceHash": "ed68566"
   },
+  "commands.serversSignInAs.label": "用其他账户登录服务器…",
+  "@commands.serversSignInAs.label": {
+    "sourceHash": "ea3b934"
+  },
+  "commands.serversBrowseAsGuest.label": "以客人身份浏览服务器",
+  "@commands.serversBrowseAsGuest.label": {
+    "sourceHash": "3120e52"
+  },
   "commands.serversEdit.label": "编辑服务器…",
   "@commands.serversEdit.label": {
     "sourceHash": "a3282a7"
@@ -1232,17 +1256,9 @@
   "@commands.serversConnect.label": {
     "sourceHash": "6188f47"
   },
-  "commands.networkRefresh.label": "刷新网络主机",
-  "@commands.networkRefresh.label": {
-    "sourceHash": "73966bd"
-  },
-  "commands.shareBack.label": "返回主机列表",
-  "@commands.shareBack.label": {
-    "sourceHash": "42c44d5"
-  },
-  "commands.shareSelectShare.label": "连接共享",
-  "@commands.shareSelectShare.label": {
-    "sourceHash": "6c48c8c"
+  "commands.shareMountBack.label": "取消打开共享或返回上一步",
+  "@commands.shareMountBack.label": {
+    "sourceHash": "ae57399"
   },
   "commands.volumeSelect.label": "选择宗卷",
   "@commands.volumeSelect.label": {
@@ -1348,29 +1364,33 @@
   "@commands.handler.shareLinkFailed": {
     "sourceHash": "5ff44b7"
   },
-  "commands.handler.openTerminalHere.hint": "已在你的终端 App 中打开这个文件夹。想让 Cmdr 下次打开别的 App？在“设置”的“导航与文件操作”里选一个。",
+  "commands.handler.openTerminalHere.hint": "{platform, select, windows {已在你的终端 App 中打开这个文件夹。想让 Cmdr 下次打开别的 App？在“设置”的“导航与文件操作”里选一个。} linuxGnome {已在你的终端 App 中打开这个文件夹。想让 Cmdr 下次打开别的 App？在“首选项”的“导航与文件操作”里选一个。} linuxKde {已在你的终端 App 中打开这个文件夹。想让 Cmdr 下次打开别的 App？在“配置 Cmdr”的“导航与文件操作”里选一个。} other {已在你的终端 App 中打开这个文件夹。想让 Cmdr 下次打开别的 App？在“设置”的“导航与文件操作”里选一个。}}",
   "@commands.handler.openTerminalHere.hint": {
-    "sourceHash": "b29b744"
+    "sourceHash": "5d6063c"
   },
   "commands.handler.openTerminalHere.dismiss": "关闭",
   "@commands.handler.openTerminalHere.dismiss": {
     "sourceHash": "48845bf"
   },
-  "commands.handler.openTerminalHere.openSettings": "打开设置",
+  "commands.handler.openTerminalHere.openSettings": "{platform, select, windows {打开设置} linuxGnome {打开首选项} linuxKde {配置 Cmdr} other {打开设置}}",
   "@commands.handler.openTerminalHere.openSettings": {
-    "sourceHash": "ca381c1"
+    "sourceHash": "a28ffff"
   },
-  "commands.handler.openTerminalHere.appMissing": "{app} 已经卸载了，所以这次在“终端”里打开。",
+  "commands.handler.openTerminalHere.appMissing": "{platform, select, windows {{app} 已经卸载了，所以 Cmdr 为这个文件夹换了一个终端 App。} other {{app} 已经卸载了，所以这次在“终端”里打开。}}",
   "@commands.handler.openTerminalHere.appMissing": {
-    "sourceHash": "770ded9"
+    "sourceHash": "d0acc66"
   },
-  "commands.handler.openTerminalHere.appMissingUnnamed": "你的终端 App 已经卸载了，所以这次在“终端”里打开。",
+  "commands.handler.openTerminalHere.appMissingUnnamed": "{platform, select, windows {你的终端 App 已经卸载了，所以 Cmdr 为这个文件夹换了一个。} other {你的终端 App 已经卸载了，所以这次在“终端”里打开。}}",
   "@commands.handler.openTerminalHere.appMissingUnnamed": {
-    "sourceHash": "8e40ade"
+    "sourceHash": "e836a9d"
   },
   "commands.handler.openTerminalHere.noPath": "这个文件夹没有终端能打开的路径。",
   "@commands.handler.openTerminalHere.noPath": {
     "sourceHash": "7851182"
+  },
+  "commands.handler.openTerminalHere.commandPromptNetworkFolder": "命令提示符无法在网络文件夹中启动。请在“设置”的“导航与文件操作”里选择 PowerShell 或 Windows Terminal，或者把这个共享映射为带盘符的网络驱动器。",
+  "@commands.handler.openTerminalHere.commandPromptNetworkFolder": {
+    "sourceHash": "5c3fd61"
   },
   "commands.handler.openTerminalHere.launchRefused": "Cmdr 没能启动你的终端 App。先自己打开一次，然后再试试。",
   "@commands.handler.openTerminalHere.launchRefused": {
@@ -1428,9 +1448,9 @@
   "@commands.helpViewDebugLog.description": {
     "sourceHash": "06f49ab"
   },
-  "commands.handler.viewDebugLog.disabled": "日志存储已关闭。在“设置 > 高级”中把磁盘空间上限设为大于 0，然后重启 Cmdr 来查看调试日志。",
+  "commands.handler.viewDebugLog.disabled": "{platform, select, windows {日志存储已关闭。在“设置 > 高级”中把磁盘空间上限设为大于 0，然后重启 Cmdr 来查看调试日志。} linuxGnome {日志存储已关闭。在“首选项 > 高级”中把磁盘空间上限设为大于 0，然后重启 Cmdr 来查看调试日志。} linuxKde {日志存储已关闭。在“配置 Cmdr > 高级”中把磁盘空间上限设为大于 0，然后重启 Cmdr 来查看调试日志。} other {日志存储已关闭。在“设置 > 高级”中把磁盘空间上限设为大于 0，然后重启 Cmdr 来查看调试日志。}}",
   "@commands.handler.viewDebugLog.disabled": {
-    "sourceHash": "96f16fc"
+    "sourceHash": "1fb0c6a"
   },
   "commands.handler.viewDebugLog.unavailable": "无法打开调试日志。再试一次。",
   "@commands.handler.viewDebugLog.unavailable": {

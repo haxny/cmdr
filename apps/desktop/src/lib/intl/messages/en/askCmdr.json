@@ -7,12 +7,14 @@
   "askCmdr.close": "Close Ask Cmdr",
   "@askCmdr.close": {
     "description": "Accessible label for the button that closes the Ask Cmdr chat rail. Sentence case.",
-    "screenshot": "ask-cmdr-gate-off.png"
+    "screenshot": "ask-cmdr-gate-off.png",
+    "visibility": "screenReader"
   },
   "askCmdr.newChat": "New chat",
   "@askCmdr.newChat": {
     "description": "Label for the button that starts a fresh Ask Cmdr conversation. Sentence case.",
-    "screenshot": "ask-cmdr-empty.png"
+    "screenshot": "ask-cmdr-empty.png",
+    "screenshotNote": "Your string isn’t visible in this screenshot. It shows up in another state of this screen, like an open menu or tooltip, a running step, or further down a list. Use the description for the meaning and this image for the context."
   },
   "askCmdr.empty.title": "Ask about your files",
   "@askCmdr.empty.title": {
@@ -32,12 +34,14 @@
   "askCmdr.composer.send": "Send message",
   "@askCmdr.composer.send": {
     "description": "Accessible label for the button that sends the typed Ask Cmdr message. Sentence case.",
-    "screenshot": "ask-cmdr-empty.png"
+    "screenshot": "ask-cmdr-empty.png",
+    "visibility": "screenReader"
   },
   "askCmdr.composer.stop": "Stop",
   "@askCmdr.composer.stop": {
     "description": "Label for the button that stops the assistant while it is answering. Sentence case.",
-    "screenshot": "ask-cmdr-chat.png"
+    "screenshot": "ask-cmdr-chat.png",
+    "screenshotNote": "Your string isn’t visible in this screenshot. It shows up in another state of this screen, like an open menu or tooltip, a running step, or further down a list. Use the description for the meaning and this image for the context."
   },
   "askCmdr.thinking": "Thinking…",
   "@askCmdr.thinking": {
@@ -67,22 +71,24 @@
   "askCmdr.softCap.message": "This chat is getting long. A fresh one keeps replies fast and focused.",
   "@askCmdr.softCap.message": {
     "description": "A gentle nudge shown once an Ask Cmdr conversation fills most of what the AI model can keep in view (about 70%), or once older parts had to be set aside. Friendly, not a hard limit.",
-    "screenshot": "ask-cmdr-tools.png"
+    "screenshot": "ask-cmdr-every-tool-page-2.png"
   },
   "askCmdr.softCap.action": "Start a fresh chat",
   "@askCmdr.softCap.action": {
     "description": "Button that starts a new Ask Cmdr conversation, shown alongside the getting-long nudge. Sentence case.",
-    "screenshot": "ask-cmdr-tools.png"
+    "screenshot": "ask-cmdr-every-tool-page-2.png"
   },
   "askCmdr.softCap.dismiss": "Dismiss",
   "@askCmdr.softCap.dismiss": {
     "description": "Accessible label (read by screen readers, shown nowhere) for the round × button that hides the 'This chat is getting long' nudge for this chat. A verb; sentence case.",
-    "screenshot": "ask-cmdr-tools.png"
+    "screenshot": "ask-cmdr-tools.png",
+    "visibility": "screenReader"
   },
   "askCmdr.tool.appState.doing": "Checking what you’re looking at",
   "@askCmdr.tool.appState.doing": {
     "description": "Present-tense status for the assistant reading the user's current view (open folders, cursor, selection). Shown while the tool runs. The apostrophe is U+2019.",
-    "screenshot": "ask-cmdr-tools.png"
+    "screenshot": "ask-cmdr-tools.png",
+    "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
   "askCmdr.tool.appState.done": "Looked at what you’re looking at",
   "@askCmdr.tool.appState.done": {
@@ -92,7 +98,7 @@
   "askCmdr.tool.listDir.doing": "Listing a folder",
   "@askCmdr.tool.listDir.doing": {
     "description": "Present-tense status for the assistant listing a folder's contents and size. Shown while the tool runs.",
-    "screenshot": "ask-cmdr-every-tool.png"
+    "screenshot": "ask-cmdr-every-tool-running.png"
   },
   "askCmdr.tool.listDir.done": "Listed a folder",
   "@askCmdr.tool.listDir.done": {
@@ -103,7 +109,7 @@
   "askCmdr.tool.importantFolders.doing": "Finding your important folders",
   "@askCmdr.tool.importantFolders.doing": {
     "description": "Present-tense status for the assistant finding the user's most important folders.",
-    "screenshot": "ask-cmdr-every-tool.png"
+    "screenshot": "ask-cmdr-every-tool-running.png"
   },
   "askCmdr.tool.importantFolders.done": "Found your important folders",
   "@askCmdr.tool.importantFolders.done": {
@@ -113,7 +119,8 @@
   "askCmdr.tool.folderImportance.doing": "Checking a folder’s importance",
   "@askCmdr.tool.folderImportance.doing": {
     "description": "Present-tense status for the assistant scoring how important one folder is. The apostrophe is U+2019.",
-    "screenshot": "ask-cmdr-every-tool.png"
+    "screenshot": "ask-cmdr-tools.png",
+    "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
   "askCmdr.tool.folderImportance.done": "Checked a folder’s importance",
   "@askCmdr.tool.folderImportance.done": {
@@ -121,10 +128,41 @@
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
+  "askCmdr.tool.aboutItem.doing": "Looking up what an item is",
+  "@askCmdr.tool.aboutItem.doing": {
+    "description": "Present-tense status for the assistant looking up Cmdr’s facts about one file or folder: what it is, where it came from, what app owns it, and what removing it would mean (the same facts as the Tell me about this card). “Item” is a file or a folder. Shown when the line can’t name the item.",
+    "screenshot": "ask-cmdr-tools.png",
+    "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
+  },
+  "askCmdr.tool.aboutItem.done": "Looked up what an item is",
+  "@askCmdr.tool.aboutItem.done": {
+    "description": "Past-tense label after the assistant looked up Cmdr’s facts about one file or folder (what it is, where it came from, what owns it). Pairs with askCmdr.tool.aboutItem.doing.",
+    "screenshot": "ask-cmdr-tools.png",
+    "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
+  },
+  "askCmdr.tool.aboutItem.place.doing": "Looking up what <place>{name}</place> is",
+  "@askCmdr.tool.aboutItem.place.doing": {
+    "description": "Present-tense label on a tool line in the Ask Cmdr chat rail, shown while the assistant looks up Cmdr’s facts about one file or folder: what it is, where it came from, what app owns it, and what removing it would mean. {name} is the item’s name; the <place> tag links it. Pairs with askCmdr.tool.aboutItem.place.done. The tag may wrap the name alone: put a type noun (“folder”, “file”, “photo”, “note”) outside it where your language needs one for case, gender, or elision.",
+    "placeholders": {
+      "name": "The last part of the path, for example Downloads."
+    },
+    "screenshot": "ask-cmdr-tools.png",
+    "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
+  },
+  "askCmdr.tool.aboutItem.place.done": "Looked up what <place>{name}</place> is",
+  "@askCmdr.tool.aboutItem.place.done": {
+    "description": "Past-tense label on the same tool line once the assistant has Cmdr’s facts about the file or folder. {name} is the item’s name; the <place> tag links it. Pairs with askCmdr.tool.aboutItem.place.doing. The tag may wrap the name alone: put a type noun (“folder”, “file”, “photo”, “note”) outside it where your language needs one for case, gender, or elision.",
+    "placeholders": {
+      "name": "The last part of the path, for example Downloads."
+    },
+    "screenshot": "ask-cmdr-tools.png",
+    "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
+  },
   "askCmdr.tool.listVolumes.doing": "Checking your drives",
   "@askCmdr.tool.listVolumes.doing": {
     "description": "Present-tense status for the assistant listing the user's drives and their index freshness.",
-    "screenshot": "ask-cmdr-tools.png"
+    "screenshot": "ask-cmdr-tools.png",
+    "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
   "askCmdr.tool.listVolumes.done": "Checked your drives",
   "@askCmdr.tool.listVolumes.done": {
@@ -134,7 +172,7 @@
   "askCmdr.tool.operationsList.doing": "Searching your file history",
   "@askCmdr.tool.operationsList.doing": {
     "description": "Present-tense status for the assistant searching the operation log (past copies, moves, deletes, renames).",
-    "screenshot": "ask-cmdr-every-tool.png"
+    "screenshot": "ask-cmdr-every-tool-running.png"
   },
   "askCmdr.tool.operationsList.done": "Searched your file history",
   "@askCmdr.tool.operationsList.done": {
@@ -144,7 +182,7 @@
   "askCmdr.tool.operationsGet.doing": "Looking up an operation",
   "@askCmdr.tool.operationsGet.doing": {
     "description": "Present-tense status for the assistant reading one logged file operation's detail.",
-    "screenshot": "ask-cmdr-every-tool.png"
+    "screenshot": "ask-cmdr-every-tool-running.png"
   },
   "askCmdr.tool.operationsGet.done": "Looked up an operation",
   "@askCmdr.tool.operationsGet.done": {
@@ -154,7 +192,7 @@
   "askCmdr.tool.search.doing": "Searching your files",
   "@askCmdr.tool.search.doing": {
     "description": "Present-tense status on a tool line in the Ask Cmdr chat rail, shown while the assistant looks for files and folders on one drive by name, size, date, or type. It searches names and details, never what is inside a file, so avoid a word that implies reading the contents. Keep it short: it sits on one line beside a spinner. Pairs with askCmdr.tool.search.done.",
-    "screenshot": "ask-cmdr-every-tool.png"
+    "screenshot": "ask-cmdr-every-tool-running.png"
   },
   "askCmdr.tool.search.done": "Searched your files",
   "@askCmdr.tool.search.done": {
@@ -165,7 +203,7 @@
   "askCmdr.tool.searchPhotos.doing": "Searching your photos",
   "@askCmdr.tool.searchPhotos.doing": {
     "description": "Present-tense status on a tool line in the Ask Cmdr chat rail, shown while the assistant searches the user's photos by description, by text recognized inside them, or by tag. Keep it short: it sits on one line beside a spinner.",
-    "screenshot": "ask-cmdr-every-tool.png"
+    "screenshot": "ask-cmdr-every-tool-running.png"
   },
   "askCmdr.tool.searchPhotos.done": "Searched your photos",
   "@askCmdr.tool.searchPhotos.done": {
@@ -176,7 +214,7 @@
   "askCmdr.tool.inspectFile.doing": "Looking inside files",
   "@askCmdr.tool.inspectFile.doing": {
     "description": "Present-tense label on a tool line while the assistant reads the details and a bounded part of the contents of one or more files (inspect_file; one call covers up to 200 files, so the label is plural-neutral). Pairs with askCmdr.tool.inspectFile.done.",
-    "screenshot": "ask-cmdr-every-tool.png"
+    "screenshot": "ask-cmdr-every-tool-running.png"
   },
   "askCmdr.tool.inspectFile.done": "Looked inside files",
   "@askCmdr.tool.inspectFile.done": {
@@ -187,7 +225,8 @@
   "askCmdr.tool.imageFacts.doing": "Reading what’s in your photos",
   "@askCmdr.tool.imageFacts.doing": {
     "description": "Present-tense status on a tool line in the Ask Cmdr chat rail, shown while the assistant reads the text and tags Cmdr recognized inside specific photos the user is looking at (not a search: it already knows which files). This line is a transparency surface, so the wording should make clear that image content is being read. The apostrophe is U+2019.",
-    "screenshot": "ask-cmdr-every-tool.png"
+    "screenshot": "ask-cmdr-tools.png",
+    "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
   "askCmdr.tool.imageFacts.done": "Read what’s in your photos",
   "@askCmdr.tool.imageFacts.done": {
@@ -198,7 +237,8 @@
   "askCmdr.tool.proposeRenamePlan.doing": "Preparing a rename plan",
   "@askCmdr.tool.proposeRenamePlan.doing": {
     "description": "Present-tense label in the Ask Cmdr chat tool line while it prepares a file rename proposal for the user to review. The tool does not rename anything.",
-    "screenshot": "ask-cmdr-rename-undo.png"
+    "screenshot": "ask-cmdr-tools.png",
+    "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
   "askCmdr.tool.proposeRenamePlan.done": "Prepared a rename plan",
   "@askCmdr.tool.proposeRenamePlan.done": {
@@ -209,7 +249,7 @@
   "askCmdr.tool.listSuggestions.doing": "Checking suggestions",
   "@askCmdr.tool.listSuggestions.doing": {
     "description": "Present-tense label on a tool line in the Ask Cmdr chat rail, shown while the assistant looks up the file operations it has already suggested and that are still waiting for the user to approve or reject them. It reads a list, it changes nothing. Pairs with askCmdr.tool.listSuggestions.done.",
-    "screenshot": "ask-cmdr-every-tool.png"
+    "screenshot": "ask-cmdr-every-tool-running.png"
   },
   "askCmdr.tool.listSuggestions.done": "Checked suggestions",
   "@askCmdr.tool.listSuggestions.done": {
@@ -219,7 +259,7 @@
   "askCmdr.tool.getSuggestionGroup.doing": "Looking at a suggestion",
   "@askCmdr.tool.getSuggestionGroup.doing": {
     "description": "Present-tense label on a tool line in the Ask Cmdr chat rail, shown while the assistant opens ONE of its suggested groups of file operations to see which files it covers. Reading only. Pairs with askCmdr.tool.getSuggestionGroup.done.",
-    "screenshot": "ask-cmdr-every-tool.png"
+    "screenshot": "ask-cmdr-every-tool-running.png"
   },
   "askCmdr.tool.getSuggestionGroup.done": "Looked at a suggestion",
   "@askCmdr.tool.getSuggestionGroup.done": {
@@ -265,7 +305,8 @@
   "askCmdr.tool.memoryWrite.doing": "Saving a note about you",
   "@askCmdr.tool.memoryWrite.doing": {
     "description": "Present-tense label on a tool line in the Ask Cmdr chat rail, shown while the assistant saves something it learned about this person into its own small notes folder, so it doesn’t have to ask again next time. Notes are facts and preferences about the person, and they stay on this computer until a message is sent. Nothing about the person’s files changes. Pairs with askCmdr.tool.memoryWrite.done.",
-    "screenshot": "ask-cmdr-every-tool.png"
+    "screenshot": "ask-cmdr-tools.png",
+    "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
   "askCmdr.tool.memoryWrite.done": "Saved a note about you",
   "@askCmdr.tool.memoryWrite.done": {
@@ -276,7 +317,8 @@
   "askCmdr.tool.memoryEdit.doing": "Updating its notes",
   "@askCmdr.tool.memoryEdit.doing": {
     "description": "Present-tense label on a tool line in the Ask Cmdr chat rail, shown while the assistant changes or removes one part of the notes it keeps about this person, usually to drop something that has gone out of date. “Its” refers to the assistant, so use whatever form your language uses for a thing’s own possessions. Pairs with askCmdr.tool.memoryEdit.done.",
-    "screenshot": "ask-cmdr-every-tool.png"
+    "screenshot": "ask-cmdr-tools.png",
+    "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
   "askCmdr.tool.memoryEdit.done": "Updated its notes",
   "@askCmdr.tool.memoryEdit.done": {
@@ -287,7 +329,7 @@
   "askCmdr.tool.connectVolume.doing": "Connecting to your server",
   "@askCmdr.tool.connectVolume.doing": {
     "description": "Present-tense label on a tool line in the Ask Cmdr chat rail, shown while the assistant connects a server or network share the person saved earlier (a NAS, for example), using the password already stored for it. Pairs with askCmdr.tool.connectVolume.done.",
-    "screenshot": "ask-cmdr-every-tool.png"
+    "screenshot": "ask-cmdr-every-tool-running.png"
   },
   "askCmdr.tool.connectVolume.done": "Connected to your server",
   "@askCmdr.tool.connectVolume.done": {
@@ -298,12 +340,13 @@
   "askCmdr.tool.connectVolume.tried": "Tried connecting to your server",
   "@askCmdr.tool.connectVolume.tried": {
     "description": "Label on the same tool line when the connect attempt did NOT connect (a short reason follows it on the line, like “needs you to sign in”). It must not claim the server is connected.",
-    "screenshot": "ask-cmdr-every-tool.png"
+    "screenshot": "ask-cmdr-every-tool-page-2.png"
   },
   "askCmdr.tool.unknown.doing": "Working",
   "@askCmdr.tool.unknown.doing": {
     "description": "Present-tense fallback status for a tool the rail doesn't have a specific label for.",
-    "screenshot": "ask-cmdr-tools.png"
+    "screenshot": "ask-cmdr-tools.png",
+    "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
   "askCmdr.tool.unknown.done": "Used a tool",
   "@askCmdr.tool.unknown.done": {
@@ -317,7 +360,7 @@
     "placeholders": {
       "name": "The folder’s name, for example Downloads."
     },
-    "screenshot": "ask-cmdr-every-tool.png"
+    "screenshot": "ask-cmdr-every-tool-running.png"
   },
   "askCmdr.tool.listDir.folder.done": "Listed <place>{name}</place>",
   "@askCmdr.tool.listDir.folder.done": {
@@ -351,7 +394,7 @@
     "placeholders": {
       "name": "The folder’s name, for example Projects."
     },
-    "screenshot": "ask-cmdr-every-tool.png"
+    "screenshot": "ask-cmdr-every-tool-running.png"
   },
   "askCmdr.tool.folderImportance.folder.done": "Checked how important <place>{name}</place> is",
   "@askCmdr.tool.folderImportance.folder.done": {
@@ -369,7 +412,7 @@
       "othersText": "How many more files, as a formatted number.",
       "others": "The same count as a number, to pick the plural form."
     },
-    "screenshot": "ask-cmdr-every-tool.png"
+    "screenshot": "ask-cmdr-every-tool-running.png"
   },
   "askCmdr.tool.inspectFile.files.done": "{others, plural, =0 {Looked inside <place>{name}</place>} one {Looked inside <place>{name}</place> and {othersText} more} other {Looked inside <place>{name}</place> and {othersText} more}}",
   "@askCmdr.tool.inspectFile.files.done": {
@@ -389,7 +432,7 @@
       "othersText": "How many more photos, as a formatted number.",
       "others": "The same count as a number, to pick the plural form."
     },
-    "screenshot": "ask-cmdr-every-tool.png"
+    "screenshot": "ask-cmdr-every-tool-running.png"
   },
   "askCmdr.tool.imageFacts.files.done": "{others, plural, =0 {Read what’s in <place>{name}</place>} one {Read what’s in <place>{name}</place> and {othersText} more} other {Read what’s in <place>{name}</place> and {othersText} more}}",
   "@askCmdr.tool.imageFacts.files.done": {
@@ -409,7 +452,7 @@
       "placesText": "The folders searched in, already joined, for example Documents and Desktop.",
       "folders": "How many folders {placesText} lists, to pick the plural form."
     },
-    "screenshot": "ask-cmdr-every-tool.png"
+    "screenshot": "ask-cmdr-every-tool-running.png"
   },
   "askCmdr.tool.search.queryInFolders.done": "{folders, plural, one {Searched for “{query}” in <places>{placesText}</places>} other {Searched for “{query}” in <places>{placesText}</places>}}",
   "@askCmdr.tool.search.queryInFolders.done": {
@@ -465,7 +508,7 @@
     "placeholders": {
       "query": "What it searched for, for example beach at sunset."
     },
-    "screenshot": "ask-cmdr-every-tool.png"
+    "screenshot": "ask-cmdr-every-tool-running.png"
   },
   "askCmdr.tool.searchPhotos.query.done": "Searched your photos for “{query}”",
   "@askCmdr.tool.searchPhotos.query.done": {
@@ -482,7 +525,8 @@
       "countText": "How many files, as a formatted number.",
       "count": "The same count as a number, to pick the plural form."
     },
-    "screenshot": "ask-cmdr-rename-undo.png"
+    "screenshot": "ask-cmdr-tools.png",
+    "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
   "askCmdr.tool.proposeRenamePlan.count.done": "{count, plural, one {Prepared a plan to rename {countText} file} other {Prepared a plan to rename {countText} files}}",
   "@askCmdr.tool.proposeRenamePlan.count.done": {
@@ -519,7 +563,7 @@
     "placeholders": {
       "name": "The note file’s path inside the notes folder, for example preferences.md."
     },
-    "screenshot": "ask-cmdr-every-tool.png"
+    "screenshot": "ask-cmdr-every-tool-running.png"
   },
   "askCmdr.tool.memoryWrite.file.done": "Saved a note to <place>{name}</place>",
   "@askCmdr.tool.memoryWrite.file.done": {
@@ -550,7 +594,8 @@
     "placeholders": {
       "name": "The note file’s path inside the notes folder, for example preferences.md."
     },
-    "screenshot": "ask-cmdr-every-tool.png"
+    "screenshot": "ask-cmdr-tools.png",
+    "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
   "askCmdr.tool.memoryEdit.file.done": "Updated <place>{name}</place>",
   "@askCmdr.tool.memoryEdit.file.done": {
@@ -581,7 +626,8 @@
     "placeholders": {
       "name": "The tool name the assistant asked for, for example format_drive."
     },
-    "screenshot": "ask-cmdr-tools.png"
+    "screenshot": "ask-cmdr-tools.png",
+    "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
   "askCmdr.tool.unknown.named.done": "Asked for “{name}”",
   "@askCmdr.tool.unknown.named.done": {
@@ -597,7 +643,8 @@
     "placeholders": {
       "path": "The full path, for example /Users/sam/Downloads."
     },
-    "screenshot": "ask-cmdr-every-tool.png"
+    "screenshot": "ask-cmdr-every-tool-running.png",
+    "visibility": "screenReader"
   },
   "askCmdr.tool.repeat": "Same as above",
   "@askCmdr.tool.repeat": {
@@ -607,7 +654,8 @@
   "askCmdr.tool.outcomeSeparator": ", ",
   "@askCmdr.tool.outcomeSeparator": {
     "description": "Read by screen readers only, never shown: the pause between an Ask Cmdr tool line’s label and the short note on what came back, so “Listed Desktop” and “showed 5 of 6” read as two parts of one line. On screen a middle dot separates them. Use your language’s comma and its usual spacing.",
-    "screenshot": "ask-cmdr-tools.png"
+    "screenshot": "ask-cmdr-tools.png",
+    "visibility": "screenReader"
   },
   "askCmdr.tool.outcome.items": "{count, plural, one {{countText} item} other {{countText} items}}",
   "@askCmdr.tool.outcome.items": {
@@ -765,6 +813,12 @@
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
+  "askCmdr.tool.outcome.miss.notAFolder": "that’s a file",
+  "@askCmdr.tool.outcome.miss.notAFolder": {
+    "description": "What came back, after a tool line’s label: the assistant asked to list a folder, but the path is a file (or an archive packed inside another archive), so there was nothing to list. Lowercase where your language allows.",
+    "screenshot": "ask-cmdr-tools.png",
+    "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
+  },
   "askCmdr.tool.outcome.miss.excluded": "a skipped system folder",
   "@askCmdr.tool.outcome.miss.excluded": {
     "description": "What came back, after a tool line’s label: the folder is a system, build, or cache folder that the assistant’s searches leave out. Lowercase where your language allows.",
@@ -822,7 +876,7 @@
   "askCmdr.tool.outcome.connection.notSaved": "not a saved server",
   "@askCmdr.tool.outcome.connection.notSaved": {
     "description": "What came back, after the “Tried connecting to your server” label: the assistant asked for a server the person never saved in Cmdr, and it may only connect saved ones. Lowercase where your language allows.",
-    "screenshot": "ask-cmdr-every-tool.png"
+    "screenshot": "ask-cmdr-every-tool-page-2.png"
   },
   "askCmdr.tool.outcome.connection.cancelled": "stopped while connecting",
   "@askCmdr.tool.outcome.connection.cancelled": {
@@ -898,12 +952,14 @@
   "askCmdr.tool.details": "What came back",
   "@askCmdr.tool.details": {
     "description": "Accessible name of the small arrow button at the end of an Ask Cmdr tool line that opens a peek at what the request returned to the assistant. Screen readers announce it together with whether it’s open; it isn’t shown.",
-    "screenshot": "ask-cmdr-tools.png"
+    "screenshot": "ask-cmdr-tools.png",
+    "visibility": "screenReader"
   },
   "askCmdr.tool.preview.loading": "Getting what came back",
   "@askCmdr.tool.preview.loading": {
     "description": "Screen-reader text for the small spinner shown while an opened Ask Cmdr tool line fetches what its request returned. Usually takes a moment.",
-    "screenshot": "ask-cmdr-tools.png"
+    "screenshot": "ask-cmdr-tools.png",
+    "visibility": "screenReader"
   },
   "askCmdr.tool.preview.given": "Showed the model {givenText} of {totalText}",
   "@askCmdr.tool.preview.given": {
@@ -1024,7 +1080,8 @@
   "askCmdr.tool.preview.copyLabel": "Copy the whole result as JSON",
   "@askCmdr.tool.preview.copyLabel": {
     "description": "Accessible name of the Copy button in an opened Ask Cmdr tool line. Screen readers announce it; it isn’t shown. Keep “JSON” as is (a text format).",
-    "screenshot": "ask-cmdr-tools.png"
+    "screenshot": "ask-cmdr-tools.png",
+    "visibility": "screenReader"
   },
   "askCmdr.tool.preview.copied": "Copied",
   "@askCmdr.tool.preview.copied": {
@@ -1052,7 +1109,7 @@
     "placeholders": {
       "parts": "Counts already joined into a list, for example “6 folders, 2 searches”."
     },
-    "screenshot": "ask-cmdr-tools.png"
+    "screenshot": "ask-cmdr-every-tool-running.png"
   },
   "askCmdr.toolGroup.folders": "{count, plural, one {{countText} folder} other {{countText} folders}}",
   "@askCmdr.toolGroup.folders": {
@@ -1061,7 +1118,7 @@
       "countText": "How many, as a formatted number.",
       "count": "The same count as a number, to pick the plural form."
     },
-    "screenshot": "ask-cmdr-every-tool.png"
+    "screenshot": "ask-cmdr-every-tool-running.png"
   },
   "askCmdr.toolGroup.files": "{count, plural, one {{countText} file} other {{countText} files}}",
   "@askCmdr.toolGroup.files": {
@@ -1070,7 +1127,7 @@
       "countText": "How many, as a formatted number.",
       "count": "The same count as a number, to pick the plural form."
     },
-    "screenshot": "ask-cmdr-every-tool.png"
+    "screenshot": "ask-cmdr-every-tool-running.png"
   },
   "askCmdr.toolGroup.searches": "{count, plural, one {{countText} search} other {{countText} searches}}",
   "@askCmdr.toolGroup.searches": {
@@ -1079,7 +1136,7 @@
       "countText": "How many, as a formatted number.",
       "count": "The same count as a number, to pick the plural form."
     },
-    "screenshot": "ask-cmdr-every-tool.png"
+    "screenshot": "ask-cmdr-every-tool-running.png"
   },
   "askCmdr.toolGroup.checks": "{count, plural, one {{countText} check} other {{countText} checks}}",
   "@askCmdr.toolGroup.checks": {
@@ -1107,7 +1164,7 @@
       "countText": "How many, as a formatted number.",
       "count": "The same count as a number, to pick the plural form."
     },
-    "screenshot": "ask-cmdr-every-tool.png"
+    "screenshot": "ask-cmdr-every-tool-running.png"
   },
   "askCmdr.toolGroup.other": "{count, plural, one {{countText} other step} other {{countText} other steps}}",
   "@askCmdr.toolGroup.other": {
@@ -1128,7 +1185,7 @@
       "tokensText": "How many tokens, already formatted: exact below 2,000 (like 1,234), compact above (like 194.8k or 1.3M).",
       "tokens": "The same count as a number, to pick the plural form."
     },
-    "screenshot": "ask-cmdr-tools.png"
+    "screenshot": "ask-cmdr-every-tool-page-2.png"
   },
   "askCmdr.turnStats.summaryNoDuration": "{calls, plural, one {{callsText} tool call} other {{callsText} tool calls}} · {tokens, plural, one {{tokensText} token} other {{tokensText} tokens}}",
   "@askCmdr.turnStats.summaryNoDuration": {
@@ -1151,14 +1208,21 @@
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "The quiet stats line at the end of an Ask Cmdr reply, pictured here. Your string is another form of it."
   },
-  "askCmdr.error.noKey": "Add your API key in settings to start chatting.",
+  "askCmdr.error.noKey": "{platform, select, windows {Add your API key in settings to start chatting.} linuxGnome {Add your API key in preferences to start chatting.} linuxKde {Add your API key in Configure Cmdr to start chatting.} other {Add your API key in settings to start chatting.}}",
   "@askCmdr.error.noKey": {
-    "description": "Shown when the chosen AI provider has no API key. Friendly and actionable; avoids the words error and failed.",
-    "screenshot": "ask-cmdr-errors.png"
+    "description": "Shown when the chosen AI provider has no API key. Friendly and actionable; avoids the words error and failed. The `linuxGnome` and `linuxKde` branches name Cmdr’s settings window the way that desktop titles it (settings.window.title): “Preferences” on GNOME, “Configure Cmdr” on KDE. The `windows` branch repeats the English on purpose: give it the word Windows uses for an app’s settings in your language (Microsoft’s, which can differ from Apple’s), the same word settings.window.title’s `windows` branch uses. The `linuxKde` branch names the window “Configure Cmdr”, capitalized as a name, where the other branches write a lowercase generic word.",
+    "identicalBranches": {
+      "windows": "Microsoft’s word for an app’s settings can differ from Apple’s in a translation (French Paramètres, Réglages), so Windows needs its own branch to translate."
+    },
+    "screenshot": "ask-cmdr-chat.png",
+    "screenshotNote": "A line in the Ask Cmdr thread, under a message like the one pictured here, saying why the assistant couldn’t answer. This screenshot doesn’t show that line."
   },
-  "askCmdr.error.notConfigured": "Chatting needs an AI provider. Turn one on in settings.",
+  "askCmdr.error.notConfigured": "{platform, select, windows {Chatting needs an AI provider. Turn one on in settings.} linuxGnome {Chatting needs an AI provider. Turn one on in preferences.} linuxKde {Chatting needs an AI provider. Turn one on in Configure Cmdr.} other {Chatting needs an AI provider. Turn one on in settings.}}",
   "@askCmdr.error.notConfigured": {
-    "description": "Shown when no AI provider is set up. Friendly and actionable; avoids the words error and failed.",
+    "description": "Shown when no AI provider is set up. Friendly and actionable; avoids the words error and failed. The `linuxGnome` and `linuxKde` branches name Cmdr’s settings window the way that desktop titles it (settings.window.title): “Preferences” on GNOME, “Configure Cmdr” on KDE. The `windows` branch repeats the English on purpose: give it the word Windows uses for an app’s settings in your language (Microsoft’s, which can differ from Apple’s), the same word settings.window.title’s `windows` branch uses. The `linuxKde` branch names the window “Configure Cmdr”, capitalized as a name, where the other branches write a lowercase generic word.",
+    "identicalBranches": {
+      "windows": "Microsoft’s word for an app’s settings can differ from Apple’s in a translation (French Paramètres, Réglages), so Windows needs its own branch to translate."
+    },
     "screenshot": "ask-cmdr-errors.png"
   },
   "askCmdr.error.askCmdrOff": "Ask Cmdr is off.",
@@ -1167,9 +1231,12 @@
     "screenshot": "ask-cmdr-chat.png",
     "screenshotNote": "A line in the Ask Cmdr thread, under a message like the one pictured here, saying why the assistant couldn’t answer. This screenshot doesn’t show that line."
   },
-  "askCmdr.error.noCloudConsent": "Cloud AI is off. Allow it in Settings > AI.",
+  "askCmdr.error.noCloudConsent": "{platform, select, windows {Cloud AI is off. Allow it in Settings > AI.} linuxGnome {Cloud AI is off. Allow it in Preferences > AI.} linuxKde {Cloud AI is off. Allow it in Configure Cmdr > AI.} other {Cloud AI is off. Allow it in Settings > AI.}}",
   "@askCmdr.error.noCloudConsent": {
-    "description": "Shown in the Ask Cmdr side panel in the rare case a message was sent while the Allow cloud AI switch was off, so nothing was sent. \"it\" is cloud AI; Settings > AI is a navigation path, keep it as shown.",
+    "description": "Shown in the Ask Cmdr side panel in the rare case a message was sent while the Allow cloud AI switch was off, so nothing was sent. \"it\" is cloud AI; Settings > AI is a navigation path, keep it as shown. The `linuxGnome` and `linuxKde` branches name Cmdr’s settings window the way that desktop titles it (settings.window.title): “Preferences” on GNOME, “Configure Cmdr” on KDE. The `windows` branch repeats the English on purpose: give it the word Windows uses for an app’s settings in your language (Microsoft’s, which can differ from Apple’s), the same word settings.window.title’s `windows` branch uses.",
+    "identicalBranches": {
+      "windows": "Microsoft’s word for an app’s settings can differ from Apple’s in a translation (French Paramètres, Réglages), so Windows needs its own branch to translate."
+    },
     "screenshot": "ask-cmdr-chat.png",
     "screenshotNote": "A line in the Ask Cmdr thread, under a message like the one pictured here, saying why the assistant couldn’t answer. This screenshot doesn’t show that line."
   },
@@ -1195,9 +1262,12 @@
     "description": "Shown when the AI request timed out. Friendly; avoids the words error and failed.",
     "screenshot": "ask-cmdr-errors.png"
   },
-  "askCmdr.error.authFailed": "The provider didn’t accept your API key. Check it in settings.",
+  "askCmdr.error.authFailed": "{platform, select, windows {The provider didn’t accept your API key. Check it in settings.} linuxGnome {The provider didn’t accept your API key. Check it in preferences.} linuxKde {The provider didn’t accept your API key. Check it in Configure Cmdr.} other {The provider didn’t accept your API key. Check it in settings.}}",
   "@askCmdr.error.authFailed": {
-    "description": "Shown when the provider rejected the API key. Friendly and actionable; avoids the words error and failed. The apostrophe is U+2019.",
+    "description": "Shown when the provider rejected the API key. Friendly and actionable; avoids the words error and failed. The apostrophe is U+2019. The `linuxGnome` and `linuxKde` branches name Cmdr’s settings window the way that desktop titles it (settings.window.title): “Preferences” on GNOME, “Configure Cmdr” on KDE. The `windows` branch repeats the English on purpose: give it the word Windows uses for an app’s settings in your language (Microsoft’s, which can differ from Apple’s), the same word settings.window.title’s `windows` branch uses. The `linuxKde` branch names the window “Configure Cmdr”, capitalized as a name, where the other branches write a lowercase generic word.",
+    "identicalBranches": {
+      "windows": "Microsoft’s word for an app’s settings can differ from Apple’s in a translation (French Paramètres, Réglages), so Windows needs its own branch to translate."
+    },
     "screenshot": "ask-cmdr-errors.png"
   },
   "askCmdr.error.rateLimited": "The provider is busy or you’re out of quota. Try again in a bit.",
@@ -1205,33 +1275,45 @@
     "description": "Shown when the provider is rate-limiting or the account is out of quota. Friendly; avoids the words error and failed. The apostrophe is U+2019.",
     "screenshot": "ask-cmdr-errors.png"
   },
-  "askCmdr.error.modelNotInPlan.named": "Your {provider} plan doesn’t include this model. Pick another model in settings, or upgrade your plan.",
+  "askCmdr.error.modelNotInPlan.named": "{platform, select, windows {Your {provider} plan doesn’t include this model. Pick another model in settings, or upgrade your plan.} linuxGnome {Your {provider} plan doesn’t include this model. Pick another model in preferences, or upgrade your plan.} linuxKde {Your {provider} plan doesn’t include this model. Pick another model in Configure Cmdr, or upgrade your plan.} other {Your {provider} plan doesn’t include this model. Pick another model in settings, or upgrade your plan.}}",
   "@askCmdr.error.modelNotInPlan.named": {
-    "description": "Shown in the Ask Cmdr chat when the AI provider refused the request because the person's plan doesn't include the chosen model at all (for example, a free Mistral plan and a model only paid plans get). Every message gets the same answer, so waiting won't help; it says what does. Different from askCmdr.error.rateLimited, which is about the provider being busy. The provider's own explanation shows on a line under this one. Friendly and actionable; avoids the words error and failed. The apostrophe is U+2019. Sentence case.",
+    "description": "Shown in the Ask Cmdr chat when the AI provider refused the request because the person's plan doesn't include the chosen model at all (for example, a free Mistral plan and a model only paid plans get). Every message gets the same answer, so waiting won't help; it says what does. Different from askCmdr.error.rateLimited, which is about the provider being busy. The provider's own explanation shows on a line under this one. Friendly and actionable; avoids the words error and failed. The apostrophe is U+2019. Sentence case. The `linuxGnome` and `linuxKde` branches name Cmdr’s settings window the way that desktop titles it (settings.window.title): “Preferences” on GNOME, “Configure Cmdr” on KDE. The `windows` branch repeats the English on purpose: give it the word Windows uses for an app’s settings in your language (Microsoft’s, which can differ from Apple’s), the same word settings.window.title’s `windows` branch uses. The `linuxKde` branch names the window “Configure Cmdr”, capitalized as a name, where the other branches write a lowercase generic word.",
+    "identicalBranches": {
+      "windows": "Microsoft’s word for an app’s settings can differ from Apple’s in a translation (French Paramètres, Réglages), so Windows needs its own branch to translate."
+    },
     "placeholders": {
       "provider": "The AI provider's brand name, never translated (for example Mistral AI)."
     },
     "screenshot": "ask-cmdr-chat.png",
     "screenshotNote": "A line in the Ask Cmdr thread, under a message like the one pictured here, saying why the assistant couldn’t answer. This screenshot doesn’t show that line."
   },
-  "askCmdr.error.modelNotInPlan.unnamed": "Your plan with this AI provider doesn’t include this model. Pick another model in settings, or upgrade your plan.",
+  "askCmdr.error.modelNotInPlan.unnamed": "{platform, select, windows {Your plan with this AI provider doesn’t include this model. Pick another model in settings, or upgrade your plan.} linuxGnome {Your plan with this AI provider doesn’t include this model. Pick another model in preferences, or upgrade your plan.} linuxKde {Your plan with this AI provider doesn’t include this model. Pick another model in Configure Cmdr, or upgrade your plan.} other {Your plan with this AI provider doesn’t include this model. Pick another model in settings, or upgrade your plan.}}",
   "@askCmdr.error.modelNotInPlan.unnamed": {
-    "description": "The same message as askCmdr.error.modelNotInPlan.named, for a provider Cmdr has no name for (a custom endpoint). Shown in the Ask Cmdr chat when the person's plan doesn't include the chosen model at all, so every message gets the same answer and waiting won't help. Friendly and actionable; avoids the words error and failed. The apostrophe is U+2019. Sentence case.",
+    "description": "The same message as askCmdr.error.modelNotInPlan.named, for a provider Cmdr has no name for (a custom endpoint). Shown in the Ask Cmdr chat when the person's plan doesn't include the chosen model at all, so every message gets the same answer and waiting won't help. Friendly and actionable; avoids the words error and failed. The apostrophe is U+2019. Sentence case. The `linuxGnome` and `linuxKde` branches name Cmdr’s settings window the way that desktop titles it (settings.window.title): “Preferences” on GNOME, “Configure Cmdr” on KDE. The `windows` branch repeats the English on purpose: give it the word Windows uses for an app’s settings in your language (Microsoft’s, which can differ from Apple’s), the same word settings.window.title’s `windows` branch uses. The `linuxKde` branch names the window “Configure Cmdr”, capitalized as a name, where the other branches write a lowercase generic word.",
+    "identicalBranches": {
+      "windows": "Microsoft’s word for an app’s settings can differ from Apple’s in a translation (French Paramètres, Réglages), so Windows needs its own branch to translate."
+    },
     "screenshot": "ask-cmdr-chat.png",
     "screenshotNote": "A line in the Ask Cmdr thread, under a message like the one pictured here, saying why the assistant couldn’t answer. This screenshot doesn’t show that line."
   },
-  "askCmdr.error.requestTooLarge.named": "{provider} turned this down: your plan’s limit is smaller than one request from Cmdr, which always carries its instructions. A shorter message won’t help. Try a bigger plan with {provider}, or pick another provider in settings.",
+  "askCmdr.error.requestTooLarge.named": "{platform, select, windows {{provider} turned this down: your plan’s limit is smaller than one request from Cmdr, which always carries its instructions. A shorter message won’t help. Try a bigger plan with {provider}, or pick another provider in settings.} linuxGnome {{provider} turned this down: your plan’s limit is smaller than one request from Cmdr, which always carries its instructions. A shorter message won’t help. Try a bigger plan with {provider}, or pick another provider in preferences.} linuxKde {{provider} turned this down: your plan’s limit is smaller than one request from Cmdr, which always carries its instructions. A shorter message won’t help. Try a bigger plan with {provider}, or pick another provider in Configure Cmdr.} other {{provider} turned this down: your plan’s limit is smaller than one request from Cmdr, which always carries its instructions. A shorter message won’t help. Try a bigger plan with {provider}, or pick another provider in settings.}}",
   "@askCmdr.error.requestTooLarge.named": {
-    "description": "Shown in the Ask Cmdr chat when the AI provider refused the request as too large for the person's plan. This happens on plans with a small per-minute limit (Groq's free tier, for example): every request Cmdr sends includes its own instructions to the model, which alone are over that limit, so every message is refused no matter how short. Makes clear the limit is the provider's, not Cmdr's, and says what helps. The provider's own explanation shows on a line under this one. Friendly and actionable; avoids the words error and failed. The apostrophes are U+2019. Sentence case.",
+    "description": "Shown in the Ask Cmdr chat when the AI provider refused the request as too large for the person's plan. This happens on plans with a small per-minute limit (Groq's free tier, for example): every request Cmdr sends includes its own instructions to the model, which alone are over that limit, so every message is refused no matter how short. Makes clear the limit is the provider's, not Cmdr's, and says what helps. The provider's own explanation shows on a line under this one. Friendly and actionable; avoids the words error and failed. The apostrophes are U+2019. Sentence case. The `linuxGnome` and `linuxKde` branches name Cmdr’s settings window the way that desktop titles it (settings.window.title): “Preferences” on GNOME, “Configure Cmdr” on KDE. The `windows` branch repeats the English on purpose: give it the word Windows uses for an app’s settings in your language (Microsoft’s, which can differ from Apple’s), the same word settings.window.title’s `windows` branch uses. The `linuxKde` branch names the window “Configure Cmdr”, capitalized as a name, where the other branches write a lowercase generic word.",
+    "identicalBranches": {
+      "windows": "Microsoft’s word for an app’s settings can differ from Apple’s in a translation (French Paramètres, Réglages), so Windows needs its own branch to translate."
+    },
     "placeholders": {
       "provider": "The AI provider's brand name, never translated (for example Groq)."
     },
     "screenshot": "ask-cmdr-chat.png",
     "screenshotNote": "A line in the Ask Cmdr thread, under a message like the one pictured here, saying why the assistant couldn’t answer. This screenshot doesn’t show that line."
   },
-  "askCmdr.error.requestTooLarge.unnamed": "Your AI provider turned this down: your plan’s limit is smaller than one request from Cmdr, which always carries its instructions. A shorter message won’t help. Try a bigger plan, or pick another provider in settings.",
+  "askCmdr.error.requestTooLarge.unnamed": "{platform, select, windows {Your AI provider turned this down: your plan’s limit is smaller than one request from Cmdr, which always carries its instructions. A shorter message won’t help. Try a bigger plan, or pick another provider in settings.} linuxGnome {Your AI provider turned this down: your plan’s limit is smaller than one request from Cmdr, which always carries its instructions. A shorter message won’t help. Try a bigger plan, or pick another provider in preferences.} linuxKde {Your AI provider turned this down: your plan’s limit is smaller than one request from Cmdr, which always carries its instructions. A shorter message won’t help. Try a bigger plan, or pick another provider in Configure Cmdr.} other {Your AI provider turned this down: your plan’s limit is smaller than one request from Cmdr, which always carries its instructions. A shorter message won’t help. Try a bigger plan, or pick another provider in settings.}}",
   "@askCmdr.error.requestTooLarge.unnamed": {
-    "description": "The same message as askCmdr.error.requestTooLarge.named, for a provider Cmdr has no name for (a custom endpoint or a local server). Shown in the Ask Cmdr chat when the AI provider refused the request as too large for the person's plan: every request Cmdr sends includes its own instructions to the model, which alone are over the plan's limit, so every message is refused no matter how short. Makes clear the limit is the provider's, not Cmdr's, and says what helps. Friendly and actionable; avoids the words error and failed. The apostrophes are U+2019. Sentence case.",
+    "description": "The same message as askCmdr.error.requestTooLarge.named, for a provider Cmdr has no name for (a custom endpoint or a local server). Shown in the Ask Cmdr chat when the AI provider refused the request as too large for the person's plan: every request Cmdr sends includes its own instructions to the model, which alone are over the plan's limit, so every message is refused no matter how short. Makes clear the limit is the provider's, not Cmdr's, and says what helps. Friendly and actionable; avoids the words error and failed. The apostrophes are U+2019. Sentence case. The `linuxGnome` and `linuxKde` branches name Cmdr’s settings window the way that desktop titles it (settings.window.title): “Preferences” on GNOME, “Configure Cmdr” on KDE. The `windows` branch repeats the English on purpose: give it the word Windows uses for an app’s settings in your language (Microsoft’s, which can differ from Apple’s), the same word settings.window.title’s `windows` branch uses. The `linuxKde` branch names the window “Configure Cmdr”, capitalized as a name, where the other branches write a lowercase generic word.",
+    "identicalBranches": {
+      "windows": "Microsoft’s word for an app’s settings can differ from Apple’s in a translation (French Paramètres, Réglages), so Windows needs its own branch to translate."
+    },
     "screenshot": "ask-cmdr-chat.png",
     "screenshotNote": "A line in the Ask Cmdr thread, under a message like the one pictured here, saying why the assistant couldn’t answer. This screenshot doesn’t show that line."
   },
@@ -1355,6 +1437,15 @@
     "screenshot": "ask-cmdr-chat.png",
     "screenshotNote": "A line in the Ask Cmdr thread, under a message like the one pictured here, saying why the assistant couldn’t answer. This screenshot doesn’t show that line."
   },
+  "askCmdr.error.notAnAiApi": "{platform, select, windows {The endpoint address set for your AI service doesn’t answer like an AI service, so no reply came back. Check the endpoint URL in settings, under AI.} linuxGnome {The endpoint address set for your AI service doesn’t answer like an AI service, so no reply came back. Check the endpoint URL in preferences, under AI.} linuxKde {The endpoint address set for your AI service doesn’t answer like an AI service, so no reply came back. Check the endpoint URL in Configure Cmdr, under AI.} other {The endpoint address set for your AI service doesn’t answer like an AI service, so no reply came back. Check the endpoint URL in settings, under AI.}}",
+  "@askCmdr.error.notAnAiApi": {
+    "description": "Shown under a chat message when the custom AI endpoint address the user set answered with something that isn’t an AI service (usually a website or a sign-in page), so the assistant couldn’t reply. A smaller technical line like \"HTTP 200, text/html\" shows underneath. Friendly and actionable; avoids the words error and failed. Keep \"URL\" and \"AI\" verbatim. The apostrophe is U+2019. The `linuxGnome` and `linuxKde` branches name Cmdr’s settings window the way that desktop titles it (settings.window.title): “Preferences” on GNOME, “Configure Cmdr” on KDE. The `windows` branch repeats the English on purpose: give it the word Windows uses for an app’s settings in your language, the same word settings.window.title’s `windows` branch uses.",
+    "identicalBranches": {
+      "windows": "Microsoft’s word for an app’s settings can differ from Apple’s in a translation (French Paramètres, Réglages), so Windows needs its own branch to translate."
+    },
+    "screenshot": "ask-cmdr-chat.png",
+    "screenshotNote": "A line in the Ask Cmdr thread, under a message like the one pictured here, saying why the assistant couldn’t answer. This screenshot doesn’t show that line."
+  },
   "askCmdr.error.provider": "Something went wrong on the provider’s side. Try again?",
   "@askCmdr.error.provider": {
     "description": "Shown for any other provider-side problem. Friendly; avoids the words error and failed. The apostrophe is U+2019.",
@@ -1381,11 +1472,13 @@
   },
   "askCmdr.find.region": "Find in chat",
   "@askCmdr.find.region": {
-    "description": "Accessible name of the find bar that opens at the top of the Ask Cmdr chat (Cmd+F while the chat has focus). Screen readers announce it as a search landmark. Sentence case."
+    "description": "Accessible name of the find bar that opens at the top of the Ask Cmdr chat (Cmd+F while the chat has focus). Screen readers announce it as a search landmark. Sentence case.",
+    "visibility": "screenReader"
   },
   "askCmdr.find.ariaLabel": "Find in this chat",
   "@askCmdr.find.ariaLabel": {
-    "description": "Accessible name of the text field in the Ask Cmdr find bar, where the user types words to find in the open conversation. Sentence case."
+    "description": "Accessible name of the text field in the Ask Cmdr find bar, where the user types words to find in the open conversation. Sentence case.",
+    "visibility": "screenReader"
   },
   "askCmdr.find.placeholder": "Find in chat…",
   "@askCmdr.find.placeholder": {
@@ -1398,7 +1491,7 @@
   "askCmdr.threads.open": "Chats",
   "@askCmdr.threads.open": {
     "description": "Accessible label and tooltip for the rail header button that opens the list of past Ask Cmdr chats. Sentence case.",
-    "screenshot": "ask-cmdr-empty.png"
+    "screenshot": "ask-cmdr-sessions.png"
   },
   "askCmdr.sessions.title": "Chats",
   "@askCmdr.sessions.title": {
@@ -1408,7 +1501,8 @@
   "askCmdr.sessions.back": "Back to chat",
   "@askCmdr.sessions.back": {
     "description": "Accessible label for the button that closes the chats list and returns to the active conversation. Sentence case.",
-    "screenshot": "ask-cmdr-sessions.png"
+    "screenshot": "ask-cmdr-sessions.png",
+    "visibility": "screenReader"
   },
   "askCmdr.sessions.searchPlaceholder": "Search your chats…",
   "@askCmdr.sessions.searchPlaceholder": {
@@ -1418,7 +1512,8 @@
   "askCmdr.sessions.searchLabel": "Search chats",
   "@askCmdr.sessions.searchLabel": {
     "description": "Accessible label for the Ask Cmdr chats search input. Sentence case.",
-    "screenshot": "ask-cmdr-sessions.png"
+    "screenshot": "ask-cmdr-sessions.png",
+    "visibility": "screenReader"
   },
   "askCmdr.sessions.empty": "No chats yet",
   "@askCmdr.sessions.empty": {
@@ -1467,17 +1562,20 @@
   "askCmdr.sessions.renameLabel": "Chat title",
   "@askCmdr.sessions.renameLabel": {
     "description": "Accessible label for the inline text box that edits a chat's title. Sentence case.",
-    "screenshot": "ask-cmdr-sessions-rename.png"
+    "screenshot": "ask-cmdr-sessions-rename.png",
+    "visibility": "screenReader"
   },
   "askCmdr.sessions.archive": "Archive chat",
   "@askCmdr.sessions.archive": {
     "description": "Accessible label for the button that archives a chat (hides it from the active list, no delete). VERB phrase naming its object, so it never reads as the noun “archive” (a zip file). Sentence case.",
-    "screenshot": "ask-cmdr-sessions.png"
+    "screenshot": "ask-cmdr-sessions.png",
+    "visibility": "screenReader"
   },
   "askCmdr.sessions.unarchive": "Unarchive",
   "@askCmdr.sessions.unarchive": {
     "description": "Accessible label for the button that restores an archived chat to the active list. Sentence case.",
-    "screenshot": "ask-cmdr-sessions-archived.png"
+    "screenshot": "ask-cmdr-sessions-archived.png",
+    "visibility": "screenReader"
   },
   "askCmdr.sessions.archivedBadge": "Archived",
   "@askCmdr.sessions.archivedBadge": {
@@ -1487,13 +1585,15 @@
   "askCmdr.sessions.clearSearch": "Clear search",
   "@askCmdr.sessions.clearSearch": {
     "description": "Accessible label and tooltip for the small × button at the end of the chats search box, which empties the box and brings back the full list of chats. Sentence case.",
-    "screenshot": "ask-cmdr-sessions-no-results.png"
+    "screenshot": "ask-cmdr-sessions-no-results.png",
+    "visibility": "screenReader"
   },
   "askCmdr.sessions.resultsLabel": "Matching chats",
   "@askCmdr.sessions.resultsLabel": {
     "description": "Accessible name a screen reader gives the list of chats that match what the user typed in the chats search box. Not shown on screen. Sentence case.",
     "screenshot": "ask-cmdr-sessions.png",
-    "screenshotNote": "The Ask Cmdr chats panel, pictured here. Your string belongs to another state of it: nothing to list, an archived chat, or a row being renamed."
+    "screenshotNote": "The Ask Cmdr chats panel, pictured here. Your string belongs to another state of it: nothing to list, an archived chat, or a row being renamed.",
+    "visibility": "screenReader"
   },
   "askCmdr.sessions.resultCount": "{count, plural, one {{countText} chat} other {{countText} chats}}",
   "@askCmdr.sessions.resultCount": {
@@ -1503,7 +1603,8 @@
       "count": "the same number as a raw integer, only for choosing the plural form"
     },
     "screenshot": "ask-cmdr-sessions.png",
-    "screenshotNote": "The Ask Cmdr chats panel, pictured here. Your string belongs to another state of it: nothing to list, an archived chat, or a row being renamed."
+    "screenshotNote": "The Ask Cmdr chats panel, pictured here. Your string belongs to another state of it: nothing to list, an archived chat, or a row being renamed.",
+    "visibility": "screenReader"
   },
   "askCmdr.sessions.wakeTitle": "{otherCount, plural, =0 {Activity in {folder}} one {Activity in {folder} and {otherCountText} other folder} other {Activity in {folder} and {otherCountText} other folders}}",
   "@askCmdr.sessions.wakeTitle": {
@@ -1513,12 +1614,13 @@
       "otherCountText": "how many other folders had changes, formatted for the language",
       "otherCount": "the same number as a raw integer, only for choosing the plural form; 0 means only the one folder"
     },
-    "screenshot": "ask-cmdr-wake-digest.png"
+    "screenshot": "ask-cmdr-sessions-rename.png"
   },
   "askCmdr.composer.attach": "Ask about selection",
   "@askCmdr.composer.attach": {
     "description": "Button in the composer that attaches the file or folder selected in the active pane, so the user can ask about it. Sentence case.",
-    "screenshot": "ask-cmdr-empty.png"
+    "screenshot": "ask-cmdr-empty.png",
+    "screenshotNote": "Your string isn’t visible in this screenshot. It shows up in another state of this screen, like an open menu or tooltip, a running step, or further down a list. Use the description for the meaning and this image for the context."
   },
   "askCmdr.composer.selectionCapped": "Attached the first {attachedText} of {totalText} selected {total, plural, one {item} other {items}}.",
   "@askCmdr.composer.selectionCapped": {
@@ -1536,34 +1638,50 @@
   "askCmdr.composer.sendNeedsProvider": "Set up an AI provider to send",
   "@askCmdr.composer.sendNeedsProvider": {
     "description": "Tooltip on the Ask Cmdr Send button while it's disabled because no AI provider is ready (none picked, a missing API key, or local AI not set up). A yellow notice at the top of the panel says which and links to settings. Sentence case, no period.",
-    "screenshot": "ask-cmdr-provider-off.png"
+    "screenshot": "ask-cmdr-provider-off.png",
+    "visibility": "tooltip"
   },
-  "askCmdr.providerNotice.off": "Ask Cmdr needs an AI provider to chat. Pick one in Settings.",
+  "askCmdr.providerNotice.off": "{platform, select, windows {Ask Cmdr needs an AI provider to chat. Pick one in Settings.} linuxGnome {Ask Cmdr needs an AI provider to chat. Pick one in Preferences.} linuxKde {Ask Cmdr needs an AI provider to chat. Pick one in Configure Cmdr.} other {Ask Cmdr needs an AI provider to chat. Pick one in Settings.}}",
   "@askCmdr.providerNotice.off": {
-    "description": "Yellow notice at the top of the Ask Cmdr side panel when the AI provider is set to off (the default), so nothing can be sent. A link that opens Settings > AI > Provider follows. Friendly and actionable; avoids the words error and failed.",
+    "description": "Yellow notice at the top of the Ask Cmdr side panel when the AI provider is set to off (the default), so nothing can be sent. A link that opens Settings > AI > Provider follows. Friendly and actionable; avoids the words error and failed. The `linuxGnome` and `linuxKde` branches name Cmdr’s settings window the way that desktop titles it (settings.window.title): “Preferences” on GNOME, “Configure Cmdr” on KDE. The `windows` branch repeats the English on purpose: give it the word Windows uses for an app’s settings in your language (Microsoft’s, which can differ from Apple’s), the same word settings.window.title’s `windows` branch uses.",
+    "identicalBranches": {
+      "windows": "Microsoft’s word for an app’s settings can differ from Apple’s in a translation (French Paramètres, Réglages), so Windows needs its own branch to translate."
+    },
     "screenshot": "ask-cmdr-provider-off.png"
   },
-  "askCmdr.providerNotice.cloudNeedsKey": "Your cloud AI provider needs an API key before Ask Cmdr can chat. Add it in Settings.",
+  "askCmdr.providerNotice.cloudNeedsKey": "{platform, select, windows {Your cloud AI provider needs an API key before Ask Cmdr can chat. Add it in Settings.} linuxGnome {Your cloud AI provider needs an API key before Ask Cmdr can chat. Add it in Preferences.} linuxKde {Your cloud AI provider needs an API key before Ask Cmdr can chat. Add it in Configure Cmdr.} other {Your cloud AI provider needs an API key before Ask Cmdr can chat. Add it in Settings.}}",
   "@askCmdr.providerNotice.cloudNeedsKey": {
-    "description": "Yellow notice at the top of the Ask Cmdr side panel when cloud AI is picked but its provider has no API key saved yet. A link that opens Settings > AI > Provider follows. Friendly and actionable; avoids the words error and failed.",
+    "description": "Yellow notice at the top of the Ask Cmdr side panel when cloud AI is picked but its provider has no API key saved yet. A link that opens Settings > AI > Provider follows. Friendly and actionable; avoids the words error and failed. The `linuxGnome` and `linuxKde` branches name Cmdr’s settings window the way that desktop titles it (settings.window.title): “Preferences” on GNOME, “Configure Cmdr” on KDE. The `windows` branch repeats the English on purpose: give it the word Windows uses for an app’s settings in your language (Microsoft’s, which can differ from Apple’s), the same word settings.window.title’s `windows` branch uses.",
+    "identicalBranches": {
+      "windows": "Microsoft’s word for an app’s settings can differ from Apple’s in a translation (French Paramètres, Réglages), so Windows needs its own branch to translate."
+    },
     "screenshot": "ask-cmdr-empty.png",
     "screenshotNote": "A yellow notice at the top of the Ask Cmdr panel pictured here, shown while no AI provider is ready, with a link to the settings. This screenshot doesn’t show it."
   },
-  "askCmdr.providerNotice.cloudNeedsEndpoint": "Your cloud AI provider needs an address before Ask Cmdr can chat. Add it in Settings.",
+  "askCmdr.providerNotice.cloudNeedsEndpoint": "{platform, select, windows {Your cloud AI provider needs an address before Ask Cmdr can chat. Add it in Settings.} linuxGnome {Your cloud AI provider needs an address before Ask Cmdr can chat. Add it in Preferences.} linuxKde {Your cloud AI provider needs an address before Ask Cmdr can chat. Add it in Configure Cmdr.} other {Your cloud AI provider needs an address before Ask Cmdr can chat. Add it in Settings.}}",
   "@askCmdr.providerNotice.cloudNeedsEndpoint": {
-    "description": "Yellow notice at the top of the Ask Cmdr side panel when cloud AI is picked with a custom provider whose server address (URL) is blank. A link that opens Settings > AI > Provider follows. Friendly and actionable; avoids the words error and failed.",
+    "description": "Yellow notice at the top of the Ask Cmdr side panel when cloud AI is picked with a custom provider whose server address (URL) is blank. A link that opens Settings > AI > Provider follows. Friendly and actionable; avoids the words error and failed. The `linuxGnome` and `linuxKde` branches name Cmdr’s settings window the way that desktop titles it (settings.window.title): “Preferences” on GNOME, “Configure Cmdr” on KDE. The `windows` branch repeats the English on purpose: give it the word Windows uses for an app’s settings in your language (Microsoft’s, which can differ from Apple’s), the same word settings.window.title’s `windows` branch uses.",
+    "identicalBranches": {
+      "windows": "Microsoft’s word for an app’s settings can differ from Apple’s in a translation (French Paramètres, Réglages), so Windows needs its own branch to translate."
+    },
     "screenshot": "ask-cmdr-empty.png",
     "screenshotNote": "A yellow notice at the top of the Ask Cmdr panel pictured here, shown while no AI provider is ready, with a link to the settings. This screenshot doesn’t show it."
   },
-  "askCmdr.providerNotice.localNotSetUp": "Local AI isn’t downloaded yet, so Ask Cmdr can’t chat. Set it up in Settings.",
+  "askCmdr.providerNotice.localNotSetUp": "{platform, select, windows {Local AI isn’t downloaded yet, so Ask Cmdr can’t chat. Set it up in Settings.} linuxGnome {Local AI isn’t downloaded yet, so Ask Cmdr can’t chat. Set it up in Preferences.} linuxKde {Local AI isn’t downloaded yet, so Ask Cmdr can’t chat. Set it up in Configure Cmdr.} other {Local AI isn’t downloaded yet, so Ask Cmdr can’t chat. Set it up in Settings.}}",
   "@askCmdr.providerNotice.localNotSetUp": {
-    "description": "Yellow notice at the top of the Ask Cmdr side panel when local (on-device) AI is picked but its model isn't downloaded yet (or is still downloading). A link that opens Settings > AI > Provider follows. Friendly; avoids the words error and failed. The apostrophes are U+2019.",
+    "description": "Yellow notice at the top of the Ask Cmdr side panel when local (on-device) AI is picked but its model isn't downloaded yet (or is still downloading). A link that opens Settings > AI > Provider follows. Friendly; avoids the words error and failed. The apostrophes are U+2019. The `linuxGnome` and `linuxKde` branches name Cmdr’s settings window the way that desktop titles it (settings.window.title): “Preferences” on GNOME, “Configure Cmdr” on KDE. The `windows` branch repeats the English on purpose: give it the word Windows uses for an app’s settings in your language (Microsoft’s, which can differ from Apple’s), the same word settings.window.title’s `windows` branch uses.",
+    "identicalBranches": {
+      "windows": "Microsoft’s word for an app’s settings can differ from Apple’s in a translation (French Paramètres, Réglages), so Windows needs its own branch to translate."
+    },
     "screenshot": "ask-cmdr-empty.png",
     "screenshotNote": "A yellow notice at the top of the Ask Cmdr panel pictured here, shown while no AI provider is ready, with a link to the settings. This screenshot doesn’t show it."
   },
-  "askCmdr.providerNotice.localNotRunning": "Local AI isn’t running, so Ask Cmdr can’t chat. Start it in Settings.",
+  "askCmdr.providerNotice.localNotRunning": "{platform, select, windows {Local AI isn’t running, so Ask Cmdr can’t chat. Start it in Settings.} linuxGnome {Local AI isn’t running, so Ask Cmdr can’t chat. Start it in Preferences.} linuxKde {Local AI isn’t running, so Ask Cmdr can’t chat. Start it in Configure Cmdr.} other {Local AI isn’t running, so Ask Cmdr can’t chat. Start it in Settings.}}",
   "@askCmdr.providerNotice.localNotRunning": {
-    "description": "Yellow notice at the top of the Ask Cmdr side panel when local (on-device) AI is picked and downloaded, but its server isn't running. A link that opens Settings > AI > Provider follows. Friendly; avoids the words error and failed. The apostrophes are U+2019.",
+    "description": "Yellow notice at the top of the Ask Cmdr side panel when local (on-device) AI is picked and downloaded, but its server isn't running. A link that opens Settings > AI > Provider follows. Friendly; avoids the words error and failed. The apostrophes are U+2019. The `linuxGnome` and `linuxKde` branches name Cmdr’s settings window the way that desktop titles it (settings.window.title): “Preferences” on GNOME, “Configure Cmdr” on KDE. The `windows` branch repeats the English on purpose: give it the word Windows uses for an app’s settings in your language (Microsoft’s, which can differ from Apple’s), the same word settings.window.title’s `windows` branch uses.",
+    "identicalBranches": {
+      "windows": "Microsoft’s word for an app’s settings can differ from Apple’s in a translation (French Paramètres, Réglages), so Windows needs its own branch to translate."
+    },
     "screenshot": "ask-cmdr-empty.png",
     "screenshotNote": "A yellow notice at the top of the Ask Cmdr panel pictured here, shown while no AI provider is ready, with a link to the settings. This screenshot doesn’t show it."
   },
@@ -1574,7 +1692,8 @@
   },
   "askCmdr.attachment.remove": "Remove attachment",
   "@askCmdr.attachment.remove": {
-    "description": "Accessible label for the small button that removes a staged file or folder attachment from the composer. Sentence case."
+    "description": "Accessible label for the small button that removes a staged file or folder attachment from the composer. Sentence case.",
+    "visibility": "screenReader"
   },
   "askCmdr.gate.off.title": "Ask Cmdr is off",
   "@askCmdr.gate.off.title": {
@@ -1595,9 +1714,12 @@
   "@askCmdr.gate.cloudOff.title": {
     "description": "Heading in the Ask Cmdr side panel when the assistant is on and the AI mode is Cloud, but the Allow cloud AI switch in Settings > AI is off, so nothing can be sent yet. Sentence case, no period."
   },
-  "askCmdr.gate.cloudOff.body": "Ask Cmdr talks to the cloud AI service you set up. Allow cloud AI in Settings first, and you’re ready to chat.",
+  "askCmdr.gate.cloudOff.body": "{platform, select, windows {Ask Cmdr talks to the cloud AI service you set up. Allow cloud AI in Settings first, and you’re ready to chat.} linuxGnome {Ask Cmdr talks to the cloud AI service you set up. Allow cloud AI in Preferences first, and you’re ready to chat.} linuxKde {Ask Cmdr talks to the cloud AI service you set up. Allow cloud AI in Configure Cmdr first, and you’re ready to chat.} other {Ask Cmdr talks to the cloud AI service you set up. Allow cloud AI in Settings first, and you’re ready to chat.}}",
   "@askCmdr.gate.cloudOff.body": {
-    "description": "Line under askCmdr.gate.cloudOff.title in the Ask Cmdr side panel. \"Allow cloud AI\" is the switch label (ai.cloudConsent.label); translate it the same way. A button that opens the AI settings follows. The apostrophe is U+2019."
+    "description": "Line under askCmdr.gate.cloudOff.title in the Ask Cmdr side panel. \"Allow cloud AI\" is the switch label (ai.cloudConsent.label); translate it the same way. A button that opens the AI settings follows. The apostrophe is U+2019. The `linuxGnome` and `linuxKde` branches name Cmdr’s settings window the way that desktop titles it (settings.window.title): “Preferences” on GNOME, “Configure Cmdr” on KDE. The `windows` branch repeats the English on purpose: give it the word Windows uses for an app’s settings in your language (Microsoft’s, which can differ from Apple’s), the same word settings.window.title’s `windows` branch uses.",
+    "identicalBranches": {
+      "windows": "Microsoft’s word for an app’s settings can differ from Apple’s in a translation (French Paramètres, Réglages), so Windows needs its own branch to translate."
+    }
   },
   "askCmdr.gate.cloudOff.openSettings": "Go to AI settings",
   "@askCmdr.gate.cloudOff.openSettings": {
@@ -1614,7 +1736,7 @@
   "askCmdr.forget.confirm": "Forget everything",
   "@askCmdr.forget.confirm": {
     "description": "Destructive confirm button in the \"Forget everything\" dialog, and the label of the button in Settings > Ask Cmdr that opens it. Starts with a verb, sentence case.",
-    "screenshot": "settings-ai-ask-cmdr.png"
+    "screenshot": "settings-ai-ask-cmdr-page-2.png"
   },
   "askCmdr.forget.cancel": "Cancel",
   "@askCmdr.forget.cancel": {
@@ -1660,7 +1782,8 @@
   },
   "askCmdr.cost.estimateTooltip": "An estimate in USD at your provider’s list prices, with cached tokens counted at their lower rate.",
   "@askCmdr.cost.estimateTooltip": {
-    "description": "Tooltip on the estimated cost in the Ask Cmdr chat's footer. It explains the amount is in US dollars, worked out from the provider's published prices, and that tokens the provider served from its prompt cache (the repeated parts of a conversation, which it bills more cheaply) are already priced at that cheaper rate. “USD” is the currency code; keep it. “Provider” is the AI service the person set up."
+    "description": "Tooltip on the estimated cost in the Ask Cmdr chat's footer. It explains the amount is in US dollars, worked out from the provider's published prices, and that tokens the provider served from its prompt cache (the repeated parts of a conversation, which it bills more cheaply) are already priced at that cheaper rate. “USD” is the currency code; keep it. “Provider” is the AI service the person set up.",
+    "visibility": "tooltip"
   },
   "askCmdr.cost.unknown": "cost unknown",
   "@askCmdr.cost.unknown": {
@@ -1669,32 +1792,33 @@
   "askCmdr.cost.label": "This chat’s usage",
   "@askCmdr.cost.label": {
     "description": "Accessible label for the chat's cost footer region (token count and estimated cost). The apostrophe is U+2019.",
-    "screenshot": "ask-cmdr-empty.png"
+    "screenshot": "ask-cmdr-empty.png",
+    "visibility": "screenReader"
   },
   "askCmdr.renameReview.title": "Review file renames",
   "@askCmdr.renameReview.title": {
     "description": "Title of the modal where the user reviews an Ask Cmdr rename proposal before files change.",
-    "screenshot": "ask-cmdr-rename-undo.png"
+    "screenshot": "bulk-rename-review-all-allowed.png"
   },
   "askCmdr.renameReview.description": "Cmdr will rename only the files you allow.",
   "@askCmdr.renameReview.description": {
     "description": "Short explanation under the bulk rename review title. Reassures the user that denied rows will not change.",
-    "screenshot": "ask-cmdr-rename-undo.png"
+    "screenshot": "bulk-rename-review-all-allowed.png"
   },
   "askCmdr.renameReview.originalName": "Current name",
   "@askCmdr.renameReview.originalName": {
-    "description": "Column heading for the original file name in the bulk rename review table.",
-    "screenshot": "ask-cmdr-rename-undo.png"
+    "description": "Column heading for the original filename in the bulk rename review table.",
+    "screenshot": "bulk-rename-review-all-allowed.png"
   },
   "askCmdr.renameReview.newName": "New name",
   "@askCmdr.renameReview.newName": {
-    "description": "Column heading for the proposed file name in the bulk rename review table.",
-    "screenshot": "ask-cmdr-rename-undo.png"
+    "description": "Column heading for the proposed filename in the bulk rename review table.",
+    "screenshot": "bulk-rename-review-all-allowed.png"
   },
   "askCmdr.renameReview.whyThisName": "Why this name",
   "@askCmdr.renameReview.whyThisName": {
     "description": "Column heading for the rightmost bulk rename review column, which shows what each proposed name is based on.",
-    "screenshot": "ask-cmdr-rename-undo.png"
+    "screenshot": "bulk-rename-review-all-allowed.png"
   },
   "askCmdr.renameReview.preview": "Preview",
   "@askCmdr.renameReview.preview": {
@@ -1707,12 +1831,14 @@
     "placeholders": {
       "name": "The file's current name."
     },
-    "screenshot": "ask-cmdr-rename-undo.png"
+    "screenshot": "ask-cmdr-rename-undo.png",
+    "visibility": "screenReader"
   },
   "askCmdr.renameReview.openPreviewTooltip": "Open the file to check the name (Space)",
   "@askCmdr.renameReview.openPreviewTooltip": {
     "description": "Tooltip on the per-row thumbnail button in the bulk rename review. Names the keyboard shortcut that opens the focused row's file.",
-    "screenshot": "ask-cmdr-rename-undo.png"
+    "screenshot": "ask-cmdr-rename-undo.png",
+    "visibility": "tooltip"
   },
   "askCmdr.renameReview.editName": "New name for {name}",
   "@askCmdr.renameReview.editName": {
@@ -1720,7 +1846,8 @@
     "placeholders": {
       "name": "The file's current name."
     },
-    "screenshot": "ask-cmdr-rename-undo.png"
+    "screenshot": "ask-cmdr-rename-undo.png",
+    "visibility": "screenReader"
   },
   "askCmdr.renameReview.nameRejected": "Cmdr can’t use that name. Try a different one.",
   "@askCmdr.renameReview.nameRejected": {
@@ -1740,7 +1867,7 @@
   "askCmdr.renameReview.evidence.filename": "The old name",
   "@askCmdr.renameReview.evidence.filename": {
     "description": "Label shown when a proposed name comes from the file's existing name, with nothing read from inside the file.",
-    "screenshot": "ask-cmdr-rename-undo.png"
+    "screenshot": "bulk-rename-review-some-blocked.png"
   },
   "askCmdr.renameReview.evidence.metadata": "File details, not contents",
   "@askCmdr.renameReview.evidence.metadata": {
@@ -1771,32 +1898,33 @@
   "askCmdr.renameReview.coverageThin": "That’s a small part of the text Cmdr read here. Open the file to check the name.",
   "@askCmdr.renameReview.coverageThin": {
     "description": "Tooltip and accessible label on the warning marker beside a thin coverage figure in the bulk rename review. Tells the user the quote covers only a sliver of the recognized text, so the name deserves a look at the file itself. Never says the name is wrong: Cmdr cannot know that. The apostrophe is a curly typographic apostrophe (U+2019).",
-    "screenshot": "bulk-rename-review-why-this-name.png"
+    "screenshot": "bulk-rename-review-why-this-name.png",
+    "visibility": "tooltip"
   },
   "askCmdr.renameReview.allow": "Allow",
   "@askCmdr.renameReview.allow": {
     "description": "Button that lets one proposed file rename proceed.",
-    "screenshot": "ask-cmdr-rename-undo.png"
+    "screenshot": "bulk-rename-review-all-allowed.png"
   },
   "askCmdr.renameReview.deny": "Deny",
   "@askCmdr.renameReview.deny": {
     "description": "Button that prevents one proposed file rename from proceeding.",
-    "screenshot": "ask-cmdr-rename-undo.png"
+    "screenshot": "bulk-rename-review-all-allowed.png"
   },
   "askCmdr.renameReview.allowAll": "Allow all",
   "@askCmdr.renameReview.allowAll": {
     "description": "Button that allows every currently reviewable rename in the proposal.",
-    "screenshot": "ask-cmdr-rename-undo.png"
+    "screenshot": "bulk-rename-review-all-allowed.png"
   },
   "askCmdr.renameReview.denyAll": "Deny all",
   "@askCmdr.renameReview.denyAll": {
     "description": "Button that denies every rename in the proposal.",
-    "screenshot": "ask-cmdr-rename-undo.png"
+    "screenshot": "bulk-rename-review-all-allowed.png"
   },
   "askCmdr.renameReview.cancel": "Cancel",
   "@askCmdr.renameReview.cancel": {
     "description": "Button that closes the bulk rename review and discards its proposal without renaming files.",
-    "screenshot": "ask-cmdr-rename-undo.png"
+    "screenshot": "bulk-rename-review-all-allowed.png"
   },
   "askCmdr.renameReview.rename": "Rename {count, plural, one {# file} other {# files}}",
   "@askCmdr.renameReview.rename": {
@@ -1819,7 +1947,8 @@
   "askCmdr.renameReview.overwriteTooltip": "Another file already uses this name and isn’t part of this rename plan. This rename is blocked to protect it.",
   "@askCmdr.renameReview.overwriteTooltip": {
     "description": "Accessible tooltip for the overwrite warning badge. Explains that the existing file is outside the rename plan and will not be replaced.",
-    "screenshot": "bulk-rename-review-some-blocked.png"
+    "screenshot": "bulk-rename-review-some-blocked.png",
+    "visibility": "tooltip"
   },
   "askCmdr.renameReview.sourceMissingBadge": "(doesn’t exist)",
   "@askCmdr.renameReview.sourceMissingBadge": {
@@ -1829,7 +1958,34 @@
   "askCmdr.renameReview.sourceMissingTooltip": "This source file no longer exists. It may have been deleted or renamed outside Cmdr.",
   "@askCmdr.renameReview.sourceMissingTooltip": {
     "description": "Accessible tooltip for the missing-source warning badge. Explains that the row is blocked because its original file is gone.",
-    "screenshot": "bulk-rename-review-some-blocked.png"
+    "screenshot": "bulk-rename-review-some-blocked.png",
+    "visibility": "tooltip"
+  },
+  "askCmdr.renameReview.nameNotAllowedBadge": "(not allowed here)",
+  "@askCmdr.renameReview.nameNotAllowedBadge": {
+    "description": "Compact red warning badge beside a bulk rename row whose proposed name the folder’s drive can’t store: too long for it, or a character or ending that drive refuses. The row is blocked. Keep the parentheses.",
+    "screenshot": "bulk-rename-review-all-allowed.png",
+    "screenshotNote": "The rename review, pictured here. Your string is one of its states: checking the names, a check that didn’t finish, or a note about a name it couldn’t keep."
+  },
+  "askCmdr.renameReview.nameNotAllowedTooltip": "This drive can’t store this name. Edit the name to rename this file.",
+  "@askCmdr.renameReview.nameNotAllowedTooltip": {
+    "description": "Accessible tooltip for the not-allowed badge in the bulk rename review. Explains that the folder’s drive refuses the proposed name (too long, or a character it can’t store), and that editing the name in the row unblocks it.",
+    "screenshot": "bulk-rename-review-all-allowed.png",
+    "screenshotNote": "The rename review, pictured here. Your string is one of its states: checking the names, a check that didn’t finish, or a note about a name it couldn’t keep.",
+    "visibility": "tooltip"
+  },
+  "askCmdr.renameReview.notPortableBadge": "(Windows)",
+  "@askCmdr.renameReview.notPortableBadge": {
+    "description": "Compact yellow warning badge beside a proposed filename that the folder’s network share or Windows-formatted drive stores fine, but Windows won’t read as typed (a \":\" in it, a name ending in a period, or a name Windows keeps for devices like CON). The row still renames. Keep the parentheses and keep \"Windows\" as is.",
+    "screenshot": "bulk-rename-review-all-allowed.png",
+    "screenshotNote": "The rename review, pictured here. Your string is one of its states: checking the names, a check that didn’t finish, or a note about a name it couldn’t keep."
+  },
+  "askCmdr.renameReview.notPortableTooltip": "This name won’t work on Windows. Cmdr still renames the file.",
+  "@askCmdr.renameReview.notPortableTooltip": {
+    "description": "Accessible tooltip for the Windows warning badge in the bulk rename review. Explains that the drive takes the name but Windows can’t read it as typed, and that the rename still goes ahead. Keep \"Windows\" as is.",
+    "screenshot": "bulk-rename-review-all-allowed.png",
+    "screenshotNote": "The rename review, pictured here. Your string is one of its states: checking the names, a check that didn’t finish, or a note about a name it couldn’t keep.",
+    "visibility": "tooltip"
   },
   "askCmdr.renameReview.extensionBadge": "(extension)",
   "@askCmdr.renameReview.extensionBadge": {
@@ -1839,7 +1995,8 @@
   "askCmdr.renameReview.extensionTooltip": "Extension changed. The file contents will not be converted.",
   "@askCmdr.renameReview.extensionTooltip": {
     "description": "Accessible tooltip for the extension-change warning badge in the bulk rename review. Explains that renaming an extension does not convert the file format.",
-    "screenshot": "bulk-rename-review-some-blocked.png"
+    "screenshot": "bulk-rename-review-some-blocked.png",
+    "visibility": "tooltip"
   },
   "askCmdr.renameReview.cycleBadge": "(cycle)",
   "@askCmdr.renameReview.cycleBadge": {
@@ -1849,17 +2006,19 @@
   "askCmdr.renameReview.cycleTooltip": "Rename cycle. Cmdr will use one temporary name while rotating these files.",
   "@askCmdr.renameReview.cycleTooltip": {
     "description": "Accessible tooltip for the rename-cycle warning badge. Explains that Cmdr needs one temporary filename to rotate the files safely.",
-    "screenshot": "bulk-rename-review-some-blocked.png"
+    "screenshot": "bulk-rename-review-some-blocked.png",
+    "visibility": "tooltip"
   },
   "askCmdr.renameReview.nothingReadBadge": "(nothing read)",
   "@askCmdr.renameReview.nothingReadBadge": {
     "description": "Compact badge beside a proposed filename in the bulk rename review when Cmdr read nothing inside the file, so the name rests on the old name, the file details, or the user’s instruction. Keep the parentheses.",
-    "screenshot": "ask-cmdr-rename-undo.png"
+    "screenshot": "bulk-rename-review-all-allowed.png"
   },
   "askCmdr.renameReview.nothingReadTooltip": "Cmdr read nothing inside this file. This name comes from the old name, the file’s details, or what you asked for.",
   "@askCmdr.renameReview.nothingReadTooltip": {
     "description": "Accessible tooltip for the nothing-read badge in the bulk rename review. It must stay an honest limit: nothing inside the file was read. Never soften it into something reassuring. The apostrophe is a curly typographic apostrophe (U+2019).",
-    "screenshot": "ask-cmdr-rename-undo.png"
+    "screenshot": "ask-cmdr-rename-undo.png",
+    "visibility": "tooltip"
   },
   "askCmdr.renameReview.nameKeptBadge": "(name kept)",
   "@askCmdr.renameReview.nameKeptBadge": {
@@ -1889,7 +2048,8 @@
   "askCmdr.renameReview.checkingLabel": "Checking the files",
   "@askCmdr.renameReview.checkingLabel": {
     "description": "Screen-reader name of the progress bar in the bulk rename review, while Cmdr checks that the files are still there and the new names are free.",
-    "screenshot": "bulk-rename-review-checking.png"
+    "screenshot": "bulk-rename-review-checking.png",
+    "visibility": "screenReader"
   },
   "askCmdr.renameReview.stopChecking": "Stop checking",
   "@askCmdr.renameReview.stopChecking": {
@@ -1938,7 +2098,7 @@
       "allowed": "The number of currently allowed rows.",
       "blocked": "The number of rows blocked by preflight."
     },
-    "screenshot": "ask-cmdr-rename-undo.png"
+    "screenshot": "bulk-rename-review-all-allowed.png"
   },
   "askCmdr.renameUndo.applied": "Renamed {countText} {count, plural, one {file} other {files}}.",
   "@askCmdr.renameUndo.applied": {
@@ -1977,7 +2137,8 @@
       "countText": "How many files this button would rename back, ready to drop into the sentence (e.g. 1,234).",
       "count": "The same number of files (decides whether the noun is singular or plural)."
     },
-    "screenshot": "ask-cmdr-rename-undo.png"
+    "screenshot": "ask-cmdr-rename-undo.png",
+    "visibility": "screenReader"
   },
   "askCmdr.renameUndo.undoJob": "Undo all {countText} {count, plural, one {batch} other {batches}}",
   "@askCmdr.renameUndo.undoJob": {
@@ -1998,12 +2159,14 @@
       "batches": "How many batches would be undone."
     },
     "screenshot": "ask-cmdr-chat.png",
-    "screenshotNote": "A line in the Ask Cmdr thread, under a reply like the one pictured here, saying how a rename went and offering to undo it. This screenshot doesn’t show that line."
+    "screenshotNote": "A line in the Ask Cmdr thread, under a reply like the one pictured here, saying how a rename went and offering to undo it. This screenshot doesn’t show that line.",
+    "visibility": "screenReader"
   },
   "askCmdr.renameUndo.undoing": "Putting the old names back…",
   "@askCmdr.renameUndo.undoing": {
     "description": "Replaces the Undo button while the undo is running. Renaming files back can take a moment on a network drive, so this is a progress state, not a result. Sentence case; the character at the end is an ellipsis (U+2026).",
-    "screenshot": "ask-cmdr-rename-undo-partial.png"
+    "screenshot": "ask-cmdr-chat.png",
+    "screenshotNote": "A line in the Ask Cmdr thread, under a reply like the one pictured here, saying how a rename went and offering to undo it. This screenshot doesn’t show that line."
   },
   "askCmdr.renameUndo.undone": "Put the old {count, plural, one {name} other {names}} back on {countText} {count, plural, one {file} other {files}}.",
   "@askCmdr.renameUndo.undone": {
@@ -2166,7 +2329,8 @@
   "askCmdr.context.label": "How full this chat is",
   "@askCmdr.context.label": {
     "description": "Accessible label for the chat's context-usage gauge in the rail footer.",
-    "screenshot": "ask-cmdr-empty.png"
+    "screenshot": "ask-cmdr-empty.png",
+    "visibility": "screenReader"
   },
   "askCmdr.context.tooltip": "{usedText} of {budgetText} {budget, plural, one {token} other {tokens}} used (estimated)",
   "@askCmdr.context.tooltip": {
@@ -2176,7 +2340,8 @@
       "budgetText": "the context budget in tokens, preformatted (for example 200,000)",
       "budget": "the same budget number (drives the singular/plural form of the noun)"
     },
-    "screenshot": "ask-cmdr-chat.png"
+    "screenshot": "ask-cmdr-chat.png",
+    "visibility": "tooltip"
   },
   "askCmdr.context.baselineTooltip": "Every message starts with {usedText} of {budgetText} {budget, plural, one {token} other {tokens}} (estimated) for Cmdr’s instructions and tools",
   "@askCmdr.context.baselineTooltip": {
@@ -2186,25 +2351,33 @@
       "budgetText": "the room one message has, in tokens, preformatted (for example 16,000)",
       "budget": "the same budget number (drives the singular/plural form of the noun)"
     },
-    "screenshot": "ask-cmdr-empty.png"
+    "screenshot": "ask-cmdr-empty.png",
+    "visibility": "tooltip"
   },
   "askCmdr.wake.thinking": "Cmdr is having a look at what changed. Open the chat.",
   "@askCmdr.wake.thinking": {
     "description": "Tooltip and spoken label on the status-corner indicator shown while Ask Cmdr is running a conversation it started on its own. Pressing it opens that chat in the rail, which is what the second sentence promises. Sentence case; two short sentences, because the label has to say both what is happening and what pressing it does.",
-    "screenshot": "ask-cmdr-wake-digest.png"
+    "screenshot": "ask-cmdr-wake-digest.png",
+    "visibility": "tooltip"
   },
   "askCmdr.wake.stop": "Stop what Cmdr is doing",
   "@askCmdr.wake.stop": {
     "description": "Spoken label and tooltip on the small stop button beside that indicator, which ends the conversation Ask Cmdr started on its own. Longer than the rail's bare \"Stop\" on purpose: this button carries no visible text and sits in the window corner, so the label is the only thing naming what it stops. Sentence case, no full stop.",
-    "screenshot": "ask-cmdr-wake-digest.png"
+    "screenshot": "ask-cmdr-wake-digest.png",
+    "visibility": "screenReader"
   },
   "askCmdr.wake.needsFullDiskAccess": "AI features can’t see your folders yet. Click to set up full disk access.",
   "@askCmdr.wake.needsFullDiskAccess": {
-    "description": "Tooltip and spoken label on the status-corner indicator shown when the user turned AI features on but macOS Full Disk Access is still outstanding, so the agent can only see part of the disk. Pressing it opens the system privacy settings, which is what the second sentence promises. Only ever shown to somebody who opted in, so it reads as a step left to finish, never as a warning. The second sentence names Apple's own setting: use the same wording as `search.coverage.setUpFullDiskAccess` so the two surfaces agree. Sentence case."
+    "description": "Tooltip and spoken label on the status-corner indicator shown when the user turned AI features on but macOS Full Disk Access is still outstanding, so the agent can only see part of the disk. Pressing it opens the system privacy settings, which is what the second sentence promises. Only ever shown to somebody who opted in, so it reads as a step left to finish, never as a warning. The second sentence names Apple's own setting: use the same wording as `search.coverage.setUpFullDiskAccess` so the two surfaces agree. Sentence case.",
+    "visibility": "tooltip"
   },
-  "askCmdr.wake.needsApiKey": "AI features are on, but they need a provider to work. Click to set one up in settings.",
+  "askCmdr.wake.needsApiKey": "{platform, select, windows {AI features are on, but they need a provider to work. Click to set one up in settings.} linuxGnome {AI features are on, but they need a provider to work. Click to set one up in preferences.} linuxKde {AI features are on, but they need a provider to work. Click to set one up in Configure Cmdr.} other {AI features are on, but they need a provider to work. Click to set one up in settings.}}",
   "@askCmdr.wake.needsApiKey": {
-    "description": "Tooltip and spoken label on the status-corner indicator shown when the user turned AI features on but no AI provider is configured, so nothing can be sent anywhere. Pressing it opens Cmdr's AI settings, where the provider is picked, which is what the second sentence promises. \"provider\" means the LLM service the user brings their own key for. Sentence case."
+    "description": "Tooltip and spoken label on the status-corner indicator shown when the user turned AI features on but no AI provider is configured, so nothing can be sent anywhere. Pressing it opens Cmdr's AI settings, where the provider is picked, which is what the second sentence promises. \"provider\" means the LLM service the user brings their own key for. Sentence case. The `linuxGnome` and `linuxKde` branches name Cmdr’s settings window the way that desktop titles it (settings.window.title): “Preferences” on GNOME, “Configure Cmdr” on KDE. The `windows` branch repeats the English on purpose: give it the word Windows uses for an app’s settings in your language (Microsoft’s, which can differ from Apple’s), the same word settings.window.title’s `windows` branch uses. The `linuxKde` branch names the window “Configure Cmdr”, capitalized as a name, where the other branches write a lowercase generic word.",
+    "identicalBranches": {
+      "windows": "Microsoft’s word for an app’s settings can differ from Apple’s in a translation (French Paramètres, Réglages), so Windows needs its own branch to translate."
+    },
+    "visibility": "tooltip"
   },
   "askCmdr.wakeDigest.summary": "What changed in {foldersText} {folders, plural, one {folder} other {folders}}",
   "@askCmdr.wakeDigest.summary": {
@@ -2276,7 +2449,8 @@
   "askCmdr.sessions.wakeThread": "Cmdr started this chat",
   "@askCmdr.sessions.wakeThread": {
     "description": "Tooltip and spoken label on the small robot glyph beside a chat title in the chat list and in chat search results. It marks the chats nobody typed the first message in: the app noticed something and opened one by itself. The whole job of the label is telling those apart from chats the user started and forgot, so keep the emphasis on WHO started it. \"Cmdr\" is the product name and stays verbatim with its capital C. Sentence case, no full stop.",
-    "screenshot": "ask-cmdr-wake-digest.png"
+    "screenshot": "ask-cmdr-wake-digest.png",
+    "visibility": "tooltip"
   },
   "askCmdr.wakeToast.title": "Cmdr has {countText} {count, plural, one {suggestion} other {suggestions}} for you",
   "@askCmdr.wakeToast.title": {
@@ -2329,7 +2503,7 @@
   "askCmdr.decision.running": "Running…",
   "@askCmdr.decision.running": {
     "description": "A line in the Ask Cmdr chat rail recording what the person answered when the agent suggested doing something to a batch of their files. This second line follows an approved suggestion (askCmdr.decision.approved) whose operation has started and hasn't finished yet, which for a big copy can take minutes. When it finishes, this line is replaced in place by what the run actually did (askCmdr.decision.result). Short status, sentence case, ends with an ellipsis character (…), not three dots.",
-    "screenshot": "ask-cmdr-rename-undo.png"
+    "screenshot": "ask-cmdr-decisions.png"
   },
   "askCmdr.decision.interrupted": "{platform, select, windows {Cmdr closed before this finished} other {Cmdr quit before this finished}}",
   "@askCmdr.decision.interrupted": {

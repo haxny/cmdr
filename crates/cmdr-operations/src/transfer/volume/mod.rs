@@ -29,9 +29,11 @@ mod item_identity;
 mod landed_flags;
 mod landing;
 mod link_carry;
+mod listed_name;
 mod local_mounts;
 mod merge;
 mod merge_ctx;
+mod merge_leaves;
 /// `move` is a Rust keyword, so the module is `r#move`. Nothing outside this
 /// facade names it: the move entry points are re-exported below.
 mod r#move;
@@ -64,6 +66,10 @@ pub(crate) use displaced_destination::{DisplacedDestination, displace_destinatio
 /// The cross-volume copy body, reused as the extract phase of an out-of-zip
 /// move (`archive_edit`).
 pub(crate) use item_identity::is_the_same_item;
+/// The one way a listed name joins under a folder (the remote zip edit's temp reap).
+pub(crate) use listed_name::{
+    ListedName, TopLevel, into_std, label_of, listed_path, native_text, on_volume, own_name, std_of, top_level,
+};
 /// Move ONE file across two volumes, staged and mid-file cancelable, with no
 /// driver above it (the operation-log rollback's cross-volume restore).
 pub(crate) use move_file::move_file_across_volumes;
@@ -78,7 +84,9 @@ pub(crate) use strategy::pull_path_to_local;
 pub(crate) use transfer_error::unregistered_volume_error;
 /// The one place a `VolumeError` becomes a typed `WriteOperationError`; the
 /// delete walker maps its own volume failures through it too.
-pub(crate) use transfer_error::{PathRole, map_failure_after_wait, map_finalize_failure, map_volume_error};
+pub(crate) use transfer_error::{
+    PathRole, failed_native, failed_path_text, map_failure_after_wait, map_finalize_failure, map_volume_error,
+};
 
 /// A both-local transfer's source as the native engines walk it: re-rooted on
 /// its volume's local path (`join`, so an absolute path wins over the root).
@@ -96,7 +104,10 @@ pub(crate) fn native_roots(
     source_volume: &dyn cmdr_fs::volume::Volume,
     dest_volume: &dyn cmdr_fs::volume::Volume,
 ) -> Option<(std::path::PathBuf, std::path::PathBuf)> {
-    source_volume.local_path().zip(dest_volume.local_path())
+    source_volume
+        .local_path()
+        .map(|root| root.as_std_legacy().into_owned())
+        .zip(dest_volume.local_path().map(|root| root.as_std_legacy().into_owned()))
 }
 
 // Driven directly by the SMB/MTP integration suites and the volume-journal
@@ -152,7 +163,7 @@ pub(crate) use faulty_volume::forward_volume_methods;
 #[cfg(test)]
 mod self_collision_tests;
 
-/// Fixtures every same-volume rename-merge suite starts from.
+/// Fixtures every same-volume rename-merge suite starts from, over `LocalVolume`.
 #[cfg(test)]
 mod rename_merge_test_support;
 
@@ -182,6 +193,14 @@ mod failure_side_tests;
 /// A name the destination refuses asks Skip / Skip all / Stop per item.
 #[cfg(test)]
 mod refused_name_tests;
+
+/// A name the destination's RULES refuse is refused before any write.
+#[cfg(test)]
+mod refused_class_tests;
+
+/// A top-level source's name lands whole, and a drive folder asks about one it can't hold (#1457).
+#[cfg(test)]
+mod top_level_name_tests;
 
 /// A stopped transfer names the new files its stop kept at the destination.
 #[cfg(test)]
@@ -217,6 +236,9 @@ mod copy_hold_tests;
 /// A selected local link copied to another volume lands as what it points at.
 #[cfg(test)]
 mod copy_selected_link_tests;
+/// A folder tree of any depth copies and moves on a copy worker's stack (#1541).
+#[cfg(test)]
+mod deep_tree_tests;
 /// The same rule on a backend whose listings never mark a link (Samba, #613).
 #[cfg(test)]
 mod hidden_link_backend_tests;
@@ -224,9 +246,23 @@ mod hidden_link_backend_tests;
 /// lands outside the destination.
 #[cfg(test)]
 mod hostile_names_tests;
+mod link_cycle;
+/// A followed link never leads the copy back into a folder it's already in (ERR-BGEKC).
+#[cfg(test)]
+mod link_cycle_tests;
 /// The same rule on a backend whose `is_directory` follows a link (ADB, SFTP).
 #[cfg(test)]
 mod link_following_backend_tests;
+/// What each walker does with a listing row's own path: a `..` row is refused, a name
+/// holding `\` is one name.
+#[cfg(test)]
+mod listed_row_tests;
+/// What the merge walk does across levels, call by call (#1541).
+#[cfg(test)]
+mod merge_walk_tests;
+/// A same-volume move's top-level hints read each source in its own folder.
+#[cfg(test)]
+mod preflight_hints_tests;
 /// A copy's own scan over a share that drops mid-walk waits for it.
 #[cfg(test)]
 mod preflight_outage_tests;

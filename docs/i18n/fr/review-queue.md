@@ -45,6 +45,10 @@ wording into `terms.json` (and `decisions.md` when the reason is worth keeping).
 - **NFS export → `partage`** (tentative, `servers.sheet.nfsExport` and the `nfsExports*` / `export*` family): follows
   the NAS apps’ `dossier partagé`; French sysadmin docs also say `un export NFS`. Is `partage` clear enough beside the
   SMB `partage`, or should the field say `Export`?
+- **AI prompt → `prompt`** (tentative, `settings.analytics.enabled.description`): the loanword keeps it apart from
+  `requête` (an API request), which MS offers for this sense; confirm it reads natural, or prefer `instructions`.
+- **security record → `registre`** (`settings.securityLog.enabled.*`): `journal` is the log file's word; confirm
+  `registre` reads as a small local file, not an official register.
 
 ## Phrasing
 
@@ -99,7 +103,7 @@ wording into `terms.json` (and `decisions.md` when the reason is worth keeping).
   say `Copie en cours` / `Déplacement en cours` because a bare `Copie` reads as "a copy" to a screen reader.
 - **Damaged-state notices** (`stateRecovery.*`, `transfer.durabilityUnconfirmed*`): `historique d’annulation` for "undo
   history" (the UI elsewhere says `Historique des opérations`); `vous repartez donc de zéro` for the chats (the people
-  restart, not the chats); `Cmdr a conservé l’ancien fichier sous {path}` (`sous` because {path} ends in the file name);
+  restart, not the chats); `Cmdr a conservé l’ancien fichier sous {path}` (`sous` because {path} ends in the filename);
   `est défaillant` for a failing drive; subjunctive `confirmer que les copies soient …`.
 - **Restic backups** (`errors.write.sourcesSpanVolumes.*`, `fileOperations.resticPassword.*`): `vue` for the English
   "view" (a read-only virtual folder); does it read as a display mode? `à l’instant` for "couldn’t check the password
@@ -123,11 +127,21 @@ wording into `terms.json` (and `decisions.md` when the reason is worth keeping).
   `Passer au mode de recherche portant ce numéro` and the heading `Rechercher et sélectionner des fichiers` (both dialog
   titles joined, verbs kept); natural enough?
 
+- **`Parlez-moi de ceci`** (`commands.fileTellMeAbout.label`, `menu.file.tellMeAbout`): a `vous` request to Cmdr; the
+  draft `Dites-m’en plus à ce sujet.` follows it. Confirm a French user doesn’t expect `tu` when talking to the app, and
+  that `ceci` reads well in the File menu beside `Lire les informations`.
+- **AI take → `commentaire de l’IA`** and deeper read → `un regard plus approfondi`: confirm both read natural.
+- **`Signé par {org}`** (`aboutThis.signature.*`): a label-like participle that doesn’t agree with an app (`une app`).
+  Kept because a noun form loses the "signed by" vs "carries a signature from" contrast; confirm it reads fine.
+- **`ticket de notarisation … y est joint`**: no Apple French term in the pile; confirm Apple’s wording.
+- **Headline nouns** (`aboutThis.headline.*`: `copie ici avec Cmdr`, `téléchargement noté depuis {host}`): nouns dodge
+  agreement with `{what}`; confirm they read as a summary line, not as broken grammar.
+
 ## Bascules
 
 - `commands.tagsToggle*.label` ship `Activer/désactiver le tag …`, the slash form style.md forbids (`toggle` ruling:
-  `Activer ou désactiver`). Fixing changes macOS-read text, so it needs `ACCEPTED_TRANSLATION_CHANGES` entries; until
-  then the keys sit in the ruling's `exceptions`.
+  `Activer ou désactiver`). Fixing changes macOS-read text, a plain translation edit with its reason in the commit;
+  until then the keys sit in the ruling's `exceptions`.
 
 ## Overflow (check against the `en-XA` pseudolocale)
 

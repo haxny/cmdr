@@ -41,10 +41,13 @@ Where a symbol lives and who calls it: `codegraph_search` / `codegraph_explore`.
   `sequential_extract.rs`, so the server-side copy never imports `stream_pipe.rs` back (it would close a module cycle).
   The vocabulary both halves and both drivers speak (`FileWindow`, `MergeCtx`, `MergeProbe`, `CreatedPaths`) sits beside
   them in `merge_ctx.rs`. `merge.rs` walks a tree (`copy_directory_streaming`, `resolve_merge_child`): a directory child
-  recurses there, a file child goes to `stream_pipe.rs`. `sequential_extract.rs` reuses the same walk in plan mode,
-  which is why the merge/conflict/rollback code is not reimplemented for one-pass archives. `folder_metadata.rs` holds
-  what the walk notes about the folders it created, stamped once the subtree landed, and `landed_flags.rs` the flags a
-  FILE waits to wear until its landing (both § "Copies keep the source's metadata").
+  is a level the walk descends into (§ "The walk keeps its depth on the heap"), a file child goes to `stream_pipe.rs`
+  through `merge_leaves.rs` (the walker's `LeafPool`, its one-file leaves `copy_leaf` and `copy_link_leaf`, and the
+  refused-name half: a name the destination won't take is asked about on the walker, ❌ never in a leaf).
+  `sequential_extract.rs` reuses the same walk in plan mode, which is why the merge/conflict/rollback code is not
+  reimplemented for one-pass archives. `folder_metadata.rs` holds what the walk notes about the folders it created,
+  stamped once the subtree landed, and `landed_flags.rs` the flags a FILE waits to wear until its landing (both §
+  "Copies keep the source's metadata").
 - **The move is three files, and the dependency runs ONE way.** `r#move` is the DISPATCHER and nothing else: it picks
   same-volume (`move_same`), both-local (`local_move_start`, one level up), or cross-volume (`move_cross`), then owns
   the managed-op lifecycle around whichever it picked. Both engines are leaves under it. ❗ Nothing in an engine may
@@ -59,6 +62,8 @@ Where a symbol lives and who calls it: `codegraph_search` / `codegraph_explore`.
   it proves, `source_sweep.rs`), whose rule lives in `../DETAILS.md` § Durability, "Cross-volume move".
 - **`link_carry.rs` decides which symlinks a copy lands as symlinks** (§ "A copy carries a link as the link"), read by
   `preflight.rs`, `strategy.rs`, and `merge.rs`; `stream_pipe.rs::land_link` lands one.
+- **`link_cycle.rs` stops the merge walk following a link back up its own path** (§ "A followed link never leads back up
+  its own path").
 - **`refused_item.rs` turns a failure into the refused-name question** for the item its caller owns (a merge walker's
   leaf, or a top-level source), through `../../refused_name.rs`. `../../../DETAILS.md` § "A name the destination
   refuses".
@@ -86,7 +91,10 @@ Where a symbol lives and who calls it: `codegraph_search` / `codegraph_explore`.
   resolution INSIDE a directory merge, and the fixtures `make_rich_merge` / `make_deep_clash_with_bigger_dest` it owns),
   `merge_dir_vs_dir_tests.rs` (the "always merge, never prompt" contract and its boundary, the type mismatches and fresh
   levels that are NOT dir-vs-dir merges), and `merge_dispatch_mutex_tests.rs` (the conflict-dispatch mutex across
-  concurrent and nested merges). A new merge test adds itself to the matching contract rather than growing one file.
+  concurrent and nested merges). A new merge test adds itself to the matching contract rather than growing one file. Two
+  more, declared from `mod.rs`, pin the walk's SHAPE rather than a per-level contract: `merge_walk_tests.rs` (every call
+  each volume sees over one nested fixture, in order, through `FaultyVolume::journal`) and `deep_tree_tests.rs` (a
+  400-level copy and move on a copy worker's 2 MiB stack), both § "The walk keeps its depth on the heap".
 - **The copy suite is split by contract, all declared from `copy.rs`, and `copy_tests/` is the general suite rather than
   the default one.** It is a directory of five children named after what each holds: `scan.rs` (config defaults, the
   skipped-count suffix, the scan/preview happy path over both volume types, and the batch-scan progress callback),
@@ -107,17 +115,20 @@ Where a symbol lives and who calls it: `codegraph_search` / `codegraph_explore`.
   `map_volume_error`'s are `transfer_error_tests.rs`, `remove_tree`'s are `cleanup_tests.rs`. Both sets sat in the copy
   suite once, which is how `remove_tree` came to look untested from `cleanup_tests.rs`.
 - **The same-volume rename-merge suite is six files split by subject**, all declared from `mod.rs` and sharing the
-  fixtures in `rename_merge_test_support.rs` (which also holds the reason the whole family runs on `LocalPosixVolume`
-  over a tempdir: `InMemoryVolume` models neither real subtree-rename nor empty-only-delete semantics).
-  `rename_merge_tests.rs` holds the merge semantics (prompts, file policy, source-dir cleanup, the dest-inside-source
-  guard, symlinks, and why a merged folder isn't reversible); the other five each carry the backend or rig their family
-  needs: `rename_merge_cancel_tests.rs` (a volume that cancels on the first child rename),
-  `rename_merge_case_fold_tests.rs` (a `CaseInsensitiveVolume` for the late-detected collision),
-  `rename_merge_walk_tests.rs` (a counting volume for the no-subtree-walk perf pin), `rename_merge_stat_tests.rs` (a
-  stat that refuses to answer), and `operations_host/backend_suites/rename_merge_mtp_tests.rs` (a virtual MTP device).
+  fixtures in `rename_merge_test_support.rs` (which also holds the reason the whole family runs on `LocalVolume` over a
+  tempdir: `InMemoryVolume` models neither real subtree-rename nor empty-only-delete semantics). `rename_merge_tests.rs`
+  holds the merge semantics (prompts, file policy, source-dir cleanup, the dest-inside-source guard, symlinks, and why a
+  merged folder isn't reversible); the other five each carry the backend or rig their family needs:
+  `rename_merge_cancel_tests.rs` (a volume that cancels on the first child rename), `rename_merge_case_fold_tests.rs` (a
+  `CaseInsensitiveVolume` for the late-detected collision), `rename_merge_walk_tests.rs` (a counting volume for the
+  no-subtree-walk perf pin), `rename_merge_stat_tests.rs` (a stat that refuses to answer), and
+  `operations_host/backend_suites/rename_merge_mtp_tests.rs` (a virtual MTP device).
 - **Naming a destination is `naming.rs`, not `conflict.rs`.** `find_unique_volume_name` (plus `resolve_local_path`, the
-  root-anchoring its `O_EXCL` reservation needs) walks the shared `unique_name::NameCandidates` and owns only HOW a pick
-  is held on a volume; `conflict.rs` decides POLICY and asks it for a name. Its tests are `naming_tests.rs`.
+  root-anchoring its `O_EXCL` reservation needs) walks `unique_name::AppNameCandidates` (the shared ` (N)` sequence over
+  an app path's own split and join, so a POSIX server's `a\b.txt` numbers as `a\b (1).txt` beside it on Windows too,
+  #1470) and owns only HOW a pick is held on a volume; `conflict.rs` decides POLICY and asks it for a name. The resolver
+  takes and answers app paths (`ResolvedConflict::write_path`); the op's `ClaimedNames` ledger and a local placeholder
+  key by the `std::path` spelling, since a reservation only lands on a local disk. Its tests are `naming_tests.rs`.
 - **Duplicating in place is pinned once, for both engines**, in `self_collision_tests.rs` (declared from `mod.rs`, so
   `super::` is `volume`): it drives the real `copy_volumes_with_progress` and `move_within_same_volume_with_progress`
   over one `InMemoryVolume` used as BOTH sides, and pins the folding cases at the `resolve_volume_conflict` seam,
@@ -211,6 +222,11 @@ the Tauri commands of the same name; every module under `volume/` is private to 
 detection and resolution (Stop/Skip/Overwrite/Rename/OverwriteSmaller/OverwriteOlder) for all volume combinations
 (Local↔MTP, MTP↔MTP). Volume copy supports rollback (delete all copied files in reverse order with progress events,
 matching the local copy's `rollback_with_progress` pattern) and cancel cleanup (delete only the last partial file).
+
+**The both-local shortcut comes before the export check.** `copy_between_volumes` hands a transfer whose two volumes
+both have a `local_path` to the local engine, which reads the disk itself; only the streaming engine after it needs the
+source's `supports_export`. Checked first, the gate refused every local copy on Windows, whose local volume has no
+export streams yet (2026-11-21, on Mami). Pinned by `copy_native_delegation_tests.rs`.
 
 **Decision**: Cross-volume rollback records per-file destinations for a directory source, never the directory root.
 **Why**: A directory source merges into an existing dest directory ("Overwrite means merge for dirs"), so dest-only
@@ -455,8 +471,11 @@ specific to volumes:
   together (`dest_name_index::fold`, which is `cmdr_fs::name_fold`'s NFC + lowercase, the same key `DestNameIndex`
   buckets destination names under). The leaf fold settles a case-differing name (SMB shares, macOS volumes) and an
   NFC/NFD-differing one, which is most of what `dev+ino` buys the local engine. A non-UTF-8 leaf can't be folded the way
-  a backend would, so there only a byte-exact match counts. It's answered at the TOP of `resolve_volume_conflict`,
-  before the destination probe and before the dir/dir short-circuit below, because both are wrong for this shape.
+  a backend would, so there only a byte-exact match counts. Both paths are `AppPath`s, split by the app path's rules: on
+  Windows `std::path` split a POSIX server's `a\b.txt` into `b.txt` in `a`, so a same-volume move to a chosen `a\b.txt`
+  from `/dst/a/b.txt` read as already in place and reported Done without moving (#1491, `named_leaves_volume_tests.rs`).
+  It's answered at the TOP of `resolve_volume_conflict`, before the destination probe and before the dir/dir
+  short-circuit below, because both are wrong for this shape.
 - **The PARENTS are compared as they are, never folded** (the rule lives on `is_the_same_volume_path`, and so does the
   ban on widening it). `fold` answers "would this backend treat these two names as the same, within one listing", and
   the only component a transfer has a listing for is the leaf. Whether `/DCIM` and `/dcim` are one directory is the
@@ -470,9 +489,9 @@ specific to volumes:
   and by `self_collision_tests.rs::moving_into_a_case_differing_folder_on_one_volume_really_moves`.
 - **A directory's ` (N)` name is never reserved.** `find_unique_volume_name` takes its `exists()`-probe branch for a
   directory on EVERY backend, local-FS destination included. Its reservation is an `O_CREAT|O_EXCL` FILE, and one
-  sitting where the copy is about to create a directory makes `merge_level`'s `create_directory` report `AlreadyExists`,
-  so the walk would list and merge into it; the walker creating the directory itself is also what records it in
-  `CreatedPaths`, and therefore what lets rollback remove it.
+  sitting where the copy is about to create a directory makes the walk's `create_directory` (`Walk::open_level`) report
+  `AlreadyExists`, so the walk would list and merge into it; the walker creating the directory itself is also what
+  records it in `CreatedPaths`, and therefore what lets rollback remove it.
 - **The names one operation hands out are remembered** (`state.claimed_names`, `unique_name::ClaimedNames`; the rule and
   the local twin are in `../DETAILS.md` § "Self-collision (duplicating in place)"). `find_unique_volume_name` claims its
   pick and walks past anything already claimed, on both branches. Out here that's load-bearing twice over: a directory
@@ -483,18 +502,18 @@ specific to volumes:
   the folder the sources already live in lists every one of them as conflicting; under `Skip all`
   `copy_volumes_with_progress`'s bulk-skip prelude would drop them all and the duplicate would silently do nothing. The
   prelude excludes them (`is_the_same_item`, the resolver's own question), the same exclusion the local engine makes.
-- **No `dir_remap` equivalent is needed, and that asymmetry with the local engine is the point.** `merge_level` threads
-  `dest_path` down through its OWN recursion (`child_dest = dest_path.join(&entry.name)`; it's `merge_level` that
-  recurses, not its caller `copy_directory_streaming`, which only sets up the leaf pool), so renaming the top-level
-  destination carries the whole subtree with it for free. The local engine can't: `FileInfo::dest_path()` recomputes
-  `destination.join(relative)` from the original relative path on every call, which is why it needs `dir_remap`'s
-  longest-mapped-ancestor rewrite.
+- **No `dir_remap` equivalent is needed, and that asymmetry with the local engine is the point.** The walk threads
+  `dest_path` down level by level (each child folder's frame lands at `child_dest`, the level's typed join of the
+  entry's name; it's `Walk::advance` that descends, not `copy_directory_streaming`, which only sets up the leaf pool),
+  so renaming the top-level destination carries the whole subtree with it for free. The local engine can't:
+  `FileInfo::dest_path()` recomputes `destination.join(relative)` from the original relative path on every call, which
+  is why it needs `dir_remap`'s longest-mapped-ancestor rewrite.
 
 **The move drops the item rather than renaming it**, in `move_same.rs` before the driver runs, so no engine below can
 represent the case. Only the same-volume path can reach one at all: `move_between_volumes` routes `Arc::ptr_eq` there
 FIRST, the both-local branch hands off to `local_move_start` (whose own rule lives in `../DETAILS.md`), and a genuine
 cross-volume move names two different volumes, so no two paths there name one item. Without the drop a folder reaches
-`rename_merge_directory`, which threads the destination down through recursion and renames every leaf onto itself or
+`rename_merge_directory`, which merges the destination into itself level by level and renames every leaf onto itself or
 shuffles it aside to `name (1)`. Dropped items still emit `write-source-item-done` as `Done` with
 `source_removed: false`, and they count in `files_total` and `files_processed` so the tally matches what was asked for.
 Pinned by `self_collision_tests.rs`.
@@ -522,7 +541,7 @@ merge engine is shared by all three pipelines: volume copy (serial `copy.rs` AND
 cross-volume move (`move_cross.rs::move_volumes_with_progress`). `MergeCtx` is `None` only for the cross-volume move's
 _staging_ writes and tests that never merge.
 
-**The two legs of a level run concurrently, unless a backend is single-transport.** `merge_level` drives the source
+**The two legs of a level run concurrently, unless a backend is single-transport.** `Walk::open_level` drives the source
 `list_directory` and the whole destination chain (`create_directory`, then the conditional dest `list_directory`) under
 one `tokio::join!`, so a level costs `max(source, dest)` rather than their sum. On a cross-share merge each leg is a
 full network round trip, and they're independent: the dest chain's shape depends only on what `create_directory`
@@ -780,12 +799,12 @@ and `dest_name_index_tests.rs` (the matching rule alone).
 
 #### The deep merge asks the same question
 
-`merge_level` answers each child's "is this name taken?" from the level listing through the SAME `DestNameIndex`, via
-the same `landing.rs::where_it_lands`, so `Report.docx` arriving where the user keeps `report.docx` — or an NFD name
-against a stored NFC one — reaches the resolver at depth 5 exactly as it does at the top. `Present` and `LookAlike`
-carry the listed entry into `resolve_merge_child` (and into the dir-vs-dir decision), at the entry's OWN path; `Absent`
-is a fresh write under the destination's spelling; `Unknown` costs one `get_metadata` of the child's destination path,
-which the backend resolves the way it will resolve the write.
+The walk (`Walk::advance`) answers each child's "is this name taken?" from the level listing through the SAME
+`DestNameIndex`, via the same `landing.rs::where_it_lands`, so `Report.docx` arriving where the user keeps `report.docx`
+— or an NFD name against a stored NFC one — reaches the resolver at depth 5 exactly as it does at the top. `Present` and
+`LookAlike` carry the listed entry into `resolve_merge_child` (and into the dir-vs-dir decision), at the entry's OWN
+path; `Absent` is a fresh write under the destination's spelling; `Unknown` costs one `get_metadata` of the child's
+destination path, which the backend resolves the way it will resolve the write.
 
 - **The probe is rare by construction, not by luck.** A byte-exact hit and a name no stored entry can fold onto are both
   settled in memory, so an ordinary ASCII tree pays zero probes per level; it fires for a fold-only collision, a `~`
@@ -807,18 +826,69 @@ which the backend resolves the way it will resolve the write.
 
 A source listing comes from whoever answers it: an SMB, SFTP, WebDAV, or S3 server, an MTP or ADB device, an archive. A
 hostile one can list `../x` or `/x`, and `dest_dir.join(name)` would then write outside the folder the user dropped
-onto. So a listed name reaches a destination path ONLY as a `cmdr_fs::volume::ChildName`, proven to be one plain path
-component (not empty, `.`, or `..`, no `/`, no NUL). A refusal is the typed `VolumeError::InvalidName`, which fails that
-item the way any unusable name does.
+onto. So a listed name reaches a destination path ONLY as a `listed_name.rs::ListedName`, proven to be one plain name
+(not empty, `.`, or `..`, no `/`, no NUL) and joined by the app path's own join (`cmdr_fs::app_path::ListedFolder`). A
+refusal is the typed `VolumeError::InvalidName`, which fails that item the way any unusable name does.
 
-- `landing.rs::where_it_lands` takes a `ChildName`, so the merge walk, the concurrent top-level copy, and the top-level
-  pre-check all validate before joining; the same-volume rename-merge and the native drag-out fulfillment
-  (`apps/desktop/src-tauri/src/native_drag/fulfillment.rs`) do too. One check under every backend, so a new backend
-  can't forget it.
+- `landing.rs::where_it_lands` takes a `ListedName` and the folder as an `&AppPath`, and answers an app path, so the
+  merge walk (which holds its destination typed from `copy_directory_streaming` down), the concurrent top-level copy,
+  and the top-level pre-check (`landing_at`, shared by both drivers) all validate before joining; the same-volume
+  rename-merge does too, and the native drag-out fulfillment (`apps/desktop/src-tauri/src/native_drag/fulfillment.rs`)
+  through `ChildName`. One check under every backend, so a new backend can't forget it.
+- **The typed join is byte-exact with the `Path` join it replaced**, for every canonical folder: a row's name is app
+  text read with escapes not live (`AppName::from_listed_text`: a literal escape-range code point is spelled the way the
+  bridge spells it inside a joined `Path`), and `ListedFolder` joins it. A bridge folder folds to its canonical place
+  (`//`, `/./`, a leading `//` on macOS and Linux), the same file. The walk's crossings back to `std::path` for the
+  bodies that still take it are `listed_name.rs`'s `on_volume`, `std_of`, and `into_std` (the join's own buffer, no
+  copy, when the two spellings are one). Evidence: `docs/specs/app-path-plan.md` § 10a, third pass.
+- **A walk reads a listed child's own path through `listed_name.rs::listed_path`** (`AppPath::from_listed_row`), ❌
+  never `Path::new(&entry.path)` and the bridge back, which re-escapes a live escape as literal text once escapes are
+  live: the merge walk's source side (each level holds its source folder typed too, `LevelAt`), the rename-merge, the
+  move's source sweep and `stamp_source`, `cleanup.rs::remove_tree`, and, outside this module, the volume delete's scan,
+  the scan oracle, and `hidden_links`. A row holding a `..` name (a hostile `../x`; `\` separates only in a Windows
+  host's native rows) is refused as that child; ❗ an absolute row OUTSIDE the listed folder passes, as it always did
+  (#1444) (an archive's relative inner row walks as the bridge passed it), ❌ never walked: the sweep and `remove_tree`
+  keep it (and its folder), the delete scan and the scan stop.
+- **`listed_name.rs` is a leaf** (no engine module): the stale-temp reaps in `cleanup.rs` and the remote zip edit join
+  through it, and importing it from `landing.rs` closed a module cycle (`landing` → `transfer_driver` → `staged_write` →
+  `cleanup`).
+- **A name holding `\` or `:` is one name on every host** (a POSIX server's `a\b`, `12:00 notes`): `ListedName::new`
+  refuses only what's no plain name anywhere (`AppName::from_listed_text`), the walk joins it typed, and the leaf bodies
+  past the join take the app path, ❌ never a `std::path` value, whose Windows `parent` and `file_name` split it into a
+  subfolder or a stream: `copy_leaf`, `copy_link_leaf`, `stream_pipe_file` and `land_link` (their `FileRun` holds both
+  spellings, the app one for every volume call), `server_side_copy`, the staged write (`staged_paths.rs::Temp::mint`
+  names the temp by the app path's split), `CreatedPaths` and the drivers' op-wide ledgers (`WrittenFile<AppPathBuf>`),
+  their rollback, the move sweep's `SourceLedger` and skipped set (keyed by app path: a Windows `PathBuf` key compares
+  `a\b` equal to `a/b`), and the journal rows (`journal_split.rs::journal_split_app`, `LandedReadBack`). So it lands
+  whole on a remote destination, and a local NTFS one refuses it by its rules, per item
+  (`name_rules::DestinationNames`). Pinned by `refused_class_tests.rs`' `run_remote_names_case` (both ways, every
+  driver) and `listed_row_tests.rs`' `a_backslash_name_copies_and_moves_as_one_name`, on every host (`InMemoryVolume`
+  keys its store by app path, so Windows holds `a\b.txt` beside `a/b.txt`). A drive or UNC folder takes no name holding
+  `\` (the typed join refuses it), so the walk refuses such a child per item BEFORE `where_it_lands`, ❌ never as the
+  level's failure, which would blame and, on a Skip, drop the whole folder.
+- **A TOP-LEVEL source's name is the app path's own last name** (#1457): the drivers take their sources and destination
+  as app paths, and `listed_name.rs::top_level` (its chosen name, else `own_name`, joined by `ListedFolder`) is where
+  every volume driver's top-level destination comes from: the serial driver's loop (`transfer_driver/async_driver.rs`,
+  so the cross-volume move and the same-volume rename too), the concurrent copy's `prepare_source`, and the copy's
+  pre-skip self-collision check. On Windows `std::path` split a POSIX server's top-level `a\b.txt` and landed it as
+  `b.txt`. A name the folder can't hold (`TopLevel::Refused`, a drive folder and a `\`) gets no pre-check and no
+  resolver: the closure (or the concurrent task) writes nothing and asks about it through
+  `refused_item.rs::skip_if_refused`, per item (`TransferContext::dest_name_refused`, `CopyTask::dest_name_refused`), as
+  is a chosen name that isn't text (❌ never swapped for the source's own). ❗ A ROOT has no last name to the app path,
+  so `own_name` keeps the one `std::path` read there: copying `sftp://u@h:22/` into `/dst` lands in `/dst/u@h:22` (and
+  on macOS and Linux `C:/` in `/dst/C:`), ❌ never mixed into `/dst`, which is also where the progress tree
+  (`TreeLanding::under`) says it goes. `/` and a Windows drive or UNC root have none and land in the folder itself, as
+  they did. `landing.rs::landing_at` splits a top-level destination typed too (`ListedName::app`). Pinned on every host
+  by `top_level_name_tests.rs` (hostile names onto a remote destination, `\` names onto a drive-spelled one, a scheme
+  root), `listed_name_tests.rs`, and, for the journal's two ends, `journal_root_shape_tests.rs`.
 - `InMemoryVolume::set_reported_name` models a source that lists a hostile name. Pinned by `hostile_names_tests.rs` (a
-  bad file name, a folder listed as `..`, and the symlink-then-folder trick: a copy never merges a source folder through
+  bad filename, a folder listed as `..`, and the symlink-then-folder trick: a copy never merges a source folder through
   a link already at the destination, under every policy) and a drag-out cell in
   `apps/desktop/src-tauri/src/native_drag/fulfillment_test.rs`.
+- A DESTINATION listing is the server's word too. The stale-temp reaps (`cleanup.rs::reap_stale_transfer_temps`, and the
+  remote zip edit's `archive_edit/remote.rs::reap_remote_temps`) delete by `dir.join(name)`, so a listed "temp" that
+  isn't one plain name (`<temp>/../../x`, which a server resolves) is never reaped (`AppName::from_app_spelling`).
+  Pinned by `cleanup_tests.rs`' and `remote_tests.rs`' `*_never_deletes_a_listed_name_that_isnt_one_plain_name`.
 
 ### A source listing one name twice
 
@@ -827,10 +897,11 @@ A phone or camera can hold two items with one name in a folder (MTP lists each u
 walk counts every name in a level it created as free by proof (`LandingName::FreeInFreshFolder`), which a repeated name
 breaks: the second item goes for the name the first just took.
 
-- **A repeat is an ordinary clash.** `merge_level` remembers each name it handed out in the level. A name it meets again
-  drains the leaves in flight (so the first item has landed), probes the destination afresh (`DestFolder::Unlisted`,
-  never the level's index or "created by us"), and lands as `ExpectedFree` at most. The probe finds the first item, so
-  the conflict policy (or a prompt) settles the second, like a clash with anything the user had.
+- **A repeat is an ordinary clash.** The walk marks each entry whose name an earlier entry of the level listing had
+  (`Level::repeats`). Such a repeat drains the leaves in flight (so the first item has landed), probes the destination
+  afresh (`DestFolder::Unlisted`, never the level's index or "created by us"), and lands as `ExpectedFree` at most. The
+  probe finds the first item, so the conflict policy (or a prompt) settles the second, like a clash with anything the
+  user had.
 - **Two same-named rows SELECTED** need nothing extra: the top-level driver probes each source's name itself.
 - Pinned by `repeated_name_tests.rs` (Rename lands both, Skip lands one) and app-side by
   `operations_host/backend_suites/mtp_twins_test.rs` on a virtual MTP device.
@@ -1053,15 +1124,17 @@ the temp; on a failure INSIDE it the original goes back to its name, and only wh
   new bytes — but the replacing rename is still a SEPARATE call, and an SMB `STATUS_SHARING_VIOLATION` (the source is
   open elsewhere), an MTP `MoveObject` refusal, or a session blip fails it. Freeing the name with a delete makes that
   ordinary failure fatal: the destination gone, the source not moved, neither copy where the user left it. So
-  `displaced_destination.rs::displace_destination` renames it to a `.cmdr-temp-<uuid>` sibling, the source rename runs,
-  and the aside is dropped on success or renamed back on failure. One extra call on every backend. Both sites:
-  `move_same.rs`'s resolver (top level, the entry crossing to the transfer closure through `displaced_dests` the way the
-  overwrite verdict crosses through `overwritten_sources`, with a post-loop sweep for anything whose rename never ran)
-  and `rename_merge.rs::rename_replacing` (deep children, both the file→file Overwrite and the
-  dir-subtree-over-a-dest-file case). A cross-type clash arrives already set aside by the resolver
-  (`ResolvedConflict::displaced`), and both sites answer for that aside the same way. ❗ The `.cmdr-temp-` marker is
-  deliberately the one `cleanup.rs::reap_stale_transfer_temps` does NOT match (it reaps `.cmdr-tmp-` only), so an aside
-  nothing could put back survives for the user. When the put-back refuses too — the same dead link —
+  `displaced_destination.rs::displace_destination` renames it to a `.cmdr-temp-<uuid>` sibling (minted by the app path's
+  own split and join, `staged_paths.rs::typed_aside`, so a POSIX server's `a\b.txt` sets aside beside itself on Windows
+  too; a bridge value or an escape-range name keeps the `std::path` mint), the source rename runs, and the aside is
+  dropped on success or renamed back on failure. One extra call on every backend. Both sites: `move_same.rs`'s resolver
+  (top level, the entry crossing to the transfer closure through `displaced_dests` the way the overwrite verdict crosses
+  through `overwritten_sources`, with a post-loop sweep for anything whose rename never ran) and
+  `rename_merge.rs::rename_replacing` (deep children, both the file→file Overwrite and the dir-subtree-over-a-dest-file
+  case). A cross-type clash arrives already set aside by the resolver (`ResolvedConflict::displaced`), and both sites
+  answer for that aside the same way. ❗ The `.cmdr-temp-` marker is deliberately the one
+  `cleanup.rs::reap_stale_transfer_temps` does NOT match (it reaps `.cmdr-tmp-` only), so an aside nothing could put
+  back survives for the user. When the put-back refuses too — the same dead link —
   `../recovered_name.rs::rescue_out_of_temp_space` gives it a ` (recovered)` name and the failure carries that path as a
   typed `WriteOperationError::OriginalsKeptAside`. The one delete that stays a delete is the `Rename`-policy branch
   clearing its own `O_EXCL` placeholder: that zero-byte file is ours, not the user's. Pinned by
@@ -1080,11 +1153,11 @@ the temp; on a failure INSIDE it the original goes back to its name, and only wh
   `copy_crashsafe_tests.rs::{cross_volume_overwrite_preserves_dest_on_midstream_failure, cross_volume_overwrite_success_replaces_and_cleans_temp, cross_volume_overwrite_concurrent_replaces_and_cleans_temp}`.
 
 **Cross-volume move source-delete removes a LEDGER, never the tree** (`source_sweep.rs`, the twin of the local
-`move_op/source_sweep.rs`). The copy walk (`merge.rs::merge_level`) records into `CreatedPaths::recording_sources()`
-every source folder it lists and every source file it carries, stamped from the listing that found it (`SourceStamp`:
-size, `modified_at`, and `inode` where the backend has one). The walk lists a level before any of its leaves stream, so
-a save during the copy counts too. After the copy lands, `sweep_moved_folder` lists each walked folder ONCE more (one
-round trip per folder, beside the per-delete ones it already pays) and deletes only a ledgered file whose listing still
+`move_op/source_sweep.rs`). The copy walk (`merge.rs::Walk`) records into `CreatedPaths::recording_sources()` every
+source folder it lists and every source file it carries, stamped from the listing that found it (`SourceStamp`: size,
+`modified_at`, and `inode` where the backend has one). The walk lists a level before any of its leaves stream, so a save
+during the copy counts too. After the copy lands, `sweep_moved_folder` lists each walked folder ONCE more (one round
+trip per folder, beside the per-delete ones it already pays) and deletes only a ledgered file whose listing still
 matches its stamp; a folder goes only once nothing stays in it, through the empty-only `Volume::delete_directory`. What
 stays is the user's only copy of something, and the completion event counts it through `AppearedDuringMove`
 (`../left_in_source.rs`, shared with the local engine): an entry the walk never saw APPEARED (a whole unknown folder
@@ -1154,6 +1227,76 @@ own order: decoding is one pass, so the stream decides. Each row still claims on
 extract".
 
 Pinned by `copy_tree_order_tests.rs` (a reversed-listing source: the merge, both drivers, and a cross-volume move).
+
+## The walk keeps its depth on the heap
+
+**Decision**: the merge walk (`merge.rs::Walk::run`), a move's source sweep (`source_sweep.rs::sweep_moved_folder`), the
+aside sweep (`cleanup.rs::remove_tree`), and the same-volume rename-merge (`rename_merge.rs::rename_merge_directory`)
+each keep one frame per folder level on a `Vec`, walk it depth first in tree order, and run every level from one loop.
+❌ Never a future per level (an `async fn` that awaits itself through `Box::pin`): the heap holds the frames, but
+polling the outermost one polls every level below it, one stack frame per level.
+
+- **Why**: that nesting overflowed the 2 MiB tokio worker Tauri runs copies on, and the overflow aborts the app. The
+  walk went between 48 and 63 levels deep in a release build (verified on macOS 27, release `copy_volumes_with_progress`
+  of a nested folder onto `InMemoryVolume`, 2026-11-27), and the sweep between 300 and 350 in a debug one (verified on
+  macOS 27, debug `deep_tree_tests.rs` with the worker stack and depth varied, 2026-11-27). A real tree reaches either:
+  deep `node_modules`, build output, backups of backups (#1541). Now a copy and a move of 450 levels both pass on a 1
+  MiB worker in debug, where a copy's stack needs about the same 1 MiB at two levels (same method, same day).
+- **What a frame holds**: where the level sits (`LevelAt`), its sorted listing and how far the walker is through it
+  (`Level`), and what its parent does once it ends (`OnEnd`), which is the code that followed each recursive call. A
+  created child folder gets its dates noted; a failure of a folder descended into as itself goes to the refused-name
+  question (`skip_if_folder_refused`), and a Skip there lets the parent go on; any other failure ends the parent too, so
+  it climbs. A sweep level's outcome folds into its parent's through `note_outcome`, which never climbs; an aside
+  sweep's through `RemovalLevel::note`, the same way. A rename-merge level answers the child it merges into
+  (`MergeInto`) from whichever of its three folder branches met it (dir vs dir, a case-folded late collision, a Proceed
+  onto a folder), each of which was its parent's last step for that child; a failure anywhere ends the whole merge.
+- **Order and timing are the recursion's**: a level prepares before its first child, a child folder's whole subtree ends
+  (its leaves submitted, its dates or refusal settled) before its next sibling starts, and a child's frame drops (a
+  sweep level's lock guard with it) before its parent moves on. `merge_walk_tests.rs` photographs every call each volume
+  sees over a nested fixture on a serial window, under Overwrite, Skip all, a deep failure, a deep cancel and rollback,
+  and a move's sweep, and pins it.
+- **Memory is the recursion's too**: one listing per level on the current path, ❌ never the whole tree. A wide level
+  costs its listing, as it always did; a deep tree costs one small frame per level.
+- **The same rule beyond this module**: the shared pre-copy scan (`cmdr_fs::volume::scan_walk`), SMB's and MTP's own
+  copy scans (`cmdr-smb` `scan_recursive`, `cmdr-mtp` `bulk_ops.rs::scan_entries`), the volume delete's scan
+  (`delete/volume_scan.rs::scan_volume_recursive`, `delete/DETAILS.md`), and the scan preview's oracle-aware walk
+  (`scan_oracle.rs::scan_subtree_with_oracle`, whose frames carry their ancestors' progress as a summed `baseline`
+  rather than a closure wrapping each parent's), and MTP's path lookup on a cache miss and its cache cleanup (`cmdr-mtp`
+  `connection/resolve.rs::resolve_path_to_handle`, `cache.rs::remove_path`, `connection/DETAILS.md`), and drag-out's
+  folder fulfillment (`apps/desktop/src-tauri/src/native_drag/fulfillment.rs::populate_directory`, which shares this
+  walk's link policy, `cmdr_fs::volume::link_walk`) keep their depth on the heap too.
+- **The local engines' synchronous walks too**, though `PATH_MAX` bounds a local tree (a full-path walk meets
+  `ENAMETOOLONG` near 511 one-letter levels on macOS): the scan (`scan_walker.rs::walk_dir_recursive`, its
+  cached-listing levels included), the dry run (`scan_dry_run.rs::dry_run_scan_recursive`; both names kept, many docs
+  cite them), the move's merge (`move_op/mod.rs::merge_move_directory`, whose levels re-lock innermost first on a
+  failure, as an unwinding recursion did), and the count of what appeared
+  (`move_op/source_sweep.rs::count_unscanned_entries`). **Why**: that bound didn't fit their threads. At 460 levels on a
+  2 MiB thread (the scan and dry run's `run_cancellable_scoped` thread, the merge's blocking-pool thread) the recursive
+  scan, dry run, and merge each overflowed in a debug build; only the count held (verified on macOS 27, debug
+  `local_deep_tree_tests.rs` and its two `move_op` siblings, 2026-11-27; release not measured). The count went to the
+  heap anyway, so no walk here recurses. So did the same-drive move's Locked-items scan of what merges
+  (`locked_sources.rs::LockedScan::note_merge`), in the same pre-order its list is asked in.
+- **A local walk holds ONE folder handle at a time**: each level's listing is drained into a `Vec` (paths only: a Unix
+  `DirEntry` keeps its directory open) and closed before the walk goes deeper, ❌ never a `ReadDir` per level. A
+  GUI-launched macOS app's soft `RLIMIT_NOFILE` is often 256, so a handle per level met "too many open files" (`EMFILE`)
+  at a few hundred levels, before `PATH_MAX` (verified on macOS 27, the deep cells with the soft limit cut to 128,
+  2026-11-27). Startup now raises the soft limit to up to 10,240 (`cmdr_fs::open_file_limit`), but the one-handle rule
+  stands: the raise can be refused or capped by a low hard limit, and every other subsystem shares the same budget. The
+  deep cells run under that cut (`local_deep_tree_tests.rs::on_a_thread`).
+
+Every walk the 2026-11-27 audit listed now keeps its depth on the heap; the one recursion left that it found is
+`cmdr-mtp`'s whole-subtree delete (`MtpDeleteScope::Tree`), which nothing in the app calls. ❌ A new walk that recurses
+per level, sync or async, needs a measured bound and its pin.
+
+The pre-copy scan the walk waits on follows the same rule: the shared `cmdr_fs::volume::scan_walk` (ADB, NFS, restic,
+S3, SFTP, WebDAV, `skip_if_folder_refused`'s count) keeps its depth on the heap too (`cmdr-fs/DETAILS.md`).
+
+Pinned by `deep_tree_tests.rs`: a 400-level copy and move on a 2 MiB worker, past both old ceilings, off a local folder
+and off a source the shared scan walks, and a 400-level same-volume merge; a 3,000-level aside sweep, and
+`scan_oracle_tests.rs`'s 3,000-level oracle scan, over `deep_chain_test_support.rs::ChainVolume` (a chain no local path
+limit caps, as a remote's isn't; a frame-per-level `remove_tree` held 400 levels in a debug build, so only a deeper
+chain proves it). The local walks: `local_deep_tree_tests.rs`, `../move_op/move_deep_tree_tests.rs`, and
+`../move_op/source_sweep_deep_tree_tests.rs`, 460 levels on 2 MiB.
 
 ## What the drivers report while they run
 
@@ -1253,7 +1396,7 @@ reason.
 operation's own `stop_or_park_async`, and S3 asks it before each part, so a paused multipart copy parks between parts
 while the parts already in flight finish. SMB asks it before each 16 MiB copychunk slice. A backend that copies in one
 call (SFTP's `copy-data`) has no checkpoint, so its pause lands at the next file, bounded by the walk above:
-`merge_level` parks per entry (§ "Pause in the volume walks"), at most the operation's `FileWindow` width of leaves
+`Walk::advance` parks per entry (§ "Pause in the volume walks"), at most the operation's `FileWindow` width of leaves
 still finishing.
 
 Cells: `strategy_server_side_copy_tests.rs` (who's asked, a pair that's never asked staging nothing, the probe phase,
@@ -1573,15 +1716,15 @@ The mechanics:
 **Folders keep their source's dates too, set AFTER their contents land.** Writing a child bumps its folder's date on
 every real store, so a folder dated when it's created lists "now" by the end of the copy.
 
-- **Cross-volume** (`folder_metadata.rs`): `merge_level` answers whether IT created a level (`DirectoryCreation`), and
-  its parent notes each created child folder with the dates the parent's listing carried (`SourceFolderDates`:
-  modification AND creation), as the walk leaves it (post-order). `copy_directory_streaming` stamps the list through
-  `Volume::apply_metadata` only once the subtree's leaves have drained with no error, then the top-level folder last.
-  Its dates are the ones no walk listing carries, so they ride in from the preflight scan's stat of the top-level path
-  (`CopyScanResult::top_level_{modified,created}_at` → `SourceHint` → `SourceFileFacts::folder_dates`) at no round trip
-  of their own. A source whose scan carried none (an S3 prefix, MTP's single-path scan, a top-level dispatch with no
-  hint) leaves them the destination's. The one-pass sequential extract hands the list to its `ExtractPlan` and stamps
-  after the data pass.
+- **Cross-volume** (`folder_metadata.rs`): `Level::finish` answers whether IT created a level (`DirectoryCreation`), and
+  its parent level (`Walk::settle`) notes each created child folder with the dates the parent's listing carried
+  (`SourceFolderDates`: modification AND creation), as the walk leaves it (post-order). `copy_directory_streaming`
+  stamps the list through `Volume::apply_metadata` only once the subtree's leaves have drained with no error, then the
+  top-level folder last. Its dates are the ones no walk listing carries, so they ride in from the preflight scan's stat
+  of the top-level path (`CopyScanResult::top_level_{modified,created}_at` → `SourceHint` →
+  `SourceFileFacts::folder_dates`) at no round trip of their own. A source whose scan carried none (an S3 prefix, MTP's
+  single-path scan, a top-level dispatch with no hint) leaves them the destination's. The one-pass sequential extract
+  hands the list to its `ExtractPlan` and stamps after the data pass.
 - **A share that drops under a folder's stamp is waited for, and the folder stamped again**
   (`folder_metadata.rs::stamp_through_outages`). Neither call has an error to classify: a backend reports a drop under
   `apply_metadata` as a refused class and under `folder_metadata` as nothing carried. So a stamp that came up short, or
@@ -1619,13 +1762,13 @@ every real store, so a folder dated when it's created lists "now" by the end of 
 
 **Where each backend stands.**
 
-- **Local** (`crates/cmdr-local/src/local_posix/streams.rs`): reports the open's `stat` (mtime, birth, mode, flags) and
-  its xattrs off the fd when asked. Writes through `cmdr_fs::metadata::apply_staged` on the open handle after the last
-  byte AND the flush (`cmdr_fs::durable::sync_to_drive`): xattrs, the folded mode, then birth and mtime in one call. ❗
-  Flush first: on a macOS SMB mount, writes still buffered when the dates go on reach the server at the handle's real
-  close, which stamps its own mtime (verified against the Docker Samba share, macOS 27.0, 2026-10-11). `apply_metadata`
-  does a folder (or a landed file's flags) by path, the same helper, flags last. Birth and flags are macOS-only: Linux
-  can't set either (`NotApplicable`).
+- **Local** (`crates/cmdr-local/src/streams.rs`): reports the open's `stat` (mtime, birth, mode, flags) and its xattrs
+  off the fd when asked. Writes through `cmdr_fs::metadata::apply_staged` on the open handle after the last byte AND the
+  flush (`cmdr_fs::durable::sync_to_drive`): xattrs, the folded mode, then birth and mtime in one call. ❗ Flush first:
+  on a macOS SMB mount, writes still buffered when the dates go on reach the server at the handle's real close, which
+  stamps its own mtime (verified against the Docker Samba share, macOS 27.0, 2026-10-11). `apply_metadata` does a folder
+  (or a landed file's flags) by path, the same helper, flags last. Birth and flags are macOS-only: Linux can't set
+  either (`NotApplicable`).
 - **S3**: reports and writes the date as `x-amz-meta-mtime`, and a file's creation date and mode as rclone's
   `x-amz-meta-btime` and `x-amz-meta-mode`, on the PUT and GET a copy already makes. The mode is stored as the source
   reported it (a bucket runs nothing), and folded where it lands on a filesystem (`crates/cmdr-s3/DETAILS.md` §
@@ -1819,7 +1962,7 @@ Three loops in this directory are a WALK rather than a byte pump, and each parks
 `state.stop_or_park_async()` exactly where it already observed cancel (`../../../DETAILS.md` § "Pause / resume" owns the
 primitive and the ordering):
 
-- **`merge.rs`'s `merge_level`**, per entry. None of what a walk does — a listing per level, destination creation, a
+- **`merge.rs`'s `Walk::advance`**, per entry. None of what a walk does — a listing per level, destination creation, a
   conflict decision per child — passes through the between-chunks checkpoint the byte path parks at, and file children
   go to the `FileWindow` rather than blocking the walk. So a merge whose children mostly clash, mostly skip, or land
   through `copy_within` moves down the whole tree with the byte path barely involved, which is what a paused merge used
@@ -1889,6 +2032,17 @@ decision exists to avoid.
 to the three drivers. The frame that knows the item attaches it, through `AtPath::at_source` or
 `AtPath::at_destination`. Both phases of a cross-volume move are covered: the copy AND the source delete.
 
+**The path it names is any `FailedAt`**: a `std::path` value, or the app path a typed body holds (`remove_tree`,
+`source_sweep.rs`). `PathedVolumeError.path` is an `AppPathBuf`: a typed body's path goes in as is, and a `std::path`
+value crosses in through ONE named seam, `impl FailedAt for Path` (the bridge, lossless). Its text leaves through ONE
+named exit, `failed_native` (the exact bytes back), which every reader uses: `failed_path_text` for the error the person
+reads (`display()` of those bytes), a log's `LogPrivate`, and `refused_item.rs`'s `Path ==` (so `std::path`'s component
+rules still decide it). ❌ Never `as_str()` or `shown()` for those while escapes aren't live: an escaped Linux name that
+isn't UTF-8 would read as escape text, or with another count of U+FFFD. Byte-exact by a differential (2,000,000
+generated byte paths, non-UTF-8 and escape-range text included: the old `PathBuf`'s `display()` and bytes against the
+new exits, and an app-path failure's old and new text; 0 differ, macOS, 2026-11-21). Both seams go in the app-path
+plan's 10f.
+
 **Why**: one `copy_single_path` call can walk an entire subtree, so the error a driver receives may come from a file
 thousands of entries below the top-level item the user selected. With a bare `VolumeError` the driver's only available
 path was that top-level item, and it used it: a folder move that tripped on one unwritable file reported nothing but the
@@ -1914,8 +2068,8 @@ that can be skipped gets skipped, and both directions have cost a user a wrong d
 delete's `EPERM` read as the destination's. cmdr-reports#62 (`ERR-UK5NH`) was the reverse: a local folder moved onto an
 SMB share whose `create_directory` refused a NESTED folder (`STATUS_ACCESS_DENIED`), labelled with the source item the
 walker was on, so the dialog told the user to unlock their intact local folder in Finder. Destination calls are the dest
-root's `create_directory_all`, the space query and `is_directory` probes, `merge_level`'s nested `create_directory` and
-level listing, every name probe (`landing.rs`), a deep clash's resolution, the file write, the staged landing (a
+root's `create_directory_all`, the space query and `is_directory` probes, the walk's nested `create_directory` and level
+listing, every name probe (`landing.rs`), a deep clash's resolution, the file write, the staged landing (a
 safe-replace's swap included), and `remove_tree` of a set-aside dest (`TreeRemoval::side`). Source calls are opening,
 listing, and reading the source, and the move's source sweep. Pinned by `failure_side_tests.rs` (a refused nested mkdir,
 file write, and landing on the serial copy, concurrent copy, and cross-volume move, plus source open and read failures)
@@ -1975,7 +2129,7 @@ the module defining the type, so `impl FinalizeFailure` written in `transfer_err
 honest edge, `transfer_error → recovered_name`. The call syntax is the wordier
 `PathedVolumeError::from_landing(f, path)`; that's the whole cost.
 
-**A walk's outage retry keeps the side**: `merge_level` runs its two listings (and the nested mkdir) through
+**A walk's outage retry keeps the side**: `Walk::open_level` runs its two listings (and the nested mkdir) through
 `volume_outage.rs::through_outages`, which is generic over `OutageFailure`, so each leg's failure leaves the wait still
 labelled with its own volume.
 
@@ -2088,3 +2242,51 @@ nested, whatever it points at. `link_carry.rs` decides; `stream_pipe.rs::land_li
 Pinned by `link_carry_tests.rs`, `conformance::assert_a_link_lands_verbatim` (local, in-memory, and the SFTP Docker
 cell), `operations_host/restic_copy_out_tests.rs` (a real repo, both destination shapes), and
 `operations_host/backend_suites/sftp_transfer_semantics_test.rs::sftp_integration_a_copy_onto_the_server_lands_links_as_links`.
+
+## A followed link never leads back up its own path
+
+**Decision**: before the merge walk descends into ANY folder, `cmdr_fs::volume::link_walk::descend_into` (the policy
+drag-out to Finder shares) asks whether the folder it reaches is one the walk is already inside, by node
+(`Volume::reached_node`, one call), against the shared `cmdr_fs::volume::descent::Descent` each level carries on the
+walk's stack (`LevelAt::path`). If so, the folder is a link back up its own path (the destination can't hold links, so
+the copy follows them, § above): one counted skip, credited as the scan counted it, and a move's sweep leaves it in the
+source.
+
+- **Every folder, ❌ not only the ones the listing marks**: Samba lists a Unix symlink as the folder it points to, so a
+  copy off a share followed `loop -> ..` until the kernel's link limit (pinned red, then green, by
+  `hidden_link_backend_tests.rs::a_copy_off_the_share_skips_a_hidden_link_back_up_its_own_path`). SMB names nodes by the
+  share's volume serial and the index number (`stat_with_identity`), resolved through the link on the server.
+- **A node match on a folder the listing didn't mark is confirmed** by `entry_kind` before it's left out: a share
+  spanning filesystems can repeat a node number, and a real folder is never dropped on a guess (pinned by
+  `a_real_folder_that_repeats_an_ancestors_node_is_still_copied`).
+
+- **Why**: such a link holds itself, so every pass through it copies the same folder one level deeper, and the walk only
+  ends at the kernel's limit on links per path, a full disk, or Cancel (ERR-BGEKC: a Final Cut library copied onto a NAS
+  reached three times the scan's totals in 46 s, `337%` on the dialog, before the person cancelled; the totals were
+  right, the walk wasn't).
+- **Each folder's node is read through its own path** as the walk descends into it, so links on the way are followed
+  too: two links leading to each other's folders are caught at the second, after the first was followed once (a NAS copy
+  should hold the files). The root's ancestors are read once per walk (`cmdr_fs::volume::link_walk::walk_root`), so a
+  link to a folder above the selection is caught too; they stop at the volume's root.
+- **Who names nodes**: the local backends (a following `stat`), NFS (`fsid` + `fileid` off a following LOOKUP), and SMB.
+  SFTP can't (protocol v3 has no inode), nor can the trait default.
+- **The backstop for a loop nobody can name**: each level carries the count of links the walk followed below its root to
+  reach it, plus the links at the root and above (`entry_kind`, which every backend answers, asked once at the first
+  marked link), and past `MAX_LINKS_FOLLOWED_DOWN_ONE_PATH` (8) the copy stops with the link-loop error: an `IoError`
+  carrying `OsErrorClass::LinkLoop`'s code, which `transfer_error.rs::map_volume_error` reports as `SymlinkLoop` (a
+  kernel `ELOOP` lands there too). **Why 8, ❌ not a path limit**: each pass through a loop copies the same folder once
+  more, so the count bounds what such a loop writes before it stops, and no real tree follows eight links down one path.
+  Depth itself costs the walk nothing (§ "The walk keeps its depth on the heap"), so a path limit (macOS's 1,024-byte
+  `PATH_MAX` allows ~512 levels) would let a loop copy hundreds of passes first. A link to its own parent adds two
+  levels a pass, so 8 stops the shortest loop near 16 levels. On a source whose listings hide links and that names no
+  node (an SMB server that won't report index numbers), where no link is ever marked, `Descent`'s shared depth backstop
+  stops it instead, with the same error.
+- **The cost**: one `reached_node` per folder descended (a `stat` on a local disk; one round trip on NFS and SMB;
+  nothing on a source that names no nodes), plus one per ancestor of the root, once. A link check reads the ids already
+  on the walk's stack, ❌ never the ancestors again: that was two calls per ancestor per link, ~800 round trips for one
+  link 400 levels down an SFTP tree.
+
+Pinned by `link_cycle_tests.rs` (a link to `..` and to `.`, a pair, a move, a link elsewhere still followed, and the
+backstop on a source with no node ids),
+`crates/cmdr-local/src/local_volume_test.rs::reached_node_follows_a_link_to_the_folder_it_reaches`, and
+`crates/cmdr-nfs/src/volume/fake_volume_test.rs::reached_node_follows_a_link_to_the_folder_it_reaches`.

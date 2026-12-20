@@ -8,9 +8,8 @@ lifecycle, drag handling, volume tinting, and navigation primitives.
 
 `DualPaneExplorer.svelte` is the root: it owns both panes, the unified key/command dispatch, the dialog manager, and the
 MCP-exposed surface. `FilePane.svelte` is one pane: it owns its listing, cursor, selection, view mode, type-to-jump
-buffer, rename flow, breadcrumb, and the alt-view rendering ({#if/elseif} between `NetworkMountView`,
-`RemoteConnectView`, `SearchResultsView`, `ListingStalledView`, `ErrorPane`, `VolumeUnreachableBanner`, and the regular
-list).
+buffer, rename flow, breadcrumb, and the alt-view rendering ({#if/elseif} between `RemoteConnectView`,
+`SearchResultsView`, `ListingStalledView`, `ErrorPane`, `VolumeUnreachableBanner`, and the regular list).
 
 ## File map
 
@@ -37,9 +36,8 @@ carry live here:
 - **`git-browser-sync.svelte.ts::cleanup()` has to drop the SETTING listeners too**, not just the repo subscription, or
   they leak per pane.
 - **Two independent MCP mirrors, so a change to one doesn't cover the other**: `pane-mcp-sync.svelte.ts` mirrors pane
-  state and deliberately skips network + search-results panes (`ServersHub` owns the MCP push for the network view and
-  would get clobbered; a snapshot is local dialog state, not a directory agents query), while `tab-mcp-sync.svelte.ts`
-  debounce-mirrors each pane's tab structure via `updatePaneTabs`.
+  state for every kind whose caps say `syncsToMcp` (all of them today, the Servers list and a search snapshot included),
+  while `tab-mcp-sync.svelte.ts` debounce-mirrors each pane's tab structure via `updatePaneTabs`.
 - **Two drags, two controllers, and they never meet**: `drag-drop-controller.svelte.ts` is the native FILE drag (Tauri's
   drop events), while a TAB drag is `../tabs/tab-drag-controller.svelte.ts` on plain pointer events. `DualPaneExplorer`
   creates both, hands each `TabBar` its `forPane()` face, and mounts `TabDragOverlay`; a tab drop lands in
@@ -89,15 +87,21 @@ suite:
   `sortFallbackNote`, the one null-safe header note Full and Brief share. `sort-menu-sync.svelte.ts`: the ONE deduped
   `$effect` pushing the focused pane's requested sort to View > Sort by's checkmarks. Both read the pane's
   `effectiveSortBy`, the column its rows really follow: `../DETAILS.md` § Sorting, "Requested vs effective column".
-- `pane-footer.ts`: which parts of the status footer a view kind renders. Two answers, because they differ on exactly
-  one pane: a search-results pane counts its rows like any folder but reports no free space.
+- `pane-footer.ts`: which parts of the status footer a view kind renders. Two answers, because they differ on two panes:
+  a search-results pane and a server's share list count their rows like any folder but report no free space.
+- `restored-landing.svelte.ts`: a tab's one-shot landing, the row its next listing of one folder selects by path: a
+  restored share-list tab's server row (§ "A server's share list (kind-from-path)"), and the row `..` out of a server's
+  top folder came from on another volume (§ "`..` out of a server's top folder"). `servers-list-pane.svelte.ts`: the
+  Servers list's discovery hold and a just-added server's selection.
 - `pane-key-router.ts` / `pane-pointer.ts`: keyboard routing and mouse handling for a focused pane.
 - `entry-activation.ts`: what opening an entry does (redirect, archive Enter policy, browse, viewer, OS default app).
   `opening-toast.ts`: the two-second "{file} is opening in {app}…" toast beside every OS-default-app launch. The app
   name is a LaunchServices lookup by EXTENSION (`default_app_name`), never by the file's URL, so a slow share can't
   delay it; the price is that a per-file Get Info "Open with" override isn't seen. `default-app-open.ts`: the
   default-app open itself (§ "Opening a file in its default app").
-- `breadcrumb-bar.ts`: the displayed path plus the segment-click, context-menu, and volume-switch handlers.
+- `breadcrumb-bar.ts`: the displayed path plus the segment-click, context-menu, and volume-switch handlers. A Windows
+  drive or share reads like Explorer's address bar, its whole path from the root (`C:\Windows`, the root alone as
+  `C:\`), with the root as the first, clickable segment; every other volume reads relative to its mount point.
 - `deleted-dir-poll.ts` / `mtp-disconnect-watch.svelte.ts`: the two "what I'm showing is gone" recoveries.
 - `snapshot-selection-sync.svelte.ts`: a search-results pane's cursor and selection remapped by PATH whenever its
   entries array is replaced. It exists because the selection is a set of INDICES and a snapshot pane has no listing to
@@ -113,16 +117,19 @@ suite:
   `snapshot-selection-sync`, so a snapshot restore runs after that remap in the same flush. The model and the leak it
   guards against: `../navigation/DETAILS.md` § "Cursor memory per entry".
 - `path-sync.ts` / `hidden-files-resync.ts`: the prop-driven reload truth table, and the cursor follow after the
-  hidden-files toggle. ❗ A pane view with no listing (search results, a phone being opened, the network view) still
-  COMMITS the new path (`sync-path`): skipping it on the network view left a pane that came from a share on that share's
-  path, and its header read "Servers ▸ /Volumes/public". The resync first tells the backend the setting
-  (`setListingIncludeHidden`), which picks the row space of the pane's `directory-diff`s and which changes reach it at
-  all (`crates/cmdr-listing/DETAILS.md` § "Diffs speak the pane's rows"). It runs whenever a listing lands, not only on
-  a toggle, and spans three IPC round trips, so it can be OVERTAKEN: by a navigation (which ends the old listing in the
-  same tick it clears the pane's id) or by a newer resync. An overtaken run stops at its next await and writes nothing,
-  and a read that rejects once overtaken is the expected gone-listing refusal (`ListingLookupError::Gone`), swallowed.
-  ❗ Overtaken is read off the pane's current listing id plus a per-pane run counter (`createHiddenFilesResync`), ❌
-  never off the rejection's message; a failure on the listing the pane still shows keeps rejecting.
+  hidden-files toggle. ❗ A pane view with no listing (search results, a phone being opened) still COMMITS the new path
+  (`sync-path`): skipping the commit left a pane that came from a share on that share's path, and its header read
+  "Servers ▸ /Volumes/public". ❗ A switcher pick commits its path itself (`breadcrumb-bar.ts::handleVolumeChange`), so
+  the effect sees no change and that handler's load is the only one: it skips only a device-only phone. The Servers list
+  is a listing and loads there; skipping it left a share's rows under the Servers columns (QA 2026-11-26). The resync
+  first tells the backend the setting (`setListingIncludeHidden`), which picks the row space of the pane's
+  `directory-diff`s and which changes reach it at all (`crates/cmdr-listing/DETAILS.md` § "Diffs speak the pane's
+  rows"). It runs whenever a listing lands, not only on a toggle, and spans three IPC round trips, so it can be
+  OVERTAKEN: by a navigation (which ends the old listing in the same tick it clears the pane's id) or by a newer resync.
+  An overtaken run stops at its next await and writes nothing, and a read that rejects once overtaken is the expected
+  gone-listing refusal (`ListingLookupError::Gone`), swallowed. ❗ Overtaken is read off the pane's current listing id
+  plus a per-pane run counter (`createHiddenFilesResync`), ❌ never off the rejection's message; a failure on the
+  listing the pane still shows keeps rejecting.
 - `entries-snapshot.ts`: the Selection dialog's entry list and the operation's selected-names snapshot. Both adapt a
   search snapshot's rows; the Selection list keeps the search engine's BASENAME in `name` (a mask like `*.txt` has to
   mean the filename), unlike `SearchResultsView`'s own adapter, which synthesizes the `~`-shortened full path for the
@@ -139,7 +146,20 @@ suite:
   `supportsTrash`, plus the archive boundary), shared by the delete opener and the rename conflict dialog. A volume
   missing from the list answers YES on purpose: a refused trash is honest and reversible, a permanent delete isn't. A
   caller with its own reason to force permanence (an online-only cloud file) folds it in on top.
-- `network-host-state.svelte.ts`: the open Network host and its queued auto-mount share.
+- `share-list-pane.svelte.ts`: a pane's side of a server's share list (Enter mounts, a door's arrival lands, a sign-in
+  refusal asks once, the error screen's friendly label), with `share-list-arrival.svelte.ts` (what a door queued, per
+  pane) and `list-kind-words.ts` (the list's words and the F-key bar's on the kind). § "A server's share list
+  (kind-from-path)". Its open seam runs `network-row-open.ts` first: a row on the `network` volume that leads off it (a
+  Servers row's place, an S3 account's root, a saved share's place) goes there before any generic open.
+  `mcp-row-name.ts`: a row's facts as `cmdr://state` name tokens. `trailing-row-pane.ts`: the pane's every answer about
+  a kind's trailing action row (cursor rows, selection's end, Enter, `open_under_cursor`, `move_cursor` by name, the
+  cursor across a rebuild, its MCP line), `../views/DETAILS.md` § "The trailing action row". The Servers list's seams
+  together: `../network/DETAILS.md` § "The Servers list as a listing".
+- `share-mount.svelte.ts`: mounting a share from a server's share list (the wait, Cancel, the sign-in a refused mount
+  asks for, the refusal, and its `mountErrorInfo` for the MCP mirror), rendered by FilePane through `RemoteConnectView`
+  (§ "The connect views").
+- `top-folder-parent-pane.svelte.ts`: `..` out of every server's top folder, the pane's ONE seam (whether the row shows,
+  where Go to parent and the row's Enter lead). § "`..` out of a server's top folder".
 - `context-menu-anchor.ts`: where a keyboard-opened context menu pops (cursor row, else the scroll surface), as a pure
   rect → point function plus a DOM reader over it. § Keyboard context menu.
 - `rename-move-dialog.ts`: a rename chain's one Move dialog for a rename that copies on S3, held until the editor closes
@@ -158,7 +178,7 @@ suite:
 **Where a factory is CREATED matters when it owns `$effect`s.** Svelte runs effects in creation order, so a factory
 whose effects interact with the component's own (`selection-info-feed`, which feeds the MCP push and the menu-context
 effect) is created at the spot its effects used to occupy, not with the other factories at the top. Ones whose effects
-touch only their own state (`row-overlays`, `network-host-state`) sit wherever reads them best.
+touch only their own state (`row-overlays`) sit wherever reads them best.
 
 **Deps are deferred closures**, so a factory can be created before the state it reads is declared. That's what lets the
 listing loader (created near the top) reach `caps`, `hasParent`, and the feeds declared hundreds of lines below.
@@ -174,8 +194,12 @@ come for free):
   segment), the empty root marker, and search-results panes (whose "path" is a query label) are non-clickable. The path
   fits the bar by middle-truncating its widest segments (`navigation/DETAILS.md`, the `breadcrumb-fit.ts` bullet).
   Segments draw their focus ring INSIDE (`outline-offset: -2px`): `.path` clips at their hit area's edges. A clickable
-  segment is at least 26px wide (`SEGMENT_MIN_HIT_WIDTH_PX`, WCAG 2.5.8), so `~` and one-letter folders take a little
-  more room than their text; names past about three letters don't move.
+  segment is at least 26px wide (`SEGMENT_MIN_HIT_WIDTH_PX`, WCAG 2.5.8), so one-letter folders take a little more room
+  than their text; names past about three letters don't move. The FIRST segment is flush left, so it can't center its
+  text in that floor: a short one (`C:`, `~`) sat indented with a gap before its separator (seen on Windows). Its floor
+  is an overlay instead (`.path-segment:first-child::after`, zero layout room, `segmentLayoutFloor(0)` is 0) that
+  reaches rightward over the separator; every segment is `position: relative`, so the next one paints over the overlay
+  and keeps its own clicks.
 - **Double-click the empty pane background → parent folder** (Directory Opus-style), gated by
   `behavior.doubleClickPaneNavigatesToParent` (default on). The `ondblclick` lives on the `.file-pane` root (which
   already carries `role="region"`, so no new a11y exposure); `isFileListBackgroundClick` filters to genuine list
@@ -289,6 +313,19 @@ switched (VoiceOver run, 2026-10-15). The id lands a frame after focus and again
 (`../views/list-focus.svelte.ts`). Focus that falls to `<body>` (its element unmounted) comes home when the focused
 pane's list mounts, unmounts, or lands a new folder's cursor row (same file; a Brief/Full toggle, a tab close, Backspace
 on a focused path segment). ❌ Never focus a row: rows unmount under virtualization and focus drops to `<body>`.
+Gotcha/Why: an `$effect` that calls `focusActivePane` must call it `untrack`ed. A `.focus()` runs every focus handler
+synchronously inside the effect, so each `$state` they read (the menu bar's `active` in its `focusin`) becomes the
+effect's dependency. The startup "focus after initialization" effect tracked that way, so the bar taking the keyboard
+re-ran it and pulled focus out of the text field the bar was opened from: the inline rename ended and Edit > Cut cut the
+file, or File > Delete trashed it (#1464, reproduced on the Linux E2E lane at about 9 in 100 runs, pinned by
+`DualPaneExplorer.test.ts` § "focus it does not own"). The Ask Cmdr composer's focus effect had the same shape
+(`AskCmdrComposer.menu-bar-focus.test.ts`). `cmdr/no-tracked-focus-in-effect` (`apps/desktop/eslint-plugins/`) flags the
+class: in a `$effect` body that runs synchronously, any `.focus(` / `.select(` and any call whose name has `focus` or
+`select` as a camelCase word (`focusActivePane`, `refocus`, `selectAll`), unless it's inside `untrack`, deferred
+(`tick().then`, `setTimeout`, `queueMicrotask`, `requestAnimationFrame`), a handler, a stored callback (`set…`, `on…`,
+`register…`), or the cleanup. Readers (`is…`, `get…`) and `register…` names aren't moves. A name heuristic, since the
+original bug went through `focusActivePane`; opt out per line with
+`// eslint-disable-next-line cmdr/no-tracked-focus-in-effect -- <reason>`.
 
 **Focus nobody at the keyboard asked for** goes through `followFocusedPane` (`active-pane-focus.ts`): a tool's
 `switchPane`, `swapPanes`, and `moveCursor`, and the cancel flow's landing. It moves focus only while it's the
@@ -311,22 +348,23 @@ classic anti-pattern, and with it VoiceOver said "File explorer web application�
 at launch (0.52.0); neither 2026-10-15 listening run heard it after the change.
 
 **Pane chrome.** Each pane's tab bar (`TabBar`), location bar (`FilePane`'s `.header`, a `role="toolbar"`: volume
-button, drive badges, path segments, repo chip, eject), and sort header (both views' `.header-row`, a toolbar too) carry
-`data-pane-chrome`, inside the pane's `data-pane-chrome-scope` wrapper. `pane-chrome.ts` owns it. The guard leaves focus
-there, so VoiceOver's "keyboard focus follows the VoiceOver cursor" can rest on a control. While focus is in chrome,
-`key-dispatch` forwards nothing to the pane and runs no type-to-jump: ←/→ walk the group's controls, Home/End jump to
-its ends, ↑/↓ hop to the same pane's next group, Escape returns to the list (`focusActivePane`), and the global resolver
-leaves Enter, Space, the arrows, and Home/End to the control (`paneChromeOwnsKey`). `Tab` stays `pane.switch`, and
-modifier shortcuts still run. The keyboard way in is `pane.focusControls` (default ⌃F5), landing on the volume button.
-Activating a segment, a tab, or the volume button clicks it, and the click bubbles to the pane's (or the tab bar's)
-`onclick` (`handlePaneClick` / `onPaneFocus` → `focusActivePane`), so focus lands back in the list; a menu opened from a
-focused control takes focus and gives it back to that control on close (`#lib/ui/focus-restore.ts`, `home-control`), or
-home when the control is gone. A sort button handles Enter/Space itself without a click, so focus stays on it for the
-next press (ascending, then descending). Decision: arrow-key focus, ❌ no roving `tabindex`. `Tab` never walks the page
-here, so `tabindex` would only matter to WebKit, which makes a button with an explicit `tabindex` mouse-focusable on
-macOS (`HTMLFormControlElement::isMouseFocusable`, WebKit main, source-read 2026-10-15): a click would leave focus on
-chrome, and the next arrow would walk the toolbar instead of moving the cursor. The repo chip opts in with
-`tabindex="-1"` (a status pill, `role="img"`), so a click focuses it for a moment, until the click reaches the pane.
+button, drive badges, path segments, repo chip, eject), sort header (both views' `.header-row`, a toolbar too), and the
+error screen's action row (`ErrorPane`'s `.cta`, in place of a list) carry `data-pane-chrome`, inside the pane's
+`data-pane-chrome-scope` wrapper. `pane-chrome.ts` owns it. The guard leaves focus there, so VoiceOver's "keyboard focus
+follows the VoiceOver cursor" can rest on a control. While focus is in chrome, `key-dispatch` forwards nothing to the
+pane and runs no type-to-jump: ←/→ walk the group's controls, Home/End jump to its ends, ↑/↓ hop to the same pane's next
+group, Escape returns to the list (`focusActivePane`), and the global resolver leaves Enter, Space, the arrows, and
+Home/End to the control (`paneChromeOwnsKey`). `Tab` stays `pane.switch`, and modifier shortcuts still run. The keyboard
+way in is `pane.focusControls` (default ⌃F5), landing on the volume button. Activating a segment, a tab, or the volume
+button clicks it, and the click bubbles to the pane's (or the tab bar's) `onclick` (`handlePaneClick` / `onPaneFocus` →
+`focusActivePane`), so focus lands back in the list; a menu opened from a focused control takes focus and gives it back
+to that control on close (`#lib/ui/focus-restore.ts`, `home-control`), or home when the control is gone. A sort button
+handles Enter/Space itself without a click, so focus stays on it for the next press (ascending, then descending).
+Decision: arrow-key focus, ❌ no roving `tabindex`. `Tab` never walks the page here, so `tabindex` would only matter to
+WebKit, which makes a button with an explicit `tabindex` mouse-focusable on macOS
+(`HTMLFormControlElement::isMouseFocusable`, WebKit main, source-read 2026-10-15): a click would leave focus on chrome,
+and the next arrow would walk the toolbar instead of moving the cursor. The repo chip opts in with `tabindex="-1"` (a
+status pill, `role="img"`), so a click focuses it for a moment, until the click reaches the pane.
 
 **Pane announcer.** VoiceOver never speaks a listbox's own name, neither at launch nor on `Tab` (macOS 27.0, VoiceOver
 10, 2026-10-15 spike, even with distinct names and the active descendant held back up to 1.2 s). So each `FilePane`
@@ -359,8 +397,8 @@ speaks through the cursor row it lands on.
 **Type-to-jump factory.** One `createTypeToJumpState` instance per pane, inside `FilePane`. Reset triggers (ESC, arrows,
 Page/Home/End, Enter, Tab, Backspace, rename entry, context menu, drag start, pane switch, tab switch, dir change,
 re-sort, listing replace) all call the factory's `clearJumpState()`. The generation counter discards stale async match
-responses. Backend match runs in `crates/cmdr-listing/src/fuzzy_jump.rs`; the network views match in memory
-(`../network/DETAILS.md` § Typing jumps).
+responses. Backend match runs in `crates/cmdr-listing/src/fuzzy_jump.rs`. The Servers list and a share list are
+listings, so they jump the same way.
 
 **Quick filter (Filter typing mode, the default).** `fileExplorer.typeToJump.mode` picks what typing does: `filter`
 (Total Commander's quick filter) or `jump`, and the network views always jump (`typingFilters`). `routeTypingKey`
@@ -466,11 +504,23 @@ company on the snapshot pane:
 
 - `selectionInfo` — the counts and the selection summary. A search-results pane gets them: "how many hits, and how big
   are the ones I picked" is the question a search exists to answer, and until it did, the pane's footer was blank.
-- `volumeSpace` — the free-space text plus the 3px usage bar above it. The snapshot pane gets neither. Its rows all live
-  on ONE volume (`snapshot-source-volume.ts`), so a figure would be computable, but the pane isn't sitting IN that
-  volume: a free-space readout there answers a question nobody asked and would follow the user around their history.
+- `volumeSpace` — the free-space text plus the usage bar above it. The snapshot pane gets neither. Its rows all live on
+  ONE volume (`snapshot-source-volume.ts`), so a figure would be computable, but the pane isn't sitting IN that volume:
+  a free-space readout there answers a question nobody asked and would follow the user around their history.
   `SelectionInfo` takes this as its own `showVolumeSpace` prop rather than inferring it from a `null` space, which
-  already means "not fetched yet" and keeps the empty bar track.
+  already means "not fetched yet" and keeps the empty bar track. A server's share list renders as a `normal` view but
+  gets no space either (the `network` volume answers no space query), decided from the routed kind the input carries, ❌
+  never a `volumeId` check.
+
+**One footer height everywhere.** The band from the list's bottom edge to the function-key bar measures the same in a
+folder, a search-results pane, a disk image, the Servers list, and a share list, so switching between them never makes
+it jump. Two shared pieces carry it: the `--pane-footer-*` tokens in `app.css` (the band body's block padding, font
+size, and min height, read by `SelectionInfo`; horizontal insets stay per component) and the `.pane-footer-edge` class
+in `app-file-list.css` (the 2px top edge). The edge renders whenever the footer does: the usage bar fills it with its
+track where a total exists, and anywhere else it stays a plain border-colored rule with no role, so it can't read as "0%
+full". The min height is the text's own line box, so an empty readout (an empty folder with no space figure) keeps the
+height too. Pinned by `pane-footer-band.test.ts` (the sources read the shared metrics); the heights themselves were
+measured in the running app.
 
 The snapshot pane also passes `totalMatches` (the snapshot's `totalCount`). When the search found MORE than the pane
 holds — the 10,000-row cap, or a walk still filling it — the no-selection line reads "No selection, 10,000 of 34,512
@@ -524,7 +574,13 @@ volume-id string. The record has two halves, and which half answers is the whole
   the path first (archive by suffix, git portal by `isVirtualGitPath` gated on the live `showVirtualGitPortal` toggle,
   restic by the first `Browse snapshots` component), taking the LEFTMOST boundary when they nest, as the backend's
   `resolve` does, and otherwise defers to `capabilitiesFor`. ❌ No routed branch folds in the parent drive's published
-  capabilities: those answer for the drive, and the pane is inside something ON it.
+  capabilities: those answer for the drive, and the pane is inside something ON it. A fourth routed kind, `share-list`,
+  is checked first and only on the `network` volume (§ "A server's share list (kind-from-path)").
+- **A question about a PANE asks `capabilitiesForPane`, ❌ never `capabilitiesFor(volumeId)`**: on `network`, the
+  volume's own row is the Servers list's, so a share-list pane would read as the Servers list. `capabilitiesFor` stays
+  where the VOLUME is the question (the terminal and search gates, the transfer dialog's `renamesCanCopy`,
+  `confirmation-skip.ts`'s S3 check, MCP `select_volume`'s landing, which is always the Servers list) and where no pane
+  path exists.
 - **`deleted-dir-poll.ts` drops an answer about a folder the pane has since left**: a share that mounted back elsewhere
   moved the pane mid-poll, and the old path's "missing" walked it off the share.
 - **`deleted-dir-poll.ts` trusts the backend's "missing" for `/` too**: a pane on `/` that hears it twice walks up (the
@@ -540,6 +596,28 @@ volume-id string. The record has two halves, and which half answers is the whole
   exists), so it escaped a walk-up only because the volume root "missed" too, and once the row left the list the
   `volumePath` fell back to `/` and the poll re-listed the gone place every few seconds. Whether a phone or server pane
   should notice its folder being deleted on the device is an open product question, not something this gate answers.
+- **`deleted-dir-poll.ts` asks the pane's OWN volume (`getVolumeId`), ❌ never the boot disk**, for the folder, the
+  volume root, and the walk-up's `resolveValidPath` (with `connectionState`, so a live session's rungs get the session
+  wait). The `smb` kind polls whether the share is on the kernel mount or a direct session, and a direct pane's path is
+  the server's own bytes, which smbfs can't always resolve: an NFD folder name (common on a Synology a Mac wrote to
+  through AFP, Synology Drive, or Photos) isn't listed by smbfs and `stat`s ENOENT in both spellings, and a name smbfs
+  looked up and missed stays invisible for 2–5 s (once over 20 s) after another client creates it. Asking the boot disk
+  read those as "deleted" twice and bounced the pane to the parent 2–4 s after entering (#1338; verified on the Docker
+  `smb-consumer-unicode` fixture against a plain `mount_smbfs`, macOS 27, 2026-11-23). A local or kernel-mounted volume
+  still answers with a local `stat` (`LocalPosixVolume` has a `local_path`); a direct `SmbVolume` answers with
+  `Volume::presence`, byte-exact.
+  - **Cost on a direct share**: one smb2 `stat` compound (CREATE + two QUERY_INFO + CLOSE, ONE round trip) every 2 s per
+    pane showing a folder there (at most two panes), on the existing session (`clone_session` leases it, no new
+    connection); the volume root needs no round trip. Under `io_budget` a stalled server gets 10 s
+    (`SESSION_IO_TIMEOUT`), then "couldn't tell", which resets the miss counter; a refusal or a dropped session is
+    "couldn't tell" too, so a slow or flaky NAS can't cause a bounce. The kernel `stat` it replaces went over the wire
+    as well, through smbfs.
+  - **It skips its tick while the main window is hidden** (`isMainWindowVisible` in
+    `routes/(main)/main-window-visibility.ts`: minimized, app hidden, another Space, fully covered) and checks once the
+    moment the window shows again (`onMainWindowShown`), so a hidden Cmdr spends no round trips. ❗ Visible but not
+    frontmost keeps polling: that's exactly when Finder or another client deletes the folder. Not polling direct SMB
+    panes at all would lose "deleted by another client" detection, since the share's `CHANGE_NOTIFY` reports that
+    removal only to the PARENT's listing.
 - **`rowIsOsVisible(volumeId, rowPath)`** answers ONE row's "is there a real file behind this", the gate behind the
   context menu's `Share` (see § "Sharing a row" below). ❌ It is NOT `capabilitiesForPane`: that one uses the WIDE
   archive check, so it would call a `.zip` FILE unshareable, and sharing a freshly-made archive is the point.
@@ -562,8 +640,8 @@ volume-id string. The record has two halves, and which half answers is the whole
   row, and so classifies as `local` here (`apps/desktop/src-tauri/src/file_system/default_app.rs`). Its `notOnThisMac`
   gets the same toast, `notOpened` / `launchRefused` get `fileExplorer.open.didNotOpen`, and `timedOut` only logs (the
   app may still open). Every refusal toast reuses the "Opening…" toast's id and waits for it to land, so the reason
-  replaces it rather than the other way round. "Open with" is decided in Rust (`menu/open_with.rs::launch_with` asks the
-  listing's volume) and announced through `open-with-copy-bridge.ts`.
+  replaces it rather than the other way round. "Open with" is decided in Rust (`menu/open_with/mod.rs::launch_with` asks
+  the listing's volume) and announced through `open-with-copy-bridge.ts`.
 - **A file inside an archive opens through `archive-entry-open.ts`, not `default-app-open.ts`.** Its inner path doesn't
   exist on disk, so `openEntryExternally` calls `openRoutedFile(path, ruleApp | null)`: the backend pulls a read-only
   copy with the "Open with" machinery and launches it in the open rule's app, else the system default
@@ -645,15 +723,14 @@ There's no Search-specific capabilities shim — `lib/search/capabilities.ts` ke
   are in no column's order (the snapshot pane's ranked state): every header stays clickable, none is active, no caret
   draws, and no column claims the caret allowance in the measured tracks (`measure-column-widths::chromeFor`). Where a
   snapshot pane's click goes and why: `../../search/DETAILS.md` § "The snapshot pane's row order".
-- **MCP sync** (`pane-mcp-sync.svelte.ts`): the network skip off `!syncsToMcp`. The deps interface carries a single
-  `getSyncsToMcp()` accessor (FilePane supplies it from its derived caps). Only `network` is false, because `ServersHub`
-  owns that pane's push. A search-results pane DOES mirror even with no backend listing: its rows come off the frontend
-  snapshot through `snapshot-mcp-rows.ts` (basename in `name`, absolute path in `path`, no recursive fields), its
-  `totalFiles` is the snapshot's own count, and `hasParentRow: false` tells the backend gate that one counted row is one
-  real file. ❌ Don't turn that push back off: MCP's copy/move/delete pre-check reasons on this store, so a pane that
-  pushes nothing leaves it describing whatever directory the pane came FROM, and an old cursor parked on that
-  directory's `..` refused a delete over rows the user could see. Gate: `src-tauri/src/tools/actions/DETAILS.md` §
-  "Empty-operation fast-fail".
+- **MCP sync** (`pane-mcp-sync.svelte.ts`): gated on `syncsToMcp`. The deps interface carries a single `getSyncsToMcp()`
+  accessor (FilePane supplies it from its derived caps); every kind mirrors today. A search-results pane DOES mirror
+  even with no backend listing: its rows come off the frontend snapshot through `snapshot-mcp-rows.ts` (basename in
+  `name`, absolute path in `path`, no recursive fields), its `totalFiles` is the snapshot's own count, and
+  `hasParentRow: false` tells the backend gate that one counted row is one real file. ❌ Don't turn that push back off:
+  MCP's copy/move/delete pre-check reasons on this store, so a pane that pushes nothing leaves it describing whatever
+  directory the pane came FROM, and an old cursor parked on that directory's `..` refused a delete over rows the user
+  could see. Gate: `src-tauri/src/tools/actions/DETAILS.md` § "Empty-operation fast-fail".
 - **The mirrored rows carry the pane's OWN "is this size still moving" answer**, as `recursiveSizeUpdating`.
   `inFluxAnswerFor(volumeId)` composes it exactly as `FullList` composes its hourglass
   (`aggregating || under a walk || this dir's own pending writes`), resolved once per push and asked per row, so a row
@@ -664,19 +741,21 @@ There's no Search-specific capabilities shim — `lib/search/capabilities.ts` ke
   moves these numbers fires the `listing-index-sizes-changed` ticks that re-push (throttled to one push per 5 s in
   `FilePane.applyIndexSizes`, since each push re-reads and ships the visible range). The rendering side:
   `src-tauri/src/tools/resources/DETAILS.md` § "Directory sizes say how much they're worth".
-- **`has-parent.ts`**: `computeHasParent` folds ONLY the snapshot rule via `hasParentRow`; the two PATH comparisons
-  (`=== '/'`, `=== root`) stay.
+- **`has-parent.ts`**: `computeHasParent` folds the snapshot rule via `hasParentRow`, then reads Rust's `atVolumeTop`
+  (the listing's own "this is the volume's root"), falling back to the `=== root` compare only until a listing of the
+  folder said (or on a routed pane, whose container top has a `..` back out). `topFolderLeadsOut` (a server's top folder
+  whose `..` leads out) is the one way a volume's top folder gets a `..` row.
 - **FilePane alt-view chain** (`FilePane.svelte`): the kind-structural view selection resolves through a `paneViewKind`
-  derived discriminant (`'network' | 'search-results' | 'normal'`) off `caps.kind`. The `{#if}` chain branches on
-  `paneViewKind` for the two alt-views (NetworkMountView / SearchResultsView) and the SelectionInfo footer
+  derived discriminant (`'search-results' | 'normal'`) off `caps.kind`. The `{#if}` chain branches on `paneViewKind` for
+  the one alt-view (`SearchResultsView`; the Servers list and a share list are listings) and the SelectionInfo footer
   (`paneViewKind === 'normal'`). The RUNTIME-state branches (`unreachable`, the SAVED-place dial, the reconnect cycle's
   `RemoteConnectState`, the gave-up banner, `loading` / `friendlyError` / `error`) stay per-feature and gate IN FRONT of
   the descriptor, byte-identical precedence. This is a derived discriminant, NOT a new component. The git lookup and the
   type-to-jump keystroke read `!caps.hasBackendListing` for the "is there a real directory" half; the git lookup's
   `isDeviceVolumeId(volumeId)` skip STAYS — MTP and ADB have a backend listing but git can't run on either. The
   dir-exists poll reads its own capability instead, `paneFolderIsPolledForDeletion` (§ "Volume capabilities"). `caps` is
-  derived once per pane (`caps = $derived(capabilitiesForPane(volumeId, currentPath))`); the named `isNetworkView` /
-  `isSearchResultsView` deriveds re-source off `caps.kind`.
+  derived once per pane (`caps = $derived(capabilitiesForPane(volumeId, currentPath))`); the named `isSearchResultsView`
+  derived re-sources off `caps.kind`.
 
 ### A pane on a saved place
 
@@ -711,7 +790,10 @@ no session behind it, so every listing on it would refuse until something dials.
 - **A failed listing lists again the moment its volume is live** (`live-retry.svelte.ts`), by any route and with no
   timing assumptions, once per live spell so a real error can't loop. ❗ The structural answer to the Cancel race: a
   Cancel within ~20 ms of a pick left "Not connected yet" over a share whose mount then finished; whatever order the
-  cancel answer, the error, and the mount arrive in, "failed, then live" now heals.
+  cancel answer, the error, and the mount arrive in, "failed, then live" now heals. ❗ Only an error from the pane's OWN
+  volume (`FilePane`'s `friendlyErrorVolumeId`): Back from a share list's sign-in screen onto a live share switched the
+  volume while the share list's error still showed, and the retry listed `smb://<server>/` on the share's volume before
+  the pane's own load corrected it (QA 2026-11-26).
 - **A pick of the place the pane stands on dials it when it isn't connected** (`picked`, fed from the breadcrumb's
   volume change): after a Cancel or a refusal the pane is already on that volume, so nothing else moves, and the
   switcher's pick of it did nothing. A reload alone left the pane's root at the share's old mount path, so the status
@@ -818,7 +900,7 @@ through the capability record is the "differently complicated" failure mode to a
   network-mirror / copy-path-between-panes identity branches).
 - **Display / view selection.** `VolumeBreadcrumb.svelte` (the "Network" / "Search results" labels + the
   network-disabled gate), `FilePane.svelte` (`paneViewKind` in the `{#if}` chain, sourced off `caps.kind`; the
-  `isNetworkView` / `isSearchResultsView` named deriveds; the `loadDirectory` skip for network / search-results panes).
+  `isSearchResultsView` named derived; the `loadDirectory` skip for search-results panes).
 - **Persistence / init mechanics.** `app-status-store.ts` (skip filesystem path-resolution for the virtual `network`
   volume on persist, and swap a stored `search-results://` path for a real folder at load — § "A snapshot never comes
   back"), `initialization.ts` (trust the stored `network` id at startup, no `resolvePathVolume`).
@@ -841,13 +923,14 @@ the synchronous refusal gate for the in-place path arm); its refusal strings are
 component-resident writers (`moveCursor`, `restoreCursorByFilename`); those callers reach back via `paneCommands.*`.
 
 **`refreshPane` is the one refresh, and it forces.** ⌘R (`pane.refresh`) and the MCP `refresh` tool both land in
-`pane-commands.ts::refreshPane()`. It routes on the view: the network browser has no listing, so there it re-scans hosts
-(`paneRef.refreshNetworkHosts()`); everywhere else it calls `refreshListing(listingId, true)` and then `refreshView()`.
-The `true` matters — unforced, the backend answers a watcher-backed listing straight out of the cache, which is honest
-on MTP and a lie on SMB (another machine's writes never reached the watcher). The post-write top-ups
-(`transfer-pane-effects.ts`, the rename flows, `NewFolderDialog`) stay unforced on purpose: they fire after every
-transfer, and a forced re-read of a 1k-entry MTP folder costs ~17 s. Rationale lives with `refresh_listing` in
-`src-tauri/src/commands/file_system/listing.rs`.
+`pane-commands.ts::refreshPane()`. It routes on the view: a pane whose listing failed
+(`getErrorState() === 'listing-failed'`, any kind, a share list's sign-in and refusal screens included) holds no listing
+id, so there ⌘R re-navigates to the same path, as `ErrorPane`'s Try again does (the `unreachable` banner keeps its own
+retry); everywhere else it calls `refreshListing(listingId, true)` and then `refreshView()`. The `true` matters —
+unforced, the backend answers a watcher-backed listing straight out of the cache, which is honest on MTP and a lie on
+SMB (another machine's writes never reached the watcher). The post-write top-ups (`transfer-pane-effects.ts`, the rename
+flows, `NewFolderDialog`) stay unforced on purpose: they fire after every transfer, and a forced re-read of a 1k-entry
+MTP folder costs ~17 s. Rationale lives with `refresh_listing` in `src-tauri/src/commands/file_system/listing.rs`.
 
 Same-folder copies top up both pane listings: the focused source pane needs the duplicate's row for inline rename, even
 when its watcher has not delivered the write. Cross-folder copies top up only the destination.
@@ -1005,8 +1088,8 @@ through `readPressedRows`, the same revision-checked, busy-folder-tolerant read 
 row state still settling at dispatch) answer `changed`, which the handler words itself; ❌ never the old indices re-read
 against newer rows, which would name other files. The paths are the rows' own `path`, the same field the cursor getter
 reads, so archive, S3, SFTP, and phone panes copy the same kind of path for N rows as for one. A search-results pane
-resolves from its frozen snapshot instead (no listing, no shifting); the Servers hub has no file selection and falls
-back to the cursor.
+resolves from its frozen snapshot instead (no listing, no shifting); the Servers list has no file selection worth
+copying (its rows are servers) and copies the cursor row's path like any list.
 
 **"Open terminal here" reads the cursor through a third getter**, `getCursorRowForTerminal()`, which returns the row's
 name, path, and `isDirectory`. It needs `..` as a real answer (like copy-path) AND the folder flag (unlike either
@@ -1307,23 +1390,21 @@ registration.
 `PaneState.typeToJump` whenever the buffer or indicator is live, so MCP-driven E2E can assert without DOM poking. See
 `apps/desktop/src-tauri/src/ui_state/DETAILS.md` § State stores.
 
-`NetworkMountView` mirrors a mount that didn't go through the same way, as `PaneState.mountError`
-(`{ share, reason, message }`: the typed `MountError` tag beside the sentence the pane shows, which is in the UI's
-language) — the "Couldn't mount share" pane and the login form an auth-class failure routes to alike. Without it a
-failed mount is invisible from `cmdr://state`: the pane's `path` and `files` still describe the share list either view
-replaced, so a reader sees a pane that simply didn't move. The clear is an explicit push of its own rather than
-something the next view is trusted to do: `PlacesBrowser` only pushes once it has a share list, so a host that went
-quiet between the failure and Back pushes nothing at all, and a `mountError` outliving its pane misleads a reader worse
-than the silence the mirror replaced. `NetworkMountView.test.ts` holds that line.
+A mount that didn't go through reaches `cmdr://state` as `PaneState.mountError` (`{ share, reason, message }`: the typed
+`MountError` tag beside the sentence the pane shows, which is in the UI's language), the `refused` state and the sign-in
+state an auth-class failure routes to alike: `share-mount.svelte.ts::mountErrorInfo`, carried by the share list's
+standard push (`pane-mcp-sync.svelte.ts`'s `getMountError`), which `share-list-pane.svelte.ts` re-runs when it changes,
+the clear included. Without it a failed mount is invisible: the pane's `files` still describe the share list the view
+replaced, so a reader sees a pane that simply didn't move. The same push names each share row with its description as a
+`comment="…"` token, so an agent reads what the Description column shows.
 
 **The `navigate()` transaction (`navigate.ts`).** Every coordinator-level pane navigation goes through one
 `navigate(intent, deps)` entry. `DualPaneExplorer` builds the `NavigateDeps` (store getters/mutators + the FilePane
 handle + the persistence trigger + the side-keyed token map) and wraps `navigate()` as its `navigate` export; the bus,
 the MCP adapter, the four external write-callers, and the FilePane render-prop shims all call it. It sits ON TOP of the
-FilePane listing primitives (`navigateToPath` / `navigateToParent`); listing mechanics stay pane-owned. The only callers
-of `setPaneVolumeId` / `setPanePath` / `setPaneHistory` are `navigate()`'s internal `commit` plus the two orthogonal
-network-host pushes (`handleNetworkHostChange`, `mirrorNetworkStateToPane`, which carry an SMB host onto the history
-entry — they're not pane-destination changes).
+FilePane listing primitives (`navigateToPath` / `navigateToParent`); listing mechanics stay pane-owned. The only caller
+of `setPaneVolumeId` / `setPanePath` / `setPaneHistory` is `navigate()`'s internal `commit`. Which server a pane shows
+lives in its path alone (`smb://<server>`), so no history entry carries a host beside it.
 
 The transaction is split across four files for length, with no import cycle: `navigate-commit.ts` holds the contract
 types, `commit`, and token minting, which `navigate.ts` and `navigate-return.ts` both import instead of each other;
@@ -1356,22 +1437,19 @@ return-point bookkeeping. `navigate.ts` re-exports the names callers use, so the
   strings (on-network, smb-path-unsupported, snapshot-path-unsupported, MTP-mismatch, on-MTP-volume, pane-unavailable)
   are EXACT contract — the MCP adapter forwards them verbatim as the `mcp-response` error; `navigate.refusals.test.ts` +
   the handler suite pin them byte-for-byte.
-- **An `smb://` path below the host-list sentinel is refused (`smb-path-unsupported`).** `resolve_location` maps EVERY
-  `smb://` path onto the virtual `network` volume, whose state is a host plus a share list rather than a path, so
-  `smb://` itself is the only navigable one. A longer path used to take the switch arm and report success from the host
-  list, which is why `nav_to_path` advertised `smb://` support it never had. A mounted share is its own volume
-  (`select_volume` by stable volume id, or by a unique legacy name); an unmounted one opens from the Network host list.
+- **A share's `smb://<server>/<share>` is refused (`smb-path-unsupported`); the Servers list and a share list aren't.**
+  `resolve_location` maps EVERY `smb://` path onto the `network` volume, where `smb://` (the Servers list) and
+  `smb://<server>` (a share list) are places and a share is mounted, never navigated to
+  (`navigate-refusals.ts::shareListNavigationRefusal`, asked by `navigateToLocation`). On the `network` volume, the
+  in-place arm lists a share list, lands the Servers list through the switch arm, and refuses anything else
+  (`on-network-volume`). A share's path used to take the switch arm and report success from the host list. A mounted
+  share is its own volume (`select_volume` by stable volume id, or by a unique legacy name).
 - **A `search-results://` path in a `{ goTo }` is refused (`snapshot-path-unsupported`).** Only the `{ snapshot }` arm
   may open a result set: it routes through the volume-change machinery that claims the snapshot's refcount, so a path
   arriving any other way would leave a pane holding an id nothing keeps alive. The refusal is the frontend's own answer
   rather than a platform accident — macOS's `resolve_location` already fails the shape (`statfs` on a non-path), but
   Linux's longest-prefix mount match hands it back as the ROOT volume, which a pane would then try to list. Go to path
   refuses the same shape one layer earlier (`#lib/go-to-path/DETAILS.md` § The scheme intercept).
-- **A switch TO the `network` volume resets the pane's open host** (`commitVolumeSwitch` calls
-  `paneRef.setNetworkHost(options.networkHost ?? null)`, mirroring what `commitHistoryWalk` does for a history entry).
-  The pane's own effect only clears the host when it LEAVES the network volume, so without this a re-select from inside
-  a host (picker, breadcrumb, MCP `select_volume`) left the share list — or a mount-error pane — on screen, and the MCP
-  tool timed out waiting for the volume name to fall back to plain `Network`.
 - **Token model (the staleness mechanism).** A per-pane `txToken` (caller-owned `Map`), minted by every `navigate()` arm
   that starts a navigation, does two jobs. It carries the same-token self-re-entry rule: a parent-nav / walk-up
   completion re-entering via `onPathChange` carries the SAME token and so commits (not dropped). And it's the per-pane
@@ -1379,6 +1457,23 @@ return-point bookkeeping. `navigate.ts` re-exports the names callers use, so the
   token or left the switch's target, so it can't supersede a navigation that followed the switch. A single GLOBAL
   `correctionGen` (the old `volumeChangeGeneration`, shared by both panes) is the other half. The drop-foreign-listings
   policy (next note) is what drops a genuinely stale listing.
+
+**A tab never holds a path its volume row's root doesn't hold** (`navigate.ts::homedOnItsRow`). One volume can be
+reached at a path its row doesn't name: a share mounted twice on macOS (`/Volumes/testshare-1`) carries the share's id
+while the row reads the shortest root, and on Windows a folder mount once did (#1385, whose backend half is
+`volumes/DETAILS.md` § "Windows: a volume per drive"). In place, that listing landed and `commitPathFromListing` dropped
+it as foreign, so the pane showed the new folder while its tab held the old one; committed as the pair, every operation
+read the path against the row's root and aimed a copy at the wrong folder (`toVolumeRelativePath`, and the backend's
+`anchor_at_root` hanging a POSIX path off the root). So a `{ goTo }` whose OS path is off its OS-path volume's row goes
+on the listed volume holding it (`volume-holding.ts`: the boot disk reaches the second mount as a folder), and stays as
+asked only when its volume has no row (a share nobody mapped) or no listed root holds it; a server's or a phone's
+mismatched pair is left to the refusals. Two backstops stay: the in-place arm hands an off-root path to the switch arm
+(a no-row volume), and a dropped landing the FilePane is SHOWING on the tab's own volume (`sendBackFromForeignLanding`)
+sends the pane back to its tab's folder. ❌ Never a send-back while the FilePane still shows another volume: in the
+stale-listing-after-volume-switch race its props haven't caught up, and the switch's own load brings it to the tab. ❌
+Both backstops act on an OS-path root only (`onPaneRoot`): a phone keeps two spellings of one folder, and Enter on a
+folder row lands on its inner path (`/Documents` under `mtp://…/65537`), which `isPathOnVolume` calls foreign. A
+send-back there undid every Enter on a phone (`mtp-rename.spec.ts`, Linux E2E on PR #1389).
 
 **Don't add `cd`-style heuristics in `commitPathFromListing`.** Stale `onPathChange` from a slow listing is dropped by
 the drop-foreign-listings policy in `navigate.ts::commitPathFromListing` (`smb://` prefix for `network`,
@@ -1425,15 +1520,23 @@ loading pane re-list itself in a loop. Backend half: `crates/cmdr-listing/DETAIL
 listing it heads: the lists once got the new path's `..` over the old rows, and a jump from `/a` to `/a/b/c` made it
 `/a/b`, a row `/a` also lists, which threw Svelte's `each_key_duplicate`. ❌ Don't feed the lists the live `hasParent` /
 `parentPath`. If that load settles inside the grace period, the loading screen never mounts; if it outlasts the
-threshold, the cancellable `LoadingIcon` covers the ROW AREA through the list's `loadingOverlay` snippet. ❗ The list
-itself stays mounted through every load, so its column header never blinks out on a slow volume (a GCS bucket, a busy
-share); swapping the whole list for `LoadingIcon` is what made it vanish. The old rows and the header are presentation
-only: a transparent `.loading-shield` (rendered in the list branches so it never covers a connect view or an error)
-blocks pointer input for the whole load, while `FilePane.isLoading()` keeps keyboard and command paths blocked. Once the
-listing lands, Brief and Full fetch the new visible range and atomically replace the old rows rather than clearing
-first. Startup shows the loading view immediately because there is no settled listing to preserve, header included; the
-list hides its "empty folder" text while the overlay is up. An error or a stalled listing still takes the whole content
-area. Pinned in `file-pane-loading-header.svelte.test.ts`. The timer and snapshot contract are pinned in
+threshold, the cancellable `LoadingIcon` covers the ROW AREA through the list's `loadingOverlay` snippet. ❗ Two clocks:
+the COVER (rows hide, shield up, keys blocked) comes at 100 ms, but the cover's face (spinner, words) stays invisible
+until 800 ms into the load and then fades in over 200 ms (`#lib/ui/wait-reveal.ts`, the `.wait-reveal` class; under
+reduced motion it appears at 800 ms with no fade). `listingPresentation.loadingShownAfterMs` tells `LoadingIcon` how far
+into the load it mounted (100 ms, or 0 at startup), so the face lands at 800 ms either way. A remote wait's
+`RemoteConnectView` follows the same reveal (§ The connect views). ❗ The list itself stays mounted through every load,
+so its column header never blinks out on a slow volume (a GCS bucket, a busy share); swapping the whole list for
+`LoadingIcon` is what made it vanish. The old rows and the header are presentation only: a transparent `.loading-shield`
+(rendered in the list branches so it never covers a connect view or an error) blocks pointer input for the whole load,
+while `FilePane.isLoading()` keeps keyboard and command paths blocked. Once the listing lands, Brief and Full fetch the
+new visible range and atomically replace the old rows rather than clearing first. Startup shows the loading view
+immediately because there is no settled listing to preserve, header included; the list hides its "empty folder" text
+while the overlay is up. ❗ Rows paint only on the volume they were listed on (`FilePane`'s `listingVolumeId`, set with
+the listing id): a load after a volume switch covers at once like startup, and a listing the pane's volume has moved off
+(settled or live) shows no rows. A Servers pick that started no load once left a share's rows under the Servers columns
+(QA 2026-11-26). An error or a stalled listing still takes the whole content area. Pinned in
+`file-pane-loading-header.svelte.test.ts`. The timer and snapshot contract are pinned in
 `listing-presentation.svelte.test.ts`; the atomic swap and a late old-range response are pinned in
 `../views/full-list-cache.test.ts`.
 
@@ -1536,6 +1639,14 @@ that store; this is only about what reaches disk and what comes off it.
 
 Both layers earn their place: the save side keeps the user on the folder they searched from, and the load side is what
 rescues an `app-status.json` that already holds a snapshot path, plus the tab whose history had no real folder to write.
+
+**A tab follows its disk when the disk moved roots.** `loadPaneTabs` asks `liveVolumePath({ volumeId, path })` (the
+backend's `location/last_roots.rs`) for each stored tab BEFORE the existence walk: a Windows drive back on another
+letter, or a Mac disk back at `/Volumes/Backup 1`, rebases the tab's path onto the volume's live root, so the walk never
+probes the old root, which may hold another disk now. A volume sitting where it did answers `keep` and the tab loads as
+before. A volume the startup sweep hasn't registered yet answers `notReady` (after a bounded wait): the tab keeps its
+stored path and id unprobed, `loadPaneTabs` lists it in `registryPendingTabIds`, and `initialization.ts` skips
+`resolveVolumeId` for it and shows it unreachable, so the old letter's new disk can't claim it.
 
 **Why it mattered.** `resolvePersistedPath` passes every `scheme://` path through unprobed (a server or phone path can't
 answer a probe at launch) and `initialization.ts::resolveVolumeId` exempts only `network`, so a restored snapshot tab
@@ -1670,10 +1781,10 @@ Escape while a pane's listing loads returns the pane to what it last SHOWED, lik
    switch (volume, path, and a pushed entry), a history walk (the index), and the background correction (path and an
    entry). The first such commit since the pane last landed stores a return point (`return-point.ts`): the tab's volume,
    path, and current history entry before it. The arm restores all three in one commit with no push, drops a correction
-   still resolving, and reopens the Servers hub host when that's what the pane showed. A switch's pushed entry stays as
-   a Forward target, so Forward retries the cancelled navigation.
-2. **The cancelled load isn't on the pane's volume** ⇒ nothing more. The pane already moved to a view with no listing
-   (the Servers hub, a search snapshot), and stopping the stray load was the whole job.
+   still resolving, and reopens what the pane showed. A switch's pushed entry stays as a Forward target, so Forward
+   retries the cancelled navigation.
+2. **The cancelled load isn't on the pane's volume** ⇒ nothing more. The pane already moved to a view with no listing (a
+   search snapshot), and stopping the stray load was the whole job.
 3. **The pane showed something on this volume** ⇒ re-list `lastShown` through the in-place arm. An in-place navigation
    (Enter, a breadcrumb, Backspace, `nav_to_path` on the same volume) commits only when its listing lands, so history is
    already right and the landing's `pushPath` dedupes.
@@ -1975,6 +2086,127 @@ copy-out as the restore, no deleted-folder poll. Two differences: there's no tog
 walk back to the repo folder, so `has-parent.ts::effectiveVolumeRootFor` gives every routed kind the drive's mount as
 its root (the listing reports the view folder). Wording, the row's icon, and index progress: `../restic/DETAILS.md`.
 
+## `..` out of a server's top folder
+
+Every server kind's top folder leads up to where the person found it, through ONE seam,
+`top-folder-parent-pane.svelte.ts`: a share list → the Servers list on its row, an SMB share → its share list on the
+share (`../network/DETAILS.md` § "`..` out of a share's top folder"), an SFTP, WebDAV, or NFS place and an S3 account's
+root → the Servers list on its row, and an S3 bucket opened as its own place → its account's bucket list on the bucket.
+
+- **Rust says where, on every listing** (`listing-complete`'s `topFolderParent` and `atVolumeTop`, and `listing-error`'s
+  `topFolderParent` for the error screen; `src-tauri/src/network/DETAILS.md` § "`..` out of every server's top folder").
+  ❌ No `if s3` / `if sftp` in the pane: the one kind-shaped answer is Rust's `switch`. A share leaves through its share
+  list's door (the arrival lands on the share by name and raises the hint), every other `..` by path: in place
+  (`loadDirectory` with `selectPath`), or onto another volume (`onVolumeChange`, exact, with the row queued as the tab's
+  landing in `restored-landing.svelte.ts`, which the new volume's first listing of that folder takes).
+- **The switches**: a share list's `..` always shows; a share's follows its own switch over
+  `network.showShareParentRow`; every other one `network.showServerParentRow` (Settings > File systems > Servers). Off,
+  the top folder is a root: no `..` row, and Go to parent does nothing.
+- **The answer is per folder**: `listing-loader.ts` notes it BEFORE the rows land (so the row is in their first frame
+  and no index shifts), and a listing of another folder says nothing about the current one.
+- **The `..` row leading out is no folder**: no drop target, no file menu, and the MCP mirror names where it leads
+  (`has-parent.ts::parentRowPath`). ❗ `parentOf('smb://x')` is `smb://x/`, its own root (`#lib/path` floors a scheme
+  URL at its authority): never ask the grammar where a server's `..` goes.
+- **The row names where it leads** (`rowName`, to a screen reader; the row still shows `..` in Full and Brief): "Back to
+  Servers" (`fileExplorer.network.share.parentRowName`) for the Servers list, else "Back to {placeName}"
+  (`fileExplorer.list.parentRowNameBackTo`), a share list named by its server's label (`share-list-label.ts`), any other
+  list (a bucket's account) by its volume's name. Read off Rust's answer alone, ❌ never the kind: FilePane hands it to
+  `list-kind-words.ts::listWordsFor` as `parentRowName`, which both views pass to `file-row-a11y.ts`.
+- **The error screen's way up**: its "Go to parent folder" button follows the same `navigateToParent`, so a refused top
+  folder (a bucket the key may not list, a share list that refused) still leads up. Regression anchor: David's QA,
+  2026-11-26, a refused bucket's screen had only Back and Home.
+
+## A server's share list (kind-from-path)
+
+The `network` volume at `smb://<server>` (exactly one authority, no share) is the `share-list` kind; `smb://` stays the
+`network` kind (the Servers list, a listing too: `../network/DETAILS.md` § "The Servers list as a listing"), and a
+share's own `smb://<server>/<share>` is `network` too (a share is mounted, never listed). The ONE routing rule is
+`#lib/servers/share-list-path.ts::isShareListLocation`, which `capabilitiesForPane` answers from; ❌ no other site reads
+the path as a share list. The listing is the backend's (`SmbServerVolume`, `src-tauri/src/network/DETAILS.md`), so the
+pane renders the standard list.
+
+- **The row**: a real listing with a `..`, mirrored to MCP, and nothing else: no writes, no source, no index, no poll,
+  no tags. `canBeSource: false` greys only the F-key bar, so each verb refuses at its own seam: pane-side writes in
+  `file-operation-commands.ts::readOnlyRefusal`, anything landing in it (and on a share's ROW, the `network` kind) in
+  `transfer-entry.ts::checkTransferDestinationGuard`, and anything taking rows out in the ONE source guard
+  `transfer-entry.ts::checkTransferSourceGuard`, called by the F5/F6 opener (`showTransferDialog`, MCP typed `source`),
+  ⌘C/⌘X (`clipboard-operations.ts`), and a drag's start (`../drag/drag-drop.ts`), worded per kind (the Servers list says
+  servers, a share list says shares: `notASourceAlert`). MCP `rename` on a share list goes to the pane's rename (which
+  refuses it typed) instead of Edit server (`file-handlers.ts`).
+- **The footer**: `SelectionInfo` with no disk space (`pane-footer.ts` takes the routed kind): no server answers a space
+  query, so the usage bar would sit empty, reading "0% full".
+- **`..`**: the share list's listing says it leads to `smb://` with the cursor on that server's row, found BY PATH
+  (`selectPath`, Rust's `find_path_index`: the row reads the server's friendly name, its path is the share list's), and
+  `FilePane.navigateToParent` (and the `..` row's activation) follow it in place (§ "`..` out of a server's top
+  folder").
+- **A restored share-list tab lands on its server**: `app-status-store.ts::restoreShareListLocation` brings it back as
+  the Servers list (❌ never the share list: nothing lists at launch, #324) and hands the share-list path over in
+  `LoadedPaneTabs`' `landOnServerByTabId`; `initialization.ts` puts it on the tab as its landing, and the pane's first
+  listing of `smb://` selects that row by path (`restored-landing.svelte.ts`). History Back from a share list restores
+  the cursor like any folder's.
+- **Never remembered**: `persistence-subscriber.svelte.ts` records no share list as `network`'s last-used path, and a
+  switch to the Servers list is always `exact` (`navigate.ts::switchVolumeArm`), so the background "better path"
+  correction never trades it for a remembered or other-pane share list (each would be a dial). ❗ It used to ride on "no
+  listing, no correction", which stopped holding once the Servers list became a listing. Pinned by
+  `navigate.arms.test.ts` ("selecting Servers from a share list…").
+- **Every door is a path**: the Servers rows, the add-server hand-off, the mirror, `..` out of a share's top folder,
+  go-to-path, MCP `nav_to_path`, and history all send the pane to `smb://<server>`. A door that has more to say queues
+  the pane's ARRIVAL first (`share-list-arrival.svelte.ts`: a share to mount, the share `..` came out of), kept per pane
+  because a pinned tab opens the list in a new pane component, spent once the list lands, and dropped the moment the
+  pane is anywhere but where it was queued from or for (cmdr-reports#7). ❌ No door threads a host or a share through
+  the navigation. A landing is matched by `sameShareList`, ❌ never byte-for-byte: Rust spells the root `smb://<key>/`.
+  The mirror (`pane-mirror.ts`) RE-READS the source's cursor row before naming the share: the displayed copy runs a
+  debounce behind a move. The Servers list commits through the switch arm (`onVolumeChange`, `exact`) and loads like any
+  folder.
+- **Enter mounts** (`share-list-pane.svelte.ts::openShare`, ahead of `entry-activation.ts` in `handleNavigate` and the
+  tool open): the share-mount controller, with no credential of the frontend's own (the backend signs in with the
+  server's session credential). Its states render through the ONE `RemoteConnectView`, in FRONT of the error and list
+  arms, and the key router's first arm hands it every key while it's up (`share.back` cancels or steps back, the rest
+  are dead, so Enter on a retained row starts nothing); one mount at a time. A refused mount's sign-in sheet opens over
+  the calm `signed_out` state, and cancelling it STAYS there with focus on its Sign in (`RemoteConnectView.focusSignIn`,
+  through the same `focusSignIn` dep the error screen uses; the state's action row is pane chrome), as a refused
+  listing's does below.
+- **A sign-in refusal** (`shareListSignIn`) is the calm error screen: no assertive alert, the server by its friendly
+  label, Sign in (`share-list-sign-in.ts::askToSignInToList`, then Retry), no Try again. It's final like an access
+  refusal (`#lib/error-messages/access-refusal.ts`): ❌ never the existence probe, whose cache-only "no" walked the pane
+  up to the Servers list. The sheet also opens on its own, ONCE, for a listing the person started: a door's arrival or a
+  `navigateToPath` (a navigation, Retry, an account door) arms it; a tab coming back, a repaint, or a re-list nobody
+  started asks nothing (servers principle 4). Cancelling it STAYS on this screen with keyboard focus on Sign in
+  (`ErrorPane.focusSignIn`; Enter asks again, ⌘[ goes back): it's the honest "you're not signed in" place, and a cancel
+  that left for the Servers list made it unreachable. The screen's action row is pane chrome (`data-pane-chrome`), so
+  the explorer's focus guard and the sheet's focus restore both leave a focused button there.
+- **The kind's words** (`list-kind-words.ts` → `../views/list-words.ts`, plain props): the Ext column headed Description
+  with each share's description in it (`extCellText`), the empty list pointing at the path bar's account, and the footer
+  counting shares. The path bar names the server by its label (`breadcrumb-bar.ts`), then its account
+  (`ShareListAccountChip.svelte`), which also hosts a share row's menu: a right-click or `⌃⏎` on a share list opens
+  `row-menu.ts::shareRowMenu` there, ❌ never the native file menu.
+
+Decisions (David, 2026-11-25), each with its why:
+
+- **❌ No `if share` in the views or the engine.** `FullList`, `BriefList`, `SelectionInfo`, and `cmdr-listing` take the
+  kind's words as plain props; everything share-specific hangs off a seam that already branched per kind. Why: the share
+  list used to be its own hand-rolled list (cursor, `..`, landing, MCP push, header buttons) that drifted from the file
+  list; a kind check inside a view would start that drift again.
+- **The description is the Ext track, headed "Description"**, measured like any Ext cell (restic's precedent): one cell
+  rule and no new column machinery. Two kind words size it for prose: `extIsProse` lifts its cap from an extension's
+  (~11 characters) to a sentence's (~33, `PROSE_CAP_SAMPLE`), so "System default share" shows in full, and
+  `rowsHaveNoDates` drops the always-empty date track (`fitFullListColumns`'s `hasDates`), handing its room to Name and
+  Description. `rowsHaveNoSizes` drops the Size track the same way (`hasSizes`; cells, header, and the row's accessible
+  name): a share row can never carry a size, since the `network` volume is unindexed (`share_list_volume.rs`) and a
+  share row's `smb://` path matches no index's paths, so Size only ever said `<dir>`. Brief needs nothing: it has no
+  Size cell, and a share row's hover tooltip has no size line to show.
+- **Escape doesn't leave a share list**: on a file list Escape never means "parent", so the share list follows the list.
+  Backspace, `⌘↑`, and `..` leave it. `share.back` (Escape, Backspace, `⌘↑`) lives on only for the mount controller's
+  wait and refusal, off the palette.
+- **An empty share list gets words only, ❌ no Sign in button**: `EmptyFolderState` is a `pointer-events: none` overlay
+  with no tab stop in both views, so a button there would break the focus model. The words point at the path bar's
+  account, one click away, and the row menu and palette are the other doors.
+- **The share-row menu is the house `Menu`, ❌ not a native popup**: the account items then have ONE vocabulary
+  (`row-menu.ts`) in all three doors, and hosting it in the chip's `openMenu` means `isHeaderMenuOpen()` suppresses pane
+  keys with no second source of truth. The standard file menu (Copy, Delete, Reveal…) would be wrong on every item.
+- **Selection is allowed, but no operation takes a share list as source or destination**, and every verb refuses with
+  words at its seam before a dialog opens or a backend write starts (typed for MCP).
+
 ## Enter-behavior policy (archives and bundles)
 
 Pressing Enter on an archive or a macOS app bundle (`.app`/`.bundle`/`.framework`) is a three-way choice: browse inside,
@@ -2047,12 +2279,19 @@ is worded per mode and promises no more than that.
   of it fits one `ROW_SETTLE_BUDGET_MS` (3 s). A budget run out, a selection that vanished, or a different listing ends
   in `announceRowsStillSettling` (`operation-start-gate.ts`): an info toast, plus a failed round-trip for MCP. A press
   on a selection never falls through to the cursor row. The silent return this replaced was the top Linux E2E flake (12
-  of 17 retry-rescued flakes in 109 CI runs, #557). Duplicate, Multi-rename, and the selected-paths read still return
-  quietly on unsettled rows.
+  of 17 retry-rescued flakes in 109 CI runs, #557). The refusal's log line names what held the rows
+  (`PaneRowState.unsettledBy`: `loading`, `viewChange`, `asyncWork`, `operation`, `diffGap`, …), because ERR-VC6Q7's
+  five refused F6 presses came with an idle backend and nothing said which condition never cleared. Duplicate,
+  Multi-rename, and the selected-paths read still return quietly on unsettled rows.
 - **Async continuations are not row installations.** Operation name and pending rename lookups hold async-work leases,
   capture listing/generation/revision/work tokens, and validate the backend revision before writing. Compare selections,
   clearing an operation snapshot, reconfiguration, and disposal invalidate old work. Pending rename still allows the
   synchronous selection remap; reconfiguration clears its cursor intention.
+- **The in-flight counters belong to one listing.** `asyncWork`, `pendingViews`, and the view queue start over on
+  `reset` (every listing change), and a lease or view change taken before it releases only its own lifetime's count. A
+  lookup or re-sort still out for the folder the pane left used to hold the NEW folder unready, and queue its re-sorts
+  behind the old answer (ERR-VC6Q7's suspect for five refused F6 presses on an idle folder). Pinned by
+  `pane-row-state.test.ts` § "work for a listing the pane has left".
 - **F5 resolves selected paths and counts under one lock.** `transfer-operations.ts` reads the selection (or the cursor
   row) through `readPressedRows` within the press's `ROW_SETTLE_BUDGET_MS` (`TransferContext.deadline`), and a refusal
   fails an MCP F5/F6 round-trip (`TransferContext.mcpRequestId`). The caller also rejects replaced/navigated panes.
@@ -2161,9 +2400,9 @@ pins it in the running app (real wheels through this path verified on macOS 27 w
 extra argument. ❗ Whose rows the menu acts on (cursor inside the selection → the selection; outside → that one row) is
 decided once, in that function, for both input devices — two paths deciding it separately are two paths that drift
 apart, and the disabled header line at the top of the menu would then start lying. The `..` row keeps its own one-item
-menu, anchored the same way. In the network view there are no file rows: `⌃⏎` goes through `NetworkMountView` to the
-servers hub's own `openContextMenuAtCursor`, which opens the cursor row's menu under the row with the same anchor rule
-(`../network/DETAILS.md` § Context menu and F8).
+menu, anchored the same way. On a share list and the Servers list, the row's menu is the kind's own (`handleContextMenu`
+hands it to the row-menu host beside the path, `RowMenuHostAPI`), with the same anchor rule (`../network/DETAILS.md` §
+"Acting on a Servers row").
 
 The cursor row is RE-READ (`refreshCursorEntry`) for the reason "Select all of the same kind" above re-reads it, and the
 anchor is measured AFTER that round trip, so a row that scrolled during it still gets the menu where it now sits.
@@ -2339,10 +2578,26 @@ The producers:
   per-status booleans: a status without its own arm used to render a plain listing over a dead session.
 - `device-connect.svelte.ts` owns `waiting_for_device` and a phone's `connecting` / `refused`. Its sentences come from
   `#lib/adb/adb-connect-errors.ts`, so the view stays generic and the words stay Android's.
-- `NetworkMountView.svelte` renders a share mount's wait as `connecting`, passing the view's optional `server` (the
-  share's server by its friendly name, so the identity line reads "testshare on Testnas"), with a `hint` once it runs
-  past 10 s (`../network/DETAILS.md` § "A mount that waits"). Its failures stay its own error pane: they're
-  `MountError`s with their own words and retry, ❌ not a `refused` state.
+- `share-mount.svelte.ts` (rendered by `FilePane.svelte` on a share list) owns a share mount's states: its wait as
+  `connecting`, passing the view's optional `server` (the share's server by its friendly name, so the identity line
+  reads "testshare on Testnas"), with a `hint` once it runs past 10 s (`../network/DETAILS.md` § "A mount that waits");
+  an `auth_required` refusal as `signed_out` with the producer's own `title` and `hint` ("Sign in to open …", ❌ not
+  "Signed out of …": nothing dropped) and a `back`, with the sheet opened over it at once since the person just started
+  the mount; and every other `MountError` as `refused` with the `renderMountError` sentence, `retry`, and `back`. ❗ The
+  controller keeps no password: Try again mounts with no credentials, and a sheet's answer the server never judged (out
+  of reach, share missing) is already the backend's session credential
+  (`share_list_sign_in.rs::mount_with_sheet_answer`); only the username stays, as the sheet's prefill. `back` (both
+  arms, "Go back") returns to the share list. The view is keyed on "is it a wait", so a Try again's wait starts quiet
+  again like a fresh one.
+
+**A wait starts quiet.** Until `WAIT_REVEAL_AFTER_MS` (800 ms, `#lib/ui/wait-reveal.ts`, the one reveal a slow folder's
+loading view shares), a `connecting` or `waiting_for_device` state renders the view's live region and nothing in it, so
+a connect that lands inside that window never flashes a spinner. The words and Cancel MOUNT at the reveal and fade in
+with the shared `.wait-reveal` class, so nothing invisible can be clicked or announced. It lives in the view, so every
+producer gets it, and it counts from the view's mount (when the wait began): a dial that turns into a backoff loop keeps
+showing. Every other state speaks at once, since it has something to read and act on. The pane's list is already gone
+while it's quiet, so focus goes home to the explorer container through `list-focus`'s unmount (`isFocusAdrift` →
+`focusHome`), and keys keep reaching the pane.
 
 **A backoff loop wears the `connecting` state, with a `cycle` payload.** It says how long the loop keeps going and which
 attempt it is on, drains a bar toward the next attempt, and offers Try now beside Cancel and Disconnect. ❗ The

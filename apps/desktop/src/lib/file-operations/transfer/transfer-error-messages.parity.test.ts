@@ -331,7 +331,7 @@ const cases: Case[] = [
     error: { type: 'name_too_long', path: '/p' },
     expected: {
       title: 'Name too long',
-      message: 'The file name is too long for the destination.',
+      message: 'The filename is too long for the destination.',
       suggestion: 'Try renaming the file to use a shorter name.',
     },
   },
@@ -339,7 +339,7 @@ const cases: Case[] = [
     name: 'invalid_name',
     error: { type: 'invalid_name', path: '/p', message: 'm' },
     expected: {
-      title: 'Invalid file name',
+      title: 'Invalid filename',
       message: '/p has a name the destination can’t store.',
       suggestion:
         'Rename it to something shorter and plainer, then try again. Some destinations refuse tabs or line breaks in a name, and some refuse reserved names like CON, NUL, or LPT1.',
@@ -353,7 +353,7 @@ const cases: Case[] = [
     name: 'invalid_name (escapes HTML in the path)',
     error: { type: 'invalid_name', path: '/share/<b>"a&b"</b>.json', message: 'm' },
     expected: {
-      title: 'Invalid file name',
+      title: 'Invalid filename',
       message: '/share/&lt;b&gt;"a&amp;b"&lt;/b&gt;.json has a name the destination can’t store.',
       suggestion:
         'Rename it to something shorter and plainer, then try again. Some destinations refuse tabs or line breaks in a name, and some refuse reserved names like CON, NUL, or LPT1.',
@@ -834,6 +834,17 @@ const cases: Case[] = [
     },
   },
   {
+    // Says the file at the destination stays: an Overwrite put it at stake.
+    name: 'links_not_supported',
+    error: { type: 'links_not_supported', path: '/Volumes/USB/notes.txt' },
+    expected: {
+      title: 'This drive can’t hold links',
+      message:
+        'The destination’s file system can’t hold symbolic links, so Cmdr didn’t copy the link to /Volumes/USB/notes.txt. Nothing there changed.',
+      suggestion: 'Copy to a drive formatted as APFS or Mac OS Extended, or leave the link out of what you copy.',
+    },
+  },
+  {
     // Names the file: a move involves two, and "this file" left a reader guessing
     // between the one being moved and the one at the destination (cmdr-reports#17).
     name: 'delete_pending',
@@ -871,6 +882,35 @@ const cases: Case[] = [
         'The file at s3://AKIA@s3.eu-west-1.amazonaws.com:443/photos/2019.tar is archived, so it can’t be read until it’s restored.',
       suggestion:
         'Restore it in your storage provider’s console, then try again. A restore can take anywhere from minutes to two days.',
+    },
+  },
+
+  {
+    // An S3 folder that lists empty yet keeps keys no path can address (`p//x`):
+    // the words explain the empty pane, ❌ never "not empty".
+    name: 'folder_holds_unlisted_items',
+    error: { type: 'folder_holds_unlisted_items', path: 's3://AKIA@s3.eu-west-1.amazonaws.com:443/photos/exports' },
+    op: 'delete',
+    expected: {
+      title: 'This folder still holds hidden items',
+      message:
+        's3://AKIA@s3.eu-west-1.amazonaws.com:443/photos/exports looks empty, but the storage keeps items in it under names Cmdr can’t show, so the folder stays.',
+      suggestion: 'Remove those items in your storage provider’s console or another S3 tool, then try again.',
+    },
+  },
+
+  {
+    // An Overwrite onto a file the OS can't tell from its source: the words say
+    // nothing was replaced, ❌ never that the copy is done.
+    name: 'cant_tell_if_same_file',
+    error: { type: 'cant_tell_if_same_file', path: 'D:/Shared/test_user_1/notes.txt' },
+    op: 'copy',
+    expected: {
+      title: 'This might be the file you’re copying',
+      message:
+        'This drive doesn’t say whether D:/Shared/test_user_1/notes.txt is the very file you’re copying, reached another way. Replacing it could have erased your original, so Cmdr stopped the copy here and left that file as it was.',
+      suggestion:
+        'If you’re sure they’re two different files, delete the one at the destination and copy again. Or copy to another folder, or keep both files under different names.',
     },
   },
 

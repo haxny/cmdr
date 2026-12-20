@@ -66,7 +66,8 @@ Where the need isn't met, the tool is off `tools/list`, off the agent's declarat
 near-miss suggestion, unknown to `tool_details`, and "Unknown tool" to a call (`tool_offered`, asked by `get_all_tools`,
 `agent_reaches`, and `execute_tool`). Why: a listed tool that can only refuse costs tokens on every call, and a model
 plans around it ("I'll tag these red"). `ToolId` still parses the name, so a thread synced from a Mac keeps its tool
-line. Today: `tag` (`colorTags`), and `memory_diagnostics` and `cpu_diagnostics` (`processDiagnostics`), all macOS.
+line. Today: `tag` (`colorTags`) and `memory_diagnostics` (`memoryDiagnostics`), macOS only, and `cpu_diagnostics`
+(`cpuDiagnostics`), macOS and Linux.
 Structural tests walk `every_listed_tool()`, the list of an OS that offers everything, so they cover a tool the test
 host lacks; `tests/tool_platform_tests.rs` pins the gate, and the hand list of tools with a need.
 
@@ -231,13 +232,67 @@ before the ask, so a stray argument on a `Sensitive` tool refuses before it reac
 can't reach checks itself: `inspect_file`'s `parse_find` runs `gate` on `find`, since a guessed `regexp: true` would
 otherwise search literally and report a zero.
 
+## An agent's path (`agent_path.rs`)
+
+Right after the schema gate, at both dispatch entries (`execute_tool`, and `agent/tool_gate.rs` for
+`propose_rename_plan`), `typed_params` rewrites every declared path field of the call before a person is asked about it
+or a handler reads it. Handlers keep reading strings; the strings are the resolved app paths.
+
+- **Each path through `AppHost::registry().resolve_typed(text, None, TypedBy::Agent)`** (`go_to_path/mod.rs`,
+  `docs/specs/app-path-plan.md` § "Typed and pasted `..`"): `~` expands, names are literal, `.` names and a trailing
+  `/` drop (so `x/link/` names the link), and each `..` after a name asks the volume holding it, so `x/link/../y` is
+  the link target's sibling on POSIX and `x/y` on Windows, where `ls` and Explorer put it. A path with no `..` asks no
+  volume. Refusals are typed tool errors with `data: { reason, field, path }`: `pathRelative` (no pane to read it
+  from), `pathOffRoot` (a `..` above a root), `pathUnanswered` (the volume didn't answer within the 2 s deadline, a
+  hung mount), `pathNotAPath`, and `pathLeadsOffVolume` (below). ❌ Never a silent re-anchor, ❌ never a lexical guess.
+- **Two textual exceptions while `ESCAPES_LIVE` is false**: text holding an escape-range code point stays as sent (the
+  typed spelling would escape it, and handlers read text), refusing only beside a `..`; on Windows a POSIX `/x` is a
+  volume-relative path (a share, a phone), read with POSIX rules, a `..` there refused.
+- **The allowed-roots rule judges the resolved place.** `OffRoot` is a TEXT check and says nothing about where an
+  answer lands, so the rules that keep a call inside a volume run on what the door hands on: the location resolver's
+  named-volume check (`pathOutsideVolume`) sees the RESOLVED path, so naming volume `a` and stepping out through
+  `a/link/..` is outside `a` when the link leads to `b`. For a WRITE's place (`Use::WriteTarget`: a proposal's
+  destination, rename parent, selector root; `Use::WriteSource`: its sources, last name not followed, since a trash or
+  a move acts on a link itself), the door also reads the physical place (`canonicalize` of the longest existing
+  prefix, compared only, ❌ never echoed) and refuses `pathLeadsOffVolume` with `resolved` when that sits on another
+  registered volume than the text: the review would otherwise show one disk while the write lands on another. Reads
+  follow links as the OS does; the content gate realpaths on its own (§ The sensitive-content gate). Local paths only:
+  a scheme path's links are its server's, and SFTP's `..` refuses a target off its root already. The comparison
+  is by volume: the same registry root holds both places, or the physical place sits under the text volume's OWN
+  physical root with no other registered root nested between (a root registered behind a link, `/tmp/x` on macOS, a
+  `subst` drive or a mapped share on Windows, still holds its own folders). A non-Unicode physical name compares by
+  its nearest Unicode ancestor, and a walk that can't finish refuses `pathUnanswered`.
+- **A review re-checks a stored destination** (#1354): a link can appear under it while the group waits, so the review
+  read (`commands/agent/suggested_ops.rs::destination_lands_on`, every render) re-runs the `WriteTarget` walk through
+  `write_lands_off_volume` and the card names `destinationLandsOn`, where the files really go. Disclosed, ❌ never
+  refused at approval: an approved group runs as if the person started it (`agent/suggested_ops/CLAUDE.md`). A walk
+  past the host's 2 s deadline (a hung mount) is `Landing::Unchecked`, which the card shows as `destinationState:
+  unknown` ("couldn't check"), ❌ never as landing where its text says.
+- **Which fields** is `fields(tool)`: JSON pointers with `*` over arrays, plus a scope string (split and re-spelled by the search parser's own rules,
+  `cmdr_search::query::split_scope_segments` and `escape_scope_value`, so a quoted or `\,`-escaped part can't hide a
+  `..`; `!` excludes; only absolute parts resolved, a `~name` staying a pattern) and `await`'s `value` under `condition: "path"`.
+  `every_path_shaped_schema_property_is_a_declared_field` walks every schema for `path`, `paths`, `sourcePath`,
+  `under`, `scope`, and `parent`, so a new one is declared or listed as no app path with why (the memory tools' jailed
+  relative path, `eject`'s enum, `propose_server`'s remote root). Cells: `agent_path_tests.rs`, real links over
+  `AppTestDir` on every OS.
+- **A resource query passes it too**: `cmdr://importance`'s `path` and `under` go through `read_path` (the
+  `Use::Read` door) in `resources/importance.rs::typed_query`, so a refusal is the same typed tool error, `field`
+  naming the query key.
+- **Inside a handler, path arithmetic is the app path's** (`commands::wire_path::read_on_volume`, then `parent`,
+  `file_name`, `join`): a rename proposal's sources (`multi_rename`, `propose/rename`'s plan, preflight, and the spine's
+  `shared_parent`) join and split by `/` on every OS. A `Path` join gave `C:/x\a.jpg` on Windows, a source the approval
+  couldn't find and a swap preflight couldn't see. A name the folder can't hold as one name (a `\` under a drive folder)
+  refuses typed (`nameNotJoinable`, a preflight `NameNotAllowed`), ❌ never dropped. Where an engine still keys by
+  `std::path` text (the listing cache, the sheet's sessions, `name_rules_at`, the route gates' memos, `list_dir`'s
+  physical walk), the text crosses at `wire_path::as_sent_std_path`, one greppable door that goes as those engines type.
+
 ## The access classes
 
 `access` says what the tool does, whoever calls it (decision D49: **one registry, no parallel table**):
 
   - `Read`: reads state.
-  - `ReadContents`: reads inside files, or image-derived text (`inspect_file`, `image_facts`, `search_photos`).
-    Exactly `Read` for the agent.
+  - `ReadContents`: reads inside files, or image-derived text (`inspect_file`, `image_facts`, `search_photos`), or
+    what only Cmdr's Full Disk Access reads about an item (`about_item`). Exactly `Read` for the agent.
   - `Propose`: stages a proposal, described below.
   - `Memory`: writes only the agent's memory folder.
   - `Session`: opens a session to a place the user saved, with stored credentials (agent invariant 7, § The `Session`
@@ -295,8 +350,15 @@ gate and before the handler, only when `admit` answers Ask, so direct mode never
 - **A plan only reads, and runs twice**: once to word the question, and again after a yes. Different facts, or a plan
   that no longer asks, refuse with `data.refusal: "changedWhileAsking"`. So every `Sensitive` tool gets the re-check for
   free: `eject`'s volume, `set_setting`'s old value, `open_under_cursor`'s path.
-- **`AskFacts` is typed, and every string in it is `fact_text`**: no control or bidirectional-override characters, since
-  `cod\u{202E}fdp.command` would read as a PDF, and bounded by dropping the middle, since a name's end says what it does.
+- **`AskFacts` is typed, and every string in it is `fact_text`**, which is `cmdr_about::text::model_text` (the one
+  sanitizer, `crates/cmdr-about/DETAILS.md` § Text from the item): no control, bidirectional-override, or invisible
+  characters, since `cod\u{202E}fdp.command` would read as a PDF and a zero-width mark makes one name look like another,
+  and bounded by dropping the middle, since a name's end says what it does. The facts reach the person's dialog and the
+  re-check's comparison, never a model.
+- **A volume in a question goes by the name a person knows** (`ask_plans::volume_name`): its switcher row's name from
+  `snapshot_volumes`, else the registered `Volume::name()` (a row the snapshot doesn't carry: a Linux drive past
+  `root`, a listing that timed out), and only then its id. The "Turn indexing on?" dialog once showed a raw `vol-…` id
+  on Windows, whose snapshot listed `root` alone.
   `OpenFile.path` is the one exact string, kept for comparing; `shownPath` is what a person reads.
 - **Answers**: `declined`, `expired` (five minutes), `cancelled` (the turn's Stop, or the client going away), and
   `noWindow`, each in `data.refusal`; another dialog in the way is `data.blockingDialog`. One question at a time, in
@@ -337,7 +399,9 @@ driving a dev build can reach everything. The agent never gets it, and ❌ no pr
 - **Off**, a `DevOnly`, `ReadContents`, or `Memory` tool, and `multi_rename`'s media fields, refuse an outside client with
   `data: { reason: "directModeOff" }` (`admit`), saying the person can do it in Cmdr. `tools/list` still lists them.
 - **Decision: an outside client reads file contents only in direct mode.** `ReadContents` covers `inspect_file`,
-  `image_facts`, and `search_photos`, and `multi_rename`'s media fields refuse the same way, closing the side door.
+  `image_facts`, `search_photos`, and `about_item`, and `multi_rename`'s media fields refuse the same way, closing the
+  side door. `about_item` reads no contents, but as `Read` any process holding `mcp.token` could ask where every file in
+  `~/Downloads` came from and when it was last opened, which it can't learn without its own Full Disk Access.
   Otherwise any local process able to read `mcp.token` could read what Cmdr's Full Disk Access reaches, silently. Reading
   `cmdr://` resources stays allowed.
 - **On**, an outside client's successful content read lands in the security log, by tool and never by path
@@ -482,7 +546,7 @@ tool-result JSON the model reads.
     the model to say WHICH drive it covered before offering the others.
   - **What the coverage block obliges the model to say**, field by field: `stillWalking` and `abandonedGround` make the
     list a lower bound (❗ never "no matches"), `permissionDenied` names refused folders and offers Full Disk Access
-    only where it would help, `offLimits` names folders the OS keeps closed for good and offers nothing, `declined` explains rather than offers (snapshot trees are nothing to fix),
+    only where it would help, `offLimits` names folders the OS keeps closed for good and offers nothing (its note names the first 10, leaves the rest to the field, and blames macOS's own protection only on macOS, `off_limits_note`, #1434), `declined` explains rather than offers (snapshot trees are nothing to fix),
     `stillCovering` says those results arrive later rather than being lost, `unresolvedScopes` is ❌ never "that folder
     doesn't exist" (Cmdr can't tell a typo from unwalked ground), and `hiddenByExcludes` says the count is filtered.
     The default system/cache/build tier is right for "find my invoice" and exactly wrong for "where is my disk space
@@ -541,8 +605,10 @@ tool-result JSON the model reads.
   `unreadable { permission | io | encrypted | corrupt | unsupported | tooLargeToExtract }` / `unreachable` /
   `unsupportedVolume` / `protected { reason, note }` (§ The sensitive-content gate), and every row echoes the
   `volumeId` it's on (§ The location contract). The call reports
-  `total` / `returned` / `truncated` and names every path with no row in `unanswered`. One of two disk readers among the handlers (the other is `list_dir`'s live source); how it reads and how it times out: § Reading a
+  `total` / `returned` / `truncated` and names every path with no row in `unanswered`. One of three disk readers among the handlers (beside `list_dir`'s live source and `about_item`'s metadata reads); how it reads and how it times out: § Reading a
   file the way the viewer does.
+- **`about_item`** (`read/about.rs`, `Access::ReadContents`, `Load::Deferred`) — one file or folder's "Tell me about
+  this" facts: `{ location, about, howCmdrKnows, stillGathering?, notes? }`. § What an item is (`about_item`).
 - **`list_volumes`** (`read/volumes.rs`) — the map a model plans from: `{ volumes, favorites }`. Every volume with
   `root`, `indexStatus` (`fresh`/`scanning`/`stale`/`off`) and, for a remote one, `connectionState`
   (`direct`/`os_mount`/`disconnected`/`needs_sign_in`/`needs_host_key_approval`/`saved`), the tokens straight from
@@ -555,7 +621,7 @@ tool-result JSON the model reads.
   - **`root`** is the resolver's own (`VolumeFact::root`, the one root rule below), so a row and a `list_dir` on that
     volume can't disagree about where its paths start: a mount point, a scheme root (`sftp://…`, `mtp://…`), or for a
     volume that isn't connected the root it last had (its `connectionState` says so). Absent only on a row no location
-    lives on (the `Network` hub). It's also the scope a `search` of that drive names. ❌ No `mountPath` here: a saved
+    lives on (the synthetic `Servers` row). It's also the scope a `search` of that drive names. ❌ No `mountPath` here: a saved
     share's LAST mount point read as "where it is" is what sent the model to a dead `/Volumes/testshare`. `cmdr://state`'s
     YAML keeps `mountPath` (an outside client's contract).
   - **The offline vocabulary.** A volume that isn't live, whose index database is on disk with a completed scan,
@@ -604,9 +670,37 @@ tool-result JSON the model reads.
 - **`connect_volume`** (`connect.rs`, `Access::Session`) — brings a place the user saved to
   life by `volumeId`. See § Connecting a saved place.
 
+## What an item is (`about_item`)
+
+The agent's door to the card (`apps/desktop/src-tauri/src/about/DETAILS.md` § The agent's lookup holds the mechanism).
+The handler only shapes: `crate::about::lookup::look_up` gathers with the card's own plan, jobs, pool, and budgets, and
+hands back the one projection (`about::model::for_model`), so the card and the tool can't disagree, and nothing here
+serializes a fact.
+
+- **`about` is the projection**: each row `{ state, value }`, a pending one `{ state: "pending" }`, a protected path's
+  rows `unknown: protected` beside `contentsStayHome`. Sizes and dates arrive spoken; the removal row comes along.
+- **`howCmdrKnows`** maps each planned row to one sentence on where its answer comes from (`how_cmdr_knows`, exhaustive
+  over `FactKind`), so a model says "recorded as downloaded from apple.com" and "carries a signature from", never that
+  it checked an item's own claim.
+- **`stillGathering`** names the rows still out at `LOOKUP_DEADLINE` (5 s, past every card budget), ❌ never dropped.
+- **On a turn Cmdr started**, a network or device volume, or a backup view, is asked nothing: those rows read
+  `refusedInBackground` and a note says the user can ask. The index rows still answer, from their databases. A local disk
+  answers in full (a wake asking about the boot disk or an external one wakes no NAS).
+- **It never peeks**: contents stay `inspect_file`'s.
+- **Why `Load::Deferred`**: its `brief` (one line in the cached prefix) says when to call it; the schema is two
+  properties. A model finds it from the brief alone: asked "What is this folder: …/node_modules? What would removing it
+  cost?", `claude-haiku-5-5` called `tool_details` for it, then `use_tool`, and answered from the result (verified with
+  `agent/llm/live_smoke_test.rs::smoke_anthropic_what_is_this_folder`, real handler, 2026-11-13). It didn't speak to
+  the removal cost there, though the result carried it as `removal`, last, behind the folder's child lists. So, cheaply:
+  `removal` now leads the projection's rows (`crates/cmdr-about/DETAILS.md` § The model's projection), and the `desc`
+  (loaded on demand, outside the cached prefix) asks the agent to pass it on whenever it says what an item is; the
+  `brief` already names removal. Not re-run on a real model yet: the eval does that.
+- **Gotcha**: an item reached through its volume (a share, a phone) is planned before the volume answers, from the
+  drive index's word on whether it's a folder; one the index doesn't hold plans as a file.
+
 ## Connecting a saved place (`connect_volume`)
 
-Turns "the NAS isn't connected" from a dead end into one call, without any power an injected file name would want: the
+Turns "the NAS isn't connected" from a dead end into one call, without any power an injected filename would want: the
 schema is `{ volumeId }` and nothing else, so it can't add a host, take a password, or approve a key. The gate admits
 it for the agent only on a turn the user started (§ The dispatch gate), and an outside client counts as one; the promise is agent invariant 7 in `../agent/DETAILS.md`.
 
@@ -834,11 +928,11 @@ walks the serialized result and requires every leaf to be a string, a number, or
 ## The sensitive-content gate
 
 `sensitive.rs` is the one gate for every path that yields file contents or image-derived text, for every caller. A
-prompt-injected file name could otherwise get `~/.ssh/id_rsa` or Cmdr's `mcp.token` read and sent to the provider. It
+prompt-injected filename could otherwise get `~/.ssh/id_rsa` or Cmdr's `mcp.token` read and sent to the provider. It
 blocks contents only: names in these folders may still flow. A new tool that yields contents goes through it.
 
 **The rules** live in `sensitive/rules.rs` (`RULES` and `CREDENTIAL_FILE_NAMES`): case-folded, NFC-normalized component
-runs at any depth, so a NAS backup of a home folder counts. File names match the last component alone, since a `.env`
+runs at any depth, so a NAS backup of a home folder counts. Filenames match the last component alone, since a `.env`
 FOLDER is a Python venv. `com.veszelovszki.cmdr*` matches every instance's data dir, so a dev build can't read the prod
 `mcp.token`. What they cover, per OS, with the evidence: § The protected locations.
 
@@ -872,6 +966,10 @@ FOLDER is a Python venv. `com.veszelovszki.cmdr*` matches every instance's data 
   `~/link.zip/inner` and `~/link-to-ssh/gone` resolve at all. Blocking, so it runs only under a deadline.
 - `path_gate_within(path, budget)`: the same on a thread it abandons at `budget`, failing closed, for a caller with no
   deadline of its own. `multi_rename`'s loader joins its reads, so a hung resolve there would wedge the call.
+- `names_gate(path)`: `path_gate` minus the realpath (the rules plus Cmdr's data dir on the path as given), pure, for a
+  read that may not touch the volume.
+- `resolved_gate(path, real)`: `path_gate` with the caller's own resolve, for a caller that may follow links only so
+  far (the card's never enters a share: `apps/desktop/src-tauri/src/about/place.rs`).
 
 **Where each tool checks:**
 
@@ -883,6 +981,11 @@ FOLDER is a Python venv. `com.veszelovszki.cmdr*` matches every instance's data 
   same path. `image_facts` answers a `protected` row. `search_photos` drops the hit and reports `protectedHidden`, since a
   snippet in a hit would leak, and widens its read when hiding left a volume short: the read API's own limit would
   otherwise let a hidden hit eat the answer.
+- `about_item` (no contents, but name-level facts only for a protected path): `about::model::gate_within`, the one
+  gate both it and the card's AI take go through. On a local disk, `resolved_gate` over a walk that follows every local
+  link and never enters a share (a link into `.ssh` is caught, as for `inspect_file`), failing closed to `unresolved`;
+  for an item reached through its volume, or on a turn Cmdr started that asked the volume nothing, `names_gate`, since
+  nothing there reads contents and the rows describe the path as given (the `image_facts` precedent).
 - `multi_rename`: `gated` wraps the loader's reader, so media fields (`tag.comment`, `tag.title`, EXIF) are gated where
   the file is read, on wakes too since `Propose` runs there. A refusal is `ReadError::NotSupported`, not `Io`: a folder of
   refused files mustn't read as a dying volume. The row reads `unreadable`, and `protectedFiles` says why. A read whose
@@ -919,25 +1022,35 @@ the check, so "whole file" holds up to where it stopped, and nothing past that c
 
 What `RULES` covers, by the promise the consent screen makes (`ai.cloudConsent.askCmdr.protectedContents`, one branch
 per OS). The copy names categories; a new CATEGORY is a copy change, a new app inside one isn't. Paths are relative to
-a home folder unless they start with `%`. Checked on 2026-11-12, with the source in parentheses; a location marked "from memory" wasn't.
+a home folder unless they start with `%`. Checked on 2026-11-12 and 2026-11-18 (web search), with the source in parentheses; a location marked "from memory" wasn't.
 
 - **SSH keys, and cloud and tool credentials** (`Credentials`), all OSes: `.ssh`, `.gnupg`, `.password-store`, `.aws`,
   `.azure`, `.kube`, `.docker/config.json`, `.git/config`, `.cargo/credentials(.toml)`, `.claude/.credentials.json`,
-  `sops/age/keys.txt`, and the file names (`_netrc` and `pgpass.conf` are the Windows spellings, from memory) `.netrc`, `_netrc`, `.npmrc`, `.pypirc`, `.git-credentials`, `.pgpass`,
-  `pgpass.conf`, `.vault-token`, `rclone.conf`, `.env*`. Windows keeps three elsewhere: GnuPG in `%APPDATA%\gnupg`
-  (Gpg4win compendium § 22.1), gcloud in `%APPDATA%\gcloud` (a third-party write-up, blog.matrixpost.net), and `gh` in `%AppData%\GitHub CLI`
-  (`gh help environment`); `gh` and gcloud sit under `.config` on macOS and Linux.
+  `sops/age/keys.txt`, and the filenames `.netrc`, `_netrc`, `.npmrc`, `.pypirc`, `.git-credentials`, `.pgpass`,
+  `pgpass.conf`, `.vault-token`, `rclone.conf`, `.s3cfg`, `credentials.tfrc.json`, `.env*`. `_netrc` is the Windows
+  spelling (LabKey "Create a netrc file"), and `%APPDATA%\postgresql\pgpass.conf` the Windows `.pgpass` (PostgreSQL
+  docs § "The Password File"). `.s3cfg` is s3cmd's keys (s3tools kb item 14); `credentials.tfrc.json` is where
+  `terraform login` saves its token, in `.terraform.d` or `%APPDATA%\terraform.d` (from memory; the name is unique to
+  it). Windows keeps three elsewhere: GnuPG in `%APPDATA%\gnupg` (Gpg4win compendium § 22.1), gcloud in
+  `%APPDATA%\gcloud` (a third-party write-up, blog.matrixpost.net), and `gh` in `%AppData%\GitHub CLI`
+  (`gh help environment`); `gh` and gcloud sit under `.config` on macOS and Linux. Also: `git credential-store`'s
+  second file `.config/git/credentials` (git docs, `git-credential-store`); the registry logins of Podman, Buildah, and
+  Skopeo, `containers/auth.json` at any depth, since Linux keeps it in `$XDG_RUNTIME_DIR` (`/run/user/<uid>`) and
+  macOS and Windows in `.config` (`podman-login` docs); and the Hetzner Cloud CLI's token in `.config/hcloud/cli.toml`
+  (hetznercloud/cli design doc #762).
 - **The OS credential store** (`Credentials`):
   - macOS: `Library/Keychains` (present on macOS 27.0.1).
   - Linux: `.local/share/keyrings` (GNOME Keyring) and `.local/share/kwalletd` (KWallet; ArchWiki "KDE Wallet").
   - Windows: Credential Manager's files in `%APPDATA%\Microsoft\Credentials` and `%LOCALAPPDATA%\Microsoft\Credentials`,
     and the DPAPI master keys that open them in `%APPDATA%\Microsoft\Protect` (Microsoft Q&A 6025889, which quotes all
     three). `Microsoft\Vault` (both `AppData` folders, Web Credentials) and `%APPDATA%\Microsoft\Crypto` (the user's
-    private keys) ride along from memory, not re-verified: a wrong guess protects a folder that doesn't exist.
+    private keys): GhostPack SharpDPAPI's README and Kraft Kennedy's UE-V roaming write-up both list them.
 - **Password managers** (`Credentials`), not named on the consent screen: Bitwarden's desktop and CLI data on all three
   OSes, its Mac App Store container, Microsoft Store package, snap, and flatpak (bitwarden.com/help/data-storage), and
-  1Password's `Library/Group Containers/2BUA8C4S2C.com.1password` and `%LOCALAPPDATA%\1Password` (1Password support
-  "How to uninstall", and a third-party write-up for the Windows path); `.config/1Password` on Linux is from memory. A
+  1Password's `Library/Group Containers/2BUA8C4S2C.com.1password`, `%LOCALAPPDATA%\1Password`, and `.config/1Password`
+  (1Password support "How to uninstall"; Passware's "Breaking password managers" for the Windows path, the snap's
+  `snap/1password/current/.config/1Password`, which the `.config` rule takes, and 1Password 7's
+  `Library/Containers/2BUA8C4S2C.com.agilebits.onepassword-osx-helper`). A
   KeePass database is a file the user keeps anywhere, so no rule can name it; it's encrypted, and `inspect_file` reads
   it as binary.
 - **Browser data** (`BrowserData`):
@@ -949,6 +1062,11 @@ a home folder unless they start with `%`. Checked on 2026-11-12, with the source
     `%LOCALAPPDATA%\Packages\Mozilla.Firefox_*` (Mozilla support "Profiles: where Firefox stores your … user data").
     From Firefox 147 a new Linux profile sits at `.config/mozilla` with its cache at `.cache/mozilla` (147.0 release
     notes: XDG Base Directory support).
+  - Firefox's forks, each its own folder: Zen's `.zen`, `.var/app/app.zen_browser.zen`, `%APPDATA%\zen`, and
+    `Library/Application Support/zen` (Zen docs FAQ, and the arc-to-zen README for macOS); LibreWolf's `.librewolf`
+    and `.config/librewolf` (LibreWolf FAQ), `%APPDATA%\librewolf` (filepathgeek.com), and
+    `.var/app/io.gitlab.librewolf-community` (Flathub answers 200). The cache twins (`Library/Caches`,
+    `%LOCALAPPDATA%`), LibreWolf on macOS, and Zen's `.config/zen` (by analogy with Firefox 147) are from memory.
   - Edge (`Library/Application Support/Microsoft Edge*`, `.config/microsoft-edge*`,
     `%LOCALAPPDATA%\Microsoft\Edge*`), Brave (`BraveSoftware` under the same three dirs), Vivaldi
     (`Library/Application Support/Vivaldi`, `.config/vivaldi*`, `%LOCALAPPDATA%\Vivaldi`), and Opera
@@ -957,22 +1075,64 @@ a home folder unless they start with `%`. Checked on 2026-11-12, with the source
     2504.17692 appendix A, ZDNET's Opera reset guide), and the macOS folders are present on macOS 27.0.1.
   - Safari: `Library/Safari`, `Library/Cookies`, `Library/Containers/com.apple.Safari*`, and
     `Library/Caches/com.apple.Safari*` (present on macOS 27.0.1). Arc: `Library/Application Support/Arc` (present), and
-    its Windows package `Packages\TheBrowserCompany.Arc_*` from memory.
+    its Windows package `Packages\TheBrowserCompany.Arc_*` (contextbolt.com's Arc export guide, and arc-export PR 28).
   - Flatpak and snap builds keep everything under one folder per app, so those are whole-folder rules: `.var/app/<id>`
     for `com.google.Chrome(Dev)`, `org.chromium.Chromium`, `com.brave.Browser`, `com.microsoft.Edge`,
     `org.mozilla.firefox`, `com.vivaldi.Vivaldi`, `com.opera.Opera` (each ID answers 200 on Flathub's appstream API),
     and `snap/chromium` (Mozilla bug 1467094), `snap/firefox`, `snap/brave`.
-- **Mail, messages, and notes** (`MessageStore`):
+- **Mail, messages, chats, notes, contacts, and calendars** (`MessageStore`):
   - macOS: Apple's `Library/Mail`, `Library/Messages`, the Notes group container, and each app's sandbox container
     (`com.apple.mail*`, `com.apple.MobileSMS*`, `com.apple.Notes*`; all present on macOS 27.0.1); Thunderbird's
     `Library/Thunderbird`; Outlook's `Library/Group Containers/UBF8T346G9.Office/Outlook` (Microsoft Q&A 4736411).
   - Linux: Thunderbird's `.thunderbird` (Mozilla support "Profiles: where Thunderbird stores …"), with its snap and
     flatpak; Evolution's `.local/share/evolution`, `.config/evolution`, and `.cache/evolution` (Evolution help
     `data-storage`); Geary's `.local/share/geary*` and `.config/geary*` (AUR `geary-git` notes); KMail's
-    `.local/share/local-mail*`, `.local/share/.local-mail*`, and `.local/share/akonadi` (KDE bug 282160).
+    `.local/share/local-mail*`, `.local/share/.local-mail*`, and `.local/share/akonadi` (KDE bug 282160); Claws Mail's
+    `.claws-mail`, with its accounts, saved passwords, and IMAP cache (Arch man page `claws-mail(1)`).
   - Windows: Thunderbird's `%APPDATA%\Thunderbird` (same Mozilla page); Outlook's `%LOCALAPPDATA%\Microsoft\Outlook`
     and `Documents\Outlook Files` (Microsoft support "Open and find items in an Outlook Data File"), and
-    `%APPDATA%\Microsoft\Outlook`. New Outlook's `%LOCALAPPDATA%\Microsoft\Olk` is from memory.
+    `%APPDATA%\Microsoft\Outlook`; new Outlook's `%LOCALAPPDATA%\Microsoft\Olk` (Microsoft Q&A 5583625 and 4705397);
+    the retired Windows Mail app's `%LOCALAPPDATA%\Packages\microsoft.windowscommunicationsapps_*`, with its mail and
+    attachments in `LocalState` (Microsoft Q&A 3809132 and 2756174).
+  - Chat apps, all three OSes (#1230): a person reading "Messages" or "email data" expects their chats covered, so they
+    ride in this category with no copy change (the promise names a floor, never a ceiling). Their databases are often
+    encrypted with the key beside them (Signal's `config.json`), and attachments and caches sit in the clear.
+    - Signal: `Library/Application Support/Signal*`, `.config/Signal*`, `%APPDATA%\Signal*` (sherlockforensics.com's
+      Signal Desktop write-up, and signalbackup-tools issue 348); `Signal Beta` rides the family rule; snap
+      `signal-desktop` and flatpak `org.signal.Signal` from memory.
+    - Slack: `Library/Application Support/Slack`, the App Store container `com.tinyspeck.slackmacgap` (Slack help
+      "Update the Slack desktop app"), `.config/Slack`, `%APPDATA%\Slack` (the `forensicnomicon` crate's
+      `browser_profiles.rs`); the Store package `91750D7E.Slack_*`, snap, and flatpak `com.slack.Slack` from memory.
+    - Discord: `discord`, `discordptb`, `discordcanary` under `Library/Application Support`, `.config`, and `%APPDATA%`
+      (`forensicnomicon`, and Symantec's Verblecon write-up for the channels); snap and flatpak
+      `com.discordapp.Discord` from memory.
+    - WhatsApp: the Catalyst app's `Library/Group Containers/group.net.whatsapp*` and
+      `Library/Containers/net.whatsapp.WhatsApp` (mole.fit's WhatsApp uninstall page), the Store package
+      `%LOCALAPPDATA%\Packages\5319275A.WhatsAppDesktop_*` (Passcape "Decrypting WhatsApp artifacts on Windows"), and the
+      older Electron app's `Library/Application Support/WhatsApp` and `%APPDATA%\WhatsApp` (`forensicnomicon`);
+      `%LOCALAPPDATA%\WhatsApp` (its Squirrel installer) from memory. No official Linux app.
+    - Telegram Desktop: `%APPDATA%\Telegram Desktop` and `.local/share/TelegramDesktop` (telegram-desktop-decrypt's
+      README), the older `.TelegramDesktop` (clrn.org); `Library/Application Support/Telegram Desktop`, the Mac App Store
+      Telegram's `Library/Group Containers/6N38VWS5BX.ru.keepcoder.Telegram*`, the Store package
+      `TelegramMessengerLLP.TelegramDesktop_*`, snap `telegram-desktop`, and flatpak `org.telegram.desktop` from memory.
+      Its default download folder (`Downloads/Telegram Desktop`) stays readable: that's the person's files.
+    - Element: `Element*` under `Library/Application Support`, `.config`, and `%APPDATA%`, flatpak `im.riot.Riot` (from
+      memory).
+    - Microsoft Teams: classic `Library/Application Support/Microsoft/Teams`, `%APPDATA%\Microsoft\Teams`,
+      `.config/Microsoft/Microsoft Teams` (`forensicnomicon`); new Teams' `Library/Containers/com.microsoft.teams2`,
+      `Library/Group Containers/UBF8T346G9.com.microsoft.teams`, and `%LOCALAPPDATA%\Packages\MSTeams_*` from memory.
+  - macOS Contacts, Calendar, and Reminders: `Library/Application Support/AddressBook`, `Library/Calendars`,
+    `Library/Reminders`, the containers `com.apple.AddressBook*`, `com.apple.iCal*`, `com.apple.reminders*`, and the
+    group containers `group.com.apple.contacts`, `group.com.apple.calendar`, `group.com.apple.reminders` (all present on
+    macOS 27.0.1, `ls ~/Library`, 2026-11-18). TCC guards them, but Cmdr with Full Disk Access passes TCC. Linux's ride
+    with Evolution (`evolution-data-server` keeps GNOME's contacts and calendars there) and KDE's with `akonadi`;
+    Windows' People and Calendar went with the Windows Mail package, already covered.
+- **Home-anchored rules** (`Dir::Home`): `Library/Calendars`, `Library/Reminders`, `.TelegramDesktop`, and the chat
+  apps' `snap/<app>` folders hold only directly under a home folder (`Users/<name>`, `home/<name>`, at any depth so a
+  backup of a home counts). **Why**: a project's own `src/library/calendars` or a snap packaging repo's `snap/slack` is
+  no app's data, and at any depth those rules refused it. **Tradeoff**: a spelling with no home folder right above (a
+  share or phone rooted at the home, a roaming profile, a zip of a home) no longer meets them; the snap ones still
+  meet the `.config` rule inside them. Pinned by `sensitive/locations_tests.rs` (`HOME_ANCHORED`).
 - **Cmdr's own data** (`CmdrData`) and **a private key in any file** (`PrivateKey`): see above and below.
 
 **Not protected, and why:**
@@ -980,10 +1140,14 @@ a home folder unless they start with `%`. Checked on 2026-11-12, with the source
 - **What only an administrator can read** (`/etc/shadow`, `/etc/NetworkManager/system-connections`, the Windows SAM
   hive, `C:\ProgramData`): Cmdr runs as the user, so the OS already refuses. An SSH host key carries armor, which the
   private-key check catches.
-- **Another app's own data folder** (a chat app, a notes app, a mail client not listed): no rule knows it. The promise
-  names browsers, the OS's stores, and mail, and a new app is a new rule here.
+- **Another app's own data folder** (a chat app, a notes app, a mail client not listed above): no rule knows it. A new
+  app inside a category is a new rule here, with its source.
 - **A profile someone put elsewhere** (`chrome --user-data-dir=D:\x`, a Thunderbird profile moved through
   `profiles.ini`): nothing in the path says what it is. Only the environment's own dirs are followed.
+- **Mail a terminal client keeps in the home folder** (`~/Mail`, `~/Maildir`, `~/mbox`, for mutt, neomutt, Claws Mail's
+  mailbox, or a sync tool like mbsync): a bare `Mail` at any depth would refuse every folder a person named that.
+- **Other CLIs' tokens** (doctl, Pulumi, flyctl, Wrangler, …): each is a new rule here once its path is checked; a
+  pasted private key in any of them is still caught by its armor.
 - **Legacy Internet Explorer stores** (`%LOCALAPPDATA%\Microsoft\Windows\INetCookies`, `WebCache`): unverified, and no
   supported Windows browses with them.
 - **A path through a Windows 8.3 short name on a volume Cmdr can't resolve** (a stored index path, a phone): the
@@ -1080,7 +1244,8 @@ Tailscale is two volumes, two indexes, and two importance stores (transcript 179
 unindexed live share). Two rules, both proof-based:
 
 - **Same share**: both record the same server GUID AND the same share name, ignoring case. The GUID names the BOX, so it
-  never groups alone, and an all-zero GUID is no GUID (`apps/desktop/src-tauri/src/network/server_guid.rs`). Where the GUIDs come from, and why a
+  never groups alone, an all-zero GUID is no GUID, and a Samba GUID (its NetBIOS name, `GuidOrigin::NameDerived`) proves
+only a name, so it never groups either (`apps/desktop/src-tauri/src/network/server_guid.rs`). Where the GUIDs come from, and why a
   probe's only fills: `apps/desktop/src-tauri/src/network/DETAILS.md` § "Which server a share is on". ❌ No fuzzy "possibly the same". It shows as
   `sameShareAs: [volumeId]` on `list_volumes` rows, `important_folders`' overview, and not-connected misses.
 - **Redirectable**: the same share AND the same account (a guest is no account) AND both GUIDs recorded by a session
@@ -1153,12 +1318,15 @@ index: folder rows and the folder's own `size` are ABSENT, never the inode's 4 K
   pointing at a subfolder or `search`. ⚠️ The cap bounds what's KEPT, not what the provider reads: no `Volume` lists
   in pages, so a 200,000-entry folder still materializes once inside the provider, as it does for a pane.
 - **The listing is the pane's open** (`cmdr_listing::entries_as_stored`), so a typed path in another Unicode form (an NFD
-  `Testföretag AB` against an NFC share) finds the stored spelling.
+  `Testföretag AB` against an NFC share) finds the stored spelling. ❗ Through the volume's plain read, ❌ never its pane
+  read: a server's share list (`smb://<server>`) answers from the share cache or `NotConnected`, never a dial (#324).
 
 Its misses ride the same shape as the resolver's (`LocationMissResult::on`, `location` naming the volume):
 `needsDiskAccess` (the FDA question is open, or macOS privacy refused the read; the `detail` says which),
 `unreachable` (past the deadline, another read on the volume still stuck, or the volume dropping mid-read), `notFound`
 (nothing there, a link loop, or a link off the volume, whose `detail` names the volume and path to ask instead),
+`notAFolder` (a file, or an archive inside an archive; each backend words a file read as a folder its own way, macOS
+`ENOTDIR` and Windows a missing path, so `live.rs::names_a_file` asks the volume what is there after a vague failure),
 `excluded` (names the folder the index skips), `permissionDenied`
 (the folder's own permissions: Full Disk Access won't help), and `cancelled`.
 
@@ -1247,7 +1415,7 @@ which uncertainty it has can look.
 
 **One formatter, `search::format_size` + `format_local_date` / `format_local_datetime`.** ❌ Never a second one: two
 would round differently and the same folder would read two sizes across two surfaces. Every date the model reads is in
-the user's zone (`apps/desktop/src-tauri/src/search/zone.rs`, the machine's `chrono::Local`, each instant with its own summer-time offset):
+the user's zone (`apps/desktop/src-tauri/src/search/zone.rs`, the machine's `TimeZone::system()`, each instant with its own summer-time offset):
 `format_local_date` writes `YYYY-MM-DD` for a field without a time of day (every `*Human` date, `asOf`, and the dates
 in `interpretedQuery`), so it carries no offset; `format_local_datetime` writes RFC 3339 to the second WITH the offset
 (`2026-03-29T14:00:00+02:00`, `+00:00` in UTC, never `Z`) for a field that shows a time of day (`inspect_file`'s

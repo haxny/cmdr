@@ -5,7 +5,7 @@ The non-obvious why behind `terms.json` rulings. Forms: `terms.json`; voice: `st
 
 ## The bare `pt` pile is European (`settings.archives.compressionLevel.description`, `fileOperations.transferDialog.compressLevelCaption`)
 
-- Mining `_ignored/i18n/pt/` once shipped `ficheiros` and `demoram mais tempo a comprimir`. Re-check rulings citing it.
+- Mining `_ignored/i18n/pt/` once shipped `ficheiros` and `demoram mais tempo a comprimir`. Recheck rulings citing it.
 
 ## Apagar, never Excluir (`fileOperations.delete.*`, `commands.fileDelete*`, `ai.local.delete*`, `settings.mediaIndex.*`, `transfer.delete`)
 
@@ -14,12 +14,12 @@ The non-obvious why behind `terms.json` rulings. Forms: `terms.json`; voice: `st
 
 ## `drive` is always `disco` (`errors.listing.*`, `errors.provider.pCloudFuse.*`, `fileExplorer.unreachable.*`)
 
-- Finder says `Discos externos`; its `unidade` is only the physical mechanism. `disco virtual do pCloud`: a common noun
+- Finder says `Discos externos`; its `unidade` is only the physical mechanism. `disco virtual do pCloud`: common noun
   after the brand.
 
 ## Parent folder (`commands.navParent.label`, `settings.behavior.doubleClickPane*`, `fileExplorer.doubleClickHint.body`)
 
-- `pasta superior` over the pile's `pasta pai`: switching is a whole-catalog migration or nothing (review queue).
+- `pasta superior` over the pile's `pasta pai`: a switch is a whole-catalog migration or nothing (review queue).
   `pasta principal` means something else; a volume's top is `a pasta raiz de um volume`.
 
 ## Go to folder (`menu.go.goToPath`, `commands.navGoToPath.label`, `goToPath.dialog.*`)
@@ -30,7 +30,7 @@ The non-obvious why behind `terms.json` rulings. Forms: `terms.json`; voice: `st
 ## Archives (`settings.archives.*`, `fileExplorer.archiveEnterMenu.*`, `fileExplorer.readOnly.*`, `fileOperations.archivePassword.*`)
 
 - A double `arquivo` (file + `arquivo compactado`) reads fine; a named format is plain `arquivo zip`. `pathErrorNotZip`
-  says `nome do arquivo compactado` so it doesn't ask for a file name.
+  says `nome do arquivo compactado` so it doesn't ask for a filename.
 - Browse → `Navegar`, beside `Abrir` in one segmented control. `settings.archives.ooxml.*` keeps bare `pacotes` so the
   row stays wider than the bundles card. Compress → `Comprimir`; level → `Nível de compressão`.
 
@@ -130,7 +130,7 @@ The non-obvious why behind `terms.json` rulings. Forms: `terms.json`; voice: `st
 - Agreement isn't drift: keep `Ambos` / `Ambas`, `Modificado` / `Modificados`. `Pré-visualização` vs `Pré-visualizar`,
   `Busca` (a section) vs `Buscar`. `Em execução` (a server) vs `Em andamento` (a task); `memória` (RAM) vs `anotações`
   (Ask Cmdr's memory). ❌ Never sweep `de novo` → `novamente`.
-- `viewer.saveAs.defaultName` is `selecao` without the cedilla: a default file name.
+- `viewer.saveAs.defaultName` is `selecao` without the cedilla: a default filename.
 
 ## Native menus (`menu.*`, `licensing.windowTitle.*`, `main.instanceLock.*`)
 
@@ -211,10 +211,10 @@ The non-obvious why behind `terms.json` rulings. Forms: `terms.json`; voice: `st
 - `como {username}` / `como convidado`; the button is `Usar como convidado`. `notConnected` → `Não conectado a {name}`
   (review queue).
 
-## Server hub (`servers.hub.*`, `commands.servers*`, `shortcuts.scope.*`)
+## Servers (`servers.hub.*`, `commands.servers*`, `shortcuts.scope.*`)
 
-- `Status` over Apple's `Estado`, matching `licensing.section.labelStatus` (review queue). nearby → `por perto`;
-  `Próximo` means "next". `local network` lowercase; `Rede Local` names the macOS permission.
+- `Status` over Apple's `Estado`, matching `licensing.section.labelStatus` (review queue). nearby → `por perto`
+  (`Próximo` is "next"); `Rede Local` names only the macOS permission.
 
 ## Server sheet and host keys (`servers.sheet.*`, `servers.hostKey.*`, `servers.paneState.*`, `goToPath.dialog.*`)
 
@@ -308,3 +308,9 @@ The non-obvious why behind `terms.json` rulings. Forms: `terms.json`; voice: `st
 
 - `Sugestões da IA`, as `fileOperations.mkdir.aiSuggestions*`. `Por quê:` (tonic, as `Por quê?`); aria
   `Por quê, segundo a IA:`.
+
+## Tell me about this (`aboutThis.*`, `commands.fileTellMeAbout.*`, `ai.cloudConsent.aboutThis.*`)
+
+- `Fale sobre isto` (no clitic; `Fale-me` is stiff, `Me fale` proclisis); card → `ficha`, facts → `informações`, AI take
+  → `comentário`. Headlines dodge `{what}`'s gender with nouns (`cópia feita`, `última abertura`,
+  `com download registrado`).

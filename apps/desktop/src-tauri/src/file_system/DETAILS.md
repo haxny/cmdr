@@ -10,7 +10,8 @@ Three submodules carry their own docs: `volume/`, `sync_status/` (the cloud badg
 restic backup's snapshots: the overlay row, the parked hub, and the write guards). The leaves beside them:
 
 - `watcher.rs`: OS-driven listing updates: the OS half (rebasing, the stat, the full-re-read decision, the `std::fs`
-  fallback on `RefreshOutcome::NoVolume`, `directory-deleted`) over the engine's `observe_children` and `refresh`. Its
+  fallback on `RefreshOutcome::NoVolume`, repeated at most three times while the hand-over answers `NoVolume` again
+  because the read owes a re-read, `directory-deleted`) over the engine's `observe_children` and `refresh`. Its
   per-platform streams speak one `ListingChange`: `watcher/fsevents.rs` (macOS, our `cmdr-fsevent-stream` fork, with
   its own debounce window) and `watcher/notify_stream.rs` (elsewhere, `notify-debouncer-full` over inotify).
 - `index_provider.rs`: the app's `VolumeProvider`, so the index never has to import `VolumeManager`. Its
@@ -36,8 +37,8 @@ restic backup's snapshots: the overlay row, the parked hub, and the write guards
   (the macOS arm holds the pool, budget, and `is_package_to_macos`; Linux and Windows answer from the list alone), lined
   up with `cmdr-fs`'s `file_extension/platform/`. The rule: `crates/cmdr-fs/DETAILS.md` § "What counts as an
   extension".
-- `tags.rs`: Finder tags, the pure half. `tags_io.rs`: their I/O, through the volume. `tags_journal.rs`: a tag write's operation-log entry, for undo. `terminal.rs`: "open terminal here". `text_editor.rs`: which app F4 opens a file in (wire
-  types; the macOS half in `text_editor_macos.rs`, its tests in `text_editor_test.rs`).
+- `tags.rs`: Finder tags, the pure half. `tags_io.rs`: their I/O, through the volume. `tags_journal.rs`: a tag write's operation-log entry, for undo. `terminal/`: "open terminal here" (macOS and Windows). `text_editor/`: which app F4 opens a file in (wire
+  types; each OS's list and launch in `text_editor/platform/`).
 
 ## Local disk or not (`filesystem_kind.rs`)
 
@@ -312,6 +313,41 @@ already provider-agnostic: a streamed Drive file carries `SF_DATALESS` like any 
   (verified on macOS 26.6.2 with VS Code 1.137.0, compiled probe, 2026-09-11). The terminal row, the text editor row,
   and the file-viewer row in `reveal/` name apps through it too.
 
+### Open with on Windows (`open_with_windows.rs`)
+
+- **The list is File Explorer's**: `SHAssocEnumHandlers(".ext", ASSOC_FILTER_RECOMMENDED)` through
+  `../platform/windows/assoc.rs`, each handler named by `IAssocHandler::GetUIName` and drawn from `GetIconLocation`
+  (a classic `file,index` through `SHDefExtractIconW`, a packaged app's `@{…}` resource through `SHLoadIndirectString`
+  to its PNG; `../icons/platform/windows/shell_image.rs::app_icon_at`).
+- **A candidate's `bundle_id` and `app_path` both carry the handler's id** (`GetName`: a program path for a classic
+  app, an app id for a packaged one), which is what a pick names and `open_paths_with` finds the handler by again.
+  ❌ Never treat that `app_path` as a file.
+- **The default is marked only when Windows says which it is**: `AssocQueryStringW`'s `ASSOCSTR_EXECUTABLE` matched
+  against a classic handler's id, else `ASSOCSTR_FRIENDLYAPPNAME` against the names (a packaged app's id is no path).
+  The rule is `../platform/windows_assoc_rules.rs`, pure, tested on every OS. No match marks nothing, rather than
+  calling the Shell's first entry the default.
+- **The launch is `IAssocHandler::Invoke` on one data object** over the items' pinned ID lists
+  (`SHCreateShellItemArrayFromIDLists`, then `BHID_DataObject`), as File Explorer hands them over: ❌ no command line
+  is built from a path. The paths cross through the plain-spelling rules first (`../platform/windows_shell_path.rs`);
+  a refusal launches nothing and the main window toasts Enter's own words (`OpenWithNoPlainPath`).
+- **"Other…" is Windows' "Choose another app"**: `SHOpenWithDialog` with `OAIF_EXEC | OAIF_ALLOW_REGISTRATION |
+  OAIF_REGISTER_EXT`, over the main window, on its own Shell thread, which opens the file itself. It takes one file,
+  so a multi-selection hands it the first. Rows only a route serves (an archive's insides) don't offer it: the dialog
+  needs the file itself, and a refused copy would have no app to name.
+- **A per-extension cache, two minutes**, icons included: the Shell has no "the set of apps changed" signal to subscribe
+  to, and the in-page menu waits for the list (at most 1.5 s, `commands/menu_in_page.rs`).
+- Both the list and the launch run on their own 8 MB threads in an apartment (`../platform/windows/apartment.rs`); the
+  launch is fire-and-forget and logs its answer, a dismissed dialog quietly. After `Invoke` or the dialog the thread
+  serves its apartment's messages for `shell::HANDOFF_LINGER` (3 s) before leaving: neither has a `SEE_MASK_NOASYNC`,
+  and a DDE or asynchronous handler takes the files through those messages.
+- **A broken lookup is not "no apps"**: `assoc::handlers` answers a typed refusal, so the menu caches nothing and asks
+  again next time, and F4 never reads it as "the chosen editor is gone".
+- **"Choose another app" isn't offered over a program, script, or shortcut** (`windows_assoc_rules::runs_when_opened`:
+  the default `PATHEXT`, `.ps1`, `.msi`, `.lnk`, `.scr`, `.reg`, …): its "Always use this app" would re-associate a
+  type Windows runs.
+- **A handler's icon is read only from a local location** (`place.rs`'s rule); one on a share gets Windows' generic
+  program icon, so a right-click never reaches a server for an icon.
+
 ## Default app (`default_app.rs`)
 
 - `open_path` (the command) passes straight through to `open_with_default_app(path, volume_id)`. `volume_id` is the
@@ -326,7 +362,20 @@ already provider-agnostic: a streamed Drive file carries `SF_DATALESS` like any 
   to tell them apart: the wording is the OS's. A spawn failure is `LaunchRefused { errno }`, the deadline `TimedOut`.
 - Why it waits: a spawned-and-forgotten `open` hides every refusal, and Enter on a stranded share did nothing at all
   (ERR-NHM5T).
-- "Open with" (`menu/open_with.rs::launch_with`) asks the same question through `listing_paths_reach_other_apps`, since
+- Windows has no opener program: `ShellExecuteExW`'s default verb (`../platform/windows/shell.rs`) runs on its own 8 MB
+  thread in a COM apartment (`on_shell_thread`, which logs an answer that lands after the deadline), under the same
+  15 s deadline, with `SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI`. The item is pinned ONCE as an ID list
+  (`SHParseDisplayName`, then `SEE_MASK_INVOKEIDLIST`): a path handed on as text gets searched, so an extensionless
+  `report` that vanished could start `report.exe` beside it. It starts in the item's own folder (`lpDirectory`), as
+  File Explorer does, so a `.bat` or `.exe` doesn't run in Cmdr's working folder. The Win32 error code is
+  `NotOpened.exit_code`; `ERROR_CANCELLED` (a cancelled UAC prompt, a dismissed picker) is `Cancelled`, which the
+  frontend leaves quiet. A file no app is set to open (`ERROR_NO_ASSOCIATION`) gets the `openas` verb on the same ID
+  list, so Windows' "How do you want to open this file?" picker appears, as in File Explorer. The path goes over in its PLAIN
+  spelling (`../platform/windows_shell_path.rs`): an app handed the file reads it the Win32 way, so a path with no faithful
+  plain form (past 259 units, a name ending in a dot or space, a device name like `CON`) is refused as `NoPlainPath`
+  before anything launches, ❌ never sent verbatim or with `\\?\` stripped. The same check backs "Show in File
+  Explorer" (`../commands/file_actions/platform/windows.rs`).
+- "Open with" (`menu/open_with/mod.rs::launch_with`) asks the same question through `listing_paths_reach_other_apps`, since
   the menu knows the pane's listing, not its volume, and announces a refusal as `OpenWithNotOnThisMac`. Rows that need
   extraction (an archive's insides, a `.git` snapshot, a backup) skip it: the copy is what the app opens.
 - The `playwright-e2e` build asks the volume the same way, then records into `crate::open_mock` instead of launching.
@@ -384,7 +433,18 @@ needs a real file behind the URL, which rules out phones, the SMB host list, an 
 volume-kind lookup, so it lives in `src/lib/file-explorer/pane/volume-capabilities.ts::rowIsOsVisible`. `Share` needs one
 more yes on top of it: a non-empty enumeration.
 
-## Open terminal here (`terminal.rs`)
+## Open terminal here (`terminal/`)
+
+Layout: `terminal/mod.rs` is the shared core (the wire types, the generic `KnownTerminal<R>` / `TerminalChoice<R>`, the
+fallback rule `resolve_choice`, and the volume refusal); `terminal/platform/` is a seam with a macOS and a Windows arm,
+pinned by `const _` signatures; `terminal/platform/windows_table.rs` is Windows' pure half (table, setting parse, `launch_plan`),
+compiled into every OS's test build so its tests run on a Mac. No Linux arm: the module and its three commands are gated
+on macOS and Windows, and the `open_terminal_here` capability hides every surface on Linux.
+
+Both arms answer `TerminalAppList.default_id`, the app the default launches here, so the frontend never names an OS's
+terminal (`src/lib/open-terminal/DETAILS.md`).
+
+### macOS
 
 macOS has no system-wide "default terminal" setting. Finder's own "New Terminal at Folder" service is hardcoded to
 Terminal.app, and iTerm2 works around that by installing its own service. So Cmdr carries a table, the way VS Code,
@@ -428,13 +488,45 @@ the per-app window-vs-tab survey) is `docs/notes/terminal-launch-sources-2026-09
   argv: Warp's recipe ends in a URI rather than a path, so a spec reading the argv would assert something different for
   one app in the table than for the other seven.
 
+### Windows (`platform/windows.rs`, `windows_table.rs`)
+
+- **Four known terminals, in default order**: Windows Terminal (`windows-terminal`, `wt.exe`), PowerShell 7 (`pwsh`),
+  Windows PowerShell (`windows-powershell`), Command Prompt (`cmd`). The ids are what the setting stores. The default
+  (an empty setting, or the registry default `com.apple.Terminal`) is the first installed, else Command Prompt; it's
+  never "missing", so a fresh install raises no gone-toast. A gone choice falls back to the default and says so.
+- **Installed-ness is `symlink_metadata` on each executable's few known homes**: `%LOCALAPPDATA%\Microsoft\WindowsApps`
+  (Store execution aliases), the system folder (`GetSystemDirectoryW`), `%ProgramFiles%\PowerShell\7`, then local
+  `PATH` entries (UNC entries skipped: a probe there can wait on a server). ❌ Not `metadata`/`exists`: `wt.exe` is an
+  app execution alias, a reparse point that following fails on.
+- **The folder is the process's working directory, ❌ never an argument.** Windows Terminal gets `-d .`: it splits its
+  whole command line on `;` into subcommands, so a folder like `a;b` would run as two. The shells get no arguments and
+  `CREATE_NEW_CONSOLE`. A custom `.exe` pick launches like a shell (the flag is ignored by a GUI program).
+  `launch_plan` and `command_line` are pure and tested.
+- **The folder's plain spelling** (`AppPath::to_native_plain`): a working directory takes no `\\?\` form. A folder
+  whose plain form names a different folder (trailing dot or space, a device name) or runs past 259 units answers
+  `OpenTerminalOutcome::NoPlainPath`, ❌ never sent verbatim.
+- **`CreateProcessW`, ❌ not `std::process::Command`**: `Command` hands the child Cmdr's std handles whenever Cmdr has
+  any (a dev run, a console launch), so a shell on its new console would talk to Cmdr's pipes, and it lets inheritable
+  handles leak. Here nothing is inherited.
+- **Icons are the Shell's own for the `.exe`**, asked on the icon threads (`icons::platform::native_icons`), ❌ never
+  on the blocking pool thread the command runs on: that would leave it in an STA nothing serves. **`is_running` is always
+  `false`**: `cmd.exe` and `powershell.exe` run hidden under build tools and tasks, and Windows Terminal runs as
+  `WindowsTerminal.exe`, so "exactly one running" would adopt the wrong app.
+- **Command Prompt in a network folder is refused** (`command_prompt_in_network_folder`, the outcome
+  `command_prompt_cant_open_network_folder`): `cmd.exe` takes no UNC current directory and would start in the Windows
+  folder. PowerShell and Windows Terminal take one. A Windows Terminal whose default profile is Command Prompt hits the
+  same refusal inside its tab; its profiles aren't read.
+- A choice that vanished between resolve and launch is `LaunchRefused`, ❌ never a bare name `CreateProcessW` would
+  search for.
+- Not verified on a real machine yet: `wt -d .` from an execution alias honoring the inherited working directory.
+
 **Considered and deferred** (revisit only when a user asks):
 
 - **A window-vs-tab toggle**, shown only for the apps that honor one (Warp, Ghostty, WezTerm).
 - **A "path to a binary" custom option.** A bare binary path doesn't say how to pass the folder. The right shape is a
   command template with a `{path}` placeholder, split into argv without a shell.
 
-## Text editor (`text_editor.rs`)
+## Text editor (`text_editor/`)
 
 Which app F4 opens a file in: the regular pane, the search-results pane, and the ⇧F4 new-file auto-open all reach
 `open_in_editor`. The stored choice (`behavior.textEditorApp`) arrives as an argument, like the terminal's.
@@ -493,8 +585,28 @@ Which app F4 opens a file in: the regular pane, the search-results pane, and the
   LaunchServices call. `list_text_editors` with six apps, the default, names, and icons took 371 ms in a cold test
   process and 57 ms warm, nearly all of it icon decoding.
 - The `playwright-e2e` build records the FILE into `crate::open_mock` instead of launching, whatever the choice, so
-  every `e2e_opened_paths` consumer is untouched. On macOS that's `text_editor_macos.rs`'s own `launch`; off macOS it's the
-  command's E2E arm.
+  every `e2e_opened_paths` consumer is untouched. On macOS that's `text_editor/platform/macos.rs`'s own `launch`; off
+  macOS it's the command's E2E arm.
+
+### Text editor on Windows (`text_editor/platform/windows.rs`)
+
+- **The list is the Shell's plain-text handlers** (`assoc::apps_for("txt")`, what File Explorer's "Open with" offers for
+  a `.txt`); its marked default is the "System default (…)" row. `system` opens the file in that default whatever the
+  file's own type, as `open -t` does; with no plain-text handler at all, the file's own default app.
+- **Three shapes in one string, decided in `text_editor/platform/windows_rules.rs`** (pure, tested everywhere): the sentinel, a
+  listed handler's id, or an absolute program path from "Choose an app…". A listed id wins, since a classic handler's
+  id IS its program's path, so a pick of a listed program stores the handler. A choice naming nothing any more (an
+  uninstalled handler, a deleted program, a macOS bundle id) falls back to the default with
+  `chosen_app_missing_opened_default_instead`.
+- **A handler gets the file through `IAssocHandler::Invoke`; a picked program starts with the file as its one
+  argument**, quoted by `std::process::Command`, in the file's folder. ❌ Never a hand-built command line.
+- A path with no plain spelling is `OpenInEditorError::NoPlainPath` before anything launches, worded as Enter's.
+- **F4 never runs a file.** With no plain-text handler, or with the lookup broken, "the system default" is Notepad from
+  the system folder with the file as its one argument (`DefaultEditor::Notepad`), or `LaunchRefused` if it's missing;
+  ❌ never the file's own default verb, which on a `setup.exe`, `.bat`, or `.ps1` RUNS it. A broken lookup also keeps
+  a stored handler (it's tried as it stands) rather than resetting it.
+- A picked editor counts as there when it's a file or an app execution alias (`platform::files::is_file_or_alias`):
+  a packaged editor picked from `%LOCALAPPDATA%\Microsoft\WindowsApps` fails `is_file`.
 
 ## Finder tags (`tags.rs`, `tags_io.rs`)
 
@@ -565,8 +677,24 @@ can consume deep stack frames through FileProvider override chains (iCloud, Drop
 stack; running them on rayon would also starve the pool, which should stay reserved for CPU-bound work.
 
 A per-call `std::thread::scope` isn't good enough on its own: those calls can block forever, so the threads have to be
-pooled and hard-capped or they accumulate (21-23 of them in the 2026-07-31 wedge). `src/icons/` (a separate top-level
+pooled and hard-capped or they accumulate (21-23 of them in the 2026-07-31 wedge). The pool compiles on every OS: the
+"Tell me about this" card (`apps/desktop/src-tauri/src/about/pool.rs`) runs its `lstat`, xattr, and file reads on its own `about_facts` pool on
+Linux too, where a dead mount wedges a thread the same way. `src/icons/` (a separate top-level
 module) follows the same rule for `fetch_path_icons`.
+
+How it grows (`Inner::needs_worker`): a submit adds a thread when the queue holds more jobs than idle workers AND fewer
+than `target_workers` are available, never past `max_workers` for the pool's whole life.
+
+- **Idle workers are counted against the queue**, ❌ never "any worker idle": a burst submitted at once otherwise saw the
+  one worker it had just spawned (not yet on its job) as idle and queued every later job behind it, so a card's dozen
+  rows ran one at a time (found 2026-11-13, a host test for the card pool).
+- **A wedged worker** (`wedged_after`, on one job) stops counting and is reported once by the call it last named.
+- **`spare_after`** (optional, the card's `about_facts` pool only) lets a worker merely SLOW on one job stop counting
+  too, so the next caller's quick jobs get threads instead of queueing behind a cold git walk or a receipt lookup. Why:
+  with four workers held by one card's slow rows, the next card's rows all timed out at their 1 s budget
+  (`about::tests::a_slow_card_cant_starve_the_next_cards_rows`). The ceiling still bounds what a dead mount can strand,
+  and the threads stay for the process's life, so a pool that sets it grows to `max_workers` under sustained slow load.
+  The other pools keep `None`: their callers ask one batch at a time.
 
 ## Watcher threading
 
@@ -793,6 +921,85 @@ hands over every event, and `watcher/fsevents.rs::classify` decides relevance it
 Still unconfirmed: whether a single-directory stream is handed ancestor-anchored drops at all. If a stale pane recurs
 with no such line in the bundle, the next step is option (a): re-read open listings under the indexer's drop anchors.
 Pinned by `watcher_fsevents_test.rs` (synthetic events, including a drop at `/` re-reading a real listing).
+
+## Windows listing watches
+
+`LocalWindowsVolume` answers `can_watch_listings` (#1330), so a pane on a drive or share folder arms the same
+`notify_stream.rs` watch Linux uses, over `ReadDirectoryChangesW`. What's Windows-shaped:
+
+- **Paths cross once each way.** The watch opens `cmdr_local::reading::watch_os_path` (the verbatim `\\?\C:\…`, so a
+  folder past `MAX_PATH` arms), and `translate` hands every event path through `listing_spelling_of` back to the app
+  spelling (`C:/…`) the listing and its rows key on. Without the crossing, `has_entry`'s string match would miss every
+  removal. On Linux both are the identity.
+- **A rename is two halves** (`FILE_ACTION_RENAMED_OLD_NAME`, `…_NEW_NAME`): both are `Structural`, and the stat sorts
+  them, as on Linux.
+- **A case-only rename** (`a.txt` → `A.txt`): a Windows stat of the old spelling answers for the new one, so the plain
+  stat kept both rows. The handler stats through `get_single_entry` (`FindFirstFileExW` reads the folder's own
+  name for it), so the old spelling reads as gone. On macOS and Linux it's the plain stat, no extra syscall.
+- **Lost events re-read.** notify 8.2.2 dropped a `ReadDirectoryChangesW` overflow and a deleted watch root silently;
+  `vendor/notify` (its `CMDR-PATCH.md`) backports notify 9.0's fix: an overflow emits a `Flag::Rescan` event
+  (`ListingChange::Rescan`, a full re-read), and a deleted root emits `Remove(Folder)` on the root
+  (`watch_root_identity_changed`, then `directory-deleted`). The same patch reaches the index's notify backend (#1128).
+- **Coverage per drive kind**, decided at arm time (`coverage_for_watched_path`, the `GetDriveTypeW` probe in
+  `cmdr-local`'s `filesystem_kind.rs`). Verified on Windows 10 22H2 with a `FileSystemWatcher` (which is
+  `ReadDirectoryChangesW`) and a second process writing, 2026-11-21:
+  - A fixed drive: `EveryWriter` (`C:\`, also through a `C:/` spelling).
+  - A `subst` letter: `EveryWriter`. A watch on `Q:\` heard a write through the target folder and the other way round.
+    `GetVolumePathNameW` refuses a `subst` path (`ERROR_INVALID_PARAMETER`), so the probe falls back to the letter's
+    root, which answers `DRIVE_FIXED` and `NTFS`.
+  - A removable drive: `ThisMachineOnly` (`MountProbe::on_removable_drive`). Every writer does go through this
+    machine's filesystem driver while it's plugged in, and unplugging it invalidates the handle (the watch's error path
+    below), but nobody has checked FAT32's and exFAT's change notifications on one, and an unverified claim mustn't
+    let a delete walk skip a read. Raise it once a removable FAT32 and exFAT drive show every writer.
+  - A mapped drive or UNC share (`DRIVE_REMOTE`): `ThisMachineOnly`. Over `\\localhost\C$` the watch heard a local
+    process's write, because a Windows server answers SMB change notify for every writer, but a NAS may not implement
+    it, and no server forwards a change the network buffer (64 KiB) dropped. So it never lets a delete walker skip a
+    read.
+  - A fixed FAT32, FAT, or ReFS drive probes local (`mount_is_local_disk` knows Windows' own names for them), so it's
+    `EveryWriter` like NTFS, and a delete walker there skips its re-read. FAT has no change journal, but change notify
+    doesn't need one: the FAT driver answers `IRP_MN_NOTIFY_CHANGE_DIRECTORY` (`FsRtlNotifyFullChangeDirectory`) and
+    reports each change from its own create, write, rename, and delete paths (`FsRtlNotifyFullReportChange`), and every
+    writer on this machine goes through that driver (verified by reading Microsoft's `fastfat` sample,
+    `filesys/fastfat/dirctrl.c` and `fatprocs.h` at `Windows-driver-samples` `d49bb7d72f`, 2026-11-23; not yet watched
+    on a real FAT32 fixed drive). ReFS is a native Windows filesystem with the same notify support NTFS has. A
+    removable FAT32 or exFAT drive stays `ThisMachineOnly` (above).
+- **What the open handle blocks** (notify opens it `FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE`; same
+  probe, 2026-11-21): deleting the watched folder works (it's gone at once, and the same name can be made again),
+  renaming the watched folder itself works, deleting an ancestor works. ❗ Renaming or moving an ANCESTOR fails with
+  "Access is denied" while a pane shows a folder under it: NTFS refuses to rename a directory with an open handle below
+  it, whatever the share mode (#1340).
+- **Cmdr's own writes release the watch first** (`watcher/release.rs`). The write engine announces every path before
+  its syscall (`OwnWrites`, a rename both ends, a trash its source); on Windows `operations_host/own_writes.rs` hands
+  each announce to `release_watches_at_or_below`, which closes every watch on that folder or below it, and waits for
+  the close: notify closes the handle on its own server thread, so `notify_stream::close_now` queues the `unwatch` and
+  then blocks on a `configure` round trip, which the same thread answers after it. A released watch's coverage is
+  `None`; after 1 s with no further announce at or above it, it re-arms and re-reads (the pane lands on a parent if
+  its folder went with the write). An announce inside a watched folder (every file of a copy) releases nothing and
+  costs a read lock. Another program's rename of an ancestor still fails (#1340, decided: live with it).
+- **A drive's removal query holds its watches** (`hold_drive` / `take_back_drive` / `forget_drive`): the same close,
+  but held: nothing under a held drive re-arms (`rearm` refuses there), a Cmdr write's 1 s quiet timer included, or
+  it would reopen a handle the removal waits on. `take_back_drive` re-arms every let-go watch under the drive whatever
+  release let it go last, so a second hold or a write during the hold can't leave one behind. The Windows drive watcher
+  (`volumes/DETAILS.md` § "Windows: drive arrival and removal") takes them back only if the removal is refused; a
+  removal that went through moves the pane, which closes the listing.
+- **A watch the OS stopped** (a fatal completion error, which the patched notify now reports): notify unwatches after
+  it, so `notify_stream::arm`'s `lost` hook drops the listing's coverage at once and re-arms after the same quiet
+  period. Without it the listing kept `EveryWriter` over a dead watch.
+- **In the running app** (a debug build on the builder, 2026-11-21, PowerShell and `cmd` as the other program, the
+  pane on `D:\`, which no index watches, so only this watch could update it): a create showed in about 0.6 s; a
+  rename, a case-only rename of a file and of a folder, a delete, and a size change all showed (by screenshot); 3,000
+  files made in a burst took the over-500 re-read; deleting 20,000 files overflowed the buffer and logged
+  `Watcher: the OS lost events for …, re-reading` three times; deleting the watched folder emitted `directory-deleted`
+  within about 200 ms. Under a flood from a test program, unpatched 8.2.2 reported nothing and the patched copy
+  reported `Rescan` twice. Two engine and frontend gaps it surfaced, neither Windows-watch code: a burst can leave a
+  pane two files short (#1342), and a deleted folder on `D:` re-lands on itself instead of its parent (#1341).
+  ❗ `cmdr://state`'s rows don't refresh on a same-count change (#1343): check a rename by screenshot.
+- **Idle cost**: one directory handle and one pending overlapped read per watch, completed by the kernel, so nothing
+  polls the disk. Two threads per watch still wake on a timer: notify 8.2.2's server loop every 100 ms (to drain its
+  command queue; 9.0 waits with no timeout, which needed a reworked semaphore lifetime, too big to backport) and
+  `notify-debouncer-full`'s tick every quarter of the debounce window (50 ms at the default 200 ms). So 30 wake-ups a
+  second per open watch on Windows, 20 on Linux (inotify itself blocks with no timeout), none on macOS (FSEvents); two
+  panes make it 60 on Windows. The debouncer's share predates the Windows port.
 
 ## Tag analytics
 

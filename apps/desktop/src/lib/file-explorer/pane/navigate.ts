@@ -46,12 +46,10 @@
  * ## The single commit point
  *
  * volumeId + path + history go through one `commit(pane, { volumeId?, path,
- * history, networkHost? })` call that the pinned-tab fork, the in-place path
+ * history })` call that the pinned-tab fork, the in-place path
  * arm, the volume switch, the history walk, and every edge flow share. The ONLY
  * caller of the per-pane mutators (`setPaneVolumeId` / `setPanePath` /
- * `setPaneHistory`) is this `commit` (in `navigate-commit.ts`) — the sole exceptions are the two
- * orthogonal network-host pushes (`handleNetworkHostChange`,
- * `mirrorNetworkStateToPane`) that carry an SMB host onto the history entry.
+ * `setPaneHistory`) is this `commit` (in `navigate-commit.ts`).
  *
  * ## Transaction token (Q3 — FE-side request map keyed by side)
  *
@@ -133,18 +131,20 @@ import {
   canGoForward,
   createHistory,
   type NavigationHistory,
-  type HistoryEntry,
 } from '../navigation/navigation-history'
 import { isSnapshotPath } from '../navigation/real-folder-history'
 import { isPathOnVolume } from '#lib/path/canonical.js'
+import { isLocalPath } from '#lib/path/grammar.js'
 import { tString } from '#lib/intl/messages.svelte.js'
+import { getAppLogger } from '#lib/logging/logger.js'
 import type { Location } from '#lib/tauri-commands/index.js'
+import { isShareListLocation } from '#lib/servers/share-list-path.js'
 import {
   NETWORK_VOLUME_PATH,
   PANE_UNAVAILABLE_REFUSAL,
-  SMB_PATH_REFUSAL,
   SNAPSHOT_PATH_REFUSAL,
   onNetworkRefusal,
+  shareListNavigationRefusal,
   validateAdbNavigation,
   validateMtpNavigation,
   validateServerNavigation,
@@ -159,6 +159,8 @@ import {
   type NavigateSource,
 } from './navigate-commit'
 import { commitAhead, returnToShown } from './navigate-return'
+
+const log = getAppLogger('fileExplorer')
 
 // The contract lives in `navigate-commit.ts` and the refusals in `navigate-refusals.ts`,
 // so the sibling modules share them without importing this one. Callers keep importing
@@ -334,7 +336,6 @@ function commitVolumeSwitch(
   targetPath: string,
   options: {
     shiftFocus: boolean
-    networkHost?: HistoryEntry['networkHost']
     terminal?: boolean
     pushHistory?: boolean
     fromCancel?: boolean
@@ -345,16 +346,6 @@ function commitVolumeSwitch(
     const activeTab = getActiveTab(deps.getTabMgr(pane))
     // Record the OLD path as the last-used for the OLD volume before the swap.
     deps.persist({ kind: 'last-used-path', record: { volumeId: activeTab.volumeId, path: activeTab.path } })
-  }
-
-  // Landing on Network means the host list unless the caller names a host, the same
-  // rule `commitHistoryWalk` applies on a history entry. The pane's own effect only
-  // clears the host when the pane LEAVES the network volume, so without this a
-  // re-select from inside a host (the picker, the breadcrumb, MCP `select_volume`)
-  // left the share list — or a mount-error pane — up, with no way out but a detour
-  // through another volume.
-  if (volumeId === 'network') {
-    deps.getPaneRef(pane)?.setNetworkHost(options.networkHost ?? null)
   }
 
   if (!options.terminal && tryPinnedVolumeFork(deps, pane, { volumeId, path: targetPath })) {
@@ -369,7 +360,6 @@ function commitVolumeSwitch(
       volumeId,
       path: targetPath,
       history: options.pushHistory === false ? 'none' : 'push-entry',
-      networkHost: options.networkHost,
     })
   }
   if (options.fromCancel) {
@@ -381,6 +371,8 @@ function commitVolumeSwitch(
   }
   if (options.shiftFocus) deps.setFocusedPane(pane)
   if (options.terminal) return SETTLED_NOOP
+  // A destination with no listing (a search snapshot) has no better path to find.
+  if (!deps.locationHasListing({ volumeId, path: targetPath })) return SETTLED_NOOP
   return scheduleVolumePathCorrection(deps, pane, token, volumeId, volumePath, targetPath, options.exact === true)
 }
 
@@ -423,12 +415,13 @@ export function navigate(intent: NavigateIntent, deps: NavigateDeps): NavigateRe
  * callers, which keep the always-switch `{ selectVolume }` arm precisely because
  * they pass the CURRENT volume id to re-select it.
  */
-function navigateToLocation(deps: NavigateDeps, intent: NavigateIntent, location: Location): NavigateResult {
+function navigateToLocation(deps: NavigateDeps, intent: NavigateIntent, asked: Location): NavigateResult {
   const { pane } = intent
-  // A share inside the Network volume has no path to navigate to (see the refusal).
-  if (location.path.startsWith(NETWORK_VOLUME_PATH) && location.path !== NETWORK_VOLUME_PATH) {
-    return { status: 'refused', reason: SMB_PATH_REFUSAL }
-  }
+  const location = homedOnItsRow(deps, asked)
+  // A share inside the Network volume has no path to navigate to (see the refusal); the
+  // Servers list and a server's share list do.
+  const smbRefusal = shareListNavigationRefusal(location.path)
+  if (smbRefusal) return { status: 'refused', reason: smbRefusal }
   // A snapshot path is the `{ snapshot }` arm's alone, whatever volume the backend
   // resolver decided it belongs to (see the refusal).
   if (isSnapshotPath(location.path)) {
@@ -460,7 +453,10 @@ function switchVolumeArm(deps: NavigateDeps, intent: NavigateIntent, volumeId: s
     terminal: source === 'fallback' || source === 'cancel',
     pushHistory: intent.pushHistory,
     fromCancel: source === 'cancel',
-    exact: intent.exact,
+    // ❗ The Servers list is where every door to it lands, from every door (#324): a "better
+    // path" there (the other pane's, the remembered one) is a server's share list, and
+    // listing that dials a server nobody opened.
+    exact: intent.exact === true || isServersList(volumeId, path),
   })
   return { status: 'started', settled: SETTLED_NOOP, corrected }
 }
@@ -477,13 +473,20 @@ function switchVolumeArm(deps: NavigateDeps, intent: NavigateIntent, volumeId: s
  * promise. There is no cross-volume branch here: a `{ location }` whose volume
  * differs from the pane's took the switch arm instead.
  */
+/** Whether `volumeId` at `path` is the Servers list: the `network` volume's root. */
+function isServersList(volumeId: string, path: string): boolean {
+  return volumeId === 'network' && path === NETWORK_VOLUME_PATH
+}
+
 function navigateInPlace(deps: NavigateDeps, intent: NavigateIntent, path: string): NavigateResult {
   const { pane } = intent
   const currentVolumeId = deps.getPaneVolumeId(pane)
   const currentVolumeName = deps.getPaneVolumeName(pane)
 
-  // On-network-volume refusal (synchronous).
-  if (currentVolumeId === 'network') {
+  // On the network volume `smb://` takes the switch arm (which lands it exactly: see
+  // `switchVolumeArm`); a share list lists in place; anything else refuses.
+  if (isServersList(currentVolumeId, path)) return switchVolumeArm(deps, intent, currentVolumeId, path)
+  if (currentVolumeId === 'network' && !isShareListLocation(currentVolumeId, path)) {
     return { status: 'refused', reason: onNetworkRefusal(currentVolumeName ?? currentVolumeId) }
   }
 
@@ -493,6 +496,14 @@ function navigateInPlace(deps: NavigateDeps, intent: NavigateIntent, path: strin
     validateAdbNavigation(deps, path, currentVolumeId, currentVolumeName) ??
     validateServerNavigation(deps, path, currentVolumeId, currentVolumeName)
   if (mtpRefusal) return { status: 'refused', reason: mtpRefusal }
+
+  // In place only while the path sits under the root the pane knows for its volume: a
+  // listing off that root lands and is then dropped by `commitPathFromListing`, which
+  // left the pane showing one folder while its tab (and the transfer dialog) held
+  // another (#1385). The switch arm commits the volume and the path together.
+  if (!onPaneRoot(deps, pane, path)) {
+    return switchVolumeArm(deps, { ...intent, exact: true }, currentVolumeId, path)
+  }
 
   const paneRef = deps.getPaneRef(pane)
   if (!paneRef) return { status: 'refused', reason: PANE_UNAVAILABLE_REFUSAL }
@@ -550,7 +561,7 @@ function navigateHistory(
 /**
  * Commits a history-walk destination (folds `updatePaneAfterHistoryNavigation`,
  * DPE:1023): set history + path, switch volume if the target entry crosses
- * volumes, record last-used-path, and restore the network host on a network entry.
+ * volumes, record last-used-path, and put the entry's cursor back.
  */
 function commitHistoryWalk(
   deps: NavigateDeps,
@@ -571,14 +582,10 @@ function commitHistoryWalk(
   deps.persist({ kind: 'pane-state', pane })
   deps.persist({ kind: 'last-used-path', record: { volumeId: entry.volumeId, path: targetPath } })
 
-  if (entry.volumeId === 'network') {
-    paneRef?.setNetworkHost(entry.networkHost ?? null)
-  } else {
-    // The entry's own cursor, never the pane's: the pane's index belongs to the
-    // listing it's leaving. A copy, since readings keep writing into the entry.
-    const cursor = entry.cursor ? { ...entry.cursor } : undefined
-    paneRef?.restoreHistoryCursor({ path: targetPath, cursor })
-  }
+  // The entry's own cursor, never the pane's: the pane's index belongs to the
+  // listing it's leaving. A copy, since readings keep writing into the entry.
+  const cursor = entry.cursor ? { ...entry.cursor } : undefined
+  paneRef?.restoreHistoryCursor({ path: targetPath, cursor })
 }
 
 /**
@@ -631,6 +638,7 @@ export function commitPathFromListing(deps: NavigateDeps, pane: 'left' | 'right'
     const expectedPrefix = currentVolumeId === 'network' ? 'smb://' : 'search-results://'
     if (!path.startsWith(expectedPrefix)) return false
   } else if (!isPathOnVolume(path, currentVolumePath)) {
+    sendBackFromForeignLanding(deps, pane, path)
     return false
   }
 
@@ -639,6 +647,69 @@ export function commitPathFromListing(deps: NavigateDeps, pane: 'left' | 'right'
   commit(deps, { pane, path, history: 'push-path' })
   deps.persist({ kind: 'last-used-path', record: { volumeId: deps.getPaneVolumeId(pane), path } })
   return true
+}
+
+/**
+ * `location` on a volume whose listed root holds its path. A resolver can name a volume
+ * for a path below a root its row doesn't show (macOS's second mount of a share,
+ * `/Volumes/testshare-1`, carries the share's id while the row reads `/Volumes/testshare`),
+ * and a tab holding that pair splits: every operation reads the path against the row's
+ * root, so `toVolumeRelativePath` and the backend's `anchor_at_root` aimed a copy at the
+ * wrong folder (#1385). Such a path goes on the listed volume holding it (the boot disk
+ * reaches the second mount as a folder), and stays as asked when no listed root holds it
+ * or its volume has no row (a share nobody mapped, whose root the list doesn't know).
+ * ❌ Never weaken this to trust the pair: the drop policy and the transfer target both
+ * read a tab's path against its row's root.
+ */
+function homedOnItsRow(deps: NavigateDeps, location: Location): Location {
+  const { volumeId, path } = location
+  const root = deps.getVolumePathById(volumeId)
+  // OS paths on an OS-path volume only: a server's or a phone's mismatched pair is a caller's
+  // mix-up the refusals below answer (`validateServerNavigation`), ❌ never re-homed.
+  if (root === undefined || !isLocalPath(root) || !isLocalPath(path) || isPathOnVolume(path, root)) return location
+  const holder = deps.getVolumeIdHolding(path)
+  if (holder === undefined) return location
+  log.info('A path off its volume row goes on the volume holding it: {path} on {holder}, not {volumeId}', {
+    path,
+    holder,
+    volumeId,
+  })
+  return { ...location, volumeId: holder }
+}
+
+/**
+ * Whether `path` sits under the root the pane knows for its volume. Only an OS-path root
+ * can tell: a phone keeps two spellings of one folder (the storage URL and the inner path
+ * Enter lands on, `/Documents` under `mtp://…/65537`), and the server and phone refusals
+ * answer a mismatched pair there (`validateServerNavigation`).
+ */
+function onPaneRoot(deps: NavigateDeps, pane: 'left' | 'right', path: string): boolean {
+  const volumeId = deps.getPaneVolumeId(pane)
+  if (volumeId === 'network' || volumeId === 'search-results') return true
+  const root = deps.getPaneVolumePath(pane)
+  return !isLocalPath(root) || isPathOnVolume(path, root)
+}
+
+/**
+ * A dropped landing the pane is SHOWING (not a stale listing it has moved on from): the
+ * pane would display a folder its tab doesn't hold, and every operation reads the tab
+ * (#1385: F5 offered the old folder as the destination). Sends the pane back to the
+ * tab's folder, so what's on screen is what an operation targets. A FilePane-internal
+ * step (Enter on a row) below a root the pane's volume row doesn't name lands here.
+ */
+function sendBackFromForeignLanding(deps: NavigateDeps, pane: 'left' | 'right', path: string): void {
+  const paneRef = deps.getPaneRef(pane)
+  const held = deps.getPanePath(pane)
+  if (paneRef?.getCurrentPath() !== path || held === path) return
+  // A phone's inner path (`/Documents`) is foreign to its `mtp://` root by spelling only:
+  // sending it back undid every Enter on a phone folder (`mtp-rename.spec.ts`).
+  if (onPaneRoot(deps, pane, path)) return
+  // A FilePane that hasn't taken a just-committed volume switch yet shows the OLD volume's
+  // folder: the switch's own load brings it to the tab, and a send-back from here would
+  // list the new volume's path against the old volume.
+  if (paneRef.getVolumeId() !== deps.getPaneVolumeId(pane)) return
+  log.warn('A listing landed off its volume root; the pane goes back to {held}: {path}', { held, path })
+  void paneRef.navigateToPath(held)
 }
 
 /**

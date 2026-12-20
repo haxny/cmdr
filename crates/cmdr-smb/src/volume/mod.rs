@@ -11,6 +11,7 @@
 //! keeps on the share-scoped inner state. `CLAUDE.md` has the must-knows,
 //! `DETAILS.md` the lifecycles and the decisions.
 
+use cmdr_fs::app_path::BridgedPath;
 use cmdr_fs::ignore_poison::RwLockIgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::Retirement;
@@ -47,6 +48,7 @@ mod scan_pool;
 mod session;
 mod session_build;
 mod slow_calls;
+mod space_refusal;
 mod spelling;
 mod stamping;
 mod state;
@@ -203,7 +205,7 @@ pub struct SmbVolume {
     /// The OS mount point THIS instance addresses (for example,
     /// "/Volumes/Documents"). Immutable: a different root means a different
     /// instance, so `root()` stays a plain `&Path` borrow.
-    mount_path: PathBuf,
+    mount_path: BridgedPath,
     /// Where [`mount_path`](Self::mount_path) sits INSIDE the share: `/`-separated,
     /// no leading or trailing separator, and empty for the ordinary mount at the
     /// share root.
@@ -347,6 +349,9 @@ struct SmbVolumeInner {
     /// Whether this share keeps AppleDouble `._` files, and the ones a delete
     /// took (`apple_double.rs`).
     sidecars: apple_double::Sidecars,
+    /// Whether this share's refusal of the space query was already logged at
+    /// WARN, so the 5 s poll doesn't repeat it (`space_refusal.rs`).
+    space_refusals: space_refusal::SpaceRefusals,
     /// The checkpoints failed uploads left in their temps, each waiting for its
     /// continuation (`checkpointed_write.rs`).
     write_checkpoints: checkpointed_write::WriteCheckpoints,
@@ -400,7 +405,7 @@ impl SmbVolume {
         let transfer = transfer_session::TransferSession::new(Arc::clone(&params), volume_id.clone(), host.runtime());
         Self {
             name: name.into(),
-            mount_path: mount_path.clone(),
+            mount_path: BridgedPath::new(mount_path.clone()),
             share_root: share_root.clone(),
             mount_root_gone: AtomicBool::new(false),
             inner: Arc::new_cyclic(|me| SmbVolumeInner {
@@ -432,6 +437,7 @@ impl SmbVolume {
                 link_watches: Arc::default(),
                 closing_reads: Arc::default(),
                 sidecars: apple_double::Sidecars::default(),
+                space_refusals: space_refusal::SpaceRefusals::new(),
                 write_checkpoints: checkpointed_write::WriteCheckpoints::default(),
                 live_connection,
                 transfer,
@@ -456,7 +462,7 @@ impl SmbVolumeInner {
         let share_root = self.share_root_for(&mount_path).unwrap_or_default();
         SmbVolume {
             name: self.share_name.clone(),
-            mount_path,
+            mount_path: BridgedPath::new(mount_path),
             share_root,
             mount_root_gone: AtomicBool::new(false),
             inner: self,
@@ -513,7 +519,7 @@ impl SmbVolume {
         *self.inner.active_mount_path.write_ignore_poison() = new_root.to_path_buf();
         Some(Self {
             name: self.name.clone(),
-            mount_path: new_root.to_path_buf(),
+            mount_path: BridgedPath::new(new_root.to_path_buf()),
             share_root,
             mount_root_gone: AtomicBool::new(false),
             inner: Arc::clone(&self.inner),
@@ -554,7 +560,7 @@ impl SmbVolume {
             }
         }
         other.note_mount_root(MountAnchor {
-            mount_path: self.mount_path.clone(),
+            mount_path: self.mount_path.clone().into_path_buf(),
             share_root: self.share_root.clone(),
         });
     }
@@ -733,6 +739,8 @@ mod forbidden_chars_integration_test;
 mod host_seam_test;
 #[cfg(test)]
 mod integration_test;
+#[cfg(test)]
+mod link_loop_integration_test;
 #[cfg(test)]
 mod links_integration_test;
 #[cfg(test)]

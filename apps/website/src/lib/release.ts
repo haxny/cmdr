@@ -1,6 +1,13 @@
 import latestRelease from '../../public/latest.json'
+import apiServerWranglerToml from '../../../api-server/wrangler.toml?raw'
+import { offeredPlatforms, parsePublicDownloadOses, type Os, type PlatformDownloads } from './download-platforms'
+import { macDmgFile, macDmgSizes, type ReleaseDownload, type UpdateManifest } from './release-downloads'
 
-export const version = latestRelease.version
+// The release pipeline writes this file (`docs/guides/releasing.md` § The release asset manifest),
+// so its shape is trusted, not validated.
+const manifest: UpdateManifest = latestRelease
+
+export const version = manifest.version
 
 /** Display version: drops a trailing `.0` patch (`0.16.0` → `0.16`), keeps non-zero patches (`0.16.1`). */
 export const versionDisplay = version.endsWith('.0') ? version.slice(0, -2) : version
@@ -16,8 +23,7 @@ function dmgUrl(arch: string): string {
   // Homebrew (detected by User-Agent) and direct links shared elsewhere. The direct mirror link (used
   // when no download base is configured) carries no telemetry, so the param is irrelevant there.
   if (downloadBase) return `${downloadBase}/download/${version}/${arch}?src=website`
-  // Release files spell the Intel arch `x64`, never `x86_64`.
-  return `${mirrorBase}/Cmdr_${version}_${arch === 'x86_64' ? 'x64' : arch}.dmg`
+  return `${mirrorBase}/${macDmgFile(manifest, arch)}`
 }
 
 export const dmgUrls = {
@@ -26,18 +32,46 @@ export const dmgUrls = {
   universal: dmgUrl('universal'),
 }
 
-function formatBytes(bytes: number): string {
-  return `${Math.round(bytes / (1024 * 1024))} MB`
+/** A release file's link: the API server's route (a macOS DMG keeps its `/:version/:arch` alias), else the mirror. */
+function downloadUrl(download: ReleaseDownload): string {
+  if (download.os === 'macos' && download.kind === 'dmg') return dmgUrl(download.arch)
+  if (downloadBase) {
+    return `${downloadBase}/download/${version}/${download.os}/${download.arch}?kind=${download.kind}&src=website`
+  }
+  return `${mirrorBase}/${download.file}`
 }
 
-const rawSizes = latestRelease.dmgSizes
+/**
+ * The OSes whose downloads the API server serves: `PUBLIC_DOWNLOAD_OSES` in its `wrangler.toml`, read at build time
+ * (the Docker build copies the file in). Adding `windows` there is the one switch, for the site as for the API.
+ */
+export const publicDownloadOses = parsePublicDownloadOses(apiServerWranglerToml)
+
+/** What every download button and the download section offer, OS by OS (`src/lib/download-platforms.ts`). */
+export const platformDownloads: PlatformDownloads[] = offeredPlatforms(manifest, publicDownloadOses, downloadUrl)
+
+/** The offered OSes, macOS first. */
+export const offeredOses: Os[] = platformDownloads.map((p) => p.os)
+
+/**
+ * Whether the site offers a Windows download. Pages hold Windows-only copy back until it does (`/trust#windows`), so
+ * a deploy from `main` can't describe a Windows app nobody can get.
+ */
+export const offersWindows = offeredOses.includes('windows')
+
+/**
+ * The llms files' link lines for every offered OS but macOS (whose DMG lines they write out), each led by a newline,
+ * so a page appends it to its last macOS line; empty while macOS is the one offered.
+ */
+export const otherOsDownloadLines = platformDownloads
+  .filter((p) => p.os !== 'macos')
+  .flatMap((p) =>
+    p.options.map(
+      (o) =>
+        `\n- [Download for ${p.name} (${o.label})](${o.url}): ${p.name} ${o.kind === 'nsis' ? 'installer' : `${o.kind === 'deb' ? '.deb package' : 'AppImage'}`}`,
+    ),
+  )
+  .join('')
 
 /** Formatted download sizes (for example, "15 MB"), null if not yet populated by CI */
-export const dmgSizes =
-  rawSizes.universal > 0
-    ? {
-        aarch64: formatBytes(rawSizes.aarch64),
-        x86_64: formatBytes(rawSizes.x86_64),
-        universal: formatBytes(rawSizes.universal),
-      }
-    : null
+export const dmgSizes = macDmgSizes(manifest)

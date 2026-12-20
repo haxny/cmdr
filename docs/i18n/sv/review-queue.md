@@ -60,6 +60,9 @@ wording into `terms.json` (and `decisions.md` when the reason is worth keeping).
   screen and the TBX has nothing; Alt+Space's menu → `systemmenyn` comes from the TBX's developer term.
 - **`Sök och Markera filer`** (`shortcuts.scope.searchDialog`): joins the two dialog titles verbatim, so `Markera` keeps
   its capital mid-heading; confirm it reads as two names, or prefer `Sökning och filmarkering`.
+- **Tell me about this coinages** (`aboutThis.*`): `AI-kommentar` (AI take), `noterade` / `notering` (recorded /
+  record), `en närmare titt` (deeper read), `notariseringsintyg` (no pile hit for the ticket), and `Vikt` as the
+  Importance row label (ruling `vikt`, but a bare label may read as weight). Confirm all read naturally on the card.
 
 ## Phrasing and tone
 
@@ -113,6 +116,12 @@ wording into `terms.json` (and `decisions.md` when the reason is worth keeping).
   dialog's own English says "selected"; AI-förslag uses `bocka för`); the counter is a colon form `Markerade: 3 av 12`
   to dodge agreement; statuses `Raderad`, `Flyttad tillbaka`, `Namnet återställt`, `Taggar återställda`. Confirm they
   read naturally side by side.
+- **License terms in Settings > License** (`licensing.section.commercialNeeded`, `.includedAi`, `.includedMacs`): a
+  legal qualifier in plain words. "including a job, contract work, or your own business" is
+  `inklusive på ett jobb, i uppdragsarbete eller i ditt eget företag`; "free during the beta" is `gratis under betan`;
+  Macs are `Mac-datorer`. Confirm the scope reads exactly as the English, neither wider nor narrower.
+- **Network timeout unit** (`settings.network.timeoutUnit`): `sek` after a freely typed number, so `1 sek` and `15 sek`
+  both read right; confirm it over `s` or `sekunder`.
 
 ## Layout (overflow-check against the pseudolocale)
 

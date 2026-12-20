@@ -1,5 +1,6 @@
 //! Tests for preview-in-zip temp-extraction (`materialize`).
 
+use cmdr_fs::app_path::AppPath;
 use std::io::Write as _;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -21,14 +22,18 @@ static SERIAL: Mutex<()> = Mutex::new(());
 
 /// Registers a real local-FS "root" volume so `resolve("root", …)` finds a parent for
 /// the on-demand `ArchiveVolume`. Idempotent; mirrors the pattern in `commands/rename.rs`.
+/// Rooted at the scratch folder's filesystem root (`/`, or its drive on Windows), as the
+/// real `root` volume is.
 fn ensure_root_volume() {
     use crate::file_system::volume::manager::get_volume_manager;
-    use cmdr_local::LocalPosixVolume;
+    use cmdr_local::LocalVolume;
+    let scratch = cmdr_fs::testing::scratch_root();
+    let fs_root = scratch.ancestors().last().expect("an absolute path has a root");
     get_volume_manager().register_if_absent(
         "root",
-        Arc::new(LocalPosixVolume::local_folder(
+        Arc::new(LocalVolume::local_folder(
             "Test root",
-            "/",
+            fs_root,
             crate::volume_host::host(),
         )),
     );
@@ -88,6 +93,7 @@ fn non_archive_path_returns_none() {
 }
 
 #[test]
+#[cfg(unix)] // #1225 milestone 10c: the viewer reads a zip's inner path as `std::path` text (`bundle.zip\notes.txt`), which routes to no archive on Windows yet
 fn the_zip_file_itself_returns_none_so_it_views_as_raw_bytes() {
     ensure_root_volume();
     let src = tempfile::tempdir().expect("src dir");
@@ -109,6 +115,7 @@ fn the_zip_file_itself_returns_none_so_it_views_as_raw_bytes() {
 }
 
 #[test]
+#[cfg(unix)] // #1225 milestone 10c: the viewer reads a zip's inner path as `std::path` text (`bundle.zip\notes.txt`), which routes to no archive on Windows yet
 fn refuses_oversize_entry_before_extracting() {
     ensure_root_volume();
     let extract = tempfile::tempdir().expect("extract dir");
@@ -141,6 +148,7 @@ fn refuses_oversize_entry_before_extracting() {
 }
 
 #[test]
+#[cfg(unix)] // #1225 milestone 10c: the viewer reads a zip's inner path as `std::path` text (`bundle.zip\notes.txt`), which routes to no archive on Windows yet
 fn directory_entry_in_zip_is_rejected() {
     ensure_root_volume();
     let extract = tempfile::tempdir().expect("extract dir");
@@ -158,6 +166,7 @@ fn directory_entry_in_zip_is_rejected() {
 }
 
 #[test]
+#[cfg(unix)] // #1225 milestone 10c: the viewer reads a zip's inner path as `std::path` text (`bundle.zip\notes.txt`), which routes to no archive on Windows yet
 fn text_file_in_zip_round_trips_and_temp_is_deleted_on_close() {
     let _guard = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
     ensure_root_volume();
@@ -209,6 +218,7 @@ fn text_file_in_zip_round_trips_and_temp_is_deleted_on_close() {
 }
 
 #[test]
+#[cfg(unix)] // #1225 milestone 10c: the viewer reads a zip's inner path as `std::path` text (`bundle.zip\notes.txt`), which routes to no archive on Windows yet
 fn image_in_zip_opens_as_media_and_temp_is_deleted_on_close() {
     let _guard = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
     ensure_root_volume();
@@ -261,7 +271,10 @@ fn a_volume_the_os_cant_open(id: &str, content: &[u8]) -> String {
     let root = format!("mtp://{id}/1");
     let volume = InMemoryVolume::new("Phone").with_root(&root);
     let path = format!("{root}/notes.txt");
-    tauri::async_runtime::block_on(volume.create_file(Path::new(&path), content)).expect("seed the file");
+    tauri::async_runtime::block_on(
+        volume.create_file(AppPath::from_normalized(&path).expect("a canonical app path"), content),
+    )
+    .expect("seed the file");
     assert!(
         !volume.paths_are_os_visible(),
         "the fixture must model a volume the OS can't open"
@@ -313,7 +326,7 @@ fn a_file_past_the_cap_on_a_volume_the_os_cant_open_is_refused_before_a_temp_exi
     let path = a_volume_the_os_cant_open("viewer-pull-cap-cell", &vec![b'x'; entry_len]);
 
     let outcome = materialize_for_viewer_with(
-        Path::new(&path),
+        &crate::app_text::as_std_path_text(&path),
         "viewer-pull-cap-cell",
         &extract,
         10,
@@ -393,7 +406,7 @@ impl crate::file_system::volume::Volume for SlowPhone {
         self.inner.name()
     }
 
-    fn root(&self) -> &Path {
+    fn root(&self) -> &AppPath {
         self.inner.root()
     }
 
@@ -403,7 +416,7 @@ impl crate::file_system::volume::Volume for SlowPhone {
 
     fn list_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         on_progress: Option<&'a (dyn Fn(crate::file_system::volume::ListingProgress) + Sync)>,
     ) -> std::pin::Pin<Box<dyn Future<Output = Result<Vec<cmdr_fs::entry::FileEntry>, VolumeError>> + Send + 'a>> {
         self.inner.list_directory(path, on_progress)
@@ -411,7 +424,7 @@ impl crate::file_system::volume::Volume for SlowPhone {
 
     fn get_metadata<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> std::pin::Pin<Box<dyn Future<Output = Result<cmdr_fs::entry::FileEntry, VolumeError>> + Send + 'a>> {
         self.inner.get_metadata(path)
     }
@@ -422,7 +435,7 @@ impl crate::file_system::volume::Volume for SlowPhone {
 
     fn open_read_stream<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> std::pin::Pin<
         Box<
             dyn Future<Output = Result<Box<dyn crate::file_system::volume::VolumeReadStream>, VolumeError>> + Send + 'a,
@@ -450,8 +463,11 @@ fn a_slow_phone(id: &str) -> (String, Arc<AtomicUsize>, Arc<AtomicBool>) {
         .with_root(&root)
         .with_read_chunk_delay(CHUNK_DELAY);
     let path = format!("{root}/big.log");
-    tauri::async_runtime::block_on(inner.create_file(Path::new(&path), &vec![b'x'; PHONE_FILE_LEN]))
-        .expect("seed the file");
+    tauri::async_runtime::block_on(inner.create_file(
+        AppPath::from_normalized(&path).expect("a canonical app path"),
+        &vec![b'x'; PHONE_FILE_LEN],
+    ))
+    .expect("seed the file");
     let chunks_served = Arc::new(AtomicUsize::new(0));
     let stream_dropped = Arc::new(AtomicBool::new(false));
     get_volume_manager().register(
@@ -479,7 +495,7 @@ fn an_inspection_cancel_stops_the_pull_and_removes_its_partial_temp() {
         let dir = extract.to_path_buf();
         std::thread::spawn(move || {
             materialize_for_inspect_with(
-                Path::new(&path),
+                &crate::app_text::as_std_path_text(&path),
                 "inspect-pull-cancel-cell",
                 &dir,
                 EXTRACT_CAP_FOR_TESTS,
@@ -581,7 +597,7 @@ fn a_pull_reports_its_progress_against_the_declared_size() {
         let dir = extract.to_path_buf();
         std::thread::spawn(move || {
             materialize_for_viewer_with(
-                Path::new(&path),
+                &crate::app_text::as_std_path_text(&path),
                 "viewer-pull-progress-cell",
                 &dir,
                 EXTRACT_CAP_FOR_TESTS,

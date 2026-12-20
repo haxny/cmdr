@@ -66,7 +66,9 @@ concurrently without corrupting each other. Every invariant below holds independ
   kind on `get_status`, so a mid-scan window reload recovers it. `manager/registry_rescan.rs` holds
   `perform_registry_rescan` and `after_live_loop`: the door a "this volume needs a fresh scan" trigger from below the
   manager (a replay fallback, a live loop's backlog, the reconciler) comes back in through, re-resolving the manager by
-  volume id.
+  volume id. `manager/watch_rearm.rs` is its sibling for a watch the OS ended (`LiveLoopEnd::WatchLost`): it retires the
+  dead watcher (only if it's still the lost one) and rescans, re-watches the branches, or re-checks a root that doesn't
+  answer, behind a per-volume backoff (`../watch/DETAILS.md` § "When the OS ends the watch").
 - **`manager/`'s submodules import what they use, and a top-level `use super::*` here is not free.** `cargo-modules`
   resolves such a glob to every item the parent re-exports, so each child gains a phantom edge to every sibling: while
   `start.rs` and `phased.rs` carried one, `manager.rs`'s seven child-only imports all printed as `manager` edges and
@@ -130,6 +132,15 @@ first. For everything the local guarded walker reads, in the order the function 
 - **`index_needs_rebuild` set** ⇒ `RebuildThenCoverInPhases`, or `ScanTheVolume` with the phased first index switched
   off. Asked FIRST, ahead of every other cell: an index that may have lost rows to a leaving drive looks healthy to all
   of them, so anything else here would replay or reconcile in place over holes. § "The rebuild marker".
+- **a rescan in place cut short** (`store::RESCAN_IN_PLACE_KEY` beside `scan_completed_at`) ⇒
+  `start_scan("a rescan in place was cut short")`, which reconciles in place again. A rescan in place KEEPS the
+  completion marker (the index stays the completed one) and notes itself instead
+  (`completion_marker_writes_at_scan_start`); the completed walk's stamps drop the note. Ahead of the journal because a
+  replay would roll past rows the rescan never re-listed, which sit behind the epoch it bumped. Regression anchor
+  (#1296): the rescan used to drop `scan_completed_at` and, with the branch set, left a quit-mid-rescan index looking
+  like an interrupted first bulk scan, so the next launch truncated it (a 7.2 M-entry boot index on 2026-11-19, after a
+  replay overflow's reconcile was quit 85 s in). Any reconcile trigger opens that window in production: a replay
+  overflow, a journal behind the stored id, a coalesced `MustScanSubDirs`, or "Rescan now".
 - **journal replayable, but running BEHIND the stored id** ⇒ `start_scan("journal runs behind the stored event id")`. ❌
   A wide id gap alone is not this cell: the replay bounds its own cost (`../watch/DETAILS.md` § "Replay cost, not event
   count"). Reachable ONLY on a volume that completed a scan, since replaying at all requires one, so NO volume being
@@ -145,9 +156,9 @@ first. For everything the local guarded walker reads, in the order the function 
   of everything already indexed. Shape and who flips it: `phases/DETAILS.md` § "The escape hatch".
 - **rows, and no record of which ground they cover** ⇒ truncate, then the phase machine. This is the discriminator, and
   it is **the persisted branch set** (`branches::any_persisted`): `start_scan` clears the set before a whole-volume
-  walk, so a first BULK scan somebody interrupted has none while a phased (or search-walked) volume does. Resuming into
-  rows nothing accounts for would leave that ground unwatched and un-epoch-bumped, rendering last session's sizes as
-  CURRENT with nothing having verified them.
+  walk, and a truncating one drops `scan_completed_at`, so a first BULK scan somebody interrupted has none while a
+  phased (or search-walked) volume does. Resuming into rows nothing accounts for would leave that ground unwatched and
+  un-epoch-bumped, rendering last session's sizes as CURRENT with nothing having verified them.
 - **anything else** ⇒ the phase machine, adding to what is there. A fresh install, a phased partial, a volume a search
   walked.
 
@@ -968,10 +979,11 @@ about the user's own environment. Three triggers, one path:
 
 - **`SQLITE_FULL`** (`store::IndexStoreError::is_disk_full`, its own class, out of `is_fatal_storage_error`).
 - **The host's low-disk-space answer** (`HostPolicy::index_storage_low`), asked by every writer about once a second
-  while it writes (`../writer/space_guard.rs`). App side it's the boot volume's free space against a threshold
-  (`space_poller`). The databases live in the cache dir on the boot volume, so that's the disk that matters for every
-  volume, which is why `VolumeIndexStatus::holds_index_storage` exists: the badge words a paused external drive
-  differently from a paused boot disk. This one stops the index before it takes the last free space rather than after.
+  while it writes (`../writer/space_guard.rs`). App side it's the boot volume's free space below BOTH a percent
+  threshold and a 10 GB floor (`space_poller/low_space.rs`; cmdr-reports#118: a percent alone paused a 1 TB disk with 36
+  GB free). The databases live in the cache dir on the boot volume, so that's the disk that matters for every volume,
+  which is why `VolumeIndexStatus::holds_index_storage` exists: the badge words a paused external drive differently from
+  a paused boot disk. This one stops the index before it takes the last free space rather than after.
 - **An `SQLITE_IOERR*` or `SQLITE_CANTOPEN` while that host answer is true** (`IndexFailureSignal::note` via
   `IndexStoreError::could_be_low_disk_space`; cmdr-reports#105: a WAL truncate failed `SQLITE_IOERR_TRUNCATE` at 0.2%
   free; cmdr-reports#109: a write failed `SQLITE_CANTOPEN` at 0.3% free, where SQLite couldn't create a journal or temp
@@ -999,6 +1011,15 @@ still work. Per-drive intent is untouched.
 - **A start takes the slot over** (`reservation.rs`), in the same critical section that installs the new read pool, so
   the volume never routes no reads. It emits the new seed as `FreshnessChanged`, since a seeded value fires no
   transition and the badge would otherwise stay red.
+- **...but only once the host says there's room** (`state::stays_paused_for_space`, in `queries.rs` so `state` gains no
+  edge into `space_pause` and the watchdog behind it). While the disk is still low, an ordinary start of a paused volume
+  is a no-op at the choke point (`startup.rs`), and a search walk refuses with `NoCoverContext::PausedForSpace` before
+  standing a writer up: only the waiter restarts it. Gotcha/Why (cmdr-reports#118): every other start took the slot over
+  and paused again on its first write, so a launch's second auto-start and a search walk per keystroke re-paused the
+  boot disk a dozen times in seconds, each pause also doubling the backoff. With room back, an ordinary start goes ahead
+  at once, so freeing space or lowering the threshold doesn't wait out the backoff. A volume the master switch removed
+  starts fresh and pauses once per toggle, which is the user asking. Pinned by
+  `cover::cold_drive_tests::space::nothing_but_the_waiter_restarts_a_paused_drive_while_the_disk_is_low`.
 - **The waiter** rechecks every 30 s and restarts through `StartRequest::after_space_pause`
   (`StartCause::SpacePauseEnded`) once the host says there's room. Whatever happened meanwhile wins (`decide`): no
   longer `Paused` (started, stopped, cleared, the master switch), database gone, turned off (`user_disabled`), or a

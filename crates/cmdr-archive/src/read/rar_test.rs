@@ -11,6 +11,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use cmdr_fs::rt::Runtime;
+
 use super::super::libarchive::LibArchive;
 use super::super::{ArchiveByteSource, ArchiveError, ArchiveFormat, ArchiveIndex, BytesSource};
 
@@ -56,7 +58,7 @@ fn listing(index: &ArchiveIndex, dir: &str) -> Vec<(String, Option<u64>, bool)> 
 }
 
 async fn read_all(index: &ArchiveIndex, src: Arc<dyn ArchiveByteSource>, inner: &str) -> Result<Vec<u8>, ArchiveError> {
-    let mut reader = index.open_read(inner, src, None)?;
+    let mut reader = index.open_read(inner, src, None, &Runtime::current())?;
     let mut out = Vec::new();
     while let Some(chunk) = reader.next_chunk().await {
         out.extend_from_slice(&chunk?);
@@ -229,11 +231,11 @@ async fn rar5_plain_reads_a_middle_entry() {
 async fn reading_a_directory_or_a_missing_entry_is_typed() {
     let (index, src) = parse(RAR4_BASIC).expect("parse");
     assert!(matches!(
-        index.open_read("testdir", Arc::clone(&src), None),
+        index.open_read("testdir", Arc::clone(&src), None, &Runtime::current()),
         Err(ArchiveError::IsADirectory(_))
     ));
     assert!(matches!(
-        index.open_read("nope.txt", src, None),
+        index.open_read("nope.txt", src, None, &Runtime::current()),
         Err(ArchiveError::NotFound(_))
     ));
 }
@@ -241,7 +243,7 @@ async fn reading_a_directory_or_a_missing_entry_is_typed() {
 #[tokio::test]
 async fn one_pass_subtree_extract_streams_a_directory() {
     let (index, src) = parse(RAR4_COMPRESS_NORMAL).expect("parse");
-    let mut reader = index.open_subtree_extract("testdir", src, None);
+    let mut reader = index.open_subtree_extract("testdir", src, None, &Runtime::current());
     let mut got: HashMap<String, Vec<u8>> = HashMap::new();
     while let Some(member) = reader.next_member().await.expect("next_member") {
         let mut data = Vec::new();
@@ -258,7 +260,7 @@ async fn one_pass_subtree_extract_streams_a_directory() {
 #[tokio::test]
 async fn one_pass_subtree_extract_over_a_solid_archive_reads_every_file() {
     let (index, src) = parse(RAR5_SOLID).expect("parse");
-    let mut reader = index.open_subtree_extract("", src, None);
+    let mut reader = index.open_subtree_extract("", src, None, &Runtime::current());
     let mut got: HashMap<String, usize> = HashMap::new();
     while let Some(member) = reader.next_member().await.expect("next_member") {
         let mut len = 0;
@@ -291,7 +293,7 @@ async fn data_encrypted_rar_lists_but_reading_is_refused_without_a_prompt() {
         .expect_err("encrypted");
     assert_eq!(err, ArchiveError::EncryptedUnsupported);
 
-    let mut reader = index.open_subtree_extract("", src, None);
+    let mut reader = index.open_subtree_extract("", src, None, &Runtime::current());
     let mut saw_encrypted = false;
     loop {
         match reader.next_member().await {

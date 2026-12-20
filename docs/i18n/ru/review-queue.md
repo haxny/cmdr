@@ -8,8 +8,8 @@ item once settled, and record the outcome in `terms.json` or `decisions.md`.
   and macOS.
 - **Advanced** (`settings.section.advanced`): Apple's tab name `Дополнения` can also read as add-ons. Does it mislead in
   Cmdr's Settings sidebar?
-- **Network share** (`commands.shareSelectShare.label`, `settings.section.smbNetworkShares`): does `общая папка` read
-  naturally to SMB users used to Windows's `общий ресурс`, or does it sound like an iCloud shared folder?
+- **Network share** (`settings.section.smbNetworkShares`): does `общая папка` read naturally to SMB users used to
+  Windows's `общий ресурс`, or does it sound like an iCloud shared folder?
 - **Mount folded into connect** (`errors.listing.authRequiredEauth.suggestion`): `подключить` covers both; is
   `Отключите и снова подключите том` clear where both senses meet?
 - **Click verb** (`settings.behavior.doubleClickPaneNavigatesToParent.label`): `нажать` / `дважды нажать` follows macOS;
@@ -44,7 +44,7 @@ item once settled, and record the outcome in `terms.json` or `decisions.md`.
   Android phone (the pile has no Android source).
 - **Mixed gender for products** (`errors.provider.*`): Cmdr masculine (`Cmdr попытался`) and macOS feminine
   (`macOS заблокировала`) are each consistent; does either grate?
-- **Server status column** (`servers.hub.status.connected`, `servers.hub.status.saved`): `Подключено` (the connect
+- **Server status words** (`servers.hub.status.connected`, `servers.hub.status.saved`): `Подключено` (the connect
   ruling's state form, shared with `ai.cloud.connected`) sits beside masculine `Сохранен` / `Найден поблизости`. Go all
   masculine for server rows, or neuter everywhere?
 - **Deselect all** (`menu.select.deselectAll`, `commands.selectionDeselectAll.label`): `Снять выделение со всех` follows
@@ -120,7 +120,7 @@ item once settled, and record the outcome in `terms.json` or `decisions.md`.
   `…encryptionUnavailable`): the new keys put a type noun before the insert, as the placeholder rule asks; the older
   siblings (`…message`, `…otherServerNotAllowed`, `…shareNotOnServer`) still write a bare
   `к <shareName>{share}</shareName>`. Confirm, then realign the siblings.
-- **`Включить` as the Include option** (`settings.fileOperations.macOnlyFiles.opt.include`): kept for term consistency
+- **`Включить` as the Include option** (`settings.fileOperations.osJunkFiles.opt.include`): kept for term consistency
   with `suggestedOps.columnInclude`, but under the label `Пропускать скрытые файлы только для Mac` it can read as "turn
   on" (the skipping). `Не пропускать` is unambiguous; switching needs a reasoned `reviewed` entry in the
   term-consistency allowlist.

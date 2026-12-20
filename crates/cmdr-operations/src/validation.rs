@@ -4,7 +4,7 @@
 //! guard, writability and disk-space checks, same-file / same-filesystem inode
 //! comparisons, path/name length limits, and symlink-loop detection.
 
-use cmdr_fs::file_identity::{Sameness, same_device, same_node};
+use cmdr_fs::file_identity::{FileId, Follow, Sameness, same_device, same_device_at};
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -102,7 +102,9 @@ pub(crate) fn ensure_destination_dir(destination: &Path) -> Result<(), WriteOper
                 // never the one we failed to create, so the probe walks up to find it.
                 std::io::ErrorKind::PermissionDenied => WriteOperationError::permission_denied(
                     destination.display().to_string(),
-                    "Couldn't create the destination folder. Check folder permissions in Finder.".to_string(),
+                    // The details text, read on every OS: the OS's own sentence. The
+                    // advice is the catalog's, per OS (#1235).
+                    format!("Couldn't create the destination folder: {e}"),
                     e.raw_os_error(),
                     refusing_folder(destination),
                     Some(PermissionSide::Destination),
@@ -224,12 +226,14 @@ fn canonicalize_or_nearest_ancestor(path: &Path) -> std::io::Result<PathBuf> {
 ///
 /// ❗ It's a syscall, so on a hung network mount it blocks like every other one
 /// (`file_system/CLAUDE.md`). `None` also for a path the OS can't be handed at all (an
-/// interior NUL, which no path the OS produced has); the write itself then refuses it.
-#[cfg(unix)]
+/// interior NUL, which no path the OS produced has), and for a host with no probe
+/// (Windows today); the write itself then refuses it.
 pub(crate) fn folder_write_refusal(folder: &Path) -> Option<i32> {
     match crate::local_disk::write_probe(folder) {
         crate::local_disk::WriteProbe::Refused(errno) => Some(errno),
-        crate::local_disk::WriteProbe::Allowed | crate::local_disk::WriteProbe::Unrepresentable => None,
+        crate::local_disk::WriteProbe::Allowed
+        | crate::local_disk::WriteProbe::Unrepresentable
+        | crate::local_disk::WriteProbe::Unknown => None,
     }
 }
 
@@ -251,7 +255,6 @@ pub(crate) fn folder_write_refusal(folder: &Path) -> Option<i32> {
 ///
 /// On the REFUSAL path only, so the happy path pays nothing: at most two `access(2)`
 /// calls plus the walk's stats, on a path the failing syscall just answered for.
-#[cfg(unix)]
 pub(crate) fn refusing_folder(path: &Path) -> Option<String> {
     let mut candidate = path.parent();
     while let Some(dir) = candidate {
@@ -272,13 +275,8 @@ pub(crate) fn refusing_folder(path: &Path) -> Option<String> {
     None
 }
 
-#[cfg(target_family = "wasm")]
-pub(crate) fn refusing_folder(_path: &Path) -> Option<String> {
-    None
-}
-
-/// Checks whether the destination directory is writable using access(W_OK).
-#[cfg(unix)]
+/// Checks whether the destination directory is writable, by the OS's write probe
+/// (`access(W_OK)` on POSIX). A host with no probe passes, and the write decides.
 pub(crate) fn validate_destination_writable(destination: &Path) -> Result<(), WriteOperationError> {
     let Some(errno) = folder_write_refusal(destination) else {
         return Ok(());
@@ -286,16 +284,16 @@ pub(crate) fn validate_destination_writable(destination: &Path) -> Result<(), Wr
     // The probe IS the proof here, so the folder is named with no second guess.
     Err(WriteOperationError::permission_denied(
         destination.display().to_string(),
-        "Destination folder is not writable. Check folder permissions in Finder.".to_string(),
+        // The details text, read on every OS: the OS's own sentence. The advice is the
+        // catalog's, per OS (#1235).
+        format!(
+            "Destination folder is not writable: {}",
+            std::io::Error::from_raw_os_error(errno)
+        ),
         Some(errno),
         Some(destination.display().to_string()),
         Some(PermissionSide::Destination),
     ))
-}
-
-#[cfg(target_family = "wasm")]
-pub(crate) fn validate_destination_writable(_destination: &Path) -> Result<(), WriteOperationError> {
-    Ok(())
 }
 
 /// Maximum number of offending files to name in the error (the rest are
@@ -361,10 +359,35 @@ pub(crate) fn validate_file_sizes_for_filesystem(
 /// the same one. Two existing paths the OS can't tell apart answer `true`: ❗ "can't
 /// tell" must never read as "different" here, or a copy truncates its own source.
 pub(crate) fn may_be_same_file(source: &Path, destination: &Path) -> bool {
-    let (Ok(src_meta), Ok(dst_meta)) = (fs::metadata(source), fs::metadata(destination)) else {
-        return false;
-    };
-    same_node(&src_meta, &dst_meta).may_be_same()
+    file_sameness(source, destination).is_some_and(Sameness::may_be_same)
+}
+
+/// Whether `source` and `destination` (links followed) are one file, `None` when either
+/// isn't there. Read by PATH (`FileId::read_at`), the one reader Windows answers (#1291).
+/// `Unknown` is two existing paths the OS can't tell apart.
+///
+/// Asked once per file on every copy, so it costs what the `fs::metadata` pair it replaced
+/// did: the destination first, since on a fresh copy it's absent and that one failed read
+/// settles it. Only a read that fails for another reason (Windows refusing the handle)
+/// pays a second look.
+pub(crate) fn file_sameness(source: &Path, destination: &Path) -> Option<Sameness> {
+    let destination = present_id(destination)?;
+    let source = present_id(source)?;
+    Some(match (source, destination) {
+        (Some(source), Some(destination)) if source == destination => Sameness::Same,
+        (Some(_), Some(_)) => Sameness::Different,
+        _ => Sameness::Unknown,
+    })
+}
+
+/// `None` when nothing stands at `path` (or it can't be stat'd at all), `Some(None)` when
+/// something does but its id can't be read.
+fn present_id(path: &Path) -> Option<Option<FileId>> {
+    match FileId::read_at(path, Follow::Links) {
+        Ok(id) => Some(id),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+        Err(_) => fs::metadata(path).is_ok().then_some(None),
+    }
 }
 
 /// Returns `true` when `path` already names something we should treat as a
@@ -398,25 +421,24 @@ pub(crate) fn is_real_directory(path: &Path) -> bool {
 // Path length validation
 // ============================================================================
 
-/// Maximum file name length in bytes (APFS/HFS+ limit)
-const MAX_NAME_BYTES: usize = 255;
-/// Maximum path length in bytes (macOS PATH_MAX)
-const MAX_PATH_BYTES: usize = 1024;
-
-/// Validates that a destination path doesn't exceed filesystem name/path length limits.
+/// Validates that a LOCAL destination path fits the host's path API
+/// (`cmdr_fs::validation::HOST_PATH_LIMIT`, in its unit), and that its name
+/// isn't past every filesystem's limit. A name only some destinations refuse
+/// (`é` × 200 is 400 bytes but 200 UTF-16 units: APFS and exFAT take it, ext4
+/// doesn't) is the destination's own answer, which comes back typed
+/// (`ENAMETOOLONG` → `NameTooLong`) and asks per item like any refused name.
 pub(crate) fn validate_path_length(dest_path: &Path) -> Result<(), WriteOperationError> {
-    // Check total path length
-    let path_str = dest_path.as_os_str();
-    if path_str.len() > MAX_PATH_BYTES {
+    let limit = cmdr_fs::validation::HOST_PATH_LIMIT;
+    let path_str = dest_path.to_string_lossy();
+    if limit.length_of(&path_str) > limit.max {
         return Err(WriteOperationError::IoError {
             path: dest_path.display().to_string(),
-            message: format!("Path exceeds maximum length of {} bytes", MAX_PATH_BYTES).into(),
+            message: format!("Path exceeds maximum length of {} {:?}", limit.max, limit.unit).into(),
         });
     }
 
-    // Check file name component length
     if let Some(name) = dest_path.file_name()
-        && name.len() > MAX_NAME_BYTES
+        && cmdr_fs::validation::over_every_name_limit(&name.to_string_lossy())
     {
         return Err(WriteOperationError::NameTooLong {
             path: dest_path.display().to_string(),
@@ -445,14 +467,19 @@ pub(super) fn is_symlink_loop(path: &Path, visited: &HashSet<PathBuf>) -> bool {
 
 /// Whether two paths are known to be on the same filesystem (one device id). A device
 /// the OS can't name answers `false`, so a move takes copy-then-delete rather than a
-/// rename that might cross volumes.
+/// rename that might cross volumes. Windows' `Metadata` carries no device, so there the
+/// answer comes from the by-path reader (`same_device_at`: the volume's GUID, or a share).
 pub(crate) fn is_same_filesystem(source: &Path, destination: &Path) -> std::io::Result<bool> {
     let source_meta = fs::metadata(source)?;
     let dest_meta = fs::metadata(destination)?;
-    Ok(same_device(&source_meta, &dest_meta) == Sameness::Same)
+    let sameness = match same_device(&source_meta, &dest_meta) {
+        Sameness::Unknown => same_device_at(source, destination),
+        known => known,
+    };
+    Ok(sameness == Sameness::Same)
 }
 
-#[cfg(all(test, unix))]
+#[cfg(all(test, unix))] // POSIX permission bits lock the folder
 mod refusing_folder_tests {
     //! What ERR-4TEMD needed and didn't get: a refusal that names the folder that
     //! actually said no.
@@ -600,7 +627,7 @@ mod refusing_folder_tests {
     }
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
 mod path_exists_or_is_symlink_tests {
     //! Regression for the medium-severity audit finding: the regular-file
     //! copy branch (and both move-op branches) used `Path::exists()` for

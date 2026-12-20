@@ -43,6 +43,10 @@
   "@shortcuts.scope.operationLog": {
     "sourceHash": "2c97965"
   },
+  "shortcuts.scope.tellMeAbout": "Cho tôi biết về mục này",
+  "@shortcuts.scope.tellMeAbout": {
+    "sourceHash": "0d5deaf"
+  },
   "shortcuts.scope.askCmdr": "Ask Cmdr",
   "@shortcuts.scope.askCmdr": {
     "sourceHash": "aafb1ce",
@@ -116,13 +120,9 @@
   "@shortcuts.conflict.takenByWindows": {
     "sourceHash": "ced2a90"
   },
-  "shortcuts.conflict.takenByLinuxDesktops": "Trên {desktops}, môi trường desktop thường giữ {combo} cho riêng mình, nên phím tắt này có thể không bao giờ đến được Cmdr. Bạn có thể giải phóng phím tắt này trong cài đặt bàn phím của môi trường desktop.",
+  "shortcuts.conflict.takenByLinuxDesktops": "{platform, select, linuxGnome {Trên {desktops}, môi trường desktop thường giữ {combo} cho riêng mình, nên phím tắt này có thể không bao giờ đến được Cmdr. Bạn có thể giải phóng phím tắt này trong Cài đặt > Bàn phím > Xem và tùy chỉnh Phím tắt.} linuxKde {Trên {desktops}, môi trường desktop thường giữ {combo} cho riêng mình, nên phím tắt này có thể không bao giờ đến được Cmdr. Bạn có thể giải phóng phím tắt này trong Thiết lập hệ thống > Bàn phím > Phím tắt.} other {Trên {desktops}, môi trường desktop thường giữ {combo} cho riêng mình, nên phím tắt này có thể không bao giờ đến được Cmdr. Bạn có thể giải phóng phím tắt này trong cài đặt bàn phím của môi trường desktop.}}",
   "@shortcuts.conflict.takenByLinuxDesktops": {
-    "sourceHash": "610146a"
-  },
-  "shortcuts.conflict.opensMenuBarMenu": "{combo} mở menu {menu} trên thanh menu của Cmdr, nên phím tắt này sẽ không đến được lệnh này trừ khi đang mở một hộp thoại.",
-  "@shortcuts.conflict.opensMenuBarMenu": {
-    "sourceHash": "f4b330a"
+    "sourceHash": "8aefc0b"
   },
   "shortcuts.system.spotlight": "Spotlight",
   "@shortcuts.system.spotlight": {
@@ -332,8 +332,8 @@
   "@shortcuts.window.hideEmpty": {
     "sourceHash": "d3cb18e"
   },
-  "shortcuts.window.editInSettings": "Sửa phím tắt trong Cài đặt",
+  "shortcuts.window.editInSettings": "{platform, select, windows {Sửa phím tắt trong Cài đặt} linuxGnome {Sửa phím tắt trong Tùy thích} linuxKde {Sửa phím tắt trong Cấu hình Cmdr} other {Sửa phím tắt trong Cài đặt}}",
   "@shortcuts.window.editInSettings": {
-    "sourceHash": "847b526"
+    "sourceHash": "12661fd"
   }
 }

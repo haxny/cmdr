@@ -23,9 +23,15 @@ mod mounts;
 mod nsurl;
 mod smb;
 
-mod lifecycle;
 #[cfg(test)]
 mod rename_real_image;
+
+pub(crate) use super::unix::{is_local_volume, local_volume_on_mount};
+
+/// The whole filesystem at `/`, named as this OS names its startup disk.
+pub(crate) fn root_volume() -> std::sync::Arc<dyn cmdr_fs::volume::Volume> {
+    super::unix::root_volume_named("Macintosh HD")
+}
 
 use cmdr_fs::volume::published_locations::dedupe_locations;
 use std::path::Path;
@@ -86,7 +92,7 @@ pub(crate) fn is_cloud_provider_mount(mount_root: &str, fs_type: &str) -> bool {
 /// that provider is cloud storage; `mounts::is_user_facing_mount` asks only
 /// whether there's one at all.
 pub(crate) fn mount_provider(mount_root: &str, fs_type: &str) -> Option<cmdr_fs::volume::friendly_error::Provider> {
-    cmdr_fs::volume::friendly_error::provider_for_mount(Path::new(mount_root), fs_type)
+    cmdr_fs::volume::friendly_error::provider_for_mount(crate::volumes::os_mount_path(mount_root), fs_type)
 }
 
 /// Volume ID for the iCloud Drive cloud drive entry. Hardcoded here so callers
@@ -116,9 +122,9 @@ pub fn resolve_path_volume_fast(path: &str) -> Option<VolumeInfo> {
 
         let smb = get_smb_mount_info(&mount_point);
         let name = resolved_volume_name(smb.as_ref(), || get_volume_name(&url, &mount_point));
-        // Local mounts only, as `get_attached_volumes` answers it: a network mount ends through
-        // its session, and the lookup can hang on a dead one.
-        let is_ejectable = !is_network_fs_type(Some(&fs_type)) && is_volume_ejectable(&url, &mount_point);
+        // As `get_attached_volumes` answers it: a network mount ejects by unmounting, like
+        // Finder's eject, without the NSURL lookup that can hang on a dead one.
+        let is_ejectable = is_network_fs_type(Some(&fs_type)) || is_volume_ejectable(&url, &mount_point);
         let supports_trash = supports_trash_for_mount(Some(&source), Some(&fs_type));
         // Same two answers `get_attached_volumes` gives this mount, from the same
         // predicate: a switcher whose checkmark lands on a CLOUD row while the pane
@@ -229,19 +235,25 @@ fn favorite_location(
 ) -> LocationInfo {
     use crate::favorites::target::{FavoriteTarget, OnDisk, Probe, on_disk};
 
-    let path = Path::new(&favorite.path);
-    let mount = path.is_absolute().then(|| mounts::mount_under(mounts, path)).flatten();
+    // ❗ Only an OS path has a containing mount: a scheme path has no native form.
+    let native = favorite.native_path();
+    let mount = native.as_deref().and_then(|path| mounts::mount_under(mounts, path));
     let fs_type = mount.map(|mount| mount.fs_type.clone());
     let probe = if is_network_fs_type(fs_type.as_deref()) {
         Probe::NetworkMount
-    } else if fda_pending && crate::restricted_paths::tcc_paths::is_potentially_tcc_restricted(path) {
+    } else if fda_pending
+        && native
+            .as_deref()
+            .is_some_and(crate::restricted_paths::tcc_paths::is_potentially_tcc_restricted)
+    {
         Probe::TakenOnTrust
     } else {
         Probe::Stat
     };
     let on_disk = on_disk(&favorite.path, probe, exists);
     let icon = match on_disk {
-        OnDisk::Yes => get_icon_for_path(&favorite.path),
+        // The stored app path's native folder, crossed once above (`native`).
+        OnDisk::Yes => native.as_deref().and_then(nsurl::get_icon_for_native),
         // Not on trust: an NSWorkspace icon read is one of the calls the FDA gate holds back.
         OnDisk::Assumed | OnDisk::No | OnDisk::Unchecked => None,
     };

@@ -2,6 +2,7 @@
 //! (`apps/desktop/test/nfs-servers/README.md`). Every cell is `#[ignore]`d;
 //! the integration lane runs them with `--run-ignored only`.
 
+use cmdr_fs::app_path::{AppName, PathArithmetic};
 use std::time::Instant;
 
 use cmdr_fs::volume::{EntryKind, StreamLength, Volume, VolumeError};
@@ -262,8 +263,8 @@ async fn space_and_write_access_come_from_the_server() {
 #[ignore = "needs the NFS fixture stack: nfs-servers/start.sh (nfs-fixture)"]
 async fn a_read_resumes_on_its_named_file_and_refuses_a_rewritten_one() {
     let volume = connect_insecure().await;
-    let dir = scratch_dir(&volume, "resume").await;
-    let path = dir.join("resume.bin");
+    let dir = scratch_dir_at(&volume, "resume").await;
+    let path = dir.join(AppName::from_app_spelling("resume.bin").unwrap()).unwrap();
     let bytes: Vec<u8> = (0..300_000u32).map(|i| (i % 251) as u8).collect();
     volume.create_file(&path, &bytes).await.unwrap();
 

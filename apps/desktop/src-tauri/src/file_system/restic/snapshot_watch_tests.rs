@@ -5,8 +5,11 @@
 //! watch's OS stream is scripted in a test binary, so a cell fires it by hand
 //! (`snapshot_watch::fire`) instead of waiting on FSEvents.
 
+// #1225: POSIX snapshot paths (`strip_prefix("/")`) and `std::path` on app paths; un-gates with app-path plan milestone 10c.
+#![cfg(unix)]
 #![cfg(test)]
 
+use cmdr_fs::app_path::AppPathBuf;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -16,7 +19,7 @@ use cmdr_fs::restic_view::VIRTUAL_ENTRY_NAME;
 use cmdr_fs::volume::{DirectoryChange, UnlockOutcome, Volume};
 use cmdr_listing::ListingId;
 use cmdr_listing::testing::{read_to_end, request};
-use cmdr_local::LocalPosixVolume;
+use cmdr_local::LocalVolume;
 use cmdr_restic::test_fixtures::FixtureRepo;
 
 use super::snapshot_watch;
@@ -43,7 +46,7 @@ struct Repo {
     /// The backed-up file, as the view shows it under `latest`.
     latest_file: PathBuf,
     fixture: FixtureRepo,
-    drive: Arc<LocalPosixVolume>,
+    drive: Arc<LocalVolume>,
     _dir: tempfile::TempDir,
 }
 
@@ -59,11 +62,7 @@ impl Repo {
 
         let fixture = FixtureRepo::init(PASSWORD);
         fixture.backup(&source, at(FIRST));
-        let drive = Arc::new(LocalPosixVolume::local_folder(
-            "Drive",
-            &root,
-            crate::volume_host::host(),
-        ));
+        let drive = Arc::new(LocalVolume::local_folder("Drive", &root, crate::volume_host::host()));
         let repo = root.join("repo");
         fixture.write_into(drive.as_ref(), &repo).await;
 
@@ -92,7 +91,7 @@ impl Repo {
 
     async fn view(&self) -> Arc<dyn Volume> {
         get_volume_manager()
-            .resolve(&self.volume_id, &self.view_root())
+            .resolve(&self.volume_id, &crate::test_support::native_app_path(self.view_root()))
             .await
             .volume
             .expect("the route serves the repo's view")
@@ -112,9 +111,16 @@ impl Repo {
     /// Opens `path` the way a pane does, answering the listing id to close with.
     async fn open(&self, path: &Path) -> ListingId {
         let listing_id = uuid::Uuid::new_v4().to_string();
-        read_to_end(listings(), &request(&listing_id, &self.volume_id, path))
-            .await
-            .expect("the pane opens the listing");
+        read_to_end(
+            listings(),
+            &request(
+                &listing_id,
+                &self.volume_id,
+                crate::test_support::native_app_path(path).as_str(),
+            ),
+        )
+        .await
+        .expect("the pane opens the listing");
         ListingId::new(listing_id)
     }
 
@@ -205,7 +211,7 @@ async fn a_new_backup_during_a_read_under_latest_leaves_latest_alone() {
 
     let view = repo.view().await;
     let mut reading = view
-        .open_read_stream(&repo.latest_file)
+        .open_read_stream(&AppPathBuf::from_native_unicode(&repo.latest_file).expect("a scratch path is an app path"))
         .await
         .expect("the copy opens the file under `latest`");
     let first = reading.next_chunk().await;

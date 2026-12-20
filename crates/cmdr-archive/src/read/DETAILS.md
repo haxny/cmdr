@@ -68,7 +68,7 @@ are stored per-directory, pre-sorted directories-first then case-insensitive by 
 **Path collisions are first-writer-wins (order-dependent, by design).** A malformed archive can carry both a file and a
 directory at the same path. Whoever claims the path first keeps it: `foo` (file) then `foo/bar` → `foo` stays a file and
 `foo/bar` is **dropped** (a file can't hold children — it is not left as an unreachable orphan); `foo/bar` then `foo`
-(file) → the implied directory `foo` wins and the later file is dropped. Duplicate file names (two files, same path) are
+(file) → the implied directory `foo` wins and the later file is dropped. Duplicate filenames (two files, same path) are
 last-writer-wins instead — the later entry replaces the earlier node. A dropped file is also removed from the handle
 map, so it can never be read via `open_read` even though its handle was parsed. Pinned by
 `file_shadowing_a_directory_path_*` (both orders, unit and integration).
@@ -190,13 +190,13 @@ to agree. "Zip cloaking" (GHSA-m665-v7pm-7grj) exploits a reader pair that disag
 extractor see different files. Cmdr has no such pair: rc-zip's `ArchiveFsm` lists from the central directory, and both
 entry readers (rc-zip's `EntryFsm` and the `zip` crate's `by_index_decrypt`) start from that central record. The local
 header supplies where the data begins (and, for rc-zip, the compression method), never the name (verified by reading
-`vendor/rc-zip/src/fsm/entry/mod.rs` and `vendor/zip/src/read/zip_archive.rs`, rc-zip 5.4.1 and zip 9.0.5, 2026-10-29;
-zip 9.2.0, 2026-11-03). The sanitizer and every extract destination see the central name, so a cloaked zip extracts
-exactly what it lists. ❌ Never read entries through `ZipStreamReader` or rc-zip's streaming reader
-(`ReadZipStreaming`): they trust local headers. A mutation rewrites each kept entry's local header from the central
-name, so an edit also removes the cloak (`mutator_archive_shape_test.rs`). We don't opt into the `zip` crate's strict
-`enforce_header_consistency`: it would refuse real zips over harmless drift (timestamps, zip64 sizes) to defend a
-differential we don't have. Tests: the `cloaked_*` cases in `archive_test.rs`, built with
+`vendor/rc-zip/src/fsm/entry/mod.rs`, rc-zip 5.4.1, 2026-10-29, and the crates.io `zip` crate's
+`ZipArchive::by_index_with_options`, zip 9.5.1, 2026-11-17). The sanitizer and every extract destination see the central
+name, so a cloaked zip extracts exactly what it lists. ❌ Never read entries through `ZipStreamReader` or rc-zip's
+streaming reader (`ReadZipStreaming`): they trust local headers. A mutation rewrites each kept entry's local header from
+the central name, so an edit also removes the cloak (`mutator_archive_shape_test.rs`). We don't opt into the `zip`
+crate's strict `enforce_header_consistency`: it would refuse real zips over harmless drift (timestamps, zip64 sizes) to
+defend a differential we don't have. Tests: the `cloaked_*` cases in `archive_test.rs`, built with
 `test_fixtures::cloak_first_central_name`.
 
 ## Streaming reads, off the executor (`ArchiveEntryReader`)
@@ -205,7 +205,9 @@ Mirrors the SMB backend's channel-backed read (see `apps/desktop/src-tauri/src/f
 B"):
 
 - A `spawn_blocking` producer owns the `Arc<dyn ArchiveByteSource>` and the entry handle, seeks to the entry's local
-  header offset, and drives `EntryFsm` (read compressed bytes → decompress) entirely off the executor.
+  header offset, and drives `EntryFsm` (read compressed bytes → decompress) entirely off the executor. It spawns on the
+  `cmdr_fs::rt::Runtime` the caller passes to `open_read` / `open_subtree_extract` / `item_xattrs` (the volume layer
+  hands down `host.runtime()`), so the core never asks for an ambient one; `crates/cmdr-archive/clippy.toml` bans that.
 - It sends decompressed chunks (≤ 128 KiB each) through a bounded channel (capacity 4). Peak in-flight memory is
   `capacity × chunk` (~512 KiB) regardless of the entry's uncompressed size — never the whole entry (principle 5, the
   trait's "must stream" rule). The `streams_large_entry_in_bounded_chunks` test pins the per-chunk bound.
@@ -288,8 +290,11 @@ unchanged. Cmdr's own writer writes both (`../mutation/DETAILS.md`), so its arch
   whole directory, so it's no extra round trip; a directory bigger than the window is read twice.
 - **Accepted shift**: an archive an older Cmdr wrote (UTC DOS field, no `UT`) now lists hours off by the reader's
   offset. David's call (#340): correct for every other tool's archives beats compatible with a short-lived writer bug.
-- **DST edges**: an ambiguous wall clock takes the earlier instant; a skipped one takes the offset just before the jump.
-- Tests: `zip_times_test.rs` reads with a fixed UTC+2 zone (`zip::parse_in`), so they don't depend on the machine's.
+- **DST edges**: an ambiguous wall clock takes the earlier instant. A skipped one takes the offset in force at the
+  instant whose UTC reading equals the wall clock, which is the post-jump offset east of UTC and the pre-jump one west
+  of it, so neither jiff's `compatible` nor its `earlier` is the rule; `wall_clock_to_unix` computes it literally.
+- Tests: `zip_times_test.rs` reads with a fixed UTC+2 zone and POSIX CET and US Eastern rules (`zip::parse_in`,
+  `wall_clock_to_unix`), so they don't depend on the machine's.
 
 ## Index cache (`ArchiveIndexCache`)
 

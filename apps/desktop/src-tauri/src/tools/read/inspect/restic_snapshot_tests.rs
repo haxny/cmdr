@@ -3,6 +3,8 @@
 //! file in a git snapshot does (`git_snapshot_tests.rs`). No new kind of
 //! content leaves: a text window, as for any text file.
 
+#![cfg(unix)] // Builds on `restic::test_repo`, which is POSIX (modes, symlinks, a FIFO)
+
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
 
@@ -25,7 +27,7 @@ fn inspect_extracting_to(path: &Path, extract_dir: &Path) -> FileRow {
         extract_if_routed_with(requested, volume_id, extract_dir, PREVIEW_CAP_BYTES)
     };
     inspect_path_with(
-        path.to_str().unwrap(),
+        crate::test_support::native_app_path(path).as_str(),
         &TextAsk::Window(WindowOpts::default()),
         &AtomicBool::new(false),
         &extract,

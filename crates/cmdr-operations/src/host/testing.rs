@@ -12,6 +12,7 @@
 //! - [`PaneListings`]: panes a test opens, over a listing engine of its own,
 //!   for the cells that seed the fresh-listing oracle.
 
+use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use std::collections::HashMap;
 use std::future::Future;
 use std::path::{Path, PathBuf};
@@ -24,6 +25,7 @@ use cmdr_collation::NameCollator;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::SupportedDates;
+use cmdr_fs::volume::app_paths::RootMove;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::host::listings::ListingHost;
 use cmdr_fs::volume::{DirectoryChange, ResolvedVolume, RoutedKind, Volume};
@@ -107,16 +109,49 @@ pub struct FakeVolumes {
     /// Set by [`Self::without_local_disk`]: the browser demo's shape, where no id
     /// is the local disk. `false` (the desktop's `"root"`) by default.
     no_local_disk: AtomicBool,
+    /// Set by [`Self::move_root`]: where each volume's recorded paths move now.
+    root_moves: Mutex<HashMap<String, RootMove>>,
+    /// Set by [`Self::set_ejecting`]: the volumes an eject is taking down.
+    ejecting: Mutex<Vec<String>>,
+    /// Told when [`Self::set_ejecting`] ends an eject.
+    eject_listeners: Mutex<Vec<Arc<dyn Fn() + Send + Sync>>>,
 }
 
 /// A path prefix [`FakeVolumes`] serves through a route rather than its drive.
 struct FakeRoute {
-    under: PathBuf,
+    under: AppPathBuf,
     kind: RoutedKind,
     volume: Arc<dyn Volume>,
 }
 
 impl FakeVolumes {
+    /// From now on, `volume_id`'s recorded paths move as `root_move` says, as the app's
+    /// saved-roots rebase answers for a drive back on another letter.
+    pub fn move_root(&self, volume_id: &str, root_move: RootMove) {
+        self.root_moves
+            .lock_ignore_poison()
+            .insert(volume_id.to_string(), root_move);
+    }
+
+    /// From now on, `volume_id` is (or, with `false`, isn't) being ejected. An
+    /// eject ending tells every listener, as the app's landing does.
+    pub fn set_ejecting(&self, volume_id: &str, ejecting: bool) {
+        {
+            let mut set = self.ejecting.lock_ignore_poison();
+            set.retain(|id| id != volume_id);
+            if ejecting {
+                set.push(volume_id.to_string());
+            }
+        }
+        if !ejecting {
+            // Outside the lock: a listener runs an admission pass that asks again.
+            let listeners = self.eject_listeners.lock_ignore_poison().clone();
+            for listener in listeners {
+                listener();
+            }
+        }
+    }
+
     /// From now on, no volume id is the local disk (the browser demo's host),
     /// so `"root"` is a volume like any other.
     pub fn without_local_disk(&self) {
@@ -126,19 +161,19 @@ impl FakeVolumes {
     /// Serves every path strictly under `under` (on any volume id) through
     /// `volume` as a `kind` route, the way the app routes a `.zip`'s inside or a
     /// repo's `.git/<category>/` trees.
-    pub fn route(&self, under: impl Into<PathBuf>, kind: RoutedKind, volume: Arc<dyn Volume>) {
+    pub fn route(&self, under: &AppPath, kind: RoutedKind, volume: Arc<dyn Volume>) {
         self.routes.lock_ignore_poison().push(FakeRoute {
-            under: under.into(),
+            under: under.to_owned(),
             kind,
             volume,
         });
     }
 
-    fn route_for(&self, path: &Path) -> Option<(RoutedKind, Arc<dyn Volume>)> {
+    fn route_for(&self, path: &AppPath) -> Option<(RoutedKind, Arc<dyn Volume>)> {
         self.routes
             .lock_ignore_poison()
             .iter()
-            .find(|route| path != route.under && path.starts_with(&route.under))
+            .find(|route| *path != *route.under && path.starts_with(&route.under))
             .map(|route| (route.kind, Arc::clone(&route.volume)))
     }
 
@@ -170,38 +205,42 @@ impl VolumeLookup for FakeVolumes {
     fn get(&self, volume_id: &str) -> Option<Arc<dyn Volume>> {
         self.volumes.lock_ignore_poison().get(volume_id).cloned()
     }
+
+    fn root_move(&self, volume_id: &str) -> Option<RootMove> {
+        self.root_moves.lock_ignore_poison().get(volume_id).cloned()
+    }
 }
 
 impl OperationVolumes for FakeVolumes {
-    fn resolve<'a>(&'a self, volume_id: &'a str, path: &'a Path) -> VolumeAnswer<'a, ResolvedVolume> {
+    fn resolve<'a>(&'a self, volume_id: &'a str, path: &'a AppPath) -> VolumeAnswer<'a, ResolvedVolume> {
         let resolved = match self.route_for(path) {
             Some((kind, volume)) => ResolvedVolume {
                 volume: Some(volume),
-                path: path.to_path_buf(),
+                path: path.to_owned(),
                 routed: Some(kind),
                 unconfirmed: None,
             },
-            None => ResolvedVolume::passthrough(self.get(volume_id), path),
+            None => ResolvedVolume::passthrough_at(self.get(volume_id), path),
         };
         Box::pin(async move { resolved })
     }
-    fn routes_over_its_parent(&self, path: &Path) -> bool {
+    fn routes_over_its_parent(&self, path: &AppPath) -> bool {
         self.route_for(path).is_some()
     }
-    fn path_is_inside_archive<'a>(&'a self, _volume_id: &'a str, _path: &'a Path) -> VolumeAnswer<'a, bool> {
+    fn path_is_inside_archive<'a>(&'a self, _volume_id: &'a str, _path: &'a AppPath) -> VolumeAnswer<'a, bool> {
         Box::pin(async { false })
     }
-    fn path_crosses_archive_boundary<'a>(&'a self, _volume_id: &'a str, _path: &'a Path) -> VolumeAnswer<'a, bool> {
+    fn path_crosses_archive_boundary<'a>(&'a self, _volume_id: &'a str, _path: &'a AppPath) -> VolumeAnswer<'a, bool> {
         Box::pin(async { false })
     }
-    fn find_by_root(&self, root: &Path) -> Option<(String, Arc<dyn Volume>)> {
+    fn find_by_root(&self, root: &AppPath) -> Option<(String, Arc<dyn Volume>)> {
         self.volumes
             .lock_ignore_poison()
             .iter()
             .find(|(_, volume)| volume.root() == root)
             .map(|(id, volume)| (id.clone(), Arc::clone(volume)))
     }
-    fn forget_archive_index(&self, _archive_path: &Path) {}
+    fn forget_archive_index(&self, _archive_path: &AppPath) {}
     fn on_volume_arrival(&self, listener: Box<dyn Fn(&str) + Send + Sync>) {
         self.arrival_listeners.lock_ignore_poison().push(Arc::from(listener));
     }
@@ -211,6 +250,14 @@ impl OperationVolumes for FakeVolumes {
 
     fn local_disk_id(&self) -> Option<&str> {
         (!self.no_local_disk.load(Ordering::Relaxed)).then_some(cmdr_fs::volume::DEFAULT_VOLUME_ID)
+    }
+
+    fn is_ejecting(&self, volume_id: &str) -> bool {
+        self.ejecting.lock_ignore_poison().iter().any(|id| id == volume_id)
+    }
+
+    fn on_eject_ended(&self, listener: Box<dyn Fn() + Send + Sync>) {
+        self.eject_listeners.lock_ignore_poison().push(Arc::from(listener));
     }
 }
 
@@ -279,7 +326,7 @@ impl Pacing for SettablePacing {
     }
 }
 
-/// A volume host for a backend a test builds (a `LocalPosixVolume`, an archive
+/// A volume host for a backend a test builds (a `LocalVolume`, an archive
 /// volume): no panes, so every change goes nowhere and every oracle question
 /// misses, but a local listing comes back in the panes' name order, as under
 /// the app's host. The engine's walkers take a listing's order as is, so a
@@ -288,6 +335,21 @@ pub fn pane_order_host() -> VolumeHost {
     VolumeHost::builder()
         .listings(Arc::new(PaneOrderListings::new()))
         .build()
+}
+
+/// The local disk as a test's `root` volume: a `LocalVolume` at the filesystem root
+/// holding the test scratch space (`cmdr_fs::testing::scratch_root`): `/` on macOS and
+/// Linux, its drive on Windows, where a bare `/` is drive-relative and refuses every
+/// `C:/…` path a journal row reads back as. So a fixture's absolute paths resolve as
+/// they do on the app's `root`.
+pub fn scratch_disk_root() -> Arc<dyn Volume> {
+    let scratch = cmdr_fs::testing::scratch_root();
+    let root = scratch.ancestors().last().unwrap_or(&scratch).to_path_buf();
+    Arc::new(cmdr_local::LocalVolume::local_folder(
+        "Test root",
+        root,
+        pane_order_host(),
+    ))
 }
 
 /// [`pane_order_host`]'s listings, for a walk a test hands listings directly

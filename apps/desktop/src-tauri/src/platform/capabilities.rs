@@ -46,6 +46,10 @@ pub struct PlatformCapabilities {
     /// leaves room for them (`--titlebar-height`). Where `false`, the OS draws the title bar
     /// outside the webview.
     pub overlay_title_bar: bool,
+    /// Child windows (Settings, the queue, Debug) open see-through over a material the OS draws
+    /// behind the webview (`setEffects`). Where `false` they open opaque in the system appearance:
+    /// a transparent window there shows whatever sits behind it.
+    pub window_material: bool,
     /// An image engine for OCR and tags, so the Image indexing settings exist.
     pub image_indexing: bool,
     /// A Local Network permission the OS asks the user for (the explainer in Network settings).
@@ -61,11 +65,17 @@ pub struct PlatformCapabilities {
     /// Cmdr offers a way into full screen, so the "Esc exits full screen" setting and its hint
     /// exist.
     pub full_screen: bool,
+    /// The page draws the window's menu bar, so the user can hide it: View > Show menu bar, the
+    /// `appearance.menuBar` setting, and `view.toggleMenuBar` exist (D5, `menu-model.md`).
+    pub hideable_menu_bar: bool,
     /// Cmdr ships as a Homebrew cask (the onboarding note asking for a star on the cask).
     pub homebrew_cask: bool,
     /// A system-wide shortcut works from any app (the global "go to latest download" shortcut).
     pub global_shortcuts: bool,
-    /// Cmdr can read its own process's memory map and per-thread CPU (the `memory_diagnostics` and
-    /// `cpu_diagnostics` tools). No UI asks: it decides whether those tools exist on this OS.
-    pub process_diagnostics: bool,
+    /// Cmdr can read its own process's memory map (the `memory_diagnostics` tool). No UI asks: it
+    /// decides whether that tool exists on this OS.
+    pub memory_diagnostics: bool,
+    /// Cmdr can read its own threads' names and CPU times (the `cpu_diagnostics` tool). No UI asks:
+    /// it decides whether that tool exists on this OS.
+    pub cpu_diagnostics: bool,
 }

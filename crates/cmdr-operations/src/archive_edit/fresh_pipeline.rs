@@ -3,6 +3,7 @@
 //! each participant ended. Plus what every run of one compress shares
 //! ([`ProducerRuns`]), and how a run that didn't finish is named.
 
+use cmdr_fs::app_path::AppPath;
 use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -62,7 +63,7 @@ pub(super) async fn produce_into(
     let callback = |_tick: StreamWriteProgress| continue_unless(&cancellation);
     let written = dest_volume
         .write_from_stream(
-            &dest_path,
+            &AppPath::legacy_unchecked(&dest_path),
             WriteMode::CreateNew,
             StreamLength::Unknown,
             Box::new(stream),

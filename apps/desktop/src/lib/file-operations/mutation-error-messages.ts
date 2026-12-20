@@ -14,10 +14,10 @@
  * markdown and no `{@html}`. Copy is pulled via `getMessage()` (a RAW catalog
  * lookup, never ICU `t()`) because the values interpolate uncontrolled
  * filenames, whose apostrophes and braces would collide with ICU grammar. The
- * three shared-with-live-validation cases (`nameEmpty`,
- * `nameHasDisallowedCharacter`, `alreadyExists`) deliberately reuse the
- * `fileOperations.validation.*` keys through ICU `tString()`, so a name the
- * backend turns down reads exactly the way the red border already read.
+ * three shared-with-live-validation cases (`nameEmpty`, `nameNotAllowed`,
+ * `alreadyExists`) deliberately reuse the `fileOperations.validation.*` keys
+ * through ICU `tString()` (`nameNotAllowed` through `validationMessage`), so a
+ * name the backend turns down reads exactly the way the red border already read.
  *
  * `Unexpected.detail` and the backend diagnostics inside a `VolumeError` are
  * NEVER the message: `technicalDetail()` returns them separately, for a details
@@ -27,6 +27,8 @@ import type { MutationError, VolumeError } from '#lib/ipc/bindings.js'
 import { getMessage, tString } from '#lib/intl/messages.svelte.js'
 import type { MessageKey } from '#lib/intl/keys.gen.js'
 import { getGitErrorMessage } from '#lib/error-messages/git-error-messages.js'
+import { renderShareListError } from '#lib/file-explorer/network/share-list-error-messages.js'
+import { validationMessage } from '#lib/utils/filename-validation.js'
 
 /** What is being named, so the reused validation copy agrees grammatically. */
 export type NamedKind = 'file' | 'folder'
@@ -60,6 +62,8 @@ const VOLUME_MESSAGE: { [K in VolumeError['type']]: (error: Extract<VolumeError,
   notConnected: () => raw('errors.volume.notConnected'),
   linkTargetUnreachable: () => raw('errors.volume.linkTargetUnreachable'),
   linkNeedsConsent: () => raw('errors.volume.linkNeedsConsent'),
+  // A server's share list: the share list's own sentence, one source with its pane.
+  shareListRefused: (e) => renderShareListError(e.data.error, e.data.server),
   deviceSessionReset: () => raw('errors.volume.deviceSessionReset'),
   readOnly: () => raw('errors.volume.readOnly'),
   storageFull: () => raw('errors.volume.storageFull'),
@@ -69,12 +73,14 @@ const VOLUME_MESSAGE: { [K in VolumeError['type']]: (error: Extract<VolumeError,
   cancelled: () => raw('errors.volume.cancelled'),
   isADirectory: (e) => raw('errors.volume.isADirectory', { path: e.data }),
   notADirectory: (e) => raw('errors.volume.notADirectory', { path: e.data }),
+  nestedArchive: (e) => raw('errors.volume.nestedArchive', { path: e.data }),
   invalidName: () => raw('errors.volume.invalidName'),
   deletePending: () => raw('errors.volume.deletePending'),
   fileInUse: () => raw('errors.volume.fileInUse'),
   coldStorage: (e) => raw('errors.volume.coldStorage', { path: e.data }),
   sourceChanged: (e) => raw('errors.volume.sourceChanged', { path: e.data }),
   noContent: (e) => raw('errors.volume.noContent', { path: e.data }),
+  holdsUnlistedItems: (e) => raw('errors.volume.holdsUnlistedItems', { path: e.data }),
   ambiguousName: (e) => raw('errors.volume.ambiguousName', { path: e.data }),
   duplicateName: (e) => raw('errors.volume.duplicateName', { path: e.data }),
   staleDestinationHandle: () => raw('errors.volume.staleDestinationHandle'),
@@ -100,7 +106,7 @@ const MUTATION_MESSAGE: {
   // The three the live validation already words. Reused so a name the backend
   // turns down reads the way the red border read a moment earlier.
   nameEmpty: (_e, kind) => tString('fileOperations.validation.empty', { kind }),
-  nameHasDisallowedCharacter: (_e, kind) => tString('fileOperations.validation.disallowedChars', { kind }),
+  nameNotAllowed: (e, kind) => validationMessage(e.reason, kind === 'folder'),
   alreadyExists: (e) => tString('fileOperations.validation.conflict', { name: e.name }),
 
   trashNotSupported: () => raw('errors.mutation.trashNotSupported'),

@@ -6,10 +6,11 @@ use std::path::Path;
 use super::mask::RowMedia;
 use super::plan::{
     Compiled, FOLDS, InvalidNameReason, MediaLookup, MultiRenameSpec, NameEdits, NoMedia, RenameExample, RowStatus,
-    SpecError, preview, preview_names, render_examples,
+    SpecError, local_time_in, preview, preview_names, render_examples,
 };
 use super::transform::{CaseChange, SEARCH_BUILDS};
 use cmdr_fs::entry::FileEntry;
+use cmdr_fs::validation::{NameRules, NameTier, PortabilityWarning};
 use cmdr_media_meta::{MediaFacts, MediaField};
 
 const DIR: &str = "/Users/me/Photos/Holiday 2026";
@@ -51,6 +52,7 @@ fn run(spec: &MultiRenameSpec, folder: &[FileEntry], batch: &[&str]) -> Vec<(Str
     preview(
         &compiled,
         Path::new(DIR),
+        NameRules::POSIX,
         &rows,
         folder,
         &NameEdits::default(),
@@ -74,6 +76,7 @@ fn previewing_by_name_marks_a_gone_file_missing_in_place() {
     let rows = preview_names(
         &compiled,
         Path::new(DIR),
+        NameRules::POSIX,
         &names,
         &folder,
         &NameEdits::default(),
@@ -200,6 +203,85 @@ fn invalid_names_say_why() {
     );
 }
 
+/// A row is judged by the folder's filesystem: `12:30` is a fine name on APFS,
+/// one a Mac's exFAT stick or a share takes with a warning (Windows reads a
+/// stand-in), and one a driver that refuses `:` can't store.
+#[test]
+fn a_new_name_is_judged_by_the_destination_rules() {
+    let folder = [file("a.txt")];
+    let rows = [(0, &folder[0])];
+    let row = |mask: &str, rules| {
+        let compiled = Compiled::new(&spec(mask)).expect("a valid spec");
+        let row = preview(
+            &compiled,
+            Path::new(DIR),
+            rules,
+            &rows,
+            &folder,
+            &NameEdits::default(),
+            &NoMedia,
+        )
+        .remove(0);
+        (row.status, row.warning)
+    };
+    let colon = Some(PortabilityWarning::WindowsCharacter {
+        character: ":".to_string(),
+    });
+    let warning_stick = NameRules {
+        windows_characters: NameTier::Warn,
+        reserved_names: NameTier::Warn,
+        ..NameRules::windows_format()
+    };
+    let refusing_stick = NameRules {
+        windows_characters: NameTier::Refuse,
+        ..warning_stick
+    };
+    assert_eq!(row("12:30", NameRules::POSIX), (RowStatus::Ready, None));
+    assert_eq!(row("12:30", NameRules::smb_share()), (RowStatus::Ready, colon.clone()));
+    assert_eq!(row("12:30", warning_stick), (RowStatus::Ready, colon));
+    assert_eq!(
+        row("12:30", refusing_stick),
+        (
+            RowStatus::InvalidName {
+                reason: InvalidNameReason::DisallowedCharacter {
+                    character: ":".to_string()
+                }
+            },
+            None
+        )
+    );
+    assert_eq!(
+        row("nul", NameRules::smb_share()),
+        (
+            RowStatus::Ready,
+            Some(PortabilityWarning::ReservedName {
+                name: "nul".to_string()
+            })
+        )
+    );
+}
+
+/// A row that won't rename has nothing to warn about, even when its new name
+/// would: a duplicate's `:` isn't the person's next problem.
+#[test]
+fn a_blocked_row_carries_no_warning() {
+    let folder = [file("a.txt"), file("b.txt")];
+    let compiled = Compiled::new(&spec("x:y")).expect("a valid spec");
+    let rows = [(0, &folder[0]), (1, &folder[1])];
+    let preview = preview(
+        &compiled,
+        Path::new(DIR),
+        NameRules::smb_share(),
+        &rows,
+        &folder,
+        &NameEdits::default(),
+        &NoMedia,
+    );
+    for row in preview {
+        assert_eq!((row.status, row.warning), (RowStatus::Duplicate, None));
+    }
+}
+
 #[test]
 fn a_hidden_sibling_still_holds_its_name() {
     let folder = [file("a.txt"), file(".b.txt")];
@@ -296,6 +378,7 @@ fn a_row_carries_its_file_icon_and_whether_it_is_a_folder() {
     let out = preview(
         &compiled,
         Path::new(DIR),
+        NameRules::POSIX,
         &rows,
         &folder,
         &NameEdits::default(),
@@ -414,7 +497,7 @@ fn examples_read_the_made_up_files_exif_and_tags() {
     );
 }
 
-/// Media facts by file name; a file not listed is `NotMedia`.
+/// Media facts by filename; a file not listed is `NotMedia`.
 struct MediaByName<'a>(Vec<(&'a str, RowMedia<'a>)>);
 
 impl MediaLookup for MediaByName<'_> {
@@ -429,10 +512,18 @@ impl MediaLookup for MediaByName<'_> {
 fn run_media(spec: &MultiRenameSpec, folder: &[FileEntry], media: &MediaByName<'_>) -> Vec<(String, RowStatus)> {
     let compiled = Compiled::new(spec).expect("a valid spec");
     let rows: Vec<(usize, &FileEntry)> = folder.iter().enumerate().collect();
-    preview(&compiled, Path::new(DIR), &rows, folder, &NameEdits::default(), media)
-        .into_iter()
-        .map(|p| (p.new_name, p.status))
-        .collect()
+    preview(
+        &compiled,
+        Path::new(DIR),
+        NameRules::POSIX,
+        &rows,
+        folder,
+        &NameEdits::default(),
+        media,
+    )
+    .into_iter()
+    .map(|p| (p.new_name, p.status))
+    .collect()
 }
 
 #[test]
@@ -571,6 +662,7 @@ fn run_edited(spec: &MultiRenameSpec, folder: &[FileEntry], edits: &[(&str, &str
     preview(
         &compiled,
         Path::new(DIR),
+        NameRules::POSIX,
         &rows,
         folder,
         &NameEdits::new(edits),
@@ -605,6 +697,54 @@ fn a_typed_name_is_checked_like_any_other() {
     assert_eq!(out[0].1, RowStatus::Duplicate);
     assert_eq!(out[1].1, RowStatus::Duplicate);
     assert!(matches!(out[2].1, RowStatus::InvalidName { .. }));
+}
+
+#[test]
+fn a_modified_time_reads_as_the_zones_wall_clock_through_year_9999() {
+    use jiff::civil::date;
+    use jiff::tz::{Offset, TimeZone};
+
+    let cet = TimeZone::posix("CET-1CEST,M3.5.0,M10.5.0/3").expect("a valid POSIX zone");
+    let utc_minus_five = TimeZone::fixed(Offset::from_seconds(-5 * 3600).expect("a valid offset"));
+    let cells = [
+        (
+            "CET summer",
+            1_781_557_809,
+            &cet,
+            Some(date(2026, 6, 15).at(23, 10, 9, 0)),
+        ),
+        (
+            "CET winter",
+            1_768_478_400,
+            &cet,
+            Some(date(2026, 1, 15).at(13, 0, 0, 0)),
+        ),
+        (
+            "UTC-5",
+            1_768_478_400,
+            &utc_minus_five,
+            Some(date(2026, 1, 15).at(7, 0, 0, 0)),
+        ),
+        (
+            "the epoch",
+            0,
+            &utc_minus_five,
+            Some(date(1969, 12, 31).at(19, 0, 0, 0)),
+        ),
+        (
+            "the last instant",
+            253_402_207_200,
+            &TimeZone::UTC,
+            Some(date(9999, 12, 30).at(22, 0, 0, 0)),
+        ),
+        // Past year 9999 there's no date to read: the row is undated.
+        ("year 10000", 253_402_300_800, &TimeZone::UTC, None),
+        ("the last SMB FILETIME", 910_692_730_085, &cet, None),
+        ("past i64", u64::MAX, &cet, None),
+    ];
+    for (name, unix_seconds, zone, expected) in cells {
+        assert_eq!(local_time_in(unix_seconds, zone), expected, "{name}");
+    }
 }
 
 #[test]

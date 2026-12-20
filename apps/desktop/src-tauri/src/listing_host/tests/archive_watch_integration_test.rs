@@ -12,6 +12,7 @@
 //! backend and is asserted against a recording host in `watch/host_seam_test.rs`.
 //! No FSEvents timing lives in this file.
 
+use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::volume::host::listings::ListingHost;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -83,7 +84,7 @@ fn stub_entry(archive_path: &Path, inner_name: &str) -> FileEntry {
 fn seed_listing(tag: &str, volume_id: &str, path: &Path, entries: Vec<FileEntry>) -> TestListingGuard {
     TestListing::new()
         .volume(volume_id)
-        .path(path)
+        .path(crate::test_support::native_app_path(path).as_str())
         .entries(entries)
         .insert(crate::listing_host::listings(), tag)
 }
@@ -101,7 +102,9 @@ async fn refresh_reflects_a_new_entry_and_leaves_outside_listings_alone() {
 
     // Resolve once so the zip is recognized as an archive (this test drives the
     // refresh directly, so it needs no live watch).
-    let resolved = get_volume_manager().resolve(&volume_id, &fixture.zip_path).await;
+    let resolved = get_volume_manager()
+        .resolve(&volume_id, &crate::test_support::native_app_path(&fixture.zip_path))
+        .await;
     assert!(resolved.is_routed(), "the zip path must resolve to an ArchiveVolume");
 
     // A listing at the archive root, plus a sibling listing on the same drive
@@ -153,7 +156,9 @@ async fn a_truncated_midwrite_archive_keeps_the_previous_listing() {
         &volume_id,
         Arc::new(InMemoryVolume::new("parent").with_local_fs_access()),
     );
-    get_volume_manager().resolve(&volume_id, &fixture.zip_path).await;
+    get_volume_manager()
+        .resolve(&volume_id, &crate::test_support::native_app_path(&fixture.zip_path))
+        .await;
 
     let listing = seed_listing(
         "archive-truncated",
@@ -195,18 +200,23 @@ async fn lru_eviction_releases_the_archive_and_its_watch() {
     // Resolve archive A, start its watch, and hold its Arc.
     let zip_a = base.path().join("a.zip");
     std::fs::write(&zip_a, build_zip(&[stored("x.txt", b"x".to_vec())])).expect("write a.zip");
-    let a = manager.resolve("root", &zip_a).await.volume.expect("archive a");
+    let a = manager
+        .resolve("root", &crate::test_support::native_app_path(&zip_a))
+        .await
+        .volume
+        .expect("archive a");
+    let zip_a_app = AppPathBuf::from_native_unicode(&zip_a).expect("a scratch path");
     // `resolve` registers the archive but gates the watch on a registered app
     // handle, which a headless test has none of — so no real OS watch starts
     // behind our back, and this test starts one itself.
     assert_eq!(
-        a.listing_watch_coverage(&zip_a),
+        a.listing_watch_coverage(&zip_a_app),
         WatchCoverage::None,
         "resolve must not auto-start the watch without an app handle"
     );
     start_watch_on(&a, "root");
     assert_eq!(
-        a.listing_watch_coverage(&zip_a),
+        a.listing_watch_coverage(&zip_a_app),
         WatchCoverage::EveryWriter,
         "A's watch must be live while registered"
     );
@@ -220,7 +230,9 @@ async fn lru_eviction_releases_the_archive_and_its_watch() {
     for i in 0..20 {
         let zip = base.path().join(format!("more-{i}.zip"));
         std::fs::write(&zip, build_zip(&[stored("y.txt", b"y".to_vec())])).expect("write filler zip");
-        manager.resolve("root", &zip.join("inner")).await;
+        manager
+            .resolve("root", &crate::test_support::native_app_path(zip.join("inner")))
+            .await;
     }
 
     // The registry has dropped A: nothing but the test's own Arc remains, so
@@ -231,7 +243,7 @@ async fn lru_eviction_releases_the_archive_and_its_watch() {
         "eviction must release the registry's Arc, leaving only the test's"
     );
     assert_eq!(
-        a.listing_watch_coverage(&zip_a),
+        a.listing_watch_coverage(&zip_a_app),
         WatchCoverage::EveryWriter,
         "the still-held Arc keeps the watch alive until the last reference drops"
     );

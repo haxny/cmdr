@@ -1,6 +1,9 @@
 //! A Markdown file through the viewer's public open path: it opens as a Markdown
 //! session, renders, and serves its images from wherever the document lives.
 
+#![cfg(unix)] // Windows: #1225 milestone 10c, an archive entry path is joined natively (`docs.zip\docs/README.md`)
+
+use cmdr_fs::app_path::AppPath;
 use std::io::Write as _;
 use std::path::Path;
 use std::sync::Arc;
@@ -155,10 +158,16 @@ fn a_document_on_a_phone(id: &str) -> String {
     let document = format!("{root}/Notes/todo.md");
     tauri::async_runtime::block_on(async {
         volume
-            .create_file(Path::new(&document), b"# Todo\n\n![shot](../Pictures/shot.png)\n")
+            .create_file(
+                AppPath::from_normalized(&document).expect("a canonical app path"),
+                b"# Todo\n\n![shot](../Pictures/shot.png)\n",
+            )
             .await?;
         volume
-            .create_file(Path::new(&format!("{root}/Pictures/shot.png")), PNG)
+            .create_file(
+                AppPath::from_normalized(&format!("{root}/Pictures/shot.png")).expect("a canonical app path"),
+                PNG,
+            )
             .await
     })
     .expect("seed the phone");
@@ -190,14 +199,10 @@ fn a_document_on_a_phone_renders_and_pulls_its_pictures_off_the_phone() {
 /// Registers the local disk as `root` so a path inside a zip routes.
 fn ensure_root_volume() {
     use crate::file_system::volume::manager::get_volume_manager;
-    use cmdr_local::LocalPosixVolume;
+    use cmdr_local::LocalVolume;
     get_volume_manager().register_if_absent(
         "root",
-        Arc::new(LocalPosixVolume::local_folder(
-            "Test root",
-            "/",
-            crate::volume_host::host(),
-        )),
+        Arc::new(LocalVolume::local_folder("Test root", "/", crate::volume_host::host())),
     );
 }
 

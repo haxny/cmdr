@@ -22,11 +22,10 @@ const getSettingMock = vi.fn<(id: string) => unknown>()
 
 const scanVolumeForConflictsMock = vi.fn<() => Promise<VolumeConflictInfo[]>>(() => Promise.resolve([]))
 
-vi.mock('@tauri-apps/api/path', () => ({
-  homeDir: () => Promise.resolve('/Users/test'),
-}))
-
 vi.mock('#lib/tauri-commands/index.js', () => ({
+  getHomeFolder: vi.fn(() => Promise.resolve('/Users/test')),
+  // The destination's name rules never answer here: the dialog keeps POSIX's.
+  getNameRules: vi.fn(() => new Promise(() => {})),
   estimateOperationCost: vi.fn(() => Promise.resolve([])),
   notifyDialogOpened: vi.fn(() => Promise.resolve()),
   notifyDialogClosed: vi.fn(() => Promise.resolve()),
@@ -282,7 +281,7 @@ describe('TransferDialog’s “Remember this choice” box', () => {
     await tick()
     rememberBox(target)?.click()
     await tick()
-    target.querySelector<HTMLButtonElement>('button[aria-keyshortcuts="F2"]')?.click()
+    target.querySelector<HTMLButtonElement>('button[aria-keyshortcuts~="F2"]')?.click()
     await flushMicrotasks()
     expect(setSettingMock).toHaveBeenCalledWith(POLICY_SETTING, 'skip')
   })

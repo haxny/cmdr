@@ -22,13 +22,23 @@ consequences the code is shaped around:
   configured (`set_adb_binary_override`, from `fileOperations.adbBinaryPath`) first, then `$ADB`, then this OS's search:
   `$PATH`, `$ANDROID_HOME/platform-tools`, `$ANDROID_SDK_ROOT/platform-tools`, Android Studio's default SDK
   (`~/Library/Android/sdk` on macOS, `~/Android/Sdk` on Linux, `%LOCALAPPDATA%\Android\Sdk` on Windows), then the
-  package-manager bins (Homebrew's two on macOS, `/usr/local/bin` on Linux), all as `adb.exe` on Windows. Each OS's list
-  is data in `src/server/binary_search.rs` (tested for all three on every OS), and `src/server/platform/` picks this
-  OS's and says what's runnable. ❗ The settings description (`settings.fileOperations.adbBinaryPath.description`) names
-  only what this search covers: change both together. ❗ The override wins only while it is RUNNABLE: a path that went
-  stale (an SDK moved, a typo saved in Settings) falls through to the search rather than making every device vanish. No
-  binary is `AdbConnectError::AdbNotInstalled`; a second refusal after a start is `ServerUnreachable`, and both are the
-  user's to look at. `AdbEndpoint::at(addr)` (fixtures, a forwarded port) never starts anything.
+  package-manager bins (Homebrew's two on macOS, `/usr/local/bin` on Linux; on Windows WinGet's
+  `%LOCALAPPDATA%\Microsoft\WinGet\Links` and Scoop's `~\scoop\shims`, each already on `PATH` but not on the `PATH` a
+  Cmdr started before the install keeps), all as `adb.exe` on Windows. ❗ Every searched folder is one only the user or
+  an administrator controls (`docs/security.md` § "Helper tools"), pinned by
+  `binary_search_test.rs::windows_searches_only_folders_the_user_or_an_admin_controls`. ❌ Not Chocolatey's
+  `C:\ProgramData\chocolatey\bin`: on a default Windows install any standard user can create folders under
+  `C:\ProgramData` and owns what they make (`BUILTIN\Users:(CI)(WD,AD)` plus `CREATOR OWNER:(F)`, verified with `icacls`
+  on Windows 10 22H2, mami, 2026-11-19), and a real Chocolatey install puts its `bin` on the machine `PATH`. Each OS's
+  list is data in `src/server/binary_search.rs` (tested for all three on every OS), and `src/server/platform/` picks
+  this OS's, says what's runnable, and starts the tool quietly: `CREATE_NO_WINDOW` on Windows, since `adb.exe` is a
+  console program and a GUI process starting one otherwise gets a console window flashed open (verified on Windows 10
+  22H2, mami, the child's `GetConsoleWindow` answering null, 2026-11-19). ❗ The settings description
+  (`settings.fileOperations.adbBinaryPath.description`) names only what this search covers: change both together. ❗ The
+  override wins only while it is RUNNABLE: a path that went stale (an SDK moved, a typo saved in Settings) falls through
+  to the search rather than making every device vanish. No binary is `AdbConnectError::AdbNotInstalled`; a second
+  refusal after a start is `ServerUnreachable`, and both are the user's to look at. `AdbEndpoint::at(addr)` (fixtures, a
+  forwarded port) never starts anything.
 - **One socket per operation, no shared session.** Every sync operation opens its own `sync:` socket and closes it with
   the operation. A shared session behind a mutex deadlocks a same-volume copy (the source stream holds it while the
   destination write waits) and parks every listing while a transfer is paused mid-file. The server multiplexes sockets
@@ -153,16 +163,32 @@ The volume is device-anchored, the same shape MTP has, and every answer below fo
   `constructAdbPath` spell it that way. The device's whole `/` hangs under it: `adb://R58M1/sdcard/DCIM` is
   `/sdcard/DCIM`.
 - **Paths**: `volume/paths.rs` is the one translation, through `cmdr_fs::volume::remote_paths::RemoteRoot` (shared with
-  SFTP and WebDAV): `to_device_path` going down, `to_app_path` coming back. Every `FileEntry.path` a listing or stat
+  SFTP and WebDAV): `to_device_path` going down, `app_text_of` coming back. Every `FileEntry.path` a listing or stat
   hands out, and every listing-cache patch path, carries the prefix, because a pane passes an entry's path straight back
   and a scheme-free `/sdcard/x` resolves to the Mac's boot disk. For the same reason a bare device-absolute path is
-  refused rather than anchored: the app sites that take a volume-relative path (a transfer dialog's `/sdcard`) run it
-  through `root_anchored` against `Volume::root` first, which lands it on `adb://<serial>/sdcard`, idempotently for a
-  pane's already-prefixed path. ❌ Never anchor an out-of-root path; refuse it. `RemoteRoot` absorbs a `..` at `/`,
-  which is right for a server rooted deeper but silent on a volume whose root IS `/`, so `paths.rs` counts the climb
-  first and refuses `adb://<serial>/sdcard/../../etc`. Internally the device path is what the wire, the shell, and an
-  error from the device carry; ❗ `probe` and `follow` take it directly, since handing one back through
-  `get_metadata_impl` would be a bare path that the translation refuses.
+  refused rather than anchored: the app sites that take a volume-relative path (a transfer dialog's `/sdcard`) anchor it
+  against `Volume::root` first (`anchor_at_root`, or `root_anchored` for a `std::path` caller), which lands it on
+  `adb://<serial>/sdcard`, idempotently for a pane's already-prefixed path. ❌ Never anchor an out-of-root path; refuse
+  it. `RemoteRoot` absorbs a `..` at `/`, which is right for a server rooted deeper but silent on a volume whose root IS
+  `/`, so `paths.rs` counts the climb first and refuses `adb://<serial>/sdcard/../../etc` (a typed app path holds no
+  `..`, so only a transition-bridge value can carry one; the count reads its text the way a POSIX `Path` does).
+  Internally the device path is what the wire, the shell, and an error from the device carry; ❗ `probe` and `follow`
+  take it directly, since handing one back through `get_metadata_impl` would be a bare path that the translation
+  refuses.
+- **The bodies speak app paths** (`cmdr_fs::app_path`, issue #1225): every `Volume`, `ScanSource`, and `PatchSource`
+  body and helper takes `&AppPath`, translated by `RemoteRoot::to_remote`, and the device side is POSIX text split on
+  `/` alone (`device_file_name`, `join_device_path`), so a `\` or `:` a phone lists stays part of a name on a Windows
+  host (a `std::path` join there sent the device `\sdcard\…`, refused with `EROFS`). ❗ Two spellings are deliberately
+  NOT the typed canonical one: `Volume::root` keeps the bare `adb://<serial>` (a `BridgedPath`, the one bridge left in
+  the bodies, since the canonical root is `adb://<serial>/`), and every row's `FileEntry.path` keeps `RemoteRoot`'s own
+  text (`app_text_of`), byte for byte what the wire carried before. The typed `to_app` answers only the listing patcher
+  (`display_path_for`), and at the device's `/` it answers `root()` itself, so the listing host hears the root folder by
+  the spelling a pane holds. A device path no app path holds (a NUL) still gets its row and only loses its patch (the
+  pane re-lists); one holding an escape-range code point goes through the listed-text door both ways (#1310,
+  `crates/cmdr-fs/DETAILS.md` § "App paths"). The walk and the patches go through `cmdr-fs`'s typed twins (`scan_*_at`,
+  `patch_*_at`). Tests name files through `volume::testing::fixture_app_path` and `child`; `fixture_path` stays the
+  `std::path` form the app's ADB suites call. What the volume does with relative or `..` TEXT is `paths_test.rs`'s,
+  through `RemoteRoot`'s `std::path` form plus this volume's own climb count.
 - **Copies keep the source's date and mode** (the contract: `crates/cmdr-operations/src/transfer/volume/DETAILS.md` §
   "Copies keep the source's metadata"). A read stream reports the mtime of the `STAT`/`STA2` its open already does
   (`SyncStat::modified_at`, `None` before 1970 to match the listing); a push hands the stream's date to `DONE`, which

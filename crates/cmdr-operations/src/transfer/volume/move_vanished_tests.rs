@@ -6,7 +6,9 @@
 //! thread-local, so these run on a current-thread runtime: every question the
 //! sweeps ask then comes from the test's own thread.
 
+use cmdr_fs::app_path;
 use std::cell::Cell;
+use std::path::Path;
 use std::rc::Rc;
 
 use super::*;
@@ -15,7 +17,7 @@ use crate::testing::TestOperations;
 use crate::transfer_sides::test_hook;
 use crate::types::TransferRole;
 use cmdr_fs::volume::InMemoryVolume;
-use cmdr_local::LocalPosixVolume;
+use cmdr_local::LocalVolume;
 
 fn state(engine: &TestOperations) -> Arc<WriteOperationState> {
     Arc::new(
@@ -26,7 +28,7 @@ fn state(engine: &TestOperations) -> Arc<WriteOperationState> {
 }
 
 fn local(name: &str, root: &Path) -> Arc<dyn Volume> {
-    Arc::new(LocalPosixVolume::local_folder(
+    Arc::new(LocalVolume::local_folder(
         name,
         root.to_path_buf(),
         crate::host::testing::pane_order_host(),
@@ -49,9 +51,9 @@ async fn run_move(
         "op-vanished",
         state,
         source,
-        sources,
+        &crate::testing::app_paths_of(sources),
         dest,
-        Path::new("/"),
+        &crate::testing::app_path_of(Path::new("/")),
         &VolumeCopyConfig::default(),
     )
     .await
@@ -92,8 +94,8 @@ fn mount_answers(
 }
 
 async fn two_phone_files(source: &InMemoryVolume) -> Vec<PathBuf> {
-    source.create_file(Path::new("/a.jpg"), b"one").await.unwrap();
-    source.create_file(Path::new("/b.jpg"), b"two").await.unwrap();
+    source.create_file(app_path!("/a.jpg"), b"one").await.unwrap();
+    source.create_file(app_path!("/b.jpg"), b"two").await.unwrap();
     vec![PathBuf::from("/a.jpg"), PathBuf::from("/b.jpg")]
 }
 
@@ -129,7 +131,11 @@ async fn a_destination_that_left_before_the_sweep_keeps_every_source() {
         other => panic!("expected the stick named as disconnected, got {other:?}"),
     }
     for path in &sources {
-        assert!(source.exists(path).await, "{} stays on the phone", path.display());
+        assert!(
+            source.exists(&AppPath::legacy_unchecked(path)).await,
+            "{} stays on the phone",
+            path.display()
+        );
         assert_ne!(last_removed(&events, &path.display().to_string()), Some(true));
     }
 }
@@ -156,7 +162,11 @@ async fn a_mounted_destination_still_completes() {
     .expect("the move completes");
 
     for path in &sources {
-        assert!(!source.exists(path).await, "{} moved", path.display());
+        assert!(
+            !source.exists(&AppPath::legacy_unchecked(path)).await,
+            "{} moved",
+            path.display()
+        );
         assert_eq!(last_removed(&events, &path.display().to_string()), Some(true));
     }
 }
@@ -181,7 +191,11 @@ async fn an_unreadable_mount_table_lets_the_sweep_run() {
     .expect("the move completes");
 
     for path in &sources {
-        assert!(!source.exists(path).await, "{} moved", path.display());
+        assert!(
+            !source.exists(&AppPath::legacy_unchecked(path)).await,
+            "{} moved",
+            path.display()
+        );
     }
 }
 
@@ -206,7 +220,11 @@ async fn a_destination_that_was_never_a_mount_point_is_not_watched() {
     .expect("the move completes");
 
     for path in &sources {
-        assert!(!source.exists(path).await, "{} moved", path.display());
+        assert!(
+            !source.exists(&AppPath::legacy_unchecked(path)).await,
+            "{} moved",
+            path.display()
+        );
     }
 }
 
@@ -248,7 +266,7 @@ async fn a_source_drive_that_left_is_not_reported_as_removed() {
         }
         other => panic!("expected the source drive named as disconnected, got {other:?}"),
     }
-    assert!(dest.exists(Path::new("/photos/a.jpg")).await, "the copy landed");
+    assert!(dest.exists(app_path!("/photos/a.jpg")).await, "the copy landed");
     assert_ne!(
         last_removed(&events, &usb.path().join("photos").display().to_string()),
         Some(true),

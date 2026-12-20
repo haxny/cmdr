@@ -12,8 +12,9 @@
 //! The rest of the trait-walk suite is `network_tests.rs`, and the harness both
 //! run on is `test_support.rs`.
 
-use super::test_support::{Gone, RefusesToList, Share, StopsAnswering, Tree, drain};
+use super::test_support::{Gone, RefusesToList, Share, StopsAnswering, Tree, app_path, drain};
 use super::{CoverOutcome, CoverWalk, CoveredEntry};
+use crate::indexing::paths::app_text::native_text;
 use tokio_util::sync::CancellationToken;
 
 /// The tree every give-up test walks: one directory that won't list, a sibling
@@ -172,7 +173,7 @@ fn a_frontier_root_that_will_not_list_covers_nothing() {
     );
     // The folder's own row is materialized before anything is listed, so it goes
     // out; its CONTENTS are what the refusal costs.
-    let emitted: Vec<String> = entries.iter().map(|e| e.path.to_string_lossy().to_string()).collect();
+    let emitted: Vec<String> = entries.iter().map(|e| native_text(&e.path).to_string()).collect();
     assert_eq!(emitted, std::slice::from_ref(&scope), "and nothing inside it was read");
     let covered = share.coverage(&scope);
     assert_eq!(
@@ -509,7 +510,7 @@ fn the_failure_backstop_tripping_in_one_root_spares_the_roots_behind_it() {
 
     let paid = backend.listings_since(mark);
     assert!(
-        !paid.contains(&std::path::PathBuf::from(&b)) && !paid.contains(&std::path::PathBuf::from(&c)),
+        !paid.contains(&app_path(&b)) && !paid.contains(&app_path(&c)),
         "the walk had already concluded the share is gone, so it asked neither of the roots behind it: {paid:?}"
     );
     assert_eq!(outcome.roots_covered, 0, "it gave up on the share, not on a folder");

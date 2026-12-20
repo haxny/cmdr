@@ -22,9 +22,9 @@ where the parallel fresh scan of the same tree took 68.1 s, and 92.3% of that ti
 (`docs/notes/reconcile-latency-spike.md`). The `lstat` share of that read is now gone — `read_fs_children` batches via
 `getattrlistbulk` on macOS (see "The shared local read" below), which on a boot disk was 69% of read time — but the walk
 is still serial against a parallel fresh scan. Replacing the local rescan with a fast parallel build that swaps in
-atomically is under evaluation, including the traps that shape it (SQLite has no `ALTER INDEX ... RENAME`, `start_scan`
-clears `scan_completed_at` before the scan runs, and `MutationTracker::bump` can't tell which table changed):
-`docs/notes/swap-scan-feasibility.md`.
+atomically is under evaluation, including the traps that shape it (SQLite has no `ALTER INDEX ... RENAME`, a truncating
+`start_scan` clears `scan_completed_at` before the scan runs, and `MutationTracker::bump` can't tell which table
+changed): `docs/notes/swap-scan-feasibility.md`.
 
 **Before trusting that speed comparison, read `docs/notes/indexing-benchmarks-2026-07-21.md`.** Measured on an idle
 machine, the fresh parallel scan takes 52.7 s and the reconcile 476.9 s — but that scan left the index ~10% short
@@ -293,6 +293,13 @@ is what remembers them for the rebuild marker.
 **The control is load-bearing in the tests.** A gate that refused every delete would satisfy every "reaps nothing" case
 and quietly stop the index converging, so `reconciler/tests/delete_gates.rs` pairs each one with a drive that is still
 listed and still reaps.
+
+**An event's delete takes a folder's whole subtree when the ROW is a folder** (`reconciler/events.rs:delete_for`), not
+only when the event says so. A removal names a path that's already gone, so nothing can stat its type, and
+`ReadDirectoryChangesW` (`FILE_ACTION_REMOVED`, `FILE_ACTION_RENAMED_OLD_NAME`) and our `notify` translation carry none.
+Trusting the flag alone deleted just a folder's row, orphaning its children under a dead id and leaving their bytes in
+every ancestor: on Windows, every deleted or renamed folder (#1363). The flag still wins when the row read fails. Pinned
+by `reconciler/tests/live_events.rs` (`a_folder_*_without_a_type_deletes_its_subtree`).
 
 ## No completion marker on an empty root
 

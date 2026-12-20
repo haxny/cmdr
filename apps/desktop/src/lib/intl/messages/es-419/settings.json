@@ -1,8 +1,4 @@
 {
-  "settings.appearance.language.description": "{platform, select, macos {Elige el idioma que usa Cmdr. “Predeterminado del sistema” sigue el idioma de tu Mac.} windows {Elige el idioma que usa Cmdr. “Predeterminado del sistema” sigue el idioma de visualización de Windows.} other {Elige el idioma que usa Cmdr. “Predeterminado del sistema” sigue el idioma de tu sistema.}}",
-  "@settings.appearance.language.description": {
-    "sourceHash": "7e09ac5"
-  },
   "settings.appearance.language.opt.system": "Predeterminado del sistema",
   "@settings.appearance.language.opt.system": {
     "sourceHash": "c8aa231"
@@ -35,6 +31,10 @@
   "@settings.appearance.useAppIconsForDocuments.description": {
     "sourceHash": "9353728"
   },
+  "settings.appearance.menuBar.opt.desktopDefault": "Predeterminado del escritorio",
+  "@settings.appearance.menuBar.opt.desktopDefault": {
+    "sourceHash": "940d4a8"
+  },
   "settings.listing.directorySortMode.disabledReason": "Desactivada por ahora, porque las carpetas se mezclan con los archivos. Activa “Mostrar carpetas primero” para usar esta opción.",
   "@settings.listing.directorySortMode.disabledReason": {
     "sourceHash": "2d38158"
@@ -63,6 +63,10 @@
   "@settings.mediaIndex.clip.deleteFailed": {
     "sourceHash": "946a4f8"
   },
+  "settings.mediaIndex.enabled.summary": "{platform, select, macos {Permite buscar el texto de tus imágenes. Ese texto nunca sale de tu Mac.} windows {Permite buscar el texto de tus imágenes. Ese texto nunca sale de tu PC.} other {Permite buscar el texto de tus imágenes. Ese texto nunca sale de tu computadora.}}",
+  "@settings.mediaIndex.enabled.summary": {
+    "sourceHash": "cfc325b"
+  },
   "settings.mediaIndex.showFileStatusIcons.description": "Agrega una pequeña insignia a cada imagen de la lista de archivos que indica si se ha indexado para la búsqueda.",
   "@settings.mediaIndex.showFileStatusIcons.description": {
     "sourceHash": "5b078ea"
@@ -87,9 +91,17 @@
   "@settings.mediaIndex.excludedFolders.description": {
     "sourceHash": "94e09af"
   },
+  "settings.mediaIndex.networkVolumes.optInHelp": "{platform, select, macos {Cmdr lee el texto dentro de estas fotos para que puedas buscarlo. Se ejecuta en tu Mac y las fotos nunca salen de tu red.} windows {Cmdr lee el texto dentro de estas fotos para que puedas buscarlo. Se ejecuta en tu PC y las fotos nunca salen de tu red.} other {Cmdr lee el texto dentro de estas fotos para que puedas buscarlo. Se ejecuta en tu computadora y las fotos nunca salen de tu red.}}",
+  "@settings.mediaIndex.networkVolumes.optInHelp": {
+    "sourceHash": "6edf4a9"
+  },
   "settings.mediaIndex.importanceThreshold.deltaAdd": "{images, plural, one {Agrega alrededor de {imagesText} imagen} other {Agrega alrededor de {imagesText} imágenes} many {Agrega alrededor de {imagesText} imágenes}}",
   "@settings.mediaIndex.importanceThreshold.deltaAdd": {
     "sourceHash": "7c4b83c"
+  },
+  "settings.mediaIndex.progress.local": "{platform, select, macos {Este Mac} windows {Este PC} other {Esta computadora}}",
+  "@settings.mediaIndex.progress.local": {
+    "sourceHash": "900ab7e"
   },
   "settings.mediaIndex.reclaim.line": "Tienes {totalText} {total, plural, one {imagen indexada} many {imágenes indexadas} other {imágenes indexadas}}; tu configuración cubre {coveredText}. {doomed, plural, one {La entrada adicional sigue disponible para búsquedas hasta que la elimines} many {Las {doomedText} entradas adicionales siguen disponibles para búsquedas hasta que las elimines} other {Las {doomedText} entradas adicionales siguen disponibles para búsquedas hasta que las elimines}}.",
   "@settings.mediaIndex.reclaim.line": {
@@ -119,13 +131,21 @@
   "@settings.indexing.silencedDrives.description": {
     "sourceHash": "ed73a6c"
   },
+  "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.summary": "{platform, select, macos {Salta a tu descarga más reciente desde cualquier app con un atajo global. Requiere acceso completo al disco.} other {Salta a tu descarga más reciente desde cualquier app con un atajo global.}}",
+  "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.summary": {
+    "sourceHash": "6c4ed44"
+  },
   "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.description": "La primera vez que presionas el atajo que salta a tu última descarga desde cualquier app, Cmdr te pregunta si quieres mantenerlo activado. Al cambiar el atajo, esto se desactiva, así que también se pregunta por la combinación nueva. Desactiva esto para volver a ver la pregunta.",
   "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.description": {
     "sourceHash": "378530d"
   },
-  "settings.search.autoApply.description": "{platform, select, windows {Ejecuta las búsquedas por nombre de archivo y por regex automáticamente mientras escribes (1 segundo después de que dejes de escribir). Las búsquedas con IA siempre esperan a que presiones Intro, ya que cuestan dinero. Cuando está desactivado, presiona Intro o selecciona el botón de ejecutar para buscar.} other {Ejecuta las búsquedas por nombre de archivo y por regex automáticamente mientras escribes (1 segundo después de que dejes de escribir). Las búsquedas con IA siempre esperan a que presiones Intro, ya que cuestan dinero. Cuando está desactivado, presiona Intro o haz clic en el botón de ejecutar para buscar.}}",
+  "settings.search.autoApply.description": "{platform, select, windows {Las búsquedas empiezan 1 segundo después de que dejes de escribir. Las búsquedas con IA esperan, porque cuestan dinero. Cuando está desactivado, presiona Intro o selecciona el botón de ejecutar.} other {Las búsquedas empiezan 1 segundo después de que dejes de escribir. Las búsquedas con IA esperan, porque cuestan dinero. Cuando está desactivado, presiona Intro o haz clic en el botón de ejecutar.}}",
   "@settings.search.autoApply.description": {
-    "sourceHash": "c4ae726"
+    "sourceHash": "8effda0"
+  },
+  "settings.search.autoApply.summary": "Ejecuta las búsquedas por nombre y por regex mientras escribes. Las búsquedas con IA esperan a que presiones Intro.",
+  "@settings.search.autoApply.summary": {
+    "sourceHash": "3dbbaee"
   },
   "settings.ai.cloudProviderConfigs.description": "Claves de API y configuración de modelo por proveedor.",
   "@settings.ai.cloudProviderConfigs.description": {
@@ -135,33 +155,33 @@
   "@settings.network.directSmbConnection.description": {
     "sourceHash": "1065a40"
   },
-  "settings.network.requireSmbEncryption.description": "{platform, select, macos {Cmdr cifra sus conexiones a recursos compartidos SMB, aunque el servidor no lo pida, y no abre un recurso compartido cuya conexión no se pueda cifrar, incluido uno al que tu Mac se haya conectado sin cifrado. Las conexiones como invitado no se pueden cifrar, así que tendrás que iniciar sesión. Las conexiones que Cmdr ya tiene abiertas siguen igual hasta que se reconecten.} windows {Cmdr cifra sus conexiones a recursos compartidos SMB, aunque el servidor no lo pida, y no abre un recurso compartido cuya conexión no se pueda cifrar, incluido uno al que tu PC se haya conectado sin cifrado. Las conexiones como invitado no se pueden cifrar, así que tendrás que iniciar sesión. Las conexiones que Cmdr ya tiene abiertas siguen igual hasta que se reconecten.} other {Cmdr cifra sus conexiones a recursos compartidos SMB, aunque el servidor no lo pida, y no abre un recurso compartido cuya conexión no se pueda cifrar, incluido uno al que tu computadora se haya conectado sin cifrado. Las conexiones como invitado no se pueden cifrar, así que tendrás que iniciar sesión. Las conexiones que Cmdr ya tiene abiertas siguen igual hasta que se reconecten.}}",
+  "settings.network.requireSmbEncryption.description": "{platform, select, macos {Cmdr cifra sus conexiones SMB aunque el servidor no lo pida, incluidos los recursos compartidos a los que tu Mac se conectó sin cifrado. Las conexiones que Cmdr ya tiene abiertas siguen igual hasta que se reconecten.} windows {Cmdr cifra sus conexiones SMB aunque el servidor no lo pida, incluidos los recursos compartidos a los que tu PC se conectó sin cifrado. Las conexiones que Cmdr ya tiene abiertas siguen igual hasta que se reconecten.} other {Cmdr cifra sus conexiones SMB aunque el servidor no lo pida, incluidos los recursos compartidos a los que tu computadora se conectó sin cifrado. Las conexiones que Cmdr ya tiene abiertas siguen igual hasta que se reconecten.}}",
   "@settings.network.requireSmbEncryption.description": {
-    "sourceHash": "b28f5be"
+    "sourceHash": "ef99308"
   },
   "settings.network.smbConcurrency.description": "Cuántas transferencias de archivos ejecuta Cmdr en paralelo en una sola conexión SMB. Los valores más altos aceleran las copias por lotes de muchos archivos (sobre todo de muchos archivos pequeños), pero usan más recursos del servidor. El valor predeterminado de 10 es seguro para la mayoría de los NAS domésticos. Los cambios se aplican en la siguiente copia por lotes.",
   "@settings.network.smbConcurrency.description": {
     "sourceHash": "048a82b"
   },
-  "settings.fileOperations.mtpEnabled.description": "Detecta y conecta con dispositivos Android y otros a través de un cable USB para explorar archivos y transferirlos. Para usar esta función en un teléfono Android, conviene que uses un cable USB y luego, en el teléfono, vayas a algo como Configuración > Preferencias de USB y configures la conexión como “Transferencia de archivos”, “Android Auto” o similar. (Varía según el dispositivo).",
+  "settings.fileOperations.mtpEnabled.description": "Cmdr detecta teléfonos Android, Kindles y cámaras conectados con un cable USB para que puedas explorar archivos y transferirlos. En Android, busca algo como Configuración > Preferencias de USB; “Android Auto” también funciona. Varía según el dispositivo.",
   "@settings.fileOperations.mtpEnabled.description": {
-    "sourceHash": "9aa0651"
+    "sourceHash": "9b5dd13"
   },
-  "settings.fileOperations.adbEnabled.description": "{platform, select, macos {Accede a todo el sistema de archivos de un teléfono Android que tenga activada la depuración por USB, algo que MTP no puede mostrarte. Necesita las herramientas de plataforma de Android (el comando “adb”) en este Mac. Dejar esto activado no cuesta nada si no tienes herramientas de Android instaladas.} windows {Accede a todo el sistema de archivos de un teléfono Android que tenga activada la depuración por USB, algo que MTP no puede mostrarte. Necesita las herramientas de plataforma de Android (el comando “adb”) en este PC. Dejar esto activado no cuesta nada si no tienes herramientas de Android instaladas.} other {Accede a todo el sistema de archivos de un teléfono Android que tenga activada la depuración por USB, algo que MTP no puede mostrarte. Necesita las herramientas de plataforma de Android (el comando “adb”) en esta computadora. Dejar esto activado no cuesta nada si no tienes herramientas de Android instaladas.}}",
-  "@settings.fileOperations.adbEnabled.description": {
-    "sourceHash": "c18f062"
-  },
-  "settings.fileOperations.adbBinaryPath.description": "{platform, select, macos {Déjalo vacío y Cmdr buscará adb en los lugares habituales, incluidos el Android SDK y Homebrew. Indica otra ruta si guardas las herramientas de plataforma en un lugar aparte.} other {Déjalo vacío y Cmdr buscará adb en los lugares habituales, incluidos el Android SDK y tu PATH. Indica otra ruta si guardas las herramientas de plataforma en un lugar aparte.}}",
-  "@settings.fileOperations.adbBinaryPath.description": {
-    "sourceHash": "2347bc5"
+  "settings.fileOperations.adbEnabled.summary": "{platform, select, macos {Necesita la depuración por USB en el teléfono y la herramienta adb en este Mac.} windows {Necesita la depuración por USB en el teléfono y la herramienta adb en este PC.} other {Necesita la depuración por USB en el teléfono y la herramienta adb en esta computadora.}}",
+  "@settings.fileOperations.adbEnabled.summary": {
+    "sourceHash": "8ea472b"
   },
   "settings.fileOperations.skipConfirmation.label": "{platform, select, windows {Omitir la confirmación al copiar, mover y eliminar} other {Omitir la confirmación al copiar, mover y mover al basurero}}",
   "@settings.fileOperations.skipConfirmation.label": {
     "sourceHash": "e97b2f1"
   },
-  "settings.fileExplorer.git.showStatusColumn.description": "Agrega una columna que muestra el estado de git por archivo (modificado, sin seguimiento, etc.) en la vista completa.",
+  "settings.fileExplorer.git.showStatusColumn.description": "Agrega una columna que muestra el estado de git de cada archivo (como modificado o sin seguimiento) en la vista completa.",
   "@settings.fileExplorer.git.showStatusColumn.description": {
-    "sourceHash": "f685271"
+    "sourceHash": "a4b4ee4"
+  },
+  "settings.developer.mcpPort.summary": "{platform, select, macos {Déjalo en 0 para que tu Mac elija un puerto libre.} windows {Déjalo en 0 para que tu PC elija un puerto libre.} other {Déjalo en 0 para que tu computadora elija un puerto libre.}}",
+  "@settings.developer.mcpPort.summary": {
+    "sourceHash": "7691026"
   },
   "settings.developer.verboseLogging.description": "Sube la consola del terminal de desarrollo y las herramientas de desarrollador del navegador al nivel de depuración. El archivo de registro en disco siempre captura el detalle de depuración de todos modos, así que los reportes de errores no se ven afectados por este control. RUST_LOG siempre tiene prioridad para el terminal.",
   "@settings.developer.verboseLogging.description": {
@@ -175,17 +195,17 @@
   "@settings.updates.crashReports.label": {
     "sourceHash": "af85c28"
   },
-  "settings.updates.crashReports.description": "{platform, select, macos {Envía automáticamente un reporte cuando Cmdr se cierra inesperadamente o tiene un problema en segundo plano. Incluye la versión de la app, la versión de macOS y qué parte del código tuvo el problema. Nunca nombres de archivo ni datos personales.} windows {Envía automáticamente un reporte cuando Cmdr se cierra inesperadamente o tiene un problema en segundo plano. Incluye la versión de la app, la versión de Windows y qué parte del código tuvo el problema. Nunca nombres de archivo ni datos personales.} other {Envía automáticamente un reporte cuando Cmdr se cierra inesperadamente o tiene un problema en segundo plano. Incluye la versión de la app, la distribución de Linux y su versión, y qué parte del código tuvo el problema. Nunca nombres de archivo ni datos personales.}}",
+  "settings.updates.crashReports.description": "{platform, select, macos {Cmdr envía un reporte cuando se cierra inesperadamente o tiene un problema en segundo plano. Incluye la versión de la app, la versión de macOS y qué parte del código tuvo el problema.} windows {Cmdr envía un reporte cuando se cierra inesperadamente o tiene un problema en segundo plano. Incluye la versión de la app, la versión de Windows y qué parte del código tuvo el problema.} other {Cmdr envía un reporte cuando se cierra inesperadamente o tiene un problema en segundo plano. Incluye la versión de la app, la distribución de Linux y su versión, y qué parte del código tuvo el problema.}}",
   "@settings.updates.crashReports.description": {
-    "sourceHash": "d3c68b9"
+    "sourceHash": "f9d7f5e"
   },
   "settings.updates.errorReports.label": "Enviar reportes de error automáticamente",
   "@settings.updates.errorReports.label": {
     "sourceHash": "b504392"
   },
-  "settings.updates.errorReports.description": "Envía un pequeño fragmento del registro al desarrollador cuando ocurre un problema. Ayuda a corregir errores más rápido. Desactivado de forma predeterminada. Siempre puedes enviar un reporte manual desde el menú Ayuda.",
+  "settings.updates.errorReports.description": "Desactivado de forma predeterminada. Siempre puedes enviar un reporte a mano desde el menú Ayuda.",
   "@settings.updates.errorReports.description": {
-    "sourceHash": "15332ff"
+    "sourceHash": "4c5ff8e"
   },
   "settings.updates.attachEmailToReports.label": "Adjuntar mi correo a los reportes de forma predeterminada",
   "@settings.updates.attachEmailToReports.label": {
@@ -199,13 +219,13 @@
   "@settings.fileExplorer.typeToJump.resetDelay.description": {
     "sourceHash": "d33fa4a"
   },
-  "settings.advanced.maxLogStorageMb.description": "Espacio máximo en disco para los archivos de registro. Ponlo en 0 para desactivar el almacenamiento de registros; los reportes de error no se pueden enviar sin registros. Los cambios a un valor distinto de cero surten efecto en el próximo inicio de la app.",
+  "settings.advanced.maxLogStorageMb.description": "Ponlo en 0 para no guardar registros, aunque entonces no se pueden enviar reportes de error.",
   "@settings.advanced.maxLogStorageMb.description": {
-    "sourceHash": "103732f"
+    "sourceHash": "fadbab0"
   },
-  "settings.advanced.logLlmCalls.description": "{platform, select, macos {Guarda cada solicitud y respuesta de la IA en una carpeta local (llm-logs) para depurar. Estos archivos se quedan en tu Mac e incluyen los nombres y rutas de archivo que Cmdr envía a tu proveedor.} windows {Guarda cada solicitud y respuesta de la IA en una carpeta local (llm-logs) para depurar. Estos archivos se quedan en tu PC e incluyen los nombres y rutas de archivo que Cmdr envía a tu proveedor.} other {Guarda cada solicitud y respuesta de la IA en una carpeta local (llm-logs) para depurar. Estos archivos se quedan en tu computadora e incluyen los nombres y rutas de archivo que Cmdr envía a tu proveedor.}}",
+  "settings.advanced.logLlmCalls.description": "{platform, select, macos {Cmdr las escribe en la carpeta llm-logs para depurar. Estos archivos se quedan en tu Mac.} windows {Cmdr las escribe en la carpeta llm-logs para depurar. Estos archivos se quedan en tu PC.} other {Cmdr las escribe en la carpeta llm-logs para depurar. Estos archivos se quedan en tu computadora.}}",
   "@settings.advanced.logLlmCalls.description": {
-    "sourceHash": "aca81b2"
+    "sourceHash": "7903adb"
   },
   "settings.onboarding.fullDiskAccessChoice.label": "Elección de acceso completo al disco",
   "@settings.onboarding.fullDiskAccessChoice.label": {
@@ -227,6 +247,10 @@
   "@settings.behavior.textEditorApp.systemDefaultUnnamed": {
     "sourceHash": "c8aa231"
   },
+  "settings.behavior.openTerminalHereApp.description": "{platform, select, macos {Cmdr muestra las apps de terminal que encuentra en este Mac. Para usar una que no conoce, elige “Seleccionar app…”.} windows {Cmdr muestra las apps de terminal que encuentra en este PC. Para usar una que no conoce, elige “Seleccionar app…”.} other {Cmdr muestra las apps de terminal que encuentra en esta computadora. Para usar una que no conoce, elige “Seleccionar app…”.}}",
+  "@settings.behavior.openTerminalHereApp.description": {
+    "sourceHash": "07f0299"
+  },
   "settings.behavior.openTerminalHereToastSeen.description": "La primera vez que abres una carpeta en un terminal, Cmdr te dice qué app usó y dónde elegir otra. Desactiva esto para volver a ver el aviso.",
   "@settings.behavior.openTerminalHereToastSeen.description": {
     "sourceHash": "9e1f1a8"
@@ -243,6 +267,10 @@
   "@settings.behavior.revealActivationNoticeSeen.description": {
     "sourceHash": "803e737"
   },
+  "settings.aboutThis.aiHintDismissed.description": "Con la IA desactivada, o aún sin configurar, la tarjeta “Háblame de esto” muestra una línea bajo sus botones que dice que la IA agrega una lectura más a fondo. Al cerrar la línea con su ×, esto se activa. Desactívalo para volver a ver la línea.",
+  "@settings.aboutThis.aiHintDismissed.description": {
+    "sourceHash": "e0ebf6c"
+  },
   "settings.askCmdr.cloudOffHint": "Ask Cmdr usa tu servicio de IA en la nube. Activa “Permitir IA en la nube” en la configuración de IA para empezar a chatear.",
   "@settings.askCmdr.cloudOffHint": {
     "sourceHash": "0703b56"
@@ -251,13 +279,9 @@
   "@settings.askCmdr.openAiSettings": {
     "sourceHash": "1994c72"
   },
-  "settings.askCmdr.provider.shared": "Cmdr usa el proveedor de IA y la clave que configuraste en Configuración › IA ({provider}).",
-  "@settings.askCmdr.provider.shared": {
-    "sourceHash": "ecabbab"
-  },
-  "settings.askCmdr.provider.off": "Activa un proveedor de IA en Configuración › IA para empezar a chatear.",
-  "@settings.askCmdr.provider.off": {
-    "sourceHash": "638b859"
+  "settings.askCmdr.interactiveModel.description": "El modelo que usa el chat. “Igual que la IA de Cmdr” sigue el modelo que elegiste en IA › Proveedor.",
+  "@settings.askCmdr.interactiveModel.description": {
+    "sourceHash": "2fd2dae"
   },
   "settings.askCmdr.chatMemorySize.overWindow": "Tu modelo puede rechazar un mensaje tan largo. Cmdr mantiene el valor que elegiste.",
   "@settings.askCmdr.chatMemorySize.overWindow": {
@@ -270,6 +294,10 @@
   "settings.askCmdr.spendPause.keywords": "gasto, dinero, precio, presupuesto, límite, pausa, dólares, caro, factura",
   "@settings.askCmdr.spendPause.keywords": {
     "sourceHash": "abae628"
+  },
+  "settings.askCmdr.proactive.description": "Observa las carpetas en las que trabajas para encontrar algo que valga la pena sugerir.",
+  "@settings.askCmdr.proactive.description": {
+    "sourceHash": "2ac2b95"
   },
   "settings.askCmdr.memory.notAllForgotten": "Cmdr no pudo eliminar todas las notas. Abre la carpeta de notas para eliminar el resto.",
   "@settings.askCmdr.memory.notAllForgotten": {
@@ -291,6 +319,14 @@
   "@settings.summary.servers": {
     "sourceHash": "fa43caa"
   },
+  "settings.summary.imageIndexing": "{platform, select, macos {Busca el texto dentro de tus imágenes. Se ejecuta en tu Mac y nada sale de ahí.} windows {Busca el texto dentro de tus imágenes. Se ejecuta en tu PC y nada sale de ahí.} other {Busca el texto dentro de tus imágenes. Se ejecuta en tu computadora y nada sale de ahí.}}",
+  "@settings.summary.imageIndexing": {
+    "sourceHash": "0c4a64f"
+  },
+  "settings.summary.fallback": "Configuración de {section}.",
+  "@settings.summary.fallback": {
+    "sourceHash": "2583b46"
+  },
   "settings.control.resetToDefault": "Restablecer al valor predeterminado",
   "@settings.control.resetToDefault": {
     "sourceHash": "82bbff8"
@@ -303,9 +339,9 @@
   "@settings.sidebar.searchPlaceholder": {
     "sourceHash": "cd34ad0"
   },
-  "settings.sidebar.sections": "Secciones de configuración",
+  "settings.sidebar.sections": "{platform, select, windows {Secciones de configuración} linuxGnome {Secciones de preferencias} linuxKde {Secciones de Configurar Cmdr} other {Secciones de configuración}}",
   "@settings.sidebar.sections": {
-    "sourceHash": "c503baa"
+    "sourceHash": "58e33d1"
   },
   "settings.sidebar.matchCount": "{count, plural, =0 {Ninguna opción coincide} one {{countText} sección coincide} many {{countText} secciones coinciden} other {{countText} secciones coinciden}}",
   "@settings.sidebar.matchCount": {
@@ -331,13 +367,13 @@
   "@settings.appearance.card.namesAndIcons": {
     "sourceHash": "fefdc5c"
   },
-  "settings.securityLog.enabled.description": "{platform, select, macos {Guarda en este Mac un pequeño archivo que anota los cambios y rechazos relacionados con la seguridad, como el consentimiento para la IA en la nube, una actualización instalada o una app rechazada por el servidor MCP. No contiene nombres de archivo, contenidos ni contraseñas, y nunca sale de tu Mac.} windows {Guarda en este PC un pequeño archivo que anota los cambios y rechazos relacionados con la seguridad, como el consentimiento para la IA en la nube, una actualización instalada o una app rechazada por el servidor MCP. No contiene nombres de archivo, contenidos ni contraseñas, y nunca sale de tu PC.} other {Guarda en esta computadora un pequeño archivo que anota los cambios y rechazos relacionados con la seguridad, como el consentimiento para la IA en la nube, una actualización instalada o una app rechazada por el servidor MCP. No contiene nombres de archivo, contenidos ni contraseñas, y nunca sale de tu computadora.}}",
-  "@settings.securityLog.enabled.description": {
-    "sourceHash": "f3863d0"
+  "settings.securityLog.enabled.summary": "{platform, select, macos {Un pequeño registro local de eventos de seguridad. Nunca sale de tu Mac.} windows {Un pequeño registro local de eventos de seguridad. Nunca sale de tu PC.} other {Un pequeño registro local de eventos de seguridad. Nunca sale de tu computadora.}}",
+  "@settings.securityLog.enabled.summary": {
+    "sourceHash": "51badaf"
   },
-  "settings.securityLog.showInFinder": "{platform, select, macos {Mostrar en el Finder} windows {Mostrar en el Explorador de archivos} other {Mostrar en el administrador de archivos}}",
+  "settings.securityLog.showInFinder": "{platform, select, macos {Mostrar en el Finder} windows {Mostrar en el Explorador de archivos} linuxGnome {Mostrar en Archivos} linuxKde {Mostrar en Dolphin} other {Mostrar en el administrador de archivos}}",
   "@settings.securityLog.showInFinder": {
-    "sourceHash": "a11bd4b"
+    "sourceHash": "1ade975"
   },
   "settings.network.manageAnytimePrefix": "Administra esto cuando quieras en",
   "@settings.network.manageAnytimePrefix": {
@@ -383,17 +419,13 @@
   "@settings.mediaIndex.chosenFolders.add": {
     "sourceHash": "f90956f"
   },
-  "settings.window.title": "Configuración",
+  "settings.window.title": "{platform, select, windows {Configuración} linuxGnome {Preferencias} linuxKde {Configurar – Cmdr} other {Configuración}}",
   "@settings.window.title": {
-    "sourceHash": "4f2debb"
+    "sourceHash": "a632fcd"
   },
   "settings.window.loading": "Cargando configuración…",
   "@settings.window.loading": {
     "sourceHash": "229d202"
-  },
-  "settings.adb.pathPlaceholder": "Cmdr busca adb en los lugares habituales",
-  "@settings.adb.pathPlaceholder": {
-    "sourceHash": "68669b9"
   },
   "settings.managed.rowNote": "Tu organización administra esta configuración.",
   "@settings.managed.rowNote": {
@@ -543,13 +575,9 @@
   "@settings.ai.provider.localUnavailable": {
     "sourceHash": "7613b01"
   },
-  "settings.fileOperations.skipConfirmation.explanation": "{platform, select, windows {Copiar y Mover van al otro panel directamente, y Eliminar mueve a la Papelera de reciclaje sin preguntar. Es un poco arriesgado, porque una sola tecla actúa al instante. Eliminar permanentemente siempre pregunta antes.} other {Copiar y Mover van al otro panel directamente, y Eliminar mueve al basurero sin preguntar. Es un poco arriesgado, porque una sola tecla actúa al instante. Eliminar permanentemente siempre pregunta antes.}}",
+  "settings.fileOperations.skipConfirmation.explanation": "{platform, select, windows {Copiar y Mover van al otro panel directamente, y Eliminar mueve a la Papelera de reciclaje sin preguntar.} other {Copiar y Mover van al otro panel directamente, y Eliminar mueve al basurero sin preguntar.}}",
   "@settings.fileOperations.skipConfirmation.explanation": {
-    "sourceHash": "0733acb"
-  },
-  "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.summary": "Salta a tu descarga más reciente desde cualquier app con un atajo global. Requiere acceso completo al disco.",
-  "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.summary": {
-    "sourceHash": "18ebd0f"
+    "sourceHash": "ae040d3"
   },
   "settings.fileExplorer.suppressQuickLookHint.descriptionWithKey": "Cmdr usa Espacio para activar o desactivar la selección de archivos y {combo} para Vista rápida (el Finder usa Espacio a secas para Vista rápida). Cada vez que presionas Espacio en la lista de archivos, Cmdr muestra un recordatorio de un párrafo sobre esta diferencia. Activa esto (o haz clic en “No volver a mostrar” en el aviso) para ocultar el recordatorio definitivamente.",
   "@settings.fileExplorer.suppressQuickLookHint.descriptionWithKey": {

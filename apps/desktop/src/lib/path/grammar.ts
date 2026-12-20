@@ -44,7 +44,8 @@ export interface CaseRule {
   caseSensitive: boolean
 }
 
-const SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i
+/** A scheme of two or more characters: a one-letter one is a drive (`C://x` is `C:/x` with a doubled separator). */
+const SCHEME = /^[a-z][a-z0-9+.-]+:\/\//i
 const DRIVE = /^([A-Za-z]):(?=\/|$)/
 
 /** The local backend's flavor, from the platform the backend injected. */
@@ -149,7 +150,9 @@ export function volumePrefix(volumePath: string, flavor: PathFlavor = hostPathFl
  * The folder holding `path`, a root being its own (`/` → `/`, `C:/` → `C:/`): what a caller
  * holding a plain string asks where `parentOf` needs the `CanonicalPath` brand. A drive or
  * share path goes through the grammar; everything else is the slash arithmetic it always
- * was, byte for byte (`/x` → `/`, and a text with no `/` → `/`).
+ * was, byte for byte (`/x` → `/`, and a text with no `/` → `/`), floored at a scheme URL's
+ * root (`s3://k@h:443/b` → `s3://k@h:443/`, and that root is its own parent): below it, the
+ * arithmetic made `s3:/`, a path no volume answers. A bare scheme (`smb://`) is its own too.
  */
 export function parentOrRoot(path: string, flavor: PathFlavor = hostPathFlavor()): string {
   const parsed = parsePath(path, flavor)
@@ -157,6 +160,12 @@ export function parentOrRoot(path: string, flavor: PathFlavor = hostPathFlavor()
     return parentInVolume(path, flavor) ?? parsed.root
   }
   const i = path.lastIndexOf('/')
+  const scheme = SCHEME.exec(path)
+  if (scheme) {
+    if (scheme[0].length === path.length) return path
+    const floor = schemeRoot(path, scheme[0].length)
+    return i < floor.length ? floor : path.slice(0, i)
+  }
   return i <= 0 ? '/' : path.slice(0, i)
 }
 
@@ -169,6 +178,30 @@ export function lastName(path: string, flavor: PathFlavor = hostPathFlavor()): s
   const kind = parsePath(path, flavor)?.kind
   if (kind === 'drive' || kind === 'unc') return basenameInVolume(path, flavor) ?? ''
   return path.slice(path.lastIndexOf('/') + 1)
+}
+
+/**
+ * `path` cut before its first `..` name (`/a/b/../c` → `/a/b`), or `path` itself when it holds
+ * none. Never shorter than its root: `/..` → `/`, `C:/..` → `C:/`, `sftp://h:22/..` → `sftp://h:22/`.
+ *
+ * Why cut, not fold: the OS reads `b/..` as the parent of `b`'s link TARGET, so a lexical fold can
+ * name another folder; only a volume answers a `..`, and the backend refuses one in a pane's path
+ * (`commands/wire_path.rs`). The folder the `..` climbed out of is a real place every spelling agrees on.
+ */
+export function beforeFirstDotDot(path: string, flavor: PathFlavor = hostPathFlavor()): string {
+  const names = path.split('/')
+  const at = names.indexOf('..')
+  if (at === -1) return path
+  const kept = names.slice(0, at).join('/')
+  const scheme = SCHEME.exec(path)
+  const floor = scheme ? schemeRoot(path, scheme[0].length) : rootOf(path, flavor)
+  return floor !== null && kept.length < floor.length ? floor : kept
+}
+
+/** A scheme URL's authority with its `/` (`sftp://h:22/`), `start` being where the authority begins. */
+function schemeRoot(path: string, start: number): string {
+  const slash = path.indexOf('/', start)
+  return slash === -1 ? `${path}/` : path.slice(0, slash + 1)
 }
 
 /** `name` (one name, or several joined by `/`) inside the folder `base`. A root already ends in `/`. */

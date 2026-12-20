@@ -236,6 +236,10 @@
   "@fileExplorer.errorPane.openSystemSettings": {
     "sourceHash": "f735c5c"
   },
+  "fileExplorer.errorPane.goUp": "Přejít do nadřazené složky",
+  "@fileExplorer.errorPane.goUp": {
+    "sourceHash": "7d4c500"
+  },
   "fileExplorer.errorPane.goBack": "Přejít zpět",
   "@fileExplorer.errorPane.goBack": {
     "sourceHash": "6aadac2"
@@ -332,6 +336,22 @@
   "@fileExplorer.open.didNotOpen": {
     "sourceHash": "5df1868"
   },
+  "fileExplorer.open.noPlainPath": "Ostatní aplikace nedokážou soubor {fileName} otevřít podle jeho cesty. Cesta je delší, než aplikace pro Windows zvládnou, nebo některý název v ní končí tečkou či mezerou, případně je to vyhrazený název jako CON. Zkraťte cestu nebo přejmenujte soubor či složku, případně si soubor zobrazte v Cmdr.",
+  "@fileExplorer.open.noPlainPath": {
+    "sourceHash": "f51a142"
+  },
+  "fileExplorer.reveal.notShown": "{platform, select, macos {Finder tuto položku nedokázal zobrazit. Možná byla přesunuta, nebo je její disk či server offline.} windows {Průzkumník souborů tuto položku nedokázal zobrazit. Možná byla přesunuta, nebo je její jednotka či sdílená složka offline.} other {Váš správce souborů tuto položku nedokázal zobrazit. Možná byla přesunuta, nebo je její disk či server offline.}}",
+  "@fileExplorer.reveal.notShown": {
+    "sourceHash": "d44a645"
+  },
+  "fileExplorer.reveal.noPath": "{platform, select, macos {Tato položka není běžný soubor na vašem Macu, takže ji Finder nedokáže zobrazit.} windows {Tato položka není běžný soubor na vašem počítači, takže ji Průzkumník souborů nedokáže zobrazit.} other {Tato položka není běžný soubor na vašem počítači, takže ji váš správce souborů nedokáže zobrazit.}}",
+  "@fileExplorer.reveal.noPath": {
+    "sourceHash": "2931363"
+  },
+  "fileExplorer.reveal.noPlainPath": "Průzkumník souborů nedokáže tuto položku zobrazit podle její cesty. Cesta je delší, než aplikace pro Windows zvládnou, nebo některý název v ní končí tečkou či mezerou, případně je to vyhrazený název jako CON. Zkraťte cestu nebo přejmenujte soubor či složku a zkuste to znovu.",
+  "@fileExplorer.reveal.noPlainPath": {
+    "sourceHash": "786da65"
+  },
   "fileExplorer.openingToast.noApp": "Otevírá se {fileName}…",
   "@fileExplorer.openingToast.noApp": {
     "sourceHash": "45d83ec"
@@ -360,22 +380,6 @@
   "@fileExplorer.searchResults.unavailableBody": {
     "sourceHash": "3e4cfa2"
   },
-  "fileExplorer.network.connect": "Připojit",
-  "@fileExplorer.network.connect": {
-    "sourceHash": "1a2303e"
-  },
-  "fileExplorer.network.connecting": "Připojování…",
-  "@fileExplorer.network.connecting": {
-    "sourceHash": "72021eb"
-  },
-  "fileExplorer.network.back": "Zpět",
-  "@fileExplorer.network.back": {
-    "sourceHash": "76900f1"
-  },
-  "fileExplorer.network.retry": "Zkusit znovu",
-  "@fileExplorer.network.retry": {
-    "sourceHash": "942087c"
-  },
   "fileExplorer.network.signIn": "Přihlásit se",
   "@fileExplorer.network.signIn": {
     "sourceHash": "bfd402b"
@@ -396,73 +400,9 @@
   "@fileExplorer.network.osMountFallback.closeTooltip": {
     "sourceHash": "48845bf"
   },
-  "fileExplorer.network.browser.searching": "Hledání…",
-  "@fileExplorer.network.browser.searching": {
-    "sourceHash": "c31723a"
-  },
-  "fileExplorer.network.browser.refresh": "Znovu načíst",
-  "@fileExplorer.network.browser.refresh": {
-    "sourceHash": "0e91610"
-  },
   "fileExplorer.network.browser.refreshHint": "{platform, select, windows {Stiskni <key></key> nebo sem klikni a seznam se obnoví} other {Stiskni <key></key> nebo sem klikni a seznam se obnoví}}",
   "@fileExplorer.network.browser.refreshHint": {
     "sourceHash": "7f65c7d"
-  },
-  "fileExplorer.network.browser.status.resolving": "Zjišťování…",
-  "@fileExplorer.network.browser.status.resolving": {
-    "sourceHash": "6d2b99e"
-  },
-  "fileExplorer.network.browser.status.waitingForNetwork": "Čeká se na síť…",
-  "@fileExplorer.network.browser.status.waitingForNetwork": {
-    "sourceHash": "d1c5574"
-  },
-  "fileExplorer.network.browser.status.notChecked": "Nezkontrolováno",
-  "@fileExplorer.network.browser.status.notChecked": {
-    "sourceHash": "d16948e"
-  },
-  "fileExplorer.network.browser.status.loggedIn": "Přihlášeno",
-  "@fileExplorer.network.browser.status.loggedIn": {
-    "sourceHash": "55a8cd8"
-  },
-  "fileExplorer.network.browser.status.loginFailed": "Přihlášení se nepodařilo",
-  "@fileExplorer.network.browser.status.loginFailed": {
-    "sourceHash": "5a96e84"
-  },
-  "fileExplorer.network.browser.status.loginNeeded": "Vyžaduje přihlášení",
-  "@fileExplorer.network.browser.status.loginNeeded": {
-    "sourceHash": "de0b59e"
-  },
-  "fileExplorer.network.browser.status.timeout": "Vypršel časový limit",
-  "@fileExplorer.network.browser.status.timeout": {
-    "sourceHash": "70594d9"
-  },
-  "fileExplorer.network.browser.status.unreachable": "Nedostupný",
-  "@fileExplorer.network.browser.status.unreachable": {
-    "sourceHash": "abaa46a"
-  },
-  "fileExplorer.network.browser.status.error": "Problém",
-  "@fileExplorer.network.browser.status.error": {
-    "sourceHash": "54a0e8c"
-  },
-  "fileExplorer.network.browser.status.loggedInOk": "Přihlášeno",
-  "@fileExplorer.network.browser.status.loggedInOk": {
-    "sourceHash": "55a8cd8"
-  },
-  "fileExplorer.network.browser.status.guest": "Host",
-  "@fileExplorer.network.browser.status.guest": {
-    "sourceHash": "5ed8944"
-  },
-  "fileExplorer.network.browser.status.connected": "Připojeno",
-  "@fileExplorer.network.browser.status.connected": {
-    "sourceHash": "2296556"
-  },
-  "fileExplorer.network.browser.tooltip.resolving": "Zjišťuje se název hostitele a IP adresa…",
-  "@fileExplorer.network.browser.tooltip.resolving": {
-    "sourceHash": "cac249d"
-  },
-  "fileExplorer.network.browser.tooltip.waitingForNetwork": "Čeká se, až síť přeloží název hostitele",
-  "@fileExplorer.network.browser.tooltip.waitingForNetwork": {
-    "sourceHash": "81ac569"
   },
   "fileExplorer.network.browser.tooltip.doubleClickToConnect": "Dvojitým kliknutím se připojíš a zobrazíš sdílené složky",
   "@fileExplorer.network.browser.tooltip.doubleClickToConnect": {
@@ -500,6 +440,18 @@
   "@fileExplorer.network.browser.hostRemoveFailed": {
     "sourceHash": "4411547"
   },
+  "fileExplorer.network.browser.removeMountedHostConfirm": "{platform, select, windows {Některé sdílené složky hostitele {hostName} jsou pořád připojené, takže by Cmdr tohoto hostitele hned znovu zařadil do seznamu. Odpojit je a zapomenout hostitele {hostName}?} other {Některé sdílené složky hostitele {hostName} jsou pořád připojené, takže by Cmdr tohoto hostitele hned znovu zařadil do seznamu. Odpojit je a zapomenout hostitele {hostName}?}}",
+  "@fileExplorer.network.browser.removeMountedHostConfirm": {
+    "sourceHash": "18d3f8c"
+  },
+  "fileExplorer.network.browser.disconnectAndForgetButton": "{platform, select, windows {Odpojit a zapomenout} other {Odpojit a zapomenout}}",
+  "@fileExplorer.network.browser.disconnectAndForgetButton": {
+    "sourceHash": "8e17a3c"
+  },
+  "fileExplorer.network.browser.hostStillMounted": "{platform, select, windows {Některé sdílené složky hostitele {hostName} jsou pořád připojené, takže Cmdr tohoto hostitele ponechal. Zavřete, co je používá, a zkuste to znovu.} other {Některé sdílené složky hostitele {hostName} jsou pořád připojené, takže Cmdr tohoto hostitele ponechal. Zavřete, co je používá, a zkuste to znovu.}}",
+  "@fileExplorer.network.browser.hostStillMounted": {
+    "sourceHash": "cffde55"
+  },
   "fileExplorer.network.forgotPassword": "Uložené heslo pro {hostName} bylo zapomenuto",
   "@fileExplorer.network.forgotPassword": {
     "sourceHash": "6b53741"
@@ -516,10 +468,6 @@
   "@fileExplorer.network.browser.noMountedShares": {
     "sourceHash": "913c7e6"
   },
-  "fileExplorer.network.browser.disconnectFailed": "Odpojení se nepodařilo: {message}",
-  "@fileExplorer.network.browser.disconnectFailed": {
-    "sourceHash": "e394098"
-  },
   "fileExplorer.network.share.credentialsStoredLocally": "{platform, select, windows {Přihlašovací údaje jsou uložené místně (Správce přihlašovacích údajů není dostupný)} other {Přihlašovací údaje jsou uložené místně (systémový svazek klíčů nebyl nalezen)}}",
   "@fileExplorer.network.share.credentialsStoredLocally": {
     "sourceHash": "18dd24e"
@@ -527,10 +475,6 @@
   "fileExplorer.network.share.notFound": "Sdílená složka „{shareName}“ na hostiteli {hostName} nebyla nalezena",
   "@fileExplorer.network.share.notFound": {
     "sourceHash": "afdd472"
-  },
-  "fileExplorer.network.share.connecting": "Připojování k hostiteli {hostName}…",
-  "@fileExplorer.network.share.connecting": {
-    "sourceHash": "fe38aec"
   },
   "fileExplorer.network.share.connectFailedTitle": "K hostiteli {hostName} se nepodařilo připojit",
   "@fileExplorer.network.share.connectFailedTitle": {
@@ -544,21 +488,17 @@
   "@fileExplorer.network.share.signInMessage": {
     "sourceHash": "a07c053"
   },
-  "fileExplorer.network.share.noSharesTitle": "Žádné dostupné sdílené složky",
-  "@fileExplorer.network.share.noSharesTitle": {
-    "sourceHash": "56890aa"
-  },
-  "fileExplorer.network.share.noSharesMessage": "Tento hostitel nemá žádné přístupné sdílené složky, nebo je potřeba ověření.",
-  "@fileExplorer.network.share.noSharesMessage": {
-    "sourceHash": "6633416"
-  },
-  "fileExplorer.network.share.backArrow": "Zpět",
-  "@fileExplorer.network.share.backArrow": {
-    "sourceHash": "76900f1"
-  },
   "fileExplorer.network.share.forgetPasswordTooltip": "{platform, select, macos {Odstranit uložené heslo ze svazku klíčů} windows {Odstranit uložené heslo ze Správce přihlašovacích údajů} other {Odstranit uložené heslo ze systémové klíčenky}}",
   "@fileExplorer.network.share.forgetPasswordTooltip": {
     "sourceHash": "f067186"
+  },
+  "fileExplorer.network.share.parentRowName": "Zpět na servery",
+  "@fileExplorer.network.share.parentRowName": {
+    "sourceHash": "745bf49"
+  },
+  "fileExplorer.network.share.emptyList": "{platform, select, windows {Nejsou tu žádné sdílené složky k zobrazení. Chcete-li vidět víc, přihlaste se: vyberte účet vedle cesty.} other {Nejsou tu žádné sdílené složky k zobrazení. Chcete-li vidět víc, přihlaste se: klikněte na účet vedle cesty.}}",
+  "@fileExplorer.network.share.emptyList": {
+    "sourceHash": "6c74a05"
   },
   "fileExplorer.network.share.useGuest": "Procházet jako host",
   "@fileExplorer.network.share.useGuest": {
@@ -568,13 +508,63 @@
   "@fileExplorer.network.share.signInAs": {
     "sourceHash": "6a34e17"
   },
-  "fileExplorer.network.share.forgetPassword": "Zapomenout uložené heslo",
-  "@fileExplorer.network.share.forgetPassword": {
-    "sourceHash": "ed68566"
+  "fileExplorer.network.share.accountMenuLabel": "Účet na serveru {hostName}: {account}",
+  "@fileExplorer.network.share.accountMenuLabel": {
+    "sourceHash": "e2b925e"
   },
   "fileExplorer.network.share.shareCount": "{count, plural, one {{countText} sdílená složka} few {{countText} sdílené složky} many {{countText} sdílené složky} other {{countText} sdílených složek}}",
   "@fileExplorer.network.share.shareCount": {
     "sourceHash": "4cc6002"
+  },
+  "fileExplorer.columns.details": "Podrobnosti",
+  "@fileExplorer.columns.details": {
+    "sourceHash": "45989de"
+  },
+  "fileExplorer.columns.lastUsed": "Naposledy použito",
+  "@fileExplorer.columns.lastUsed": {
+    "sourceHash": "830ec7f"
+  },
+  "fileExplorer.network.servers.details": "{protocol} · {address}",
+  "@fileExplorer.network.servers.details": {
+    "sourceHash": "b7648ac",
+    "sameAsSourceJustification": "Placeholders and a middle dot only; Czech lists terse facts with the same separator (cs `fileExplorer.network.servers.detailsWithAccount`)."
+  },
+  "fileExplorer.network.servers.detailsWithAccount": "{protocol} · {address} · {account}",
+  "@fileExplorer.network.servers.detailsWithAccount": {
+    "sourceHash": "7deea5a",
+    "sameAsSourceJustification": "Placeholders and middle dots only; {account} arrives already worded in Czech (for example „jako host“), so nothing remains to translate."
+  },
+  "fileExplorer.network.servers.serverCount": "{count, plural, one {{countText} server} few {{countText} servery} many {{countText} serveru} other {{countText} serverů}}",
+  "@fileExplorer.network.servers.serverCount": {
+    "sourceHash": "7ef87d1"
+  },
+  "fileExplorer.network.servers.serverCountSearching": "{count, plural, one {{countText} server, hledají se další v okolí…} few {{countText} servery, hledají se další v okolí…} many {{countText} serveru, hledají se další v okolí…} other {{countText} serverů, hledají se další v okolí…}}",
+  "@fileExplorer.network.servers.serverCountSearching": {
+    "sourceHash": "5fbcf02"
+  },
+  "fileExplorer.network.servers.serverCountDiscoveryOff": "{count, plural, one {{countText} server, síťové funkce jsou vypnuté} few {{countText} servery, síťové funkce jsou vypnuté} many {{countText} serveru, síťové funkce jsou vypnuté} other {{countText} serverů, síťové funkce jsou vypnuté}}",
+  "@fileExplorer.network.servers.serverCountDiscoveryOff": {
+    "sourceHash": "cfaccb6"
+  },
+  "fileExplorer.network.servers.emptyList": "Zatím žádné servery. Stiskněte F7 a přidejte nějaký.",
+  "@fileExplorer.network.servers.emptyList": {
+    "sourceHash": "2036046"
+  },
+  "fileExplorer.network.servers.addServerKey": "Přidat server",
+  "@fileExplorer.network.servers.addServerKey": {
+    "sourceHash": "1099b2a"
+  },
+  "fileExplorer.network.servers.forgetKey": "Zapomenout",
+  "@fileExplorer.network.servers.forgetKey": {
+    "sourceHash": "a6bd489"
+  },
+  "fileExplorer.network.servers.accountRootGone": "Pod účtem {name} už není nic uloženo, takže není co otevřít.",
+  "@fileExplorer.network.servers.accountRootGone": {
+    "sourceHash": "f8cc647"
+  },
+  "fileExplorer.network.servers.notAFile": "{name} je server. Otevřete ho a uvidíte, co na něm je.",
+  "@fileExplorer.network.servers.notAFile": {
+    "sourceHash": "5ed9610"
   },
   "fileExplorer.network.reconnect.once": "jednou",
   "@fileExplorer.network.reconnect.once": {
@@ -600,10 +590,6 @@
   "@fileExplorer.networkMount.mountingSlow": {
     "sourceHash": "e8e9040"
   },
-  "fileExplorer.networkMount.mountFailedTitle": "Sdílenou složku se nepodařilo připojit",
-  "@fileExplorer.networkMount.mountFailedTitle": {
-    "sourceHash": "d04d142"
-  },
   "fileExplorer.networkMount.signInTitle": "Pro otevření sdílené složky „{share}“ se přihlas",
   "@fileExplorer.networkMount.signInTitle": {
     "sourceHash": "8e161f1"
@@ -611,14 +597,6 @@
   "fileExplorer.networkMount.signInMessage": "Server „{server}“ tuto sdílenou složku otevře jen přihlášeným účtům.",
   "@fileExplorer.networkMount.signInMessage": {
     "sourceHash": "bec2bf7"
-  },
-  "fileExplorer.networkMount.tryAgain": "Zkusit znovu",
-  "@fileExplorer.networkMount.tryAgain": {
-    "sourceHash": "d8b8392"
-  },
-  "fileExplorer.networkMount.back": "Zpět",
-  "@fileExplorer.networkMount.back": {
-    "sourceHash": "76900f1"
   },
   "fileExplorer.unreachable.title": "Cesta {path} je nedostupná",
   "@fileExplorer.unreachable.title": {
@@ -780,9 +758,9 @@
   "@fileExplorer.edit.dismiss": {
     "sourceHash": "48845bf"
   },
-  "fileExplorer.edit.openSettings": "Otevřít Nastavení",
+  "fileExplorer.edit.openSettings": "{platform, select, windows {Otevřít Nastavení} linuxGnome {Otevřít Předvolby} linuxKde {Nastavit Cmdr} other {Otevřít Nastavení}}",
   "@fileExplorer.edit.openSettings": {
-    "sourceHash": "ca381c1"
+    "sourceHash": "a28ffff"
   },
   "fileExplorer.edit.appMissing": "Cmdr nemůže najít vybraný editor, proto se tento soubor otevřel v aplikaci {app}.",
   "@fileExplorer.edit.appMissing": {
@@ -820,6 +798,18 @@
   "@fileExplorer.clipboard.noFilesWithKey": {
     "sourceHash": "1eb6ea9"
   },
+  "fileExplorer.clipboard.noPlainPath": "Ostatní aplikace nedokážou „{name}“ otevřít ze schránky, proto se do schránky nic nevložilo. Zkraťte cestu nebo položku přejmenujte a zkuste to znovu.",
+  "@fileExplorer.clipboard.noPlainPath": {
+    "sourceHash": "5cb921d"
+  },
+  "fileExplorer.clipboard.unreadablePath": "Cmdr nepozná, o jaký soubor jde u „{path}“ ve schránce, proto se nic nevložilo. Přejmenujte ho v aplikaci, ze které jste ho zkopírovali, a zkopírujte ho znovu.",
+  "@fileExplorer.clipboard.unreadablePath": {
+    "sourceHash": "60b3e8c"
+  },
+  "fileExplorer.clipboard.busy": "Schránku právě drží jiná aplikace. Zkuste to za chvíli znovu.",
+  "@fileExplorer.clipboard.busy": {
+    "sourceHash": "c9833a6"
+  },
   "fileExplorer.clipboard.noFiles": "Ve schránce nejsou žádné soubory. Nejdřív nějaké zkopírujte.",
   "@fileExplorer.clipboard.noFiles": {
     "sourceHash": "295341a"
@@ -836,9 +826,9 @@
   "@fileExplorer.clipboard.pastedAsFile": {
     "sourceHash": "d61d4b5"
   },
-  "fileExplorer.clipboard.pastedAsFileSettings": "Nastavení",
+  "fileExplorer.clipboard.pastedAsFileSettings": "{platform, select, windows {Nastavení} linuxGnome {Předvolby} linuxKde {Nastavit Cmdr} other {Nastavení}}",
   "@fileExplorer.clipboard.pastedAsFileSettings": {
-    "sourceHash": "74a883a"
+    "sourceHash": "6613a01"
   },
   "fileExplorer.clipboard.copiedPath": "Cesta je zkopírovaná, teď ji máš ve schránce:",
   "@fileExplorer.clipboard.copiedPath": {
@@ -923,6 +913,38 @@
   "fileExplorer.readOnly.resticMessage": "Snímky uchovávají soubory tak, jak byly v době každé zálohy, takže je můžeš procházet a kopírovat z nich, ale ne měnit.",
   "@fileExplorer.readOnly.resticMessage": {
     "sourceHash": "68f4b46"
+  },
+  "fileExplorer.readOnly.shareListTitle": "Nejdřív otevřete sdílenou složku",
+  "@fileExplorer.readOnly.shareListTitle": {
+    "sourceHash": "6346450"
+  },
+  "fileExplorer.readOnly.shareListMessage": "Tento seznam zobrazuje sdílené složky serveru. Otevřete jednu z nich, abyste v ní mohli vytvářet, přejmenovávat nebo mazat soubory.",
+  "@fileExplorer.readOnly.shareListMessage": {
+    "sourceHash": "7dca150"
+  },
+  "fileExplorer.readOnly.shareListDestinationMessage": "Tento seznam zobrazuje sdílené složky serveru, takže sem soubory umístit nelze. Otevřete sdílenou složku a pak do ní soubory kopírujte nebo přesouvejte.",
+  "@fileExplorer.readOnly.shareListDestinationMessage": {
+    "sourceHash": "969502b"
+  },
+  "fileExplorer.readOnly.shareListSourceMessage": "Sdílená složka je místo na serveru, takže tu není co kopírovat. Otevřete sdílenou složku, abyste z ní mohli kopírovat soubory.",
+  "@fileExplorer.readOnly.shareListSourceMessage": {
+    "sourceHash": "0f02fa6"
+  },
+  "fileExplorer.readOnly.serversListTitle": "Nejdřív otevřete server",
+  "@fileExplorer.readOnly.serversListTitle": {
+    "sourceHash": "df012ea"
+  },
+  "fileExplorer.readOnly.serversListSourceMessage": "Server je místo v síti, takže tu není co kopírovat. Otevřete server a pak některou z jeho sdílených složek, abyste z ní mohli kopírovat soubory.",
+  "@fileExplorer.readOnly.serversListSourceMessage": {
+    "sourceHash": "1135e8c"
+  },
+  "fileExplorer.readOnly.notASourceTitle": "Tady není co kopírovat",
+  "@fileExplorer.readOnly.notASourceTitle": {
+    "sourceHash": "666c739"
+  },
+  "fileExplorer.readOnly.notASourceMessage": "Cmdr z tohoto místa nemůže načíst soubory ke kopírování ani přesunutí.",
+  "@fileExplorer.readOnly.notASourceMessage": {
+    "sourceHash": "0ee4fc8"
   },
   "fileExplorer.restic.copyOutWithKey": "Soubory ze zálohy zkopírujete klávesou {copyKey}.",
   "@fileExplorer.restic.copyOutWithKey": {
@@ -1124,6 +1146,10 @@
   "@fileExplorer.columns.ext": {
     "sourceHash": "8c92eec"
   },
+  "fileExplorer.columns.description": "Popis",
+  "@fileExplorer.columns.description": {
+    "sourceHash": "526e008"
+  },
   "fileExplorer.columns.size": "Velikost",
   "@fileExplorer.columns.size": {
     "sourceHash": "1af8519"
@@ -1193,6 +1219,10 @@
   "fileExplorer.list.parentRowName": "Nadřazená složka",
   "@fileExplorer.list.parentRowName": {
     "sourceHash": "158f5a0"
+  },
+  "fileExplorer.list.parentRowNameBackTo": "Zpět na seznam „{placeName}“",
+  "@fileExplorer.list.parentRowNameBackTo": {
+    "sourceHash": "dfaa8c1"
   },
   "fileExplorer.list.parentRowSize": "tato složka {size}",
   "@fileExplorer.list.parentRowSize": {
@@ -1838,13 +1868,13 @@
   "@fileExplorer.navigation.favoriteUnreachable.driveUnplugged": {
     "sourceHash": "4b44a30"
   },
-  "fileExplorer.navigation.favoriteUnreachable.mtpOff": "Přístup k telefonům a fotoaparátům přes MTP je v Nastavení vypnutý.",
+  "fileExplorer.navigation.favoriteUnreachable.mtpOff": "{platform, select, windows {Přístup k telefonům a fotoaparátům přes MTP je v Nastavení vypnutý.} linuxGnome {Přístup k telefonům a fotoaparátům přes MTP je v Předvolbách vypnutý.} linuxKde {Přístup k telefonům a fotoaparátům přes MTP je v okně Nastavit Cmdr vypnutý.} other {Přístup k telefonům a fotoaparátům přes MTP je v Nastavení vypnutý.}}",
   "@fileExplorer.navigation.favoriteUnreachable.mtpOff": {
-    "sourceHash": "53be5f6"
+    "sourceHash": "53f2cbb"
   },
-  "fileExplorer.navigation.favoriteUnreachable.adbOff": "Přístup k telefonům s Androidem je v Nastavení vypnutý.",
+  "fileExplorer.navigation.favoriteUnreachable.adbOff": "{platform, select, windows {Přístup k telefonům s Androidem je v Nastavení vypnutý.} linuxGnome {Přístup k telefonům s Androidem je v Předvolbách vypnutý.} linuxKde {Přístup k telefonům s Androidem je v okně Nastavit Cmdr vypnutý.} other {Přístup k telefonům s Androidem je v Nastavení vypnutý.}}",
   "@fileExplorer.navigation.favoriteUnreachable.adbOff": {
-    "sourceHash": "4fba610"
+    "sourceHash": "eb9bed4"
   },
   "fileExplorer.navigation.favoriteUnreachable.forgotten": "Cmdr už neví, jak se připojit {kind, select, share {ke sdílené složce „{place}“} server {k serveru „{place}“} phone {k telefonu „{place}“} other {k umístění „{place}“}}. Připojte se znovu přes Servery a tato oblíbená položka zase začne fungovat.",
   "@fileExplorer.navigation.favoriteUnreachable.forgotten": {
@@ -1854,9 +1884,9 @@
   "@fileExplorer.navigation.favoriteUnreachable.notFound": {
     "sourceHash": "0fd2e21"
   },
-  "fileExplorer.navigation.favoriteUnreachable.openSettings": "Otevřít Nastavení",
+  "fileExplorer.navigation.favoriteUnreachable.openSettings": "{platform, select, windows {Otevřít Nastavení} linuxGnome {Otevřít Předvolby} linuxKde {Nastavit Cmdr} other {Otevřít Nastavení}}",
   "@fileExplorer.navigation.favoriteUnreachable.openSettings": {
-    "sourceHash": "ca381c1"
+    "sourceHash": "a28ffff"
   },
   "fileExplorer.navigation.favoriteUnreachable.openServers": "Zobrazit servery",
   "@fileExplorer.navigation.favoriteUnreachable.openServers": {
@@ -1889,6 +1919,30 @@
   "fileExplorer.navigation.useDirectConnection": "Používat rychlé přímé připojení Cmdru",
   "@fileExplorer.navigation.useDirectConnection": {
     "sourceHash": "68ff111"
+  },
+  "fileExplorer.navigation.showShareParentRow": "Zobrazit „..“ v kořenové složce",
+  "@fileExplorer.navigation.showShareParentRow": {
+    "sourceHash": "fe7ac1b"
+  },
+  "fileExplorer.navigation.showShareParentRowTooltip": "V kořenové složce této sdílené složky vás „..“ zavede k ostatním sdíleným složkám na serveru „{server}“.",
+  "@fileExplorer.navigation.showShareParentRowTooltip": {
+    "sourceHash": "2282b68"
+  },
+  "fileExplorer.shareParentRow.hint": "Položka „..“ vás zavedla ke sdíleným složkám na serveru „{server}“. Pokud chcete, aby kořenová složka sdílené složky vypadala jako kořenová složka, vypněte to tady. Změnit to můžete kdykoli v nabídce sdílené složky v přepínači svazků.",
+  "@fileExplorer.shareParentRow.hint": {
+    "sourceHash": "bdafe17"
+  },
+  "fileExplorer.shareParentRow.turnOffForShare": "Vypnout pro tuto sdílenou složku",
+  "@fileExplorer.shareParentRow.turnOffForShare": {
+    "sourceHash": "1616e09"
+  },
+  "fileExplorer.shareParentRow.turnOffForAll": "Vypnout pro všechny sdílené složky",
+  "@fileExplorer.shareParentRow.turnOffForAll": {
+    "sourceHash": "b9133dc"
+  },
+  "fileExplorer.shareParentRow.gotIt": "Rozumím",
+  "@fileExplorer.shareParentRow.gotIt": {
+    "sourceHash": "5ad3dbd"
   },
   "fileExplorer.navigation.connectDirectlyNow": "Připojit se přímo hned teď",
   "@fileExplorer.navigation.connectDirectlyNow": {
@@ -2224,9 +2278,9 @@
   "@fileExplorer.navigation.driveIndex.driveLeaving": {
     "sourceHash": "99f19f9"
   },
-  "fileExplorer.navigation.driveIndex.tooltipIndexingOff": "Indexování disků je v Nastavení vypnuté, takže se teď neindexuje žádný disk.",
+  "fileExplorer.navigation.driveIndex.tooltipIndexingOff": "{platform, select, windows {Indexování disků je v Nastavení vypnuté, takže se teď neindexuje žádný disk.} linuxGnome {Indexování disků je v Předvolbách vypnuté, takže se teď neindexuje žádný disk.} linuxKde {Indexování disků je v okně Nastavit Cmdr vypnuté, takže se teď neindexuje žádný disk.} other {Indexování disků je v Nastavení vypnuté, takže se teď neindexuje žádný disk.}}",
   "@fileExplorer.navigation.driveIndex.tooltipIndexingOff": {
-    "sourceHash": "6ebf6f4"
+    "sourceHash": "76cf912"
   },
   "fileExplorer.navigation.driveIndex.menuIndexingOffNote": "Indexování disků je v Nastavení vypnuté. Zapni ho v části Indexování > Indexování disků a tento disk naváže tam, kde skončil.",
   "@fileExplorer.navigation.driveIndex.menuIndexingOffNote": {
@@ -2239,6 +2293,10 @@
   "fileExplorer.dragOut.partial": "{summary} {count, plural, =1 {Položku „{name}“ se nepodařilo zkopírovat.} one {{countText} položku se nepodařilo zkopírovat.} few {{countText} položky se nepodařilo zkopírovat.} many {{countText} položky se nepodařilo zkopírovat.} other {{countText} položek se nepodařilo zkopírovat.}}",
   "@fileExplorer.dragOut.partial": {
     "sourceHash": "9215226"
+  },
+  "fileExplorer.drop.uncrossedPaths": "Cmdr nedokáže přečíst umístění jedné nebo více přetažených položek, a proto přeskočil celé přetažení. Zkuste to znovu bez těchto položek.",
+  "@fileExplorer.drop.uncrossedPaths": {
+    "sourceHash": "c4daabf"
   },
   "fileExplorer.dropIn.sourceNameFromAppAndHost": "{name} z aplikace {appName} ({host})",
   "@fileExplorer.dropIn.sourceNameFromAppAndHost": {

@@ -9,11 +9,11 @@
 //! readings (no archives here), the MCP error ring, the TCC-restricted set, the
 //! stale-mount check, and analytics. None has a browser counterpart.
 
-use std::path::Path;
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::sync::Arc;
 
 use cmdr_fs::volume::friendly_error::{
-    ListingError, enrich_with_provider, listing_error_for_restricted_empty_root, listing_error_from_volume_error,
+    ListingError, enrich_with_provider_at, listing_error_at, listing_error_for_restricted_empty_root_at,
 };
 use cmdr_fs::volume::{ListingPhase, ListingProgress, VolumeError};
 use cmdr_listing::host::{ListingEnd, ListingEvents};
@@ -70,6 +70,18 @@ pub(crate) struct ListingCompleteEvent<'a> {
     pub(crate) volume_root: String,
     pub(crate) stored_path: Option<String>,
     pub(crate) effective_sort_by: SortColumn,
+    /// Where `..` leads out of an SMB share's top folder: always `null` here, since the
+    /// page's one volume is no share. `()` stands for the desktop's `ShareParent`, which
+    /// is app-only, and serializes as the same `null`.
+    pub(crate) share_parent: Option<()>,
+    /// Whether the listed folder is the volume's root, as the desktop's event says it.
+    pub(crate) at_volume_top: bool,
+    /// Where `..` leads out of a server's top folder: always `null` here, since the page's
+    /// one volume is no server. `()` stands for the desktop's `TopFolderParent`.
+    pub(crate) top_folder_parent: Option<()>,
+    /// The account a server's share list was listed as: always `null` here, since the page
+    /// lists no server. `()` stands for the desktop's `ShareListAccount`, which is app-only.
+    pub(crate) share_list_account: Option<()>,
 }
 
 #[derive(Serialize)]
@@ -78,6 +90,8 @@ pub(crate) struct ListingErrorEvent<'a> {
     pub(crate) listing_id: &'a str,
     pub(crate) message: String,
     pub(crate) error: Option<ListingError>,
+    /// The desktop's `TopFolderParent` on a failed listing: always `null` here.
+    pub(crate) top_folder_parent: Option<()>,
 }
 
 #[derive(Serialize)]
@@ -112,15 +126,16 @@ impl DemoEvents {
         }
     }
 
-    fn failed(&self, listing_id: &str, path: &Path, error: &VolumeError) {
-        let mut listing_error = listing_error_from_volume_error(error, path);
-        enrich_with_provider(&mut listing_error, path);
+    fn failed(&self, listing_id: &str, path: &AppPath, error: &VolumeError) {
+        let mut listing_error = listing_error_at(error, path);
+        enrich_with_provider_at(&mut listing_error, path);
         self.send(
             "listing-error",
             ListingErrorEvent {
                 listing_id,
                 message: error.to_string(),
                 error: Some(listing_error),
+                top_folder_parent: None,
             },
         );
     }
@@ -183,8 +198,9 @@ impl ListingEvents for DemoEvents {
                 effective_sort_by,
             } => {
                 let listed_path = stored_path.as_deref().unwrap_or(&path);
+                let at_volume_top = *listed_path == *volume_root;
                 if empty_at_volume_root
-                    && let Some(listing_error) = listing_error_for_restricted_empty_root(&volume_id, listed_path)
+                    && let Some(listing_error) = listing_error_for_restricted_empty_root_at(&volume_id, listed_path)
                 {
                     let message = listing_error.raw_detail.clone();
                     let error = Some(listing_error);
@@ -194,6 +210,7 @@ impl ListingEvents for DemoEvents {
                             listing_id,
                             message,
                             error,
+                            top_folder_parent: None,
                         },
                     );
                     return;
@@ -204,9 +221,13 @@ impl ListingEvents for DemoEvents {
                         listing_id,
                         total_count,
                         hidden_count,
-                        volume_root: volume_root.to_string_lossy().into_owned(),
-                        stored_path: stored_path.map(|p| p.to_string_lossy().into_owned()),
+                        volume_root: volume_root.into_string(),
+                        stored_path: stored_path.map(AppPathBuf::into_string),
                         effective_sort_by,
+                        share_parent: None,
+                        at_volume_top,
+                        top_folder_parent: None,
+                        share_list_account: None,
                     },
                 );
             }
@@ -225,8 +246,8 @@ impl ListingEvents for DemoEvents {
         );
     }
 
-    fn respelled(&self, id: &ListingId, path: &Path) {
-        let path = path.to_string_lossy().into_owned();
+    fn respelled(&self, id: &ListingId, path: &AppPath) {
+        let path = path.as_str().to_string();
         self.send(
             "listing-respelled",
             ListingPathEvent {

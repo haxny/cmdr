@@ -5,6 +5,8 @@
 //! permanent delete of that row stopped with `SourceNotFound` and auto-sent an
 //! error report. The file was gone, which is what the person wanted.
 
+use cmdr_fs::app_path;
+use cmdr_fs::app_path::AppPath;
 use std::fs;
 use std::future::Future;
 use std::path::{Path, PathBuf};
@@ -64,7 +66,7 @@ async fn a_local_delete_of_a_file_that_is_already_gone_completes() {
     engine
         .delete_files_start(
             Arc::clone(&events) as Arc<dyn OperationEventSink>,
-            vec![gone.clone()],
+            vec![crate::testing::app_path_of(&gone)],
             WriteOperationConfig::default(),
             None,
             Initiator::User,
@@ -85,7 +87,13 @@ async fn a_local_delete_of_a_file_that_is_already_gone_completes() {
     assert_eq!(complete.files_processed, 0);
     assert_eq!(
         skipped_gone(&events),
-        vec![(gone.display().to_string(), SourceItemOutcome::Skipped, true)],
+        // The source as the start took it (app text, `C:/…` on Windows), so the pane that
+        // sent it matches its own row: ❌ never the OS's `C:\…` spelling.
+        vec![(
+            crate::testing::app_path_of(&gone).into_string(),
+            SourceItemOutcome::Skipped,
+            true
+        )],
         "the gone source is reported removed, so search snapshots drop it"
     );
 }
@@ -103,7 +111,11 @@ async fn a_local_delete_deletes_what_is_there_and_reports_what_was_already_gone(
     engine
         .delete_files_start(
             Arc::clone(&events) as Arc<dyn OperationEventSink>,
-            vec![gone_a, present.clone(), gone_b],
+            vec![
+                crate::testing::app_path_of(&gone_a),
+                crate::testing::app_path_of(&present),
+                crate::testing::app_path_of(&gone_b),
+            ],
             WriteOperationConfig::default(),
             None,
             Initiator::User,
@@ -137,7 +149,7 @@ async fn a_delete_with_nothing_gone_carries_no_already_gone_note() {
     engine
         .delete_files_start(
             Arc::clone(&events) as Arc<dyn OperationEventSink>,
-            vec![present],
+            vec![crate::testing::app_path_of(&present)],
             WriteOperationConfig::default(),
             None,
             Initiator::User,
@@ -153,7 +165,7 @@ async fn a_delete_with_nothing_gone_carries_no_already_gone_note() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_volume_delete_of_an_item_that_is_already_gone_completes() {
     let volume = Arc::new(InMemoryVolume::new("testshare"));
-    volume.create_file(Path::new("/here.txt"), b"here").await.expect("file");
+    volume.create_file(app_path!("/here.txt"), b"here").await.expect("file");
     let engine = TestOperations::new();
     let volume_id = format!("already-gone-volume-{}", std::process::id());
     engine.volumes().register(&volume_id, volume.clone() as Arc<dyn Volume>);
@@ -162,7 +174,7 @@ async fn a_volume_delete_of_an_item_that_is_already_gone_completes() {
     engine
         .delete_files_start(
             Arc::clone(&events) as Arc<dyn OperationEventSink>,
-            vec![PathBuf::from("/here.txt"), PathBuf::from("/gone.txt")],
+            vec![app_path!("/here.txt").to_owned(), app_path!("/gone.txt").to_owned()],
             WriteOperationConfig::default(),
             Some(volume_id),
             Initiator::User,
@@ -173,7 +185,7 @@ async fn a_volume_delete_of_an_item_that_is_already_gone_completes() {
 
     let complete = settled_completion(&events).await;
     assert!(
-        !volume.exists(Path::new("/here.txt")).await,
+        !volume.exists(app_path!("/here.txt")).await,
         "the item that was there is deleted"
     );
     assert_eq!(
@@ -196,7 +208,7 @@ async fn a_trash_of_an_item_that_is_already_gone_completes_without_a_refusal() {
     engine
         .trash_files_start(
             Arc::clone(&events) as Arc<dyn OperationEventSink>,
-            vec![gone],
+            vec![crate::testing::app_path_of(&gone)],
             None,
             WriteOperationConfig::default(),
             Initiator::User,
@@ -308,7 +320,7 @@ impl Volume for ProbeCountingVolume {
     fn name(&self) -> &str {
         self.inner.name()
     }
-    fn root(&self) -> &Path {
+    fn root(&self) -> &AppPath {
         self.inner.root()
     }
     fn as_any(&self) -> &dyn std::any::Any {
@@ -316,36 +328,45 @@ impl Volume for ProbeCountingVolume {
     }
     fn list_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         on_progress: Option<&'a (dyn Fn(cmdr_fs::volume::ListingProgress) + Sync)>,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
         self.inner.list_directory(path, on_progress)
     }
     fn get_metadata<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
+        let path_app = path;
+        let path_std = path.as_std_legacy();
+        let path: &Path = &path_std;
         self.count(path);
-        self.inner.get_metadata(path)
+        self.inner.get_metadata(path_app)
     }
-    fn exists<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+    fn exists<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
         self.inner.exists(path)
     }
     fn is_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<bool, VolumeError>> + Send + 'a>> {
+        let path_app = path;
+        let path_std = path.as_std_legacy();
+        let path: &Path = &path_std;
         self.count(path);
-        self.inner.is_directory(path)
+        self.inner.is_directory(path_app)
     }
     fn entry_kind<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<EntryKind, VolumeError>> + Send + 'a>> {
+        let path_app = path;
+        let path_std = path.as_std_legacy();
+        let path: &Path = &path_std;
         self.count(path);
-        self.inner.entry_kind(path)
+        self.inner.entry_kind(path_app)
     }
-    fn delete<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
+    fn delete<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         self.inner.delete(path)
     }
 }
@@ -364,17 +385,17 @@ async fn a_volume_delete_probes_each_selected_item_once() {
     });
     volume
         .inner
-        .create_file(Path::new("/file.txt"), b"x")
+        .create_file(app_path!("/file.txt"), b"x")
         .await
         .expect("file");
     volume
         .inner
-        .create_directory(Path::new("/folder"))
+        .create_directory(app_path!("/folder"))
         .await
         .expect("folder");
     volume
         .inner
-        .create_file(Path::new("/folder/child.txt"), b"y")
+        .create_file(app_path!("/folder/child.txt"), b"y")
         .await
         .expect("child");
     let engine = TestOperations::new();
@@ -385,7 +406,7 @@ async fn a_volume_delete_probes_each_selected_item_once() {
     engine
         .delete_files_start(
             Arc::clone(&events) as Arc<dyn OperationEventSink>,
-            vec![PathBuf::from("/file.txt"), PathBuf::from("/folder")],
+            vec![app_path!("/file.txt").to_owned(), app_path!("/folder").to_owned()],
             WriteOperationConfig::default(),
             Some(volume_id),
             Initiator::User,
@@ -397,11 +418,11 @@ async fn a_volume_delete_probes_each_selected_item_once() {
     let complete = settled_completion(&events).await;
     assert_eq!(complete.already_gone, None);
     assert!(
-        !volume.inner.exists(Path::new("/file.txt")).await,
+        !volume.inner.exists(app_path!("/file.txt")).await,
         "the file is deleted"
     );
     assert!(
-        !volume.inner.exists(Path::new("/folder")).await,
+        !volume.inner.exists(app_path!("/folder")).await,
         "the folder is deleted"
     );
     assert_eq!(
@@ -439,7 +460,7 @@ fn register_walking_preview(engine: &TestOperations, preview_id: &str) {
         Arc::new(ScanPreviewState {
             cancelled: std::sync::atomic::AtomicBool::new(false),
             progress_interval: Duration::from_millis(50),
-            mac_only: cmdr_fs::mac_only_files::MacOnlyFiles::Include,
+            os_junk: cmdr_fs::os_junk_files::OsJunkFiles::Include,
         }),
     );
 }
@@ -472,7 +493,7 @@ async fn a_volume_delete_whose_preview_found_the_item_gone_completes() {
     engine
         .delete_files_start(
             Arc::clone(&events) as Arc<dyn OperationEventSink>,
-            vec![gone.clone()],
+            vec![crate::testing::app_path_of(&gone)],
             WriteOperationConfig {
                 preview_id: Some(preview_id.clone()),
                 ..WriteOperationConfig::default()
@@ -510,7 +531,7 @@ async fn a_local_delete_whose_preview_found_the_item_gone_completes() {
     engine
         .delete_files_start(
             Arc::clone(&events) as Arc<dyn OperationEventSink>,
-            vec![gone.clone()],
+            vec![crate::testing::app_path_of(&gone)],
             WriteOperationConfig {
                 preview_id: Some(preview_id.clone()),
                 ..WriteOperationConfig::default()
@@ -529,6 +550,7 @@ async fn a_local_delete_whose_preview_found_the_item_gone_completes() {
 
 /// The preview's "missing" steps aside only for an operation whose goal is the
 /// absence. A copy of a missing source still fails on it.
+#[cfg(unix)] // `scan_bridge_tests` drives `LocalPosixVolume`.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_copy_whose_preview_found_a_source_missing_still_fails() {
     let engine = TestOperations::new();
@@ -566,7 +588,7 @@ impl Volume for RacingVolume {
     fn name(&self) -> &str {
         self.inner.name()
     }
-    fn root(&self) -> &Path {
+    fn root(&self) -> &AppPath {
         self.inner.root()
     }
     fn as_any(&self) -> &dyn std::any::Any {
@@ -574,46 +596,59 @@ impl Volume for RacingVolume {
     }
     fn list_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         on_progress: Option<&'a (dyn Fn(cmdr_fs::volume::ListingProgress) + Sync)>,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
-            let listing = self.inner.list_directory(path, on_progress).await;
+            let path_app = path;
+            let path_std = path.as_std_legacy();
+            let path: &Path = &path_std;
+            let listing = self.inner.list_directory(path_app, on_progress).await;
             if let Some(vanishes) = &self.vanishes_after_listing
                 && vanishes.parent() == Some(path)
-                && self.inner.exists(vanishes).await
+                && self.inner.exists(&AppPath::legacy_unchecked(vanishes)).await
             {
-                self.inner.delete(vanishes).await.expect("another app takes it");
+                self.inner
+                    .delete(&AppPath::legacy_unchecked(vanishes))
+                    .await
+                    .expect("another app takes it");
             }
             listing
         })
     }
     fn get_metadata<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
         self.inner.get_metadata(path)
     }
-    fn exists<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+    fn exists<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
         self.inner.exists(path)
     }
     fn is_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<bool, VolumeError>> + Send + 'a>> {
         self.inner.is_directory(path)
     }
     fn entry_kind<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<EntryKind, VolumeError>> + Send + 'a>> {
         self.inner.entry_kind(path)
     }
-    fn delete<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
+    fn delete<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
+        let path_app = path;
+        let path_std = path.as_std_legacy();
+        let path: &Path = &path_std;
         if self.delete_answers_not_found.as_deref() == Some(path) {
-            return Box::pin(async move { Err(VolumeError::NotFound(path.display().to_string())) });
+            return Box::pin(async move {
+                let path_std = path_app.as_std_legacy();
+                let path: &Path = &path_std;
+                Err(VolumeError::NotFound(path.display().to_string()))
+            });
         }
-        self.inner.delete(path)
+        self.inner.delete(path_app)
     }
 }
 
@@ -625,11 +660,15 @@ async fn racing_folder(vanishes: Option<&str>, answers_not_found: Option<&str>) 
     });
     volume
         .inner
-        .create_directory(Path::new("/folder"))
+        .create_directory(app_path!("/folder"))
         .await
         .expect("folder");
     for name in ["/folder/a.txt", "/folder/b.txt"] {
-        volume.inner.create_file(Path::new(name), b"x").await.expect("file");
+        volume
+            .inner
+            .create_file(&AppPath::legacy_unchecked(Path::new(name)), b"x")
+            .await
+            .expect("file");
     }
     volume
 }
@@ -644,7 +683,7 @@ async fn delete_on(volume: &Arc<RacingVolume>, label: &str) -> Arc<CollectorEven
     engine
         .delete_files_start(
             Arc::clone(&events) as Arc<dyn OperationEventSink>,
-            vec![PathBuf::from("/folder")],
+            vec![app_path!("/folder").to_owned()],
             WriteOperationConfig::default(),
             Some(volume_id),
             Initiator::User,
@@ -671,7 +710,7 @@ async fn a_volume_delete_carries_on_past_a_file_that_vanished_after_the_walk() {
     let complete = settled_completion(&events).await;
     assert_eq!(complete.files_processed, 2, "the vanished file counts as done");
     assert!(
-        !volume.inner.exists(Path::new("/folder")).await,
+        !volume.inner.exists(app_path!("/folder")).await,
         "the folder is deleted"
     );
     let sources = events.source_items_done.lock_ignore_poison();
@@ -701,5 +740,5 @@ async fn a_volume_delete_answering_not_found_for_an_entry_still_there_fails() {
             errors[0].error
         );
     }
-    assert!(volume.inner.exists(Path::new("/folder/b.txt")).await, "it stays");
+    assert!(volume.inner.exists(app_path!("/folder/b.txt")).await, "it stays");
 }

@@ -133,13 +133,12 @@ arms (`esté` / `estén`, `escrito` / `escritos`).
 
 ## Ruta copiada (`fileExplorer.clipboard.copiedPath`)
 
-The path renders below, so: `Ruta copiada, ya está en el portapapeles:` (no possessive).
+The path follows: `Ruta copiada, ya está en el portapapeles:` (no possessive).
 
 ## Cola de operaciones (`queue.*`, `commands.queueShow.*`, `fileOperations.transferProgress.queue*`, `fileOperations.transferProgress.backgroundedToast`)
 
 It lists deletes and renames too, and pairs with `Registro de operaciones`. `queueShow.label` is the bare title (❌
-`Mostrar la cola…`). Feminine head noun: swapping it means redoing every `esta`. `transferencia` still names a copy or
-move.
+`Mostrar la cola…`). Feminine: a swap redoes every `esta`. `transferencia` still names a copy or move.
 
 ## El chip y el aviso de operación sin terminar (`queue.chip.*`, `queue.failureToast.*`, `queue.row.dismiss*`, `queue.toolbar.dismissAll`)
 
@@ -321,9 +320,9 @@ Choose an app… → `Seleccionar app…`.
 
 ## Servidores (`servers.*`, `fileExplorer.navigation.connectionTooltip*`/`disconnect*`/`forget*`/`server*Toast`/`pinRefusedToast`/`networkVolume`, `commands.servers*`, `shortcuts.scope.servers`/`places`, `goToPath.dialog.opensServer`/`addsServer`, `menu.network.pinToSwitcher`/`unpin`, `settings.section.servers`/`adb`, `settings.summary.servers`/`adb`, `settings.servers.*`, `settings.adb.*`, `settings.appearance.tintSmb.*`)
 
-- **Hub**: `Servidores` names the row (`la lista Servidores`, unquoted), `Red` only the group. Places → `Ubicaciones`
-  (Finder; it covers buckets, ❌ `Recursos compartidos`). `Último uso` (❌ `Última conexión`: English chose "used").
-  discovery → `detección` (❌ `descubrimiento`, a finding).
+- **Servers**: `Servidores` names the row (`la lista Servidores`, unquoted), `Red` only the group. Places →
+  `Ubicaciones` (Finder; it covers buckets, ❌ `Recursos compartidos`). `Último uso` (❌ `Última conexión`: it says
+  "used"). discovery → `detección` (❌ `descubrimiento`, a finding).
 - **Pin**: `fijar` / `desfijar` (❌ Safari's `anclar`; move all five together); `Desfijar del selector` twins
   `Fijar en el selector`, quoted bare in `pinHint.body`. Trusted → `de confianza` (❌ `fiable`, a certificate verdict).
 - **Keys**: SSH key → `clave` (❌ `llave`: passkeys, `llavero`); fingerprint → `huella digital` (❌ bare `huella`, Touch
@@ -331,13 +330,14 @@ Choose an app… → `Seleccionar app…`.
   subject; `Trust and connect` names what (`la clave`, `el certificado`). Owner → `quien posee el servidor`; "something
   between you and it" → `hay algo entre tú y él`, no MITM jargon.
 - **Forget**: confirmations name the type first (`¿Olvidar el recurso compartido {name}?`) so `lo` / `montado` agree;
-  the toasts say `olvidar` too (`Cmdr ha olvidado {hostName}`). `No había ninguna contraseña guardada de {name}.`
-  (imperfect, matter-of-fact). Busy tooltips copy `ejectBusyTooltip`.
+  the toasts say `olvidar` too (`Cmdr ha olvidado {hostName}`). `No había ninguna contraseña guardada de {name}.` Busy
+  tooltips copy `ejectBusyTooltip`.
 - **Account**: `como {username}` / `como invitado`; `Entrar como invitado`; `Iniciar sesión como…`.
   `Sin conexión con {name}`: no participle on `{name}`. `needsStoredSecret` is impersonal (`e inicia sesión`).
-- **Sheet**: titles infinitive (`Añadir servidor` / `Iniciar sesión en {name}` / `Editar {name}`). `i18n-terms` forces
-  many values: search the catalog first. Locked identity → `son los que identifican este servidor` (the sheet has its
-  own `Nombre` field), naming actions as their buttons (`olvidar`, `añadir`).
+  `hub.status.notConnected` → `No conectado` (❌ `Sin conexión`: a lost link).
+- **Sheet**: titles infinitive (`Añadir servidor` / `Iniciar sesión en {name}` / `Editar {name}`). Locked identity →
+  `son los que identifican este servidor` (the sheet has its own `Nombre` field), naming actions as their buttons
+  (`olvidar`, `añadir`).
 - **Folders**: start folder → `Carpeta inicial` (❌ `carpeta de inicio`, home). `Dónde se abre el servidor.`: naming
   `la carpeta` makes `Déjalo vacío` read "empty the folder". `usará la cuenta y el host como nombre` (❌
   `por su cuenta`).
@@ -494,3 +494,13 @@ does. Multi-rename help: `On`/`Off` → `Activado`/`Desactivado`; caret → `cur
   `el 3.º carácter` would need the `3.er` apocope. A bare option label keeps `#.º`. From the end: `último`, `penúltimo`,
   `el carácter # desde el final`. Range edges are `Inicio` / `Fin` (`Inicio` as in the counter).
 - Presets reorder with `Subir` / `Bajar`: a place in a list, not run order, so not the queue's `Adelantar`.
+
+## Háblame de esto (`aboutThis.*`, `commands.fileTellMeAbout.*`, `ai.cloudConsent.aboutThis.*`)
+
+- `Háblame de esto` (draft `Háblame más de esto.`), the card `la tarjeta`. AI take → `comentario de la IA` (❌
+  `veredicto`/`valoración`); deeper read → `lectura más a fondo`. A record is a claim: `Según macOS, esto se descargó…`,
+  `según consta`, `No consta nada`, noun `anotación` (❌ `registro`, the log).
+- `{what}` / `{kind}` / `{folder}` get no participle: `se copió aquí`, `datos de {app}`, `{kind}, según su nombre`,
+  `{folder}, que crea el sistema`. `{who}` nests `{kind}` so the verb conjugates (`Copiaste` / `copió`). Finder folder
+  names from live `SystemFolderLocalizations` es.lproj (`Biblioteca`, `Pública`; es-419 `Público`, `Videos`). Ticket →
+  `ticket de notarización` (tentative).

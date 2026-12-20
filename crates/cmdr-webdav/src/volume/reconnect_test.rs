@@ -301,7 +301,7 @@ async fn the_switch_off_leaves_a_reachable_server_alone() {
         return;
     }
     let volume = connect_fixture("APACHE", 13480).await;
-    let hello = volume.root().join("hello.txt");
+    let hello = at(&volume, "hello.txt");
     volume.set_auto_reconnect(false);
     assert_eq!(volume.unattended_reconnect().await, UnattendedReconnect::SwitchOff);
 
@@ -349,7 +349,7 @@ async fn switching_the_switch_on_revives_a_volume_that_is_already_down() {
         return;
     }
     let volume = connect_fixture("APACHE", 13480).await;
-    let hello = volume.root().join("hello.txt");
+    let hello = at(&volume, "hello.txt");
     volume.set_auto_reconnect(false);
 
     // The client drops and an operation NOTICES, which is what leaves the volume

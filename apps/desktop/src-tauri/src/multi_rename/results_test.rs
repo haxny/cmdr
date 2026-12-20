@@ -109,7 +109,10 @@ async fn results_with_nowhere_to_write_is_refused_and_the_sheet_goes_on() {
     let results_dir = path.parent().expect("the file sits in a folder");
     std::fs::create_dir_all(results_dir.parent().expect("the cache folder")).expect("the cache folder");
     // Private, as Results makes it, so the squatter below is what refuses.
+    #[cfg(unix)] // A POSIX 0700 mode.
     let _ = std::os::unix::fs::DirBuilderExt::mode(&mut std::fs::DirBuilder::new(), 0o700).create(results_dir);
+    #[cfg(not(unix))]
+    let _ = std::fs::create_dir(results_dir);
     std::fs::create_dir(&path).expect("a folder at the Results file's name");
     let preview = app_multi_rename()
         .preview(&session.session_id, &keep_names())

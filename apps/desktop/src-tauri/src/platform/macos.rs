@@ -1,6 +1,13 @@
 //! The macOS arm of the platform-identity seam.
 
 use super::PlatformCapabilities;
+use super::PlatformConventions;
+use super::conventions::{Desktop, conventions_on};
+
+/// The macOS row: Apple's alert layout and keys, the system menu bar, VoiceOver.
+pub(crate) fn conventions() -> PlatformConventions {
+    conventions_on(Desktop::Macos)
+}
 
 /// Everything: each surface was built on a macOS API (Quick Look, `NSWorkspace`, File Provider,
 /// TCC, the Finder Sync extension, LaunchServices, the overlay title bar of
@@ -21,16 +28,22 @@ pub(crate) fn capabilities() -> PlatformCapabilities {
         dock_pin: true,
         cli_command: true,
         overlay_title_bar: true,
+        // `NSVisualEffectView` behind the child windows.
+        window_material: true,
         image_indexing: true,
         local_network_permission: true,
         local_ai: true,
         safe_save_files: true,
         app_bundles: true,
         full_screen: true,
+        // The bar is the system's, so there's nothing of Cmdr's to hide.
+        hideable_menu_bar: false,
         homebrew_cask: true,
         global_shortcuts: true,
-        // The Mach queries behind both readings (`task_info`, `mach_vm_region`, `thread_info`).
-        process_diagnostics: true,
+        // The Mach queries behind the memory map (`task_info`, `mach_vm_region`).
+        memory_diagnostics: true,
+        // `proc_pidinfo` per thread (`cmdr_fs::process_cpu`).
+        cpu_diagnostics: true,
     }
 }
 
@@ -58,6 +71,10 @@ pub(crate) fn macos_at_least(major: i64, minor: i64) -> bool {
     });
     (running_major, running_minor) >= (major, minor)
 }
+
+/// Nothing to set: a bare WKWebView has no browser keys of its own (reload, find, and print are a
+/// host app's menu items, and Cmdr's menus bind what it wants).
+pub(crate) fn prepare_webview(_webview: &tauri::Webview<tauri::Wry>) {}
 
 #[cfg(test)]
 mod tests {

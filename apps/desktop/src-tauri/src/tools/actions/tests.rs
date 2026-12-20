@@ -1,7 +1,5 @@
 //! Tests for executor module.
 
-use std::path::Path;
-
 use super::app::{TabMoveAck, TabMoveRefusal, parse_tab_move_response, parse_tab_opened_response, tab_move_result};
 use super::nav::{
     GoToFailure, PaneChoice, SelectableVolume, nav_result, pane_reports_volume, resolve_volume_selector,
@@ -26,7 +24,8 @@ fn test_tool_error_internal() {
 
 #[test]
 fn test_user_path_param_expands_tilde() {
-    let home = dirs::home_dir().expect("home dir").to_string_lossy().to_string();
+    // The home folder's app path (`C:/Users/…` on Windows), which the expansion answers in.
+    let home = cmdr_fs::tilde::home_folder().expect("home dir");
 
     // Pre-fix, `~/Downloads` passed through raw and failed the existence check.
     let params = json!({"path": "~/Downloads"});
@@ -206,9 +205,11 @@ fn test_is_virtual_path() {
 #[tokio::test]
 async fn test_validate_path_exists() {
     // Local existing path passes
-    assert!(validate_path_exists("/tmp").await.is_ok());
+    let dir = crate::test_support::AppTestDir::new("validate_path_exists");
+    assert!(validate_path_exists(dir.app_path().as_str()).await.is_ok());
     // Local missing path is invalid_params
-    let err = validate_path_exists("/nonexistent/path/xyz").await.unwrap_err();
+    let missing = format!("{}/nonexistent/path/xyz", dir.app_path().as_str());
+    let err = validate_path_exists(&missing).await.unwrap_err();
     assert_eq!(err.code, INVALID_PARAMS);
     // Virtual paths skip the check entirely
     assert!(validate_path_exists("mtp://device/DCIM").await.is_ok());
@@ -268,10 +269,10 @@ fn a_rename_refuses_what_the_git_portal_serves() {
 #[test]
 fn test_path_exists_validation() {
     // Test that Path::new().exists() works as expected for our validation
-    assert!(Path::new("/").exists(), "Root should exist");
-    assert!(Path::new("/tmp").exists(), "Temp dir should exist");
+    let temp = crate::test_support::TestDir::new("path_exists_validation");
+    assert!(temp.exists(), "Temp dir should exist");
     assert!(
-        !Path::new("/nonexistent/path/that/does/not/exist").exists(),
+        !temp.join("nonexistent/path/that/does/not/exist").exists(),
         "Nonexistent path should not exist"
     );
 }
@@ -597,7 +598,7 @@ fn select_volume_result_says_the_folder_is_stalled() {
 
 // === pane_reports_volume: a switch landed when the pane reports the volume's id ===
 
-fn servers_hub() -> SelectableVolume {
+fn servers_volume() -> SelectableVolume {
     SelectableVolume {
         id: "network".to_string(),
         name: crate::volume_listing::SERVERS_VOLUME_NAME.to_string(),
@@ -606,20 +607,20 @@ fn servers_hub() -> SelectableVolume {
 }
 
 #[test]
-fn the_servers_hub_lands_whatever_language_the_pane_names_it_in() {
-    // Regression: Czech pushes "Servery", so comparing names failed every select of the hub.
-    assert!(pane_reports_volume(Some("network"), Some("Servery"), &servers_hub()));
+fn the_servers_volume_lands_whatever_language_the_pane_names_it_in() {
+    // Regression: Czech pushes "Servery", so comparing names failed every select of `Servers`.
+    assert!(pane_reports_volume(Some("network"), Some("Servery"), &servers_volume()));
     assert!(pane_reports_volume(
         Some("network"),
         Some("Servery > testshare"),
-        &servers_hub()
+        &servers_volume()
     ));
 }
 
 #[test]
 fn another_volume_is_not_the_one_selected_even_under_the_same_name() {
-    assert!(!pane_reports_volume(Some("root"), Some("Servers"), &servers_hub()));
-    assert!(!pane_reports_volume(None, None, &servers_hub()));
+    assert!(!pane_reports_volume(Some("root"), Some("Servers"), &servers_volume()));
+    assert!(!pane_reports_volume(None, None, &servers_volume()));
 }
 
 #[test]

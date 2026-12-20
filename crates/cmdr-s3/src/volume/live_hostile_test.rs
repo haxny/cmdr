@@ -8,8 +8,8 @@
 //! `apps/desktop/test/s3-servers/live.sh all live_hostile`. Findings:
 //! `docs/notes/s3/live-hostile-2026-10.md`.
 
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::ops::ControlFlow;
-use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -19,6 +19,7 @@ use unicode_normalization::UnicodeNormalization as _;
 use super::S3Volume;
 use super::live_hostile_support::*;
 use super::live_support::*;
+use super::test_support::at;
 use super::testing::{BytesSource, distant_mtime, read_back};
 
 fn names() -> Vec<String> {
@@ -54,6 +55,16 @@ fn names() -> Vec<String> {
     .into_iter()
     .map(str::to_string)
     .collect()
+}
+
+/// `rel` (holding a `.` or `..` name) under `volume`'s root, spelled as the old
+/// untyped callers handed it: a typed app path refuses such a name, so it
+/// reaches the volume only through the bridge. ❗ Goes with the bridge: once no
+/// caller can hand a volume a `..`, these cells pin the typed refusal instead
+/// (the app resolves `..` before a path exists, `docs/specs/app-path-plan.md`
+/// § "Typed and pasted `..`").
+fn dotted(volume: &S3Volume, rel: &str) -> AppPathBuf {
+    AppPath::legacy_unchecked(std::path::Path::new(&format!("{}/{rel}", volume.root().as_str()))).into_owned()
 }
 
 /// The names `live`'s provider refuses outright: GCS object names can't hold
@@ -193,7 +204,7 @@ async fn live_hostile_names_round_trip() {
         // refused. A key one byte past the ceiling is the server's to refuse.
         let resolved = write(
             &volume,
-            &at(&volume, &format!("{folder}/sub/../dots.txt")),
+            &dotted(&volume, &format!("{folder}/sub/../dots.txt")),
             WriteMode::CreateNew,
             b"dots".to_vec(),
         )
@@ -207,7 +218,7 @@ async fn live_hostile_names_round_trip() {
         live.delete_each(&client, &[format!("{folder}/dots.txt")]).await;
         let escape = write(
             &volume,
-            &at(&volume, "../escape.txt"),
+            &dotted(&volume, "../escape.txt"),
             WriteMode::CreateNew,
             b"no".to_vec(),
         )
@@ -407,7 +418,7 @@ fn big_size(live: &Live) -> u64 {
 }
 
 /// Everything a stream at `offset` yields, and the total it names.
-async fn read_from(volume: &S3Volume, path: &Path, offset: u64) -> Result<(Vec<u8>, StreamLength), VolumeError> {
+async fn read_from(volume: &S3Volume, path: &AppPath, offset: u64) -> Result<(Vec<u8>, StreamLength), VolumeError> {
     let mut stream = volume.open_read_stream_at_offset(path, offset).await?;
     let mut bytes = Vec::new();
     while let Some(piece) = stream.next_chunk().await {
@@ -590,7 +601,7 @@ async fn live_hostile_scale() {
         let sizes_right = rows.as_ref().is_ok_and(|r| {
             r.iter()
                 .filter(|e| !e.is_directory)
-                .all(|e| e.size == Some(e.path.len() as u64 - volume.root().as_os_str().len() as u64 - 1))
+                .all(|e| e.size == Some(e.path.len() as u64 - volume.root().as_str().len() as u64 - 1))
         });
         m.check(
             files.as_ref().ok() == Some(&1150)
@@ -625,7 +636,7 @@ async fn live_hostile_scale() {
             format!("{work:?}"),
         );
 
-        let paths: Vec<PathBuf> = keys.iter().map(|key| at(&volume, key)).collect();
+        let paths: Vec<AppPathBuf> = keys.iter().map(|key| at(&volume, key)).collect();
         let started = std::time::Instant::now();
         let deleted = volume.delete_files(&paths).await;
         let failures = deleted.iter().filter(|r| r.is_err()).count();
@@ -746,7 +757,7 @@ async fn live_hostile_metadata() {
         let distant = secs(distant_mtime());
         let now = secs(SystemTime::now());
         let near_now = |t: Option<u64>| t.is_some_and(|t| t.abs_diff(now) < 3600);
-        let mtime_of = |path: PathBuf| {
+        let mtime_of = |path: AppPathBuf| {
             let volume = &volume;
             async move { volume.get_metadata(&path).await.ok().and_then(|e| e.modified_at) }
         };

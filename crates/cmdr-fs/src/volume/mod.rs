@@ -11,6 +11,7 @@
 //! implementation here is [`InMemoryVolume`], which needs no host at all and is
 //! what a test reaches for.
 
+use crate::app_path::{AppPath, AppPathBuf, NotAnAppPath, PathFlavor, PathKind, RelativeAppPath};
 use crate::entry::FileEntry;
 use crate::metadata::{CarriedMetadata, MetadataClasses, MetadataReport, Unblock};
 use std::future::Future;
@@ -43,7 +44,7 @@ pub trait Volume: Send + Sync {
 
     /// Returns the root path of this volume: the ACTIVE mount root of the
     /// registry entry it sits in, when it sits in one.
-    fn root(&self) -> &Path;
+    fn root(&self) -> &AppPath;
 
     /// Builds an equivalent volume rooted at `new_root`, or `None` when this
     /// backend can't change root without rebuilding its transport.
@@ -66,7 +67,7 @@ pub trait Volume: Send + Sync {
     /// it builds the answer, and `SmbVolume` does exactly that: it re-points the
     /// watcher that the whole share (not any one mount) owns. Call it once, at the
     /// moment of promotion, and install what it returns.
-    fn rerooted(&self, _new_root: &Path) -> Option<Arc<dyn Volume>> {
+    fn rerooted(&self, _new_root: &AppPath) -> Option<Arc<dyn Volume>> {
         None
     }
 
@@ -139,7 +140,7 @@ pub trait Volume: Send + Sync {
     /// mount root, `MtpVolume` → device serial (one USB pipe), `SmbVolume` →
     /// `server+port+share` id. Never parse a `volume_id` string here.
     fn lane_key(&self) -> LaneKey {
-        LaneKey::new(self.root().to_string_lossy().into_owned())
+        LaneKey::new(self.root().as_std_legacy().to_string_lossy().into_owned())
     }
 
     // ========================================
@@ -156,7 +157,7 @@ pub trait Volume: Send + Sync {
     /// flooding the IPC layer.
     fn list_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>>;
 
@@ -175,12 +176,51 @@ pub trait Volume: Send + Sync {
     /// Default impl delegates to `list_directory`, dropping the token.
     fn list_directory_with_cancel<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
         cancel: Option<&'a CancellationToken>,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
         let _ = cancel;
         self.list_directory(path, on_progress)
+    }
+
+    /// Lists `path` for a pane listing the person opened (navigating onto it, Retry):
+    /// the one read that may cost what only a person's ask justifies.
+    ///
+    /// Every other reader (an agent's `list_dir`, About, a size walk, a respell after a
+    /// backend swap) goes through [`list_directory_with_cancel`](Self::list_directory_with_cancel).
+    /// A backend whose listing dials a server or reads the Keychain answers those from what
+    /// it already holds, and dials only here: a server's share list
+    /// (`apps/desktop/src-tauri/src/network/share_list_volume.rs`), where listing signs in
+    /// to the server and #324 forbids that for anything but the person opening it.
+    ///
+    /// The engine's pane open calls this (`cmdr_listing`'s `list_as_stored`); a re-read of
+    /// an open pane goes through [`list_directory_for_refresh`](Self::list_directory_for_refresh).
+    /// Default: [`list_directory_with_cancel`](Self::list_directory_with_cancel), since for
+    /// every other backend the two reads cost the same.
+    fn list_directory_for_pane<'a>(
+        &'a self,
+        path: &'a AppPath,
+        on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
+        cancel: Option<&'a CancellationToken>,
+    ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
+        self.list_directory_with_cancel(path, on_progress, cancel)
+    }
+
+    /// Lists `path` for a full re-read of an open listing (⌘R, the MCP `refresh`, a watcher
+    /// rescan, a write op's top-up): each comes because the caller thinks the cache may be
+    /// stale. Same entries as [`list_directory`](Self::list_directory), except where the
+    /// backend's cheap listing can lag what the entry itself says; there it asks the entries
+    /// most likely to lag. Today that's the Windows local disk, whose directory records hold a
+    /// file another program has open for writing at its old size and modified time until that
+    /// handle closes (#1387, `crates/cmdr-local/DETAILS.md` § "The Windows sibling").
+    ///
+    /// Default: the plain listing, no progress.
+    fn list_directory_for_refresh<'a>(
+        &'a self,
+        path: &'a AppPath,
+    ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
+        self.list_directory(path, None)
     }
 
     /// Lists `path` the way a transfer reads it as its SOURCE: the plain listing
@@ -195,7 +235,7 @@ pub trait Volume: Send + Sync {
     /// such entries.
     fn list_directory_as_source<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
         self.list_directory(path, None)
     }
@@ -218,7 +258,7 @@ pub trait Volume: Send + Sync {
     /// device; ❌ never around a device round trip (`ScanListingClock`).
     fn list_directory_for_scan<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         cancel: Option<&'a CancellationToken>,
         clock: &'a ScanListingClock,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
@@ -266,9 +306,9 @@ pub trait Volume: Send + Sync {
     /// own lookups already fold.
     fn find_stored_spelling<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         cancel: Option<&'a CancellationToken>,
-    ) -> Pin<Box<dyn Future<Output = Result<Option<PathBuf>, VolumeError>> + Send + 'a>> {
+    ) -> Pin<Box<dyn Future<Output = Result<Option<AppPathBuf>, VolumeError>> + Send + 'a>> {
         let _ = (path, cancel);
         Box::pin(async { Ok(None) })
     }
@@ -279,7 +319,7 @@ pub trait Volume: Send + Sync {
     /// Default: [`IndexWalk::unless_link`], so a real directory is walked and a link
     /// never is. A backend overrides this to keep trees out of its walks (a phone's
     /// `/proc`), or to name the link that IS its storage (a phone's `/sdcard`).
-    fn index_walk(&self, dir: &Path, is_symlink: bool) -> IndexWalk {
+    fn index_walk(&self, dir: &AppPath, is_symlink: bool) -> IndexWalk {
         let _ = dir;
         IndexWalk::unless_link(is_symlink)
     }
@@ -312,13 +352,22 @@ pub trait Volume: Send + Sync {
     /// Gets metadata for a single path (relative to volume root).
     fn get_metadata<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>>;
+
+    /// Whether [`get_metadata`](Self::get_metadata) lists the whole parent
+    /// folder to answer for one item, so a handful of stats in one folder costs
+    /// a handful of listings. The listing engine re-reads the folder once
+    /// instead of statting several of its items. Default `false`: a backend
+    /// with a real single-item stat. MTP says `true` (it has no by-name lookup).
+    fn stat_lists_the_parent(&self) -> bool {
+        false
+    }
 
     /// Checks if a path exists (relative to volume root): [`presence`](Self::presence)
     /// as a plain yes/no, where "couldn't tell" is a no. The right fold for a
     /// conflict check; ❌ the wrong one wherever "no" means "deleted".
-    fn exists<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+    fn exists<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
         Box::pin(async move { self.presence(path).await.is_present() })
     }
 
@@ -334,7 +383,7 @@ pub trait Volume: Send + Sync {
     /// more cheaply (a bare protocol `stat`, an in-memory index) or when its
     /// truth differs: `LocalPosixVolume` uses `symlink_metadata`, because a
     /// BROKEN symlink is still a thing on disk the user can see and delete.
-    fn presence<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = Presence> + Send + 'a>> {
+    fn presence<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = Presence> + Send + 'a>> {
         Box::pin(async move { Presence::of(&self.get_metadata(path).await) })
     }
 
@@ -345,7 +394,7 @@ pub trait Volume: Send + Sync {
     /// Same reasons to override as [`presence`](Self::presence).
     fn is_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<bool, VolumeError>> + Send + 'a>> {
         Box::pin(async move { self.get_metadata(path).await.map(|entry| entry.is_directory) })
     }
@@ -363,7 +412,7 @@ pub trait Volume: Send + Sync {
     /// follows links, or when a bare `lstat` is cheaper than full metadata.
     fn entry_kind<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<EntryKind, VolumeError>> + Send + 'a>> {
         Box::pin(async move { self.get_metadata(path).await.map(|entry| EntryKind::of(&entry)) })
     }
@@ -378,10 +427,28 @@ pub trait Volume: Send + Sync {
     /// the source has no bytes for it.
     fn read_link_target<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<Option<PathBuf>, VolumeError>> + Send + 'a>> {
         let _ = path;
         Box::pin(async { Err(VolumeError::NotSupported) })
+    }
+
+    /// What `<path>/..` names on this volume, for a `..` typed or pasted after a
+    /// name (`/x/link/../y`; the app's typed-path resolver asks it once per such
+    /// `..`, at the input boundary).
+    ///
+    /// Default: the lexical parent ([`dot_dot::lexical_parent`]), right for every
+    /// backend with no links, and for Windows, where Win32 resolves `..` by text
+    /// before the filesystem sees it. A backend whose OS resolves `..` physically
+    /// (the local POSIX disk, SFTP) overrides it with
+    /// [`dot_dot::parent_across_links`]: the link TARGET's parent when the last name
+    /// is a symlink. ❗ A name that doesn't exist is no link, so a typed path with a
+    /// missing folder still reaches its nearest existing ancestor.
+    fn parent_for_dot_dot<'a>(
+        &'a self,
+        path: &'a AppPath,
+    ) -> Pin<Box<dyn Future<Output = Result<AppPathBuf, VolumeError>> + Send + 'a>> {
+        Box::pin(async move { Ok(dot_dot::lexical_parent(path)) })
     }
 
     /// Whether this backend knows how to make a symlink at all. A cheap gate, so a
@@ -401,7 +468,7 @@ pub trait Volume: Send + Sync {
     /// `NotSupported`.
     fn create_symlink<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         target: &'a Path,
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         let _ = (path, target);
@@ -417,9 +484,25 @@ pub trait Volume: Send + Sync {
     /// node ids; `LocalPosixVolume` answers with one `lstat`.
     fn node_identity<'a>(
         &'a self,
-        _path: &'a Path,
+        _path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<Option<NodeIdentity>, VolumeError>> + Send + 'a>> {
         Box::pin(async { Ok(None) })
+    }
+
+    /// Which node a walk reaches at `path`, following every link on the way,
+    /// the last name's included, or `None` when the backend can't say (or the
+    /// path can't be read).
+    ///
+    /// The copy engine asks it before following a link into a folder: a link
+    /// whose folder is one the walk is already inside makes the tree endless
+    /// (ERR-BGEKC). Defaults to `None`, which leaves such a link followed, the
+    /// honest answer for a backend whose links never reach the engine as links;
+    /// the local backends answer with one `stat` ([`crate::file_identity::FileId::at`]).
+    fn reached_node<'a>(
+        &'a self,
+        _path: &'a AppPath,
+    ) -> Pin<Box<dyn Future<Output = Option<crate::file_identity::FileId>> + Send + 'a>> {
+        Box::pin(async { None })
     }
 
     // ========================================
@@ -456,7 +539,7 @@ pub trait Volume: Send + Sync {
     /// Default: `NotSupported`.
     fn create_file<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         content: &'a [u8],
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         let _ = (path, content);
@@ -466,7 +549,7 @@ pub trait Volume: Send + Sync {
     /// Creates a directory.
     fn create_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         let _ = path;
         Box::pin(async { Err(VolumeError::NotSupported) })
@@ -522,12 +605,14 @@ pub trait Volume: Send + Sync {
     /// merely slower, so that direction stays unpinned.
     fn create_directory_all<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<DirectoryCreation, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
+            let path_std = path.as_std_legacy();
+            let path: &Path = &path_std;
             // Collect the missing ancestors, walking leaf→root until we reach
-            // one that already exists (or run out). A component with no file
-            // name (the volume root `/`, an empty path, or `.`) has nothing to
+            // one that already exists (or run out). A component with no
+            // filename (the volume root `/`, an empty path, or `.`) has nothing to
             // create above it — the root always exists — so it stops the walk.
             // ❗ "Exists" has to mean "leads to a directory": a bare `exists()`
             // stops at a FILE just as happily, and the walk then answers
@@ -549,7 +634,7 @@ pub trait Volume: Send + Sync {
             // be created before its parent.
             let mut leaf = DirectoryCreation::AlreadyExisted;
             for (index, dir) in missing.iter().enumerate().rev() {
-                match self.create_directory(dir).await {
+                match self.create_directory(&AppPath::legacy_unchecked(dir)).await {
                     Ok(()) => {
                         if index == 0 {
                             leaf = DirectoryCreation::Created;
@@ -603,7 +688,7 @@ pub trait Volume: Send + Sync {
     /// (ADB's sync protocol), and for every read-only backend.
     fn apply_metadata<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         carried: &'a CarriedMetadata,
         modified: Option<std::time::SystemTime>,
     ) -> Pin<Box<dyn Future<Output = MetadataReport> + Send + 'a>> {
@@ -622,7 +707,7 @@ pub trait Volume: Send + Sync {
     /// Finder-made zip's `__MACOSX` sidecar or a tar's pax records.
     fn folder_metadata<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         wanted: MetadataClasses,
     ) -> Pin<Box<dyn Future<Output = CarriedMetadata> + Send + 'a>> {
         let _ = (path, wanted);
@@ -642,7 +727,7 @@ pub trait Volume: Send + Sync {
     ///
     /// Default [`Unblock::NothingToClear`], with no I/O: a backend whose items
     /// can't wear a blocker.
-    fn clear_blockers<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = Unblock> + Send + 'a>> {
+    fn clear_blockers<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = Unblock> + Send + 'a>> {
         let _ = path;
         Box::pin(async { Unblock::NothingToClear })
     }
@@ -670,7 +755,7 @@ pub trait Volume: Send + Sync {
     /// `crates/cmdr-operations/src/transfer/volume/cleanup.rs`.
     ///
     /// Default: `NotSupported`.
-    fn delete<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
+    fn delete<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         let _ = path;
         Box::pin(async { Err(VolumeError::NotSupported) })
     }
@@ -685,7 +770,7 @@ pub trait Volume: Send + Sync {
     /// Default impl delegates to `delete`, dropping the token.
     fn delete_with_cancel<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         cancel: Option<&'a CancellationToken>,
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         let _ = cancel;
@@ -709,7 +794,7 @@ pub trait Volume: Send + Sync {
     /// every backend where a name holds one thing.
     fn delete_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         cancel: Option<&'a CancellationToken>,
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         self.delete_with_cancel(path, cancel)
@@ -742,8 +827,8 @@ pub trait Volume: Send + Sync {
     /// only).
     fn rename<'a>(
         &'a self,
-        from: &'a Path,
-        to: &'a Path,
+        from: &'a AppPath,
+        to: &'a AppPath,
         force: bool,
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         let _ = (from, to, force);
@@ -765,7 +850,7 @@ pub trait Volume: Send + Sync {
     /// [`renames_can_copy`](Self::renames_can_copy).
     fn rename_work<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<RenameWork, VolumeError>> + Send + 'a>> {
         let _ = path;
         Box::pin(async { Ok(RenameWork::OneCall) })
@@ -792,10 +877,13 @@ pub trait Volume: Send + Sync {
     /// request whatever the nesting.
     fn tally_subtree<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         cap: u64,
     ) -> Pin<Box<dyn Future<Output = Result<SubtreeTally, VolumeError>> + Send + 'a>> {
-        Box::pin(server_side::tally_by_listing(self, path, cap))
+        Box::pin(async move {
+            let path_std = path.as_std_legacy();
+            server_side::tally_by_listing(self, &path_std, cap).await
+        })
     }
 
     /// Deletes several FILES, answering one result per path, in order.
@@ -813,7 +901,7 @@ pub trait Volume: Send + Sync {
     )]
     fn delete_files<'a>(
         &'a self,
-        paths: &'a [PathBuf],
+        paths: &'a [AppPathBuf],
     ) -> Pin<Box<dyn Future<Output = Vec<Result<(), VolumeError>>> + Send + 'a>> {
         Box::pin(async move {
             let mut results = Vec::with_capacity(paths.len());
@@ -861,7 +949,7 @@ pub trait Volume: Send + Sync {
     fn notify_mutation<'a>(
         &'a self,
         volume_id: &'a str,
-        parent_path: &'a Path,
+        parent_path: &'a AppPath,
         mutation: MutationEvent,
     ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
         let _ = (volume_id, parent_path, mutation);
@@ -917,6 +1005,14 @@ pub trait Volume: Send + Sync {
     /// backend.
     fn backend_kind(&self) -> BackendKind {
         BackendKind::Local
+    }
+
+    /// How this volume's native API spells names, which picks the escape alphabet a path on
+    /// it takes. Defaults to the backend's ([`BackendKind::namer`]); a backend whose volumes
+    /// differ answers per volume (an archive: a 7z names in UTF-16, a zip or tar in bytes).
+    /// The operation log reads a pre-escape row through it (`VolumeLookup::namer`).
+    fn namer(&self) -> crate::app_path::Namer {
+        self.backend_kind().namer()
     }
 
     /// What a "Sign in" affordance on this volume may ask for, **right now**.
@@ -1094,7 +1190,7 @@ pub trait Volume: Send + Sync {
     /// from outside (`cmdr_fs::deadline`), ❌ never by dropping this future.
     fn read_xattr_many<'a>(
         &'a self,
-        paths: &'a [PathBuf],
+        paths: &'a [AppPathBuf],
         _name: &'a str,
         _mode: XattrReadMode,
     ) -> Pin<Box<dyn Future<Output = Vec<XattrAnswer>> + Send + 'a>> {
@@ -1105,7 +1201,7 @@ pub trait Volume: Send + Sync {
     /// [`VolumeError::NotFound`], and is ❌ never created.
     fn write_xattr<'a>(
         &'a self,
-        _path: &'a Path,
+        _path: &'a AppPath,
         _name: &'a str,
         _value: &'a [u8],
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
@@ -1118,7 +1214,7 @@ pub trait Volume: Send + Sync {
     /// ❗ so clearing tags writes an empty plist instead (`tags.rs`).
     fn remove_xattr<'a>(
         &'a self,
-        _path: &'a Path,
+        _path: &'a AppPath,
         _name: &'a str,
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         Box::pin(async { Err(VolumeError::NotSupported) })
@@ -1159,7 +1255,7 @@ pub trait Volume: Send + Sync {
     /// tolerate.
     ///
     /// Default `None`: a new backend claims coverage explicitly or gets none.
-    fn listing_watch_coverage(&self, _path: &Path) -> WatchCoverage {
+    fn listing_watch_coverage(&self, _path: &AppPath) -> WatchCoverage {
         WatchCoverage::None
     }
 
@@ -1176,7 +1272,7 @@ pub trait Volume: Send + Sync {
     ///
     /// Called on the listing open path, after the read: cheap and non-blocking,
     /// detach any I/O. Default `None`: nothing to keep.
-    fn watch_listing(&self, _path: &Path) -> Option<ListingWatch> {
+    fn watch_listing(&self, _path: &AppPath) -> Option<ListingWatch> {
         None
     }
 
@@ -1190,8 +1286,8 @@ pub trait Volume: Send + Sync {
     ///
     /// Default: `path` verbatim, for a backend with one spelling. Must be pure and
     /// cheap: it runs on every listing lookup.
-    fn listing_path(&self, path: &Path) -> PathBuf {
-        path.to_path_buf()
+    fn listing_path(&self, path: &AppPath) -> AppPathBuf {
+        path.to_owned()
     }
 
     // ========================================
@@ -1224,7 +1320,7 @@ pub trait Volume: Send + Sync {
     /// [`supports_share_links`](Self::supports_share_links) `true`.
     fn share_link<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         expires_in: ShareLinkExpiry,
     ) -> Pin<Box<dyn Future<Output = Result<ShareLink, VolumeError>> + Send + 'a>> {
         let _ = (path, expires_in);
@@ -1268,7 +1364,7 @@ pub trait Volume: Send + Sync {
     /// it. ❗ Filling a date it doesn't claim fails
     /// `conformance::assert_listing_dates_are_claimed`. Each backend's answer:
     /// `crates/cmdr-fs/DETAILS.md` § "Which dates each volume lists".
-    fn supported_dates<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = SupportedDates> + Send + 'a>> {
+    fn supported_dates<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = SupportedDates> + Send + 'a>> {
         let _ = path;
         Box::pin(async { SupportedDates::NONE })
     }
@@ -1377,7 +1473,7 @@ pub trait Volume: Send + Sync {
     /// O(n²). A planner that sees `true` should extract the subtree in ONE
     /// sequential pass. Default `false` keeps the existing per-entry behavior for
     /// random-access backends.
-    fn extraction_is_sequential(&self, _path: &Path) -> bool {
+    fn extraction_is_sequential(&self, _path: &AppPath) -> bool {
         false
     }
 
@@ -1396,7 +1492,7 @@ pub trait Volume: Send + Sync {
     )]
     fn open_sequential_extract<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn SequentialExtract>, VolumeError>> + Send + 'a>> {
         let _ = path;
         Box::pin(async { Err(VolumeError::NotSupported) })
@@ -1412,7 +1508,7 @@ pub trait Volume: Send + Sync {
     /// goes through. ❌ Don't reach for this from an operation's pre-flight.
     fn scan_for_copy<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<CopyScanResult, VolumeError>> + Send + 'a>> {
         let _ = path;
         Box::pin(async { Err(VolumeError::NotSupported) })
@@ -1427,7 +1523,7 @@ pub trait Volume: Send + Sync {
     /// which is where every backend's real batch strategy lives.
     fn scan_for_copy_batch<'a>(
         &'a self,
-        paths: &'a [PathBuf],
+        paths: &'a [AppPathBuf],
     ) -> Pin<Box<dyn Future<Output = Result<BatchScanResult, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
             let boundary = ScanBoundary::silent();
@@ -1456,8 +1552,8 @@ pub trait Volume: Send + Sync {
     ///
     /// ❗ **Ask `boundary.leaves_out(name, is_directory)` of every LISTED child
     /// first**, and skip one it answers `true` for: neither counted, recorded, nor
-    /// walked. That's how a transfer that skips Mac-only files (`.DS_Store`, `._*`,
-    /// `crate::mac_only_files`) gets totals that match what it writes. A selected
+    /// walked. That's how a transfer that skips OS junk files (`.DS_Store`, `Thumbs.db`,
+    /// `crate::os_junk_files`) gets totals that match what it writes. A selected
     /// top-level path is never asked. The per-path default below can't honor it
     /// (it sees only totals), so a backend with directories overrides this.
     ///
@@ -1480,7 +1576,7 @@ pub trait Volume: Send + Sync {
     /// inside its own recursion at the same time.
     fn scan_for_copy_batch_with_boundary<'a>(
         &'a self,
-        paths: &'a [PathBuf],
+        paths: &'a [AppPathBuf],
         boundary: &'a ScanBoundary<'a>,
     ) -> Pin<Box<dyn Future<Output = Result<BatchScanResult, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
@@ -1503,7 +1599,7 @@ pub trait Volume: Send + Sync {
                 aggregate.dir_count += scan.dir_count;
                 aggregate.total_bytes += scan.total_bytes;
                 aggregate.dedup_bytes += scan.dedup_bytes;
-                boundary.subtree(path, &scan).await?;
+                boundary.subtree(&path.as_std_legacy(), &scan).await?;
                 per_path.push((path.clone(), scan));
             }
             Ok(BatchScanResult {
@@ -1532,7 +1628,7 @@ pub trait Volume: Send + Sync {
     fn scan_for_conflicts<'a>(
         &'a self,
         source_items: &'a [SourceItemInfo],
-        dest_path: &'a Path,
+        dest_path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<ScanConflict>, VolumeError>> + Send + 'a>> {
         let _ = (source_items, dest_path);
         Box::pin(async { Err(VolumeError::NotSupported) })
@@ -1565,7 +1661,7 @@ pub trait Volume: Send + Sync {
     /// on. The pane's indicator and the space poller keep the volume's figure.
     fn get_space_info_at<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<SpaceInfo, VolumeError>> + Send + 'a>> {
         let _ = path;
         self.get_space_info()
@@ -1580,7 +1676,7 @@ pub trait Volume: Send + Sync {
     /// ❌ never answers a guess. The transfer pre-flight asks this BEFORE it
     /// measures space, so a folder nothing can be written to never reads as a full
     /// one.
-    fn write_access_at<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = WriteAccess> + Send + 'a>> {
+    fn write_access_at<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = WriteAccess> + Send + 'a>> {
         let _ = path;
         Box::pin(async { WriteAccess::Unknown })
     }
@@ -1603,7 +1699,7 @@ pub trait Volume: Send + Sync {
     /// Returns the local filesystem path if this volume is backed by one.
     /// Used to optimize local-to-local copies using native OS APIs (such as copyfile on macOS).
     /// Returns None for non-local volumes (MTP, S3, FTP, etc.).
-    fn local_path(&self) -> Option<PathBuf> {
+    fn local_path(&self) -> Option<AppPathBuf> {
         None
     }
 
@@ -1612,7 +1708,7 @@ pub trait Volume: Send + Sync {
     /// then reads as the desktop words its own disk's, `~/Documents` and
     /// `/Applications` rather than `<volume name>/…`. `None` for every real
     /// backend; the local disk is recognized by its `local_path` instead.
-    fn stands_in_for_own_disk(&self) -> Option<&Path> {
+    fn stands_in_for_own_disk(&self) -> Option<&AppPath> {
         None
     }
 
@@ -1626,7 +1722,7 @@ pub trait Volume: Send + Sync {
     /// It's a question about the volume's backing, so the engine asks it without
     /// knowing which backend it holds, and the backend never reads its own
     /// parent's metadata.
-    fn local_backing_file(&self) -> Option<&Path> {
+    fn local_backing_file(&self) -> Option<&AppPath> {
         None
     }
 
@@ -1741,7 +1837,7 @@ pub trait Volume: Send + Sync {
     )]
     fn open_read_stream<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
         let _ = path;
         Box::pin(async { Err(VolumeError::NotSupported) })
@@ -1763,7 +1859,7 @@ pub trait Volume: Send + Sync {
     )]
     fn open_read_stream_with_hint<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         size_hint: Option<u64>,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
         let _ = size_hint;
@@ -1787,7 +1883,7 @@ pub trait Volume: Send + Sync {
     )]
     fn open_read_stream_for_copy<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         size_hint: Option<u64>,
         ask: crate::metadata::MetadataAsk,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
@@ -1811,7 +1907,7 @@ pub trait Volume: Send + Sync {
     )]
     fn open_read_stream_for_scan<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         size_hint: Option<u64>,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
         self.open_read_stream_with_hint(path, size_hint)
@@ -1840,7 +1936,7 @@ pub trait Volume: Send + Sync {
     )]
     fn open_read_stream_at_offset<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         offset: u64,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
         let _ = (path, offset);
@@ -1884,7 +1980,7 @@ pub trait Volume: Send + Sync {
     )]
     fn resume_read_stream<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         version: &'a SourceVersion,
         offset: u64,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
@@ -1895,7 +1991,7 @@ pub trait Volume: Send + Sync {
             let stream = self.open_read_stream_at_offset(path, offset).await?;
             match stream.source_version() {
                 Some(now) if version.is_same_as(&now) == Some(true) => Ok(stream),
-                _ => Err(VolumeError::SourceChanged(path.display().to_string())),
+                _ => Err(VolumeError::SourceChanged(path.as_std_legacy().display().to_string())),
             }
         })
     }
@@ -1927,7 +2023,7 @@ pub trait Volume: Send + Sync {
     )]
     fn read_range<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         offset: u64,
         len: usize,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<u8>, VolumeError>> + Send + 'a>> {
@@ -1950,7 +2046,7 @@ pub trait Volume: Send + Sync {
     )]
     fn open_random_reader<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeRandomReader>, VolumeError>> + Send + 'a>> {
         let _ = path;
         Box::pin(async { Err(VolumeError::NotSupported) })
@@ -2227,7 +2323,7 @@ pub trait Volume: Send + Sync {
     /// Enforced by `conformance::assert_landed_time_agrees_with_get_metadata`.
     fn write_from_stream<'a>(
         &'a self,
-        dest: &'a Path,
+        dest: &'a AppPath,
         mode: WriteMode,
         length: StreamLength,
         stream: Box<dyn VolumeReadStream>,
@@ -2273,7 +2369,7 @@ pub trait Volume: Send + Sync {
     /// Default `NotSupported`.
     fn continue_write_from_stream<'a>(
         &'a self,
-        target: &'a Path,
+        target: &'a AppPath,
         at: u64,
         length: StreamLength,
         stream: Box<dyn VolumeReadStream>,
@@ -2330,8 +2426,8 @@ pub trait Volume: Send + Sync {
     /// asks it.
     fn copy_within<'a>(
         &'a self,
-        from: &'a Path,
-        to: &'a Path,
+        from: &'a AppPath,
+        to: &'a AppPath,
         on_progress: &'a (dyn Fn(u64, u64) -> std::ops::ControlFlow<()> + Sync),
     ) -> Pin<Box<dyn Future<Output = Result<u64, VolumeError>> + Send + 'a>> {
         let _ = (from, to, on_progress);
@@ -2367,8 +2463,8 @@ pub trait Volume: Send + Sync {
     fn copy_on_server<'a>(
         &'a self,
         source: &'a dyn Volume,
-        from: &'a Path,
-        to: &'a Path,
+        from: &'a AppPath,
+        to: &'a AppPath,
         mode: WriteMode,
         progress: &'a dyn ServerCopyProgress,
     ) -> Pin<Box<dyn Future<Output = Result<StreamWritten, VolumeError>> + Send + 'a>> {
@@ -2445,7 +2541,87 @@ pub fn root_anchored(root: &Path, path: &Path) -> PathBuf {
     if path.starts_with(root) {
         return path.to_path_buf();
     }
-    root.join(path.strip_prefix("/").unwrap_or(path))
+    let rel = path.strip_prefix("/").unwrap_or(path);
+    // A root spelled with `/` alone (a remote `sftp://…/srv`, an in-memory `/srv`, a
+    // drive's app spelling `C:/x`) takes the rest with a `/`, as POSIX's `Path::join` did:
+    // Windows' join put a `\` into it (`sftp://…/srv\photos`), which no remote root reads
+    // back. A native root holding `\` keeps the native join.
+    match (root.to_str(), rel.to_str()) {
+        (Some(root_text), Some(rel_text)) if !root_text.contains('\\') && rel.is_relative() && !rel.has_root() => {
+            if root_text.is_empty() || root_text.ends_with('/') {
+                PathBuf::from(format!("{root_text}{rel_text}"))
+            } else {
+                PathBuf::from(format!("{root_text}/{rel_text}"))
+            }
+        }
+        _ => root.join(rel),
+    }
+}
+
+/// [`root_anchored`] for wire text and a typed root: the same three rules, answering a
+/// canonical app path. The text is app spelling (a pane's path, the transfer dialog's
+/// destination box), so its escapes are live.
+///
+/// - Every spelling of "the volume root" (empty, `.`, `/`, `//`) is `root` itself.
+/// - Text that parses as a path on `root`'s volume ([`AppPath::is_on_volume`]: whole
+///   names, a UNC server and share without case) is that path, normalized.
+/// - Text that names a path on ANOTHER volume (its own scheme, drive, or UNC root, or a
+///   folder beside this volume's root on the same server) is refused as
+///   [`AnchorRefusal::OffVolume`], ❌ never hung off `root` as a chain of names.
+/// - Anything else is volume-relative: its `/` and `.` names go, and the rest hangs off
+///   `root`. A POSIX `/x` is volume-relative under every root (the transfer dialog's
+///   spelling). `/` is the only separator, so a Windows host never reads a remote name's
+///   `\` as one.
+///
+/// Where the `std::path` form passes a `..` through for the OS to resolve (off the volume,
+/// past a symlink), this one refuses it, typed: a `..` is the volume's to answer
+/// (`docs/specs/app-path-plan.md` § "Typed and pasted `..`").
+///
+/// # Errors
+///
+/// [`AnchorRefusal::OffVolume`] for another volume's path, and
+/// [`AnchorRefusal::NotAppPath`] for a `..` name ([`NotAnAppPath::DotName`]) or what
+/// [`AppPath::join_relative`] refuses (a drive or UNC root takes no name holding `\`).
+pub fn anchor_at_root(root: &AppPath, wire: &str) -> Result<AppPathBuf, AnchorRefusal> {
+    let root = root.to_canonical()?;
+    // A POSIX `/x` is also tried where the host reads only drives (the in-memory volume's
+    // `/` root on Windows); against a drive root it's no path on that volume, so relative.
+    if let Ok(path) = AppPathBuf::from_wire(wire).or_else(|_| AppPathBuf::parse(wire, PathFlavor::Posix)) {
+        if path.is_on_volume(&root) {
+            return Ok(path);
+        }
+        if path.kind() != PathKind::Posix {
+            return Err(AnchorRefusal::OffVolume);
+        }
+    }
+    let mut tail = String::with_capacity(wire.len());
+    for name in wire.split('/') {
+        match name {
+            "" | "." => continue,
+            ".." => return Err(NotAnAppPath::DotName.into()),
+            _ => {}
+        }
+        if !tail.is_empty() {
+            tail.push('/');
+        }
+        tail.push_str(name);
+    }
+    Ok(root.join_relative(RelativeAppPath::new(&tail)?)?)
+}
+
+/// Why [`anchor_at_root`] has no path on the volume for some wire text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AnchorRefusal {
+    /// The text is a path on another volume: a scheme, drive, or UNC path off this one.
+    OffVolume,
+    /// The text, or the path it hangs off the root, is no app path.
+    NotAppPath(NotAnAppPath),
+}
+
+impl From<NotAnAppPath> for AnchorRefusal {
+    fn from(why: NotAnAppPath) -> Self {
+        Self::NotAppPath(why)
+    }
 }
 
 // Shared data types (`VolumeError`, `SpaceInfo`, `CopyScanResult`, `MutationEvent`,
@@ -2459,11 +2635,14 @@ mod child_name;
 mod connection;
 mod connection_cell;
 mod connection_reporter;
+pub mod descent;
+pub mod dot_dot;
 mod entry_kind;
 mod error;
 pub mod http_session;
 mod ids;
 mod in_memory;
+pub mod link_walk;
 pub mod listing_progress;
 pub mod liveness;
 mod locked_container;
@@ -2496,6 +2675,9 @@ mod transfer_hold;
 mod transport_fault;
 mod types;
 mod usb_speed;
+pub mod windows_device_change;
+pub mod windows_eject;
+pub mod windows_volume_ids;
 mod write_progress;
 mod xattr_read_mode;
 
@@ -2521,7 +2703,7 @@ pub mod host;
 
 pub use capabilities::VolumeCapabilities;
 pub use channel_stream::ChannelReadStream;
-pub use child_name::{ChildName, NotAChildName};
+pub use child_name::{ChildName, NameFlavor, NotAChildName};
 pub use connection::{BackendKind, ConnectionState, DeviceReadiness, DeviceUnavailableReason, MountClass, SignInShape};
 pub use connection_cell::{CellState, ConnectionCell};
 pub use connection_reporter::{ConnectionReporter, ReportedState};
@@ -2540,14 +2722,17 @@ pub use locked_container::LockedContainer;
 pub use mkdir_all::{LeadsTo, MadeDirectories, MakesDirectories};
 pub use node_identity::NodeIdentity;
 pub use password_locked::{PasswordForgotten, PasswordLocked, UnlockOutcome};
-pub use patching::{PatchSource, patch_created, patch_deleted, patch_mutation, patch_renamed};
+pub use patching::{
+    PatchSource, patch_created, patch_created_at, patch_deleted, patch_deleted_at, patch_modified_at, patch_mutation,
+    patch_mutation_at, patch_renamed, patch_renamed_at,
+};
 pub use read_stream::{SequentialExtract, VolumeRandomReader, VolumeReadStream};
 pub use remote_paths::{
     RemoteRefuser, ServerPath, adb_app_root, adb_serial_of_path, nfs_app_root, refuser_of_path, s3_app_root,
     server_of_path, sftp_app_root, webdav_app_root, without_s3_key_ids,
 };
 pub use retirement::{Retirement, Retires, SelfHandle};
-pub use root_echo::{RootEcho, root_echo};
+pub use root_echo::{RootEcho, root_echo, root_echo_at};
 pub use routed::{ResolvedVolume, RoutedKind};
 pub use scan_boundary::{ScanBoundary, stopped as scan_stopped};
 pub use scan_listing_clock::{ScanListingClock, ScanListingClockPause};
@@ -2579,9 +2764,19 @@ mod in_memory_stream_test;
 #[cfg(test)]
 mod in_memory_test;
 #[cfg(test)]
+mod link_walk_test;
+#[cfg(test)]
+mod list_alloc_ceiling_test;
+#[cfg(test)]
 mod listing_progress_test;
 #[cfg(test)]
 mod password_locked_test;
+#[cfg(test)]
+mod path_arithmetic_pin_test;
+#[cfg(test)]
+mod path_helper_pin_test;
+#[cfg(test)]
+mod path_order_pin_test;
 #[cfg(test)]
 mod read_window_test;
 #[cfg(test)]

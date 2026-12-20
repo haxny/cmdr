@@ -13,20 +13,24 @@
 //! payloads go out through a [`ListingWire`] (`AppHandle` in the app, a collector
 //! in tests), the bookkeeping through [`ListingEndEffects`].
 
-use std::path::{Path, PathBuf};
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 
 use serde::{Deserialize, Serialize};
 use tauri_specta::Event;
 
 use cmdr_fs::volume::friendly_error::{
-    ListingError, archive_needs_password_listing_error, archive_unreadable_listing_error, enrich_with_provider,
-    listing_error_for_restricted_empty_root, listing_error_from_volume_error,
+    ListingError, archive_needs_password_listing_error, archive_unreadable_listing_error, enrich_with_provider_at,
+    listing_error_at, listing_error_for_restricted_empty_root_at,
 };
 use cmdr_fs::volume::{ListingPhase, ListingProgress, VolumeError};
 use cmdr_listing::ListingId;
 use cmdr_listing::StalledOn;
 use cmdr_listing::host::{ListingEnd, ListingEvents};
 use cmdr_listing::{DirectoryDiffBatch, SortColumn};
+
+use crate::network::share_list_volume::ShareListAccount;
+use crate::network::smb_share_parent::ShareParent;
+use crate::network::top_folder_parent::TopFolderParent;
 
 // ============================================================================
 // Wire payloads
@@ -68,6 +72,24 @@ pub struct ListingCompleteEvent {
     /// it's a date this volume doesn't record. The pane keeps its requested
     /// column; this only says which date its rows follow.
     pub effective_sort_by: SortColumn,
+    /// Where `..` leads out of an SMB share, on a listing of the share's top folder
+    /// (#1238); `None` for every other listing. It rides the listing so the pane knows
+    /// whether its top folder has a `..` row in the frame its rows land, and so every
+    /// top-folder listing refreshes the answer: one asked before the share's mount was
+    /// up never sticks (`network/smb_share_parent.rs`).
+    pub share_parent: Option<ShareParent>,
+    /// Whether the listed folder is its volume's root (`listed_path == volume_root`, in the
+    /// backend's own spelling): the pane's `..` question, ❌ never a string compare of the
+    /// pane's path with `volume_root`, whose spellings drift (`s3://k@h:443` beside
+    /// `s3://k@h:443/`).
+    pub at_volume_top: bool,
+    /// Where `..` leads when it isn't the folder above: out of a server's top folder (a share
+    /// list, a share, a place, a bucket; `network/top_folder_parent.rs`). `None` elsewhere.
+    pub top_folder_parent: Option<TopFolderParent>,
+    /// Who a server's share list (`smb://<server>` on the `network` volume) signed in as,
+    /// for the pane's "as `<account>`"; `None` for every other listing, and for a share list
+    /// answered from the cache, which doesn't say. Memory only, read on the way out.
+    pub share_list_account: Option<ShareListAccount>,
 }
 
 /// Error event payload
@@ -82,6 +104,9 @@ pub struct ListingErrorEvent {
     /// Typed, word-free classification when available. `None` for internal errors
     /// (task panics). The FE renders all copy from this.
     pub error: Option<ListingError>,
+    /// Where `..` leads from the folder that failed, when it's a server's top folder
+    /// (`network/top_folder_parent.rs`): the error screen's way up, with no listing to carry it.
+    pub top_folder_parent: Option<TopFolderParent>,
 }
 
 /// Cancelled event payload
@@ -156,10 +181,10 @@ pub(crate) trait ListingWire: Send + Sync {
     fn emit_progress(&self, listing_id: &str, loaded_count: usize, phase: Option<ListingPhase>);
     fn emit_read_complete(&self, listing_id: &str, total_count: usize);
     fn emit_complete(&self, event: ListingCompleteEvent);
-    fn emit_error(&self, listing_id: &str, message: String, error: Option<ListingError>);
+    fn emit_error(&self, event: ListingErrorEvent);
     fn emit_cancelled(&self, listing_id: &str);
     fn emit_diff(&self, listing_id: &str, batches: Vec<DirectoryDiffBatch>);
-    fn emit_respelled(&self, listing_id: &str, path: &Path);
+    fn emit_respelled(&self, listing_id: &str, path: &AppPath);
 }
 
 impl ListingWire for tauri::AppHandle {
@@ -199,18 +224,13 @@ impl ListingWire for tauri::AppHandle {
         let _ = event.emit(self);
     }
 
-    fn emit_error(&self, listing_id: &str, message: String, error: Option<ListingError>) {
+    fn emit_error(&self, event: ListingErrorEvent) {
         // PII-free analytics: a listing failed with a categorized error. Only the
         // category enum crosses; never the path, message, or any provider detail.
-        if let Some(category) = error_analytics_category(error.as_ref()) {
+        if let Some(category) = error_analytics_category(event.error.as_ref()) {
             crate::analytics::events::capture("error_encountered", serde_json::json!({ "category": category }));
         }
-        let _ = ListingErrorEvent {
-            listing_id: listing_id.to_string(),
-            message,
-            error,
-        }
-        .emit(self);
+        let _ = event.emit(self);
     }
 
     fn emit_cancelled(&self, listing_id: &str) {
@@ -231,10 +251,10 @@ impl ListingWire for tauri::AppHandle {
         }
     }
 
-    fn emit_respelled(&self, listing_id: &str, path: &Path) {
+    fn emit_respelled(&self, listing_id: &str, path: &AppPath) {
         let event = ListingRespelledEvent {
             listing_id: listing_id.to_string(),
-            path: path.to_string_lossy().into_owned(),
+            path: path.as_str().to_owned(),
         };
         if let Err(e) = event.emit(self) {
             // allowed-log-private: Tauri's emit error, which names no path
@@ -261,33 +281,96 @@ pub(crate) fn error_analytics_category(error: Option<&ListingError>) -> Option<S
 /// answers with [`AppListingEndEffects`]; a test records the calls.
 pub(crate) trait ListingEndEffects: Send + Sync {
     /// Records a failed listing into the MCP recent-errors ring.
-    fn record_recent_error(&self, listing_id: &str, volume_id: &str, path: &Path, message: &str, error: &ListingError);
+    fn record_recent_error(
+        &self,
+        listing_id: &str,
+        volume_id: &str,
+        path: &AppPath,
+        message: &str,
+        error: &ListingError,
+    );
     /// Records a `PermissionDenied` path as possibly TCC-restricted.
-    fn record_denial(&self, path: &Path);
+    fn record_denial(&self, path: &AppPath);
     /// Drops `path` from the TCC-restricted set.
-    fn clear_restricted(&self, path: &Path);
+    fn clear_restricted(&self, path: &AppPath);
     /// Hands a listing's error to the volume's stale-mount check.
     fn note_root_failure(&self, volume_id: &str, error: &VolumeError);
+    /// Where `..` leads out of the SMB share behind `volume_id`, for a listing of its
+    /// top folder. ❗ Memory and the cached mount table only: it runs on the listing's
+    /// way out.
+    fn share_parent(&self, volume_id: &str) -> Option<ShareParent>;
+    /// Where `..` leads from `path` on `volume_id` when it isn't the folder above
+    /// (`network::top_folder_parent::top_folder_parent_of`), `share` being what
+    /// [`Self::share_parent`] said. ❗ Memory, the stores, and the mount table only.
+    fn top_folder_parent(
+        &self,
+        volume_id: &str,
+        path: &AppPath,
+        at_volume_top: bool,
+        share: Option<&ShareParent>,
+    ) -> Option<TopFolderParent>;
+    /// The root of the volume `volume_id`, for a failed listing that carries none. Memory only.
+    fn volume_root(&self, volume_id: &str) -> Option<AppPathBuf>;
+    /// The account the share list at `path` on `volume_id` signed in as, or `None` when
+    /// it's no share list. ❗ Memory only: it runs on every listing's way out.
+    fn share_list_account(&self, volume_id: &str, path: &AppPath) -> Option<ShareListAccount>;
 }
 
 /// The app's answers to [`ListingEndEffects`].
 pub(crate) struct AppListingEndEffects;
 
 impl ListingEndEffects for AppListingEndEffects {
-    fn record_recent_error(&self, listing_id: &str, volume_id: &str, path: &Path, message: &str, error: &ListingError) {
-        crate::ui_state::listing_errors::record(listing_id, volume_id, &path.to_string_lossy(), message, Some(error));
+    fn record_recent_error(
+        &self,
+        listing_id: &str,
+        volume_id: &str,
+        path: &AppPath,
+        message: &str,
+        error: &ListingError,
+    ) {
+        crate::ui_state::listing_errors::record(listing_id, volume_id, path.as_str(), message, Some(error));
     }
 
-    fn record_denial(&self, path: &Path) {
-        crate::restricted_paths::record_denial(path);
+    // The TCC-restricted set is the OS's, keyed by native paths: a path with no
+    // native spelling (a server URL) is never TCC-gated, so it has nothing to
+    // record or clear.
+    fn record_denial(&self, path: &AppPath) {
+        if let Ok(native) = path.to_native() {
+            crate::restricted_paths::record_denial(native);
+        }
     }
 
-    fn clear_restricted(&self, path: &Path) {
-        crate::restricted_paths::clear_path(path);
+    fn clear_restricted(&self, path: &AppPath) {
+        if let Ok(native) = path.to_native() {
+            crate::restricted_paths::clear_path(native);
+        }
     }
 
     fn note_root_failure(&self, volume_id: &str, error: &VolumeError) {
         crate::file_system::volume::note_root_failure(volume_id, error);
+    }
+
+    fn share_parent(&self, volume_id: &str) -> Option<ShareParent> {
+        crate::network::smb_share_parent::share_parent_of(volume_id)
+    }
+
+    fn top_folder_parent(
+        &self,
+        volume_id: &str,
+        path: &AppPath,
+        at_volume_top: bool,
+        share: Option<&ShareParent>,
+    ) -> Option<TopFolderParent> {
+        crate::network::top_folder_parent::top_folder_parent_of(volume_id, path.as_str(), at_volume_top, share)
+    }
+
+    fn volume_root(&self, volume_id: &str) -> Option<AppPathBuf> {
+        let volume = crate::file_system::volume::manager::get_volume_manager().get(volume_id)?;
+        Some(volume.root().to_owned())
+    }
+
+    fn share_list_account(&self, volume_id: &str, path: &AppPath) -> Option<ShareListAccount> {
+        crate::network::share_list_volume::listed_account(volume_id, path)
     }
 }
 
@@ -325,27 +408,47 @@ impl<W: ListingWire, E: ListingEndEffects> TauriListingEvents<W, E> {
         // of a blank pane. Real "I have zero files at the volume root" is rare enough
         // that this hint is acceptable noise, and the FE shows a "Try again" button.
         if end.empty_at_volume_root
-            && let Some(listing_error) = listing_error_for_restricted_empty_root(end.volume_id, end.listed_path)
+            && let Some(listing_error) = listing_error_for_restricted_empty_root_at(end.volume_id, end.listed_path)
         {
             let message = listing_error.raw_detail.clone();
             self.effects
                 .record_recent_error(listing_id, end.volume_id, end.listed_path, &message, &listing_error);
-            self.wire.emit_error(listing_id, message, Some(listing_error));
+            let top_folder_parent = self
+                .effects
+                .top_folder_parent(end.volume_id, end.listed_path, true, None);
+            self.wire.emit_error(ListingErrorEvent {
+                listing_id: listing_id.to_string(),
+                message,
+                error: Some(listing_error),
+                top_folder_parent,
+            });
             return;
         }
+        let at_volume_top = end.listed_path == end.volume_root;
+        // Asked only for the top folder: that's the one folder whose `..` it decides.
+        let share_parent = at_volume_top
+            .then(|| self.effects.share_parent(end.volume_id))
+            .flatten();
+        let top_folder_parent =
+            self.effects
+                .top_folder_parent(end.volume_id, end.listed_path, at_volume_top, share_parent.as_ref());
         self.wire.emit_complete(ListingCompleteEvent {
             listing_id: listing_id.to_string(),
             total_count: end.total_count,
             hidden_count: end.hidden_count,
-            volume_root: end.volume_root.to_string_lossy().to_string(),
-            stored_path: end.stored_path.map(|path| path.to_string_lossy().into_owned()),
+            volume_root: end.volume_root.as_str().to_owned(),
+            stored_path: end.stored_path.map(AppPathBuf::into_string),
             effective_sort_by: end.effective_sort_by,
+            share_parent,
+            at_volume_top,
+            top_folder_parent,
+            share_list_account: self.effects.share_list_account(end.volume_id, end.listed_path),
         });
     }
 
     /// A failed read: classified into a `listing-error`, with the app bookkeeping
     /// around it.
-    fn failed(&self, listing_id: &str, volume_id: &str, path: &Path, e: VolumeError) {
+    fn failed(&self, listing_id: &str, volume_id: &str, path: &AppPath, e: VolumeError) {
         // A failed `.zip` browse — the archive is damaged, encrypted, an
         // unsupported format, or a file with an archive extension that isn't
         // really an archive — collapses to `NotSupported`/`IoError` at the
@@ -362,13 +465,11 @@ impl<W: ListingWire, E: ListingEndEffects> TauriListingEvents<W, E> {
             // even list; the FE renders a password prompt, not an error pane.
             // Skip provider enrichment (no cloud suggestion on a password prompt).
             archive_needs_password_listing_error(container, wrong_attempt)
-        } else if matches!(e, VolumeError::NotSupported | VolumeError::IoError { .. })
-            && cmdr_archive::path_targets_archive_file(path)
-        {
+        } else if matches!(e, VolumeError::NotSupported | VolumeError::IoError { .. }) && targets_archive_file(path) {
             archive_unreadable_listing_error()
         } else {
-            let mut generic = listing_error_from_volume_error(&e, path);
-            enrich_with_provider(&mut generic, path);
+            let mut generic = listing_error_at(&e, path);
+            enrich_with_provider_at(&mut generic, path);
             generic
         };
         if matches!(&e, VolumeError::PermissionDenied { .. }) {
@@ -393,19 +494,44 @@ impl<W: ListingWire, E: ListingEndEffects> TauriListingEvents<W, E> {
             listing_error.category,
             e.errno_field(),
         );
-        self.wire.emit_error(listing_id, message, Some(listing_error));
+        // The error screen's way up: a failed server top folder has no listing to carry it.
+        let at_volume_top = self.effects.volume_root(volume_id).is_some_and(|root| *root == *path);
+        let share_parent = at_volume_top.then(|| self.effects.share_parent(volume_id)).flatten();
+        let top_folder_parent = self
+            .effects
+            .top_folder_parent(volume_id, path, at_volume_top, share_parent.as_ref());
+        self.wire.emit_error(ListingErrorEvent {
+            listing_id: listing_id.to_string(),
+            message,
+            error: Some(listing_error),
+            top_folder_parent,
+        });
     }
+}
+
+/// Whether a failed listing's `path` crosses into an archive FILE (the part
+/// before the boundary exists and is a regular file), as
+/// `cmdr_archive::path_targets_archive_file` answers it: the split by the app
+/// path's own text, then one stat of the archive's native file. A server URL has
+/// no native file, so it answers no, as the stat of its text did.
+fn targets_archive_file(path: &AppPath) -> bool {
+    let Some((archive, _inner)) = cmdr_fs::archive_format::archive_boundary_candidate_at(path) else {
+        return false;
+    };
+    archive
+        .to_native()
+        .is_ok_and(|native| std::fs::metadata(native).is_ok_and(|meta| meta.is_file()))
 }
 
 /// The parts of a [`ListingEnd::Complete`] the wire needs.
 struct Completed<'a> {
     volume_id: &'a str,
     /// The directory as listed: the stored spelling when there was one.
-    listed_path: &'a Path,
+    listed_path: &'a AppPath,
     total_count: usize,
     hidden_count: usize,
-    volume_root: &'a Path,
-    stored_path: Option<PathBuf>,
+    volume_root: &'a AppPath,
+    stored_path: Option<AppPathBuf>,
     empty_at_volume_root: bool,
     effective_sort_by: SortColumn,
 }
@@ -440,7 +566,7 @@ impl<W: ListingWire, E: ListingEndEffects> ListingEvents for TauriListingEvents<
                 empty_at_volume_root,
                 effective_sort_by,
             } => {
-                let listed_path = stored_path.as_deref().unwrap_or(&path).to_path_buf();
+                let listed_path = stored_path.as_deref().unwrap_or(&path).to_owned();
                 self.complete(
                     listing_id,
                     Completed {
@@ -473,7 +599,7 @@ impl<W: ListingWire, E: ListingEndEffects> ListingEvents for TauriListingEvents<
         self.wire.emit_diff(id.as_str(), batches);
     }
 
-    fn respelled(&self, id: &ListingId, path: &Path) {
+    fn respelled(&self, id: &ListingId, path: &AppPath) {
         self.wire.emit_respelled(id.as_str(), path);
     }
 }
@@ -489,6 +615,10 @@ pub(crate) struct WireCollector {
     pub classified: std::sync::Mutex<Vec<(String, Option<ListingError>)>>,
     /// Per progress event, its loaded count and phase.
     pub progress: std::sync::Mutex<Vec<(usize, Option<ListingPhase>)>>,
+    /// Every `listing-complete`, whole.
+    pub completes: std::sync::Mutex<Vec<ListingCompleteEvent>>,
+    /// Per error, the way up it carried.
+    pub error_parents: std::sync::Mutex<Vec<Option<TopFolderParent>>>,
     /// Every event's kind (`"opening"`, `"error"`, …), in emit order.
     pub sequence: std::sync::Mutex<Vec<&'static str>>,
 }
@@ -523,16 +653,21 @@ impl ListingWire for std::sync::Arc<WireCollector> {
     fn emit_read_complete(&self, _listing_id: &str, _total_count: usize) {
         self.note("read_complete");
     }
-    fn emit_complete(&self, _event: ListingCompleteEvent) {
+    fn emit_complete(&self, event: ListingCompleteEvent) {
+        use cmdr_fs::ignore_poison::IgnorePoison;
         self.note("complete");
+        self.completes.lock_ignore_poison().push(event);
     }
-    fn emit_error(&self, listing_id: &str, message: String, error: Option<ListingError>) {
+    fn emit_error(&self, event: ListingErrorEvent) {
         use cmdr_fs::ignore_poison::IgnorePoison;
         self.note("error");
-        self.errors.lock_ignore_poison().push((listing_id.to_string(), message));
+        self.errors
+            .lock_ignore_poison()
+            .push((event.listing_id.clone(), event.message));
         self.classified
             .lock_ignore_poison()
-            .push((listing_id.to_string(), error));
+            .push((event.listing_id.clone(), event.error));
+        self.error_parents.lock_ignore_poison().push(event.top_folder_parent);
     }
     fn emit_cancelled(&self, _listing_id: &str) {
         self.note("cancelled");
@@ -540,7 +675,7 @@ impl ListingWire for std::sync::Arc<WireCollector> {
     fn emit_diff(&self, _listing_id: &str, _batches: Vec<DirectoryDiffBatch>) {
         self.note("diff");
     }
-    fn emit_respelled(&self, _listing_id: &str, _path: &Path) {
+    fn emit_respelled(&self, _listing_id: &str, _path: &AppPath) {
         self.note("respelled");
     }
 }

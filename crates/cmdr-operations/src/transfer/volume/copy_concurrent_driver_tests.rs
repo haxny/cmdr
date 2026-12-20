@@ -32,11 +32,15 @@ use crate::event_sinks::CollectorEventSink;
 use crate::ledger::{WrittenFile, WrittenIdentity};
 use crate::testing::TestOperations;
 use crate::transfer::transfer_driver::LeafProgressLedger;
+use crate::transfer::volume::into_std;
 use crate::types::{ConflictResolution, WriteOperationError, WriteOperationType};
+use cmdr_fs::app_path;
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::staging::STAGING_TEMP_MARKER;
 use cmdr_fs::volume::{InMemoryVolume, VolumeError, VolumeReadStream};
 use std::collections::HashSet;
 use std::future::Future;
+use std::path::{Path, PathBuf};
 use std::pin::Pin;
 
 use super::super::faulty_volume::forward_volume_methods;
@@ -69,8 +73,11 @@ impl Volume for FailReadForPathVolume {
 
     fn open_read_stream<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
+        let path_app = path;
+        let path_std = path.as_std_legacy();
+        let path: &Path = &path_std;
         if path == self.fail_for {
             return Box::pin(async move {
                 Err(VolumeError::IoError {
@@ -79,7 +86,7 @@ impl Volume for FailReadForPathVolume {
                 })
             });
         }
-        self.inner.open_read_stream(path)
+        self.inner.open_read_stream(path_app)
     }
 }
 
@@ -106,8 +113,11 @@ impl Volume for RefuseIsDirectoryForPathVolume {
 
     fn is_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<bool, VolumeError>> + Send + 'a>> {
+        let path_app = path;
+        let path_std = path.as_std_legacy();
+        let path: &Path = &path_std;
         if path == self.fail_for {
             return Box::pin(async move {
                 Err(VolumeError::IoError {
@@ -116,7 +126,7 @@ impl Volume for RefuseIsDirectoryForPathVolume {
                 })
             });
         }
-        self.inner.is_directory(path)
+        self.inner.is_directory(path_app)
     }
 }
 
@@ -136,9 +146,9 @@ struct Harness {
     state: Arc<WriteOperationState>,
     events: Arc<dyn OperationEventSink>,
     config: VolumeCopyConfig,
-    source_paths: Vec<PathBuf>,
-    pre_skip_paths: HashSet<PathBuf>,
-    source_hints: HashMap<PathBuf, SourceHint>,
+    source_paths: Vec<AppPathBuf>,
+    pre_skip_paths: HashSet<AppPathBuf>,
+    source_hints: HashMap<AppPathBuf, SourceHint>,
     dest_index: Option<DestNameIndex>,
     journal_volumes: Option<(String, String)>,
     op_probe: Option<Arc<OperationProbe>>,
@@ -159,7 +169,7 @@ impl Harness {
             state: Arc::clone(&state),
             events: Arc::clone(&events),
             config: merge_config(),
-            source_paths: source_paths.to_vec(),
+            source_paths: crate::testing::app_paths_of(source_paths),
             pre_skip_paths: HashSet::new(),
             source_hints: HashMap::new(),
             dest_index: None,
@@ -191,7 +201,7 @@ impl Harness {
             source_volume: source,
             source_paths: &self.source_paths,
             dest_volume: dest,
-            dest_path: Path::new("/"),
+            dest_path: app_path!("/"),
             config: &self.config,
             concurrency,
             file_window: super::super::merge_ctx::FileWindow::new(concurrency),
@@ -217,7 +227,14 @@ impl Harness {
         DriverRun {
             outcome,
             copied: self.cells.copied_paths.lock_ignore_poison().clone(),
-            created_dirs: self.cells.created_dirs.lock_ignore_poison().clone(),
+            // In the `std::path` spelling the cells below compare.
+            created_dirs: self
+                .cells
+                .created_dirs
+                .lock_ignore_poison()
+                .iter()
+                .map(|dir| into_std(dir.clone()))
+                .collect(),
         }
     }
 
@@ -258,7 +275,7 @@ impl Harness {
 /// ledgers the phase runner reads after it returns.
 struct DriverRun {
     outcome: ConcurrentOutcome,
-    copied: Vec<WrittenFile>,
+    copied: Vec<WrittenFile<AppPathBuf>>,
     created_dirs: Vec<PathBuf>,
 }
 
@@ -266,7 +283,7 @@ impl DriverRun {
     /// Just the paths of the rollback ledger, for the assertions that are about
     /// WHICH destinations were recorded.
     fn copied_paths(&self) -> Vec<PathBuf> {
-        self.copied.iter().map(|entry| entry.path.clone()).collect()
+        self.copied.iter().map(|entry| into_std(entry.path.clone())).collect()
     }
 }
 
@@ -277,24 +294,27 @@ async fn merge_batch(n: usize) -> (Arc<InMemoryVolume>, Arc<dyn Volume>, Vec<Pat
     let source = Arc::new(InMemoryVolume::new("Source").with_space_info(10_000_000, 10_000_000));
     let dest: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("Dest").with_space_info(10_000_000, 10_000_000));
 
-    source.create_directory(Path::new("/album")).await.unwrap();
+    source.create_directory(app_path!("/album")).await.unwrap();
     for i in 0..n {
         source
-            .create_file(Path::new(&format!("/album/new{i}.bin")), &vec![0u8; 20_000])
+            .create_file(
+                &AppPath::legacy_unchecked(Path::new(&format!("/album/new{i}.bin"))),
+                &vec![0u8; 20_000],
+            )
             .await
             .unwrap();
     }
     source
-        .create_file(Path::new("/sib1.bin"), &vec![1u8; 20_000])
+        .create_file(app_path!("/sib1.bin"), &vec![1u8; 20_000])
         .await
         .unwrap();
     source
-        .create_file(Path::new("/sib2.bin"), &vec![2u8; 20_000])
+        .create_file(app_path!("/sib2.bin"), &vec![2u8; 20_000])
         .await
         .unwrap();
 
-    dest.create_directory(Path::new("/album")).await.unwrap();
-    dest.create_file(Path::new("/album/sentinel.txt"), b"precious user data")
+    dest.create_directory(app_path!("/album")).await.unwrap();
+    dest.create_file(app_path!("/album/sentinel.txt"), b"precious user data")
         .await
         .unwrap();
 
@@ -393,7 +413,7 @@ async fn every_recorded_destination_carries_the_size_it_was_written_with() {
             entry.identity,
             WrittenIdentity::VolumeFile { size: 20_000 },
             "{} lost the size it was written with",
-            entry.path.display()
+            entry.path
         );
     }
 }
@@ -447,9 +467,9 @@ async fn a_failed_directory_source_records_its_files_and_never_its_root() {
 async fn a_swap_whose_stream_fails_leaves_the_original_whole() {
     let engine = TestOperations::new();
     let source_inner = Arc::new(InMemoryVolume::new("Source").with_space_info(10_000_000, 10_000_000));
-    source_inner.create_file(Path::new("/a.txt"), b"AAA").await.unwrap();
-    source_inner.create_file(Path::new("/b.txt"), b"BBB-new").await.unwrap();
-    source_inner.create_file(Path::new("/c.txt"), b"CCC").await.unwrap();
+    source_inner.create_file(app_path!("/a.txt"), b"AAA").await.unwrap();
+    source_inner.create_file(app_path!("/b.txt"), b"BBB-new").await.unwrap();
+    source_inner.create_file(app_path!("/c.txt"), b"CCC").await.unwrap();
     let source: Arc<dyn Volume> = Arc::new(FailReadForPathVolume {
         inner: source_inner,
         fail_for: PathBuf::from("/b.txt"),
@@ -458,7 +478,7 @@ async fn a_swap_whose_stream_fails_leaves_the_original_whole() {
     // `/b.txt` clashes, so an Overwrite resolves to a swap — and the stream into
     // its staged temp is the thing that fails.
     let dest: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("Dest").with_space_info(10_000_000, 10_000_000));
-    dest.create_file(Path::new("/b.txt"), b"BBB-old").await.unwrap();
+    dest.create_file(app_path!("/b.txt"), b"BBB-old").await.unwrap();
 
     let sources = vec![
         PathBuf::from("/a.txt"),
@@ -474,7 +494,7 @@ async fn a_swap_whose_stream_fails_leaves_the_original_whole() {
         "the failing source must surface an error"
     );
     let leftovers: Vec<String> = dest
-        .list_directory(Path::new("/"), None)
+        .list_directory(app_path!("/"), None)
         .await
         .unwrap()
         .into_iter()
@@ -484,7 +504,7 @@ async fn a_swap_whose_stream_fails_leaves_the_original_whole() {
     assert!(leftovers.is_empty(), "the write took its own temp away: {leftovers:?}");
     // And the original the Overwrite was replacing is still whole: the temp is
     // what failed, so nothing has swapped over it.
-    let mut stream = dest.open_read_stream(Path::new("/b.txt")).await.unwrap();
+    let mut stream = dest.open_read_stream(app_path!("/b.txt")).await.unwrap();
     assert_eq!(
         stream.next_chunk().await.unwrap().unwrap(),
         b"BBB-old",
@@ -507,16 +527,16 @@ async fn a_swap_whose_stream_fails_leaves_the_original_whole() {
 async fn a_pre_skipped_source_is_dropped_without_being_counted_again() {
     let engine = TestOperations::new();
     let source = Arc::new(InMemoryVolume::new("Source").with_space_info(10_000_000, 10_000_000));
-    source.create_file(Path::new("/a.txt"), b"AAA").await.unwrap();
+    source.create_file(app_path!("/a.txt"), b"AAA").await.unwrap();
     let dest: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("Dest").with_space_info(10_000_000, 10_000_000));
 
     let sources = vec![PathBuf::from("/a.txt")];
     let mut harness = Harness::new(&engine, &sources);
-    harness.pre_skip_paths.insert(PathBuf::from("/a.txt"));
+    harness.pre_skip_paths.insert(app_path!("/a.txt").to_owned());
 
     let ctx = harness.ctx(source as Arc<dyn Volume>, dest, 4);
     let prepared = ctx
-        .prepare_source(0, Path::new("/a.txt"))
+        .prepare_source(0, app_path!("/a.txt"))
         .await
         .expect("a pre-skip is not a failure");
 
@@ -538,9 +558,9 @@ async fn a_pre_skipped_source_is_dropped_without_being_counted_again() {
 async fn a_conflict_resolved_to_skip_credits_both_progress_axes_once() {
     let engine = TestOperations::new();
     let source = Arc::new(InMemoryVolume::new("Source").with_space_info(10_000_000, 10_000_000));
-    source.create_file(Path::new("/a.txt"), b"AAA").await.unwrap();
+    source.create_file(app_path!("/a.txt"), b"AAA").await.unwrap();
     let dest: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("Dest").with_space_info(10_000_000, 10_000_000));
-    dest.create_file(Path::new("/a.txt"), b"OLD").await.unwrap();
+    dest.create_file(app_path!("/a.txt"), b"OLD").await.unwrap();
 
     let sources = vec![PathBuf::from("/a.txt")];
     let source: Arc<dyn Volume> = source;
@@ -549,7 +569,7 @@ async fn a_conflict_resolved_to_skip_credits_both_progress_axes_once() {
     harness.seed_hints_from_preflight(&source).await;
 
     let ctx = harness.ctx(Arc::clone(&source), dest, 4);
-    let prepared = ctx.prepare_source(0, Path::new("/a.txt")).await.unwrap();
+    let prepared = ctx.prepare_source(0, app_path!("/a.txt")).await.unwrap();
 
     assert!(prepared.is_none(), "Skip means no task");
     assert_eq!(
@@ -567,23 +587,23 @@ async fn a_conflict_resolved_to_skip_credits_both_progress_axes_once() {
 async fn a_file_overwrite_is_prepared_as_a_swap() {
     let engine = TestOperations::new();
     let source = Arc::new(InMemoryVolume::new("Source").with_space_info(10_000_000, 10_000_000));
-    source.create_file(Path::new("/a.txt"), b"NEW").await.unwrap();
+    source.create_file(app_path!("/a.txt"), b"NEW").await.unwrap();
     let dest: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("Dest").with_space_info(10_000_000, 10_000_000));
-    dest.create_file(Path::new("/a.txt"), b"OLD").await.unwrap();
+    dest.create_file(app_path!("/a.txt"), b"OLD").await.unwrap();
 
     let sources = vec![PathBuf::from("/a.txt")];
     let harness = Harness::new(&engine, &sources);
 
     let ctx = harness.ctx(source as Arc<dyn Volume>, dest, 4);
     let task = ctx
-        .prepare_source(0, Path::new("/a.txt"))
+        .prepare_source(0, app_path!("/a.txt"))
         .await
         .unwrap()
         .expect("an Overwrite spawns a task");
 
     assert_eq!(
         task.dest_path,
-        PathBuf::from("/a.txt"),
+        app_path!("/a.txt").to_owned(),
         "the task writes at the name the user ends up with"
     );
     assert_eq!(task.replaces, super::super::strategy::Replaces::Swap);
@@ -605,16 +625,22 @@ async fn a_directory_source_takes_no_slot_from_the_file_window() {
     let engine = TestOperations::new();
     let source = Arc::new(InMemoryVolume::new("Source").with_space_info(10_000_000, 10_000_000));
     for dir in ["d1", "d2"] {
-        source.create_directory(Path::new(&format!("/{dir}"))).await.unwrap();
+        source
+            .create_directory(&AppPath::legacy_unchecked(Path::new(&format!("/{dir}"))))
+            .await
+            .unwrap();
         for i in 0..3 {
             source
-                .create_file(Path::new(&format!("/{dir}/leaf{i}.bin")), &vec![7u8; 10_000])
+                .create_file(
+                    &AppPath::legacy_unchecked(Path::new(&format!("/{dir}/leaf{i}.bin"))),
+                    &vec![7u8; 10_000],
+                )
                 .await
                 .unwrap();
         }
     }
     source
-        .create_file(Path::new("/f.bin"), &vec![8u8; 10_000])
+        .create_file(app_path!("/f.bin"), &vec![8u8; 10_000])
         .await
         .unwrap();
     let dest: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("Dest").with_space_info(10_000_000, 10_000_000));
@@ -635,10 +661,14 @@ async fn a_directory_source_takes_no_slot_from_the_file_window() {
     for dir in ["d1", "d2"] {
         for i in 0..3 {
             let leaf = format!("/{dir}/leaf{i}.bin");
-            assert!(dest.exists(Path::new(&leaf)).await, "{leaf} never landed");
+            assert!(
+                dest.exists(AppPath::from_normalized(&leaf).expect("a canonical path"))
+                    .await,
+                "{leaf} never landed"
+            );
         }
     }
-    assert!(dest.exists(Path::new("/f.bin")).await);
+    assert!(dest.exists(app_path!("/f.bin")).await);
 }
 
 // ============================================================================
@@ -665,7 +695,10 @@ async fn a_conflict_resolution_failure_comes_back_in_the_outcome() {
     let source_inner = Arc::new(InMemoryVolume::new("Source").with_space_info(10_000_000, 10_000_000));
     for name in ["a.txt", "b.txt", "c.txt"] {
         source_inner
-            .create_file(Path::new(&format!("/{name}")), &vec![7u8; 20_000])
+            .create_file(
+                &AppPath::legacy_unchecked(Path::new(&format!("/{name}"))),
+                &vec![7u8; 20_000],
+            )
             .await
             .unwrap();
     }
@@ -724,14 +757,19 @@ impl Volume for MisbehaveOnOpenVolume {
 
     fn open_read_stream<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
+        let path_app = path;
+        let path_std = path.as_std_legacy();
+        let path: &Path = &path_std;
         if self.misbehave_for.as_deref().is_some_and(|p| p != path) {
-            return self.inner.open_read_stream(path);
+            return self.inner.open_read_stream(path_app);
         }
         let panics = self.panics;
         let parked = Arc::clone(&self.parked);
         Box::pin(async move {
+            let path_std = path_app.as_std_legacy();
+            let path: &Path = &path_std;
             assert!(!panics, "simulated bug while opening {}", path.display());
             std::future::pending::<()>().await;
             drop(parked);
@@ -746,7 +784,10 @@ async fn misbehaving_batch(misbehave_for: Option<&str>, panics: bool) -> (Arc<Mi
     let inner = Arc::new(InMemoryVolume::new("Source").with_space_info(10_000_000, 10_000_000));
     for name in ["a.txt", "b.txt", "c.txt"] {
         inner
-            .create_file(Path::new(&format!("/{name}")), &vec![7u8; 20_000])
+            .create_file(
+                &AppPath::legacy_unchecked(Path::new(&format!("/{name}"))),
+                &vec![7u8; 20_000],
+            )
             .await
             .unwrap();
     }
@@ -781,7 +822,7 @@ async fn a_task_that_panics_comes_back_as_the_operations_failure() {
     }
     for landed in run.copied_paths() {
         assert!(
-            dest.exists(&landed).await,
+            dest.exists(&AppPath::legacy_unchecked(&landed)).await,
             "the rollback ledger names only what landed: {}",
             landed.display()
         );
@@ -844,10 +885,13 @@ impl Volume for FailReadOnCueVolume {
 
     fn open_read_stream<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
+        let path_app = path;
+        let path_std = path.as_std_legacy();
+        let path: &Path = &path_std;
         if path != self.fail_for {
-            return self.inner.open_read_stream(path);
+            return self.inner.open_read_stream(path_app);
         }
         Box::pin(async move {
             if let Ok(permit) = self.cue.acquire().await {
@@ -883,8 +927,8 @@ impl Volume for HeldRenameVolume {
 
     fn rename<'a>(
         &'a self,
-        from: &'a Path,
-        to: &'a Path,
+        from: &'a AppPath,
+        to: &'a AppPath,
         force: bool,
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         Box::pin(async move {
@@ -907,7 +951,10 @@ async fn a_sibling_landing_when_another_source_fails_lands_and_is_recorded() {
     let source_inner = Arc::new(InMemoryVolume::new("Source").with_space_info(10_000_000, 10_000_000));
     for name in ["/fail.bin", "/lands.bin"] {
         source_inner
-            .create_file(Path::new(name), &vec![7u8; 20_000])
+            .create_file(
+                AppPath::from_normalized(name).expect("a canonical path"),
+                &vec![7u8; 20_000],
+            )
             .await
             .unwrap();
     }
@@ -963,9 +1010,9 @@ async fn a_sibling_landing_when_another_source_fails_lands_and_is_recorded() {
         vec![PathBuf::from("/lands.bin")],
         "the sibling that landed during the drain is in the rollback ledger"
     );
-    assert!(dest_inner.exists(Path::new("/lands.bin")).await, "and it landed whole");
+    assert!(dest_inner.exists(app_path!("/lands.bin")).await, "and it landed whole");
     let leftovers: Vec<String> = dest_inner
-        .list_directory(Path::new("/"), None)
+        .list_directory(app_path!("/"), None)
         .await
         .unwrap()
         .into_iter()

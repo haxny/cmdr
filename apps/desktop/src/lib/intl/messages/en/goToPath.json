@@ -7,7 +7,8 @@
   "goToPath.dialog.inputAriaLabel": "Path to go to",
   "@goToPath.dialog.inputAriaLabel": {
     "description": "Accessibility label (read by screen readers) for the path input in the \"Go to folder\" dialog.",
-    "screenshot": "go-to-path.png"
+    "screenshot": "go-to-path.png",
+    "visibility": "screenReader"
   },
   "goToPath.dialog.inputPlaceholder": "{platform, select, windows {Type or paste a path, for example C:\\Users} other {Type or paste a path, for example ~/Documents}}",
   "@goToPath.dialog.inputPlaceholder": {
@@ -18,13 +19,15 @@
   "@goToPath.dialog.recentsAriaLabel": {
     "description": "Accessibility label (read by screen readers) for the list of recently visited paths in the \"Go to folder\" dialog.",
     "screenshot": "go-to-path.png",
-    "screenshotNote": "The Go to folder dialog, pictured here. Your string belongs to a state this screenshot doesn’t show: its list of recent paths, or a hint under the field about the path you typed."
+    "screenshotNote": "The Go to folder dialog, pictured here. Your string belongs to a state this screenshot doesn’t show: its list of recent paths, or a hint under the field about the path you typed.",
+    "visibility": "screenReader"
   },
   "goToPath.dialog.removeFromList": "Remove from list",
   "@goToPath.dialog.removeFromList": {
     "description": "Tooltip and accessibility label for the button that removes one entry from the recent-paths list. A short label.",
     "screenshot": "go-to-path.png",
-    "screenshotNote": "The Go to folder dialog, pictured here. Your string belongs to a state this screenshot doesn’t show: its list of recent paths, or a hint under the field about the path you typed."
+    "screenshotNote": "The Go to folder dialog, pictured here. Your string belongs to a state this screenshot doesn’t show: its list of recent paths, or a hint under the field about the path you typed.",
+    "visibility": "tooltip"
   },
   "goToPath.dialog.cancel": "Cancel",
   "@goToPath.dialog.cancel": {
@@ -41,6 +44,15 @@
     "description": "Inline warning under the input when the typed path doesn't exist; tells the user the nearest existing folder it would go to instead.",
     "placeholders": {
       "dir": "the nearest existing parent folder's path (e.g. /Users/me)"
+    },
+    "screenshot": "go-to-path.png",
+    "screenshotNote": "The Go to folder dialog, pictured here. Your string belongs to a state this screenshot doesn’t show: its list of recent paths, or a hint under the field about the path you typed."
+  },
+  "goToPath.dialog.throughLinkHint": "The “..” comes after a link, so this goes to {dir}.",
+  "@goToPath.dialog.throughLinkHint": {
+    "description": "Neutral info line under the input when the typed path has a “..” right after a symbolic link (an alias-like shortcut to another folder). The “..” then means the parent of the folder the link points to, as the Terminal's ls reads it, not the folder the link sits in, so the destination differs from what the text seems to say. Keep “..” as is; it's the literal text the person typed.",
+    "placeholders": {
+      "dir": "the folder or file the path really leads to (e.g. /Users/me/Projects/notes)"
     },
     "screenshot": "go-to-path.png",
     "screenshotNote": "The Go to folder dialog, pictured here. Your string belongs to a state this screenshot doesn’t show: its list of recent paths, or a hint under the field about the path you typed."

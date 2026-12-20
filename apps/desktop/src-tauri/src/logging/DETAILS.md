@@ -13,17 +13,17 @@ root Dispatch (level Trace: pure ceiling, per-chain filters do real gating)
 │     .level_for(<from RUST_LOG>, ...)    // per-module overrides (stdout only)
 │     .filter(stdout-threshold AtomicU8)  // verbose-toggle gate, no rebuild
 │     .chain(io::stderr())
-└── file chain (skipped when advanced.maxLogStorageMb = 0)
+└── file chain (always installed; writes nothing while advanced.maxLogStorageMb = 0)
       .level(Debug)                      // always, regardless of RUST_LOG/verbose
       .level_for("mdns_sd", Info)        // the one crate held back (below)
-      .chain(RotatingFile(50 MB, KeepN)) // N = ceil(cap_mb / 50)
+      .chain(CoalescingWriter(LiveStorage(RotatingFile(50 MB, KeepN)))) // N = ceil(cap_mb / 50), read live
 ```
 
 Per-output filtering matters because error-report bundles need debug context regardless of the dev's `RUST_LOG`. With a
 single shared level you either bake terminal noise into the file (annoying for dev) or skimp on file context (bad for
 error reports). Two independent chains avoid the tradeoff.
 
-The root also drops every crate in `NEVER_LOGGED`, today only `rmcp`, so no chain and no `RUST_LOG` can bring it back. Why: `../mcp/DETAILS.md` § Authentication.
+The root also drops every crate in `NEVER_LOGGED`, so no chain and no `RUST_LOG` can bring it back: `rmcp` (it logs passwords; `../mcp/DETAILS.md` § Authentication) and `jiff`. jiff logs from inside its time zone database's `OnceLock` initializer, and both formatters stamp lines through `TimeZone::system()`, which waits on that lock, so one jiff line reaching a formatter deadlocks the thread. It hung the app on its first log line on Linux (2026-11-17, `gdb`: `jiff::tz::db::db` → `fern` → `file_timestamp` → `jiff::tz::db::db`). The root filter runs before any formatter, which is why the drop lives there. jiff's `logging` feature comes from `rustic_core`, so it can't be turned off at the source.
 
 `mdns_sd` stays at Info in the file: its debug output was ~60% of a bundle's lines and of the log's disk use, and a
 report never ships a third-party crate's debug output anyway (next section).
@@ -74,14 +74,14 @@ into the release app's folder and rotated its files (#812, #820). The early-load
 
 - **`set_log_dir(path)` / `log_dir()`**: cache the resolved dir at logger-init; the error-report bundle builder reads it
   back.
-- **`set_file_logging_active(bool)` / `debug_log_path()`**: `init` records whether it installed the file chain, and
-  `debug_log_path()` answers the directory's `cmdr.log` only then, else `None`. It reads that startup flag, not the
-  live keep-count: storage turned on at runtime raises the keep-count but installs no chain until a restart, so the
-  `cmdr.log` on disk is an older session's. No filesystem probe; the viewer owns opening the file.
+- **`set_file_chain_installed(bool)` / `debug_log_path()`**: `init` records whether the logger (and so the file chain)
+  installed, and `debug_log_path()` answers the directory's `cmdr.log` only while it did AND the live keep-count is
+  non-zero, else `None`: with storage off, any `cmdr.log` on disk is older. No filesystem probe; the viewer owns
+  opening the file.
   `commands/logging.rs::get_debug_log_path` exposes it over typed IPC, and because it reuses `log_dir()`, Help > View
   debug log opens whatever file the writer writes in every mode (prod, plain dev, a worktree slug, E2E).
-- **`set_keep_count(n)` / `keep_count()`**: the live keep-N, set at startup and again on every cap change. It doesn't
-  say whether a file chain exists; `debug_log_path()` above has that.
+- **`set_keep_count(n)` / `keep_count()`**: the live keep-N, set at startup and again on every cap change, and read
+  by `LiveStorage` on every file write. Whether this session writes a file is `debug_log_path()` above.
 - **`list_recent_log_files(dir)`**: active log files newest-first by mtime. The active-file pattern is
   `^cmdr\.log(\.\d+)?$` (case-insensitive); anything else, legacy `Cmdr_<timestamp>.log` included, is rejected.
 - **`eager_prune(dir, keep_n)`**: one-shot delete of everything beyond `keep_n` newest. Used after the user lowers the
@@ -121,7 +121,7 @@ recent lines in-process at crash time, and a flood-then-crash (the worst case fo
 lines that matter. Coalescing keeps the synchronous path and only removes redundant duplicate writes, so the crash tail
 and error-report completeness are preserved while the CPU-burn lever is closed.
 
-**The key is the EXACT line, so a variable payload defeats coalescing entirely.** `attempt=27`, a file name, or a
+**The key is the EXACT line, so a variable payload defeats coalescing entirely.** `attempt=27`, a filename, or a
 count makes every occurrence a distinct key, and the flood passes through untouched. The safety net catches identical
 lines only; a per-event line with a varying payload has to be fixed where it's logged. Two shapes that work, both in
 the tree today:
@@ -191,20 +191,21 @@ over at runtime if clicked.
 
 ## Cap = 0 (log storage disabled)
 
-`init` skips the file chain entirely when `keep_count == 0`. stdout and the verbose toggle still work. The error
-reporter produces a bundle with empty `logs/`; upload still goes through, just less useful. The settings UI documents
-this.
+The file chain stays installed; `LiveStorage` (`live_storage.rs`) drops its rotator, closing `cmdr.log`, and accepts
+lines into nothing. stdout and the verbose toggle still work. The error reporter produces a bundle with empty `logs/`;
+upload still goes through, just less useful. The settings UI says so.
 
 ## Cap changes at runtime
 
-`set_keep_count(n)` updates the in-RAM count. `eager_prune(dir, n)`, called by `set_max_log_storage_mb`, deletes excess
-archived files immediately so the user sees the change. `RotatingFile` itself isn't reconfigured: the keep-N baked in at
-startup stays. Restart-to-apply is documented in the settings UI for `0 ↔ non-zero` transitions and for raising the cap
-above the baked-in value.
+**Decision**: every cap change applies live, `0 ↔ non-zero` included. **Why**: the settings contract says every setting
+applies without a restart (#1251). The chain is built once, so the sink under `CoalescingWriter` reads the live
+keep-count on every write, one atomic load: `0` closes the file, off → on reopens `cmdr.log` (appending), and any other
+change resizes the rotator from its next rotation on (`RotatingFile::set_rotated_keep`). A dispatch rebuild was the
+other way, rejected because it drops records mid-swap.
 
-`eager_prune(dir, 0)` (storage turned off) deletes the live `cmdr.log` too. The open handle keeps taking writes into
-the now-unlinked file, so nothing visible stays on disk, and at the next 50 MB the writer finds no `cmdr.log`, renames
-nothing, and starts a fresh one (pinned by `a_live_file_deleted_underneath_rotates_without_an_error`).
+`set_max_log_storage_mb` updates the count, then `eager_prune(dir, n)` deletes excess archived files immediately so
+the user sees the change; the resized rotator keeps them from coming back. `eager_prune(dir, 0)` (storage turned off)
+deletes the live `cmdr.log` too, and the next line closes the sink's handle to it.
 
 ## Timestamp formats
 
@@ -212,7 +213,10 @@ nothing, and starts a fresh one (pinned by `a_live_file_deleted_underneath_rotat
   is § "Terminal target column".
 - **File chain**: `YYYY-MM-DDTHH:MM:SS.mmm±HH:MM` (ISO 8601 with millisecond precision and timezone offset). The file
   ships to triage, where bare `HH:MM:SS.mmm` is impossible to correlate; the error reporter's Flow B bundle parses this
-  stamp to line-trim by timestamp.
+  stamp to line-trim by timestamp. The bytes come from `timestamps::log_file_stamp` (one owner for every stamp Cmdr
+  writes), and `error_reporter::tail_walker::parse_leading_iso8601` reads them back; its tests pin the pair byte for
+  byte, so change both or neither. Tests write log lines through `dispatch::file_timestamp_at`, never a hand-rolled
+  format.
 
 ## Terminal target column
 

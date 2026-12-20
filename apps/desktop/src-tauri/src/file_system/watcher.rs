@@ -8,7 +8,8 @@
 //!
 //! The OS half is per platform: `watcher/fsevents.rs` (macOS, our `cmdr-fsevent-stream`
 //! fork, which passes lost-history signals anchored above the folder through) and
-//! `watcher/notify_stream.rs` (elsewhere, `notify`'s inotify). Both speak `ListingChange`.
+//! `watcher/notify_stream.rs` (elsewhere: `notify`'s inotify on Linux, its
+//! `ReadDirectoryChangesW` on Windows). Both speak `ListingChange`.
 
 #[cfg(test)]
 use crate::ignore_poison::IgnorePoison;
@@ -17,6 +18,8 @@ use cmdr_fs::entry::FileEntry;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+
+use cmdr_fs::app_path::AppPath;
 use std::sync::{Arc, LazyLock, RwLock};
 use std::time::{Duration, SystemTime};
 use tauri::AppHandle;
@@ -34,12 +37,16 @@ use cmdr_local::reading::{get_single_entry, list_directory_core};
 mod fsevents;
 #[cfg(not(target_os = "macos"))]
 mod notify_stream;
+pub(crate) mod release;
 #[cfg(target_os = "macos")]
 pub(super) use fsevents::WatchRoot;
 #[cfg(all(test, target_os = "macos"))]
 pub(super) use fsevents::{classify, pump};
 #[cfg(all(test, not(target_os = "macos")))]
 pub(super) use notify_stream::translate;
+pub(crate) use release::release_watches_at_or_below;
+#[cfg(test)]
+pub(crate) use release::{rearm, release_with};
 
 /// What one OS event means for a listing, whichever backend heard it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -87,17 +94,29 @@ pub struct DirectoryDeletedEvent {
     pub path: String,
 }
 
+/// One OS backend's live watch on a folder (`fsevents.rs`, `notify_stream.rs`), which
+/// disarms when dropped.
+trait OsWatch: Send + Sync {
+    /// Whether its open handle on the folder stops every folder above it from being renamed
+    /// (`ReadDirectoryChangesW`'s does; FSEvents and inotify hold none). Such a watch lets go
+    /// for Cmdr's own writes there (`watcher/release.rs`).
+    fn pins_ancestors(&self) -> bool;
+
+    /// Stops watching, returning once the OS has let go of the folder.
+    fn close_now(self: Box<Self>);
+}
+
 /// What keeps a watch delivering: the OS stream, which disarms when dropped.
 enum WatchStream {
-    #[cfg(target_os = "macos")]
-    FsEvents(#[allow(dead_code, reason = "held to keep the stream alive")] fsevents::ListingStream),
-    #[cfg(not(target_os = "macos"))]
-    Notify(#[allow(dead_code, reason = "held to keep the stream alive")] notify_stream::ListingStream),
+    Os(Box<dyn OsWatch>),
     /// A test build's watch: the bookkeeping without an OS stream, so a test that only
     /// asserts arming, disarming, or coverage never waits on `fseventsd`. Its drop is
     /// free, so `stop_watching`'s lock-free teardown holds trivially.
     #[cfg(test)]
     Scripted,
+    /// Let go for Cmdr's own write at or above the folder (`watcher/release.rs`): no OS
+    /// stream until the writes there go quiet and the watch re-arms.
+    Released,
 }
 
 /// State for a watched directory.
@@ -119,6 +138,12 @@ pub(crate) struct WatchedDirectory {
     /// Private on purpose: `coverage_for_listings` is the only reader, so the
     /// backend asks a function rather than reaching into the manager's map.
     coverage: WatchCoverage,
+    /// The folder, as the listing passed it in: what `release.rs` matches a write against
+    /// and re-arms on.
+    path: PathBuf,
+    /// The release this watch is waiting out, `None` while it's armed. A later release
+    /// bumps it, so only the last one's quiet timer re-arms.
+    released: Option<u64>,
 }
 
 /// Manages file watchers for directories
@@ -173,9 +198,15 @@ pub fn start_watching(listing_id: &str, path: &Path) -> Result<(), String> {
     let coverage = coverage_for_watched_path(path);
     let mut manager = WATCHER_MANAGER.write().map_err(|_| "Failed to acquire watcher lock")?;
 
-    manager
-        .watches
-        .insert(listing_id.to_string(), WatchedDirectory { stream, coverage });
+    manager.watches.insert(
+        listing_id.to_string(),
+        WatchedDirectory {
+            stream,
+            coverage,
+            path: path.to_path_buf(),
+            released: None,
+        },
+    );
 
     Ok(())
 }
@@ -206,10 +237,23 @@ static REAL_STREAMS: LazyLock<std::sync::Mutex<HashSet<String>>> =
 #[cfg(test)]
 #[cfg_attr(
     not(target_os = "macos"),
-    allow(dead_code, reason = "its one caller, the replaced-root cell, is FSEvents-only")
+    allow(
+        dead_code,
+        reason = "its callers, the replaced-root and rename-above cells, are FSEvents- and Windows-only"
+    )
 )]
 pub(crate) fn watch_for_real(listing_id: &str) {
     REAL_STREAMS.lock_ignore_poison().insert(listing_id.to_string());
+}
+
+/// The release `listing_id`'s watch is waiting out, if any.
+#[cfg(test)]
+pub(crate) fn watched_release(listing_id: &str) -> Option<u64> {
+    WATCHER_MANAGER
+        .read_ignore_poison()
+        .watches
+        .get(listing_id)
+        .and_then(|w| w.released)
 }
 
 /// Whether `listing_id`'s watch holds an OS stream.
@@ -221,31 +265,44 @@ pub(crate) fn has_os_stream(listing_id: &str) -> bool {
             .watches
             .get(listing_id)
             .map(|w| &w.stream),
-        Some(stream) if !matches!(stream, WatchStream::Scripted)
+        Some(WatchStream::Os(_))
     )
 }
 
 /// The OS stream on `path`, handing each debounced batch to the listing: FSEvents on
 /// macOS (`watcher/fsevents.rs`), `notify` elsewhere (`watcher/notify_stream.rs`).
 fn arm_os_stream(listing_id: &str, path: &Path) -> Result<WatchStream, String> {
-    let listing_id = listing_id.to_string();
-    let deliver = move |changes: Vec<ListingChange>| handle_directory_change_incremental(&listing_id, changes);
+    let id = listing_id.to_string();
+    let deliver = move |changes: Vec<ListingChange>| handle_directory_change_incremental(&id, changes);
     let debounce = Duration::from_millis(get_debounce_ms());
     #[cfg(target_os = "macos")]
-    return fsevents::arm(WatchRoot::new(path), debounce, deliver).map(WatchStream::FsEvents);
+    return fsevents::arm(WatchRoot::new(path), debounce, deliver).map(|s| WatchStream::Os(Box::new(s)));
     #[cfg(not(target_os = "macos"))]
-    return notify_stream::arm(path, debounce, deliver).map(WatchStream::Notify);
+    return notify_stream::arm(path, debounce, deliver, listing_id).map(|s| WatchStream::Os(Box::new(s)));
 }
 
-/// What an FSEvents watch on `path` can actually see.
+/// What an OS watch on `path` can actually see.
 ///
 /// A network mount answers [`WatchCoverage::ThisMachineOnly`]: FSEvents is a
 /// local-VFS notifier, so it reports this machine's writes through the mount and
 /// nothing another client does to the share. The pane still updates from the
 /// user's own work, which is why the watch is worth arming at all; the oracle
 /// just can't treat that cache as a substitute for reading the directory.
+///
+/// On Windows the probe is `GetDriveTypeW` (`filesystem_kind.rs`): a fixed drive, or a
+/// `subst` letter over one, is `EveryWriter`, since every writer goes through this machine's
+/// filesystem driver, which is what `ReadDirectoryChangesW` hears (verified for NTFS). A
+/// removable drive is `ThisMachineOnly` until someone verifies FAT32 and exFAT's change
+/// notifications on one: an unverified claim never lets a delete walk skip a read. A mapped
+/// drive or UNC share is `ThisMachineOnly`: the server forwards other clients' changes only
+/// if it implements SMB change notify (a Windows server does, verified over
+/// `\\localhost\C$`; a NAS may not). Asked of the OS path, so a folder past `MAX_PATH`
+/// still probes. Evidence: `file_system/DETAILS.md` § "Windows listing watches".
 fn coverage_for_watched_path(path: &Path) -> WatchCoverage {
-    if cmdr_local::filesystem_kind::path_is_on_network_mount(path) {
+    use cmdr_local::filesystem_kind::{is_network, probe_mount_for_path};
+    let os_path = cmdr_local::reading::watch_os_path(path).unwrap_or_else(|_| path.to_path_buf());
+    let probe = probe_mount_for_path(&os_path);
+    if is_network(&probe) || probe.on_removable_drive {
         WatchCoverage::ThisMachineOnly
     } else {
         WatchCoverage::EveryWriter
@@ -422,8 +479,13 @@ impl ListingObserver for WatchedListings {
     /// snapshot's and an archive's paths aren't on disk, so the OS stream has
     /// nothing to arm on), which keeps every virtual path out by type.
     fn listing_opened(&self, opened: &OpenedListing<'_>) {
-        if opened.volume.can_watch_listings() {
-            start_watching_detached(opened.id.as_str(), opened.path);
+        // Past `can_watch_listings`, the listing is on a disk the OS watches, so its
+        // path crosses to the native one the OS stream arms on (the plain form on
+        // Windows: the reader's `located` takes either spelling).
+        if opened.volume.can_watch_listings()
+            && let Ok(native) = opened.path.to_native_plain()
+        {
+            start_watching_detached(opened.id.as_str(), &native);
         }
     }
 
@@ -562,7 +624,9 @@ pub(super) fn handle_directory_change_incremental(listing_id: &str, changes: Vec
     }
 
     // Stat every path BEFORE handing the batch over: the engine takes its locks
-    // after, and a stat on a slow disk must not sit inside one.
+    // after, and a stat on a slow disk must not sit inside one. On Windows the stat
+    // reads a case-only rename's old spelling as gone rather than answering for the
+    // new name (`get_single_entry`'s doc).
     let children: Vec<(PathBuf, Option<FileEntry>)> = unique_paths
         .into_iter()
         .map(|path| {
@@ -597,38 +661,57 @@ pub async fn handle_directory_change(listing_id: &str) {
 }
 
 /// The re-read for a listing whose volume nothing serves any more: `std::fs`,
-/// handed to the engine. The ticket is taken BEFORE the read, so it dates the read.
+/// handed to the engine. The engine answers `NoVolume` again when more patches
+/// landed during the read than it checks one by one (`cmdr-listing`'s
+/// `patch_log.rs`), so this reads again, at most [`STD_FS_REREAD_ROUNDS`] times:
+/// a folder written to without pause must not keep it reading forever, and the
+/// writes past the last round send their own events.
 async fn reread_with_std_fs(listings: &Listings, id: &ListingId) {
-    let Some(ticket) = listings.begin_read(id) else {
-        return;
-    };
-    match list_directory_core(ticket.path(), &crate::listing_host::backends::AppListings) {
-        Ok(entries) => {
-            listings.refresh_from_entries(ticket, entries).await;
+    for _ in 0..STD_FS_REREAD_ROUNDS {
+        if reread_with_std_fs_once(listings, id).await != Some(RefreshOutcome::NoVolume) {
+            return;
         }
+    }
+}
+
+/// How many `std::fs` reads one re-read may take, the first one included.
+const STD_FS_REREAD_ROUNDS: usize = 3;
+
+/// One `std::fs` re-read. The ticket is taken BEFORE the read, so it dates the read.
+async fn reread_with_std_fs_once(listings: &Listings, id: &ListingId) -> Option<RefreshOutcome> {
+    let ticket = listings.begin_read(id)?;
+    // `std::fs` reads native paths: a listing with none (a server URL whose volume
+    // is gone) has nothing to read here, and waits for its volume to come back.
+    let Ok(native) = ticket.path().to_native_plain() else {
+        return None;
+    };
+    match list_directory_core(&native, &crate::listing_host::backends::AppListings) {
+        Ok(entries) => Some(listings.refresh_from_entries(ticket, entries).await),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            let path = ticket.path().to_path_buf();
+            let path = ticket.path().to_owned();
             directory_deleted(id.as_str(), &path);
+            None
         }
         Err(e) => {
             if e.kind() != std::io::ErrorKind::PermissionDenied {
                 log::warn!("Watcher: Failed to re-read directory: {}", e);
             }
+            None
         }
     }
 }
 
 /// The watched directory itself is gone: tell the pane, and stop watching it.
-fn directory_deleted(listing_id: &str, path: &Path) {
+fn directory_deleted(listing_id: &str, path: &AppPath) {
     log::info!(
         "Watcher: Directory deleted, notifying frontend: {}",
-        LogPrivate::dir_path(path)
+        LogPrivate::dir_path(path.as_str())
     );
     let app_handle = { WATCHER_MANAGER.read_ignore_poison().app_handle.clone() };
     if let Some(app) = &app_handle {
         let event = DirectoryDeletedEvent {
             listing_id: listing_id.to_string(),
-            path: path.to_string_lossy().to_string(),
+            path: path.as_str().to_owned(),
         };
         if let Err(emit_err) = event.emit(app) {
             log::warn!("Watcher: Failed to emit directory-deleted event: {}", emit_err);

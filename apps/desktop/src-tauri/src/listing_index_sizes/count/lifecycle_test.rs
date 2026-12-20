@@ -1,7 +1,8 @@
 //! Publication ownership ends before an owned backend operation necessarily does.
 
+use cmdr_fs::app_path::AppPath;
+use cmdr_fs::app_path::AppPathBuf;
 use std::future::Future;
-use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -40,13 +41,13 @@ impl Volume for GatedScan {
         self.inner.name()
     }
 
-    fn root(&self) -> &Path {
+    fn root(&self) -> &AppPath {
         self.inner.root()
     }
 
     fn list_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
         self.inner.list_directory(path, progress)
@@ -54,7 +55,7 @@ impl Volume for GatedScan {
 
     fn get_metadata<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
         self.inner.get_metadata(path)
     }
@@ -65,7 +66,7 @@ impl Volume for GatedScan {
 
     fn scan_for_copy_batch_with_boundary<'a>(
         &'a self,
-        paths: &'a [PathBuf],
+        paths: &'a [AppPathBuf],
         boundary: &'a ScanBoundary<'a>,
     ) -> Pin<Box<dyn Future<Output = Result<BatchScanResult, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
@@ -170,9 +171,10 @@ async fn cancellation_during_pending_resolution_completes_the_ui_without_droppin
 #[tokio::test]
 async fn unreadable_and_quickly_cancelled_retries_preserve_a_manual_partial() {
     let dir = crate::test_support::TestDir::new("count-manual-unreadable");
-    let missing_path = dir.join("missing").to_string_lossy().to_string();
+    let dir_app = crate::test_support::native_app_path(&dir);
+    let missing_path = format!("{}/missing", dir_app.as_str());
     let listing = TestListing::new()
-        .path(dir.to_path_buf())
+        .path(dir_app.as_str())
         .entries(vec![FileEntry::new(
             "missing".to_string(),
             missing_path.clone(),
@@ -197,9 +199,9 @@ async fn unreadable_and_quickly_cancelled_retries_preserve_a_manual_partial() {
         &|_| {},
     );
     let requested = plan(listing.id(), false, None, |_| true).expect("cached");
-    let missing: Arc<dyn Volume> = Arc::new(cmdr_local::LocalPosixVolume::local_folder(
+    let missing: Arc<dyn Volume> = Arc::new(cmdr_local::LocalVolume::local_folder_at(
         "missing",
-        "/",
+        dir_app.clone(),
         crate::volume_host::host(),
     ));
     assert_eq!(

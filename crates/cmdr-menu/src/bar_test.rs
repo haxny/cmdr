@@ -62,7 +62,8 @@ menu menu.bar.file id=menu_file
   18 item show_in_finder menu.file.showInFileManager [Alt+Cmd+O] tracked
   19 item open_terminal_here menu.file.openTerminalHere [F9] tracked
   20 item get_info menu.file.getInfo [Cmd+I] tracked
-  21 item quick_look menu.file.quickLook [Shift+Space] tracked
+  21 item tell_me_about menu.file.tellMeAbout [Cmd+Shift+I] tracked
+  22 item quick_look menu.file.quickLook [Shift+Space] tracked
 menu menu.bar.edit id=menu_edit
   0 predefined undo menu.edit.undo
   1 predefined redo menu.edit.redo
@@ -185,8 +186,9 @@ menu menu.bar.file
   16 item sync_folders menu.file.synchronizeFolders tracked
   17 separator
   18 item show_in_finder menu.file.showInFileManager [Ctrl+Shift+E] tracked
-  19 separator
-  20 item quit menu.file.quit tracked
+  19 item tell_me_about menu.file.tellMeAbout [Ctrl+Shift+Enter] tracked
+  20 separator
+  21 item quit menu.file.quit tracked
 menu menu.bar.edit
   0 item undo_trash menu.edit.undoTrash disabled tracked
   1 separator
@@ -242,17 +244,18 @@ menu menu.bar.view
       5 item view_zoom_in menu.zoom.in (Ctrl++) untracked
       6 item view_zoom_out menu.zoom.out (Ctrl+-) untracked
   6 item view_full_screen menu.view.fullScreen (F11) tracked
-  7 separator
-  8 item switch_pane menu.view.switchPane (Tab) tracked
-  9 item swap_panes menu.view.swapPanes [Ctrl+U] tracked
-  10 item clone_pane menu.view.clonePane [Ctrl+Shift+M] tracked
-  11 item calculate_folder_sizes menu.view.calculateFolderSizes [Alt+Shift+Enter] tracked
-  12 separator
-  13 item command_palette menu.view.commandPalette [Ctrl+Shift+P] tracked
-  14 item queue_show menu.view.operationQueue [Ctrl+Shift+Q] tracked
-  15 item operation_log menu.view.operationLog [Ctrl+Shift+L] tracked
-  16 item suggested_ops menu.view.suggestedOps tracked
-  17 item ask_cmdr menu.view.askCmdr [Ctrl+Shift+K] tracked
+  7 check show_menu_bar menu.view.showMenuBar show-menu-bar
+  8 separator
+  9 item switch_pane menu.view.switchPane (Tab) tracked
+  10 item swap_panes menu.view.swapPanes [Ctrl+U] tracked
+  11 item clone_pane menu.view.clonePane [Ctrl+Shift+M] tracked
+  12 item calculate_folder_sizes menu.view.calculateFolderSizes [Alt+Shift+Enter] tracked
+  13 separator
+  14 item command_palette menu.view.commandPalette [Ctrl+Shift+P] tracked
+  15 item queue_show menu.view.operationQueue [Ctrl+Shift+Q] tracked
+  16 item operation_log menu.view.operationLog [Ctrl+Shift+L] tracked
+  17 item suggested_ops menu.view.suggestedOps tracked
+  18 item ask_cmdr menu.view.askCmdr [Ctrl+Shift+K] tracked
 menu menu.bar.go
   0 item go_back menu.go.back [Alt+Left] tracked
   1 item go_forward menu.go.forward [Alt+Right] tracked
@@ -314,8 +317,10 @@ menu menu.bar.file
   16 item sync_folders menu.file.synchronizeFolders tracked
   17 separator
   18 item show_in_finder menu.file.showInFileManager [Ctrl+Shift+E] tracked
-  19 separator
-  20 item quit menu.file.quit tracked
+  19 item open_terminal_here menu.file.openTerminalHere [F9] tracked
+  20 item tell_me_about menu.file.tellMeAbout [Ctrl+Shift+Enter] tracked
+  21 separator
+  22 item quit menu.file.quit tracked
 menu menu.bar.edit
   0 item undo_trash menu.edit.undoTrash disabled tracked
   1 separator
@@ -345,8 +350,8 @@ menu menu.bar.select
   8 item compare_directories menu.select.compareDirectories (Shift+F2) tracked
 menu menu.bar.view
   0 submenu menu.view.leftPane pane:left
-      0 check view_mode_full_left menu.view.fullView [Ctrl+1] view-mode:left:full
-      1 check view_mode_brief_left menu.view.briefView [Ctrl+2] view-mode:left:brief
+      0 check view_mode_full_left menu.view.fullView [Ctrl+F2] view-mode:left:full
+      1 check view_mode_brief_left menu.view.briefView [Ctrl+F1] view-mode:left:brief
   1 submenu menu.view.rightPane pane:right
       0 check view_mode_full_right menu.view.fullView view-mode:right:full
       1 check view_mode_brief_right menu.view.briefView view-mode:right:brief
@@ -371,17 +376,18 @@ menu menu.bar.view
       5 item view_zoom_in menu.zoom.in (Ctrl++) untracked
       6 item view_zoom_out menu.zoom.out (Ctrl+-) untracked
   6 item view_full_screen menu.view.fullScreen (F11) tracked
-  7 separator
-  8 item switch_pane menu.view.switchPane (Tab) tracked
-  9 item swap_panes menu.view.swapPanes [Ctrl+U] tracked
-  10 item clone_pane menu.view.clonePane [Ctrl+Shift+M] tracked
-  11 item calculate_folder_sizes menu.view.calculateFolderSizes [Alt+Shift+Enter] tracked
-  12 separator
-  13 item command_palette menu.view.commandPalette [Ctrl+Shift+P] tracked
-  14 item queue_show menu.view.operationQueue [Ctrl+Shift+Q] tracked
-  15 item operation_log menu.view.operationLog [Ctrl+Shift+L] tracked
-  16 item suggested_ops menu.view.suggestedOps tracked
-  17 item ask_cmdr menu.view.askCmdr [Ctrl+Shift+K] tracked
+  7 check show_menu_bar menu.view.showMenuBar show-menu-bar
+  8 separator
+  9 item switch_pane menu.view.switchPane (Tab) tracked
+  10 item swap_panes menu.view.swapPanes [Ctrl+U] tracked
+  11 item clone_pane menu.view.clonePane [Ctrl+Shift+M] tracked
+  12 item calculate_folder_sizes menu.view.calculateFolderSizes [Alt+Shift+Enter] tracked
+  13 separator
+  14 item command_palette menu.view.commandPalette [Ctrl+Shift+P] tracked
+  15 item queue_show menu.view.operationQueue [Ctrl+Shift+Q] tracked
+  16 item operation_log menu.view.operationLog [Ctrl+Shift+L] tracked
+  17 item suggested_ops menu.view.suggestedOps tracked
+  18 item ask_cmdr menu.view.askCmdr [Ctrl+Shift+K] tracked
 menu menu.bar.go
   0 item go_back menu.go.back [Alt+Left] tracked
   1 item go_forward menu.go.forward [Alt+Right] tracked
@@ -445,7 +451,10 @@ fn every_handle_menu_state_keeps_is_built_exactly_once() {
             .filter_map(|entry| match entry {
                 EntryKind::Item(item) if item.tracking == Tracking::PinTab => Some("pin-tab".to_string()),
                 // Sort by's checks are kept in no field: `sort_checks.rs` finds them by id.
-                EntryKind::Check(check) if !matches!(check.role, CheckRole::Sort(_)) => Some(check_role(check.role)),
+                // Show menu bar has no native item: only a page draws it.
+                EntryKind::Check(check) if !matches!(check.role, CheckRole::Sort(_) | CheckRole::ShowMenuBar) => {
+                    Some(check_role(check.role))
+                }
                 EntryKind::Submenu(nested) if nested.role != SubmenuRole::Plain => Some(submenu_role(nested.role)),
                 _ => None,
             })
@@ -704,6 +713,7 @@ fn item_accelerator(item: &ItemSpec, platform: Platform) -> String {
 fn check_role(role: CheckRole) -> String {
     match role {
         CheckRole::ShowHiddenFiles => "show-hidden-files".to_string(),
+        CheckRole::ShowMenuBar => "show-menu-bar".to_string(),
         CheckRole::ViewMode(pane, mode) => {
             let mode = match mode {
                 ViewMode::Full => "full",

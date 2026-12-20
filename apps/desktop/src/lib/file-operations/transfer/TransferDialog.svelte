@@ -1,8 +1,7 @@
 <script lang="ts">
     import { onMount, onDestroy, tick } from 'svelte'
     import { slide } from 'svelte/transition'
-    import { homeDir } from '@tauri-apps/api/path'
-    import { getVolumeSpace, DEFAULT_VOLUME_ID, type SpaceInfo } from '#lib/tauri-commands/index.js'
+    import { getHomeFolder, getVolumeSpace, DEFAULT_VOLUME_ID, type SpaceInfo } from '#lib/tauri-commands/index.js'
     import type { ConflictResolution, TransferOperationType } from '#lib/file-explorer/types.js'
     import type { ConfirmOptions, TransferConfirmPayload, TransferConfirmer } from '#lib/file-explorer/pane/dialog-props.js'
     import { isStillConnecting } from '#lib/adb/device-readiness.js'
@@ -10,12 +9,14 @@
     import { isStartInBackgroundKey, swallowHeldKeyRepeat } from '../start-in-background-key'
     import {
         validateDirectoryPath,
-        validateDisallowedChars,
-        validateNameLength,
+        validateName,
         validateNotEmpty,
         validateShareNamed,
     } from '#lib/utils/filename-validation.js'
     import { createTransferDestExistsCheck } from './transfer-dest-exists.svelte'
+    import { createTransferDestNameRules } from './transfer-dest-name-rules.svelte'
+    import { formatInteger } from '#lib/intl/number-format.js'
+    import { namePortabilitySummary } from './transfer-name-portability'
     import { conflictPolicyFromMcpName } from './conflict-policy'
     import {
         dispatchedConflictPolicy,
@@ -41,12 +42,12 @@
     import LinkButton from '#lib/ui/LinkButton.svelte'
     import { getSetting, onSpecificSettingChange } from '#lib/settings/index.js'
     import {
-        MAC_ONLY_FILES_SETTING,
-        macOnlyFilesFor,
-        macOnlyLinkKey,
-        macOnlyToggleStartsOn,
-        openMacOnlyFilesSetting,
-    } from './mac-only-files'
+        OS_JUNK_FILES_SETTING,
+        osJunkFilesFor,
+        osJunkLinkKey,
+        osJunkToggleStartsOn,
+        openOsJunkFilesSetting,
+    } from './os-junk-files'
     import {
         confirmLabelKey,
         generateTitle,
@@ -57,6 +58,7 @@
         shouldShowHardlinkNote,
         splitPathLeaf,
         toVolumeRelativePath,
+        volumePickerItems,
     } from './transfer-dialog-utils'
     import { getPathValidationError, formatSpaceInfo } from './transfer-dialog-logic'
     import { createTransferScanState } from './transfer-scan-state.svelte'
@@ -168,8 +170,10 @@
         sourcePaths,
         sourceFolderPath,
     )
+    // A destination with no place on its volume stays an empty box (`toVolumeRelativePath`).
+    const initialFolder = toVolumeRelativePath(destinationPath, initialVolumePath)
     let editedPath = $state(
-        newName === undefined ? initialFolderOrTarget : joinPathLeaf(toVolumeRelativePath(destinationPath, initialVolumePath), newName),
+        newName === undefined ? initialFolderOrTarget : initialFolder === '' ? '' : joinPathLeaf(initialFolder, newName),
     )
     /** Rename mode's path box, split back into the folder it lands in and the new name. */
     const renameTarget = $derived(splitPathLeaf(editedPath))
@@ -212,16 +216,16 @@
     // "Remember this choice": ticked when a choice is saved; a confirm saves by it.
     let rememberConflictChoice = $state(rememberStartsTicked(savedConflictPolicy))
 
-    // "Skip Mac-only hidden files" (#314): starts from the setting, and is always a one-off
+    // "skip system clutter files" (#314): starts from the setting, and is always a one-off
     // override for this operation (flipping it never writes the setting; the link opens it).
     // Until the person touches it, it follows a default they change through that link.
-    let macOnlyPolicy = $state(getSetting(MAC_ONLY_FILES_SETTING))
-    let skipMacOnlyFiles = $state(macOnlyToggleStartsOn(getSetting(MAC_ONLY_FILES_SETTING)))
-    let macOnlyToggleTouched = false
+    let osJunkPolicy = $state(getSetting(OS_JUNK_FILES_SETTING))
+    let skipOsJunkFiles = $state(osJunkToggleStartsOn(getSetting(OS_JUNK_FILES_SETTING)))
+    let osJunkToggleTouched = false
     onMount(() =>
-        onSpecificSettingChange(MAC_ONLY_FILES_SETTING, (policy) => {
-            macOnlyPolicy = policy
-            if (!macOnlyToggleTouched) skipMacOnlyFiles = macOnlyToggleStartsOn(policy)
+        onSpecificSettingChange(OS_JUNK_FILES_SETTING, (policy) => {
+            osJunkPolicy = policy
+            if (!osJunkToggleTouched) skipOsJunkFiles = osJunkToggleStartsOn(policy)
         }),
     )
 
@@ -230,7 +234,6 @@
         volumes.filter((v) => v.category !== 'favorite' && v.category !== 'network' && !isStillConnecting(v)),
     )
 
-    const volumeItems = $derived<SelectItem[]>(actualVolumes.map((v) => ({ value: v.id, label: v.name })))
 
     const singleTransfer = $derived(!isRenameMode && activeOperationType !== 'compress' && sourcePaths.length === 1)
     const namedTarget = $derived(singleTransfer ? resolveTransferTarget({
@@ -238,7 +241,18 @@
     }) : null)
     const targetVolumeId = $derived(namedTarget?.volumeId ?? selectedVolumeId)
     const selectedVolume = $derived(actualVolumes.find((v) => v.id === targetVolumeId))
+    const volumeItems = $derived<SelectItem[]>(
+        volumePickerItems(actualVolumes, volumes, { volumeId: targetVolumeId, path: namedTarget?.fullPath ?? editedPath }),
+    )
     const targetPath = $derived(isRenameMode ? renameTarget.folder : (namedTarget?.path ?? editedPath))
+    // Which names the destination takes and warns about, for the leaf checks and the
+    // upfront "won't work on Windows" line. A compress's target is the zip, so its folder
+    // answers (a folder still to be created answers for the disk it'll be created on).
+    const destNameRules = createTransferDestNameRules({
+        getVolumeId: () => targetVolumeId,
+        getPath: () => (activeOperationType === 'compress' ? renameTarget.folder : targetPath),
+        getDestroyed: () => destroyed,
+    })
 
     /** A same-volume move: the source and destination are the SAME NON-DEFAULT
      *  volume (one smb2 share / one MTP device) and the active operation is Move.
@@ -293,7 +307,7 @@
         getConfirmed: () => confirmed,
         getDestroyed: () => destroyed,
         getScanPurpose: () => (activeOperationType === 'compress' ? 'compress' : 'transfer'),
-        getMacOnlyFiles: () => (isRenameMode ? 'include' : macOnlyFilesFor(skipMacOnlyFiles)),
+        getOsJunkFiles: () => (isRenameMode ? 'include' : osJunkFilesFor(skipOsJunkFiles)),
     })
 
     // Cheap top-level conflict check (one dest listing). Runs in parallel with the
@@ -430,7 +444,10 @@
         if (isRenameMode) return renamePathError()
         // No target: a server with no share (`\\nas` on Windows) says so; anything else lacks a name.
         if (singleTransfer && !namedTarget) return validateShareNamed(editedPath).message || validateNotEmpty('').message
-        const structural = validateDirectoryPath(namedTarget ? joinPath(namedTarget.parent, namedTarget.name) : editedPath)
+        const structural = validateDirectoryPath(
+            namedTarget ? joinPath(namedTarget.parent, namedTarget.name) : editedPath,
+            destNameRules.limits,
+        )
         if (structural.severity === 'error') return structural.message
         // `fullPath` is already rooted; `anchorOnVolume` passes a path on the volume through.
         return getPathValidationError(
@@ -448,15 +465,31 @@
     /** Rename mode validates the folder's shape and the NEW NAME as a name.
      *  `getPathValidationError` would call the source's own folder "already there". */
     function renamePathError(): string | null {
-        const structural = validateDirectoryPath(renameTarget.folder)
+        const structural = validateDirectoryPath(renameTarget.folder, destNameRules.limits)
         if (structural.severity === 'error') return structural.message
         const isDir = folderCount > 0
-        for (const check of [validateNotEmpty, validateDisallowedChars, validateNameLength]) {
-            const result = check(renameTarget.leaf, isDir)
-            if (result.severity === 'error') return result.message
-        }
-        return null
+        // The destination's rules (`getNameRules`); until they answer, POSIX's. A name the
+        // destination refuses anyway asks per item at landing (`refused_name.rs`).
+        const result = validateName(renameTarget.leaf.trim(), isDir, destNameRules.current)
+        return result.severity === 'error' ? result.message : null
     }
+
+    /** The one name this dialog names (rename mode's new name, a single item's leaf), when
+     *  the destination takes it but won't keep it portable. Never blocks Confirm. */
+    const leafPortabilityWarning = $derived.by<string | null>(() => {
+        // Rename mode's new name, a compress's zip, or a single item's leaf.
+        const leaf =
+            isRenameMode || activeOperationType === 'compress' ? renameTarget.leaf.trim() : namedTarget?.name
+        if (!leaf) return null
+        const result = validateName(leaf, activeOperationType !== 'compress' && folderCount > 0, destNameRules.current)
+        return result.severity === 'warning' ? result.message : null
+    })
+
+    /** The scan's names Windows won't read as typed at this destination, said before anything
+     *  is copied (`transfer-name-portability.ts`). Never blocks Confirm. */
+    const namePortability = $derived(
+        isRenameMode ? null : namePortabilitySummary(scan.namePortability, destNameRules.current),
+    )
 
     // Destination-existence check (debounced, async) behind the yellow "will be
     // created" warning. Created synchronously here (component init) so its internal
@@ -565,8 +598,7 @@
         // expands `~` on execution. Done before the scan/conflict check so they
         // run against the absolute path.
         try {
-            const home = await homeDir()
-            userHomePath = home.endsWith('/') ? home.slice(0, -1) : home
+            userHomePath = await getHomeFolder()
         } catch (err) {
             log.warn('Could not resolve home dir for the destination box: {error}', { error: err })
         }
@@ -692,7 +724,7 @@
             operationType: activeOperationType,
             preKnownConflicts: conflicts.conflictNames,
             // Rename mode shows no toggle: a rename leaves nothing out, whatever the default.
-            macOnlyFiles: isRenameMode ? 'include' : macOnlyFilesFor(skipMacOnlyFiles),
+            osJunkFiles: isRenameMode ? 'include' : osJunkFilesFor(skipOsJunkFiles),
             ...(isRenameMode ? { newName: renameTarget.leaf } : {}),
             ...(activeOperationType === 'move' &&
             isRenameInPlace({ target: namedTarget, sourcePath: sourcePaths[0], sourceVolumeId })
@@ -743,6 +775,8 @@
 
     function handleKeydown(event: KeyboardEvent) {
         if (event.key === 'Enter') {
+            // Claimed, so `ModalDialog` doesn't press the default button too.
+            event.preventDefault()
             confirmFromUser()
             return
         }
@@ -873,24 +907,39 @@
                     {:else if targetWarning}
                         <p id="transfer-path-warning" class="path-warning">{targetWarning}</p>
                     {/if}
+                    <!-- Names the destination takes but Windows won't read as typed: said before
+                         any byte moves, and never blocking Confirm. -->
+                    {#if !pathError && !targetRefusal && leafPortabilityWarning}
+                        <p class="path-warning" role="status" data-name-portability="leaf">{leafPortabilityWarning}</p>
+                    {/if}
+                    {#if !pathError && !targetRefusal && namePortability}
+                        <p class="path-warning" role="status" data-name-portability="scan">
+                            {tString('fileOperations.transferDialog.namePortability', {
+                                count: namePortability.count,
+                                countText: formatInteger(namePortability.count),
+                                alsoLinux: namePortability.alsoLinux ? 'yes' : 'no',
+                                example: namePortability.example,
+                            })}
+                        </p>
+                    {/if}
                 </div>
 
                 <!-- What this one transfer leaves out (#314). The link opens the setting
                      the toggle started from; flipping the toggle never changes it. A
                      rename leaves nothing out, so rename mode has no toggle. -->
                 {#if !isRenameMode}
-                    <div class="mac-only-row">
+                    <div class="os-junk-row">
                         <Checkbox
-                            checked={skipMacOnlyFiles}
+                            checked={skipOsJunkFiles}
                             onCheckedChange={(checked: boolean) => {
-                                skipMacOnlyFiles = checked
-                                macOnlyToggleTouched = true
+                                skipOsJunkFiles = checked
+                                osJunkToggleTouched = true
                             }}
                         >
-                            {tString('fileOperations.transferDialog.macOnlyFiles.toggle')}
+                            {tString('fileOperations.transferDialog.osJunkFiles.toggle')}
                         </Checkbox>
-                        <LinkButton onclick={() => void openMacOnlyFilesSetting()}>
-                            {tString(macOnlyLinkKey(macOnlyPolicy))}
+                        <LinkButton onclick={() => void openOsJunkFilesSetting()}>
+                            {tString(osJunkLinkKey(osJunkPolicy))}
                         </LinkButton>
                     </div>
                 {/if}
@@ -1017,7 +1066,7 @@
             onclick={() => { confirmFromUser({ startInBackground: true }); }}
             disabled={!!pathError || !!targetRefusal || !!scan.sourceRefusal || confirmPending}
         />
-        <Button variant="primary" onclick={() => { confirmFromUser(); }} disabled={!!pathError || !!targetRefusal || !!scan.sourceRefusal || confirmPending}>
+        <Button variant="primary" isDefault onclick={() => { confirmFromUser(); }} disabled={!!pathError || !!targetRefusal || !!scan.sourceRefusal || confirmPending}>
             <span class="confirm-content">
                 {#if confirmPending}
                     <Spinner size="sm" />
@@ -1121,7 +1170,7 @@
     }
 
     /* The toggle, then its link on the same line, wrapping under it when the dialog is narrow. */
-    .mac-only-row {
+    .os-junk-row {
         display: flex;
         flex-wrap: wrap;
         align-items: center;

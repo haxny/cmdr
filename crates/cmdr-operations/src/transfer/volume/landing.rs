@@ -14,10 +14,16 @@
 //! - **Only a free name gets respelled** ([`Volume::spell_new_name`]): an entry
 //!   that exists is only ever addressed by its stored bytes.
 //!
-//! `DETAILS.md` § "Look-alike names and new-name spelling".
+//! A listed name joins its folder as a typed app path ([`ListedName`], the
+//! app path's own join, in the leaf `listed_name.rs` beside the walk's
+//! crossings back to `std::path`). `DETAILS.md` § "Look-alike names and
+//! new-name spelling" and § "Listed names are untrusted".
 
-use std::path::{Path, PathBuf};
+use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, ListedFolder, PathArithmetic};
 use std::sync::Arc;
+
+use super::listed_name::{ListedName, join_under, native_text, std_of};
+use std::borrow::Cow;
 
 use super::super::super::look_alike::{LookAlike, look_alike_in};
 use super::super::super::state::WriteOperationState;
@@ -28,21 +34,21 @@ use super::super::transfer_probe::{DriverPhase, OperationProbe};
 use super::super::volume_outage::through_outages;
 use super::transfer_error::{AtPath, WriteFailure};
 use cmdr_fs::entry::FileEntry;
-use cmdr_fs::volume::{ChildName, Volume, VolumeError};
+use cmdr_fs::volume::{Volume, VolumeError};
 
 /// Where a name lands.
 pub(super) enum Landing {
     /// Nothing holds the name: write a new entry at this path, already spelled
     /// for the destination.
-    Free(PathBuf),
+    Free(AppPathBuf),
     /// `entry` holds the name, at `path`, its OWN spelling, which may differ
     /// from the source's.
-    Taken { path: PathBuf, entry: Box<FileEntry> },
+    Taken { path: AppPathBuf, entry: Box<FileEntry> },
 }
 
 impl Landing {
     /// The path to write, and what sits there if anything.
-    pub(super) fn into_parts(self) -> (PathBuf, Option<FileEntry>) {
+    pub(super) fn into_parts(self) -> (AppPathBuf, Option<FileEntry>) {
         match self {
             Self::Free(path) => (path, None),
             Self::Taken { path, entry } => (path, Some(*entry)),
@@ -84,16 +90,16 @@ pub(super) fn top_level_precheck(
     dest_volume: &Arc<dyn Volume>,
     probe: Option<Arc<OperationProbe>>,
     new_name: NewName,
-) -> impl for<'a> FnMut(&'a Path) -> FetchFut<'a> + use<> {
+) -> impl for<'a> FnMut(&'a AppPath) -> FetchFut<'a> + use<> {
     let state = Arc::clone(state);
     let dest_volume = Arc::clone(dest_volume);
-    move |dest: &Path| -> FetchFut<'_> {
+    move |dest: &AppPath| -> FetchFut<'_> {
         let state = Arc::clone(&state);
         let dest_volume = Arc::clone(&dest_volume);
         let probe = probe.clone();
         Box::pin(async move {
             if let Some(probe) = probe {
-                probe.set_driver_phase_at(DriverPhase::PreparingNext, None, dest);
+                probe.set_driver_phase_at(DriverPhase::PreparingNext, None, &std_of(dest));
             }
             name_at_destination(&state, &dest_volume, dest, new_name).await
         })
@@ -120,12 +126,21 @@ pub(super) fn top_level_precheck(
 async fn name_at_destination(
     state: &Arc<WriteOperationState>,
     dest_volume: &Arc<dyn Volume>,
-    dest: &Path,
+    dest: &AppPath,
     new_name: NewName,
 ) -> Result<NameAtDest, WriteOperationError> {
+    // A name the destination refuses never reaches the conflict flow: no probe
+    // (it'd find the sibling a stripping driver lands it on), no resolver, so
+    // nothing is set aside or replaced for it. `copy_single_path` refuses it
+    // before any write, and the driver asks about it there.
+    if destination_refuses(state, dest) {
+        return Ok(NameAtDest::Free(dest.to_owned()));
+    }
     // Pathed, so a share that stays gone is worded as the lost connection it is.
     let landing = through_outages(state, &[dest_volume], || async move {
-        probe_one_name(dest_volume, dest, new_name).await.at_destination(dest)
+        landing_at(dest_volume, dest, DestFolder::Unlisted, new_name)
+            .await
+            .at_destination(dest)
     })
     .await;
     match landing.map_err(|e| WriteFailure::from(e).error)? {
@@ -137,23 +152,44 @@ async fn name_at_destination(
     }
 }
 
-/// One look at what the destination holds at `dest`, for [`name_at_destination`].
-async fn probe_one_name(dest_volume: &Arc<dyn Volume>, dest: &Path, new_name: NewName) -> Result<Landing, VolumeError> {
-    match (dest.parent(), dest.file_name()) {
-        (Some(dir), Some(name)) => match ChildName::new(name) {
-            Ok(name) => where_it_lands(dest_volume, dir, name, DestFolder::Unlisted, new_name).await,
-            Err(not_a_name) => Err(not_a_name.into()),
-        },
-        // A source with no name of its own lands on the destination folder
-        // itself, which no listing of a parent describes.
-        _ => match dest_volume.get_metadata(dest).await {
-            Ok(entry) => Ok(Landing::Taken {
-                path: dest.to_path_buf(),
-                entry: Box::new(entry),
-            }),
-            Err(VolumeError::NotFound(_)) => Ok(Landing::Free(dest.to_path_buf())),
-            Err(e) => Err(e),
-        },
+/// Whether the destination refuses `dest`'s own name
+/// (`crate::name_rules::DestinationNames`, resolved as the transfer starts).
+///
+/// The app path's own last name, so a POSIX server's `a\b.txt` is checked as the
+/// one name it is, read as the native text it spells: a name that isn't UTF-8 has
+/// no Windows class to check, as its `std::path` name had none.
+pub(super) fn destination_refuses(state: &WriteOperationState, dest: &AppPath) -> bool {
+    dest.file_name()
+        .and_then(native_text)
+        .is_some_and(|name| state.destination_names.refuses(std::ffi::OsStr::new(&*name)))
+}
+
+/// Where a TOP-LEVEL destination path the driver hands in lands: its last name
+/// under its parent through [`where_it_lands`], or, for a source with no name
+/// of its own, the destination folder itself, which no listing of a parent
+/// describes (one probe, unless this operation made it).
+pub(super) async fn landing_at(
+    dest_volume: &Arc<dyn Volume>,
+    dest: &AppPath,
+    folder: DestFolder<'_>,
+    new_name: NewName,
+) -> Result<Landing, VolumeError> {
+    // Split by the app path's own arithmetic: a POSIX server's `a\b.txt` is one
+    // name on every host (#1457), and a bridge value splits as `Path` split it there.
+    if let (Some(dir), Some(name)) = (dest.parent(), dest.file_name()) {
+        let name = ListedName::app(name)?;
+        return where_it_lands(dest_volume, dir, &name, folder, new_name).await;
+    }
+    if matches!(folder, DestFolder::CreatedByUs) {
+        return Ok(Landing::Free(dest.to_owned()));
+    }
+    match dest_volume.get_metadata(dest).await {
+        Ok(entry) => Ok(Landing::Taken {
+            path: dest.to_owned(),
+            entry: Box::new(entry),
+        }),
+        Err(VolumeError::NotFound(_)) => Ok(Landing::Free(dest.to_owned())),
+        Err(e) => Err(e),
     }
 }
 
@@ -165,40 +201,44 @@ async fn probe_one_name(dest_volume: &Arc<dyn Volume>, dest: &Path, new_name: Ne
 /// answer, and fails the item: ❌ never "nothing is there", which hands the
 /// name to a fresh write whose landing clears what the probe was asked about.
 ///
-/// ❗ `name` is a [`ChildName`] because it usually comes off a SOURCE listing,
+/// ❗ `name` is a [`ListedName`] because it usually comes off a SOURCE listing,
 /// which a hostile server or device writes: a raw `../x` or `/x` joined here
 /// would land outside `dest_dir`. A look-alike's stored name, read off the
 /// DESTINATION's listing, passes the same check before it's joined.
 pub(super) async fn where_it_lands(
     dest_volume: &Arc<dyn Volume>,
-    dest_dir: &Path,
-    name: ChildName<'_>,
+    dest_dir: &AppPath,
+    name: &ListedName<'_>,
     folder: DestFolder<'_>,
     new_name: NewName,
 ) -> Result<Landing, VolumeError> {
-    let asked = name.under(dest_dir);
-    let free = || {
-        let spelled = match (new_name, name.to_str()) {
-            (NewName::Respell, Some(name)) => dest_dir.join(dest_volume.spell_new_name(name).as_ref()),
-            _ => asked.clone(),
+    let under = ListedFolder::new(dest_dir);
+    let asked = join_under(&under, &name.app)?;
+    let free = |asked: AppPathBuf| -> Result<Landing, VolumeError> {
+        let spelled = match (new_name, name.text.as_deref()) {
+            (NewName::Respell, Some(text)) => match dest_volume.spell_new_name(text) {
+                Cow::Borrowed(same) if same == text => asked,
+                spelled => join_under(&under, &AppName::from_listed_text(&spelled)?)?,
+            },
+            _ => asked,
         };
-        Landing::Free(spelled)
+        Ok(Landing::Free(spelled))
     };
     let look_alike_at = |entry: Box<FileEntry>| -> Result<Landing, VolumeError> {
         Ok(Landing::Taken {
-            path: ChildName::new(&entry.name)?.under(dest_dir),
+            path: join_under(&under, &AppName::from_listed_text(&entry.name)?)?,
             entry,
         })
     };
-    let ambiguous = || VolumeError::AmbiguousName(asked.display().to_string());
+    let ambiguous = |asked: &AppPath| VolumeError::AmbiguousName(std_of(asked).display().to_string());
 
     let may_be_a_look_alike = match folder {
-        DestFolder::CreatedByUs => return Ok(free()),
-        DestFolder::Listed(index) => match index.lookup(Some(name.as_os_str())) {
-            DestLookup::Absent => return Ok(free()),
+        DestFolder::CreatedByUs => return free(asked),
+        DestFolder::Listed(index) => match index.lookup(name.text.as_deref()) {
+            DestLookup::Absent => return free(asked),
             DestLookup::Present(entry) => return Ok(Landing::Taken { path: asked, entry }),
             DestLookup::LookAlike(entry) => return look_alike_at(entry),
-            DestLookup::Ambiguous => return Err(ambiguous()),
+            DestLookup::Ambiguous => return Err(ambiguous(&asked)),
             // The listing already ruled out a look-alike; only a case-only match
             // (or an alias it can't enumerate) is left for the backend to call.
             DestLookup::Unknown => false,
@@ -212,13 +252,13 @@ pub(super) async fn where_it_lands(
             entry: Box::new(entry),
         }),
         Err(VolumeError::NotFound(_)) => {
-            let Some(text) = name.to_str().filter(|_| may_be_a_look_alike) else {
-                return Ok(free());
+            let Some(text) = name.text.as_deref().filter(|_| may_be_a_look_alike) else {
+                return free(asked);
             };
-            match look_alike_in(dest_volume.as_ref(), dest_dir, text).await? {
-                LookAlike::None => Ok(free()),
+            match look_alike_in(dest_volume.as_ref(), &std_of(dest_dir), text).await? {
+                LookAlike::None => free(asked),
                 LookAlike::One(entry) => look_alike_at(entry),
-                LookAlike::Several => Err(ambiguous()),
+                LookAlike::Several => Err(ambiguous(&asked)),
             }
         }
         Err(e) => Err(e),

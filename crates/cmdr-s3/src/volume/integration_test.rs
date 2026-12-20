@@ -8,7 +8,7 @@
 //!
 //! The stack: `apps/desktop/test/s3-servers/start.sh`.
 
-use std::path::{Path, PathBuf};
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::sync::Mutex;
 
 use cmdr_fs::entry::FileEntry;
@@ -22,16 +22,16 @@ use crate::refusal::S3ConnectError;
 const FIXTURE: &str = "s3-servers/start.sh (s3-fixture)";
 
 /// The app path of `key` on a bucket place.
-fn at(volume: &S3Volume, key: &str) -> PathBuf {
-    volume.root().join(key.trim_end_matches('/'))
+fn at(volume: &S3Volume, key: &str) -> AppPathBuf {
+    super::test_support::at(volume, key.trim_end_matches('/'))
 }
 
 /// A listing's names and whether each is a folder, sorted by name.
-async fn listed(volume: &S3Volume, path: &Path) -> Vec<(String, bool)> {
+async fn listed(volume: &S3Volume, path: &AppPath) -> Vec<(String, bool)> {
     let mut entries: Vec<(String, bool)> = volume
         .list_directory(path, None)
         .await
-        .unwrap_or_else(|e| panic!("listing {}: {e:?} ({FIXTURE})", path.display()))
+        .unwrap_or_else(|e| panic!("listing {}: {e:?} ({FIXTURE})", path.as_str()))
         .into_iter()
         .map(|entry| (entry.name, entry.is_directory))
         .collect();
@@ -63,11 +63,14 @@ async fn the_account_root_lists_the_buckets(service: FixtureService) {
         "{}: both fixture buckets list as folders, got {buckets:?}",
         service.key
     );
-    let bucket = volume
-        .get_metadata(&volume.root().join(FIXTURE_BUCKET))
-        .await
-        .expect(FIXTURE);
+    let bucket = volume.get_metadata(&at(&volume, FIXTURE_BUCKET)).await.expect(FIXTURE);
     assert!(bucket.is_directory, "{}: a bucket is a folder", service.key);
+    let rows = volume.list_directory(volume.root(), None).await.expect(FIXTURE);
+    assert!(
+        rows.iter().all(|row| row.icon_id == super::query::BUCKET_ICON_ID),
+        "{}: every bucket row is drawn as a bucket",
+        service.key
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

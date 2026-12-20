@@ -102,6 +102,7 @@ pub(crate) fn set_menu_context<R: Runtime>(app: AppHandle<R>, context: String) -
         .tags_window_active
         .store(context == "tags", Ordering::Relaxed);
     apply_menu_item_states(&menu_state);
+    super::page_bar::notify_bar_changed(&app);
     Ok(())
 }
 
@@ -121,7 +122,7 @@ pub(crate) fn apply_menu_item_states<R: Runtime>(menu_state: &MenuState<R>) {
         open_terminal_here_enabled: menu_state.open_terminal_here_enabled.load(Ordering::Relaxed),
         reopen_closed_tab_enabled: menu_state.reopen_closed_tab_enabled.load(Ordering::Relaxed),
         edit_tags_enabled: menu_state.edit_tags_enabled.load(Ordering::Relaxed),
-        undo_trash_available: menu_state.undo_trash_available.load(Ordering::Relaxed),
+        undo_trash_available: menu_state.undo_trash_target.lock_ignore_poison().is_some(),
         refused: &refused,
     };
 

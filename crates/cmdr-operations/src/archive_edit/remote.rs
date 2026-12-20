@@ -37,6 +37,7 @@
 //! intact (the local temp and any partial remote temp are cleaned up). Pinned by
 //! `remote_tests` and `remote_outage_tests`.
 
+use cmdr_fs::app_path::{AppName, AppPath, PathArithmetic};
 use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -51,8 +52,9 @@ use super::super::scratch_dir::ScratchDir;
 use super::super::state::WriteOperationState;
 use super::super::transfer::StagedWrite;
 use super::super::transfer::retry::after_a_cut_off_landing_wait;
+use super::super::transfer::staged_write::announce_app_on;
 use super::super::transfer::staged_write::{LandingError, LandingSource, Resumed};
-use super::super::transfer::volume::PathRole;
+use super::super::transfer::volume::{ListedName, PathRole, label_of, on_volume, std_of};
 use super::super::transfer::volume_outage::{OutageEnd, StartedOn, lost_connection, wait_after_failure};
 use super::super::types::WriteOperationError;
 use super::edit_error::EditError;
@@ -194,7 +196,7 @@ async fn place_local_file(
     let size = std::fs::metadata(local_file)
         .map_err(|e| io_op(&local_file.display().to_string(), &e.to_string()))?
         .len();
-    // A `LocalPosixVolume` gives us a streaming reader over the local working file
+    // A `LocalVolume` gives us a streaming reader over the local working file
     // (the same primitive the cross-volume copy engine uses for a local source),
     // and is what a settled swap compares the remote archive against.
     let local: Arc<dyn Volume> =
@@ -207,7 +209,8 @@ async fn place_local_file(
         }
         // A fresh uuid each attempt, so a leftover from a crashed prior edit (an
         // abandoned upload; the original is intact) is never mistaken for this one.
-        let target = state.scope().host().announce_on(parent.as_ref(), remote_path);
+        let remote_app = on_volume(remote_path);
+        let target = announce_app_on(state.scope().host(), parent.as_ref(), &remote_app);
         let staged = StagedWrite::begin_over_original(state, parent.as_ref(), target, parent_volume_id);
         let started_on = StartedOn::now(&volumes);
         if let Err(failed) =
@@ -259,7 +262,10 @@ async fn pull_archive(
 ) -> Result<(), StepError> {
     let local_error = |e: std::io::Error| StepError::Ended(io_op(&local_working.display().to_string(), &e.to_string()));
     let remote_error = |e: VolumeError| StepError::at(remote_path, PathRole::Source, e);
-    let mut stream = parent.open_read_stream(remote_path).await.map_err(remote_error)?;
+    let mut stream = parent
+        .open_read_stream(&AppPath::legacy_unchecked(remote_path))
+        .await
+        .map_err(remote_error)?;
     let mut file = tokio::fs::File::create(local_working).await.map_err(local_error)?;
 
     while let Some(chunk) = stream.next_chunk().await {
@@ -307,7 +313,7 @@ async fn upload_archive(
     progress_observer: Option<&RemoteProgressObserver>,
 ) -> Result<(), StepError> {
     let stream = local
-        .open_read_stream(local_working)
+        .open_read_stream(&AppPath::legacy_unchecked(local_working))
         .await
         .map_err(|e| StepError::Ended(io_op(&local_working.display().to_string(), &e.to_string())))?;
 
@@ -339,7 +345,7 @@ async fn upload_archive(
 
     let written = match parent
         .write_from_stream(
-            staged.target(),
+            staged.target_app(),
             staged.write_mode(),
             cmdr_fs::volume::StreamLength::Known(size),
             stream,
@@ -451,13 +457,18 @@ async fn reap_remote_temps(
     parent_volume_id: &str,
     archive_path: &Path,
 ) {
-    let (Some(dir), Some(file_name)) = (archive_path.parent(), archive_path.file_name()) else {
+    // Split by the app path: on Windows `Path` read a POSIX server's `a\b.zip` as `b.zip`
+    // in `a`, so the reap listed that other folder and swept another archive's temps.
+    let archive_app = on_volume(archive_path);
+    let (Some(dir_app), Some(file_name)) = (archive_app.parent(), label_of(&archive_app)) else {
         return;
     };
     // The mint's own prefix, so a temp shortened to fit is matched too.
-    let prefix = temp_sibling_prefix(&file_name.to_string_lossy());
+    let prefix = temp_sibling_prefix(&file_name);
 
-    let entries = match parent.list_directory(dir, None).await {
+    let dir = std_of(dir_app);
+    let dir = dir.as_ref();
+    let entries = match parent.list_directory(dir_app, None).await {
         Ok(entries) => entries,
         Err(err) => {
             log::debug!(target: "archive_remote_edit", "skipping remote temp reap ({}): {err}", LogPrivate::dir_path(dir), err = LogError(&err));
@@ -475,17 +486,31 @@ async fn reap_remote_temps(
         if entry.is_directory || !entry.name.starts_with(&prefix) {
             continue;
         }
+        // ❗ A listed name is the server's word: one that isn't one plain name
+        // (`<temp>/../../x`) joins onto a path outside `dir`, so it's never reaped.
+        // It joins as a listed name (the typed join): `Path::join` put a `\` between
+        // the remote folder and the name on Windows, so a real temp was never reaped.
+        let temp_app = match AppName::from_app_spelling(&entry.name) {
+            Ok(_) => ListedName::new(&entry.name)
+                .ok()
+                .and_then(|name| name.under(dir_app).ok()),
+            Err(_) => None,
+        };
+        let Some(temp_app) = temp_app else {
+            log::debug!(target: "archive_remote_edit", "leaving a listed temp that isn't one plain name: {}", LogPrivate::name(&entry.name));
+            continue;
+        };
         // Spare anything without a confirmably-old mtime: an unknown mtime, or one
         // younger than the threshold (a possible live upload), is left alone.
         let old_enough = entry
             .modified_at
             .is_some_and(|modified| now_secs.saturating_sub(modified) >= min_age_secs);
-        let temp_path = dir.join(&entry.name);
+        let temp_path = temp_app.as_std_legacy();
         if !old_enough || in_flight_temps::is_recorded_on(state, parent_volume_id, parent.root(), &temp_path) {
             continue;
         }
-        if let Err(err) = parent.delete(&temp_path).await {
-            log::debug!(target: "archive_remote_edit", "couldn't reap remote temp {}: {err}", LogPrivate::file_path(&temp_path), err = LogError(&err));
+        if let Err(err) = parent.delete(&temp_app).await {
+            log::debug!(target: "archive_remote_edit", "couldn't reap remote temp {}: {err}", LogPrivate::file_path(&*temp_path), err = LogError(&err));
         }
     }
 }

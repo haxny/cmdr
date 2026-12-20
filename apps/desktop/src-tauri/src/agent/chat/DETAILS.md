@@ -142,7 +142,7 @@ Three properties make the block safe to feed at all, all tested in `context/memo
 - **The content cannot close the fence.** `render` defangs any `MEMORY_END` / `MEMORY_BEGIN` in a file's text, so
   exactly one line in the block can close it. A fence whose text can forge its own terminator is not a fence.
 - **It never shares a field with `CMDR.md`.** `CMDR.md` is what the USER tells the agent (system string, after the
-  rules); memory is what the AGENT wrote and can be steered by a file name or a photographed sentence. Merging them
+  rules); memory is what the AGENT wrote and can be steered by a filename or a photographed sentence. Merging them
   would launder the second into the first's voice. `PrefixInputs` has no memory field at all, so memory can't reach the
   prefix by construction.
 
@@ -504,7 +504,8 @@ the test and this section together.
 Eleven files plus `ChatRuntime` in `mod.rs`: `types.rs` (what a turn IS as data), `events.rs`
 (the `AgentChatEvent` seam and the typed `AgentErrorKind`), `dispatch.rs` (the
 `ToolDispatcher` seam and `AppHandleDispatcher`; every call carries a `CallContext`, the turn's origin and its Stop,
-and runs under `dispatch_until_stopped`, § Stop reaches every tool call), `turn.rs` (`run_turn` and everything it
+and runs under `dispatch_until_stopped`, § Stop reaches every tool call; E2E builds add `e2e_hold`, which parks
+every call before it runs so the i18n capture can photograph a round's lines running), `turn.rs` (`run_turn` and everything it
 drives), `retry.rs` (one model call: opened, read, and sent again while the provider is overloaded, § A busy
 provider), `consume.rs` (reading one stream, Stop and the stall check included), `limits.rs` (the loop guard and what
 each wrap-up records), `repeats.rs` (the turn's memory of calls that already failed), `cost.rs` (metering one
@@ -705,6 +706,8 @@ state is unambiguous:
   whose message carries NO parts takes this same path: it's what a degenerate provider turn
   reduces to once `llm/genai_impl.rs` drops a nameless tool call, and persisting it would
   show a blank bubble and call it an answer.
+  A stream that said nothing at all first asks the endpoint what answers there, and a web page
+  ends the turn as `NotAnAiApi` instead (`../../ai/DETAILS.md`, the `client.rs` entry).
 - **(b)** the user row is written on the FIRST `End`, not at send. A first `respond` that
   never reached `End` records nothing, so a re-send re-assembles byte-identically.
 - **(c)** completed turns (each written on its own `End`, tool results on their own rows)
@@ -829,7 +832,7 @@ distinguished from a crash). All return `TurnResult::Cancelled`, whose one termi
 impl also ends its stream on the token). Regression anchor:
 `stop_ends_a_model_call_that_never_answers`. A tool call meets Stop in `dispatch_until_stopped`
 (§ Stop reaches every tool call); a `Propose` or `Memory` call finishes first. Turning Ask Cmdr
-off trips every turn (`cancel::stop_all_unless_on`, from `ask_cmdr_enabled_changed`): the rail
+off trips every turn (`cancel::stop_all_unless_on`, from `agent::follow_settings_move`): the rail
 then shows its gate where the composer was, so a running turn would have no Stop left to press.
 Revoking cloud consent does the same (`ai::cloud_consent`).
 

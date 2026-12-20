@@ -11,6 +11,7 @@ use url::Url;
 
 use super::S3Volume;
 use super::fake_s3::FakeS3;
+use super::test_support::at;
 use super::testing::BytesSource;
 use super::upload_ledger::UnsettledPut;
 use crate::params::S3Provider;
@@ -48,7 +49,7 @@ async fn write_new(volume: &S3Volume, key: &str) -> Result<u64, cmdr_fs::volume:
     let source = BytesSource::new(vec![7u8; LEN]);
     volume
         .write_from_stream(
-            &volume.root().join(key),
+            &at(volume, key),
             WriteMode::CreateNew,
             source.total_size(),
             Box::new(source),

@@ -5,7 +5,7 @@
 //! coverage is "is this storage's session live right now", so it can only be
 //! asserted by connecting one and taking it away again.
 
-use std::path::Path;
+use cmdr_fs::app_path;
 use std::sync::Arc;
 
 use cmdr_fs::volume::{IndexWalk, Volume, WatchCoverage};
@@ -39,7 +39,7 @@ fn watch_coverage_is_none_for_a_device_that_was_never_connected() {
         65537,
         "Test",
     );
-    assert_eq!(volume.listing_watch_coverage(Path::new("/DCIM")), WatchCoverage::None);
+    assert_eq!(volume.listing_watch_coverage(app_path!("/DCIM")), WatchCoverage::None);
 }
 
 /// Connecting flips the gate to `EveryWriter` and disconnecting drops it again.
@@ -56,21 +56,21 @@ async fn watch_coverage_flips_with_the_connection() {
     // never attached: still nothing.
     let unconnected = MtpVolume::new(Arc::clone(test_connection_manager()), "mtp-not-here-1", 65537, "Test");
     assert_eq!(
-        unconnected.listing_watch_coverage(Path::new("/")),
+        unconnected.listing_watch_coverage(app_path!("/")),
         WatchCoverage::None,
         "a storage nothing connected has no coverage"
     );
 
     let volume = volume_for(test_connection_manager(), &device, None).await;
     assert_eq!(
-        volume.listing_watch_coverage(Path::new("/")),
+        volume.listing_watch_coverage(app_path!("/")),
         WatchCoverage::EveryWriter,
         "a connected storage is covered"
     );
 
     device.teardown(test_connection_manager()).await;
     assert_eq!(
-        volume.listing_watch_coverage(Path::new("/")),
+        volume.listing_watch_coverage(app_path!("/")),
         WatchCoverage::None,
         "and the coverage goes with the session"
     );
@@ -93,9 +93,9 @@ async fn write_access_is_what_the_device_reports_for_the_storage() {
         .expect("the virtual device reports a second, read-only storage");
     let card = MtpVolume::new(Arc::clone(test_connection_manager()), &device.id, card_id, "SD Card");
 
-    assert_eq!(internal.write_access_at(Path::new("/DCIM")).await, WriteAccess::Unknown);
+    assert_eq!(internal.write_access_at(app_path!("/DCIM")).await, WriteAccess::Unknown);
     assert_eq!(
-        card.write_access_at(Path::new("/")).await,
+        card.write_access_at(app_path!("/")).await,
         WriteAccess::Unwritable {
             reason: UnwritableReason::ReadOnlyFilesystem,
         }
@@ -114,7 +114,7 @@ async fn an_index_walk_descends_every_folder_an_mtp_phone_lists() {
     let volume = volume_for(test_connection_manager(), &device, None).await;
 
     let entries = volume
-        .list_directory_for_scan(Path::new("/"), None, &cmdr_fs::volume::ScanListingClock::start())
+        .list_directory_for_scan(app_path!("/"), None, &cmdr_fs::volume::ScanListingClock::start())
         .await
         .expect("the virtual phone lists its root");
     let folders: Vec<_> = entries.iter().filter(|entry| entry.is_directory).collect();
@@ -122,12 +122,33 @@ async fn an_index_walk_descends_every_folder_an_mtp_phone_lists() {
     for folder in folders {
         assert!(!folder.is_symlink, "{} is not a link", folder.path);
         assert_eq!(
-            volume.index_walk(Path::new(&folder.path), folder.is_symlink),
+            volume.index_walk(&crate::volume::test_paths::row(&folder.path), folder.is_symlink),
             IndexWalk::Descend,
             "{} is walked",
             folder.path
         );
     }
+
+    device.teardown(test_connection_manager()).await;
+}
+
+/// A device name holding a literal escape-range code point (`U+10FEE9`, plane-16 private
+/// use) reaches the app's typed path as that code point's escaped bytes, the spelling its
+/// row is handed back in. A stat looks it up by the device's own spelling, so it finds the
+/// object, as the `std::path` door found it; read as app text, the name matched nothing.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_name_holding_an_escape_range_code_point_stats_by_the_devices_spelling() {
+    let _guard = device_lock().await;
+    let fixture = crate::virtual_device::setup_virtual_mtp_device();
+    std::fs::write(fixture.root().join("internal/Documents/pua-\u{10FEE9}.txt"), "x").expect("the fixture file");
+    let device = crate::testing::connect_fixture(test_connection_manager(), fixture).await;
+    let volume = volume_for(test_connection_manager(), &device, Some("/Documents")).await;
+
+    // The bytes of U+10FEE9 (F4 8F BB A9), one byte escape each.
+    let typed = app_path::AppPath::from_normalized("/Documents/pua-\u{10FEF4}\u{10FE8F}\u{10FEBB}\u{10FEA9}.txt")
+        .expect("the canonical spelling of that native name");
+    let stat = volume.get_metadata(typed).await.expect("the object is there");
+    assert_eq!(stat.name, "pua-\u{10FEE9}.txt", "the row carries the device's spelling");
 
     device.teardown(test_connection_manager()).await;
 }

@@ -15,7 +15,7 @@ import type {
   HomeFolderRelation,
   ItemKinds,
   LockedContainer,
-  MacOnlyFiles,
+  OsJunkFiles,
   MountedVolumeAction,
   NamedLeavesRefusal,
   StagedLeftovers,
@@ -85,8 +85,8 @@ export interface WriteOperationConfig {
   preKnownConflicts?: string[]
   /** The top-level sources split into files and folders, for the queue row's "2 folders and 1 file". */
   sourceKinds?: ItemKinds
-  /** Whether the transfer leaves Mac-only hidden files (`.DS_Store`, `._*`) out of its destination. */
-  macOnlyFiles?: MacOnlyFiles
+  /** Whether the transfer leaves OS junk files (`cmdr_fs::os_junk_files`) out of its destination. */
+  osJunkFiles?: OsJunkFiles
 }
 
 /** Result of starting a write operation. */
@@ -255,6 +255,9 @@ export type WriteOperationError =
   // reader drops. Refused before anything is written.
   | { type: 'archive_entry_under_file'; path: string; entry: string; file: string }
   | { type: 'symlink_loop'; path: string }
+  // The destination's file system can't hold a symlink the copy carries. The link
+  // is made under a temp name first, so whatever held `path` is untouched.
+  | { type: 'links_not_supported'; path: string }
   | { type: 'cancelled'; message: string }
   // `side` is null for a backend session that dropped (MTP, SMB), which has no
   // mount table behind it: the copy stays the volume-agnostic one.
@@ -298,6 +301,10 @@ export type WriteOperationError =
   // Open somewhere else (an SMB sharing violation or lock conflict).
   | { type: 'file_in_use'; path: string }
   | { type: 'source_in_cold_storage'; path: string }
+  // An S3 folder that lists empty but keeps keys no path can address (`p//x`).
+  | { type: 'folder_holds_unlisted_items'; path: string }
+  // An Overwrite onto a file the OS can't tell apart from its source.
+  | { type: 'cant_tell_if_same_file'; path: string }
   | { type: 'source_changed'; path: string }
   | {
       type: 'files_too_large_for_filesystem'
@@ -340,7 +347,16 @@ export type WriteOperationError =
   // (`notPermitted`) as readily as 3328, so the reason can't tell the two apart,
   // and the Full Disk Access offer must not attach to one. See
   // `crates/cmdr-operations/src/delete/cloud_trash.rs`.
-  | { type: 'trash_refused'; itemCount: number; reason: TrashRefusalKind; message: string; onlineOnly?: boolean }
+  // `codes` is the OS's error-code chains (`NSCocoaErrorDomain 513 < …`), for logs and the
+  // technical details; `null` where the platform gives none.
+  | {
+      type: 'trash_refused'
+      itemCount: number
+      reason: TrashRefusalKind
+      codes?: string | null
+      message: string
+      onlineOnly?: boolean
+    }
   | { type: 'io_error'; path: string; message: string }
   // Reading a source inside a locked archive or restic repo; `container` says
   // which one asked. `wrongAttempt` is true when the stored password was

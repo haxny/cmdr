@@ -7,10 +7,10 @@
 //! planner, whose [`VolumeLookup`] is this trait's supertrait.
 
 use std::future::Future;
-use std::path::Path;
 use std::pin::Pin;
 use std::sync::Arc;
 
+use cmdr_fs::app_path::AppPath;
 use cmdr_fs::volume::{ResolvedVolume, Volume};
 use cmdr_operation_log::rollback::VolumeLookup;
 
@@ -28,27 +28,27 @@ pub trait OperationVolumes: VolumeLookup {
     /// The volume that serves `path` on `volume_id`, routed through an archive
     /// or the git portal where the path crosses one. The path comes back
     /// unchanged.
-    fn resolve<'a>(&'a self, volume_id: &'a str, path: &'a Path) -> VolumeAnswer<'a, ResolvedVolume>;
+    fn resolve<'a>(&'a self, volume_id: &'a str, path: &'a AppPath) -> VolumeAnswer<'a, ResolvedVolume>;
 
     /// Whether `path` could be served by a route rather than by the volume that
     /// holds it. Pure string work, the cheap gate in front of an awaited
     /// [`resolve`](Self::resolve): ❌ never the answer itself.
-    fn routes_over_its_parent(&self, path: &Path) -> bool;
+    fn routes_over_its_parent(&self, path: &AppPath) -> bool;
 
     /// Whether `path` lies INSIDE a confirmed archive on `volume_id` (the `.zip`
     /// file itself doesn't), confirmed through the parent's own I/O.
-    fn path_is_inside_archive<'a>(&'a self, volume_id: &'a str, path: &'a Path) -> VolumeAnswer<'a, bool>;
+    fn path_is_inside_archive<'a>(&'a self, volume_id: &'a str, path: &'a AppPath) -> VolumeAnswer<'a, bool>;
 
     /// Whether `path` crosses into a confirmed archive on `volume_id`: the `.zip`
     /// file itself, or anything inside it.
-    fn path_crosses_archive_boundary<'a>(&'a self, volume_id: &'a str, path: &'a Path) -> VolumeAnswer<'a, bool>;
+    fn path_crosses_archive_boundary<'a>(&'a self, volume_id: &'a str, path: &'a AppPath) -> VolumeAnswer<'a, bool>;
 
     /// The registered volume one of whose mount roots is `root`, with its id.
-    fn find_by_root(&self, root: &Path) -> Option<(String, Arc<dyn Volume>)>;
+    fn find_by_root(&self, root: &AppPath) -> Option<(String, Arc<dyn Volume>)>;
 
     /// Drops the parsed index of the archive at `archive_path`, so the next read
     /// sees an edit the engine just committed.
-    fn forget_archive_index(&self, archive_path: &Path);
+    fn forget_archive_index(&self, archive_path: &AppPath);
 
     /// Tells `listener`, by id, whenever a volume becomes available: it
     /// registers, or a registered volume reconnects in place (its session came
@@ -61,6 +61,20 @@ pub trait OperationVolumes: VolumeLookup {
     /// Why nothing is registered under `volume_id`. Ask it only after a lookup
     /// came back empty: it doesn't consult the registry. ❗ Asking never dials.
     fn unregistered<'a>(&'a self, volume_id: &'a str) -> VolumeAnswer<'a, UnregisteredVolume>;
+
+    /// Whether an eject of `volume_id` is under way. An operation touching one
+    /// waits in the queue until it isn't. ❗ Answered from memory, under the
+    /// engine's admission lock.
+    fn is_ejecting(&self, _volume_id: &str) -> bool {
+        false
+    }
+
+    /// Tells `listener` whenever an eject ends, so an operation
+    /// [`Self::is_ejecting`] held back starts. ❗ It runs inside the host's
+    /// landing: no host lock may be held around it, since it runs an admission
+    /// pass that asks [`Self::is_ejecting`] again. A host that never ejects
+    /// keeps the default, which never calls it.
+    fn on_eject_ended(&self, _listener: Box<dyn Fn() + Send + Sync>) {}
 
     /// Which volume id is this host's LOCAL DISK, the one the engine's `std::fs`
     /// bodies (the local copy, move, delete, and trash, the local rename and its
@@ -122,27 +136,27 @@ impl VolumeLookup for NoOperationVolumes {
 
 #[cfg(any(test, feature = "testing"))]
 impl OperationVolumes for NoOperationVolumes {
-    fn resolve<'a>(&'a self, _volume_id: &'a str, path: &'a Path) -> VolumeAnswer<'a, ResolvedVolume> {
-        Box::pin(async move { ResolvedVolume::passthrough(None, path) })
+    fn resolve<'a>(&'a self, _volume_id: &'a str, path: &'a AppPath) -> VolumeAnswer<'a, ResolvedVolume> {
+        Box::pin(async move { ResolvedVolume::passthrough_at(None, path) })
     }
 
-    fn routes_over_its_parent(&self, _path: &Path) -> bool {
+    fn routes_over_its_parent(&self, _path: &AppPath) -> bool {
         false
     }
 
-    fn path_is_inside_archive<'a>(&'a self, _volume_id: &'a str, _path: &'a Path) -> VolumeAnswer<'a, bool> {
+    fn path_is_inside_archive<'a>(&'a self, _volume_id: &'a str, _path: &'a AppPath) -> VolumeAnswer<'a, bool> {
         Box::pin(async { false })
     }
 
-    fn path_crosses_archive_boundary<'a>(&'a self, _volume_id: &'a str, _path: &'a Path) -> VolumeAnswer<'a, bool> {
+    fn path_crosses_archive_boundary<'a>(&'a self, _volume_id: &'a str, _path: &'a AppPath) -> VolumeAnswer<'a, bool> {
         Box::pin(async { false })
     }
 
-    fn find_by_root(&self, _root: &Path) -> Option<(String, Arc<dyn Volume>)> {
+    fn find_by_root(&self, _root: &AppPath) -> Option<(String, Arc<dyn Volume>)> {
         None
     }
 
-    fn forget_archive_index(&self, _archive_path: &Path) {}
+    fn forget_archive_index(&self, _archive_path: &AppPath) {}
 
     fn on_volume_arrival(&self, _listener: Box<dyn Fn(&str) + Send + Sync>) {}
 

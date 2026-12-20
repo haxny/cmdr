@@ -12,7 +12,7 @@
 
 use cmdr_fs::testing::disk_images::{DiskImage, DiskImageSession, ImageSpec};
 
-use super::lifecycle::{handle_volume_mounted, handle_volume_renamed};
+use super::super::lifecycle::{handle_volume_mounted, handle_volume_renamed};
 use crate::file_system::volume::manager::get_volume_manager;
 use crate::volume_broadcast::{RootChangeKind, volume_root_changes};
 
@@ -36,7 +36,7 @@ fn a_renamed_volume_keeps_its_id_at_its_new_root(spec: ImageSpec) {
     handle_volume_renamed(&before, &after);
 
     let serving = get_volume_manager().get(&id).expect("still registered under its id");
-    assert_eq!(serving.root().to_string_lossy(), after, "it serves from the new root");
+    assert_eq!(serving.root().as_str(), after, "it serves from the new root");
     assert!(
         get_volume_manager()
             .find_by_root(std::path::Path::new(&before))

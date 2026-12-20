@@ -87,7 +87,13 @@ fn a_command_row_sends_execute_command() {
     popup(&menu, "show_file_context_menu", file_args());
     let (event, payload, to) = emitted(menu.context_click("file_copy"));
     assert_eq!((event.as_str(), to.as_str()), ("execute-command", "main"));
-    assert_eq!(payload, json!({ "commandId": "file.copy" }));
+    assert_eq!(payload, json!({ "commandId": "file.copy", "road": "relay" }));
+    // A row only the context menu carries says it came from a right-click.
+    let (_, payload, _) = emitted(menu.context_click("tell_me_about_context"));
+    assert_eq!(
+        payload,
+        json!({ "commandId": "file.tellMeAbout", "road": "contextMenu" })
+    );
 }
 
 /// A greyed row, or one the last popup didn't offer, does nothing.
@@ -153,7 +159,7 @@ fn a_pick_goes_to_the_window_its_menu_answers_to() {
 #[test]
 fn every_popup_opens_and_every_pick_matches_the_bindings() {
     let menu = DemoMenu::new();
-    let opens: [(&str, Value, &str); 9] = [
+    let opens: [(&str, Value, &str); 8] = [
         ("show_file_context_menu", file_args(), "file_copy"),
         (
             "show_breadcrumb_context_menu",
@@ -185,11 +191,6 @@ fn every_popup_opens_and_every_pick_matches_the_bindings() {
             "show_queue_row_context_menu",
             json!({ "entries": [{ "kind": "check", "action": "select", "enabled": true, "checked": false }] }),
             "queue_row_select",
-        ),
-        (
-            "show_network_host_context_menu",
-            json!({ "rowId": "r1", "host": { "id": "h1", "name": "nas" }, "isManual": true, "isSaved": true, "hasCredentials": true, "anchor": null }),
-            "network_host_forget_secret",
         ),
     ];
     let commands: BTreeSet<&str> = opens.iter().map(|(command, ..)| *command).collect();
@@ -234,4 +235,21 @@ fn eject_names_the_stashed_volume() {
 #[test]
 fn an_unknown_popup_is_refused() {
     assert!(DemoMenu::new().popup("show_nothing", json!({}), "main").is_err());
+}
+
+/// A Windows visitor's popups are Windows' rows, in Windows' key spelling, as its bar is.
+#[test]
+fn a_windows_visitor_s_popups_spell_their_keys_the_windows_way() {
+    let shortcut_of = |menu: &DemoMenu| {
+        let drawn = popup(menu, "show_viewer_context_menu", json!({ "hasSelection": true }));
+        match find(&drawn.rows, "viewer_context_copy") {
+            Some(Row::Item { shortcut, .. }) => shortcut.clone(),
+            other => panic!("no Copy row: {other:?}"),
+        }
+    };
+    assert_eq!(shortcut_of(&DemoMenu::new()).as_deref(), Some("⌘C"));
+    assert_eq!(
+        shortcut_of(&DemoMenu::for_platform(cmdr_menu::spec::Platform::Windows)).as_deref(),
+        Some("Ctrl+C")
+    );
 }

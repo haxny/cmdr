@@ -6,7 +6,7 @@
 //! `use super::*` still reaches its private items.
 
 use super::*;
-use std::path::Path;
+use cmdr_fs::app_path;
 use std::time::Duration;
 
 /// What the OS records about an ordinary mount of `share`, at the share root.
@@ -75,9 +75,9 @@ async fn a_mount_that_answers_its_identity_read_keeps_the_answer() {
 /// volume without breaking the holders still using it.
 mod tracking {
     use crate::file_system::volume::{SpaceInfo, Volume, VolumeError};
+    use cmdr_fs::app_path::{AppPath, AppPathBuf};
     use cmdr_fs::entry::FileEntry;
     use std::future::Future;
-    use std::path::{Path, PathBuf};
     use std::pin::Pin;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
@@ -85,7 +85,7 @@ mod tracking {
     pub(super) struct TrackingVolume {
         pub(super) on_unmount_called: Arc<AtomicBool>,
         pub(super) on_superseded_called: Arc<AtomicBool>,
-        root: PathBuf,
+        root: AppPathBuf,
         smb_state: Option<crate::file_system::volume::ConnectionState>,
     }
 
@@ -125,7 +125,9 @@ mod tracking {
             let vol = Arc::new(Self {
                 on_unmount_called: Arc::clone(&unmounted),
                 on_superseded_called: Arc::clone(&superseded),
-                root: PathBuf::from(root),
+                root: AppPath::from_normalized(root)
+                    .expect("a canonical mount path")
+                    .to_owned(),
                 smb_state,
             }) as Arc<dyn Volume>;
             (vol, Hooks { unmounted, superseded })
@@ -136,7 +138,7 @@ mod tracking {
         fn name(&self) -> &str {
             "tracking"
         }
-        fn root(&self) -> &Path {
+        fn root(&self) -> &AppPath {
             &self.root
         }
         fn as_any(&self) -> &dyn std::any::Any {
@@ -144,18 +146,18 @@ mod tracking {
         }
         fn list_directory<'a>(
             &'a self,
-            _path: &'a Path,
+            _path: &'a AppPath,
             _on_progress: Option<&'a (dyn Fn(crate::file_system::volume::ListingProgress) + Sync + 'a)>,
         ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
             Box::pin(async { Err(VolumeError::NotSupported) })
         }
         fn get_metadata<'a>(
             &'a self,
-            _path: &'a Path,
+            _path: &'a AppPath,
         ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
             Box::pin(async { Err(VolumeError::NotSupported) })
         }
-        fn exists<'a>(&'a self, _path: &'a Path) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+        fn exists<'a>(&'a self, _path: &'a AppPath) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
             Box::pin(async { false })
         }
         /// Stands in for any real request on a held volume reference: it
@@ -164,7 +166,7 @@ mod tracking {
         /// `check_connection` gate.
         fn is_directory<'a>(
             &'a self,
-            _path: &'a Path,
+            _path: &'a AppPath,
         ) -> Pin<Box<dyn Future<Output = Result<bool, VolumeError>> + Send + 'a>> {
             let torn_down = self.on_unmount_called.load(Ordering::Relaxed);
             Box::pin(async move {
@@ -288,7 +290,7 @@ async fn a_registration_the_registry_refuses_leaves_the_incumbent_untouched() {
         manager
             .known_roots(volume_id)
             .iter()
-            .any(|r| r.as_path() == Path::new("/Volumes/testshare-1")),
+            .any(|r| r.as_str() == "/Volumes/testshare-1"),
         "the second mount root is recorded as a fallback"
     );
 
@@ -315,7 +317,7 @@ async fn a_held_volume_reference_keeps_working_across_a_replace() {
     // What a running transfer holds: an `Arc` clone taken before the swap.
     let held = manager.get(volume_id).expect("registered above");
     assert!(
-        held.is_directory(Path::new("/anything")).await.is_ok(),
+        held.is_directory(app_path!("/anything")).await.is_ok(),
         "the held reference works before the swap"
     );
 
@@ -323,7 +325,7 @@ async fn a_held_volume_reference_keeps_working_across_a_replace() {
     register_replacing_predecessor(volume_id, new_volume).await;
 
     assert!(
-        held.is_directory(Path::new("/anything")).await.is_ok(),
+        held.is_directory(app_path!("/anything")).await.is_ok(),
         "the held reference must survive the swap: an upgrade is not a disconnect"
     );
 
@@ -642,6 +644,51 @@ fn two_mounts_of_one_share_are_adopted_once_from_the_share_root() {
     assert_eq!(paths, ["/Volumes/SYSVOL"]);
 }
 
+/// The adopter pass runs on every Servers visit. A share whose upgrade failed used to
+/// be re-dialed (and its Keychain entry re-read) on each one: 24 rounds, 123 guest
+/// refusals, and 276 Keychain lookups in one QA session. Each share gets ONE try from
+/// the pass per run; retries belong to the person opening it, a remount, "Connect
+/// directly", or the per-share switch.
+#[test]
+fn the_adopter_pass_tries_each_share_once_per_run() {
+    let mounts = || {
+        vec![
+            (
+                "/Volumes/testshare".to_string(),
+                mount_of("192.168.50.10", "testshare", 445),
+            ),
+            (
+                "/Volumes/testshare2".to_string(),
+                mount_of("192.168.50.30", "testshare2", 445),
+            ),
+        ]
+    };
+    let paths = |picked: &[(String, SmbMountInfo)]| picked.iter().map(|(p, _)| p.clone()).collect::<Vec<_>>();
+    let mut tries = AdopterTries::default();
+
+    // Asking without claiming (the pass's cheap pre-gate) spends nothing.
+    assert_eq!(
+        paths(&tries.untried(mounts())),
+        ["/Volumes/testshare", "/Volumes/testshare2"]
+    );
+    assert_eq!(
+        paths(&tries.claim(mounts())),
+        ["/Volumes/testshare", "/Volumes/testshare2"]
+    );
+
+    // The next visit finds both still on the OS mount, and leaves them alone.
+    assert!(tries.untried(mounts()).is_empty());
+    assert!(tries.claim(mounts()).is_empty());
+
+    // A share mounted since then is new to the pass, and gets its one try.
+    let mut later = mounts();
+    later.push((
+        "/Volumes/testshare3".to_string(),
+        mount_of("192.168.50.40", "testshare3", 445),
+    ));
+    assert_eq!(paths(&tries.claim(later)), ["/Volumes/testshare3"]);
+}
+
 /// When no predecessor exists, `register_replacing_predecessor` just
 /// registers — no lifecycle hook (there's nothing to call it on), no panic.
 #[tokio::test]
@@ -775,7 +822,7 @@ async fn returning_a_direct_share_to_the_os_mount_supersedes_its_session() {
     manager.unregister(volume_id);
     assert!(returned, "a direct share has a session to hand back");
     assert_eq!(current.backend_kind(), BackendKind::Local, "the OS mount serves it now");
-    assert_eq!(current.root(), Path::new("/Volumes/back-to-os"), "at the same mount");
+    assert_eq!(current.root(), app_path!("/Volumes/back-to-os"), "at the same mount");
     assert!(hooks.superseded.load(Ordering::Relaxed), "the session is superseded");
     assert!(
         !hooks.unmounted.load(Ordering::Relaxed),

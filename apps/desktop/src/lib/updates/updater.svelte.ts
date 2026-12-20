@@ -27,7 +27,6 @@ import {
   readWriteBlocker,
 } from './blocker-notices'
 import { addToast, dismissToast } from '#lib/ui/toast/index.js'
-import { isMacOS } from '#lib/platform/index.js'
 // `updateState` lives in its own module to avoid an import cycle: toast components read it directly,
 // and this module also imports those toast components. Re-exported here so existing consumers
 // (Settings section, command-dispatch, tests) keep using the old import path.
@@ -39,6 +38,7 @@ import {
   type UpdateFailure,
   type UpdateInfo,
   type UpdateState,
+  type UpdatesElsewhere,
 } from './update-state.svelte'
 export { dismissMoveToApplicationsNudge, updateBlockerNotice, updateState }
 export type { UpdateState }
@@ -222,26 +222,22 @@ export async function checkForUpdates(trigger: UpdateCheckTrigger): Promise<void
     updateState.failure = null
     updateState.managed = null
     updateState.unwritable = null
+    updateState.noBuild = false
+    updateState.updatesElsewhere = null
   }
 
   log.debug('Checking for updates (current: v{version})...', { version: currentVersion })
-
-  // Platform branches diverge significantly: macOS runs three custom commands (split download +
-  // install phases, preserves TCC), non-macOS uses the Tauri plugin's fused `downloadAndInstall`.
-  // Both hand their failures to `finishCheckWithFailure`, which picks the log level per phase.
-  if (isMacOS()) {
-    await runMacUpdateFlow(trigger, currentVersion, staged)
-  } else {
-    await runPluginUpdateFlow(trigger, currentVersion, staged)
-  }
+  await runUpdateFlow(trigger, currentVersion, staged)
 }
 
 /**
- * macOS path: custom updater that preserves TCC/Full Disk Access permissions by syncing files
- * into the existing `.app` bundle. Three Tauri commands; download and install are distinct
- * phases so the UI can show separate `downloading` and `installing` states.
+ * The one flow every OS runs: three backend commands, with the check, the policy, the signature,
+ * and the advisory list all the backend's. Download and install are distinct phases so the UI can
+ * show separate `downloading` and `installing` states. "Install" makes the update ready for the
+ * restart: macOS syncs it into the `.app` bundle, Windows and Linux stage the verified installer,
+ * which the restart toast's Restart hands off (`src-tauri/src/updater/handoff.rs`).
  */
-async function runMacUpdateFlow(
+async function runUpdateFlow(
   trigger: UpdateCheckTrigger,
   currentVersion: string,
   staged: string | null,
@@ -260,19 +256,9 @@ async function runMacUpdateFlow(
   // The check got an answer, so the next breakage speaks.
   checkFailureLog.clear()
 
-  switch (outcome.kind) {
-    case 'upToDate':
-      finishCheckWithNoUpdate(trigger, currentVersion, staged)
-      return
-    case 'updatesDisabledByPolicy':
-    case 'heldByPolicy':
-      finishCheckWithManagedOutcome(trigger, outcome, staged)
-      return
-    case 'automaticChecksDisabledByPolicy':
-      finishRefusedAutomaticCheck(trigger, staged)
-      return
-    case 'available':
-      break
+  if (outcome.kind !== 'available') {
+    finishCheckWithoutUpdate({ trigger, outcome, currentVersion, staged })
+    return
   }
   const update: UpdateInfo = { version: outcome.version }
 
@@ -328,7 +314,10 @@ function refusedByPolicy(error: unknown): boolean {
  * phase, not a failure: nothing to log above info, no failure copy, and no toast of its own (a background check that
  * finds only a held release stays silent; Settings and a manual check's toast read the sentence off `managed`).
  *
- * A build already staged keeps its state: it's in the bundle and the next restart applies it whatever the policy says now.
+ * A build already staged keeps its state when the backend kept it: on macOS it's in the bundle and the next restart
+ * applies it whatever the policy says now. Off macOS nothing is written until Restart, so the backend drops a staged
+ * installer the policy now refuses and says so (`stagedWithdrawn`): the restart prompt goes, and the answer shows like
+ * any other managed one.
  */
 function finishCheckWithManagedOutcome(
   trigger: UpdateCheckTrigger,
@@ -341,9 +330,15 @@ function finishCheckWithManagedOutcome(
     outcome: outcome.kind === 'heldByPolicy' ? 'held_by_policy' : 'updates_disabled_by_policy',
     stagedVersion: staged,
   })
-  if (staged !== null) {
+  if (staged !== null && !outcome.stagedWithdrawn) {
     renudgeRestartIfDue()
     return
+  }
+  if (staged !== null) {
+    log.info('The organization’s policy withdrew the update staged for restart (v{version})', { version: staged })
+    dismissToast('update')
+    updateState.update = null
+    updateState.securityNotice = null
   }
   updateState.status = 'idle'
   updateState.nextVersion = null
@@ -381,53 +376,6 @@ function finishDownloadInstallRefusedByPolicy(trigger: UpdateCheckTrigger, stage
   }
   updateState.status = 'idle'
   updateState.nextVersion = null
-}
-
-/**
- * Non-macOS path: Tauri updater plugin. `downloadAndInstall()` is fused so we stay in
- * `downloading` throughout the second phase (no separate `installing` state).
- */
-async function runPluginUpdateFlow(
-  trigger: UpdateCheckTrigger,
-  currentVersion: string,
-  staged: string | null,
-): Promise<void> {
-  let update: Awaited<ReturnType<typeof import('@tauri-apps/plugin-updater').check>>
-  try {
-    const { check } = await import('@tauri-apps/plugin-updater')
-    update = await check()
-  } catch (error) {
-    void recordUpdateCheck(false)
-    finishCheckWithFailure(trigger, error, 'check', staged)
-    return
-  }
-  void recordUpdateCheck(true)
-  // The check got an answer, so the next breakage speaks.
-  checkFailureLog.clear()
-
-  if (!update) {
-    finishCheckWithNoUpdate(trigger, currentVersion, staged)
-    return
-  }
-
-  if (!supersedesStagedUpdate(update.version, staged)) {
-    keepStagedUpdate(trigger, update.version)
-    return
-  }
-
-  log.info('Update available: v{current} -> v{next}', { current: currentVersion, next: update.version })
-  updateState.nextVersion = update.version
-  updateState.status = 'downloading'
-
-  try {
-    await update.downloadAndInstall()
-  } catch (error) {
-    finishCheckWithFailure(trigger, error, 'download-install', staged)
-    return
-  }
-
-  // The plugin's fused flow reads no advisory list (Linux is out of scope until it leaves alpha).
-  finishCheckWithStagedUpdate(trigger, { version: update.version }, null)
 }
 
 /**
@@ -511,17 +459,88 @@ function finishCheckWithNoUpdate(trigger: UpdateCheckTrigger, currentVersion: st
 }
 
 /**
+ * A newer release is out, but `latest.json` has no build for this platform, so this build can't update for now. A
+ * terminal phase like a managed answer: no failure, no report link, nothing above info (the backend warned once, with
+ * the keys the manifest offers), and no version, since this install can't take it. A staged build stays staged.
+ */
+function finishCheckWithNoBuild(trigger: UpdateCheckTrigger, staged: string | null): void {
+  log.info('A newer release has no build for this platform yet')
+  reportUpdateCheck({ trigger, outcome: 'no_build_for_platform', stagedVersion: staged })
+  if (staged !== null) {
+    renudgeRestartIfDue()
+    return
+  }
+  updateState.status = 'idle'
+  updateState.nextVersion = null
+  updateState.noBuild = true
+}
+
+/** Every answer but `available`: each one ends the check its own way. */
+function finishCheckWithoutUpdate({
+  trigger,
+  outcome,
+  currentVersion,
+  staged,
+}: {
+  trigger: UpdateCheckTrigger
+  outcome: Exclude<UpdateCheckOutcome, { kind: 'available' }>
+  currentVersion: string
+  staged: string | null
+}): void {
+  switch (outcome.kind) {
+    case 'upToDate':
+      finishCheckWithNoUpdate(trigger, currentVersion, staged)
+      return
+    case 'updatesDisabledByPolicy':
+    case 'heldByPolicy':
+      finishCheckWithManagedOutcome(trigger, outcome, staged)
+      return
+    case 'automaticChecksDisabledByPolicy':
+      finishRefusedAutomaticCheck(trigger, staged)
+      return
+    case 'noBuildForThisPlatform':
+      finishCheckWithNoBuild(trigger, staged)
+      return
+    case 'updatedByStore':
+    case 'sideloadedPackage':
+      finishCheckUpdatedElsewhere(trigger, UPDATES_ELSEWHERE[outcome.kind])
+      return
+  }
+}
+
+/** Who updates a package, by the backend's answer. */
+const UPDATES_ELSEWHERE: Record<'updatedByStore' | 'sideloadedPackage', UpdatesElsewhere> = {
+  updatedByStore: 'store',
+  sideloadedPackage: 'package',
+}
+
+/**
+ * This copy is an MSIX package, which never updates itself, and the backend made no request: the Microsoft Store
+ * updates a Store-signed one, a newer package any other. Terminal and calm, like a managed answer, and the background
+ * loop stops, since every later check would answer the same. Nothing is ever staged inside a package, so there's no
+ * staged build to keep.
+ */
+function finishCheckUpdatedElsewhere(trigger: UpdateCheckTrigger, by: UpdatesElsewhere): void {
+  log.info('This copy is a package ({by}) and never updates itself; stopping the background update checks', { by })
+  reportUpdateCheck({ trigger, outcome: by === 'store' ? 'updated_by_store' : 'sideloaded_package' })
+  stopPollLoop()
+  updateState.status = 'idle'
+  updateState.nextVersion = null
+  updateState.updatesElsewhere = by
+}
+
+/**
  * Reset state and log the failure at the right level for the phase.
  *
- * - `'check'` failures log once per condition until a check gets an answer (`checkFailureLog`). The macOS check is
- *   typed, and its level follows `serverRequestLogLevel`: no network, a timeout, or a server having a bad moment stay at
- *   warn, so a background tick on a flaky network doesn't trip the auto error reporter, and only a manifest Cmdr's own
- *   server refused or served unreadable logs at error. The plugin's check elsewhere isn't typed, and its failures are
- *   the network's as often as not, so it stays at warn.
- * - `'download-install'` failures follow the same rule where they're typed (`downloadInstallLogLevel`): a macOS
- *   download that the network or the host's bad moment stopped logs at warn. A signature mismatch, a disk failure, a
- *   404 for the tarball, an install that broke, and the plugin's untyped failures log at error, so they DO trip
- *   auto-report: they mean something is wrong with the release or this machine.
+ * - `'check'` failures log once per condition until a check gets an answer (`checkFailureLog`). The check is typed,
+ *   and its level follows `serverRequestLogLevel`: no network, a timeout, or a server having a bad moment stay at warn,
+ *   so a background tick on a flaky network doesn't trip the auto error reporter, and only a manifest Cmdr's own server
+ *   refused or served unreadable logs at error. A failure that isn't typed (the IPC call itself breaking) stays at
+ *   warn.
+ * - `'download-install'` failures follow the same rule where they're typed (`downloadInstallLogLevel`): a download
+ *   that the network or the host's bad moment stopped logs at warn. A signature mismatch, a disk failure, a 404 for
+ *   the archive, an install that broke, and untyped failures log at error, so they DO trip auto-report: they mean
+ *   something is wrong with the release or this machine.
  *
  * Both reach the UI as `updateState.failure`, a typed value the toast and Settings word from the catalog. See
  * `apps/desktop/src-tauri/src/error_reporter/CLAUDE.md` § convention.
@@ -539,8 +558,8 @@ function finishCheckWithFailure(
   staged: string | null,
 ): void {
   const message = error instanceof Error ? error.message : String(error)
-  // Read the phase off the state machine BEFORE moving it. macOS runs the download and the install
-  // in one try block, and `status` is the typed record of which one was in flight; the message
+  // Read the phase off the state machine BEFORE moving it. The flow runs the download and the
+  // install in one try block, and `status` is the typed record of which one was in flight; the message
   // that came back is never asked, here or anywhere.
   const failure: UpdateCheckFailure =
     phase === 'check' ? 'check' : updateState.status === 'installing' ? 'install' : 'download'
@@ -578,8 +597,8 @@ function finishCheckWithFailure(
 /**
  * A download the network or the tarball host's bad moment stopped follows the check's rule (`serverRequestLogLevel`).
  * A version the backend wouldn't fetch again (it wasn't genuine earlier this session) is info: the first refusal
- * already logged at error. Everything else stays at error: a signature mismatch, a disk failure, an install, and the
- * plugin's untyped failures.
+ * already logged at error. Everything else stays at error: a signature mismatch, a disk failure, an install, and
+ * untyped failures.
  */
 function downloadInstallLogLevel(error: unknown): 'info' | 'warn' | 'error' {
   const download = failureOf(UpdateDownloadFailure, error)
@@ -752,6 +771,8 @@ export function _resetUpdaterStateForTest(): void {
   updateState.failure = null
   updateState.managed = null
   updateState.unwritable = null
+  updateState.noBuild = false
+  updateState.updatesElsewhere = null
   updateState.previousVersion = null
   updateState.nextVersion = null
   updateState.securityNotice = null

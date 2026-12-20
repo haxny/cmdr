@@ -384,7 +384,7 @@ async fn the_agent_creates_a_named_folder_itself_either_way() {
 #[tokio::test]
 async fn the_agent_tags_a_file_itself_either_way() {
     const DISK: &str = "agent-tags-disk";
-    let disk = cmdr_local::LocalPosixVolume::local_folder("Disk", "/", cmdr_fs::volume::host::VolumeHost::detached());
+    let disk = cmdr_local::LocalVolume::local_folder("Disk", "/", cmdr_fs::volume::host::VolumeHost::detached());
     crate::file_system::volume::manager::get_volume_manager().register(DISK, Arc::new(disk));
 
     let dir = crate::test_support::TestDir::new("agent-tags");
@@ -431,6 +431,24 @@ async fn the_agent_reads_the_logs_through_use_tool() {
         let text = answer["text"].as_str().unwrap_or_else(|| panic!("{call:?}: {answer}"));
         assert!(text.contains("WARN listing"), "{text}");
         assert!(!text.contains("test_user_8"), "{text}");
+    }
+}
+
+/// "What is this folder?": the agent reaches the deferred `about_item` either way, through a real turn,
+/// and reads the card's facts with where each one comes from.
+#[tokio::test]
+async fn the_agent_looks_up_what_a_folder_is_either_way() {
+    crate::test_support::ensure_scratch_root_volume();
+    let dir = crate::test_support::TestDir::new("agent-looks-up-a-folder");
+    let folder = dir.join("node_modules");
+    std::fs::create_dir(&folder).expect("make the folder");
+
+    let params = json!({ "path": crate::test_support::native_app_path(&folder).as_str() });
+    for call in both_ways(&ToolId::AboutItem, &params) {
+        let answer = FakeFrontend::new().call(call.clone(), TurnOrigin::Text).await;
+        assert_eq!(answer["about"]["target"], "folder", "{call:?}: {answer}");
+        assert_eq!(answer["about"]["identity"]["value"]["name"], "node_modules", "{answer}");
+        assert!(answer["howCmdrKnows"]["identity"].is_string(), "{answer}");
     }
 }
 

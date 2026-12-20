@@ -73,6 +73,10 @@ impl Continuation {
     /// The continuation of a write that failed holding `carry`: from the last
     /// byte the destination confirmed. `Err(staged)` when there's nothing to
     /// carry on (no carry, or not a byte confirmed yet).
+    #[allow(
+        clippy::result_large_err,
+        reason = "the `Err` hands the caller's own staged write back by move, once, never up an error chain; its paths take it to 128 bytes on Windows"
+    )]
     pub(super) fn of(staged: StagedWrite, carry: Option<CarryOn>) -> Result<Self, StagedWrite> {
         match carry {
             Some(carry) => {
@@ -121,10 +125,10 @@ impl FileRun<'_> {
         };
         let settled = settle_unanswered_create(
             self.source_volume,
-            self.source_path,
+            self.source_app,
             size,
             self.dest_volume,
-            self.dest_path,
+            self.dest_app,
             &self.state.stop_work,
         )
         .await;
@@ -144,7 +148,7 @@ impl FileRun<'_> {
         // silently.
         let report = self
             .dest_volume
-            .apply_metadata(self.dest_path, &stamp.carried, stamp.modified)
+            .apply_metadata(self.dest_app, &stamp.carried, stamp.modified)
             .await;
         self.state
             .metadata_losses
@@ -180,7 +184,7 @@ impl FileRun<'_> {
             () = state.backend_abort.cancelled() => {
                 return Err(hard_abort_error(self.source_path)).at_source(self.source_path).map_err(Stop::Over);
             }
-            opened = source_volume.open_read_stream_for_copy(self.source_path, self.source_facts.size, ask) => opened,
+            opened = source_volume.open_read_stream_for_copy(self.source_app, self.source_facts.size, ask) => opened,
         };
         let stream = opened.map_err(|error| Stop::Faulted(Box::new(Fault::OpenSource { error, started_on })))?;
         // Asked of the stream the backend handed out, before anything wraps it.
@@ -286,7 +290,7 @@ impl FileRun<'_> {
             () = state.backend_abort.cancelled() => {
                 return Err(hard_abort_error(source_path)).at_source(source_path).map_err(Stop::Over);
             }
-            reopened = source_volume.resume_read_stream(source_path, &carry.version, at) => reopened,
+            reopened = source_volume.resume_read_stream(self.source_app, &carry.version, at) => reopened,
         };
         let stream = match reopened {
             Ok(stream) => stream,
@@ -430,9 +434,10 @@ impl FileRun<'_> {
             on_file_progress(progress.bytes_written, size)
         };
         let started_on = StartedOn::now(&[source_volume, dest_volume]);
+        let target_app = staged.target_app();
         let write_fut = match at {
-            0 => dest_volume.write_from_stream(staged.target(), staged.write_mode(), length, stream, &write_progress),
-            at => dest_volume.continue_write_from_stream(staged.target(), at, length, stream, &write_progress),
+            0 => dest_volume.write_from_stream(target_app, staged.write_mode(), length, stream, &write_progress),
+            at => dest_volume.continue_write_from_stream(target_app, at, length, stream, &write_progress),
         };
         let outcome = tokio::select! {
             biased;
@@ -526,12 +531,13 @@ impl FileRun<'_> {
         let staging = resolve_staging(self.staging, dest_volume.publishes_writes_whole());
         let staged = StagedWrite::begin(state, &**dest_volume, self.announced_dest, staging);
         let started_on = StartedOn::now(&[self.source_volume, dest_volume]);
+        let target_app = staged.target_app();
         let made = tokio::select! {
             biased;
             () = state.backend_abort.cancelled() => {
                 return Err(hard_abort_error(dest_path)).at_destination(dest_path).map_err(Stop::Over);
             }
-            made = dest_volume.create_symlink(staged.target(), target) => made,
+            made = dest_volume.create_symlink(target_app, target) => made,
         };
         match made {
             Ok(()) => Ok(Written {

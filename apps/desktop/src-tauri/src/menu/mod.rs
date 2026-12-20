@@ -3,20 +3,20 @@
 //! ## File layout
 //!
 //! - `mod.rs` (this file): shared types (`MenuState`, `MenuItems`, `MenuItemEntry`, `MenuContext`,
-//!   `NetworkHostMenuContext`).
+//!   `VolumeRowMenuContext`).
 //! - The bar as data lives in `cmdr-menu` (`crates/cmdr-menu/CLAUDE.md`): the item ids and the
 //!   command map (glob-re-exported here), `MENU_BAR` and its vocabulary (reachable here as
 //!   `menu_bar` / `menu_spec`), the enabled-state fold, and what a click asks for.
-//!   `menu_bar_builder.rs` builds it for the running platform (`build_menu`), `mnemonics.rs`
-//!   allocates the Linux underline letters, and `mnemonic_mask/` turns them off while a modal
-//!   surface owns a window's keyboard.
+//!   `menu_bar_builder.rs` builds it on macOS (`build_menu`); elsewhere the page draws it
+//!   (`page_bar.rs`).
 //! - Every context menu is data too, in `cmdr_menu::context` (rows, ids, labels, enabled state,
 //!   accelerator sources, and what a pick asks for). `context_rows.rs` builds any of them
 //!   (`build_popup`); `file_context_menu.rs` builds the file one, filling its macOS slots. Its
 //!   macOS `FileContextInfo` is `context_menu_facts.rs`'s.
 //! - `menu_items.rs`: the crate's labels resolved in the native language (`pin_tab_label`,
 //!   `same_kind_menu_label`, `undo_trash_menu_label`), and `detach_word_for_volume_id`.
-//! - `menu_structure.rs`: the viewer window's menu bar.
+//! - `menu_structure.rs` (macOS): the viewer window's native menu bar. Elsewhere the viewer page
+//!   draws its own (`get_viewer_menu_bar`).
 //! - `date_sort_menu.rs`: the header Sort by popup's pick event (`DateSortMenuPick`).
 //! - `item_states.rs`: `apply_menu_item_states` (the single writer of every main-menu item's
 //!   enabled state, over `cmdr_menu::enabled`), `set_menu_context`, and the macOS app-menu-bar swap
@@ -39,7 +39,7 @@
 //!   period. `context_menu_live.rs` fills in the ones that answered after the menu went up.
 //! - `context_menu_slots.rs` (macOS): the parts a builder makes for a fact still out (`Placeheld`
 //!   submenus, `SlotGroup` rows), and `find_title_run`, which finds rows in the live menu by title.
-//! - `open_with.rs` (macOS): "Open with" submenu builder.
+//! - `open_with/` (macOS and Windows): "Open with", a pick and each OS's submenu. `page_slots/`: a page menu's OS-filled slots.
 //! - `context_menu_icons.rs` (macOS): every image on right-click items (SF Symbols, provider
 //!   logos, app icons, share icons, tag circles), which needs the tracking notification because
 //!   Tauri exposes no `NSMenu` for a context menu.
@@ -78,11 +78,13 @@ pub(crate) mod macos_appkit;
 mod menu_bar_builder;
 mod menu_handlers;
 mod menu_items;
+// The viewer's native bar: macOS only (the file says so itself); elsewhere the viewer page draws it.
 mod menu_structure;
-mod mnemonic_mask;
-mod mnemonics;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 pub mod open_with;
+pub(crate) mod page_bar;
+pub(crate) mod page_context;
+pub(crate) mod page_slots;
 #[cfg(target_os = "macos")]
 mod provider_logos;
 mod rebuild;
@@ -107,7 +109,6 @@ use cmdr_menu::spec as menu_spec;
 
 use self::menu_spec::{Platform, display_accelerator_label};
 use crate::ignore_poison::IgnorePoison as _;
-#[cfg(target_os = "macos")]
 use std::path::PathBuf;
 use std::sync::Mutex;
 use std::sync::atomic::AtomicBool;
@@ -142,7 +143,7 @@ pub use file_context_menu::build_context_menu;
 pub(crate) use item_states::{apply_menu_item_states, set_menu_context};
 #[cfg(target_os = "macos")]
 pub(crate) use item_states::{note_viewer_search_focus, swap_to_main_menu, swap_to_viewer_menu};
-pub use menu_bar_builder::{BarTitleMnemonic, bar_title_mnemonics, build_menu};
+pub use menu_bar_builder::build_menu;
 pub use menu_handlers::handle_menu_event;
 pub(crate) use menu_handlers::native_edit_selector_for_viewer_page;
 pub(crate) use menu_handlers::send_native_edit_action;
@@ -155,8 +156,6 @@ pub use menu_handlers::{
 };
 pub(crate) use menu_items::{DetachWord, detach_word_for_volume_id};
 pub use menu_items::{SameKindTarget, TrashUndoTarget, pin_tab_label, same_kind_menu_label, undo_trash_menu_label};
-pub use menu_structure::build_viewer_menu;
-pub(crate) use mnemonic_mask::set_window_mnemonics_suspended;
 pub use rebuild::rebuild_menu_bar;
 #[cfg(target_os = "macos")]
 pub use services_context::lend_services_menu;
@@ -239,50 +238,6 @@ pub enum ActiveMenuKind {
     Viewer,
 }
 
-/// The viewer menu plus the item refs captured at build time.
-///
-/// On macOS the viewer menu is built once at startup and shared across all viewer windows. Holding
-/// the refs lets `viewer_set_word_wrap` update the checkbox, and `apply_menu_item_states` grey the
-/// two Edit items, in O(1) instead of walking the menu tree.
-pub struct ViewerMenuItems<R: Runtime> {
-    pub menu: Menu<R>,
-    /// Only read on macOS: the viewer app-menu swap is macOS-only, and `lib.rs` captures this ref
-    /// under `#[cfg(target_os = "macos")]` for `viewer_set_word_wrap`. On Linux the field is built
-    /// but never read, so allow dead_code off macOS to keep the `deny(dead_code)` Linux build green.
-    #[cfg_attr(
-        not(target_os = "macos"),
-        allow(
-            dead_code,
-            reason = "viewer word-wrap menu swap is macOS-only; the field is built but never read on Linux"
-        )
-    )]
-    pub word_wrap: CheckMenuItem<R>,
-    /// Go > Back and Go > Forward, greyed with the front viewer's history. Read on macOS only,
-    /// like `word_wrap`: on Linux each window builds its own menu and the items stay as built.
-    #[cfg_attr(
-        not(target_os = "macos"),
-        allow(
-            dead_code,
-            reason = "the viewer bar's enabled state is macOS-only; built but never read on Linux"
-        )
-    )]
-    pub go_back: MenuItem<R>,
-    #[cfg_attr(
-        not(target_os = "macos"),
-        allow(
-            dead_code,
-            reason = "the viewer bar's enabled state is macOS-only; built but never read on Linux"
-        )
-    )]
-    pub go_forward: MenuItem<R>,
-    /// The Edit submenu's Cut and Paste, which are Custom items on macOS alone (elsewhere they
-    /// stay Predefined, because forwarding the native selector needs the responder chain).
-    #[cfg(target_os = "macos")]
-    pub edit_cut: MenuItem<R>,
-    #[cfg(target_os = "macos")]
-    pub edit_paste: MenuItem<R>,
-}
-
 /// Context for the current menu selection.
 #[derive(Clone, Default)]
 pub struct MenuContext {
@@ -298,8 +253,8 @@ pub struct MenuContext {
     pub paths: Vec<String>,
     /// Map of bundle ID → app path for the most-recent "Open with" submenu. Populated
     /// when the context menu is built; consumed when the user clicks an
-    /// `open-with:<bundle-id>` item.
-    #[cfg(target_os = "macos")]
+    /// `open-with:<bundle-id>` item. On Windows the key and the path are both the Shell
+    /// handler's id, filled by the page's menu (`menu/page_slots/`).
     pub open_with_apps: HashMap<String, PathBuf>,
     /// The extension the most recent "Always open .{ext} files with" submenu sets a rule for,
     /// or `None` when that menu had no such submenu (a mixed selection). Read by an
@@ -316,15 +271,6 @@ pub struct MenuContext {
     /// its paths. Empty when the caller has no listing (the tag still writes to disk,
     /// and the launch goes ahead).
     pub listing_id: String,
-}
-
-/// Context for the network host context menu (stored so on_menu_event can emit it).
-#[derive(Clone, Default)]
-pub struct NetworkHostMenuContext {
-    /// The servers hub row the menu was opened on. See [`crate::network::NetworkHostContextAction::row_id`].
-    pub row_id: String,
-    pub host_id: String,
-    pub host_name: String,
 }
 
 /// The breadcrumb menu's Eject target (stored so on_menu_event can emit it): the volume's id +
@@ -391,8 +337,7 @@ pub struct MenuItemEntry<R: Runtime> {
     pub item: TrackedItem<R>,
     pub submenu: Submenu<R>,
     pub position: usize,
-    /// The item's label WITHOUT any display-only accelerator spelled into it, mnemonic and
-    /// all. ❗ Kept separately because `item.text()` is the built label, which on Linux ends
+    /// The item's label WITHOUT any display-only accelerator spelled into it. ❗ Kept separately because `item.text()` is the built label, which on Linux ends
     /// in ` (⇧8)`: recreating the item from that would stack a second shortcut on the end
     /// every time the user rebinds. `update_menu_item_accelerator` composes from here.
     pub label: String,
@@ -448,7 +393,7 @@ pub struct MenuState<R: Runtime> {
     pub view_mode_right: Mutex<ViewMode>,
     /// Cached view-mode shortcuts. Frontend pushes updates via `update_menu_accelerator`.
     /// Defaults are the left pane's accelerators in `cmdr_menu::bar` on this platform
-    /// (`menu_bar::spec_accelerator`): Cmd+1 / Cmd+2 on macOS, Ctrl+1 / Ctrl+2 on Linux.
+    /// (`menu_bar::spec_accelerator`): Cmd+1 / Cmd+2 on macOS, Ctrl+F2 / Ctrl+F1 on Windows (TC's), Ctrl+1 / Ctrl+2 on Linux.
     pub view_mode_full_accel: Mutex<Option<String>>,
     pub view_mode_brief_accel: Mutex<Option<String>>,
     /// Pin/unpin tab menu item (label toggles based on active tab state)
@@ -462,10 +407,32 @@ pub struct MenuState<R: Runtime> {
     /// `set_edit_tags_enabled`, stored like `reopen_closed_tab_enabled`. Starts `false`, matching the
     /// item as it's built, so the setting off leaves it greyed.
     pub edit_tags_enabled: AtomicBool,
-    /// Whether a trash this session waits to be undone, deciding Edit > "Undo move to trash". Pushed by
-    /// `update_undo_trash_menu` (which also relabels the item), and stored for the same reason as
-    /// `reopen_closed_tab_enabled`. Starts `false`, matching the item as it's built.
-    pub undo_trash_available: AtomicBool,
+    /// The newest trash this session waits to undo, deciding Edit > "Undo move to trash" (enabled
+    /// while there is one) and naming it in the label. Pushed by `update_undo_trash_menu`, and
+    /// stored for the same reason as `reopen_closed_tab_enabled`. Starts `None`, matching the item
+    /// as it's built.
+    pub undo_trash_target: Mutex<Option<TrashUndoTarget>>,
+    /// What "Select all of the same kind" would select, as `update_select_same_kind_menu` last
+    /// pushed it: the item's label, kept so the page bar (`page_bar.rs`) draws the same words.
+    pub same_kind_target: Mutex<Option<SameKindTarget>>,
+    /// Whether the active tab is pinned, as `update_pin_tab_menu` last pushed it (Pin tab or Unpin
+    /// tab), kept for the page bar like `same_kind_target`.
+    pub pin_tab_pinned: AtomicBool,
+    /// "Show hidden files"' check, kept beside the `CheckMenuItem` so the page bar can draw it
+    /// without asking muda (which waits on the main thread). Every writer of the item's check
+    /// writes this too: `toggle_hidden_files`, `sync_menu_show_hidden`, and a click.
+    pub show_hidden_checked: AtomicBool,
+    /// View > Show menu bar's check (Windows and Linux, which a page draws), as `sync_menu_show_menu_bar`
+    /// last pushed the `appearance.menuBar` setting. No native item: only a page bar draws it.
+    pub show_menu_bar_checked: AtomicBool,
+    /// Every shortcut `update_menu_accelerator` pushed onto a bar row, by menu id, as pushed (the
+    /// frontend's spelling, `""` for unbound): what the page bar reads its rebinds from, through
+    /// the same `rebound_row_key` door the native rebind takes.
+    pub pushed_shortcuts: Mutex<HashMap<String, String>>,
+    /// The page bar's feed: the last answer sent and its revision (`page_bar.rs`).
+    pub page_bar: Mutex<page_bar::BarFeed>,
+    /// The right-click menu a page drew last, which a pick from it must name (`page_context.rs`).
+    pub page_context: Mutex<page_context::OpenPageMenu>,
     /// The frontend commands the main window's dialog gate refuses right now: every `BLOCKED_BY_DIALOGS`
     /// command while a dialog, an explorer overlay, or the command palette is up, and nothing once it's gone.
     /// Pushed by `set_commands_refused_over_dialog`, whose only writer is
@@ -494,8 +461,6 @@ pub struct MenuState<R: Runtime> {
     /// effective column. `None` is a search pane in its ranked order, and the state before the
     /// frontend's first push. Its only writer is `update_sort_menu`; `sort_checks.rs` applies it.
     pub requested_sort: Mutex<Option<RequestedSort>>,
-    /// Context for the most recent network host context menu (host_id + host_name)
-    pub network_host_context: Mutex<NetworkHostMenuContext>,
     /// Context for the most recent breadcrumb / volume / favorite row context menu.
     /// Holds the target id + name for the picked action (eject, favorite rename / remove).
     /// Cleared (volume_id empty) when a breadcrumb menu was built without an ejectable target.
@@ -585,14 +550,20 @@ impl<R: Runtime> Default for MenuState<R> {
             pin_tab: Mutex::new(None),
             reopen_closed_tab_enabled: AtomicBool::new(false),
             edit_tags_enabled: AtomicBool::new(false),
-            undo_trash_available: AtomicBool::new(false),
+            undo_trash_target: Mutex::new(None),
+            same_kind_target: Mutex::new(None),
+            pin_tab_pinned: AtomicBool::new(false),
+            show_hidden_checked: AtomicBool::new(false),
+            show_menu_bar_checked: AtomicBool::new(true),
+            pushed_shortcuts: Mutex::new(HashMap::new()),
+            page_bar: Mutex::new(page_bar::BarFeed::default()),
+            page_context: Mutex::new(page_context::OpenPageMenu::default()),
             commands_refused_over_dialog: Mutex::new(HashSet::new()),
             items: Mutex::new(HashMap::new()),
             untracked_items: Mutex::new(Vec::new()),
             display_accelerators: Mutex::new(HashMap::new()),
             sort_submenu: Mutex::new(None),
             requested_sort: Mutex::new(None),
-            network_host_context: Mutex::new(NetworkHostMenuContext::default()),
             volume_row_context: Mutex::new(VolumeRowMenuContext::default()),
             #[cfg(target_os = "macos")]
             main_menu: Mutex::new(None),
@@ -640,6 +611,9 @@ impl<R: Runtime> MenuState<R> {
     /// ❗ On macOS the caller must follow with `set_display_accelerators`: `set_text` replaces the
     /// `NSMenuItem`'s attributed title with a plain one, and the dimmed glyph goes with it.
     pub fn set_item_label(&self, menu_id: &str, label: String) -> Result<(), String> {
+        if !self.has_native_bar() {
+            return Ok(());
+        }
         let shortcut = match self.display_accelerators.lock_ignore_poison().get(menu_id) {
             Some(rebound) => rebound.clone(),
             None => menu_bar::spec_display_accelerator(menu_id, Platform::current()).map(str::to_string),
@@ -686,6 +660,22 @@ impl<R: Runtime> MenuState<R> {
         self.display_accelerators.lock_ignore_poison().clear();
         *self.sort_submenu.lock_ignore_poison() = Some(items.sort_submenu);
         items.menu
+    }
+}
+
+/// Whether this desktop's menus live in a native bar (`MenuModel::SystemMenuBar`: macOS). Everywhere
+/// else the page draws the bar (`page_bar.rs`), so no native bar is built and every push only stores
+/// its fact for the page. Asked of the convention, ❌ never the platform, as the frontend does.
+pub fn builds_native_bar() -> bool {
+    crate::platform::conventions().menu_model == crate::platform::MenuModel::SystemMenuBar
+}
+
+impl<R: Runtime> MenuState<R> {
+    /// Whether a native bar was built and its handles stored (`store_item_refs` stores them all at
+    /// once, so one stands for every one). False where the page draws the bar ([`builds_native_bar`]):
+    /// the pushes that write native items then stop after storing their fact.
+    pub fn has_native_bar(&self) -> bool {
+        self.show_hidden_files.lock_ignore_poison().is_some()
     }
 }
 

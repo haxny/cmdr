@@ -349,6 +349,9 @@ fn raw_entry_bytes(path: &Path, name: &str) -> Vec<u8> {
 
 // ---- Data-safety: metadata preservation --------------------------------------
 
+// Unix: a mode and xattrs to keep. Windows' read-only attribute and alternate data streams
+// are the windows-port plan's task 36.
+#[cfg(unix)]
 #[test]
 fn an_edit_keeps_the_archive_mode_and_xattrs_and_dates_it_now() {
     use std::os::unix::fs::PermissionsExt;
@@ -360,8 +363,8 @@ fn an_edit_keeps_the_archive_mode_and_xattrs_and_dates_it_now() {
     // (macOS) a real Finder-tag xattr. Plus an old mtime, which the edit must
     // REPLACE: the contents changed, so "Date Modified" says when (#412).
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o640)).expect("chmod");
-    let old_mtime = filetime::FileTime::from_unix_time(1_600_000_000, 0);
-    filetime::set_file_mtime(&path, old_mtime).expect("set mtime");
+    let old_mtime = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_600_000_000);
+    std::fs::set_times(&path, std::fs::FileTimes::new().set_modified(old_mtime)).expect("set mtime");
     #[cfg(target_os = "macos")]
     let tag_xattr = "com.apple.metadata:_kMDItemUserTags";
     #[cfg(not(target_os = "macos"))]
@@ -371,7 +374,7 @@ fn an_edit_keeps_the_archive_mode_and_xattrs_and_dates_it_now() {
     // preservation when the stamp itself took.
     let xattr_stamped = xattr::set(&path, tag_xattr, &tag_value).is_ok();
 
-    let before_edit = filetime::FileTime::now().unix_seconds();
+    let before_edit = unix_secs(std::time::SystemTime::now());
     apply(
         &path,
         &Changeset {
@@ -388,11 +391,11 @@ fn an_edit_keeps_the_archive_mode_and_xattrs_and_dates_it_now() {
         0o640,
         "mode preserved across the edit"
     );
-    let new_mtime = filetime::FileTime::from_last_modification_time(&meta);
+    let new_mtime = meta.modified().expect("mtime");
     assert_ne!(new_mtime, old_mtime, "the edit dates the archive anew");
     assert!(
-        new_mtime.unix_seconds() >= before_edit,
-        "mtime is the edit time: {new_mtime} vs {before_edit}"
+        unix_secs(new_mtime) >= before_edit,
+        "mtime is the edit time: {new_mtime:?} vs {before_edit}"
     );
     if xattr_stamped {
         assert_eq!(
@@ -437,7 +440,7 @@ mod archive_file_metadata {
         let fixture = MetadataFixture::new("mutator_birth");
         let path = dated_zip(&fixture);
 
-        let before_edit = filetime::FileTime::now().unix_seconds();
+        let before_edit = unix_secs(std::time::SystemTime::now());
         edit(&path).expect("apply edit");
 
         assert_eq!(birth_secs(&path), BIRTH_SECS);
@@ -721,7 +724,12 @@ fn a_local_path_add_carries_the_source_files_mtime() {
     let src = tmp.path().join("src.txt");
     std::fs::write(&src, b"payload").expect("write source");
     let mtime_secs: i64 = 1_600_000_000; // 2020-09-13T12:26:40Z
-    filetime::set_file_mtime(&src, filetime::FileTime::from_unix_time(mtime_secs, 0)).expect("set mtime");
+    std::fs::set_times(
+        &src,
+        std::fs::FileTimes::new()
+            .set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(mtime_secs as u64)),
+    )
+    .expect("set mtime");
 
     apply(
         &path,
@@ -748,6 +756,12 @@ fn a_local_path_add_carries_the_source_files_mtime() {
         (reported - mtime_secs).abs() <= 2,
         "the added entry's mtime {reported} must match the source's {mtime_secs} within DOS-time granularity"
     );
+}
+
+/// `t` in whole Unix seconds. Only the Unix metadata tests read it.
+#[cfg(unix)]
+fn unix_secs(t: std::time::SystemTime) -> i64 {
+    t.duration_since(std::time::UNIX_EPOCH).expect("after 1970").as_secs() as i64
 }
 
 /// The modification time OUR reader reports for `name`, as Unix seconds.
@@ -777,7 +791,12 @@ fn a_local_path_add_keeps_the_source_mtime_to_the_second() {
     // An ODD second: the DOS field alone rounds it to an even one, so only the
     // extended timestamp can bring it back exact.
     let mtime_secs: i64 = 1_600_000_001;
-    filetime::set_file_mtime(&src, filetime::FileTime::from_unix_time(mtime_secs, 0)).expect("set mtime");
+    std::fs::set_times(
+        &src,
+        std::fs::FileTimes::new()
+            .set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(mtime_secs as u64)),
+    )
+    .expect("set mtime");
 
     apply(
         &path,
@@ -833,15 +852,17 @@ struct StampedTimes {
     local_header_has_extended: bool,
 }
 
-fn stamp_and_read_back(utc: (i32, u32, u32, u32, u32, u32), offset_hours: i32) -> StampedTimes {
-    use chrono::TimeZone;
+fn stamp_and_read_back(utc: (i16, i8, i8, i8, i8, i8), offset_hours: i8) -> StampedTimes {
     let (year, month, day, hour, minute, second) = utc;
-    let modified: std::time::SystemTime = chrono::Utc
-        .with_ymd_and_hms(year, month, day, hour, minute, second)
-        .single()
-        .expect("a real instant")
-        .into();
-    let zone = chrono::FixedOffset::east_opt(offset_hours * 3600).expect("a real offset");
+    let wall = DateTime::new(year, month, day, hour, minute, second, 0).expect("a real time");
+    let instant = jiff::tz::Offset::UTC.to_timestamp(wall).expect("a real instant");
+    #[expect(clippy::unnecessary_fallible_conversions, reason = "fallible from jiff 1.0")]
+    let modified = std::time::SystemTime::try_from(instant).expect("a SystemTime holds it");
+    stamp_instant_and_read_back(modified, offset_hours)
+}
+
+fn stamp_instant_and_read_back(modified: std::time::SystemTime, offset_hours: i8) -> StampedTimes {
+    let zone = TimeZone::fixed(jiff::tz::offset(offset_hours));
     let mut writer = ZipWriter::new(io::Cursor::new(Vec::new()));
     writer
         .start_file(
@@ -910,6 +931,23 @@ fn an_entry_time_outside_a_fields_range_leaves_that_field_out() {
     assert_eq!(late.dos, (2040, 6, 1, 12, 0, 0));
     assert_eq!(late.extended, None);
     assert!(!late.local_header_has_extended);
+
+    // Before 1970 neither field can.
+    let before_unix = stamp_and_read_back((1969, 12, 31, 23, 0, 0), 0);
+    assert_eq!(before_unix.dos, (1980, 1, 1, 0, 0, 0));
+    assert_eq!(before_unix.extended, None);
+}
+
+#[test]
+fn an_entry_time_past_year_9999_leaves_both_fields_out() {
+    // An SMB FILETIME reaches year 30,828; NTFS and Samba hand such times out.
+    let year_30828 = std::time::UNIX_EPOCH + std::time::Duration::from_secs(910_692_730_085);
+    for offset_hours in [0, 2, -8] {
+        let far = stamp_instant_and_read_back(year_30828, offset_hours);
+        assert_eq!(far.dos, (1980, 1, 1, 0, 0, 0), "UTC{offset_hours:+}");
+        assert_eq!(far.extended, None, "UTC{offset_hours:+}");
+        assert!(!far.local_header_has_extended, "UTC{offset_hours:+}");
+    }
 }
 
 // ---- Compression level on added entries ---------------------------------------

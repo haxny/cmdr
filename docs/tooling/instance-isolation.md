@@ -68,29 +68,41 @@ Details worth knowing:
   refused process kept booting behind the unanswered alert: frontend up, updater check fired, files written into the
   other instance's data dir, then an abort when the frontend called a menu command while `setup` sat in the modal.
   `tauri-plugin-dialog`'s `blocking_show` isn't an option either: it must not run on the main thread, which is where
-  `setup` lives.
+  `setup` lives. On Windows it's `MessageBoxW` on a thread of its own while the main thread joins it, since a message
+  box pumps the calling thread's messages and the main thread's are Tauri's; it has no timeout, so the same watchdog
+  ends it. Linux prints the stderr line only. Each OS's alert: `instance_lock/platform/`.
 - **An I/O problem is not a refusal.** An unwritable data dir or a filesystem with no `flock` logs an error and startup
   continues unlocked (a warning, not an error), so an unrelated filesystem fault never becomes "Cmdr won't start".
 - E2E is unaffected: each macOS Playwright shard gets its own `/tmp/cmdr-e2e-data-<instance>/`, Linux Docker runs one
   app per container, and Rust tests never spawn the binary.
 
-Authoritative file: `apps/desktop/src-tauri/src/instance_lock.rs`.
+Authoritative file: `apps/desktop/src-tauri/src/instance_lock/mod.rs`.
 
 ### Data dir
 
 `CMDR_DATA_DIR` env wins; otherwise Tauri's `app_data_dir()` resolves from the identifier in the generated config.
 Wrapper sets both so they agree.
 
+The OS defaults (`dirs::data_dir()` and `dirs::cache_dir()` plus the identifier): macOS `~/Library/Application Support`
+and `~/Library/Caches`; Linux the absolute `XDG_DATA_HOME` / `XDG_CACHE_HOME`, else `~/.local/share` and `~/.cache`;
+Windows Roaming (`%APPDATA%`) for data and Local (`%LOCALAPPDATA%`) for the cache, so the gigabytes of drive index never
+roam. One case table, `apps/desktop/src-tauri/src/os_app_dirs_cases.json`, holds the wrapper (`instance-id.test.ts`) and
+the backend (`config_os_dirs_test.rs`, which also pins its model of `dirs` to the real `dirs` on the test host) to the
+same answers. The Windows rows come from `dirs` 7's source, unverified: the app crate doesn't compile for Windows yet,
+so no run has held them to the real crate there (the windows-port plan's task 55).
+
 Authoritative files: `apps/desktop/src-tauri/src/config.rs`, `apps/desktop/scripts/instance-id.ts`.
 
 ### `tauri-plugin-store`
 
 When `CMDR_DATA_DIR` is set, the frontend loads each store from `<resolved_data_dir>/<name>` (absolute path) via
-`get_isolated_store_path`, matching the Rust side. Production (no `CMDR_DATA_DIR`) keeps the plain
-`BaseDirectory::AppData` path, byte-identical. Don't rely on the generated config's identifier alone: the Playwright E2E
-checker launches the pre-built binary directly (no wrapper, no `-c`), and a runtime `-c` identifier override does NOT
-redirect `app_data_dir()`, so without this the stores read the real prod files. The command sanitizes the
-frontend-supplied `store_name` (rejects path separators, `..`, absolute paths) so the resolved path can't escape the
+`get_isolated_store_path`, matching the Rust side. Rust opens its own stores (`license.json`) through
+`config::plugin_store_path`, ❌ never by bare name: the plugin resolves a bare name to the identifier's folder, so a
+test instance once rewrote the real install's `license.json` on quit (#1484). Production (no `CMDR_DATA_DIR`) keeps the
+plain `BaseDirectory::AppData` path, byte-identical. Don't rely on the generated config's identifier alone: the
+Playwright E2E checker launches the pre-built binary directly (no wrapper, no `-c`), and a runtime `-c` identifier
+override does NOT redirect `app_data_dir()`, so without this the stores read the real prod files. The command sanitizes
+the frontend-supplied `store_name` (rejects path separators, `..`, absolute paths) so the resolved path can't escape the
 data dir.
 
 Authoritative files: `apps/desktop/src-tauri/src/commands/settings.rs`, `apps/desktop/src/lib/settings/store-path.ts`.
@@ -102,11 +114,12 @@ than relying on the identifier-driven redirect. That makes it isolated per workt
 
 Authoritative file: `apps/desktop/src-tauri/src/window_state/mod.rs`.
 
-### macOS Keychain
+### macOS Keychain and Windows Credential Manager
 
-`SERVICE_NAME` becomes `Cmdr-<instance>` when the env is set; `Cmdr` otherwise. Cached once via `OnceLock`.
+The service name (the Keychain service, the Credential Manager target prefix) becomes `Cmdr-<instance>` when the env is
+set; `Cmdr` otherwise. Cached once via `OnceLock`.
 
-Authoritative file: `apps/desktop/src-tauri/src/secrets/keychain_macos.rs`.
+Authoritative file: `apps/desktop/src-tauri/src/secrets/platform/service_name.rs`.
 
 ### Secret store backend
 
@@ -138,18 +151,16 @@ Authoritative files: `apps/desktop/scripts/tauri-wrapper.ts`, `apps/desktop/vite
 
 ### Updater endpoint
 
-Two separate mechanisms, because two updaters ship.
+One updater ships on every OS, and it builds `https://api.getcmdr.com/update-check/{version}` in Rust. The Tauri updater
+plugin's `endpoints` in the generated config are never fetched (off macOS the plugin only runs a staged installer);
+non-prod still gets `https://localhost.invalid/no-updater` there, a harmless leftover that keeps the list non-empty.
 
-Off macOS, the Tauri updater plugin reads its endpoint from the generated config, and non-prod gets
-`https://localhost.invalid/no-updater` there so dev or E2E never phones home accidentally.
-
-On macOS the custom updater builds `https://api.getcmdr.com/update-check/{version}` in Rust and never consults that
-config, so the config trick can't reach it. It gates in code instead (`updater::skip_reason`): the exe must sit inside a
-`.app` bundle, and none of `prod_instance::NON_PROD_ENV_VARS` may be set. Both conditions matter, and the env one is the
-load-bearing half now that a check is not free: `/update-check` writes an `update_checks` row before it redirects, and
-that table is the CEILING of the dashboard's bounded active-install figure. The bundle condition alone happens to cover
-every launcher today (they all run the bare `target/<triple>/release/Cmdr`), which is exactly why it shouldn't be the
-only one.
+The updater gates in code instead (`updater::skip_reason`): `install_kind::current` must find an install (a `.app`
+bundle on macOS, an NSIS install on Windows, a running AppImage on Linux), and none of
+`prod_instance::NON_PROD_ENV_VARS` may be set. Both conditions matter, and the env one is the load-bearing half now that
+a check is not free: `/update-check` writes an `update_checks` row before it redirects, and that table is the CEILING of
+the dashboard's bounded active-install figure. The bundle condition alone happens to cover every launcher today (they
+all run the bare `target/<triple>/release/Cmdr`), which is exactly why it shouldn't be the only one.
 
 Authoritative files: `apps/desktop/scripts/instance-id.ts`, `apps/desktop/src-tauri/src/updater/mod.rs`.
 

@@ -24,6 +24,7 @@ use std::sync::Arc;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::metadata::Xattr;
+use cmdr_fs::rt::Runtime;
 
 use super::entry_store::EntryStore;
 use super::error::ArchiveError;
@@ -312,13 +313,14 @@ impl ArchiveIndex {
     ///
     /// Errors: `NotFound` (no such path), `IsADirectory` (path is a directory),
     /// `Encrypted` (encrypted, no `password` supplied), `WrongPassword` (the
-    /// supplied one didn't work). Decompression runs off the async executor; see
-    /// [`ArchiveEntryReader`].
+    /// supplied one didn't work). Decompression runs off the async executor, on
+    /// `runtime`'s blocking pool (the host's); see [`ArchiveEntryReader`].
     pub fn open_read(
         &self,
         inner_path: &str,
         source: Arc<dyn ArchiveByteSource>,
         password: Option<&str>,
+        runtime: &Runtime,
     ) -> Result<ArchiveEntryReader, ArchiveError> {
         let key = normalize_lookup(inner_path);
         let node = self.find(key).ok_or_else(|| ArchiveError::NotFound(key.to_string()))?;
@@ -327,7 +329,8 @@ impl ArchiveIndex {
         }
         // ❗ Only a node opens: a sidecar's handle sits in the store too, keyed
         // by its hidden path, and must stay as unreachable as it is unlisted.
-        self.store.open_read(key, node.size.unwrap_or(0), source, password)
+        self.store
+            .open_read(key, node.size.unwrap_or(0), source, password, runtime)
     }
 
     /// Whether the item at `inner_path` carries xattrs from a sidecar or a pax
@@ -350,11 +353,12 @@ impl ArchiveIndex {
         inner_path: &str,
         source: Arc<dyn ArchiveByteSource>,
         password: Option<&str>,
+        runtime: &Runtime,
     ) -> Vec<Xattr> {
         let key = normalize_lookup(inner_path);
         let mut xattrs = self.held_xattrs.get(key).cloned().unwrap_or_default();
         if let Some(sidecar) = self.lazy_sidecars.get(key)
-            && let Some(bytes) = self.read_sidecar(sidecar, source, password).await
+            && let Some(bytes) = self.read_sidecar(sidecar, source, password, runtime).await
         {
             for xattr in apple_double::parse(&bytes) {
                 if !xattrs.iter().any(|held| held.name == xattr.name) {
@@ -373,11 +377,15 @@ impl ArchiveIndex {
         sidecar: &LazySidecar,
         source: Arc<dyn ArchiveByteSource>,
         password: Option<&str>,
+        runtime: &Runtime,
     ) -> Option<Vec<u8>> {
         if !sidecar.claimed_size_fits() {
             return None;
         }
-        let reader = match self.store.open_read(&sidecar.key, sidecar.size, source, password) {
+        let reader = match self
+            .store
+            .open_read(&sidecar.key, sidecar.size, source, password, runtime)
+        {
             Ok(reader) => reader,
             Err(e) => {
                 log::debug!(target: "archive", "Couldn't open the sidecar {}: {e}", LogPrivate::file_path(&sidecar.key), e = LogError(&e));
@@ -410,6 +418,7 @@ impl ArchiveIndex {
         inner_path: &str,
         source: Arc<dyn ArchiveByteSource>,
         password: Option<&str>,
+        runtime: &Runtime,
     ) -> SubtreeExtractReader {
         let root = normalize_lookup(inner_path);
         let mut wanted: HashMap<String, SubtreeMember> = HashMap::new();
@@ -448,7 +457,7 @@ impl ArchiveIndex {
             }
         }
 
-        self.store.spawn_subtree_extract(source, wanted, password)
+        self.store.spawn_subtree_extract(source, wanted, password, runtime)
     }
 }
 

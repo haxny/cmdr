@@ -12,6 +12,7 @@ import {
   pathExists,
   getDefaultVolumeId,
   resolvePathVolume,
+  liveVolumePath,
   getE2eStartPath,
   checkFullDiskAccessQuiet,
   listSavedServers,
@@ -45,8 +46,8 @@ export interface InitializedState {
 export async function loadPersistedState(): Promise<InitializedState> {
   // Load persisted state (tabs + app status) in parallel
   const [leftPaneTabs, rightPaneTabs, status] = await Promise.all([
-    loadPaneTabs('left', pathExists),
-    loadPaneTabs('right', pathExists),
+    loadPaneTabs('left', pathExists, liveVolumePath),
+    loadPaneTabs('right', pathExists, liveVolumePath),
     loadAppStatus(pathExists),
   ])
 
@@ -93,8 +94,13 @@ export async function loadPersistedState(): Promise<InitializedState> {
   }
 
   const shareRoots = await unmountedShareRoots([...leftPaneTabs.tabs, ...rightPaneTabs.tabs])
+  // Tabs whose volume the startup sweep hadn't registered: kept as stored, id and path, and
+  // shown unreachable. ❌ Never re-key one by what answers at its path now: on Windows the old
+  // letter may hold another disk (`app-status-store.ts::LoadedPaneTabs`).
+  const registryPending = new Set([...leftPaneTabs.registryPendingTabIds, ...rightPaneTabs.registryPendingTabIds])
 
   async function restoreTab(tab: PersistedTab) {
+    if (registryPending.has(tab.id)) return { ...tab, unreachablePath: tab.path }
     const share = await restoreShareTab(tab, shareRoots)
     if (share.kept) return { ...tab, unreachablePath: null }
     const resolution = await resolveVolumeId(tab.volumeId, share.path, !!e2eStartPath)
@@ -180,11 +186,16 @@ export async function loadPersistedState(): Promise<InitializedState> {
   const leftTabMgr = createTabManagerFromPersisted(resolvedLeftPaneTabs)
   const rightTabMgr = createTabManagerFromPersisted(resolvedRightPaneTabs)
 
-  // Apply unreachable state to tabs that timed out during volume resolution
+  // Apply unreachable state to tabs that timed out during volume resolution, and give a tab
+  // that was on a share list (restored as the Servers list) the server its cursor lands on.
+  const landOnServerByTabId = { ...leftPaneTabs.landOnServerByTabId, ...rightPaneTabs.landOnServerByTabId }
   for (const tab of [...getAllTabs(leftTabMgr), ...getAllTabs(rightTabMgr)]) {
     const originalPath = unreachableByTabId[tab.id]
     if (originalPath) {
       tab.unreachable = { originalPath, retrying: false }
+    }
+    if (tab.id in landOnServerByTabId && tab.volumeId === 'network') {
+      tab.landOn = { path: tab.path, selectPath: landOnServerByTabId[tab.id] }
     }
   }
 

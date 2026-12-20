@@ -41,7 +41,7 @@ fn mount_is_private_to_another_user(mount: &MountEntry) -> bool {
 /// read. With mounts stacked on one path, the last one listed is the one a lookup
 /// reaches.
 pub(crate) fn mount_identity_at(path: &str) -> Option<u64> {
-    let path = Path::new(path);
+    let path = crate::volumes::os_mount_path(path);
     enumerate_mounts()?
         .into_iter()
         .rev()
@@ -155,7 +155,7 @@ pub(crate) fn is_private_to_another_user(path: &str) -> bool {
 /// [`is_private_to_another_user`] over a table already read. With mounts stacked on one path,
 /// the last one listed is the one a lookup reaches.
 fn private_to_another_user_at(mounts: &[MountEntry], path: &str) -> bool {
-    let path = Path::new(path);
+    let path = crate::volumes::os_mount_path(path);
     mounts
         .iter()
         .rev()
@@ -347,11 +347,10 @@ fn build_attached_location(
         // Network mount: derive everything from the non-blocking snapshot. Never
         // touch NSURL / NSWorkspace / DiskArbitration here — those are exactly the
         // calls that hang on a dead mount (which is also why the ID gets no UUID
-        // to key on). `is_ejectable` is cosmetically moot for network mounts (the
-        // eject affordance keys on `connectionState`, and the eject flow forces
-        // it true), so a safe `false` costs nothing.
+        // to key on). Ejectable without asking: a network mount ejects the way
+        // Finder ejects it, by unmounting (`eject::unmounts_like_a_share`).
         let id = volume_id_for(path, Some(&fs_type), smb_info(mount).as_ref(), None);
-        (id, network_name(mount), false, None, false)
+        (id, network_name(mount), true, None, false)
     } else {
         // Local mount: safe to run the blocking enrichment.
         let meta = resolve_local(path);

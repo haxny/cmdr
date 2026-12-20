@@ -92,9 +92,9 @@ impl FolderSizes {
             DirectoryChange::Added(entry) | DirectoryChange::Modified(entry) => {
                 forget_subtree(Path::new(&entry.path));
             }
-            DirectoryChange::Removed(name) => forget_subtree(&parent.join(name)),
+            DirectoryChange::Removed(name) => forget_subtree(&child_of(parent, name)),
             DirectoryChange::Renamed { old_name, new_entry } => {
-                forget_subtree(&parent.join(old_name));
+                forget_subtree(&child_of(parent, old_name));
                 forget_subtree(Path::new(&new_entry.path));
             }
             DirectoryChange::Replaced(_) | DirectoryChange::FullRefresh => forget_subtree(parent),
@@ -153,7 +153,7 @@ impl FolderSizes {
                 };
                 touched = true;
                 if let Some(first) = below.components().next() {
-                    rows.insert(open.join(first));
+                    rows.insert(child_of(&open, first));
                 }
             }
             if !touched {
@@ -180,7 +180,13 @@ impl FolderSizes {
                 .iter()
                 .filter_map(|f| Some((f.path.clone(), f.stats.as_ref()?.index_sizes())))
                 .collect();
-            for id in listings.listings_for_path_on_volume(volume_id, &open) {
+            // The panes at `open` on THIS volume, asked through the engine's `std::path`
+            // edge, which `open_listing_paths` answers on too.
+            let on_volume = listings
+                .listings_for_local_path(&open)
+                .into_iter()
+                .filter(|id| listings.location(id).is_some_and(|(at, _)| at == volume_id));
+            for id in on_volume {
                 // Into the cache BEFORE the event, so the status bar's re-read sees it.
                 let _ = listings.update_index_sizes(&id, &written);
                 let event = ListingIndexSizesChanged {
@@ -296,7 +302,7 @@ impl ListingIndex for FolderSizes {
     }
 
     /// Nothing to verify: the fold is the store.
-    fn verify_directory(&self, _volume_id: &str, _path: &Path) {}
+    fn verify_directory(&self, _volume_id: &str, _path: &cmdr_fs::app_path::AppPath) {}
 }
 
 impl OperationIndex for FolderSizes {
@@ -326,4 +332,16 @@ impl OperationIndex for FolderSizes {
     fn search_leaves(&self, _volume_id: &str, _abs_source: &Path, _cap: usize) -> BufferedLeaves {
         BufferedLeaves::downgraded(SearchCoverageReason::IndexAbsent)
     }
+}
+
+/// `name` in the demo volume's folder `parent`, `/`-joined: the in-memory volume's paths are
+/// POSIX in every host's test build, and a Windows `Path::join` made `/Users/you\Documents`,
+/// a row no pane holds.
+fn child_of(parent: &Path, name: impl AsRef<std::ffi::OsStr>) -> PathBuf {
+    let mut joined = parent.as_os_str().to_os_string();
+    if !joined.as_encoded_bytes().ends_with(b"/") {
+        joined.push("/");
+    }
+    joined.push(name);
+    PathBuf::from(joined)
 }

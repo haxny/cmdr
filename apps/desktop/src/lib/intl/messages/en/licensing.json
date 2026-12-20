@@ -66,12 +66,14 @@
   "licensing.acknowledgements.loading": "Loading the list…",
   "@licensing.acknowledgements.loading": {
     "description": "Shown with a spinner for the moment it takes to load the dependency list after the Acknowledgements dialog opens.",
-    "screenshot": "acknowledgements.png"
+    "screenshot": "acknowledgements.png",
+    "screenshotNote": "Your string isn’t visible in this screenshot. It shows up in another state of this screen, like an open menu or tooltip, a running step, or further down a list. Use the description for the meaning and this image for the context."
   },
   "licensing.about.srTitle": "About Cmdr",
   "@licensing.about.srTitle": {
     "description": "Visually-hidden accessible title of the About dialog, read by screen readers. The dialog has no visible title; the app name below serves as the visual heading. 'Cmdr' is the product name and must NOT be translated. Deliberately the same words as menu.app.about, the menu item that opens this window: keep the two identical.",
-    "screenshot": "about.png"
+    "screenshot": "about.png",
+    "visibility": "screenReader"
   },
   "licensing.about.appName": "Cmdr",
   "@licensing.about.appName": {
@@ -228,7 +230,8 @@
   "licensing.dialog.loading": "Loading…",
   "@licensing.dialog.loading": {
     "description": "Title of the license dialog while it loads the current license info. A trailing-ellipsis loading state.",
-    "screenshot": "license-key-dialog.png"
+    "screenshot": "license-key-dialog.png",
+    "screenshotNote": "The license dialog. This shows its key-entry state; your string belongs to one of its other states (the details view for a committed license, the verification banners, or an error message), which render in this same dialog."
   },
   "licensing.dialog.detailsTitle": "License details",
   "@licensing.dialog.detailsTitle": {
@@ -535,6 +538,10 @@
   "@licensing.error.server": {
     "description": "Activation-error message when the license server returns an unexpected response. Casual and apologetic ('Hmm'). Paired with its help hint."
   },
+  "licensing.error.serverBusy": "The license server is busy right now, so it couldn’t look up your code.",
+  "@licensing.error.serverBusy": {
+    "description": "Activation message when the license server is temporarily busy or briefly down (it asked us to slow down, or answered with a server-side hiccup). Nothing is wrong with the person's code. Calm and reassuring, no apology needed. Paired with licensing.error.serverHint (\"Please try again later.\")."
+  },
   "licensing.error.serverHint": "Please try again later.",
   "@licensing.error.serverHint": {
     "description": "Help hint paired with the server activation error, suggesting a later retry."
@@ -585,6 +592,36 @@
   "licensing.section.getLicense": "Get a license",
   "@licensing.section.getLicense": {
     "description": "Button in the settings License section (shown when no license exists) that opens the pricing page. Keep it short (a button).",
+    "screenshot": "settings-license.png"
+  },
+  "licensing.section.includedTitle": "What’s included",
+  "@licensing.section.includedTitle": {
+    "description": "Small heading in Settings > License, above the list of what the free Personal license covers. Sentence case. The apostrophe is U+2019.",
+    "screenshot": "settings-license.png"
+  },
+  "licensing.section.includedFeatures": "Every file manager feature",
+  "@licensing.section.includedFeatures": {
+    "description": "Item in the Settings > License “What’s included” list for the free Personal license: the whole file manager, nothing held back.",
+    "screenshot": "settings-license.png"
+  },
+  "licensing.section.includedMacs": "{platform, select, macos {All your own Macs, for your personal use} windows {All your own PCs, for your personal use} other {All your own computers, for your personal use}}",
+  "@licensing.section.includedMacs": {
+    "description": "Item in the Settings > License “What’s included” list for the free Personal license: install it on as many of your own computers as you like, as long as you’re the only user. Each system names the machine its own way: “Macs” on macOS, “PCs” on Windows, “computers” on Linux.",
+    "screenshot": "settings-license.png"
+  },
+  "licensing.section.includedUpdates": "Automatic updates",
+  "@licensing.section.includedUpdates": {
+    "description": "Item in the Settings > License “What’s included” list for the free Personal license: new versions install by themselves.",
+    "screenshot": "settings-license.png"
+  },
+  "licensing.section.includedAi": "Cmdr AI, free during the beta, on your own key or on-device",
+  "@licensing.section.includedAi": {
+    "description": "Item in the Settings > License “What’s included” list for the free Personal license. Cmdr AI is the product name of the AI features; keep it verbatim. “Free during the beta” is a deliberate legal qualifier: keep its meaning exactly, never “free forever”. “Your own key” means the user’s own API key with an AI provider; “on-device” means a model that runs on the Mac.",
+    "screenshot": "settings-license.png"
+  },
+  "licensing.section.commercialNeeded": "Using Cmdr for work, including a job, contract work, or your own business, needs a commercial license. You can try it at work for up to 14 days first.",
+  "@licensing.section.commercialNeeded": {
+    "description": "Line in Settings > License under the “What’s included” list, shown with the free Personal license, right above the Enter license key and Get a license buttons. Says when a paid commercial license is needed, and that a 14-day evaluation at work is allowed. Friendly, never accusing: the app knows nothing about how it’s used.",
     "screenshot": "settings-license.png"
   },
   "licensing.section.typePersonal": "Personal (free)",

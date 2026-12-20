@@ -12,6 +12,7 @@ import { mount, tick } from 'svelte'
 import ErrorPane from './ErrorPane.svelte'
 import { withPlatform } from '#lib/platform/test-platform.js'
 import type { FriendlyError } from '../types'
+import type { ErrorPaneAPI } from './types'
 
 vi.mock('#lib/tauri-commands/index.js', () => ({
   openPrivacySettings: vi.fn(() => Promise.resolve()),
@@ -20,6 +21,9 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
 }))
 
 vi.hoisted(() => vi.stubGlobal('__CMDR_PLATFORM__', 'macos'))
+
+const askToSignInToList = vi.hoisted(() => vi.fn())
+vi.mock('../network/share-list-sign-in', () => ({ askToSignInToList }))
 
 const openErrorReportFor = vi.hoisted(() => vi.fn())
 vi.mock('#lib/error-reporter/error-report-flow.svelte.js', () => ({ openErrorReportFor }))
@@ -68,6 +72,77 @@ function buttonTexts(target: HTMLElement): string[] {
   return Array.from(target.querySelectorAll('button')).map((b) => b.textContent.trim())
 }
 
+describe('a share list with no tool to list it', () => {
+  it('shows the install command in a copy box, and no Sign in (an account can’t fix it)', async () => {
+    const installCommand = 'sudo apt install smbclient'
+    const friendly: FriendlyError = {
+      ...base,
+      category: 'needs_action',
+      retryHint: true,
+      shareListRefusal: { type: 'missing_dependency', message: 'smbclient: not found', installCommand },
+    }
+    const target = mountPane({ friendly, folderPath: 'smb://testnas.local' })
+    await tick()
+    expect(target.textContent).toContain(installCommand)
+    expect(buttonTexts(target)).not.toContain('Sign in')
+    target.remove()
+  })
+})
+
+describe('a share list that wants an account', () => {
+  const friendly: FriendlyError = {
+    ...base,
+    category: 'needs_action',
+    retryHint: false,
+    actionKind: 'sign_in_to_server',
+    shareListRefusal: { type: 'auth_required', message: '' },
+  }
+
+  // Where a cancelled sign-in sheet leaves the pane: focus on Sign in, so Enter asks again.
+  it('puts focus on Sign in when asked, in an action row that keeps it (pane chrome)', async () => {
+    const target = document.createElement('div')
+    document.body.appendChild(target)
+    const pane: ErrorPaneAPI = mount(ErrorPane, {
+      target,
+      props: { folderPath: 'smb://testnas', canGoBack: true, friendly },
+    })
+    await tick()
+    expect(await pane.focusSignIn()).toBe(true)
+    const focused = document.activeElement
+    expect(focused?.textContent.trim()).toBe('Sign in')
+    expect(focused?.closest('[data-pane-chrome]')).not.toBeNull()
+    target.remove()
+  })
+
+  // The sheet takes focus into its fields as it opens, so its own restore has nowhere to go back to:
+  // a cancel from this screen's Sign in lands back on Sign in all the same.
+  it('lands back on Sign in when the sheet its Sign in opened is cancelled', async () => {
+    askToSignInToList.mockResolvedValue({ kind: 'cancelled' })
+    const onRetry = vi.fn()
+    const target = mountPane({ friendly, folderPath: 'smb://testnas', onRetry })
+    await tick()
+    const signIn = [...target.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Sign in')
+    signIn?.click()
+    await vi.waitFor(() => {
+      expect(document.activeElement).toBe(signIn)
+    })
+    expect(onRetry).not.toHaveBeenCalled()
+    target.remove()
+  })
+
+  it('has no Sign in to focus on any other error', async () => {
+    const target = document.createElement('div')
+    document.body.appendChild(target)
+    const pane: ErrorPaneAPI = mount(ErrorPane, {
+      target,
+      props: { folderPath: '/Volumes/x/y', friendly: { ...base, category: 'serious', retryHint: true } },
+    })
+    await tick()
+    expect(await pane.focusSignIn()).toBe(false)
+    target.remove()
+  })
+})
+
 describe('ErrorPane action row', () => {
   it('offers Try again whenever the backend set retryHint, not only on transient errors', async () => {
     // `retry_hint: true` is set on Serious errnos too (the `serious` helper in
@@ -104,6 +179,30 @@ describe('ErrorPane action row', () => {
     const with_ = mountPane({ friendly, canGoBack: true })
     await tick()
     expect(with_.textContent).toContain('Go back')
+  })
+
+  // David's QA (2026-11-26): a bucket the key may not list showed only Back and Home, so its
+  // refusal screen had no way up to the bucket list.
+  it('offers Go to parent folder where the folder has a way up, and runs it', async () => {
+    const friendly: FriendlyError = {
+      ...base,
+      category: 'needs_action',
+      retryHint: false,
+      listingReason: 'objectStoreRefused',
+    }
+
+    const without = mountPane({ friendly, canGoUp: false })
+    await tick()
+    expect(buttonTexts(without).some((t) => t.startsWith('Go to parent folder'))).toBe(false)
+
+    const onGoUp = vi.fn()
+    const with_ = mountPane({ friendly, canGoUp: true, onGoUp })
+    await tick()
+    const button = [...with_.querySelectorAll('button')].find((b) =>
+      b.textContent.trim().startsWith('Go to parent folder'),
+    )
+    button?.click()
+    expect(onGoUp).toHaveBeenCalledOnce()
   })
 })
 

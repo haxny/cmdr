@@ -23,9 +23,9 @@
   "@updates.toast.ready": {
     "sourceHash": "622668e"
   },
-  "updates.toast.readyDetail": "現在重新啟動，或是等你下次開啟 Cmdr 時自動生效。",
+  "updates.toast.readyDetail": "{platform, select, macos {現在重新啟動，或是等你下次開啟 Cmdr 時自動生效。} windows {Cmdr 會關閉以安裝更新，然後重新開啟。} other {Cmdr 會結束以安裝更新，然後重新開啟。}}",
   "@updates.toast.readyDetail": {
-    "sourceHash": "42ce099"
+    "sourceHash": "12ced25"
   },
   "updates.toast.securityFix": "這次更新修正了 {count, plural, other {# 個安全性問題}}。",
   "@updates.toast.securityFix": {
@@ -107,6 +107,18 @@
   "updates.status.installing": "正在安裝 v{next}（目前：v{prev}）⋯",
   "@updates.status.installing": {
     "sourceHash": "214ef12"
+  },
+  "updates.status.noBuildForThisPlatform": "Cmdr 有新版本了，但還沒有適用於這個系統的版本。之後再來看看吧。",
+  "@updates.status.noBuildForThisPlatform": {
+    "sourceHash": "0644008"
+  },
+  "updates.status.updatedByStore": "Microsoft Store 會讓這份 Cmdr 保持最新狀態。",
+  "@updates.status.updatedByStore": {
+    "sourceHash": "1911f15"
+  },
+  "updates.status.sideloadedPackage": "這份 Cmdr 不會自行更新。如需更新，請安裝較新版本的套件。",
+  "@updates.status.sideloadedPackage": {
+    "sourceHash": "1f5dc43"
   },
   "updates.status.managedOff": "Cmdr 的更新由你的組織管理。",
   "@updates.status.managedOff": {

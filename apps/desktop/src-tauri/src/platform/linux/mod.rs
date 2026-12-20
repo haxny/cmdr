@@ -1,8 +1,16 @@
 //! The Linux arm of the platform-identity seam.
 
+mod desktop;
 pub(crate) mod distro;
 
 use super::PlatformCapabilities;
+use super::PlatformConventions;
+use super::conventions::{Desktop, conventions_on};
+
+/// This session's desktop's row: GNOME and KDE split dialog button order; the rest is shared.
+pub(crate) fn conventions() -> PlatformConventions {
+    conventions_on(Desktop::Linux(desktop::linux_desktop()))
+}
 
 /// None of the macOS-built surfaces has a Linux backend yet, and the OS draws the title bar. Global
 /// shortcuts work on an X11 session only (`x11_session`). Image indexing runs only in the
@@ -25,6 +33,8 @@ pub(crate) fn capabilities() -> PlatformCapabilities {
         dock_pin: false,
         cli_command: false,
         overlay_title_bar: false,
+        // Nothing draws a material behind a transparent window here.
+        window_material: false,
         image_indexing: cfg!(feature = "playwright-e2e"),
         // Linux asks nothing for the local network.
         local_network_permission: false,
@@ -36,11 +46,15 @@ pub(crate) fn capabilities() -> PlatformCapabilities {
         app_bundles: false,
         // `view.toggleFullScreen` (F11, View > Full screen).
         full_screen: true,
+        // The bar is drawn in the page (D5), so View > Show menu bar can hide it.
+        hideable_menu_bar: true,
         // The cask is the macOS distribution.
         homebrew_cask: false,
         global_shortcuts: x11_session(),
-        // Both readings are Mach queries; a `/proc` reader would flip this on.
-        process_diagnostics: false,
+        // The memory map is Mach queries; a `/proc/self/smaps` reader would flip this on.
+        memory_diagnostics: false,
+        // `/proc/self/task` per thread (`cmdr_fs::process_cpu`).
+        cpu_diagnostics: true,
     }
 }
 
@@ -83,6 +97,10 @@ pub(crate) fn os_version() -> String {
 pub(crate) fn macos_at_least(_major: i64, _minor: i64) -> bool {
     false
 }
+
+/// Nothing to set: a bare WebKitGTK webview has no browser keys of its own (reload, find, and print
+/// are a host app's, and Cmdr binds what it wants).
+pub(crate) fn prepare_webview(_webview: &tauri::Webview<tauri::Wry>) {}
 
 #[cfg(test)]
 mod tests {

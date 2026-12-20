@@ -11,7 +11,7 @@ use crate::transfer_sides::test_hook;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::TestDir;
 use cmdr_fs::volume::Volume;
-use cmdr_local::LocalPosixVolume;
+use cmdr_local::LocalVolume;
 
 /// The host a cell's sweep runs on: a registry holding only the drives the
 /// cell registers, and the engine-wide facts the sweep reports, read back.
@@ -348,16 +348,19 @@ fn returned_drive(name: &str, volume_id: &str, staged: Option<&[u8]>) -> Returne
     if let Some(bytes) = staged {
         std::fs::write(staging.join("footage.mov"), bytes).expect("stage a file");
     }
-    let volume = Arc::new(LocalPosixVolume::local_folder(
+    let volume = Arc::new(LocalVolume::local_folder(
         "Tëstkamera",
         &root,
         crate::host::testing::pane_order_host(),
     )) as Arc<dyn Volume>;
+    // The mount table is asked about the root the VOLUME reports, which on Windows spells a
+    // `%TEMP%` short name (`RUNNER~1`) long, so the hook knows the drive by its last two names.
+    let drive_root = Path::new("Volumes").join("Testkamera");
     let sweep = sweep_host();
     sweep.volumes.register(volume_id, volume);
     ReturnedDrive {
         sweep,
-        _hook: test_hook::answer_each(vec![(root, Some(true))]),
+        _hook: test_hook::answer(move |asked| asked.ends_with(&drive_root).then_some(Some(true))),
         volume_id: volume_id.to_string(),
         staging_name,
         staging,
@@ -721,4 +724,37 @@ fn a_path_recorded_as_both_temp_and_landing_settles_as_the_landing() {
         "one path, settled once, by its landing: {tally:?}"
     );
     assert!(next_run.live_paths().is_empty(), "and neither record is left to retry");
+}
+
+/// A startup rescue on a server keeps `a\b.txt`'s bytes beside it, as ONE name in `/dst`,
+/// on every host: on Windows `std::path` read the name as `b.txt` in `a`, so the rescue went
+/// into the folder `a` (or failed there).
+#[tokio::test]
+async fn a_volume_rescue_of_a_backslash_name_stays_in_its_folder() {
+    use cmdr_fs::app_path;
+    use cmdr_fs::volume::InMemoryVolume;
+    let volume = Arc::new(InMemoryVolume::new("Server"));
+    for dir in [app_path!("/dst"), app_path!("/dst/a")] {
+        volume.create_directory(dir).await.expect("seed a folder");
+    }
+    volume
+        .create_file(app_path!("/dst/a\\b.txt"), b"taken")
+        .await
+        .expect("seed");
+    volume
+        .create_file(app_path!("/dst/.cmdr-tmp-x"), b"new")
+        .await
+        .expect("seed");
+
+    let kept = keep_beside(
+        &Surface::Volume(Arc::clone(&volume) as Arc<dyn Volume>),
+        Path::new("/dst/.cmdr-tmp-x"),
+        Path::new("/dst/a\\b.txt"),
+        Rescued::Landing,
+    )
+    .await;
+
+    assert_eq!(kept, Some(PathBuf::from("/dst/a\\b (recovered).txt")));
+    assert!(volume.exists(app_path!("/dst/a\\b (recovered).txt")).await);
+    assert!(!volume.exists(app_path!("/dst/a/b (recovered).txt")).await);
 }

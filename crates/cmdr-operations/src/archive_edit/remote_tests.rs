@@ -10,6 +10,8 @@
 //! machinery. The end-to-end SMB (Docker) and MTP (virtual-device) round-trips
 //! live in the integration suites.
 
+use cmdr_fs::app_path;
+use cmdr_fs::app_path::{AppName, AppPath, PathArithmetic};
 use std::collections::HashMap;
 use std::future::Future;
 use std::io::{Cursor, Write};
@@ -52,7 +54,10 @@ fn build_zip(entries: &[(&str, &[u8])]) -> Vec<u8> {
 /// `name -> contents` map. Panics if the archive can't be opened (a corrupt swap
 /// fails loudly here).
 async fn read_remote_zip(parent: &dyn Volume, path: &Path) -> HashMap<String, Vec<u8>> {
-    let mut stream = parent.open_read_stream(path).await.expect("open remote archive");
+    let mut stream = parent
+        .open_read_stream(&AppPath::legacy_unchecked(path))
+        .await
+        .expect("open remote archive");
     let mut bytes = Vec::new();
     while let Some(chunk) = stream.next_chunk().await {
         bytes.extend_from_slice(&chunk.expect("read chunk"));
@@ -75,7 +80,7 @@ async fn read_remote_zip(parent: &dyn Volume, path: &Path) -> HashMap<String, Ve
 async fn sibling_names(parent: &dyn Volume, archive_path: &Path) -> Vec<String> {
     let dir = archive_path.parent().expect("archive has a parent dir");
     parent
-        .list_directory(dir, None)
+        .list_directory(&AppPath::legacy_unchecked(dir), None)
         .await
         .expect("list parent dir")
         .into_iter()
@@ -96,10 +101,13 @@ fn add_entry(inner: &str, bytes: &[u8]) -> AddEntry {
 async fn remote_parent_with_zip(archive_path: &Path, zip_bytes: &[u8]) -> Arc<InMemoryVolume> {
     let parent = InMemoryVolume::new("Remote");
     if let Some(dir) = archive_path.parent() {
-        parent.create_directory(dir).await.expect("seed parent dir");
+        parent
+            .create_directory(&AppPath::legacy_unchecked(dir))
+            .await
+            .expect("seed parent dir");
     }
     parent
-        .create_file(archive_path, zip_bytes)
+        .create_file(&AppPath::legacy_unchecked(archive_path), zip_bytes)
         .await
         .expect("seed remote zip");
     Arc::new(parent)
@@ -123,7 +131,7 @@ fn now_secs() -> u64 {
 /// The bytes don't matter — the reaper only lists names and mtimes, then deletes.
 async fn seed_temp(parent: &InMemoryVolume, temp_path: &Path, modified_at_secs: u64) {
     parent
-        .create_file(temp_path, b"partial upload")
+        .create_file(&AppPath::legacy_unchecked(temp_path), b"partial upload")
         .await
         .expect("seed temp");
     parent.set_modified_at(temp_path, Some(modified_at_secs));
@@ -175,6 +183,138 @@ async fn remote_edit_reaps_a_stale_temp_for_the_same_archive() {
     // The edit itself still landed.
     let back = read_remote_zip(parent.as_ref(), &archive_path).await;
     assert!(back.contains_key("added.txt"), "the edit committed");
+}
+
+/// A POSIX server's `sub\bundle.zip` is one name in `/device` on every host: its stale temp
+/// there is reaped, and `/device/sub`, which Windows' `Path` read as the archive's folder,
+/// keeps another archive's leftover.
+#[tokio::test]
+async fn the_temp_reap_of_a_backslash_name_sweeps_its_own_folder() {
+    let parent = InMemoryVolume::new("Remote");
+    parent.create_directory(app_path!("/device")).await.expect("the folder");
+    parent
+        .create_directory(app_path!("/device/sub"))
+        .await
+        .expect("the decoy folder");
+    parent
+        .create_file(
+            app_path!("/device/sub\\bundle.zip"),
+            &build_zip(&[("keep.txt", b"keep me")]),
+        )
+        .await
+        .expect("seed remote zip");
+    // Dated through the typed door: the double's `&Path` helpers read `\` as a separator
+    // on Windows.
+    let stale = std::time::UNIX_EPOCH + Duration::from_secs(now_secs() - 48 * 60 * 60);
+    for temp in [
+        "/device/sub\\bundle.zip.cmdr-tmp-0000stale",
+        "/device/sub/bundle.zip.cmdr-tmp-0000stale",
+    ] {
+        let temp = AppPath::from_normalized(temp).expect("canonical");
+        parent.create_file(temp, b"partial upload").await.expect("seed temp");
+        parent
+            .apply_metadata(temp, &cmdr_fs::metadata::CarriedMetadata::default(), Some(stale))
+            .await;
+    }
+    let parent = Arc::new(parent);
+
+    // The reap runs before the pull, whatever the edit then does.
+    let _ = run_add_edit(
+        parent.clone() as Arc<dyn Volume>,
+        PathBuf::from("/device/sub\\bundle.zip"),
+    )
+    .await;
+
+    let in_device = parent.list_directory(app_path!("/device"), None).await.expect("list");
+    assert!(
+        !in_device.iter().any(|e| e.name.contains(".cmdr-tmp-")),
+        "the archive's own stale temp is reaped: {in_device:?}"
+    );
+    let in_sub = parent
+        .list_directory(app_path!("/device/sub"), None)
+        .await
+        .expect("list");
+    assert_eq!(
+        in_sub.iter().map(|e| e.name.as_str()).collect::<Vec<_>>(),
+        vec!["bundle.zip.cmdr-tmp-0000stale"],
+        "the decoy folder keeps its leftover"
+    );
+}
+
+/// A parent whose listing of `/device` also names a stale-looking "temp" that isn't one
+/// plain name, the way only a hostile or broken server lists one, and that records every
+/// delete it's asked for.
+struct HostileTempListing {
+    inner: Arc<InMemoryVolume>,
+    deletes: std::sync::Mutex<Vec<String>>,
+}
+
+impl Volume for HostileTempListing {
+    crate::forward_volume_methods!(
+        inner => name, root, lane_key, connection_state, connection_generation, attempt_reconnect,
+        get_metadata, exists, is_directory, create_file, create_directory, create_directory_all,
+        apply_metadata, metadata_caps, folder_metadata, clear_blockers, rename, get_space_info, local_path,
+        supports_streaming, supports_unknown_length_writes, supports_export, supports_local_fs_access,
+        operations_are_local, max_concurrent_ops, create_directory_errors_on_existing_dir, scan_for_copy,
+        scan_for_copy_batch, scan_for_conflicts, open_read_stream, write_from_stream, write_is_single_shot,
+        publishes_writes_whole,
+    );
+
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+
+    fn list_directory<'a>(
+        &'a self,
+        path: &'a AppPath,
+        on_progress: Option<&'a (dyn Fn(cmdr_fs::volume::ListingProgress) + Sync)>,
+    ) -> Pin<Box<dyn Future<Output = Result<Vec<cmdr_fs::entry::FileEntry>, VolumeError>> + Send + 'a>> {
+        Box::pin(async move {
+            let mut entries = self.inner.list_directory(path, on_progress).await?;
+            if path.as_str() == "/device" {
+                let mut hostile = entries
+                    .iter()
+                    .find(|e| e.name == "bundle.zip")
+                    .cloned()
+                    .expect("the archive lists");
+                hostile.name = "bundle.zip.cmdr-tmp-0000stale/../../victim.txt".to_owned();
+                hostile.path = format!("/device/{}", hostile.name);
+                hostile.modified_at = Some(now_secs() - 48 * 60 * 60);
+                entries.push(hostile);
+            }
+            Ok(entries)
+        })
+    }
+
+    fn delete<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
+        use cmdr_fs::ignore_poison::IgnorePoison as _;
+        self.deletes.lock_ignore_poison().push(path.as_str().to_owned());
+        self.inner.delete(path)
+    }
+}
+
+#[tokio::test]
+async fn the_temp_reap_never_deletes_a_listed_name_that_isnt_one_plain_name() {
+    // A share that lists `bundle.zip.cmdr-tmp-…/../../victim.txt` in the archive's folder
+    // must not get a delete for it: joined onto the folder, it names a file outside it,
+    // and a server resolves the `..`.
+    let archive_path = PathBuf::from("/device/bundle.zip");
+    let inner = remote_parent_with_zip(&archive_path, &build_zip(&[("keep.txt", b"keep me")])).await;
+    let parent = Arc::new(HostileTempListing {
+        inner,
+        deletes: std::sync::Mutex::new(Vec::new()),
+    });
+
+    assert!(
+        run_add_edit(parent.clone() as Arc<dyn Volume>, archive_path.clone()).await,
+        "the remote edit should commit"
+    );
+
+    let deletes = parent.deletes.lock().expect("test lock").clone();
+    assert!(
+        deletes.iter().all(|path| !path.contains("..")),
+        "no delete may leave the archive's folder, got: {deletes:?}"
+    );
 }
 
 #[tokio::test]
@@ -386,8 +526,11 @@ async fn remote_edit_swaps_via_delete_then_rename_on_a_sibling_allowing_backend(
     let original = build_zip(&[("keep.txt", b"keep me")]);
 
     let parent = InMemoryVolume::new("Remote-MTP").with_sibling_duplicates_allowed();
-    parent.create_directory(Path::new("/device")).await.expect("seed dir");
-    parent.create_file(&archive_path, &original).await.expect("seed zip");
+    parent.create_directory(app_path!("/device")).await.expect("seed dir");
+    parent
+        .create_file(app_path!("/device/bundle.zip"), &original)
+        .await
+        .expect("seed zip");
     let parent = Arc::new(parent);
     let state = running_state();
 
@@ -488,12 +631,12 @@ async fn a_remote_edit_journals_as_a_zip_edit_never_as_an_overwrite() {
 const SWAP_VOLUME_ID: &str = "remote-swap";
 
 /// A phone-like parent (no atomic replace, same-name siblings allowed) seeded
-/// with `bundle.zip`.
-async fn sibling_allowing_parent(archive_path: &Path) -> Arc<InMemoryVolume> {
+/// with `/device/bundle.zip`.
+async fn sibling_allowing_parent() -> Arc<InMemoryVolume> {
     let parent = InMemoryVolume::new("Remote-MTP").with_sibling_duplicates_allowed();
-    parent.create_directory(Path::new("/device")).await.expect("seed dir");
+    parent.create_directory(app_path!("/device")).await.expect("seed dir");
     parent
-        .create_file(archive_path, &build_zip(&[("keep.txt", b"keep me")]))
+        .create_file(app_path!("/device/bundle.zip"), &build_zip(&[("keep.txt", b"keep me")]))
         .await
         .expect("seed zip");
     Arc::new(parent)
@@ -530,14 +673,16 @@ async fn add_edit(parent: Arc<dyn Volume>, archive_path: PathBuf) -> Result<(), 
 
 /// Every name in `dir`.
 async fn names_in(parent: &dyn Volume, dir: &str) -> Vec<String> {
-    sibling_names(parent, &Path::new(dir).join("x")).await
+    sibling_names(parent, &PathBuf::from(format!("{dir}/x"))).await
 }
 
-/// The paths in `/device` whose archive holds `entry`.
+/// The paths in `/device` whose archive holds `entry`. Each is formatted as app
+/// text: `Path::join` puts a `\` between them on Windows, naming ONE file
+/// `device\<name>` in `/` on a store keyed by app paths.
 async fn archives_holding(parent: &dyn Volume, entry: &str) -> Vec<PathBuf> {
     let mut found = Vec::new();
     for name in names_in(parent, "/device").await {
-        let at = Path::new("/device").join(&name);
+        let at = PathBuf::from(format!("/device/{name}"));
         if read_remote_zip(parent, &at).await.contains_key(entry) {
             found.push(at);
         }
@@ -551,7 +696,11 @@ async fn sweep_transfer_temps(parent: &dyn Volume) {
     for name in names_in(parent, "/device").await {
         if name.contains(".cmdr-tmp-") {
             parent
-                .delete(&Path::new("/device").join(name))
+                .delete(
+                    &app_path!("/device")
+                        .join(AppName::from_app_spelling(&name).expect("a listed name"))
+                        .expect("a path in the device"),
+                )
                 .await
                 .expect("sweep a temp");
         }
@@ -564,7 +713,7 @@ async fn aside_in_device(parent: &dyn Volume) -> Option<PathBuf> {
         .await
         .into_iter()
         .find(|name| name.contains(".cmdr-temp-"))
-        .map(|name| Path::new("/device").join(name))
+        .map(|name| PathBuf::from(format!("/device/{name}")))
 }
 
 /// Neither the edit nor the original can take the archive's name: the edit
@@ -573,7 +722,7 @@ async fn aside_in_device(parent: &dyn Volume) -> Option<PathBuf> {
 #[tokio::test]
 async fn a_name_that_refuses_both_the_edit_and_the_original_keeps_both_findable() {
     let archive_path = PathBuf::from("/device/bundle.zip");
-    let inner = sibling_allowing_parent(&archive_path).await;
+    let inner = sibling_allowing_parent().await;
     inner.set_rename_to_failing(&archive_path);
 
     let result = add_edit(inner.clone() as Arc<dyn Volume>, archive_path.clone()).await;
@@ -610,7 +759,7 @@ async fn a_name_that_refuses_both_the_edit_and_the_original_keeps_both_findable(
 #[tokio::test]
 async fn a_landing_that_fails_puts_the_original_back() {
     let archive_path = PathBuf::from("/device/bundle.zip");
-    let parent = FaultyVolume::wrapping(sibling_allowing_parent(&archive_path).await)
+    let parent = FaultyVolume::wrapping(sibling_allowing_parent().await)
         .failing_call(FaultyOp::Rename, 2, VolumeError::NotConnected("a hiccup".into()))
         .arc();
 
@@ -638,7 +787,7 @@ async fn a_landing_that_fails_puts_the_original_back() {
 #[tokio::test]
 async fn a_refused_move_aside_leaves_the_original_whole_and_takes_the_temp_away() {
     let archive_path = PathBuf::from("/device/bundle.zip");
-    let parent = FaultyVolume::wrapping(sibling_allowing_parent(&archive_path).await)
+    let parent = FaultyVolume::wrapping(sibling_allowing_parent().await)
         .failing_call(FaultyOp::Rename, 1, VolumeError::NotConnected("busy".into()))
         .arc();
 
@@ -668,7 +817,7 @@ async fn a_refused_move_aside_leaves_the_original_whole_and_takes_the_temp_away(
 #[tokio::test]
 async fn an_aside_that_wont_delete_stays_beside_the_landed_edit() {
     let archive_path = PathBuf::from("/device/bundle.zip");
-    let parent = FaultyVolume::wrapping(sibling_allowing_parent(&archive_path).await)
+    let parent = FaultyVolume::wrapping(sibling_allowing_parent().await)
         .failing_call(FaultyOp::Delete, 1, VolumeError::NotConnected("busy".into()))
         .arc();
 
@@ -709,9 +858,9 @@ async fn a_crash_after_any_step_of_the_swap_loses_no_archive() {
                 .new_operation_state(Duration::from_millis(50))
                 .with_in_flight_ledger(ledger.clone()),
         );
-        let inner = sibling_allowing_parent(&archive_path).await;
+        let inner = sibling_allowing_parent().await;
         inner
-            .create_file(&sibling, &build_zip(&[("other.txt", b"other")]))
+            .create_file(app_path!("/device/other.zip"), &build_zip(&[("other.txt", b"other")]))
             .await
             .expect("seed the sibling zip");
         let dying = Arc::new(GoesSilentAfter::new(Arc::clone(&inner), cut));
@@ -723,7 +872,7 @@ async fn a_crash_after_any_step_of_the_swap_loses_no_archive() {
         assert_eq!(landed, cut >= 3, "cut {cut}: success only once the edit took its name");
         if cut == 2 {
             assert!(
-                !inner.exists(&archive_path).await && aside_in_device(inner.as_ref()).await.is_some(),
+                !inner.exists(app_path!("/device/bundle.zip")).await && aside_in_device(inner.as_ref()).await.is_some(),
                 "cut 2: the original is aside, its name empty"
             );
         }
@@ -775,25 +924,25 @@ async fn a_crash_after_any_step_of_the_swap_loses_no_archive() {
 async fn two_asides_claiming_one_empty_name_both_stay_put() {
     let sibling = PathBuf::from("/device/other.zip");
     let inner = remote_parent_with_zip(&sibling, &build_zip(&[("other.txt", b"other")])).await;
-    let older = PathBuf::from("/device/bundle.zip.cmdr-temp-00000000-0000-4000-8000-000000000001");
-    let newer = PathBuf::from("/device/bundle.zip.cmdr-temp-ffffffff-0000-4000-8000-000000000002");
+    let older = app_path!("/device/bundle.zip.cmdr-temp-00000000-0000-4000-8000-000000000001");
+    let newer = app_path!("/device/bundle.zip.cmdr-temp-ffffffff-0000-4000-8000-000000000002");
     inner
-        .create_file(&older, &build_zip(&[("v.txt", b"older")]))
+        .create_file(older, &build_zip(&[("v.txt", b"older")]))
         .await
         .expect("seed the older aside");
     inner
-        .create_file(&newer, &build_zip(&[("v.txt", b"newer")]))
+        .create_file(newer, &build_zip(&[("v.txt", b"newer")]))
         .await
         .expect("seed the newer aside");
 
     assert!(add_edit(inner.clone() as Arc<dyn Volume>, sibling).await.is_ok());
 
     assert!(
-        !inner.exists(Path::new("/device/bundle.zip")).await,
+        !inner.exists(app_path!("/device/bundle.zip")).await,
         "an ambiguous pair must not pick a version for the name"
     );
     assert!(
-        inner.exists(&older).await && inner.exists(&newer).await,
+        inner.exists(older).await && inner.exists(newer).await,
         "both asides stay"
     );
 }
@@ -855,7 +1004,7 @@ impl Volume for GoesSilentAfter {
 
     fn list_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         on_progress: Option<&'a (dyn Fn(cmdr_fs::volume::ListingProgress) + Sync)>,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<cmdr_fs::entry::FileEntry>, VolumeError>> + Send + 'a>> {
         if self.silent() {
@@ -866,7 +1015,7 @@ impl Volume for GoesSilentAfter {
 
     fn get_metadata<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<cmdr_fs::entry::FileEntry, VolumeError>> + Send + 'a>> {
         if self.silent() {
             return Box::pin(async { Err(gone()) });
@@ -876,7 +1025,7 @@ impl Volume for GoesSilentAfter {
 
     fn open_read_stream<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn cmdr_fs::volume::VolumeReadStream>, VolumeError>> + Send + 'a>>
     {
         if self.silent() {
@@ -887,7 +1036,7 @@ impl Volume for GoesSilentAfter {
 
     fn write_from_stream<'a>(
         &'a self,
-        dest: &'a Path,
+        dest: &'a AppPath,
         mode: cmdr_fs::volume::WriteMode,
         length: cmdr_fs::volume::StreamLength,
         stream: Box<dyn cmdr_fs::volume::VolumeReadStream>,
@@ -901,8 +1050,8 @@ impl Volume for GoesSilentAfter {
 
     fn rename<'a>(
         &'a self,
-        from: &'a Path,
-        to: &'a Path,
+        from: &'a AppPath,
+        to: &'a AppPath,
         force: bool,
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         if let Err(e) = self.mutate() {
@@ -911,7 +1060,7 @@ impl Volume for GoesSilentAfter {
         self.inner.rename(from, to, force)
     }
 
-    fn delete<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
+    fn delete<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         if let Err(e) = self.mutate() {
             return Box::pin(async { Err(e) });
         }
@@ -985,8 +1134,8 @@ impl Volume for RenameLandsButErrs {
 
     fn rename<'a>(
         &'a self,
-        from: &'a Path,
-        to: &'a Path,
+        from: &'a AppPath,
+        to: &'a AppPath,
         force: bool,
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         Box::pin(async move {
@@ -1060,7 +1209,7 @@ impl Volume for ClearsThenDiesOnAForcedRename {
 
     fn list_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         on_progress: Option<&'a (dyn Fn(cmdr_fs::volume::ListingProgress) + Sync)>,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<cmdr_fs::entry::FileEntry>, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
@@ -1071,7 +1220,7 @@ impl Volume for ClearsThenDiesOnAForcedRename {
 
     fn get_metadata<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<cmdr_fs::entry::FileEntry, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
             self.alive()?;
@@ -1081,7 +1230,7 @@ impl Volume for ClearsThenDiesOnAForcedRename {
 
     fn open_read_stream<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn cmdr_fs::volume::VolumeReadStream>, VolumeError>> + Send + 'a>>
     {
         Box::pin(async move {
@@ -1092,7 +1241,7 @@ impl Volume for ClearsThenDiesOnAForcedRename {
 
     fn write_from_stream<'a>(
         &'a self,
-        dest: &'a Path,
+        dest: &'a AppPath,
         mode: cmdr_fs::volume::WriteMode,
         length: cmdr_fs::volume::StreamLength,
         stream: Box<dyn cmdr_fs::volume::VolumeReadStream>,
@@ -1108,8 +1257,8 @@ impl Volume for ClearsThenDiesOnAForcedRename {
 
     fn rename<'a>(
         &'a self,
-        from: &'a Path,
-        to: &'a Path,
+        from: &'a AppPath,
+        to: &'a AppPath,
         force: bool,
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         Box::pin(async move {
@@ -1123,7 +1272,7 @@ impl Volume for ClearsThenDiesOnAForcedRename {
         })
     }
 
-    fn delete<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
+    fn delete<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         Box::pin(async move {
             self.alive()?;
             self.inner.delete(path).await

@@ -11,35 +11,28 @@
 
 #[cfg(target_os = "macos")]
 mod bulk;
+mod platform;
+mod row;
 
+use std::borrow::Cow;
 use std::collections::HashSet;
 use std::fs;
-#[cfg(unix)]
-use std::os::unix::fs::{MetadataExt, PermissionsExt};
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::time::Duration;
 
 use cmdr_fs::benchmark;
-use cmdr_fs::entry::{FileEntry, get_group_name, get_owner_name, is_hidden_by_name};
+use cmdr_fs::entry::{FileEntry, is_hidden_by_name};
 use cmdr_fs::file_identity::{FileId, link_count};
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::host::listings::ListingHost;
-use cmdr_fs::volume::{ListingProgress, SupportedDates};
+use cmdr_fs::volume::listing_progress::report_while;
+use cmdr_fs::volume::{ListingProgress, SupportedDates, VolumeError};
 
-/// Whether a POSIX entry's `st_flags` carries `UF_HIDDEN`, what `chflags hidden`
-/// sets. macOS only; the flag doesn't exist on Linux, so this is always `false`
-/// there. Reads a field the `stat`/`lstat` call that produced `metadata` already
-/// fetched, so checking it costs no extra syscall.
-#[cfg(target_os = "macos")]
-fn has_uf_hidden(metadata: &fs::Metadata) -> bool {
-    use std::os::macos::fs::MetadataExt as _;
-    metadata.st_flags() & libc::UF_HIDDEN != 0
-}
-
-#[cfg(target_os = "linux")]
-fn has_uf_hidden(_metadata: &fs::Metadata) -> bool {
-    false
-}
+pub(crate) use platform::located;
+pub(crate) use row::{ListingDir, Named, Row};
 
 /// Reads a volume root's `/.hidden` file (Finder's legacy per-volume hide list,
 /// still honored today) into the set of names it hides in that one directory.
@@ -64,8 +57,17 @@ fn read_dot_hidden_names(root_dir: &Path) -> HashSet<String> {
 
 /// Every entry of the folder at `path`, in the order `listings` decides
 /// (`ListingHost::sort_listing`). On APFS and HFS+ each carries its added date.
+///
+/// `path` is a native path (on Windows either spelling, `C:\x` or the app path's `C:/x`); the
+/// rows carry app paths.
 pub fn list_directory_core(path: &Path, listings: &dyn ListingHost) -> Result<Vec<FileEntry>, std::io::Error> {
-    list_directory_core_impl(path, None, false, listings, Pick::ByFilesystem)
+    list_directory_core_impl(&listing_dir_of(path)?, None, false, listings, Pick::ByFilesystem)
+}
+
+/// The reader's folder for a native `path` a caller outside the volumes hands in.
+fn listing_dir_of(path: &Path) -> std::io::Result<ListingDir<'_>> {
+    let (os, app) = located(path)?;
+    Ok(ListingDir::new(os, app.map(Cow::Owned)))
 }
 
 /// Like `list_directory_core`, but publishes a running count into `tally` as it stats.
@@ -77,16 +79,58 @@ pub fn list_directory_core(path: &Path, listings: &dyn ListingHost) -> Result<Ve
 /// it accompanies); deciding how often the user sees a number belongs to the sampler.
 ///
 /// `is_volume_root` gates the `/.hidden` read (see `read_dot_hidden_names`):
-/// `LocalPosixVolume::list_directory` is the only caller, and it passes
+/// `list_reporting_progress` is the only caller, and both local volumes pass it
 /// `abs_path == self.root()`, the one place Cmdr knows a directory IS a volume
 /// root rather than merely a directory somewhere under one.
 pub(crate) fn list_directory_core_with_tally(
-    path: &Path,
+    dir: &ListingDir<'_>,
     tally: &ListingTally,
     is_volume_root: bool,
     listings: &dyn ListingHost,
+    pick: Pick,
 ) -> Result<Vec<FileEntry>, std::io::Error> {
-    list_directory_core_impl(path, Some(tally), is_volume_root, listings, Pick::ByFilesystem)
+    list_directory_core_impl(dir, Some(tally), is_volume_root, listings, pick)
+}
+
+/// How often a local listing samples its running tally and reports progress.
+///
+/// Sets the cadence of the pane's "Loaded N files..." readout: fast enough that a
+/// multi-second folder visibly climbs, slow enough that the number stays readable.
+/// Shortened in a test build (`crate::TEST_FAST_PATHS`) so a scratch dir
+/// produces ticks without needing to be huge.
+const PROGRESS_SAMPLE_INTERVAL: Duration = if crate::TEST_FAST_PATHS {
+    Duration::from_millis(1)
+} else {
+    Duration::from_millis(200)
+};
+
+/// The body of both local volumes' `list_directory`: lists `dir` on a blocking thread and
+/// reports its progress meanwhile. A failure names `named`, the folder as its caller reads it.
+///
+/// `on_progress` is `Sync` but not `Send`, so it can't ride into `spawn_blocking` with the
+/// lister. Instead the lister publishes into `tally` and this side samples it on a timer,
+/// leaving the callback on the async task that owns it. Without this the pane sits on
+/// "Opening folder…" for a big folder's whole read. `DETAILS.md` § "The local reader".
+///
+/// `pick` is `Pick::ByFilesystem` for a listing, `Pick::Refresh` for a re-read
+/// (`Volume::list_directory_for_refresh`).
+pub(crate) async fn list_reporting_progress(
+    dir: ListingDir<'static>,
+    named: Named,
+    is_volume_root: bool,
+    host: VolumeHost,
+    tally: Arc<ListingTally>,
+    on_progress: Option<&(dyn Fn(ListingProgress) + Sync)>,
+    pick: Pick,
+) -> Result<Vec<FileEntry>, VolumeError> {
+    let tally_for_listing = Arc::clone(&tally);
+    let listing = tokio::task::spawn_blocking(move || {
+        list_directory_core_with_tally(&dir, &tally_for_listing, is_volume_root, host.listings(), pick)
+            .map_err(|e| named.error(&e))
+    });
+    report_while(listing, PROGRESS_SAMPLE_INTERVAL, || tally.snapshot(), on_progress)
+        .await
+        .expect("spawn_blocking listing closure doesn't panic and the task is uncancelable")
 }
 
 /// Which lister a test or the listing benchmark forces, where production picks
@@ -98,7 +142,8 @@ pub enum Lister {
     /// production has (a doubtful stream still re-lists through `read_dir`).
     #[cfg(target_os = "macos")]
     Bulk,
-    /// `read_dir` plus one `lstat` per entry, what a bulk stream falls back to.
+    /// `read_dir` plus one `lstat` per entry, what a bulk stream falls back to, and what
+    /// Windows' find-data lister is held to (`reading/platform/windows.rs`).
     ReadDir,
 }
 
@@ -117,7 +162,7 @@ pub fn list_directory_with(
     lister: Lister,
 ) -> Result<Vec<FileEntry>, std::io::Error> {
     list_directory_core_impl(
-        path,
+        &listing_dir_of(path)?,
         Some(&ListingTally::default()),
         is_volume_root,
         listings,
@@ -129,20 +174,20 @@ pub fn list_directory_with(
 /// HFS+: one `getattrlist` without following a link. `None` elsewhere.
 #[cfg(any(test, feature = "testing"))]
 pub fn added_at_by_path(path: &Path) -> Option<u64> {
-    #[cfg(target_os = "macos")]
-    return bulk::added_at_by_path(path);
-    #[cfg(target_os = "linux")]
-    {
-        let _ = path;
-        None
-    }
+    platform::added_at_by_path(path)
 }
 
 /// Who decides which lister runs.
 #[derive(Clone, Copy)]
-enum Pick {
+pub(crate) enum Pick {
     /// Production: bulk on APFS and HFS+, `read_dir` on everything else.
     ByFilesystem,
+    /// Production, for a re-read the caller thinks may be stale
+    /// (`Volume::list_directory_for_refresh`). macOS and Linux list as
+    /// `ByFilesystem` does, since their listers read each entry's own record. Windows
+    /// re-reads by handle the files its find data may hold at an old size
+    /// (`reading/platform/windows.rs`, `refresh_entries`).
+    Refresh,
     /// A test or the benchmark.
     #[cfg(any(test, feature = "testing"))]
     Forced(Lister),
@@ -177,7 +222,7 @@ pub(crate) struct ListingTally {
 
 /// See [`ListingTally`]'s `after_record`.
 #[cfg(any(test, feature = "testing"))]
-pub type ListingHook = std::sync::Arc<dyn Fn() + Send + Sync>;
+pub type ListingHook = Arc<dyn Fn() + Send + Sync>;
 
 impl ListingTally {
     /// A tally that calls `hook` after each entry it counts.
@@ -226,13 +271,14 @@ impl ListingTally {
 }
 
 fn list_directory_core_impl(
-    path: &Path,
+    dir: &ListingDir<'_>,
     tally: Option<&ListingTally>,
     is_volume_root: bool,
     listings: &dyn ListingHost,
     pick: Pick,
 ) -> Result<Vec<FileEntry>, std::io::Error> {
     benchmark::log_event("list_directory_core START");
+    let path = dir.os();
     let overall_start = std::time::Instant::now();
 
     // Read once per listing, never per entry: at a volume root only (see this
@@ -246,7 +292,8 @@ fn list_directory_core_impl(
 
     benchmark::log_event("read_entries START");
     let read_start = std::time::Instant::now();
-    let mut entries = read_entries(path, &dot_hidden_names, tally, pick)?;
+    let mut entries = platform::read_entries(dir, &dot_hidden_names, tally, pick)?;
+    dir.report_lossy();
     let read_time = read_start.elapsed();
     benchmark::log_event_value("read_entries END, entries", entries.len());
 
@@ -274,7 +321,7 @@ fn list_directory_core_impl(
         // Debug, not warn: an empty folder is ordinary (every fresh copy destination is
         // one), and the file target logs Debug unconditionally, so a report bundle still
         // carries this line when the restricted-directory case is the one being chased.
-        let metadata_status = match fs::metadata(path) {
+        let metadata_status = match platform::stat(path) {
             Ok(m) => {
                 let kind = if m.is_dir() {
                     "dir"
@@ -283,7 +330,7 @@ fn list_directory_core_impl(
                 } else {
                     "other"
                 };
-                format!("kind={kind}, perms=0o{:o}, size={}", m.permissions().mode(), m.len())
+                format!("kind={kind}, perms=0o{:o}, size={}", platform::mode_of(&m), m.len())
             }
             Err(e) => format!("metadata failed: {e}"),
         };
@@ -297,55 +344,24 @@ fn list_directory_core_impl(
     Ok(entries)
 }
 
-/// Every entry of `path`, unsorted. macOS picks the lister (`bulk::read_entries`).
-#[cfg(target_os = "macos")]
-fn read_entries(
-    path: &Path,
-    dot_hidden: &HashSet<String>,
-    tally: Option<&ListingTally>,
-    pick: Pick,
-) -> std::io::Result<Vec<FileEntry>> {
-    bulk::read_entries(path, dot_hidden, tally, pick)
-}
-
-/// Every entry of `path`, unsorted. Linux has no `getattrlistbulk`, so always
-/// `read_dir`, and no added date. Each entry keeps only the dates `path`'s
-/// listing claims (`withhold_unclaimed_dates`): one more `stat`, of `path`.
-#[cfg(target_os = "linux")]
-fn read_entries(
-    path: &Path,
-    dot_hidden: &HashSet<String>,
-    tally: Option<&ListingTally>,
-    pick: Pick,
-) -> std::io::Result<Vec<FileEntry>> {
-    let _ = pick;
-    let entries = read_dir_entries(path, dot_hidden, tally, AddedAt::Skip)?;
-    let dates = supported_dates_of(path);
-    Ok(entries
-        .into_iter()
-        .map(|entry| withhold_unclaimed_dates(entry, dates))
-        .collect())
-}
-
 /// The `read_dir` lister: every name, then one `lstat` per entry. A name whose
 /// `lstat` fails lists as the minimal row; an iteration error fails the whole
 /// listing.
 fn read_dir_entries(
-    path: &Path,
+    dir: &ListingDir<'_>,
     dot_hidden: &HashSet<String>,
     tally: Option<&ListingTally>,
     added: AddedAt,
 ) -> std::io::Result<Vec<FileEntry>> {
-    let dir_entries: Vec<_> = fs::read_dir(path)?.collect();
+    let dir_entries: Vec<_> = platform::read_dir(dir.os())?.collect();
     let mut entries = Vec::with_capacity(dir_entries.len());
     for entry in dir_entries {
         let entry = entry?;
-        let entry_path = entry.path();
-        let name = entry.file_name().to_string_lossy().into_owned();
-        let file_entry = entry_from_lstat(&entry_path, name.clone(), dot_hidden, added).unwrap_or_else(|| {
+        let (entry_path, row) = dir.child(&entry.file_name());
+        let file_entry = entry_from_lstat(&entry_path, row, dot_hidden, added).unwrap_or_else(|row| {
             // `d_type` still says whether it's a link, which picks the row's icon.
             let is_symlink = entry.file_type().is_ok_and(|ft| ft.is_symlink());
-            minimal_row(&entry_path, name, is_symlink, dot_hidden)
+            minimal_row(row, is_symlink, dot_hidden)
         });
         if let Some(tally) = tally {
             tally.record(&file_entry);
@@ -355,24 +371,26 @@ fn read_dir_entries(
     Ok(entries)
 }
 
-/// The entry at `path` from its own `lstat`, or `None` when that `lstat` fails
-/// (the entry vanished, its folder isn't searchable, a sandbox said `EPERM`).
+/// The entry at the OS path `path` from its own `lstat`, as `row`, or `row` back when that
+/// `lstat` fails (the entry vanished, its folder isn't searchable, a sandbox said `EPERM`).
 /// With `AddedAt::Fetch` it also carries the added date.
 pub(crate) fn entry_from_lstat(
     path: &Path,
-    name: String,
+    row: Row,
     dot_hidden: &HashSet<String>,
     added: AddedAt,
-) -> Option<FileEntry> {
-    let metadata = fs::symlink_metadata(path).ok()?;
-    let entry = entry_from_metadata(path, name, &metadata, dot_hidden);
+) -> Result<FileEntry, Row> {
+    let Ok(metadata) = platform::lstat(path) else {
+        return Err(row);
+    };
+    let entry = entry_from_metadata(path, row, &metadata, dot_hidden);
     match added {
         #[cfg(target_os = "macos")]
-        AddedAt::Fetch => Some(FileEntry {
+        AddedAt::Fetch => Ok(FileEntry {
             added_at: bulk::added_at_by_path(path),
             ..entry
         }),
-        AddedAt::Skip => Some(entry),
+        AddedAt::Skip => Ok(entry),
     }
 }
 
@@ -380,15 +398,15 @@ pub(crate) fn entry_from_lstat(
 /// link (from the caller's `d_type` or record type: it picks the
 /// `symlink-broken` icon), and nothing else. No size, no dates, no owner, never a
 /// folder.
-pub(crate) fn minimal_row(path: &Path, name: String, is_symlink: bool, dot_hidden: &HashSet<String>) -> FileEntry {
+pub(crate) fn minimal_row(row: Row, is_symlink: bool, dot_hidden: &HashSet<String>) -> FileEntry {
     FileEntry {
         icon_id: if is_symlink {
             "symlink-broken".to_string()
         } else {
             "file".to_string()
         },
-        is_hidden: is_hidden_by_name(&name) || dot_hidden.contains(&name),
-        ..FileEntry::new(name, path.to_string_lossy().into_owned(), false, is_symlink)
+        is_hidden: is_hidden_by_name(&row.name) || dot_hidden.contains(&row.name),
+        ..FileEntry::new(row.name, row.path, false, is_symlink)
     }
 }
 
@@ -399,41 +417,47 @@ pub(crate) fn minimal_row(path: &Path, name: String, is_symlink: bool, dot_hidde
 /// Builds the same entry a listing of its folder does (through
 /// `entry_from_metadata`), added date included, except that it never applies a
 /// volume root's `/.hidden`.
+///
+/// `path` is a native path (on Windows either spelling, `C:\x` or the app path's `C:/x`); the
+/// entry carries its app path.
+///
+/// `NotFound` when the folder holds the entry under another spelling of its last name. A
+/// Windows stat of `a.txt` answers for `A.txt`, so a case-only rename's old name would read as
+/// still there, and the watcher, which stats every name it hears about, would keep both rows
+/// (#1330). That costs one more call on Windows (the folder's own name for the entry); none on
+/// macOS and Linux, whose stat answers for the name as given.
 pub fn get_single_entry(path: &Path) -> Result<FileEntry, std::io::Error> {
-    let metadata = fs::symlink_metadata(path)?;
-    let name = path
-        .file_name()
-        .map(|s| s.to_string_lossy().to_string())
-        .unwrap_or_else(|| path.to_string_lossy().to_string());
-    let entry = entry_from_metadata(path, name, &metadata, &HashSet::new());
-    #[cfg(target_os = "macos")]
-    let entry = FileEntry {
-        added_at: bulk::parent_is_bulk_eligible(path)
-            .then(|| bulk::added_at_by_path(path))
-            .flatten(),
-        ..entry
-    };
-    // Linux: keep the birth time only where the parent's listing claims one, as
-    // `read_entries` does, so a re-stat equals its listing entry. The parent's
-    // `stat` runs only for an entry that has a birth time to lose.
-    #[cfg(target_os = "linux")]
-    let entry = if entry.created_at.is_some() {
-        let parent = parent_dir(path);
-        withhold_unclaimed_dates(entry, supported_dates_of(parent))
-    } else {
-        entry
-    };
-    Ok(entry)
+    let (os, app) = located(path)?;
+    if !platform::named_exactly(&os)? {
+        return Err(std::io::ErrorKind::NotFound.into());
+    }
+    single_entry(&os, Row::of(&os, app.as_deref()))
 }
 
-/// The folder whose listing holds `path` (`path` itself at `/`).
-#[cfg(target_os = "linux")]
-fn parent_dir(path: &Path) -> &Path {
-    match path.parent() {
-        Some(parent) if parent.as_os_str().is_empty() => Path::new("."),
-        Some(parent) => parent,
-        None => path,
-    }
+/// The path an OS change watch on the folder `folder` opens: `folder` itself on macOS and
+/// Linux, and on Windows its verbatim `\\?\` form, so a folder past `MAX_PATH` arms like any
+/// other. [`listing_spelling_of`] turns the watch's event paths back.
+///
+/// # Errors
+///
+/// The reader's typed refusal of a path no OS call opens.
+pub fn watch_os_path(folder: &Path) -> Result<PathBuf, std::io::Error> {
+    let (os, _) = located(folder)?;
+    Ok(os.into_owned())
+}
+
+/// A path an OS change watch reported, in the app spelling the listing and its rows key on
+/// (`C:/x/a.txt` for `\\?\C:\x\a.txt` on Windows); unchanged on macOS and Linux, and wherever
+/// no app path fits it.
+pub fn listing_spelling_of(os_path: &Path) -> PathBuf {
+    platform::app_spelling_of(os_path).unwrap_or_else(|| os_path.to_path_buf())
+}
+
+/// [`get_single_entry`] of the OS path `os`, as `row`.
+pub(crate) fn single_entry(os: &Path, row: Row) -> Result<FileEntry, std::io::Error> {
+    let metadata = platform::lstat(os)?;
+    let entry = entry_from_metadata(os, row, &metadata, &HashSet::new());
+    Ok(platform::finish_single_entry(os, entry))
 }
 
 /// Which dates a listing of the folder `dir` carries beyond the modification
@@ -448,11 +472,9 @@ fn parent_dir(path: &Path) -> &Path {
 /// `stat`), so run it on `spawn_blocking`.
 pub(crate) fn supported_dates_of(dir: &Path) -> SupportedDates {
     SupportedDates {
-        created: fs::metadata(dir).and_then(|metadata| metadata.created()).is_ok(),
-        #[cfg(target_os = "macos")]
-        added: bulk::dir_is_bulk_eligible(dir),
-        #[cfg(target_os = "linux")]
-        added: false,
+        created: platform::stat(dir).and_then(|metadata| metadata.created()).is_ok(),
+        added: platform::added_is_supported(dir),
+        modified_is_last_use: false,
     }
 }
 
@@ -464,7 +486,10 @@ pub(crate) fn supported_dates_of(dir: &Path) -> SupportedDates {
 /// listing doesn't claim. On macOS every `stat` has `st_birthtime`, and the
 /// added date is fetched only where the folder is bulk-eligible, so both claims
 /// hold by construction there.
-#[cfg_attr(target_os = "macos", allow(dead_code, reason = "Linux-only; tested on every OS"))]
+#[cfg_attr(
+    any(target_os = "macos", target_os = "windows"),
+    allow(dead_code, reason = "Linux-only; tested on every OS")
+)]
 pub(crate) fn withhold_unclaimed_dates(entry: FileEntry, dates: SupportedDates) -> FileEntry {
     FileEntry {
         created_at: entry.created_at.filter(|_| dates.created),
@@ -481,12 +506,12 @@ pub(crate) fn withhold_unclaimed_dates(entry: FileEntry, dates: SupportedDates) 
 /// per entry by the caller. The added date is the caller's to fill.
 pub(crate) fn entry_from_metadata(
     path: &Path,
-    name: String,
+    row: Row,
     metadata: &fs::Metadata,
     dot_hidden: &HashSet<String>,
 ) -> FileEntry {
     let is_symlink = metadata.file_type().is_symlink();
-    let target_is_dir = is_symlink && fs::metadata(path).is_ok_and(|m| m.is_dir());
+    let target_is_dir = is_symlink && platform::stat(path).is_ok_and(|m| m.is_dir());
     let is_dir = metadata.is_dir() || target_is_dir;
 
     let modified = metadata
@@ -501,11 +526,7 @@ pub(crate) fn entry_from_metadata(
         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
         .map(|d| d.as_secs());
 
-    let physical_size = if metadata.is_file() {
-        Some(metadata.blocks() * 512)
-    } else {
-        None
-    };
+    let os = platform::os_fields(metadata);
 
     // `inode` is populated from `st_ino` for hardlinked files only. Hardlink
     // dedup in write-op walkers uses this to spot multiple paths pointing at the
@@ -520,14 +541,14 @@ pub(crate) fn entry_from_metadata(
 
     FileEntry {
         size: if metadata.is_file() { Some(metadata.len()) } else { None },
-        physical_size,
+        physical_size: os.physical_size,
         inode,
         modified_at: modified,
         created_at: created,
-        permissions: metadata.permissions().mode(),
-        owner: get_owner_name(metadata.uid()),
-        group: get_group_name(metadata.gid()),
-        is_hidden: is_hidden_by_name(&name) || has_uf_hidden(metadata) || dot_hidden.contains(&name),
-        ..FileEntry::new(name, path.to_string_lossy().to_string(), is_dir, is_symlink)
+        permissions: os.permissions,
+        owner: os.owner,
+        group: os.group,
+        is_hidden: is_hidden_by_name(&row.name) || os.flag_hidden || dot_hidden.contains(&row.name),
+        ..FileEntry::new(row.name, row.path, is_dir, is_symlink)
     }
 }

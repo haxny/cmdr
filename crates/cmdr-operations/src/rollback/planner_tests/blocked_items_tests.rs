@@ -12,14 +12,14 @@ use cmdr_fs::testing::metadata_fixture::{LOCKED_FLAG, MetadataFixture, add_deny_
 
 use super::test_support::*;
 use cmdr_fs::volume::Volume;
-use cmdr_local::LocalPosixVolume;
+use cmdr_local::LocalVolume;
 use cmdr_operation_log::types::{OpKind, RollbackState};
 
 /// `/` as a local volume, so the seeded rows can name the fixture's real paths.
 fn register_root(rig: &Rig) {
     rig.vm.register(
         "root",
-        Arc::new(LocalPosixVolume::local_folder(
+        Arc::new(LocalVolume::local_folder(
             "Test root",
             "/",
             crate::host::testing::pane_order_host(),
@@ -30,7 +30,11 @@ fn register_root(rig: &Rig) {
 /// Writes the copy's bytes with the mtime its journal row snapshots.
 fn write_copy(path: &Path) {
     std::fs::write(path, b"COPY").expect("write");
-    filetime::set_file_mtime(path, filetime::FileTime::from_unix_time(MT as i64, 0)).expect("pin mtime");
+    std::fs::set_times(
+        path,
+        std::fs::FileTimes::new().set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(MT)),
+    )
+    .expect("pin mtime");
 }
 
 /// Locked and a `deny delete` ACL each refuse the `unlink`, even for the owner:

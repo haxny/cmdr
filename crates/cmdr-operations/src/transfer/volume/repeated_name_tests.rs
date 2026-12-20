@@ -10,15 +10,14 @@
 //! The source lies through `InMemoryVolume::set_reported_name`: `b.jpg` lists
 //! as `a.jpg` and still reads as itself, the way a device's object does.
 
-#![cfg(unix)]
-
 use super::copy::copy_volumes_with_progress;
 use super::rename_merge_test_support::make_state;
 use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;
 use crate::types::{ConflictResolution, VolumeCopyConfig};
+use cmdr_fs::app_path;
 use cmdr_fs::volume::{InMemoryVolume, Volume};
-use cmdr_local::LocalPosixVolume;
+use cmdr_local::LocalVolume;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -32,13 +31,13 @@ const SECOND: &str = "SECOND";
 async fn copy_twins_under(policy: ConflictResolution) -> BTreeSet<String> {
     let engine = TestOperations::new();
     let source = InMemoryVolume::new("Phone").with_space_info(10_000_000, 10_000_000);
-    source.create_directory(Path::new("/album")).await.unwrap();
+    source.create_directory(app_path!("/album")).await.unwrap();
     source
-        .create_file(Path::new("/album/a.jpg"), FIRST.as_bytes())
+        .create_file(app_path!("/album/a.jpg"), FIRST.as_bytes())
         .await
         .unwrap();
     source
-        .create_file(Path::new("/album/b.jpg"), SECOND.as_bytes())
+        .create_file(app_path!("/album/b.jpg"), SECOND.as_bytes())
         .await
         .unwrap();
     source.set_reported_name(Path::new("/album/b.jpg"), "a.jpg");
@@ -46,7 +45,7 @@ async fn copy_twins_under(policy: ConflictResolution) -> BTreeSet<String> {
 
     let dest_dir = TempDir::new().unwrap();
     std::fs::create_dir(dest_dir.path().join("inbox")).unwrap();
-    let dest: Arc<dyn Volume> = Arc::new(LocalPosixVolume::local_folder(
+    let dest: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
         "Dest",
         dest_dir.path().to_path_buf(),
         crate::host::testing::pane_order_host(),
@@ -57,9 +56,9 @@ async fn copy_twins_under(policy: ConflictResolution) -> BTreeSet<String> {
         "repeated-name-copy",
         &make_state(&engine),
         source,
-        &[PathBuf::from("/album")],
+        &crate::testing::app_paths_of(&[PathBuf::from("/album")]),
         dest,
-        Path::new("/inbox"),
+        &crate::testing::app_path_of(Path::new("/inbox")),
         &VolumeCopyConfig {
             conflict_resolution: policy,
             progress_interval_ms: 0,
@@ -75,6 +74,10 @@ async fn copy_twins_under(policy: ConflictResolution) -> BTreeSet<String> {
         .collect()
 }
 
+#[cfg_attr(
+    target_os = "windows",
+    ignore = "#1225 milestone 10a: a native path's `\\` reaches the volume engine as an app path (\"a backslash in a drive or UNC path\")"
+)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_repeated_name_under_rename_lands_both_items() {
     assert_eq!(
@@ -83,6 +86,10 @@ async fn a_repeated_name_under_rename_lands_both_items() {
     );
 }
 
+#[cfg_attr(
+    target_os = "windows",
+    ignore = "#1225 milestone 10a: a native path's `\\` reaches the volume engine as an app path (\"a backslash in a drive or UNC path\")"
+)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_repeated_name_under_skip_lands_the_first_item_only() {
     let landed = copy_twins_under(ConflictResolution::Skip).await;

@@ -111,7 +111,7 @@ and the top traps live in `style.md`; don't repeat them here.
 ## IA dans le cloud et lecture des fichiers (`ai.cloudConsent.*`, `askCmdr.gate.cloudOff.body`, `settings.ai.cloudConsent.lockedHint`, `settings.askCmdr.enabled.label`, `askCmdr.tool.inspectFile.*`)
 
 - Switch `Autoriser l’IA dans le cloud`; as a verb, the same words conjugated (`Autorisez-la …`). "X is off" agrees with
-  X, like `servers.hub.discoveryOff`. Turn on → `Activer Ask Cmdr`; custom endpoints →
+  X, like `fileExplorer.network.servers.serverCountDiscoveryOff`. Turn on → `Activer Ask Cmdr`; custom endpoints →
   `points de terminaison personnalisés`; side panel → `panneau latéral` (tentative).
 - The promise is about approval: `ne modifie jamais un fichier sans votre approbation`.
 
@@ -298,7 +298,7 @@ and the top traps live in `style.md`; don't repeat them here.
 - supports → `prend en charge` over `supporte`; best effort → `il fait au mieux`, never contract French. The last
   sentence is David in the first person.
 
-## Le hub des serveurs : la table et le panneau (`servers.hub.*`, `servers.paneState.*`, `servers.refusal.*`, `servers.pinHint.*`, `settings.servers.*`, `settings.section.servers`, `commands.servers*`, `navigation.groupNetwork`, `navigation.forget*`, `navigation.disconnect*`, `menu.network.*`, `shortcuts.scope.servers`, `shortcuts.scope.places`, `settings.appearance.tintSmb.*`)
+## Les serveurs : la table et le panneau (`servers.hub.*`, `servers.paneState.*`, `servers.refusal.*`, `servers.pinHint.*`, `settings.servers.*`, `settings.section.servers`, `commands.servers*`, `navigation.groupNetwork`, `navigation.forget*`, `navigation.disconnect*`, `menu.network.*`, `shortcuts.scope.servers`, `shortcuts.scope.places`, `settings.appearance.tintSmb.*`)
 
 - Row `Serveurs` in group `Réseau`; Places → `Emplacements` (Finder's sidebar), broader than `Partages`. Columns `Nom`,
   `Type` (Finder's Kind), `Adresse`, `État`, `Dernière utilisation`; never used → `Jamais utilisé`. Empty →
@@ -322,7 +322,7 @@ and the top traps live in `style.md`; don't repeat them here.
   (Finder), never `taper`: `…, il n’y a donc rien à saisir.`
 - `{seconds}` / `{minutes}` only select; `{secondsText}` shows; the values are bare fragments of `retryKeepsTrying`.
 
-## Le hub des serveurs : la feuille (`servers.sheet.*`, `servers.hostKey.*`, `goToPath.dialog.opensServer`, `goToPath.dialog.addsServer`, `commands.serversConnect.label`)
+## Les serveurs : la feuille (`servers.sheet.*`, `servers.hostKey.*`, `goToPath.dialog.opensServer`, `goToPath.dialog.addsServer`, `commands.serversConnect.label`)
 
 - `Protocole`; SMB / SFTP / WebDAV stay. passphrase → `phrase secrète`. remote → `distant`, postposed; `Fichier de clé`.
 - Sheet titles are infinitives (`Ajouter un serveur`, `S’identifier sur {name}`); `Comment se connecter`. Username and
@@ -338,7 +338,7 @@ and the top traps live in `style.md`; don't repeat them here.
 - bucket → `compartiment`, `ID de clé d’accès`, `clé d’accès secrète` (AWS FR console, MS FRA); cold storage →
   `stockage froid`; archived → `archivé`.
 
-## Les serveurs NFS (`servers.sheet.nfs*`, `servers.sheet.identityLockedNfs`, `servers.refusal.export*`, `servers.refusal.reservedPortRequired`, `servers.refusal.noNfsV3`, `servers.hub.nfsHint*`, `stateRecovery.nfsPlaces.*`)
+## Les serveurs NFS (`servers.sheet.nfs*`, `servers.sheet.identityLockedNfs`, `servers.refusal.export*`, `servers.refusal.reservedPortRequired`, `servers.refusal.noNfsV3`, `stateRecovery.nfsPlaces.*`)
 
 - export → `partage` (tentative) over `export`: Synology's and QNAP's French UIs say `dossier partagé`, and `export`
   reads as `exportation`. Never `ses partages` after `{host}`: `la liste des partages`.
@@ -385,3 +385,15 @@ and the top traps live in `style.md`; don't repeat them here.
 
 - `Quitter le mode plein écran avec Échap` (Finder), identical in the notice and the setting. `la touche Échap` at first
   mention (MS FRA). "a dialog or menu" takes the masculine (`est ouvert`, `le fermer`).
+
+## Parlez-moi de ceci (`aboutThis.*`, `commands.fileTellMeAbout.*`, `ai.cloudConsent.aboutThis.*`, `askCmdr.tool.aboutItem.*`)
+
+- `Parlez-moi de ceci` (vous, a request to Cmdr), the card `la fiche`, its facts `les faits`. AI take →
+  `commentaire de l’IA` (❌ `avis`, `verdict`: never a judgment); deeper read → `un regard plus approfondi`.
+- "Recorded" → `noter` (`macOS a noté ce téléchargement depuis {host}`), record → `trace` (`Aucune trace`): a claim,
+  never `enregistré`. `{what}` and `{kind}` have unknown gender, so headlines and kind rows use nouns (`copie ici`,
+  `téléchargement noté`, `dernière ouverture : <date>`, `{kind}, contenu vérifié`), never a participle.
+- `{app}` takes a type noun (`données de l’app {app}`): `de` would elide. User Library → `votre Bibliothèque`; Finder
+  folders `dossier Images` / `Vidéos` / `Utilisateurs` / `Système`; startup-disk root → `dossier racine` (so `créé`
+  agrees). Ticket → `ticket de notarisation` (no Apple term in the pile; tentative). Reasons list after a colon
+  (`Raisons : …`), since `En raison de` would elide before `un` / `des`.

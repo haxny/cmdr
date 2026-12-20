@@ -7,6 +7,7 @@ use super::test_support::{SLOW_CHUNK_COUNT, SlowSource, make_state};
 use super::*;
 use crate::state::OperationIntent;
 use crate::transfer::transfer_driver::{LeafProgressLedger, ObservedProgress};
+use cmdr_fs::app_path;
 use cmdr_fs::testing::wait_until_async;
 use std::path::Path;
 use std::sync::Arc;
@@ -16,7 +17,7 @@ use std::time::Duration;
 use crate::testing::TestOperations;
 use cmdr_fs::testing::TestDir;
 use cmdr_fs::volume::{InMemoryVolume, Volume, VolumeError};
-use cmdr_local::LocalPosixVolume;
+use cmdr_local::LocalVolume;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn test_copy_single_path_local_to_local() {
@@ -29,12 +30,12 @@ async fn test_copy_single_path_local_to_local() {
 
     fs::write(src_dir.join("source.txt"), "Source content").unwrap();
 
-    let source: Arc<dyn Volume> = Arc::new(LocalPosixVolume::local_folder(
+    let source: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
         "Source",
         src_dir.to_str().unwrap(),
         crate::host::testing::pane_order_host(),
     ));
-    let dest: Arc<dyn Volume> = Arc::new(LocalPosixVolume::local_folder(
+    let dest: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
         "Dest",
         dst_dir.to_str().unwrap(),
         crate::host::testing::pane_order_host(),
@@ -44,11 +45,11 @@ async fn test_copy_single_path_local_to_local() {
 
     let bytes = copy_single_path(
         &source,
-        Path::new("source.txt"),
+        &crate::testing::app_path_of(Path::new("source.txt")),
         Some(false),
         SourceFileFacts::default(),
         &dest,
-        Path::new("dest.txt"),
+        &crate::testing::app_path_of(Path::new("dest.txt")),
         &state,
         &CreatedPaths::default(),
         &LeafProgressLedger::silent_source(Arc::clone(&state)),
@@ -73,12 +74,12 @@ async fn test_copy_single_path_cancelled() {
 
     fs::write(src_dir.join("source.txt"), "Content").unwrap();
 
-    let source: Arc<dyn Volume> = Arc::new(LocalPosixVolume::local_folder(
+    let source: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
         "Source",
         src_dir.to_str().unwrap(),
         crate::host::testing::pane_order_host(),
     ));
-    let dest: Arc<dyn Volume> = Arc::new(LocalPosixVolume::local_folder(
+    let dest: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
         "Dest",
         dst_dir.to_str().unwrap(),
         crate::host::testing::pane_order_host(),
@@ -89,11 +90,11 @@ async fn test_copy_single_path_cancelled() {
 
     let result = copy_single_path(
         &source,
-        Path::new("source.txt"),
+        &crate::testing::app_path_of(Path::new("source.txt")),
         Some(false),
         SourceFileFacts::default(),
         &dest,
-        Path::new("dest.txt"),
+        &crate::testing::app_path_of(Path::new("dest.txt")),
         &state,
         &CreatedPaths::default(),
         &LeafProgressLedger::silent_source(Arc::clone(&state)),
@@ -116,18 +117,18 @@ async fn test_streaming_copy_single_file() {
     let source: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("Source"));
     let dest: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("Dest"));
     source
-        .create_file(Path::new("/photo.jpg"), b"JPEG data here")
+        .create_file(app_path!("/photo.jpg"), b"JPEG data here")
         .await
         .unwrap();
 
     let state = make_state(&engine);
     let bytes = copy_single_path(
         &source,
-        Path::new("/photo.jpg"),
+        &crate::testing::app_path_of(Path::new("/photo.jpg")),
         Some(false),
         SourceFileFacts::default(),
         &dest,
-        Path::new("/photo.jpg"),
+        &crate::testing::app_path_of(Path::new("/photo.jpg")),
         &state,
         &CreatedPaths::default(),
         &LeafProgressLedger::silent_source(Arc::clone(&state)),
@@ -139,7 +140,7 @@ async fn test_streaming_copy_single_file() {
 
     assert_eq!(bytes, 14);
     // Verify content
-    let mut stream = dest.open_read_stream(Path::new("/photo.jpg")).await.unwrap();
+    let mut stream = dest.open_read_stream(app_path!("/photo.jpg")).await.unwrap();
     let chunk = stream.next_chunk().await.unwrap().unwrap();
     assert_eq!(chunk, b"JPEG data here");
 }
@@ -150,7 +151,7 @@ async fn test_streaming_copy_large_file_with_progress() {
     let source: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("Source"));
     let dest: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("Dest"));
     let data: Vec<u8> = (0..=255).cycle().take(200_000).collect();
-    source.create_file(Path::new("/big.bin"), &data).await.unwrap();
+    source.create_file(app_path!("/big.bin"), &data).await.unwrap();
 
     let state = make_state(&engine);
     // What the copy REPORTS, read off the progress events the dialog reads.
@@ -158,11 +159,11 @@ async fn test_streaming_copy_large_file_with_progress() {
 
     let bytes = copy_single_path(
         &source,
-        Path::new("/big.bin"),
+        &crate::testing::app_path_of(Path::new("/big.bin")),
         Some(false),
         SourceFileFacts::default(),
         &dest,
-        Path::new("/big.bin"),
+        &crate::testing::app_path_of(Path::new("/big.bin")),
         &state,
         &CreatedPaths::default(),
         &progress.source,
@@ -189,7 +190,7 @@ async fn test_streaming_copy_large_file_with_progress() {
     );
 
     // Verify content integrity
-    let mut stream = dest.open_read_stream(Path::new("/big.bin")).await.unwrap();
+    let mut stream = dest.open_read_stream(app_path!("/big.bin")).await.unwrap();
     let mut reassembled = Vec::new();
     while let Some(Ok(chunk)) = stream.next_chunk().await {
         reassembled.extend_from_slice(&chunk);
@@ -216,13 +217,15 @@ async fn test_streaming_copy_cancel_mid_file() {
     let progress = ObservedProgress::new(&state, op.id().as_str());
 
     let created = CreatedPaths::default();
+    let typed_source = crate::testing::app_path_of(Path::new("/big.bin"));
+    let typed_dest = crate::testing::app_path_of(Path::new("/big.bin"));
     let copy = copy_single_path(
         &source,
-        Path::new("/big.bin"),
+        &typed_source,
         Some(false),
         SourceFileFacts::default(),
         &dest,
-        Path::new("/big.bin"),
+        &typed_dest,
         &state,
         &created,
         &progress.source,
@@ -247,7 +250,7 @@ async fn test_streaming_copy_cancel_mid_file() {
     assert!(result.is_err(), "a cancelled copy must not report success");
     // Nothing lands at the destination: the backend dropped its own partial when
     // the progress callback broke, and the staged temp never took the real name.
-    assert!(!dest.exists(Path::new("/big.bin")).await);
+    assert!(!dest.exists(app_path!("/big.bin")).await);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -255,16 +258,16 @@ async fn test_streaming_copy_empty_file() {
     let engine = TestOperations::new();
     let source: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("Source"));
     let dest: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("Dest"));
-    source.create_file(Path::new("/empty.txt"), b"").await.unwrap();
+    source.create_file(app_path!("/empty.txt"), b"").await.unwrap();
 
     let state = make_state(&engine);
     let bytes = copy_single_path(
         &source,
-        Path::new("/empty.txt"),
+        &crate::testing::app_path_of(Path::new("/empty.txt")),
         Some(false),
         SourceFileFacts::default(),
         &dest,
-        Path::new("/empty.txt"),
+        &crate::testing::app_path_of(Path::new("/empty.txt")),
         &state,
         &CreatedPaths::default(),
         &LeafProgressLedger::silent_source(Arc::clone(&state)),
@@ -275,7 +278,7 @@ async fn test_streaming_copy_empty_file() {
     .unwrap();
 
     assert_eq!(bytes, 0);
-    assert!(dest.exists(Path::new("/empty.txt")).await);
+    assert!(dest.exists(app_path!("/empty.txt")).await);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -287,11 +290,11 @@ async fn test_streaming_copy_nonexistent_source_fails() {
     let state = make_state(&engine);
     let result = copy_single_path(
         &source,
-        Path::new("/nope.txt"),
+        &crate::testing::app_path_of(Path::new("/nope.txt")),
         Some(false),
         SourceFileFacts::default(),
         &dest,
-        Path::new("/nope.txt"),
+        &crate::testing::app_path_of(Path::new("/nope.txt")),
         &state,
         &CreatedPaths::default(),
         &LeafProgressLedger::silent_source(Arc::clone(&state)),
@@ -317,7 +320,7 @@ async fn test_streaming_copy_uses_streaming_for_non_local_volumes() {
     assert!(dest.supports_streaming(), "InMemoryVolume should support streaming");
 
     source
-        .create_file(Path::new("/test.txt"), b"routed correctly")
+        .create_file(app_path!("/test.txt"), b"routed correctly")
         .await
         .unwrap();
 
@@ -325,11 +328,11 @@ async fn test_streaming_copy_uses_streaming_for_non_local_volumes() {
     let progress = ObservedProgress::new(&state, "routing-leaf-count");
     let bytes = copy_single_path(
         &source,
-        Path::new("/test.txt"),
+        &crate::testing::app_path_of(Path::new("/test.txt")),
         Some(false),
         SourceFileFacts::default(),
         &dest,
-        Path::new("/test.txt"),
+        &crate::testing::app_path_of(Path::new("/test.txt")),
         &state,
         &CreatedPaths::default(),
         &progress.source,
@@ -346,7 +349,7 @@ async fn test_streaming_copy_uses_streaming_for_non_local_volumes() {
         "on_file_complete should fire"
     );
 
-    let mut stream = dest.open_read_stream(Path::new("/test.txt")).await.unwrap();
+    let mut stream = dest.open_read_stream(app_path!("/test.txt")).await.unwrap();
     let chunk = stream.next_chunk().await.unwrap().unwrap();
     assert_eq!(chunk, b"routed correctly");
 }
@@ -357,13 +360,13 @@ async fn test_streaming_copy_directory_recursive() {
     let source: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("Source"));
     let dest: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("Dest"));
 
-    source.create_directory(Path::new("/docs")).await.unwrap();
+    source.create_directory(app_path!("/docs")).await.unwrap();
     source
-        .create_file(Path::new("/docs/readme.txt"), b"Read me")
+        .create_file(app_path!("/docs/readme.txt"), b"Read me")
         .await
         .unwrap();
     source
-        .create_file(Path::new("/docs/notes.txt"), b"Notes here")
+        .create_file(app_path!("/docs/notes.txt"), b"Notes here")
         .await
         .unwrap();
 
@@ -371,11 +374,11 @@ async fn test_streaming_copy_directory_recursive() {
     let progress = ObservedProgress::new(&state, "routing-leaf-count");
     let bytes = copy_single_path(
         &source,
-        Path::new("/docs"),
+        &crate::testing::app_path_of(Path::new("/docs")),
         Some(true),
         SourceFileFacts::default(),
         &dest,
-        Path::new("/docs"),
+        &crate::testing::app_path_of(Path::new("/docs")),
         &state,
         &CreatedPaths::default(),
         &progress.source,
@@ -388,6 +391,6 @@ async fn test_streaming_copy_directory_recursive() {
     assert_eq!(bytes, 17); // 7 + 10
     assert_eq!(progress.files.load(Ordering::Relaxed), 2);
 
-    assert!(dest.exists(Path::new("/docs/readme.txt")).await);
-    assert!(dest.exists(Path::new("/docs/notes.txt")).await);
+    assert!(dest.exists(app_path!("/docs/readme.txt")).await);
+    assert!(dest.exists(app_path!("/docs/notes.txt")).await);
 }

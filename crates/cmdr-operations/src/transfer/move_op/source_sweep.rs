@@ -22,7 +22,8 @@ use std::collections::HashSet;
 use std::fs;
 
 use cmdr_fs::apple_double::SidecarRule;
-use cmdr_fs::mac_only_files::MacOnlyFiles;
+use cmdr_fs::os_error::OsErrorClass;
+use cmdr_fs::os_junk_files::OsJunkFiles;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::SystemTime;
@@ -33,6 +34,7 @@ use crate::ledger::{NodeId, WrittenIdentity};
 use crate::locked_sources::LockedPlan;
 use crate::state::ScanResult;
 use crate::state::WriteOperationState;
+use crate::transfer::left_in_source::junk_delete_refused;
 use crate::transfer_sides::{MoveSourceCounts, TransferSide};
 use crate::types::{
     CancelRollback, SourceItemOutcome, WriteCancelledEvent, WriteOperationError, WriteOperationPhase,
@@ -65,14 +67,16 @@ impl SourceStamp {
     /// symlink describes itself. `None` when the stat fails, which the sweep
     /// reads as unprovable and keeps.
     pub(super) fn read(path: &Path) -> Option<Self> {
-        fs::symlink_metadata(path).ok().map(|metadata| Self::of(&metadata))
+        fs::symlink_metadata(path)
+            .ok()
+            .map(|metadata| Self::of(path, &metadata))
     }
 
-    fn of(metadata: &fs::Metadata) -> Self {
+    fn of(path: &Path, metadata: &fs::Metadata) -> Self {
         Self {
             size: metadata.len(),
             modified: metadata.modified().ok(),
-            node: WrittenIdentity::node_of_stat(metadata),
+            node: WrittenIdentity::node_of_stat(path, metadata),
         }
     }
 }
@@ -346,7 +350,7 @@ pub(super) fn delete_sources_after_move(
             return Err(stop(error, originals_removed, sources_total));
         }
         if source_present {
-            let changed = match remove_landed(&sweep.per_source[index], &drive, locked, state.mac_only) {
+            let changed = match remove_landed(&sweep.per_source[index], &drive, locked, state.os_junk) {
                 Ok(changed) => changed,
                 Err(error) => return Err(stop(error, originals_removed, sources_total)),
             };
@@ -363,7 +367,7 @@ pub(super) fn delete_sources_after_move(
             }
             if !source_removed {
                 let appeared =
-                    count_unscanned_entries(source, &sweep.scanned_paths, &SidecarRule::new(), state.mac_only);
+                    count_unscanned_entries(source, &sweep.scanned_paths, &SidecarRule::new(), state.os_junk);
                 leftovers.note(source, is_real_directory(source), appeared, changed);
             }
             events.emit_source_item_done(WriteSourceItemDoneEvent {
@@ -408,7 +412,7 @@ fn remove_landed(
     swept: &SweptSource,
     drive: &SourceDrive<'_>,
     locked: &LockedPlan,
-    mac_only: MacOnlyFiles,
+    os_junk: OsJunkFiles,
 ) -> Result<u32, WriteOperationError> {
     let opened: Vec<_> = swept
         .scanned_dirs
@@ -427,7 +431,7 @@ fn remove_landed(
         unlocked.gone();
     }
     for dir in &swept.scanned_dirs {
-        remove_swept_dir(dir, drive, mac_only)?;
+        remove_swept_dir(dir, drive, os_junk)?;
     }
     for (dir, unlocked) in opened {
         if fs::symlink_metadata(dir).is_err() {
@@ -447,7 +451,7 @@ fn remove_landed(
 /// rather than the whole copy.
 fn changed_since_copy(original: &LandedOriginal) -> Result<bool, WriteOperationError> {
     match fs::symlink_metadata(&original.path) {
-        Ok(metadata) => Ok(original.stamp != Some(SourceStamp::of(&metadata))),
+        Ok(metadata) => Ok(original.stamp != Some(SourceStamp::of(&original.path, &metadata))),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
         Err(e) => Err(e).with_path(&original.path),
     }
@@ -458,7 +462,18 @@ fn changed_since_copy(original: &LandedOriginal) -> Result<bool, WriteOperationE
 /// gone is a success: something else removed it, and the destination has it —
 /// unless the drive holding it has left, where the same `NotFound` means the
 /// mount is gone and the file is fine.
+///
+/// A lock the OS would unlink through (Windows' read-only file,
+/// `local_disk::locked_against_removal`) stops the sweep as `FileLocked`, the way
+/// macOS's `unlink` refuses a Locked file: a Move anyway already cleared it right
+/// before this call, so one still wearing it had no consent (it turned read-only
+/// after the question), and it stays beside its copy.
 fn remove_landed_file(path: &Path, drive: &SourceDrive<'_>) -> Result<(), WriteOperationError> {
+    if crate::local_disk::locked_against_removal(path) {
+        return Err(WriteOperationError::FileLocked {
+            path: path.display().to_string(),
+        });
+    }
     match fs::remove_file(path) {
         Ok(()) => Ok(()),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => match drive.left(path) {
@@ -472,7 +487,7 @@ fn remove_landed_file(path: &Path, drive: &SourceDrive<'_>) -> Result<(), WriteO
 /// Removes one swept directory, and only if it is empty. A directory still
 /// holding something is the sweep working as intended, not a failure: the
 /// something was never copied to the destination, so it stays where it is.
-fn remove_swept_dir(dir: &Path, drive: &SourceDrive<'_>, mac_only: MacOnlyFiles) -> Result<(), WriteOperationError> {
+fn remove_swept_dir(dir: &Path, drive: &SourceDrive<'_>, os_junk: OsJunkFiles) -> Result<(), WriteOperationError> {
     let Ok(metadata) = fs::symlink_metadata(dir) else {
         // Already gone — or the whole mount is, which is not the same thing.
         return match drive.left(dir) {
@@ -490,7 +505,7 @@ fn remove_swept_dir(dir: &Path, drive: &SourceDrive<'_>, mac_only: MacOnlyFiles)
         // Still holding something the move never carried: the sweep working as
         // intended, and nothing to do with a drive.
         Err(e) if e.kind() == std::io::ErrorKind::DirectoryNotEmpty => {
-            remove_husk(dir, mac_only).with_path(dir)?;
+            remove_husk(dir, os_junk).with_path(dir)?;
             Ok(())
         }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => match drive.left(dir) {
@@ -502,31 +517,57 @@ fn remove_swept_dir(dir: &Path, drive: &SourceDrive<'_>, mac_only: MacOnlyFiles)
 }
 
 /// Finishes a folder the move carried that `remove_dir` found not empty: when
-/// all it still holds is Mac-only files the move left out (#314), they were
-/// that folder's own metadata (Finder's `.DS_Store`, AppleDouble `._*`), so they
+/// all it still holds is OS junk files the move left out (#314, #1305), they were
+/// that folder's own droppings (`.DS_Store`, `Thumbs.db`, …), so they
 /// go with it, and so does the folder. ❌ Never a husk folder in the source.
 ///
-/// Anything else in there (a newcomer, a Skip) keeps the folder AND its Mac-only
+/// Anything else in there (a newcomer, a Skip) keeps the folder AND its OS junk
 /// files: the folder stays, and its metadata still describes it. Under `Include`
 /// the scan carried those files, so this never runs on one it left behind.
-fn remove_husk(dir: &Path, mac_only: MacOnlyFiles) -> std::io::Result<()> {
-    if mac_only == MacOnlyFiles::Include {
+///
+/// A junk file the OS won't let go of (`left_in_source::junk_delete_refused`:
+/// Explorer holding `Thumbs.db`, an open `.nfs*`) stays, and so does its
+/// folder, with no error: the move took everything the person wanted moved.
+fn remove_husk(dir: &Path, os_junk: OsJunkFiles) -> std::io::Result<()> {
+    remove_husk_with(dir, os_junk, |file| fs::remove_file(file))
+}
+
+/// [`remove_husk`] with the unlink as a seam, so a test can make the OS refuse
+/// it on any OS.
+pub(super) fn remove_husk_with(
+    dir: &Path,
+    os_junk: OsJunkFiles,
+    remove_file: impl Fn(&Path) -> std::io::Result<()>,
+) -> std::io::Result<()> {
+    if os_junk == OsJunkFiles::Include {
         return Ok(());
     }
     let mut husk = Vec::new();
     for entry in fs::read_dir(dir)? {
         let entry = entry?;
         let is_directory = entry.file_type().is_ok_and(|kind| kind.is_dir());
-        if !mac_only.leaves_out(&entry.file_name(), is_directory) {
+        if !os_junk.leaves_out(&entry.file_name(), is_directory) {
             return Ok(());
         }
         husk.push(entry.path());
     }
+    let mut held = false;
     for file in &husk {
-        match fs::remove_file(file) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
-            _ => {}
+        match remove_file(file) {
+            Ok(()) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) if junk_delete_refused(OsErrorClass::of_io(&e)) => {
+                log::info!(
+                    "move sweep: the OS kept a skipped junk file ({class:?}), so its folder stays",
+                    class = OsErrorClass::of_io(&e)
+                );
+                held = true;
+            }
+            Err(e) => return Err(e),
         }
+    }
+    if held {
+        return Ok(());
     }
     match fs::remove_dir(dir) {
         // Something landed between the listing and here: it stays, and so does
@@ -542,28 +583,36 @@ fn remove_husk(dir: &Path, mac_only: MacOnlyFiles) -> std::io::Result<()> {
 /// asked for is not a surprise — so it isn't counted. Nor is the AppleDouble
 /// sidecar of an item that stayed: the scan left it out on purpose, and it's
 /// that item's xattrs (`cmdr_fs::apple_double`).
+///
+/// The scanned folders still to look in wait on a `Vec`, ❌ never a call per
+/// level (#1541, `transfer/volume/DETAILS.md` § "The walk keeps its depth on
+/// the heap"); a count adds up the same in any order. A folder that can't be
+/// read counts nothing.
 fn count_unscanned_entries(
     dir: &Path,
     scanned_paths: &HashSet<PathBuf>,
     sidecars: &SidecarRule,
-    mac_only: MacOnlyFiles,
+    os_junk: OsJunkFiles,
 ) -> u32 {
-    let (Ok(dir_meta), Ok(entries)) = (fs::symlink_metadata(dir), fs::read_dir(dir)) else {
-        return 0;
-    };
-    let device = device_of(&dir_meta);
     let mut count = 0;
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if !scanned_paths.contains(&path) {
-            let is_directory = entry.file_type().is_ok_and(|kind| kind.is_dir());
-            if !sidecars.is_sidecar(dir, device, &entry.file_name())
-                && !mac_only.leaves_out(&entry.file_name(), is_directory)
-            {
-                count += 1;
+    let mut pending = vec![dir.to_path_buf()];
+    while let Some(dir) = pending.pop() {
+        let (Ok(dir_meta), Ok(entries)) = (fs::symlink_metadata(&dir), fs::read_dir(&dir)) else {
+            continue;
+        };
+        let device = device_of(&dir_meta);
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if !scanned_paths.contains(&path) {
+                let is_directory = entry.file_type().is_ok_and(|kind| kind.is_dir());
+                if !sidecars.is_sidecar(&dir, device, &entry.file_name())
+                    && !os_junk.leaves_out(&entry.file_name(), is_directory)
+                {
+                    count += 1;
+                }
+            } else if fs::symlink_metadata(&path).is_ok_and(|m| m.is_dir()) {
+                pending.push(path);
             }
-        } else if fs::symlink_metadata(&path).is_ok_and(|m| m.is_dir()) {
-            count += count_unscanned_entries(&path, scanned_paths, sidecars, mac_only);
         }
     }
     count
@@ -602,3 +651,7 @@ fn emit_source_sweep_progress(
         0,
     );
 }
+
+#[cfg(test)]
+#[path = "source_sweep_deep_tree_tests.rs"]
+mod deep_tree_tests;

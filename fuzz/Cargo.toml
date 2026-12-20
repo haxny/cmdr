@@ -15,19 +15,19 @@ publish = false
 cargo-fuzz = true
 
 # The root workspace's `[patch.crates-io]` doesn't reach a separate workspace, so
-# the patched crates under test link against repeats it here. `cmdr-archive` needs
-# the vendored `zip`'s encrypted-entry raw copy (`vendor/zip/CMDR-PATCH.md`), and the
-# vendored `rc-zip` keeps its `zstd` off the advisory-hit 0.13 line.
+# the patched crates under test link against repeats it here. The vendored `rc-zip`
+# keeps its `zstd` off the advisory-hit 0.13 line.
 [patch.crates-io]
 rc-zip = { path = "../vendor/rc-zip" }
-zip = { path = "../vendor/zip" }
 
 [dependencies]
 libfuzzer-sys = "=0.4.13"
 tokio = { version = "1", features = ["rt"] }
 
+cmdr-about = { path = "../crates/cmdr-about", features = ["fuzzing"] }
 cmdr-adb = { path = "../crates/cmdr-adb", features = ["fuzzing"] }
 cmdr-archive = { path = "../crates/cmdr-archive" }
+cmdr-fs = { path = "../crates/cmdr-fs" }
 cmdr-nfs = { path = "../crates/cmdr-nfs", features = ["fuzzing"] }
 cmdr-s3 = { path = "../crates/cmdr-s3", features = ["fuzzing"] }
 cmdr-webdav = { path = "../crates/cmdr-webdav", features = ["fuzzing"] }
@@ -122,6 +122,20 @@ bench = false
 [[bin]]
 name = "image_headers"
 path = "fuzz_targets/image_headers.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "about_provenance"
+path = "fuzz_targets/about_provenance.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "app_path_native"
+path = "fuzz_targets/app_path_native.rs"
 test = false
 doc = false
 bench = false

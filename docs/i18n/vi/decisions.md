@@ -11,7 +11,7 @@ GNOME / Thunar / Dolphin / Total Commander; catalog consistency over a pile-idea
   (`Điều hướng & thao tác tệp`). The AI family (`ai.translateError.*`, `ai.cloudConsent.*`, `askCmdr.gate.*`) and
   `fileExplorer.quickLookHint.configurable` keep EN's `>` (their `@key`).
 
-## Giọng lỗi: các cụm đã chốt (`errors.*`, `updates.failure.*`, `fileExplorer.network.browser.status.error`, `licensing.error.*Hint`)
+## Giọng lỗi: các cụm đã chốt (`errors.*`, `updates.failure.*`, `licensing.error.*Hint`)
 
 - The style digest's error phrases beat the word-for-word `Đây là những cách để thử:`, the MS-register
   `Đã xảy ra sự cố không mong muốn`, and the bureaucratic `Vui lòng`. "Try again?" stays a bare `Thử lại?`. "fixes" →
@@ -511,7 +511,7 @@ Server dialog (`NetAuthAgent.app`).
 
 - `Đưa … lên trên / xuống dưới trong hàng đợi` over `di chuyển` (Move); in line → `hàng đợi`, never `dòng`.
 
-## Máy chủ NFS (`servers.sheet.nfs*`, `servers.refusal.export*`, `servers.refusal.reservedPortRequired`, `servers.refusal.noNfsV3`, `servers.sheet.identityLockedNfs`, `servers.hub.nfsHint*`)
+## Máy chủ NFS (`servers.sheet.nfs*`, `servers.refusal.export*`, `servers.refusal.reservedPortRequired`, `servers.refusal.noNfsV3`, `servers.sheet.identityLockedNfs`)
 
 - export → `thư mục chia sẻ` over a bare `export` (only `/etc/exports` admins know it) and `mục chia sẻ` (the field
   takes a folder path). No pile source; `tentative`, in the review queue.
@@ -522,3 +522,12 @@ Server dialog (`NetAuthAgent.app`).
 
 - Field names copy macOS Photos/Music vi (`Ngày chụp`, `Kiểu máy ảnh`, `Số bản nhạc`); make → `Nhãn hiệu máy ảnh`
   (Photos `Nhãn hiệu thiết bị`); field → `trường` (MS); media → `đa phương tiện` over AppKit's bare `phương tiện`.
+
+## Cho tôi biết về mục này (`aboutThis.*`, `commands.fileTellMeAbout.*`, `menu.file.tellMeAbout`, `settings.aboutThis.*`, `ai.cloudConsent.aboutThis.*`)
+
+- The command is the user speaking (`tôi`): `Cho tôi biết về mục này`. card → `bảng thông tin` over `thẻ` (the Finder
+  tag, also the image labels here); AI take → `nhận xét của AI`; deeper read → `cái nhìn sâu hơn`; facts → `dữ kiện`.
+- record (noun) → `bản ghi`, recorded → `ghi nhận`, so no line claims Cmdr checked it. Folder names come from
+  `SystemFolderLocalizations` vi.lproj (plutil, macOS 27, 2026-11-14): Library `Thư viện`, Desktop `Màn hình nền`.
+- build → `dựng` (MS `bản dựng`) over the loanword; notarization ticket → `phiếu công chứng` (no Apple source); a git
+  tag stays `tag`, as the git portal ships it.

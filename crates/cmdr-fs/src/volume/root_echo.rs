@@ -7,19 +7,20 @@
 //! reading would be wrong whenever that doubled folder really exists, so the
 //! anchoring stays and the dialog warns instead, naming both readings.
 
+use crate::app_path::{AppPath, AppPathBuf};
 use std::path::{Path, PathBuf};
 
 /// A typed path that starts with its volume's root folder, in both readings.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RootEcho {
     /// The server-side folder the volume is rooted at (`/srv/data`).
-    pub root_folder: PathBuf,
+    pub root_folder: AppPathBuf,
     /// Where the path goes as typed, spelled server-side
     /// (`/srv/data/srv/data/photos`).
-    pub resolved: PathBuf,
+    pub resolved: AppPathBuf,
     /// The path with the repeated root folder taken off, in the box's own
     /// volume-relative dialect (`/photos`).
-    pub stripped: PathBuf,
+    pub stripped: AppPathBuf,
 }
 
 /// The two readings of `path` when it starts with `root`'s own folder, or `None`
@@ -32,6 +33,17 @@ pub struct RootEcho {
 /// echoes. Folders match by whole COMPONENTS, so `/srv/data-1` isn't a repeat of
 /// `/srv/data`.
 pub fn root_echo(root: &Path, path: &Path) -> Option<RootEcho> {
+    echo_under(root.to_str()?, path)
+}
+
+/// [`root_echo`] for a volume's typed root, read by its text.
+pub fn root_echo_at(root: &AppPath, path: &Path) -> Option<RootEcho> {
+    echo_under(root.as_str(), path)
+}
+
+/// [`root_echo`] over the root's text: a `std::path` root that isn't text has no
+/// scheme, so it never echoes.
+fn echo_under(root: &str, path: &Path) -> Option<RootEcho> {
     let root_folder = scheme_root_folder(root)?;
     if path.as_os_str().is_empty() || path == Path::new(".") || path == Path::new("/") || path.starts_with(root) {
         return None;
@@ -40,16 +52,16 @@ pub fn root_echo(root: &Path, path: &Path) -> Option<RootEcho> {
     let server_spelling = Path::new("/").join(relative);
     let rest = server_spelling.strip_prefix(&root_folder).ok()?;
     Some(RootEcho {
-        resolved: root_folder.join(relative),
-        stripped: Path::new("/").join(rest),
-        root_folder,
+        resolved: AppPath::legacy_unchecked(&root_folder.join(relative)).into_owned(),
+        stripped: AppPath::legacy_unchecked(&Path::new("/").join(rest)).into_owned(),
+        root_folder: AppPath::legacy_unchecked(&root_folder).into_owned(),
     })
 }
 
 /// The folder part of a `<scheme>://<authority>/<folder>` root, or `None` for a
 /// mounted root and for one at the server's `/`.
-fn scheme_root_folder(root: &Path) -> Option<PathBuf> {
-    let (_scheme, rest) = root.to_str()?.split_once("://")?;
+fn scheme_root_folder(root: &str) -> Option<PathBuf> {
+    let (_scheme, rest) = root.split_once("://")?;
     let folder = Path::new(&rest[rest.find('/')?..]);
     (folder != Path::new("/")).then(|| folder.to_path_buf())
 }

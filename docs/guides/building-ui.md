@@ -25,6 +25,9 @@ don't add a focus trap yourself: the primitive already does all of it.
 - Add it to the dialog gallery: Debug > Soft dialogs lists every registered soft dialog and opens it with fixture data,
   which is how the dialogs get design-reviewed. A new dialog needs a row (enforced by the `dialog-gallery-coverage`
   check); see `apps/desktop/src/lib/dialog-gallery/CLAUDE.md`.
+- Decide what Return does, on purpose: mark the default button with `Button`'s `isDefault` (none where people should
+  read first), and ❌ never focus a safe answer just so Enter is safe. The platform conventions decide the rest:
+  `apps/desktop/src/lib/ui/DETAILS.md` § Platform conventions, with the per-dialog table to add yours to.
 - Details and gotchas: `apps/desktop/src/lib/ui/CLAUDE.md` and its `DETAILS.md`.
 
 **Asking for a credential? Use the one sign-in sheet**, `apps/desktop/src/lib/servers/SignInSheet.svelte`, opened
@@ -38,7 +41,10 @@ is in `../design-system.md` § Soft sheets.
 ## Building a menu
 
 Two menu systems: the OS's, through muda (`apps/desktop/src-tauri/src/menu/`), and the house `Menu`
-(`apps/desktop/src/lib/ui/Menu.svelte` plus `createMenu`). **Native for a right-click on a backend object; the house
+(`apps/desktop/src/lib/ui/Menu.svelte` plus `createMenu`). Where the platform draws its menus in the page (the
+`menuModel` and `contextMenus` conventions: Windows' bar and right-click menus, Linux's bar), the OS's rows are drawn by
+the command menus (`MenuBar.svelte`, `ContextMenu.svelte`; `apps/desktop/src/lib/ui/DETAILS.md` § Command menus) from
+the same `cmdr-menu` data, so the choice below doesn't change. **Native for a right-click on a backend object; the house
 `Menu` when the content is more than plain rows, or when the menu hangs off our own chrome.** A native popup's rows are
 data in `crates/cmdr-menu/src/context/` (the desktop builds them, the browser demo draws them), so a new one starts
 there. Apply in order:
@@ -84,7 +90,7 @@ in our chrome. One question carrying the answer alone is the one to think twice 
 
 **A row's actions inside a house `Menu` go in its → submenu, never a native popup over it.** Right-click opens that same
 submenu (the primitive does it), so the two doors can't show two lists. The volume switcher's and the favorites menu's
-rows work this way, and the servers hub reuses the same list at the pointer for a one-place server, because it's one
+rows work this way, and the Servers list reuses the same list at the pointer for a one-place server, because it's one
 list (`apps/desktop/src/lib/file-explorer/navigation/row-menu.ts`) and a second, native copy would drift from it.
 
 The trade, honestly: native gives OS look and feel, VoiceOver, responder-chain actions, escape from the window bounds,

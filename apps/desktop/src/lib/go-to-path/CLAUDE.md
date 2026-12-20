@@ -21,9 +21,10 @@ on it.
   (the jump, the debounced preview, the clipboard prefill) call ONE classifier. ❗ Reading and ACTING are separate:
   `readSchemeInput` is safe from the preview; `actOnSchemeInput` hands the sheet over and is the jump's alone, because a
   preview that opened a modal would put a sheet on screen mid-keystroke. ❗ The dialog closes BEFORE the sheet opens
-  (`GoToPathOutcome`'s `openSheet`), or the sheet sits under it. ❗ An SMB address hands off to the SERVERS HUB, the
-  same destination ⌘K's own hand-off uses: an SMB connect is a share MOUNT, so there is no volume to navigate to, and a
-  navigation command that leaves the pane where it was has not navigated. DETAILS § The scheme intercept.
+  (`GoToPathOutcome`'s `openSheet`), or the sheet sits under it. ❗ An SMB address hands off to its share list in the
+  focused pane, the same destination ⌘K's own hand-off uses: an SMB connect is a share MOUNT, so there is no volume to
+  navigate to, and a navigation command that leaves the pane where it was has not navigated. DETAILS § The scheme
+  intercept.
 - **Switch on the typed `kind`** (`directory` / `file` / `nearestAncestor` / `invalid`), never on `reason` or toast
   copy: that wording is user-facing only.
 - **`file` selects, never opens**: navigate to the parent, then move the cursor onto the file.
@@ -37,8 +38,8 @@ on it.
   `Go to folder…` menu item carries ⌘G as an accelerator AND `command-registry` binds ⌘G, so both fire on macOS.
 - **The ancestor toast's back hint is a live `nav.back` chip** (`ShortcutChip commandId`), and the line goes away when
   the command is unbound. Feature code never reads the binding as text (`cmdr/no-raw-shortcut-text`).
-- **Anything that isn't a scheme input is local**, so a relative input on a non-local pane falls back to
-  nearest-ancestor (often `/`).
+- **Anything that isn't a scheme input goes to the backend resolver**, relative input included: a relative input on a
+  remote pane resolves under the pane's folder there. A `crossedLink` hit earns the `info` line naming where it leads.
 
 Architecture, navigation semantics, decisions, and the manual smoke checklist: `DETAILS.md`. Read it before any
 non-trivial work here: editing, planning, reorganizing, or advising.

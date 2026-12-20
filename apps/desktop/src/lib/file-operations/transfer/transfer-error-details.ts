@@ -16,6 +16,7 @@ const pathOnlyTypes = new Set<WriteOperationError['type']>([
   'source_no_longer_connected',
   'destination_exists',
   'symlink_loop',
+  'links_not_supported',
   'file_locked',
   'trash_not_supported',
   'connection_interrupted',
@@ -27,6 +28,8 @@ const pathOnlyTypes = new Set<WriteOperationError['type']>([
   'destination_full',
   'landing_not_recorded',
   'source_in_cold_storage',
+  'folder_holds_unlisted_items',
+  'cant_tell_if_same_file',
   'source_changed',
   'sources_span_volumes',
 ])
@@ -65,6 +68,12 @@ const variantDetailFormatters: VariantDetailFormatters = {
     if (error.message) lines.push(`Details: ${error.message}`)
     return lines
   },
+  // The codes tell two refusals with the same sentence apart; the sentence is the only place
+  // the OS says which item and why, since the dialog's prose words the reason alone.
+  trash_refused: (error) => [
+    ...(error.codes ? [`Codes: ${error.codes}`] : []),
+    ...(error.message ? [`Details: ${error.message}`] : []),
+  ],
   insufficient_space: (error) => [
     `Required: ${formatByteSize(error.required)}`,
     `Available: ${formatByteSize(error.available)}`,

@@ -8,19 +8,21 @@
  * `navigate.arms.test.ts`, and `navigate.refusals.test.ts`, the same way
  * `drag-drop-controller.test-fixtures.ts` backs its siblings.
  */
-import { vi } from 'vitest'
+import { vi, type Mock } from 'vitest'
 import type { NavigateDeps, PersistEvent, LastUsedPathRecord } from './navigate'
 import { createTabManager, getActiveTab, type TabManager } from '../tabs/tab-state-manager.svelte'
 import { createInitialTabState } from './tab-operations'
 import type { FilePaneAPI } from './types'
 import type { ConnectionState } from '../types'
 import type { DetermineNavigationPathArgs } from '../navigation/path-navigation'
+import { isPathOnVolume } from '#lib/path/canonical.js'
 
 /** A live volume map the fake deps resolve paths/names against (a Map so misses are `undefined`). */
 const VOLUMES = new Map<string, { id: string; name: string; path: string }>([
   ['root', { id: 'root', name: 'Macintosh HD', path: '/' }],
   ['ext', { id: 'ext', name: 'Ext', path: '/Volumes/Ext' }],
   ['network', { id: 'network', name: 'Network', path: 'smb://' }],
+  ['mtp-dev:65537', { id: 'mtp-dev:65537', name: 'Phone', path: 'mtp://dev/65537' }],
   [
     'sftp-nas-local-22-test_user_1',
     { id: 'sftp-nas-local-22-test_user_1', name: 'Testnas', path: 'sftp://test_user_1@testnas.local:22/srv/data' },
@@ -31,18 +33,16 @@ const VOLUMES = new Map<string, { id: string; name: string; path: string }>([
 function makePaneRefStub(): {
   ref: FilePaneAPI
   navigateToPath: ReturnType<typeof vi.fn>
-  setNetworkHost: ReturnType<typeof vi.fn>
   navigateToParent: ReturnType<typeof vi.fn>
   setCursorIndex: ReturnType<typeof vi.fn>
   restoreHistoryCursor: ReturnType<typeof vi.fn>
 } {
   const navigateToPath = vi.fn().mockResolvedValue(undefined)
   const navigateToParent = vi.fn().mockResolvedValue(true)
-  const setNetworkHost = vi.fn()
   const setCursorIndex = vi.fn().mockResolvedValue(undefined)
   const restoreHistoryCursor = vi.fn()
   const ref = new Proxy(
-    { navigateToPath, navigateToParent, setNetworkHost, setCursorIndex, restoreHistoryCursor },
+    { navigateToPath, navigateToParent, setCursorIndex, restoreHistoryCursor },
     {
       get(target, prop) {
         if (prop in target) return (target as Record<string | symbol, unknown>)[prop]
@@ -50,7 +50,7 @@ function makePaneRefStub(): {
       },
     },
   ) as unknown as FilePaneAPI
-  return { ref, navigateToPath, navigateToParent, setNetworkHost, setCursorIndex, restoreHistoryCursor }
+  return { ref, navigateToPath, navigateToParent, setCursorIndex, restoreHistoryCursor }
 }
 
 export interface Harness {
@@ -60,7 +60,7 @@ export interface Harness {
   persistEvents: PersistEvent[]
   lastUsedRecords: LastUsedPathRecord[]
   paneState: Record<'left' | 'right', { paneRef?: ReturnType<typeof makePaneRefStub> }>
-  determineNavigationPath: ReturnType<typeof vi.fn>
+  determineNavigationPath: Mock<(args: DetermineNavigationPathArgs) => Promise<string>>
   setFocusedPane: ReturnType<typeof vi.fn>
   addToast: ReturnType<typeof vi.fn>
 }
@@ -139,7 +139,7 @@ export function makeHarness(opts?: HarnessOpts): Harness {
   const lastUsedRecords: LastUsedPathRecord[] = []
 
   const determineNavigationPath = vi
-    .fn()
+    .fn<(args: DetermineNavigationPathArgs) => Promise<string>>()
     .mockImplementation((args: DetermineNavigationPathArgs) => Promise.resolve(args.targetPath))
   const setFocusedPane = vi.fn()
   const addToast = vi.fn()
@@ -150,6 +150,10 @@ export function makeHarness(opts?: HarnessOpts): Harness {
     ...makeStoreDeps(managers, paneState, tab),
     setFocusedPane,
     getVolumePathById: (volumeId) => VOLUMES.get(volumeId)?.path,
+    getVolumeIdHolding: (path) =>
+      [...VOLUMES.values()]
+        .filter((v) => !v.path.includes('://') && isPathOnVolume(path, v.path))
+        .sort((a, b) => b.path.length - a.path.length)[0]?.id,
     getVolumeLandingById: (volumeId) => LANDINGS.get(volumeId),
     getVolumeConnectionStateById: (volumeId) => CONNECTION_STATES.get(volumeId),
     determineNavigationPath,
@@ -161,8 +165,9 @@ export function makeHarness(opts?: HarnessOpts): Harness {
     tokens: new Map(),
     correctionGen: { value: 0 },
     returnPoints: new Map(),
-    // The two virtual volumes render without a listing, as their capability rows say.
-    volumeHasListing: (volumeId) => volumeId !== 'network' && volumeId !== 'search-results',
+    // As the capability rows say: the search-results snapshot renders without a listing, and
+    // the Servers list (`network` at `smb://`) is a real listing like any folder.
+    locationHasListing: ({ volumeId }) => volumeId !== 'search-results',
   }
 
   return {

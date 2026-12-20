@@ -73,6 +73,31 @@ all — the counter reads `pub mod` only at the root — and neither is `Virtual
 `impl`). So the app's MTP suites can never become a reason to widen the cap, and nothing measures the fixture surface's
 own growth — keep it a fixture surface by reading § "Which side a test lives on", not by watching a number.
 
+## Paths: app paths in, storage paths down
+
+Every `Volume` body takes the trait's `&AppPath` with no bridge (`crates/cmdr-fs/DETAILS.md` § "App paths").
+
+- **`to_mtp_path` reads the path's text** (`mtp_path_of_text`): the `mtp://{device}/{storage}` URL, the inner `/DCIM`
+  spelling a row carries, and the relative or empty text a `std::path` caller still sends all reduce to the storage path
+  the session layer takes (`src/connection/DETAILS.md` § "Storage paths are app paths"), through
+  `cmdr_fs::app_path::listed_text`. Text no device lists (a live escape: a Linux name joined onto a phone path) is
+  `NotFound`, ❌ never its bytes' lossy text: `caf\u{FFFD}.txt` is a name a phone can really hold, so a lossy delete,
+  overwrite, or listing reached that sibling. `device_spelling`'s lossy text only names a row in a listing patch and an
+  error. Pinned by `path_test::a_path_no_device_lists_addresses_nothing`.
+- **A name compared with a listing, or handed the device as a new name, is the device's spelling** (`device_name`,
+  through `cmdr_fs::app_path::listed_text`): a literal escape-range code point the app escaped decodes back to itself,
+  and a name whose bytes aren't text is refused, ❌ never its lossy look-alike. Pinned by
+  `volume_impl_test::a_name_holding_an_escape_range_code_point_stats_by_the_devices_spelling`.
+- **`root()`, `listing_path`, the reported URLs, and every row's `FileEntry.path` keep today's text** for every
+  canonical input. A non-canonical spelling (`//`, `/./`) answers the canonical one, naming the same object, and a `..`
+  name answers `ObjectNotFound` (or keys a listing nothing holds). A device name holding a literal escape-range code
+  point (U+10E800–U+10EFFF, U+10FE80–U+10FEFF) gives `listing_path` and the report URL the app's spelling of its row
+  (the listed-text door, `app_spelling_of` and `url_of`, #1310), the value the wire and the bridge make of that row's
+  text; the session layer's storage paths keep the device's literal text inside. Pinned by
+  `storage_path::tests::a_report_url_spells_a_listed_escape_range_name_as_the_app_does`.
+- Tests build typed paths: `app_path!`, `volume/test_paths.rs` (`row` for a listed row's path, `child`), and
+  `mtp_path_of_text` for the relative text pins.
+
 ## What `MtpVolume` does differently
 
 A phone answers a different set of questions than a filesystem, so five places in the `Volume` impl deviate from what
@@ -96,7 +121,9 @@ listings; in-flight USB calls always finish before cancellation returns.
 
 **❗ `get_metadata` is expensive, always.** It lists the entire parent directory and searches by name, because MTP has
 no stat. `notify_mutation` pays it after each self-mutation (create, delete, rename), which is fine because those are
-infrequent. ❌ Never call it in a hot path.
+infrequent. ❌ Never call it in a hot path. `stat_lists_the_parent` says so to callers: the listing engine re-reads the
+folder once instead of statting what a watcher patched during a re-read (`crates/cmdr-listing/DETAILS.md` § "Read
+generations").
 
 **A dropped read stream is safe.** `MtpReadStream` reads at most `MTP_READ_PACING.call_limit` (8 MiB) per call, from
 time-paced `GetPartialObject64` windows or, on a device without partial reads, one held-open `GetObject` whose session

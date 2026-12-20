@@ -5,11 +5,15 @@
  */
 import {
   CAPABILITIES_GLOBAL,
+  CONVENTIONS_GLOBAL,
+  CONVENTIONS_ON,
   NO_CAPABILITIES,
   PLATFORM_GLOBAL,
   type Capability,
+  type ConventionsDesktop,
   type Platform,
   type PlatformCapabilities,
+  type PlatformConventions,
 } from './index.js'
 
 /** Sets one global and returns the undo, which restores what was there (or its absence). */
@@ -33,10 +37,21 @@ function setGlobal(name: string, value: unknown): () => void {
  * helper, so it writes the global itself.
  *
  * It moves the platform only, never the capabilities: a test of a feature says which capability
- * it needs with {@link withCapabilities}.
+ * it needs with {@link withCapabilities}. On Linux, `desktop` also moves the conventions to that
+ * desktop's row ({@link withConventions}), so `withPlatform('linux', 'kde')` reads a catalog
+ * block's `linuxKde` branch; without it the conventions stay as they are (the fallback's
+ * desktop-neutral row unless a test moved them).
  */
-export function withPlatform(platform: Platform): () => void {
-  return setGlobal(PLATFORM_GLOBAL, platform)
+export function withPlatform(platform: Platform): () => void
+export function withPlatform(platform: 'linux', desktop: 'gnome' | 'kde' | 'other'): () => void
+export function withPlatform(platform: Platform, desktop?: 'gnome' | 'kde' | 'other'): () => void {
+  const undoPlatform = setGlobal(PLATFORM_GLOBAL, platform)
+  if (desktop === undefined) return undoPlatform
+  const undoConventions = withConventions(desktop === 'other' ? 'otherLinux' : desktop)
+  return () => {
+    undoConventions()
+    undoPlatform()
+  }
 }
 
 /** A capability set offering exactly `granted`, for code that takes one as data. */
@@ -58,7 +73,7 @@ export function withCapabilities(...granted: Capability[]): () => void {
 
 /**
  * What each OS CAN offer: every field its Rust arm (`src-tauri/src/platform/macos.rs`,
- * `windows.rs`, `linux/mod.rs`) doesn't answer with a literal `false`. A runtime answer
+ * `windows/mod.rs`, `linux/mod.rs`) doesn't answer with a literal `false`. A runtime answer
  * (`cfg!(…)`, `x11_session()`) counts as possible, since some user on that OS gets it.
  * `capabilities-possible-on.test.ts` pins these lists to the arms, so an arm edit fails there
  * until the list follows.
@@ -79,6 +94,7 @@ export const CAPABILITIES_POSSIBLE_ON: Readonly<Record<Platform, readonly Capabi
     'dockPin',
     'cliCommand',
     'overlayTitleBar',
+    'windowMaterial',
     'imageIndexing',
     'localNetworkPermission',
     'localAi',
@@ -86,12 +102,13 @@ export const CAPABILITIES_POSSIBLE_ON: Readonly<Record<Platform, readonly Capabi
     'appBundles',
     'fullScreen',
     'homebrewCask',
-    'processDiagnostics',
+    'memoryDiagnostics',
+    'cpuDiagnostics',
     'globalShortcuts',
   ],
-  windows: ['fullScreen', 'globalShortcuts'],
+  windows: ['openTerminalHere', 'textEditorChoice', 'fullScreen', 'hideableMenuBar', 'globalShortcuts'],
   // `imageIndexing` follows the `playwright-e2e` feature, `globalShortcuts` an X11 session.
-  linux: ['imageIndexing', 'fullScreen', 'globalShortcuts'],
+  linux: ['imageIndexing', 'fullScreen', 'hideableMenuBar', 'globalShortcuts', 'cpuDiagnostics'],
 }
 
 /**
@@ -111,4 +128,16 @@ export function withCapabilitiesPossibleOn(platform: Platform): () => void {
  */
 export function withEveryCapability(): () => void {
   return withCapabilities(...(Object.keys(NO_CAPABILITIES) as Capability[]))
+}
+
+/**
+ * Makes this window follow `desktop`'s conventions (the backend's own row, `CONVENTIONS_ON`) and
+ * returns the undo; the same forms as {@link withPlatform}, which it doesn't move. `overrides`
+ * changes single fields, for a test of one convention whatever the desktop:
+ * `withConventions('kde', { enterActivates: 'defaultButton' })`. Before the imports:
+ * `vi.hoisted(() => vi.stubGlobal('__CMDR_CONVENTIONS__', { dialogButtonOrder: 'affirmativeFirst' }))`
+ * (an absent field reads the fallback's).
+ */
+export function withConventions(desktop: ConventionsDesktop, overrides: Partial<PlatformConventions> = {}): () => void {
+  return setGlobal(CONVENTIONS_GLOBAL, { ...CONVENTIONS_ON[desktop], ...overrides })
 }

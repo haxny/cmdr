@@ -6,6 +6,8 @@
 //! where, a clash at a renamed leaf, every refusal, a source pruned after
 //! admission, and undo. The native engines' half is `named_leaves_tests.rs`.
 
+use cmdr_fs::app_path::AppPath;
+use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -44,6 +46,16 @@ enum Route {
     /// Within the local volume through `start_volume_move`, which runs on the
     /// volume engine (`Volume::rename`), not the native move.
     MoveWithinLocal,
+    /// From one local volume onto a second (Windows' `C:` onto `D:`): both local,
+    /// so the native engines run it. Here `root` is a folder of its own, so neither
+    /// volume's root holds the other's paths, as two drives don't.
+    CopyAcrossLocal,
+    MoveAcrossLocal,
+    /// From the local disk onto a second local volume mounted UNDER `root` (a Mac's
+    /// `/` onto `/Volumes/USB`): `root` reaches both ends, the shape every shipped
+    /// macOS and Linux row has.
+    CopyOntoMountedLocal,
+    MoveOntoMountedLocal,
 }
 
 const ROUTES: [Route; 7] = [
@@ -58,7 +70,10 @@ const ROUTES: [Route; 7] = [
 
 impl Route {
     fn moves(self) -> bool {
-        !matches!(self, Route::CopyAcross | Route::CopyUp)
+        !matches!(
+            self,
+            Route::CopyAcross | Route::CopyUp | Route::CopyAcrossLocal | Route::CopyOntoMountedLocal
+        )
     }
 }
 
@@ -70,11 +85,12 @@ fn in_memory(name: &str, lane: Option<&str>) -> InMemoryVolume {
     }
 }
 
-/// One route's two ends, registered on an engine journaling into its own log,
-/// with a source folder and a destination folder in each volume's own paths.
+/// One route's two ends, registered on an engine journaling into its own log
+/// (or none, for a start that must refuse), with a source folder and a
+/// destination folder in each volume's own paths.
 struct Rig {
     engine: TestOperations,
-    log: TestOperationLog,
+    log: Option<TestOperationLog>,
     route: Route,
     source: Arc<dyn Volume>,
     dest: Arc<dyn Volume>,
@@ -94,12 +110,36 @@ impl Rig {
     async fn on_lane(route: Route, lane: Option<&str>) -> Self {
         let log = TestOperationLog::new("named-leaves-volume");
         let engine = TestOperations::journaling_into(&log);
+        Self::around(engine, Some(log), route, lane).await
+    }
+
+    /// A rig whose engine journals nothing, for a start that refuses before it
+    /// writes or journals anything. A fresh journal is a fresh SQLite database,
+    /// and a sweep of 21 refusals building one each spent its whole 8 s cap on
+    /// them on a hosted Windows runner (#1427).
+    async fn refusing(route: Route) -> Self {
+        Self::around(TestOperations::new(), None, route, None).await
+    }
+
+    /// The journal this rig's engine writes; only a journaling rig has one.
+    fn log(&self) -> &TestOperationLog {
+        self.log.as_ref().expect("a journaling rig (`Rig::new`)")
+    }
+
+    async fn around(engine: TestOperations, log: Option<TestOperationLog>, route: Route, lane: Option<&str>) -> Self {
         let tmp = TestDir::new("named_leaves_volume");
-        let local: Arc<dyn Volume> = Arc::new(cmdr_local::LocalPosixVolume::local_folder(
-            "Test root",
-            "/",
-            crate::host::testing::pane_order_host(),
-        ));
+        let across_local = matches!(route, Route::CopyAcrossLocal | Route::MoveAcrossLocal);
+        let local: Arc<dyn Volume> = if across_local {
+            let disk = tmp.join("disk");
+            std::fs::create_dir_all(&disk).expect("the first local volume's root");
+            Arc::new(cmdr_local::LocalVolume::local_folder(
+                "Disk",
+                disk,
+                crate::host::testing::pane_order_host(),
+            ))
+        } else {
+            crate::host::testing::scratch_disk_root()
+        };
         engine.volumes().register("root", Arc::clone(&local));
         let mem: Arc<dyn Volume> = Arc::new(match route {
             // An object store's double: no rename, and every write publishes whole.
@@ -109,26 +149,45 @@ impl Rig {
         let other: Arc<dyn Volume> = Arc::new(in_memory("Other", lane));
         engine.volumes().register("mem", Arc::clone(&mem));
         engine.volumes().register("other", Arc::clone(&other));
+        let usb_root = tmp.join("usb");
+        std::fs::create_dir_all(&usb_root).expect("the second local volume's root");
+        let usb: Arc<dyn Volume> = Arc::new(cmdr_local::LocalVolume::local_folder(
+            "USB",
+            usb_root,
+            crate::host::testing::pane_order_host(),
+        ));
+        engine.volumes().register("usb", Arc::clone(&usb));
         let (source, source_id, dest, dest_id) = match route {
             Route::CopyAcross | Route::MoveAcross => (mem, "mem", other, "other"),
             Route::MoveWithin | Route::MoveWithinByCopy => (Arc::clone(&mem), "mem", mem, "mem"),
             Route::CopyUp | Route::MoveUp => (local, "root", mem, "mem"),
             Route::MoveWithinLocal => (Arc::clone(&local), "root", local, "root"),
+            Route::CopyAcrossLocal
+            | Route::MoveAcrossLocal
+            | Route::CopyOntoMountedLocal
+            | Route::MoveOntoMountedLocal => (local, "root", Arc::clone(&usb), "usb"),
         };
         let local_source = source.local_path().is_some();
         let local_dest = dest.local_path().is_some();
-        let src_dir = if local_source {
+        let src_dir = if across_local {
+            tmp.join("disk/src")
+        } else if local_source {
             tmp.join("src")
         } else {
             PathBuf::from("/src")
         };
-        let dest_dir = if local_dest {
+        let dest_dir = if dest_id == "usb" {
+            tmp.join("usb/dst")
+        } else if local_dest {
             tmp.join("dst")
         } else {
             PathBuf::from("/dst")
         };
-        source.create_directory_all(&src_dir).await.expect("the source folder");
-        dest.create_directory_all(&dest_dir)
+        source
+            .create_directory_all(&app(&src_dir))
+            .await
+            .expect("the source folder");
+        dest.create_directory_all(&app(&dest_dir))
             .await
             .expect("the destination folder");
         Self {
@@ -147,18 +206,18 @@ impl Rig {
 
     /// A source file at `rel` under the source folder.
     async fn file(&self, rel: &str, bytes: &[u8]) -> PathBuf {
-        put(&self.source, &self.src_dir.join(rel), bytes).await
+        put(&self.source, &under(&self.src_dir, rel), bytes).await
     }
 
     /// A file already at `rel` under the destination folder.
     async fn dest_file(&self, rel: &str, bytes: &[u8]) -> PathBuf {
-        put(&self.dest, &self.dest_dir.join(rel), bytes).await
+        put(&self.dest, &under(&self.dest_dir, rel), bytes).await
     }
 
     /// A source file at `rel` under the DESTINATION folder's path, on the source
     /// volume: within one volume, a source already in the destination.
     async fn file_at_dest_path(&self, rel: &str, bytes: &[u8]) -> PathBuf {
-        put(&self.source, &self.dest_dir.join(rel), bytes).await
+        put(&self.source, &under(&self.dest_dir, rel), bytes).await
     }
 
     async fn dest_names(&self) -> Vec<String> {
@@ -166,7 +225,7 @@ impl Rig {
     }
 
     async fn read_dest(&self, rel: &str) -> Vec<u8> {
-        read_all(&self.dest, &self.dest_dir.join(rel)).await
+        read_all(&self.dest, &under(&self.dest_dir, rel)).await
     }
 
     async fn start(
@@ -186,11 +245,29 @@ impl Rig {
         let dest = self.dest_dir.display().to_string();
         if self.route.moves() {
             self.engine
-                .start_volume_move(events, from, sources, to, dest, config, Initiator::User, None)
+                .start_volume_move(
+                    events,
+                    from,
+                    crate::testing::app_paths_of(sources),
+                    to,
+                    dest,
+                    config,
+                    Initiator::User,
+                    None,
+                )
                 .await
         } else {
             self.engine
-                .start_volume_copy(events, from, sources, to, dest, config, Initiator::User, None)
+                .start_volume_copy(
+                    events,
+                    from,
+                    crate::testing::app_paths_of(sources),
+                    to,
+                    dest,
+                    config,
+                    Initiator::User,
+                    None,
+                )
                 .await
         }
     }
@@ -214,7 +291,7 @@ impl Rig {
 
     /// Undoes `op_id` the way the app does: the gate decides, then the engine runs.
     async fn undo(&self, op_id: &str) {
-        let writer = self.log.writer();
+        let writer = self.log().writer();
         let vm = self.engine.volumes();
         let plan = rollback_operation(vm.as_ref(), writer, op_id, |_plan| Ok(()))
             .unwrap_or_else(|refusal| panic!("{:?}: the named transfer reverses: {refusal:?}", self.route));
@@ -234,14 +311,14 @@ impl Rig {
 
 async fn put(volume: &Arc<dyn Volume>, path: &Path, bytes: &[u8]) -> PathBuf {
     let parent = path.parent().expect("a parent");
-    volume.create_directory_all(parent).await.expect("parents");
-    volume.create_file(path, bytes).await.expect("a fixture file");
+    volume.create_directory_all(&app(parent)).await.expect("parents");
+    volume.create_file(&app(path), bytes).await.expect("a fixture file");
     path.to_path_buf()
 }
 
 async fn names_on(volume: &Arc<dyn Volume>, dir: &Path) -> Vec<String> {
     let mut names: Vec<String> = volume
-        .list_directory(dir, None)
+        .list_directory(&app(dir), None)
         .await
         .unwrap_or_else(|e| panic!("list {}: {e:?}", dir.display()))
         .into_iter()
@@ -253,7 +330,7 @@ async fn names_on(volume: &Arc<dyn Volume>, dir: &Path) -> Vec<String> {
 
 async fn read_all(volume: &Arc<dyn Volume>, path: &Path) -> Vec<u8> {
     let mut reader = volume
-        .open_read_stream(path)
+        .open_read_stream(&app(path))
         .await
         .unwrap_or_else(|e| panic!("open {}: {e:?}", path.display()));
     let mut bytes = Vec::new();
@@ -294,10 +371,10 @@ async fn sources_renamed_and_kept_land_named_on_every_volume_route() {
             let rig = Rig::new(route).await;
             let invoice = rig.file("Invoice-X.pdf", b"invoice").await;
             let receipt = rig.file("receipt.pdf", b"receipt").await;
-            let folder = rig.src_dir.join("scans");
+            let folder = under(&rig.src_dir, "scans");
             rig.file("scans/page.png", b"page").await;
             rig.source
-                .create_directory_all(&folder.join("empty"))
+                .create_directory_all(&app(&under(&folder, "empty")))
                 .await
                 .expect("an empty subfolder");
             let leaves = names(&[
@@ -324,17 +401,38 @@ async fn sources_renamed_and_kept_land_named_on_every_volume_route() {
             );
             assert_eq!(rig.read_dest("2026-09 scans/page.png").await, b"page", "{ctx}");
             assert_eq!(
-                names_on(&rig.dest, &rig.dest_dir.join("2026-09 scans")).await,
+                names_on(&rig.dest, &under(&rig.dest_dir, "2026-09 scans")).await,
                 vec!["empty", "page.png"],
                 "{ctx}: the empty subfolder lands named too"
             );
             assert_eq!(
-                rig.source.exists(&invoice).await,
+                rig.source.exists(&app(&invoice)).await,
                 !route.moves(),
                 "{ctx}: a move takes the original, a copy keeps it"
             );
-            assert_eq!(rig.source.exists(&folder).await, !route.moves(), "{ctx}");
+            assert_eq!(rig.source.exists(&app(&folder)).await, !route.moves(), "{ctx}");
         }
+    }
+}
+
+/// #1491: a move within one remote volume names `/dst/a/b.txt` `a\b.txt` in `/dst`.
+/// That's ONE new name beside the folder `a` on every host, so the file moves there; on
+/// Windows `std::path` read `/dst\a\b.txt` as the source itself, and the move skipped
+/// it as already in place, reporting it done.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_move_named_with_a_backslash_lands_as_one_name_beside_the_folder() {
+    for route in [Route::MoveWithin, Route::MoveWithinByCopy] {
+        let rig = Rig::new(route).await;
+        let source = rig.file_at_dest_path("a/b.txt", b"moved").await;
+
+        rig.run(vec![source.clone()], names(&[(&source, "a\\b.txt")])).await;
+
+        assert_eq!(rig.dest_names().await, vec!["a", "a\\b.txt"], "{route:?}");
+        assert_eq!(rig.read_dest("a\\b.txt").await, b"moved", "{route:?}");
+        assert!(
+            !rig.source.exists(&app(&source)).await,
+            "{route:?}: the move took the original"
+        );
     }
 }
 
@@ -344,9 +442,9 @@ async fn sources_renamed_and_kept_land_named_on_every_volume_route() {
 async fn a_name_taken_from_another_source_that_moves_on_lands_each_where_asked() {
     for route in ROUTES {
         let rig = Rig::new(route).await;
-        let a = rig.src_dir.join("one/a");
+        let a = under(&rig.src_dir, "one/a");
         rig.file("one/a/from-a.txt", b"a").await;
-        let b = rig.src_dir.join("two/b");
+        let b = under(&rig.src_dir, "two/b");
         rig.file("two/b/from-b.txt", b"b").await;
 
         rig.run(vec![a.clone(), b.clone()], names(&[(&a, "b"), (&b, "c")]))
@@ -426,7 +524,7 @@ async fn a_clash_at_a_renamed_leaf_meets_the_policy_at_the_renamed_path() {
                     let prompt = prompt.unwrap_or_else(|| panic!("{ctx}: the clash was never asked"));
                     assert_eq!(
                         Path::new(&prompt.destination_path),
-                        rig.dest_dir.join("named.txt"),
+                        under(&rig.dest_dir, "named.txt"),
                         "{ctx}: asked at the renamed path"
                     );
                     let outcome = rig.engine.resolve_write_conflict(
@@ -448,7 +546,7 @@ async fn a_clash_at_a_renamed_leaf_meets_the_policy_at_the_renamed_path() {
                 assert_eq!(rig.read_dest("a.txt").await, b"bystander", "{ctx}");
                 assert_eq!(rig.read_dest("b.txt").await, b"b", "{ctx}: kept its name");
                 assert_eq!(
-                    rig.source.exists(&a).await,
+                    rig.source.exists(&app(&a)).await,
                     !route.moves() || kept_old,
                     "{ctx}: a skipped move keeps its source"
                 );
@@ -504,7 +602,7 @@ async fn a_source_pruned_after_admission_leaves_the_rest_landing_named() {
         );
 
         // A renamed source leaves while the transfer waits its turn.
-        rig.source.delete(&b).await.expect("b leaves");
+        rig.source.delete(&app(&b)).await.expect("b leaves");
         let _ = release.send(());
         wait_until_async(WAIT, "the transfer to ask about its sources", || {
             rig.engine.pending_sources_gone(&op_id).is_some()
@@ -527,7 +625,8 @@ async fn a_source_pruned_after_admission_leaves_the_rest_landing_named() {
 // ============================================================================
 
 /// Runs `case` on each of `routes` and expects `want`, with nothing written.
-/// `case` gets a fresh rig and returns the sources and names.
+/// `case` gets a fresh rig (one that journals nothing: a refusal comes before
+/// any journal row) and returns the sources and names.
 async fn refuses_on<F, Fut>(
     routes: &[Route],
     want: impl Fn(&Result<WriteOperationStartResult, WriteOperationError>) -> bool,
@@ -537,7 +636,7 @@ async fn refuses_on<F, Fut>(
     Fut: Future<Output = (Vec<PathBuf>, TransferLeaves)>,
 {
     for &route in routes {
-        let rig = Arc::new(Rig::new(route).await);
+        let rig = Arc::new(Rig::refusing(route).await);
         let (sources, leaves) = case(Arc::clone(&rig)).await;
         let dest_before = rig.dest_names().await;
         let events = Arc::new(CollectorEventSink::new());
@@ -547,7 +646,11 @@ async fn refuses_on<F, Fut>(
         assert!(want(&result), "{route:?}: got {result:?}");
         assert_eq!(rig.dest_names().await, dest_before, "{route:?}: nothing landed");
         for source in &sources {
-            assert!(rig.source.exists(source).await, "{route:?}: {} stays", source.display());
+            assert!(
+                rig.source.exists(&app(source)).await,
+                "{route:?}: {} stays",
+                source.display()
+            );
         }
     }
 }
@@ -598,7 +701,7 @@ async fn a_name_equal_to_an_item_that_keeps_its_own_refuses() {
 async fn a_name_for_an_item_the_transfer_does_not_carry_refuses() {
     refuses_on(&ROUTES, refused(NamedLeavesRefusal::NotASource), |rig| async move {
         let a = rig.file("a.pdf", b"a").await;
-        let ghost = rig.src_dir.join("ghost.pdf");
+        let ghost = under(&rig.src_dir, "ghost.pdf");
         (vec![a.clone()], names(&[(&a, "alpha.pdf"), (&ghost, "ghost.pdf")]))
     })
     .await;
@@ -682,7 +785,7 @@ async fn undoing_a_transfer_naming_each_item_restores_every_original() {
             let ctx = format!("{route:?} sources={count}");
             let rig = Rig::new(route).await;
             let invoice = rig.file("Invoice-X.pdf", b"invoice").await;
-            let folder = rig.src_dir.join("scans");
+            let folder = under(&rig.src_dir, "scans");
             rig.file("scans/page.png", b"page").await;
             let mut sources = vec![invoice.clone(), folder.clone()];
             if count == 3 {
@@ -708,13 +811,109 @@ async fn undoing_a_transfer_naming_each_item_restores_every_original() {
                 "{ctx}: the original name"
             );
             assert_eq!(
-                read_all(&rig.source, &folder.join("page.png")).await,
+                read_all(&rig.source, &under(&folder, "page.png")).await,
                 b"page",
                 "{ctx}: the folder's original name"
             );
             for source in &sources {
-                assert!(rig.source.exists(source).await, "{ctx}: {} is back", source.display());
+                assert!(
+                    rig.source.exists(&app(source)).await,
+                    "{ctx}: {} is back",
+                    source.display()
+                );
             }
         }
     }
+}
+
+/// A both-local transfer between two volumes runs on the native engines, and each
+/// row names the volume its end is on: the source under `root`, the landing under
+/// the second volume, and one undo takes it all back. On Windows `root` is the
+/// system drive alone, so a `D:` landing journaled under it was a path no undo could
+/// reach (#1351).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_transfer_onto_a_second_local_volume_journals_each_end_under_its_own_volume() {
+    use cmdr_operation_log::store::{open_read_connection, read_operation, read_typed_rollback_units};
+    for route in [Route::CopyAcrossLocal, Route::MoveAcrossLocal] {
+        let rig = Rig::new(route).await;
+        let report = rig.file("report.pdf", b"report").await;
+        let op_id = rig.run(vec![report.clone()], TransferLeaves::default()).await;
+
+        let conn = open_read_connection(rig.log().db()).expect("read conn");
+        let header = read_operation(&conn, &op_id).expect("read").expect("journaled");
+        assert_eq!(header.source_volume_id.as_deref(), Some("root"), "{route:?}");
+        assert_eq!(header.dest_volume_id.as_deref(), Some("usb"), "{route:?}");
+        let units = read_typed_rollback_units(&conn, &op_id, i64::MAX, 100).expect("units");
+        assert!(!units.is_empty(), "{route:?}: the landing is journaled");
+        for unit in &units {
+            assert_eq!(unit.source_volume_id, "root", "{route:?}: {unit:?}");
+            assert_eq!(unit.dest_volume_id.as_deref(), Some("usb"), "{route:?}: {unit:?}");
+        }
+        drop(conn);
+
+        rig.undo(&op_id).await;
+        assert!(rig.dest_names().await.is_empty(), "{route:?}: the landing is gone");
+        assert_eq!(
+            read_all(&rig.source, &report).await,
+            b"report",
+            "{route:?}: the original"
+        );
+    }
+}
+
+/// The shipped macOS and Linux shape: `root` reaches both ends (`/` onto
+/// `/Volumes/USB`), so every row, a folder's created dirs included, stays `root`'s
+/// as it always was, and only the header names the second volume (which the undo
+/// gate then asks for: a drive that left refuses the undo, `VolumeUnavailable`).
+/// An older build reads both: the header's ids are the two volumes any cross-volume
+/// copy always named, and the rows are the `root` rows it always wrote.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_transfer_onto_a_volume_mounted_under_root_keeps_every_row_on_root() {
+    use cmdr_operation_log::store::{open_read_connection, read_operation, read_typed_rollback_units};
+    for route in [Route::CopyOntoMountedLocal, Route::MoveOntoMountedLocal] {
+        let rig = Rig::new(route).await;
+        let report = rig.file("report.pdf", b"report").await;
+        rig.file("photos/sub/a.jpg", b"a").await;
+        let photos = under(&rig.src_dir, "photos");
+        let op_id = rig
+            .run(vec![report.clone(), photos.clone()], TransferLeaves::default())
+            .await;
+
+        let conn = open_read_connection(rig.log().db()).expect("read conn");
+        let header = read_operation(&conn, &op_id).expect("read").expect("journaled");
+        assert_eq!(header.source_volume_id.as_deref(), Some("root"), "{route:?}");
+        assert_eq!(header.dest_volume_id.as_deref(), Some("usb"), "{route:?}");
+        let units = read_typed_rollback_units(&conn, &op_id, i64::MAX, 100).expect("units");
+        assert!(units.len() >= 2, "{route:?}: the file and the folder: {units:?}");
+        for unit in &units {
+            assert_eq!(unit.source_volume_id, "root", "{route:?}: {unit:?}");
+            assert_eq!(unit.dest_volume_id.as_deref(), Some("root"), "{route:?}: {unit:?}");
+        }
+        drop(conn);
+
+        rig.undo(&op_id).await;
+        assert!(rig.dest_names().await.is_empty(), "{route:?}: the landing is gone");
+        assert_eq!(read_all(&rig.source, &report).await, b"report", "{route:?}");
+        assert_eq!(
+            read_all(&rig.source, &under(&photos, "sub/a.jpg")).await,
+            b"a",
+            "{route:?}"
+        );
+    }
+}
+
+/// `rel` under a fixture folder: a remote volume's POSIX folder (`/dst`) joins with `/` on
+/// every host, where `Path::join` put a `\` into it on Windows (`/dst\b.txt`, one name to
+/// the typed drivers); a scratch dir joins as its OS spells it.
+fn under(dir: &Path, rel: &str) -> PathBuf {
+    match dir.to_str() {
+        Some(text) if text.starts_with('/') => PathBuf::from(format!("{text}/{rel}")),
+        _ => dir.join(rel),
+    }
+}
+
+/// A fixture's `std::path` value (a scratch dir, a path the engine's `PathBuf` starts
+/// take) as the app path it names, for the volume calls: the file's one crossing.
+fn app(path: &Path) -> Cow<'_, AppPath> {
+    AppPath::legacy_unchecked(path)
 }

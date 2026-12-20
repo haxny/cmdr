@@ -12,6 +12,10 @@ import { multiRenameTree, smokeMultiRename } from './smoke-multi-rename.mjs'
 import { smokeViewer } from './smoke-viewer.mjs'
 import { smokeWrites, writesTree } from './smoke-writes.mjs'
 
+// A zone far from UTC and without DST, set before the module loads: Multi-Rename's dates must
+// come out in the page's zone (jiff's `js` feature asks `Intl`), never UTC.
+process.env.TZ = 'Asia/Kathmandu'
+
 const pkg = resolve(process.argv[2] ?? 'pkg')
 const glue = await import(pathToFileURL(join(pkg, 'cmdr_listing_wasm.js')).href)
 await glue.default({ module_or_path: await readFile(join(pkg, 'cmdr_listing_wasm_bg.wasm')) })
@@ -136,7 +140,12 @@ try {
   }
 
   // The menu bar: a push lands, the bar draws it, and a click names its event.
-  const menu = new glue.DemoMenuBar()
+  // A Windows visitor's bar is Windows' own: no app menu, File first.
+  const windowsBar = new glue.DemoMenuBar('windows').bar()
+  if (windowsBar[0]?.id !== 'menu_file' || windowsBar.some((m) => m.id === 'menu_app')) {
+    fail(`a Windows visitor's bar came back as ${JSON.stringify(windowsBar.map((m) => m.id))}`)
+  }
+  const menu = new glue.DemoMenuBar('macos')
   menu.invoke('update_menu_accelerator', { commandId: 'tab.new', shortcut: '⌃T' })
   const tab = menu.bar().find((m) => m.id === 'menu_tab')
   const newTab = tab?.rows.find((row) => row.id === 'new_tab')

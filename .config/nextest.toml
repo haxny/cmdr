@@ -287,6 +287,18 @@ filter = 'test(indexing::lifecycle::state::tests::disconnect_storm_two_volumes_n
 slow-timeout = { period = "20s", terminate-after = 1 }
 
 [[profile.default.overrides]]
+# A named-leaf sweep that builds a fresh journaling engine and runs a real transfer per
+# cell: 7 volume routes × every policy, 35-odd rigs in one test. macOS runs it in 1.2 s.
+# On Windows each rig's fresh operation-log database is most of the cost: 70–190 ms on the hosted
+# runner's slow-flushing C: (#1427, `docs/tooling/ci.md` § Windows lane), so 4.9 s on the
+# 2-core builder (2026-11-22) and 20 s on the hosted runner (run 45557993954). Windows only,
+# so the cap still bites a wedge everywhere else. (The bidi sweep left this override when
+# its refusals stopped building a journal: `Rig::refusing`.)
+platform = 'cfg(windows)'
+filter = 'test(named_leaves_volume_tests::a_clash_at_a_renamed_leaf_meets_the_policy_at_the_renamed_path)'
+slow-timeout = { period = "30s", terminate-after = 1 }
+
+[[profile.default.overrides]]
 # The two kick tests that wait on a REAL spawned enrichment pass (tauri runtime →
 # blocking pool → SQLite → media writer thread → poll). Their in-test
 # `PASS_LANDS_WITHIN` wait is 10 s (saturation headroom; see its doc — and
@@ -642,6 +654,15 @@ filter = 'test(agent::llm::live_smoke_test::)'
 slow-timeout = { period = "60s", terminate-after = 1 }
 
 [[profile.default.overrides]]
+# The card verdict's eval (`ai::about_verdict_eval_test::verdict_eval`, `#[ignore]`-gated,
+# hand-run with a provider key): hundreds of real LLM calls and a judge call per card,
+# eight at a time. Measured 2026-11-13: writing one cloud class's takes for both prompt
+# variants took 2–5 minutes, judging them 1–3, and the local class's takes about 10. The
+# cap only has to stop a run that hangs.
+filter = 'test(about_verdict_eval_test::verdict_eval)'
+slow-timeout = { period = "600s", terminate-after = 9 }
+
+[[profile.default.overrides]]
 # The SFTP window measurements, read and write (`crates/cmdr-sftp/src/volume/streams_bench.rs`).
 # ❗ Deliberately NOT `#[ignore]`d — the integration lane runs `--run-ignored only`
 # over that whole package, so an ignored measurement would gate CI on a throughput
@@ -767,9 +788,22 @@ inherits = "default"
 success-output = "immediate-final"
 # In CI, fail fast to save time
 fail-fast = true
-# JUnit report for CI integration
+# JUnit report for CI integration. nextest reads `path` relative to the profile's store dir
+# (`target/nextest/<profile>/`), so a bare file name lands at `target/nextest/ci/junit.xml`;
+# a `target/...` path here nests a second `target/nextest/ci/` inside it.
 [profile.ci.junit]
-path = "target/nextest/ci/junit.xml"
+path = "junit.xml"
 
 [profile.default.junit]
-path = "target/nextest/default/junit.xml"
+path = "junit.xml"
+
+[profile.windows-baseline]
+# The Windows builder's whole-workspace run for `scripts/windows-test-baseline`. A cell
+# that skips itself (`cmdr_fs::testing::skip_without_symlinks`) reads as a PASS, so the
+# report keeps every pass's output: the tool counts the skip marker in it, and a run
+# without the symlink privilege shows which cells it never ran.
+inherits = "default"
+fail-fast = false
+[profile.windows-baseline.junit]
+path = "junit.xml"
+store-success-output = true

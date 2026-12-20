@@ -108,6 +108,18 @@
   "@updates.status.installing": {
     "sourceHash": "214ef12"
   },
+  "updates.status.noBuildForThisPlatform": "Vyšla novější verze Cmdru, zatím ale ne pro tento systém. Zkontrolujte to později znovu.",
+  "@updates.status.noBuildForThisPlatform": {
+    "sourceHash": "0644008"
+  },
+  "updates.status.updatedByStore": "Tuto kopii Cmdr udržuje aktuální Microsoft Store.",
+  "@updates.status.updatedByStore": {
+    "sourceHash": "1911f15"
+  },
+  "updates.status.sideloadedPackage": "Tato kopie Cmdr se sama neaktualizuje. Chcete-li ji aktualizovat, nainstalujte novější balíček.",
+  "@updates.status.sideloadedPackage": {
+    "sourceHash": "1f5dc43"
+  },
   "updates.status.managedOff": "Aktualizace Cmdru spravuje tvoje organizace.",
   "@updates.status.managedOff": {
     "sourceHash": "aa342dc"

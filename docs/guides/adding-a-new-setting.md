@@ -10,7 +10,9 @@ Add an entry to `settings-registry.ts`. Name the id after the UI vocabulary (`wh
 `changelog.popupEnabled`):
 
 - `id`, `section` (the sidebar path, for example `['Updates & privacy']` or `['Appearance', 'Listing']`)
-- `label`, `description`: sentence case, friendly, per the style guide
+- `label`, `description`: sentence case, friendly, per the style guide. A long description can go behind an ⓘ after the
+  label (`descriptionInTip`, optionally with a short `summaryKey` line under the label):
+  `apps/desktop/src/lib/settings/DETAILS.md` § "Where the description shows"
 - `keywordsKey`: extra search words so the setting is findable, as a catalog message `settings.<id>.keywords` in
   `en/settings.json` (comma-separated, for example `"changelog, release notes, what’s new"`). Give it a `@key`
   description like its siblings': each language writes its own list, synonyms welcome, not a 1:1 translation. Then
@@ -24,6 +26,11 @@ Add an entry to `settings-registry.ts`. Name the id after the UI vocabulary (`wh
   same store and sync across windows but never render, so **skip step 2 for them**. A once-ever hint's "already shown"
   flag is NOT hidden: it's a row in Advanced's "Hints and warnings" card (`lib/settings/DETAILS.md` § Why once-ever hint
   flags are visible rows).
+- `kind: 'state'` when the value is remembered UI or onboarding state rather than a choice the person made: a hint's
+  "already shown" flag, a nudge stamp, a group left open, an onboarding answer. Hidden or not, it's the analytics
+  dashboard's only way to tell state from a preference (it counts state as a funnel and leaves it out of settings
+  adoption), so tag it. A suppress-this-warning switch the person flips is a preference: no tag. Write the literal
+  `'state'`; the manifest generator ignores anything else (`apps/desktop/scripts/DETAILS.md` § The defaults manifest).
 - `needsCapability: '<capability>'` when the row renders only where the OS offers a feature (the section gates its
   markup on the same `hasCapability`, from `#lib/platform`). The setting then joins the search index only there, so a
   search elsewhere can't land on a card that isn't there. A `hidden` setting still enters search, so a capability-gated
@@ -37,11 +44,9 @@ Add an entry to `settings-registry.ts`. Name the id after the UI vocabulary (`wh
 guide. ❌ Never model one as a `hidden: true` setting to make it findable — that's a `SettingsValues` key nothing ever
 reads or writes, and it's the pattern this replaced.
 
-**A whole PAGE that isn't settings.** A page whose entire content is action rows (the trusted host keys, each with a
-Forget button) has no control whose `section` would put it in the sidebar. ❌ Don't invent an entry here for it: one of
-the page's own `SearchableRow`s carries `anchorsSection: { after: '<the sibling it follows>' }`, and the section tree
-creates the node from that. `ServersSection.rows.ts` is the reference example. A page that does have a control needs
-none of this.
+**Every page needs at least one setting.** Only a setting's `section` puts a page in the sidebar; a `SearchableRow`
+never adds one. A page of action rows alone (a list with a Forget button per row) would need a row to create its node,
+which `settings/DETAILS.md` § "Searchable rows" covers.
 
 Also add the key and its value type to the `SettingsValues` interface in `types.ts`. This isn't optional bookkeeping:
 `SettingDefinition.id` is typed as `SettingId` (= `keyof SettingsValues`), so a registry entry whose id is missing from
@@ -125,8 +130,6 @@ the three and the easiest to reach for wrongly, so before building one read `lib
 2. Gate the markup on `shouldShow('row:…')`, and add the id to the card's `anyVisible(...)` guard. Skip the guard and a
    hit on the row opens the page with every card filtered away.
 3. Nothing else: no `SettingsValues` key, no `SCHEMA_VERSION` bump, no applier case.
-4. Only if the row's page has NO setting at all: add `anchorsSection: { after: '<the sibling subsection it follows>' }`
-   to one of its rows, which is what puts the page in the sidebar. `ServersSection.rows.ts` is the one example.
 
 Skip the row entirely when it only renders under some runtime state (a model being installed, a master toggle being on):
 a search hit that scrolls to a row that isn't there is worse than no hit.

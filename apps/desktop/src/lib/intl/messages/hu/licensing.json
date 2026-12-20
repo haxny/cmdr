@@ -364,6 +364,10 @@
   "@licensing.error.server": {
     "sourceHash": "89870f9"
   },
+  "licensing.error.serverBusy": "A licencszerver most elfoglalt, ezért nem tudta ellenőrizni a kódodat.",
+  "@licensing.error.serverBusy": {
+    "sourceHash": "947a6e2"
+  },
   "licensing.error.serverHint": "Kérlek, próbáld újra később.",
   "@licensing.error.serverHint": {
     "sourceHash": "386b914"
@@ -411,6 +415,30 @@
   "licensing.section.getLicense": "Licenc beszerzése",
   "@licensing.section.getLicense": {
     "sourceHash": "fab19d3"
+  },
+  "licensing.section.includedTitle": "Ami benne van",
+  "@licensing.section.includedTitle": {
+    "sourceHash": "a441e05"
+  },
+  "licensing.section.includedFeatures": "A fájlkezelő összes funkciója",
+  "@licensing.section.includedFeatures": {
+    "sourceHash": "0a54a41"
+  },
+  "licensing.section.includedMacs": "{platform, select, macos {Bármennyi saját Mac, személyes használatra} windows {Bármennyi saját gép, személyes használatra} other {Bármennyi saját számítógép, személyes használatra}}",
+  "@licensing.section.includedMacs": {
+    "sourceHash": "109bfe5"
+  },
+  "licensing.section.includedUpdates": "Automatikus frissítések",
+  "@licensing.section.includedUpdates": {
+    "sourceHash": "147b1b6"
+  },
+  "licensing.section.includedAi": "Cmdr AI, a béta alatt ingyenes, a saját API-kulcsoddal vagy az eszközön",
+  "@licensing.section.includedAi": {
+    "sourceHash": "1fec548"
+  },
+  "licensing.section.commercialNeeded": "Ha munkára használod a Cmdrt, akár alkalmazottként, akár megbízásos munkában vagy a saját vállalkozásodban, kereskedelmi licenc kell hozzá. Előtte legfeljebb 14 napig munka közben is kipróbálhatod.",
+  "@licensing.section.commercialNeeded": {
+    "sourceHash": "a3d7314"
   },
   "licensing.section.typePersonal": "Személyes (ingyenes)",
   "@licensing.section.typePersonal": {

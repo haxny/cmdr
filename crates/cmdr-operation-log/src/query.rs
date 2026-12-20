@@ -27,6 +27,11 @@
 //! interned dir prefixes of item rows to full paths so the frontend never sees a
 //! `dir_id`, except as the item tree's opaque row key ([`TreeRowKey`]).
 //!
+//! ## Where an item landed
+//!
+//! [`landed_at`] answers which operation put the node now at a path there, by the
+//! node, never by the name alone (`DETAILS.md` § "Where an item landed").
+//!
 //! ## The item tree
 //!
 //! [`operation_tree`] answers one window of an operation's tree with its selection
@@ -37,7 +42,7 @@ use rusqlite::Connection;
 use super::store::fold_name;
 use super::store::{
     ITEM_COLUMNS, OPERATION_COLUMNS, OperationItemRow, OperationLogStoreError, OperationRow, fill_inverse_op_ids,
-    join_leaf, map_item_row, map_operation_row, resolve_dir,
+    join_leaf_text, map_item_row, map_operation_row, resolve_dir,
 };
 use super::types::{EntryType, ExecutionStatus, Initiator, ItemOutcome, OpKind, RollbackState, RowRole, SkipReason};
 
@@ -52,6 +57,9 @@ pub use crate::tree::view::{
     OperationTreeRequest, OperationTreeRow, OperationTreeView, TreeCheckbox, TreeRowKey, TreeRowRole, TreeSummaryView,
     TreeTally, UnexpandableReason,
 };
+
+mod landed;
+pub use landed::{LandedAt, landed_at};
 
 /// One window of `op_id`'s item tree (`None` for an unknown op): the rows under the
 /// request's expansion from its offset, with the selection normalized and counted.
@@ -153,11 +161,11 @@ pub struct OperationItemView {
 
 fn view_from_row(conn: &Connection, item: &OperationItemRow) -> Result<OperationItemView, OperationLogStoreError> {
     let (source_volume_id, source_dir) = resolve_dir(conn, item.source_dir_id)?;
-    let source_path = join_leaf(&source_dir, &item.source_name).to_string_lossy().into_owned();
+    let source_path = join_leaf_text(&source_dir, &item.source_name);
     let (dest_volume_id, dest_path) = match (item.dest_dir_id, &item.dest_name) {
         (Some(dir_id), Some(name)) => {
             let (vol, dir) = resolve_dir(conn, dir_id)?;
-            (Some(vol), Some(join_leaf(&dir, name).to_string_lossy().into_owned()))
+            (Some(vol), Some(join_leaf_text(&dir, name)))
         }
         _ => (None, None),
     };

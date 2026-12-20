@@ -158,7 +158,15 @@
       "a tool that handles",
       "some tools",
       "open the tool",
-      "the tool opens"
+      "the tool opens",
+      {
+        "key": "errors.write.folderHoldsUnlistedItems.suggestion",
+        "why": "another S3 program, not a function the AI calls"
+      },
+      {
+        "key": "errors.volume.holdsUnlistedItems",
+        "why": "another S3 program, not a function the AI calls"
+      }
     ],
     "sense": "A function the AI can call (list a folder, search), and its status lines."
   },
@@ -303,6 +311,10 @@
       {
         "key": "suggestedOps.facts.archive",
         "why": "labels the zip a compress suggestion creates, the archive noun"
+      },
+      {
+        "key": "aboutThis.kind.archive",
+        "why": "the file kind on the Tell me about this card, the archive noun"
       }
     ]
   },
@@ -325,7 +337,8 @@
       "ask you to",
       "asks you to",
       "ask for it",
-      "settings ask for"
+      "settings ask for",
+      "ask an administrator"
     ],
     "sense": "A setting option meaning \"ask me every time\"."
   },
@@ -594,7 +607,13 @@
   "cache": {
     "en": "cache",
     "match": ["cache", "caches", "cached"],
-    "sense": "Locally stored data kept to speed things up."
+    "sense": "Locally stored data kept to speed things up.",
+    "notMatch": [
+      {
+        "key": "aboutThis.ownerPlace.caches",
+        "why": "the literal macOS Library folder name Caches, kept as the system names it"
+      }
+    ]
   },
   "calculate": {
     "distinct": ["size"],
@@ -732,6 +751,10 @@
       {
         "key": "errors.write.permissionDenied.suggestion.delete",
         "why": "the Windows branch clears a checkbox (the Read-only attribute), it doesn't empty a field or list"
+      },
+      {
+        "key": "suggestedOps.refusal.sourcesGone.suggestion",
+        "why": "clearing a suggestion from the list removes one item from it (reject it), it doesn't empty the list or a field"
       }
     ],
     "sense": "Emptying a field, a search, an index, or a list of recent items without deleting files."
@@ -814,7 +837,7 @@
     "distinct": ["command-palette"],
     "en": "command",
     "match": ["command", "commands"],
-    "notMatch": ["git command", "mount command"],
+    "notMatch": ["git command", "mount command", "command prompt"],
     "sense": "An action the user can run from the command palette or a menu, or a terminal command."
   },
   "command-line": {
@@ -932,7 +955,7 @@
     "en": "copy",
     "match": ["copy", "copies", "copying", "copied"],
     "note": "\"A copy\" as a noun (the duplicate object) may take a different word than the verb.",
-    "notMatch": ["released copy", "another copy of cmdr", "fresh copy", "this copy will close"],
+    "notMatch": ["released copy", "another copy of cmdr", "fresh copy", "this copy will close", "this copy of cmdr"],
     "sense": "Duplicating files to another location (F5), or copying text or a path to the clipboard."
   },
   "cost": {
@@ -1079,7 +1102,7 @@
     "distinct": ["documents", "download"],
     "en": "Desktop",
     "match": ["desktop"],
-    "notMatch": ["desktop app", "the desktop usually takes", "desktop’s keyboard settings"],
+    "notMatch": ["desktop app", "the desktop usually takes", "desktop’s keyboard settings", "desktop default"],
     "sense": "The macOS Desktop folder (named in lists of protected folders), and the Desktop & Dock settings pane."
   },
   "destination": {
@@ -1243,8 +1266,8 @@
   "dropped-file": {
     "distinct": ["drag"],
     "en": "dropped file",
-    "match": ["dropped file", "dropped files"],
-    "sense": "A file the user dragged into Cmdr from another app and let go of, while or after Cmdr receives it (a browser image, a Mail attachment)."
+    "match": ["dropped file", "dropped files", "dropped item", "dropped items"],
+    "sense": "A file or folder the user dragged into Cmdr from another app and let go of, while or after Cmdr receives it (a browser image, a Mail attachment, a Finder or File Explorer item)."
   },
   "duplicate": {
     "distinct": ["copy"],
@@ -1390,7 +1413,16 @@
     "distinct": ["download"],
     "en": "fetch",
     "match": ["fetch", "fetches", "fetching", "pull", "pulling"],
-    "notMatch": ["git fetch", "fetch disk space", "ollama pull", "pull a model"],
+    "notMatch": [
+      "git fetch",
+      "fetch disk space",
+      "ollama pull",
+      "pull a model",
+      {
+        "key": "aboutThis.removal.rebuildablePackageManager",
+        "why": "a package manager downloading dependencies from the internet, the download sense"
+      }
+    ],
     "sense": "Getting a file from a phone, server, or archive into a temporary copy before viewing it."
   },
   "file": {
@@ -1398,7 +1430,16 @@
     "en": "file",
     "match": ["file", "files"],
     "note": "The macOS menu bar's File menu is Apple's own localized title and may differ from the ordinary word.",
-    "notMatch": ["file change log", "file ops", "file viewer", "file history"],
+    "notMatch": [
+      "file change log",
+      "file ops",
+      "file viewer",
+      "file history",
+      {
+        "key": "settings.appearance.menuBar.description",
+        "why": "\"File\" names the menu-bar menu, whose title is each locale's menu.bar.file (Apple's own word: de Ablage, nl Archief, sv Arkiv)"
+      }
+    ],
     "sense": "A file on disk."
   },
   "file-handle": {
@@ -1460,7 +1501,7 @@
     "distinct": ["extension"],
     "en": "Finder extension",
     "match": ["finder extension", "finder extensions"],
-    "sense": "Cmdr's opt-in add-on that puts its item at the top level of Finder's right-click menu: a macOS app extension, not a file name's ending."
+    "sense": "Cmdr's opt-in add-on that puts its item at the top level of Finder's right-click menu: a macOS app extension, not a filename's ending."
   },
   "fingerprint": {
     "distinct": ["host-key"],
@@ -1724,7 +1765,16 @@
     "distinct": ["unix-group"],
     "en": "group",
     "match": ["group", "groups"],
-    "notMatch": ["group id", "group ids", "other groups", "users & groups"],
+    "notMatch": [
+      "group id",
+      "group ids",
+      "other groups",
+      "users & groups",
+      {
+        "key": "aboutThis.ownerPlace.groupContainers",
+        "why": "the literal macOS Library folder name Group Containers, kept as the system names it"
+      }
+    ],
     "sense": "A labelled group of rows or items (the volume switcher's Network group, a tool group in an Ask Cmdr answer)."
   },
   "guest": {
@@ -1766,7 +1816,16 @@
       "simply hidden",
       "these folders are hidden",
       "hidden path segments",
-      "images from the web are hidden"
+      "images from the web are hidden",
+      {
+        "key": "settings.appearance.menuBar.opt.hidden",
+        "why": "the menu bar kept out of view (the hide sense), not a hidden file"
+      },
+      {
+        "key": "settings.appearance.menuBar.description",
+        "why": "\"Hidden\" is the menu bar kept out of view (the hide sense), not a hidden file"
+      },
+      "fuse_hidden"
     ],
     "sense": "A file or folder macOS doesn't show by default (dotfiles, the hidden flag)."
   },
@@ -1888,7 +1947,7 @@
     "match": ["=include", "include all files"],
     "notMatch": [
       {
-        "key": "settings.fileOperations.macOnlyFiles.opt.include",
+        "key": "settings.fileOperations.osJunkFiles.opt.include",
         "why": "The Mac-only hidden files setting's option to copy those files along, not an AI suggestion's tick box."
       }
     ],
@@ -2054,7 +2113,13 @@
   "learn-more": {
     "en": "learn more",
     "match": ["more about", "learn more"],
-    "sense": "An info link or button that explains a setting further."
+    "sense": "An info link or button that explains a setting further.",
+    "notMatch": [
+      {
+        "key": "aboutThis.continueInAskCmdr.draft",
+        "why": "the user's own question to the assistant (Tell me more about this), not an info link"
+      }
+    ]
   },
   "leave-alone": {
     "distinct": ["skip", "keep"],
@@ -2113,7 +2178,26 @@
     "distinct": ["symlink"],
     "en": "link",
     "match": ["link", "links"],
-    "notMatch": ["symbolic link", "symbolic links", "symlink", "symlinks", "linked worktree", "link loop"],
+    "notMatch": [
+      "symbolic link",
+      "symbolic links",
+      "symlink",
+      "symlinks",
+      "linked worktree",
+      "link loop",
+      {
+        "key": "errors.write.linksNotSupported.title",
+        "why": "\"links\" here are symbolic links (the symlink concept), shortened in a title"
+      },
+      {
+        "key": "errors.write.linksNotSupported.suggestion",
+        "why": "\"the link\" here is the symbolic link the message names (the symlink concept)"
+      },
+      {
+        "key": "goToPath.dialog.throughLinkHint",
+        "why": "\"a link\" here is the symbolic link the \"..\" follows (the symlink concept), shortened in prose"
+      }
+    ],
     "note": "The DFS sense (a folder in an SMB share that points to another server: `*.linkTargetUnreachable`, `*.linkNeedsConsent`, the SMB link sign-ins) shares the word: Windows and Samba call it a DFS link. A filesystem symlink is the `symlink` concept.",
     "sense": "A reference that leads somewhere else: a hyperlink in a document, a shareable web address (a share link, a Google Drive link), or a DFS link in an SMB share that leads to a folder on another server."
   },
@@ -2192,7 +2276,20 @@
     "distinct": ["operation-log"],
     "en": "log",
     "match": ["log", "logs", "log file", "logging"],
-    "notMatch": ["log in", "logging out", "llm-logs", "operation log"],
+    "notMatch": [
+      "log in",
+      "logging out",
+      "llm-logs",
+      "operation log",
+      {
+        "key": "aboutThis.ownerPlace.logs",
+        "why": "the literal macOS Library folder name Logs, kept as the system names it"
+      },
+      {
+        "key": "operationLog.skipReason.unreadablePath",
+        "why": "the log here is the operation log this dialog shows, so each language names that feature, not the diagnostic log file"
+      }
+    ],
     "sense": "Cmdr's on-disk diagnostic log file, and the Logging settings."
   },
   "look-inside": {
@@ -2309,7 +2406,8 @@
     "distinct": ["folder", "model"],
     "en": "library",
     "match": ["library", "model library"],
-    "sense": "A provider's catalog of downloadable models (the Ollama library)."
+    "sense": "A provider's catalog of downloadable models (the Ollama library).",
+    "notMatch": ["your library", "library folder"]
   },
   "modified": {
     "distinct": ["create"],
@@ -2388,7 +2486,16 @@
     "distinct": ["rename"],
     "en": "Name",
     "match": ["name", "names", "filename", "filenames"],
-    "notMatch": ["your name or email", "what name this", "host name", "names more than one item"],
+    "notMatch": [
+      "your name or email",
+      "what name this",
+      "host name",
+      "names more than one item",
+      {
+        "key": "aboutThis.download.linkedFrom",
+        "why": "the verb: the record names (mentions) a page"
+      }
+    ],
     "sense": "A file's name; also the Name column header and a saved server's name field."
   },
   "nas": {
@@ -2752,10 +2859,18 @@
     "sense": "A network port number, or a USB port."
   },
   "preferences": {
-    "distinct": ["settings"],
+    "distinct": ["settings", "usb-preferences"],
     "en": "Preferences",
     "match": ["preferences"],
-    "sense": "An OS or device Preferences label the user must find (Android's USB Preferences)."
+    "sense": "GNOME's name for an app's settings window and its menu row: the `linuxGnome` branch of Cmdr's settings window title, menu row, and every pointer to it (“in Preferences”, “Preferences > AI”).",
+    "notMatch": [
+      "usb preferences",
+      {
+        "key": "aboutThis.ownerPlace.preferences",
+        "why": "the literal macOS Library folder name Preferences, kept as the system names it"
+      }
+    ],
+    "note": "Take GNOME's own word in your language (Nautilus' `_Preferences` row, `gnome-nautilus/nautilus.po`); it often differs from the macOS word the `settings` ruling holds."
   },
   "preset": {
     "distinct": ["custom", "default"],
@@ -2839,7 +2954,8 @@
     "distinct": ["dialog", "query"],
     "en": "prompt",
     "match": ["prompt", "prompts"],
-    "sense": "A dialog asking the user something (a system prompt), or the text sent to an AI model."
+    "sense": "A dialog asking the user something (a system prompt), or the text sent to an AI model.",
+    "notMatch": ["command prompt"]
   },
   "properties": {
     "distinct": ["get-info"],
@@ -2863,7 +2979,7 @@
     "distinct": ["undo", "rollback"],
     "en": "Put back",
     "match": ["put back", "puts back", "putting back", "put them back"],
-    "sense": "Returning trashed items, or old file names, to where they were."
+    "sense": "Returning trashed items, or old filenames, to where they were."
   },
   "query": {
     "distinct": ["search"],
@@ -3063,7 +3179,55 @@
       "=remove key",
       "remove saved password",
       "remove the app",
-      "remove these yourself"
+      "remove these yourself",
+      {
+        "key": "aboutThis.section.removal",
+        "why": "deleting the item (what removing it means), the delete sense"
+      },
+      {
+        "key": "aboutThis.unavailable.notFound",
+        "why": "the item was moved or deleted, the delete sense"
+      },
+      {
+        "key": "aboutThis.removal.removesApp",
+        "why": "deleting the app, the delete sense"
+      },
+      {
+        "key": "aboutThis.removal.removesAppDataLeft",
+        "why": "deleting the app, the delete sense"
+      },
+      {
+        "key": "aboutThis.removal.linkOnly",
+        "why": "deleting the link, the delete sense"
+      },
+      {
+        "key": "aboutThis.removal.holdsRepoHistory",
+        "why": "deleting the .git folder, the delete sense"
+      },
+      {
+        "key": "aboutThis.removal.inGitHistory",
+        "why": "deleting a file, the delete sense"
+      },
+      {
+        "key": "ai.cloudConsent.aboutThis.item.removal",
+        "why": "deleting the item, the delete sense"
+      },
+      {
+        "key": "commands.fileTellMeAbout.description",
+        "why": "deleting the item, the delete sense"
+      },
+      {
+        "key": "errors.write.folderHoldsUnlistedItems.suggestion",
+        "why": "deleting the unlisted objects from the bucket, the delete sense"
+      },
+      {
+        "key": "errors.volume.holdsUnlistedItems",
+        "why": "deleting the unlisted objects from the bucket, the delete sense"
+      },
+      {
+        "key": "fileOperations.transferProgress.titleRollingBackCopy",
+        "why": "a copy's rollback deletes the files it wrote, the delete sense"
+      }
     ],
     "sense": "Taking something out of a list or setting (a favorite, a host, a folder from indexing) without deleting files."
   },
@@ -3170,7 +3334,14 @@
     "distinct": ["put-back", "undo", "rollback", "reset"],
     "en": "restore",
     "match": ["restore", "restores", "restored", "restoring"],
-    "notMatch": ["politely restored", "restore defaults"],
+    "notMatch": [
+      "politely restored",
+      "restore defaults",
+      {
+        "key": "ui.demoWindow.restore",
+        "why": "The window caption button that un-maximizes a window (Windows Restore Down), not getting a file or state back; each locale takes its Windows tooltip word."
+      }
+    ],
     "sense": "Getting a file or an earlier state back from somewhere that kept it (a document revision, a cloud service's trash, a backup)."
   },
   "resume": {
@@ -3256,7 +3427,13 @@
     "distinct": ["keep"],
     "en": "save",
     "match": ["save", "saves", "saved", "saving"],
-    "sense": "Storing something (a file, a setting, a password) so it persists."
+    "sense": "Storing something (a file, a setting, a password) so it persists.",
+    "notMatch": [
+      {
+        "key": "aboutThis.ownerPlace.savedState",
+        "why": "the literal macOS Library folder name Saved Application State, kept as the system names it"
+      }
+    ]
   },
   "save-panel": {
     "en": "save panel",
@@ -3355,7 +3532,15 @@
     "en": "Send",
     "match": ["send", "sends", "sending", "sent"],
     "note": "A button, a dialog title, and a verb in prose can take different forms.",
-    "notMatch": ["whoever sent it", "start sending", "sent to the background"],
+    "notMatch": [
+      "whoever sent it",
+      "start sending",
+      "sent to the background",
+      {
+        "key": "suggestedOps.destinationLandsOn",
+        "why": "“A link sends the files to another drive” means the symlink leads them there, not sending a report or data to the developer or an AI provider"
+      }
+    ],
     "sense": "Sending a report, feedback, or data to the developer or an AI provider."
   },
   "server": {
@@ -3378,7 +3563,7 @@
     "sense": "An online service (an AI provider, a cloud-sync service)."
   },
   "settings": {
-    "distinct": ["system-settings"],
+    "distinct": ["system-settings", "preferences"],
     "en": "Settings",
     "match": ["settings", "setting"],
     "notMatch": ["higher settings", "setting up", "setting it up", "desktop’s keyboard settings"],
@@ -3708,7 +3893,15 @@
     "distinct": ["save", "write"],
     "en": "store",
     "match": ["store", "stores", "stored", "storing"],
-    "notMatch": ["ds_store"],
+    "notMatch": [
+      "ds_store",
+      "app store",
+      {
+        "key": "aboutThis.unknown.onlineOnly",
+        "why": "stored online only names the online-only state, not where a name or data lives on a drive"
+      },
+      "microsoft store"
+    ],
     "sense": "Where data or a name physically lives (a destination that can't store a name, a file stored on a drive, a password stored in the keychain)."
   },
   "streaming": {
@@ -3838,7 +4031,8 @@
     "distinct": ["powershell"],
     "en": "terminal",
     "match": ["terminal", "open terminal here"],
-    "sense": "A terminal app in general, and Apple's Terminal app by name."
+    "sense": "A terminal app in general, and Apple's Terminal app by name.",
+    "notMatch": ["windows terminal"]
   },
   "text-editor": {
     "distinct": ["edit"],
@@ -4066,7 +4260,13 @@
   "untouched": {
     "en": "untouched",
     "match": ["untouched"],
-    "sense": "Files Cmdr guarantees it didn't change (the originals after a failed transfer)."
+    "sense": "Files Cmdr guarantees it didn't change (the originals after a failed transfer).",
+    "notMatch": [
+      {
+        "key": "aboutThis.label.unchanged",
+        "why": "a row label for the share of a folder unchanged in a year, not files Cmdr guarantees it didn't change"
+      }
+    ]
   },
   "up-to-date": {
     "distinct": ["update", "outdated"],
@@ -4323,5 +4523,25 @@
     "en": "private key",
     "match": ["private key", "private keys"],
     "sense": "The secret half of an SSH or other key pair, which Cmdr keeps away from the AI."
+  },
+  "usb-preferences": {
+    "en": "USB Preferences",
+    "match": ["usb preferences"],
+    "sense": "Android's USB Preferences screen: a label on the user's phone that Cmdr quotes so they can find it.",
+    "distinct": ["preferences"],
+    "note": "Quote the label the user's phone shows in your language; no pile source carries Android's strings."
+  },
+  "mac-os-extended": {
+    "en": "Mac OS Extended",
+    "match": ["mac os extended"],
+    "sense": "Apple's HFS+ volume format as Disk Utility names it, which Apple localizes in some languages and keeps English in others.",
+    "distinct": ["file-system", "format"],
+    "note": "Take the name from Disk Utility's format menu (StorageKit `Localizable.loctable`, key `HFS Not Journaled`), never from a key description."
+  },
+  "main-menu": {
+    "en": "Main menu",
+    "match": ["main menu"],
+    "sense": "The three-line button at the end of the tab row on Windows and Linux that holds every menu-bar menu as submenus; GNOME's Main Menu.",
+    "distinct": ["menu"]
   }
 }

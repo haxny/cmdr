@@ -18,10 +18,12 @@ use tokio::time::Duration;
 
 use crate::file_system::Volume;
 use crate::file_system::volume::manager::get_volume_manager;
+use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::deadline::{DeadlineError, blocking_with_timeout, timeout_detached_typed};
 use cmdr_operation_log::types::{Initiator, OperationId};
 
 use super::expand_tilde;
+use crate::commands::wire_path;
 use crate::file_system::volume::manager::path_routes_over_its_parent;
 
 /// Picks the source volume for a scan preview.
@@ -44,11 +46,12 @@ async fn scan_preview_source_volume(
     volume_id: &str,
     first_source: Option<&PathBuf>,
 ) -> Result<Option<Arc<dyn Volume>>, ScanPreviewRefusal> {
-    // The `.zip` file itself is scanned as a plain file (one entry), never its
-    // contents, which is why the gate asks about a path INSIDE a route rather
-    // than about a `.zip` component.
-    let is_routed_candidate = first_source.is_some_and(|first| path_routes_over_its_parent(first));
-    let routed_source = if is_routed_candidate {
+    // The `.zip` file itself is scanned as a plain file (one entry), never its contents, which is why the gate
+    // asks about a path INSIDE a route. The route reads the text's app path (no app path: the parent).
+    let routed_path = first_source
+        .filter(|f| path_routes_over_its_parent(f))
+        .and_then(|f| wire_path::app_path(f.to_str()?).ok()?);
+    let routed_source = if let Some(owned_source) = routed_path {
         // Bounded, because confirming a REMOTE archive boundary is real network
         // I/O and this runs BEFORE the preview exists — so the scan watchdog,
         // which bounds everything after, cannot cover it, and a wedged share
@@ -56,7 +59,6 @@ async fn scan_preview_source_volume(
         // A deadline here degrades to the parent volume below, which reaches a
         // terminal outcome the ordinary way.
         let owned_id = volume_id.to_string();
-        let owned_source = first_source.expect("candidate implies a source").clone();
         let resolved = timeout_detached_typed(
             Duration::from_secs(15),
             || DeadlineError::TimedOut,
@@ -87,34 +89,36 @@ async fn scan_preview_source_volume(
 
 /// Rejects a local write op that touches a path a ROUTE serves (an archive, a
 /// repo's virtual `.git` trees, a restic repo's `Browse snapshots`), with the
-/// typed read-only refusal: there's no file for `std::fs` to act on.
+/// typed read-only refusal: there's no file for `std::fs` to act on. Every question
+/// confirms (❌ never the permissive `path_routes_over_its_parent`): a stat and magic
+/// sniff, the portal switch, a read of the repo folder. So a real `foo.zip/`,
+/// `.git/branches/`, or non-repo `Browse snapshots` takes writes.
 ///
-/// Every question confirms (❌ never the permissive `path_routes_over_its_parent`):
-/// a stat and magic sniff, the portal switch, a read of the repo folder. So a
-/// real `foo.zip/`, `.git/branches/`, or non-repo `Browse snapshots` takes writes.
-///
-/// `side` says which half of the transfer these paths are, because the two are
-/// different sentences: a move OFF a snapshot is refused by its SOURCE, and
-/// telling that user to choose a different destination names the half that was
-/// fine. Callers that check both halves ask twice, once per side.
-///
-/// A backend safety net behind the frontend's read-only capability gating. The
-/// transfers that legitimately cross a route (extract-out, copy out of a
-/// snapshot, writing into a zip) run through `copy_between_volumes`, which routes
-/// to the read-only volume, ❌ never this fast path.
+/// `side` says which half of the transfer these paths are: a move OFF a snapshot is
+/// refused by its SOURCE, and telling that user to choose a different destination names
+/// the half that was fine. Callers that check both halves ask twice, once per side. A
+/// backend safety net behind the frontend's read-only capability gating: the transfers
+/// that legitimately cross a route (extract-out, copy out of a snapshot, writing into a
+/// zip) run through `copy_between_volumes`, ❌ never this fast path. Boot disk only: ❗ a
+/// path with NO native spelling (a scheme path, a POSIX `/x` on Windows, a name Win32
+/// can't store) is REFUSED, fail closed, as no route question can be asked of it.
 fn reject_if_routed_over_a_parent<'a>(
-    paths: impl IntoIterator<Item = &'a PathBuf>,
+    paths: impl IntoIterator<Item = &'a AppPathBuf>,
     side: ReadOnlySide,
 ) -> Result<(), WriteOperationError> {
-    for path in paths {
-        // Only a path INSIDE an archive is read-only. The `.zip` file itself is a
-        // regular file — copying/moving/deleting/trashing it must work.
-        if cmdr_archive::path_is_inside_archive(path)
-            || crate::file_system::git::wiring::portal_serves(path)
-            || crate::file_system::restic::wiring::local_path_is_in_a_restic_view(path)
+    for app in paths {
+        let text = || app.as_str().to_owned();
+        let path = app.to_native().map_err(|why| WriteOperationError::IoError {
+            message: cmdr_fs::error_detail::ErrorDetail::path_then(text(), format!(": {why}, no local file")),
+            path: text(),
+        })?;
+        // Only a path INSIDE an archive is read-only; the `.zip` file itself is a regular file.
+        if cmdr_archive::path_is_inside_archive(&path)
+            || crate::file_system::git::wiring::portal_serves(&path)
+            || crate::file_system::restic::wiring::local_path_is_in_a_restic_view(&path)
         {
             return Err(WriteOperationError::ReadOnlyDevice {
-                path: path.to_string_lossy().into_owned(),
+                path: text(), // The text the pane sent, as it always named the refusal.
                 device_name: None,
                 side,
             });
@@ -219,22 +223,53 @@ fn expand_parent(volume_id: Option<&str>, parent_path: &str) -> String {
 // ============================================================================
 
 /// Turns a same-`root` move request into backend arguments: tilde-expanded
-/// paths and the default config. A transfer that touches a routed namespace on
-/// either end doesn't belong on the local fast path (a copy out of a zip or a
-/// snapshot routes through `copy_between_volumes`; writing INTO either is
-/// read-only), so it is refused here.
+/// paths read at the edge (`wire_path`: a `..` source refuses the move), the
+/// destination anchored on the boot volume, and the default config. A transfer
+/// that touches a routed namespace on either end doesn't belong on the local
+/// fast path (a copy out of a zip or a snapshot routes through
+/// `copy_between_volumes`; writing INTO either is read-only), so it is refused
+/// here.
 fn local_transfer_request(
     sources: &[String],
     destination: &str,
     config: Option<WriteOperationConfig>,
-) -> Result<(Vec<PathBuf>, PathBuf, WriteOperationConfig), WriteOperationError> {
-    let sources: Vec<PathBuf> = sources.iter().map(|s| PathBuf::from(expand_tilde(s))).collect();
-    let destination = PathBuf::from(expand_tilde(destination));
+) -> Result<(Vec<AppPathBuf>, AppPathBuf, WriteOperationConfig), WriteOperationError> {
+    let sources = tilde_expanded_checked(sources)?;
+    let destination = same_root_destination(destination)?;
     // Twice, so the refusal names the half that actually refused rather than
     // whichever path the loop happened to reach first.
     reject_if_routed_over_a_parent(sources.iter(), ReadOnlySide::Source)?;
     reject_if_routed_over_a_parent(std::iter::once(&destination), ReadOnlySide::Destination)?;
     Ok((sources, destination, config.unwrap_or_default()))
+}
+
+/// Sources a local start takes: each tilde expanded, then read at the command edge.
+fn tilde_expanded_checked(sources: &[String]) -> Result<Vec<AppPathBuf>, WriteOperationError> {
+    let expanded: Vec<String> = sources.iter().map(|s| expand_tilde(s)).collect();
+    Ok(wire_path::start_paths(expanded.iter().map(String::as_str))?)
+}
+
+/// A same-`root` move's destination, the Move dialog's VOLUME-RELATIVE box text, as the app
+/// path the start takes, anchored on the boot volume's root (`wire_path::start_destination`):
+/// on Windows that root is `C:/`, so `/Users/x` is `C:/Users/x`; on macOS and Linux it's `/`,
+/// and the path is the one sent. With no boot volume registered (a test), the text as sent,
+/// tilde expanded. A `..` in it was resolved before this (`wire_path::transfer_destination`).
+fn same_root_destination(text: &str) -> Result<AppPathBuf, WriteOperationError> {
+    same_root_destination_on(get_volume_manager().get(cmdr_fs::volume::DEFAULT_VOLUME_ID), text)
+}
+
+/// [`same_root_destination`] on a given boot volume (`~` expanded on a local root, as a
+/// copy's destination is).
+fn same_root_destination_on(root: Option<Arc<dyn Volume>>, text: &str) -> Result<AppPathBuf, WriteOperationError> {
+    let Some(root) = root else {
+        return Ok(wire_path::start_path(&expand_tilde(text))?);
+    };
+    let expanded = if root.local_path().is_some() {
+        expand_tilde(text)
+    } else {
+        text.to_owned()
+    };
+    Ok(wire_path::start_destination(root.root(), &expanded)?)
 }
 
 /// Uses rename() for same-filesystem (instant), copy+delete for cross-filesystem.
@@ -248,17 +283,30 @@ pub async fn move_files(
     config: Option<WriteOperationConfig>,
     initiator: Initiator,
 ) -> Result<WriteOperationStartResult, WriteOperationError> {
+    let events: Arc<dyn OperationEventSink> = Arc::new(TauriEventSink::new(app));
+    move_files_with(events, sources, destination, config, initiator).await
+}
+
+/// [`move_files`] with the sink passed in.
+async fn move_files_with(
+    events: Arc<dyn OperationEventSink>,
+    sources: Vec<String>,
+    destination: String,
+    config: Option<WriteOperationConfig>,
+    initiator: Initiator,
+) -> Result<WriteOperationStartResult, WriteOperationError> {
     // Before `install` there is no engine to start on: refuse, never write.
     let engine = operations().map_err(refuse_not_installed)?;
+    // The Move dialog's box: a typed `..` resolves where its probes resolve it.
+    let destination = wire_path::transfer_destination(cmdr_fs::volume::DEFAULT_VOLUME_ID, destination).await?;
     let (sources, destination, config) = local_transfer_request(&sources, &destination, config)?;
 
     // Same-`root` local move (the FE uses `move_between_volumes` whenever the
     // source and destination volumes differ), so no ejectable volume here.
-    let events: Arc<dyn OperationEventSink> = Arc::new(TauriEventSink::new(app));
-    engine
+    let started = engine
         .move_files_start(
             events,
-            sources,
+            sources.clone(),
             destination,
             config,
             vec![],
@@ -270,7 +318,8 @@ pub async fn move_files(
             // boot volume and no drive can leave under it.
             None,
         )
-        .await
+        .await;
+    crate::clipboard::cut_paste::claimed_by_start(started, &sources)
 }
 
 /// Recursively deletes files and directories. Same events as `move_files`.
@@ -284,20 +333,33 @@ pub async fn delete_files(
     config: Option<WriteOperationConfig>,
     initiator: Initiator,
 ) -> Result<WriteOperationStartResult, WriteOperationError> {
+    let events: Arc<dyn OperationEventSink> = Arc::new(TauriEventSink::new(app));
+    delete_files_with(events, sources, volume_id, config, initiator).await
+}
+
+/// [`delete_files`] with the sink passed in.
+async fn delete_files_with(
+    events: Arc<dyn OperationEventSink>,
+    sources: Vec<String>,
+    volume_id: Option<String>,
+    config: Option<WriteOperationConfig>,
+    initiator: Initiator,
+) -> Result<WriteOperationStartResult, WriteOperationError> {
     // Before `install` there is no engine to start on: refuse, never write.
     let engine = operations().map_err(refuse_not_installed)?;
     let is_local = volume_id.as_deref().unwrap_or("root") == "root";
-    let sources: Vec<PathBuf> = if is_local {
-        sources.iter().map(|s| PathBuf::from(expand_tilde(s))).collect()
+    // Read at the command edge (`wire_path`): `x/link/` names the link, and a `..`
+    // refuses the whole delete before anything goes.
+    let sources = if is_local {
+        tilde_expanded_checked(&sources)?
     } else {
-        sources.iter().map(PathBuf::from).collect()
+        wire_path::start_paths(sources.iter().map(String::as_str))?
     };
     let config = config.unwrap_or_default();
 
     // Deleting an entry INSIDE an archive routes to the managed archive-edit
     // driver inside `delete_files_start` (a `{ delete }` changeset), so no
     // rejection here. The `.zip` file itself deletes on the normal path.
-    let events: Arc<dyn OperationEventSink> = Arc::new(TauriEventSink::new(app));
     engine
         .delete_files_start(events, sources, config, volume_id, initiator, None)
         .await
@@ -318,11 +380,7 @@ pub fn check_home_folder_guard(
 ) -> Option<WriteOperationError> {
     let engine = operations().ok()?;
     let volume_id = volume_id.unwrap_or_else(|| "root".to_string());
-    let sources: Vec<PathBuf> = if volume_id == "root" {
-        sources.iter().map(|s| PathBuf::from(expand_tilde(s))).collect()
-    } else {
-        sources.iter().map(PathBuf::from).collect()
-    };
+    let sources = wire_path::pre_check_rows(&sources, volume_id == "root");
     engine.home_folder_guard(&volume_id, &sources, action)
 }
 
@@ -338,7 +396,7 @@ pub async fn trash_files(
 ) -> Result<WriteOperationStartResult, WriteOperationError> {
     // Before `install` there is no engine to start on: refuse, never write.
     let engine = operations().map_err(refuse_not_installed)?;
-    let sources: Vec<PathBuf> = sources.iter().map(|s| PathBuf::from(expand_tilde(s))).collect();
+    let sources = tilde_expanded_checked(&sources)?;
     let config = config.unwrap_or_default();
 
     // Trashing an entry inside a routed namespace is a mutation of the thing that
@@ -408,18 +466,13 @@ pub async fn start_scan_preview(
     // a compress's samples a compressed-size estimate (local sources only).
     purpose: ScanPreviewPurpose,
     // What the transfer will leave out, so the totals match what it writes
-    // (`cmdr_fs::mac_only_files`). `None` (a delete) is `Include`.
-    mac_only_files: Option<cmdr_fs::mac_only_files::MacOnlyFiles>,
+    // (`cmdr_fs::os_junk_files`). `None` (a delete) is `Include`.
+    os_junk_files: Option<cmdr_fs::os_junk_files::OsJunkFiles>,
 ) -> Result<ScanPreviewStartResult, ScanPreviewRefusal> {
     let volume_id = source_volume_id.unwrap_or_else(|| "root".to_string());
     let is_local = volume_id == "root";
 
-    // Only expand tilde for local paths
-    let sources: Vec<PathBuf> = if is_local {
-        sources.iter().map(|s| PathBuf::from(expand_tilde(s))).collect()
-    } else {
-        sources.iter().map(PathBuf::from).collect()
-    };
+    let sources = wire_path::pre_check_rows(&sources, is_local);
 
     let source_volume = scan_preview_source_volume(&volume_id, sources.first()).await?;
 
@@ -435,7 +488,7 @@ pub async fn start_scan_preview(
         volume_id,
         progress_interval,
         purpose,
-        mac_only_files.unwrap_or_default(),
+        os_junk_files.unwrap_or_default(),
     )
 }
 
@@ -510,8 +563,21 @@ pub fn answer_locked_sources(operation_id: String, answer: LockedSourcesAnswer) 
 mod write_ops_restic_test;
 
 #[cfg(test)]
+#[path = "write_ops_wire_path_test.rs"]
+mod write_ops_wire_path_test;
+
+#[cfg(test)]
+#[path = "write_ops_destination_test.rs"]
+mod write_ops_destination_test;
+
+#[cfg(test)]
 mod tests {
     use super::*;
+    use cmdr_fs::app_path;
+    /// [`reject_if_routed_over_a_parent`] for one native path, as a start's typed one.
+    pub(super) fn routed_refusal(path: &std::path::Path, side: ReadOnlySide) -> Result<(), WriteOperationError> {
+        reject_if_routed_over_a_parent(std::iter::once(&cmdr_operations::testing::app_path_of(path)), side)
+    }
 
     #[test]
     fn reject_if_routed_over_a_parent_flags_a_path_inside_a_zip() {
@@ -522,8 +588,7 @@ mod tests {
 
         // A path INSIDE the archive is refused with a typed read-only error...
         let inner = zip.join("inner.txt");
-        let err = reject_if_routed_over_a_parent(std::iter::once(&inner), ReadOnlySide::Source)
-            .expect_err("archive-inner path must be refused");
+        let err = routed_refusal(&inner, ReadOnlySide::Source).expect_err("archive-inner path must be refused");
         assert!(
             matches!(err, WriteOperationError::ReadOnlyDevice { .. }),
             "expected ReadOnlyDevice, got {err:?}"
@@ -531,12 +596,12 @@ mod tests {
 
         // ...while a plain local sibling passes (proves the guard, not a blanket reject).
         let plain = dir.path().join("plain.txt");
-        assert!(reject_if_routed_over_a_parent(std::iter::once(&plain), ReadOnlySide::Source).is_ok());
+        assert!(routed_refusal(&plain, ReadOnlySide::Source).is_ok());
 
         // ...AND the `.zip` FILE ITSELF passes: copying/moving/deleting/trashing a
         // zip file is a normal file op, not a write INSIDE the archive.
         assert!(
-            reject_if_routed_over_a_parent(std::iter::once(&zip), ReadOnlySide::Source).is_ok(),
+            routed_refusal(&zip, ReadOnlySide::Source).is_ok(),
             "the .zip file itself must not be refused"
         );
     }
@@ -555,21 +620,18 @@ mod tests {
         let snapshot = dir.join(".git/branches/main/README.md");
 
         git::wiring::set_virtual_portal_enabled(true);
-        let err = reject_if_routed_over_a_parent(std::iter::once(&snapshot), ReadOnlySide::Source)
-            .expect_err("a snapshot path must be refused");
+        let err = routed_refusal(&snapshot, ReadOnlySide::Source).expect_err("a snapshot path must be refused");
         assert!(
             matches!(err, WriteOperationError::ReadOnlyDevice { .. }),
             "expected ReadOnlyDevice, got {err:?}"
         );
 
         // The real files under `.git/` are the parent volume's, always writable.
-        assert!(
-            reject_if_routed_over_a_parent(std::iter::once(&dir.join(".git/config")), ReadOnlySide::Source).is_ok()
-        );
+        assert!(routed_refusal(&dir.join(".git/config"), ReadOnlySide::Source).is_ok());
 
         git::wiring::set_virtual_portal_enabled(false);
         assert!(
-            reject_if_routed_over_a_parent(std::iter::once(&snapshot), ReadOnlySide::Source).is_ok(),
+            routed_refusal(&snapshot, ReadOnlySide::Source).is_ok(),
             "with the portal off there is no route to protect"
         );
         git::wiring::set_virtual_portal_enabled(true);
@@ -582,9 +644,9 @@ mod tests {
         use crate::file_system::volume::InMemoryVolume;
         use crate::file_system::volume::manager::test_support::TestVolumeRegistration;
 
-        let dir = tempfile::tempdir().expect("tempdir");
-        let zip = dir.path().join("bundle.zip");
-        std::fs::write(&zip, b"PK\x03\x04rest").expect("write zip magic");
+        let dir = crate::test_support::AppTestDir::new("scan_preview_route");
+        std::fs::write(dir.native().join("bundle.zip"), b"PK\x03\x04rest").expect("write zip magic");
+        let sent = |name: &str| format!("{}/{name}", dir.app_path().as_str()); // a row's text, `C:/…` on Windows
 
         // resolve needs the parent drive registered to build the ArchiveVolume.
         // The `.zip` is a real temp file, so the parent is LOCAL (std::fs confirm).
@@ -597,15 +659,15 @@ mod tests {
         // An archive-inner source resolves to the ArchiveVolume (its root() is the
         // `.zip`), so the preview scans INSIDE the zip instead of via `std::fs`
         // (which would find 0 files and stall extract-out).
-        let inner = zip.join("inner.txt");
+        let inner = PathBuf::from(sent("bundle.zip/inner.txt"));
         let source = scan_preview_source_volume("root", Some(&inner))
             .await
             .expect("an archive source is never refused")
             .expect("archive source volume");
-        assert_eq!(source.root(), zip);
+        assert_eq!(source.root().as_str(), sent("bundle.zip"));
 
         // A plain local source stays `None` — the `std::fs` fast path.
-        let plain = dir.path().join("plain.txt");
+        let plain = PathBuf::from(sent("plain.txt"));
         assert!(matches!(
             scan_preview_source_volume("root", Some(&plain)).await,
             Ok(None)
@@ -617,11 +679,10 @@ mod tests {
     async fn register_slowly_creating_volume(volume_id: &str, delay: Duration) {
         use crate::file_system::volume::InMemoryVolume;
         use crate::test_support::SlowVolume;
-        use std::path::Path;
 
         let inner = InMemoryVolume::new("Slow NAS");
-        inner.create_directory(Path::new("/docs")).await.unwrap();
-        inner.create_directory(Path::new("/docs/taken")).await.unwrap();
+        inner.create_directory(app_path!("/docs")).await.unwrap();
+        inner.create_directory(app_path!("/docs/taken")).await.unwrap();
         get_volume_manager().register_if_absent(volume_id, Arc::new(SlowVolume::creating_slowly(inner, delay)));
     }
 
@@ -666,7 +727,7 @@ mod tests {
         assert_eq!(settled.pending_id, pending_id);
         assert!(matches!(settled.outcome, MutationSettledOutcome::Landed), "{settled:?}");
         let volume = get_volume_manager().get(volume_id).expect("registered");
-        assert!(volume.exists(std::path::Path::new("/docs/photos")).await);
+        assert!(volume.exists(app_path!("/docs/photos")).await);
     }
 
     /// The other end a slow create can reach: the volume refuses once it answers,

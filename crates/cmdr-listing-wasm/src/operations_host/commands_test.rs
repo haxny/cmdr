@@ -260,6 +260,33 @@ async fn move_delete_rename_and_new_folder_reach_the_pane() {
     );
 }
 
+/// Settings' operation-log toggle, live: a copy made while it's off leaves no row,
+/// and one made after it's back on does.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_log_records_nothing_while_its_setting_is_off_and_records_again_once_on() {
+    let (demo, events) = demo();
+    let logged = |demo: &Demo| {
+        let demo = demo.clone();
+        async move {
+            let rows = call(
+                &demo,
+                "get_recent_operation_log_entries",
+                json!({ "limit": 10, "offset": 0 }),
+            )
+            .await;
+            rows.as_array().expect("rows").len()
+        }
+    };
+    call(&demo, "set_operation_log_enabled", json!({ "enabled": false })).await;
+    let off = copy(&demo, &["/Users/you/a.txt"], "/Users/you/Documents", "stop").await;
+    assert_eq!(events.settled(&off).await, "write-complete");
+    assert_eq!(logged(&demo).await, 0, "nothing journaled while off");
+    call(&demo, "set_operation_log_enabled", json!({ "enabled": true })).await;
+    let on = copy(&demo, &["/Users/you/c.txt"], "/Users/you/Documents", "stop").await;
+    assert_eq!(events.settled(&on).await, "write-complete");
+    assert_eq!(logged(&demo).await, 1, "journaled again once on");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn undo_reverses_a_copy() {
     let (demo, events) = demo();
@@ -400,6 +427,32 @@ async fn a_rename_undoes() {
     );
 }
 
+/// A forced rename "to" `/Users/you/.` or `..` is refused as the dot name it is, never read
+/// as a rename onto the folder holding the file (#1229): `demo_path` folds `/x/.` into `/x`,
+/// so the refusal reads the text first, through `RenameTarget::read`.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_forced_rename_to_a_dot_name_refuses_and_moves_nothing() {
+    let (demo, events) = demo();
+    open(&demo, &events, "home", "/Users/you").await;
+    for to in ["/Users/you/.", "/Users/you/..", "/Users/you/./"] {
+        let refused = demo
+            .invoke(
+                "rename_file",
+                json!({
+                    "from": "/Users/you/a.txt", "to": to,
+                    "force": true, "volumeId": "root", "initiator": "user",
+                }),
+            )
+            .await
+            .expect_err("a dot name is no new name");
+        assert_eq!(refused["type"], "nameNotAllowed", "{to}: {refused}");
+    }
+    assert!(
+        names(&demo, "home").await.contains(&"a.txt".to_string()),
+        "a.txt stayed put"
+    );
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn the_trash_refuses_typed_as_on_a_volume_without_one() {
     let (demo, events) = demo();
@@ -437,13 +490,16 @@ async fn the_path_questions_see_every_write() {
         let answer = call(&demo, command, json!({ "volumeId": "root", "path": "/Users/you/New" })).await;
         assert_eq!(answer, json!({ "data": true, "timedOut": false }), "{command}");
     }
-    // The deleted-folder poll asks this every 2 s with no volume id; a "no" walked a pane on `/` home.
-    let root = call(&demo, "path_exists", json!({ "volumeId": null, "path": "/" })).await;
-    assert_eq!(
-        root,
-        json!({ "data": true, "timedOut": false }),
-        "the volume root is there"
-    );
+    // The deleted-folder poll asks this every 2 s on the pane's volume; a "no" walked a pane on
+    // `/` home. A caller with no volume id gets the same answer.
+    for volume_id in [json!("root"), json!(null)] {
+        let root = call(&demo, "path_exists", json!({ "volumeId": volume_id, "path": "/" })).await;
+        assert_eq!(
+            root,
+            json!({ "data": true, "timedOut": false }),
+            "the volume root is there ({volume_id})"
+        );
+    }
     let kinds = call(
         &demo,
         "stat_paths_kinds",
@@ -458,6 +514,33 @@ async fn the_path_questions_see_every_write() {
     )
     .await;
     assert_eq!(echo, Value::Null, "a volume rooted at `/` has no root to echo");
+}
+
+/// The path questions read the page's text as the app path it names: a sloppy spelling of a
+/// real path still finds it, and text naming no app path (relative, or holding a `..` whose
+/// meaning is the volume's, not the text's) finds nothing, where the bridge rooted it at `/`
+/// or climbed by text.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_path_questions_find_nothing_at_text_that_names_no_app_path() {
+    let (demo, _events) = demo();
+    for (path, there) in [
+        ("/Users/you/a.txt", true),
+        ("//Users/you/./a.txt", true),
+        ("/Users/you/", true),
+        ("Users/you/a.txt", false),
+        ("/Users/you/gone/../a.txt", false),
+        ("", false),
+    ] {
+        let answer = call(&demo, "path_exists", json!({ "volumeId": "root", "path": path })).await;
+        assert_eq!(answer, json!({ "data": there, "timedOut": false }), "{path:?}");
+    }
+    let kinds = call(
+        &demo,
+        "stat_paths_kinds",
+        json!({ "paths": ["/Users/you/", "Users/you", "/Users/you/.."] }),
+    )
+    .await;
+    assert_eq!(kinds, json!({ "data": [true, null, null], "timedOut": false }));
 }
 
 /// The page's tree with only `free_bytes` of room left on the disk.

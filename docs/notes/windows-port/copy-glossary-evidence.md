@@ -1,10 +1,11 @@
 # Platform-variant copy: glossary evidence (task 27)
 
 Evidence check of the glossary in `copy-survey.md` and the `windows`, `linux`, and `linuxDesktops` texts in
-`copy-proposal.json`, against the localization reference pile and the web. `copy-decisions.md` still wins where it
-speaks; this file adds evidence and lists the proposal rows that need new wording. Checked 2026-11-11. Kept as the
-evidence behind `docs/style-guide.md` § "Platform vocabulary"; the rewordings it asks for are resolved in
-`copy-final.json`, which wins over the texts here.
+`copy-proposal.json` (deleted with the macOS-copy guard;
+`git log --diff-filter=D -- docs/notes/windows-port/copy-proposal.json` finds it), against the localization reference
+pile and the web. `copy-decisions.md` still wins where it speaks; this file adds evidence and lists the proposal rows
+that need new wording. Checked 2026-11-11. Kept as the evidence behind `docs/style-guide.md` § "Platform vocabulary";
+the rewordings it asks for are resolved in `copy-final.json`, which wins over the texts here.
 
 Sources and how they were read:
 
@@ -272,6 +273,58 @@ the proposal wrote before it; the rest are new.
   Trash"). Nautilus writes lowercase "trash" in sentences and capitalizes only the place name ("the Trash"). Pick one
   rule for the Linux branch when the rows are edited; it doesn't block shipping.
 
+## Linux desktop branches
+
+The words the `linuxGnome` / `linuxKde` branches use (#1231), each checked on 2026-11-18 unless it cites the pass above.
+
+- **Reveal**: "Show in Files" / "Show in Dolphin". GNOME's app is "Files" and KDE's "Dolphin" (verified in pile above, §
+  `file-manager`); "Show in …" is Cmdr's phrasing (neither app labels another app's reveal), tentative.
+- **Settings row**: GNOME "Preferences", no ellipsis (verified in pile above, § `settings-ellipsis`, Nautilus
+  `_Preferences`). KDE "Configure Cmdr…": KStandardAction's preferences action is `&Configure %1…` (verified on web,
+  https://codebrowser.dev/kde/kconfig/src/gui/kstandardactions_p.h.html, search summary). The window's title follows the
+  row on each desktop: § The settings window's title.
+- **Shortcut path**: GNOME "Settings > Keyboard > View and Customize Shortcuts" (verified on web,
+  https://help.gnome.org/gnome-help/keyboard-shortcuts-set.html, search summary: "In the Keyboard Shortcuts section,
+  select View and Customize Shortcuts"; its en_GB catalog says "View and Customise Shortcuts", verified on web,
+  https://lists.gnome.org/archives/commits-list/2022-April/msg07073.html, so the en-GB and en-AU overlays fork it). KDE
+  "System Settings > Keyboard > Shortcuts": the module is "Shortcuts" (verified on web,
+  https://docs.kde.org/stable_kf6/en/plasma-desktop/kcontrol/keys/index.html, read); its place under Keyboard in Plasma
+  6's sidebar is third-party (§ `system-settings` above), medium.
+- **Password store**: KDE "KDE Wallet" (David switched from "KWallet" on 2026-11-18, following the evidence under §
+  `keychain` above), its manager "KWalletManager" (verified on web, https://apps.kde.org/kwalletmanager5/, search
+  summary, the app's own title). Cmdr's secrets go through the Secret Service API (`zbus-secret-service-keyring-store`),
+  which KWallet serves on Plasma (memory, unverified on a KDE page). GNOME keeps "keyring" (GNOME Keyring's own word)
+  and names its app "Passwords and Keys" (verified on web, https://flathub.org/en/apps/org.gnome.seahorse.Application,
+  search summary: "Passwords and Keys is a GNOME application…").
+
+## The settings window's title
+
+What each system's own apps title an app's settings window, checked 2026-11-18 for David's call that the title follows
+the menu row. The resolved words: `docs/style-guide.md` § "Platform vocabulary".
+
+- **macOS: "Settings"**. Apple HIG Settings: "When people choose the Settings item in your app's or game's App menu,
+  your custom settings window opens" (verified on web,
+  https://developer.apple.com/design/human-interface-guidelines/settings, its JSON data, 2026-11-18).
+- **Windows: "Settings"**. Microsoft's "Guidelines for app settings" calls it the app's "settings page" throughout, with
+  a "settings entry point" in the nav pane or the command bar's overflow (verified on web,
+  https://learn.microsoft.com/en-us/windows/apps/design/app-settings/guidelines-for-app-settings, markdown, page dated
+  2026-04-08). Windows 11's inbox apps (Notepad, Terminal, Photos) title the page "Settings": memory, unverified.
+  Nothing points Windows users at "Preferences", so the close-call rule keeps "Settings".
+- **GNOME: "Preferences"**. Libadwaita's `AdwPreferencesDialog` defaults its title to "Preferences" ("Translators:
+  default title in the preferences dialog", verified on web,
+  https://gitlab.gnome.org/GNOME/libadwaita/-/raw/main/src/adw-preferences-dialog.ui, 2026-11-18), and Files'
+  preferences dialog is that widget with no title of its own (verified on web,
+  https://gitlab.gnome.org/GNOME/nautilus/-/raw/main/src/resources/ui/nautilus-preferences-dialog.blp, 2026-11-18). The
+  menu row is `_Preferences` (§ `settings-ellipsis` above).
+- **KDE Plasma: "Configure", plus the app's name**. Dolphin's settings dialog has `@title:window` "Configure" (verified
+  in pile, `en-GB/kde-dolphin/dolphin.po`, `settings/dolphinsettingsdialog.cpp:42`, PO-Revision-Date 2024-11-01); the
+  desktop shows it as "Configure — Dolphin" (memory: KDE appends the app's display name). Prose names the window by its
+  menu row: Dolphin's help says "Configure Dolphin > View > General" (§ `settings-ellipsis`). The KDE HIG asks only for
+  a short, distinctive window title (verified on web, https://develop.kde.org/hig/text_and_labels/ § Window titles,
+  2026-11-18). So Cmdr titles it "Configure – Cmdr" (Cmdr's en-dash separator, as in
+  `licensing.windowTitle.personalUse`) and points to it as "Configure Cmdr".
+- **Other Linux desktops: "Settings"**, the desktop-neutral word, beside the "Settings…" row.
+
 ## Contradicts a decision
 
 - **Windows "Exit" in dialogs and buttons**: Microsoft's Writing Style Guide says don't use "exit" (or "quit") for
@@ -279,8 +332,6 @@ the proposal wrote before it; the rest are new.
   ("Exit Cmdr", File > Exit, Alt+F4). So the decision's "Exit Cmdr?", "Exit now", "Delete all and exit", and "Exit while
   an operation is running?" are the decision's call, not Microsoft's usage. Microsoft would write "Close Cmdr?" and
   "Close now", which is what the proposal had.
-- **KDE "KWallet"**: KDE's user-facing name is "KDE Wallet", and the manager is "KDE Wallet Manager" (web summaries
-  only, medium). The decision says "KWallet" once the desktop value exists; worth a second look then.
 - **"PC" vs "computer" on Windows**: the Writing Style Guide prefers "computer", but Windows UI ("This PC") and the
   en-GB Microsoft voice guide say "PC". The evidence leans toward the decision, so this is only a caveat: never mix the
   two in one string.
@@ -292,9 +343,8 @@ the proposal wrote before it; the rest are new.
   "Windows Credentials" tab; "Undo Delete" in File Explorer; Terminal's default PowerShell profile; "Settings" with no
   ellipsis in inbox apps; `certmgr` in `servers.refusal.certificateUntrusted` (the UI name is likely "Manage user
   certificates", and the trust-store question is open in `copy-decisions.md` anyway).
-- GNOME: "Passwords and Keys" still being the shipped name; Settings panel names (Network, Wi-Fi, Appearance, Keyboard,
-  System > Date & Time); System Monitor (some distros now ship other apps); Disks' "Check Filesystem"; the default
-  terminal per distro.
+- GNOME: Settings panel names (Network, Wi-Fi, Appearance, Keyboard, System > Date & Time); System Monitor (some distros
+  now ship other apps); Disks' "Check Filesystem"; the default terminal per distro.
 - KDE: Dolphin's eject, unmount, Quit, and "Configure Cmdr…" ellipsis (KIO/KXmlGui catalogs aren't in the pile); System
   Monitor; KDE Partition Manager.
 - Total Commander's exit wording: id 5914 is a false friend (`sv` "Avbryt" = Cancel, `hu` "Bezárás" = Close, `de`

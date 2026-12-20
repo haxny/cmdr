@@ -35,9 +35,9 @@
   "@commands.appCommandPalette.label": {
     "sourceHash": "c022b19"
   },
-  "commands.appSettings.label": "Öppna inställningar",
+  "commands.appSettings.label": "{platform, select, windows {Öppna inställningar} linuxGnome {Öppna inställningar} linuxKde {Anpassa Cmdr} other {Öppna inställningar}}",
   "@commands.appSettings.label": {
-    "sourceHash": "ca381c1"
+    "sourceHash": "a28ffff"
   },
   "commands.appCheckForUpdates.label": "Sök efter uppdateringar…",
   "@commands.appCheckForUpdates.label": {
@@ -247,6 +247,10 @@
   "commands.viewToggleFullScreen.label": "{platform, select, macos {Växla helskärmsläge} windows {Växla helskärm} other {Växla helskärmsläge}}",
   "@commands.viewToggleFullScreen.label": {
     "sourceHash": "76055d3"
+  },
+  "commands.viewToggleMenuBar.label": "Visa eller göm menyraden",
+  "@commands.viewToggleMenuBar.label": {
+    "sourceHash": "aad33a7"
   },
   "commands.sortByName.label": "Sortera efter namn",
   "@commands.sortByName.label": {
@@ -932,17 +936,17 @@
   "@commands.fileGoToTrash.label": {
     "sourceHash": "687dada"
   },
-  "commands.fileGoToTrash.description": "{platform, select, windows {Öppnar Papperskorgen på enheten du bläddrar i} other {Öppnar papperskorgen på enheten du bläddrar i}}",
+  "commands.fileGoToTrash.description": "{platform, select, windows {Öppnar Papperskorgen i Utforskaren} other {Öppnar papperskorgen på enheten du bläddrar i}}",
   "@commands.fileGoToTrash.description": {
-    "sourceHash": "e4789d0"
+    "sourceHash": "c914053"
   },
   "commands.dialogConfirm.label": "Bekräfta dialogen på skärmen",
   "@commands.dialogConfirm.label": {
     "sourceHash": "fef0684"
   },
-  "commands.fileShowInFileManager.label": "{platform, select, macos {Visa i Finder} windows {Visa i Utforskaren} other {Visa i filhanteraren}}",
+  "commands.fileShowInFileManager.label": "{platform, select, macos {Visa i Finder} windows {Visa i Utforskaren} linuxGnome {Visa i Filer} linuxKde {Visa i Dolphin} other {Visa i filhanteraren}}",
   "@commands.fileShowInFileManager.label": {
-    "sourceHash": "21f1ff1"
+    "sourceHash": "3b11d71"
   },
   "commands.fileOpenTerminalHere.label": "Öppna terminal här",
   "@commands.fileOpenTerminalHere.label": {
@@ -967,6 +971,18 @@
   "commands.fileGetInfo.label": "{platform, select, macos {Visa info} windows {Egenskaper} other {Filegenskaper}}",
   "@commands.fileGetInfo.label": {
     "sourceHash": "da65a65"
+  },
+  "commands.fileTellMeAbout.label": "Berätta om det här",
+  "@commands.fileTellMeAbout.label": {
+    "sourceHash": "0d5deaf"
+  },
+  "commands.fileTellMeAbout.description": "Visar var objektet kommer ifrån, vad det är och vad det skulle innebära att ta bort det",
+  "@commands.fileTellMeAbout.description": {
+    "sourceHash": "66f0488"
+  },
+  "commands.aboutThisStopVerdict.label": "Stoppa AI-kommentaren",
+  "@commands.aboutThisStopVerdict.label": {
+    "sourceHash": "0ffd7ae"
   },
   "commands.fileQuickLook.label": "{platform, select, macos {Överblick} other {Förhandsvisning}}",
   "@commands.fileQuickLook.label": {
@@ -1024,9 +1040,9 @@
   "@commands.resticForgetPassword.label": {
     "sourceHash": "8065fcb"
   },
-  "commands.resticForgetPassword.description": "{platform, select, macos {Tar bort det sparade lösenordet för restic-säkerhetskopian du är i från nyckelringen och låser säkerhetskopian igen} windows {Tar bort det sparade lösenordet för restic-säkerhetskopian du är i från Autentiseringshanteraren och låser säkerhetskopian igen} other {Tar bort det sparade lösenordet för restic-säkerhetskopian du är i från din nyckelring och låser säkerhetskopian igen}}",
+  "commands.resticForgetPassword.description": "{platform, select, macos {Tar bort det sparade lösenordet för restic-säkerhetskopian du är i från nyckelringen och låser säkerhetskopian igen} windows {Tar bort det sparade lösenordet för restic-säkerhetskopian du är i från Autentiseringshanteraren och låser säkerhetskopian igen} linuxKde {Tar bort det sparade lösenordet för restic-säkerhetskopian du är i från KDE:s plånbok och låser säkerhetskopian igen} other {Tar bort det sparade lösenordet för restic-säkerhetskopian du är i från din nyckelring och låser säkerhetskopian igen}}",
   "@commands.resticForgetPassword.description": {
-    "sourceHash": "0f616ca"
+    "sourceHash": "e7106da"
   },
   "commands.fileCopyShareLink.label": "Kopiera delningslänk (sju dagar)",
   "@commands.fileCopyShareLink.label": {
@@ -1204,10 +1220,6 @@
   "@commands.selectionMcpSelectByNames.label": {
     "sourceHash": "8cfc75d"
   },
-  "commands.networkSelectHost.label": "Välj nätverksvärd",
-  "@commands.networkSelectHost.label": {
-    "sourceHash": "4a9ede5"
-  },
   "commands.serversShow.label": "Visa servrar",
   "@commands.serversShow.label": {
     "sourceHash": "092283a"
@@ -1215,6 +1227,10 @@
   "commands.serversTogglePin.label": "Fäst / lossa server",
   "@commands.serversTogglePin.label": {
     "sourceHash": "7d800c8"
+  },
+  "commands.serversToggleShareParentRow.label": "Visa eller göm ”..” i den här delade mappens rotmapp",
+  "@commands.serversToggleShareParentRow.label": {
+    "sourceHash": "91b0b2e"
   },
   "commands.serversDisconnect.label": "Koppla från server",
   "@commands.serversDisconnect.label": {
@@ -1224,6 +1240,14 @@
   "@commands.serversForgetSecret.label": {
     "sourceHash": "ed68566"
   },
+  "commands.serversSignInAs.label": "Logga in på server som…",
+  "@commands.serversSignInAs.label": {
+    "sourceHash": "ea3b934"
+  },
+  "commands.serversBrowseAsGuest.label": "Bläddra i server som gäst",
+  "@commands.serversBrowseAsGuest.label": {
+    "sourceHash": "3120e52"
+  },
   "commands.serversEdit.label": "Redigera server…",
   "@commands.serversEdit.label": {
     "sourceHash": "a3282a7"
@@ -1232,17 +1256,9 @@
   "@commands.serversConnect.label": {
     "sourceHash": "6188f47"
   },
-  "commands.networkRefresh.label": "Uppdatera nätverksvärdar",
-  "@commands.networkRefresh.label": {
-    "sourceHash": "73966bd"
-  },
-  "commands.shareBack.label": "Tillbaka till värdlistan",
-  "@commands.shareBack.label": {
-    "sourceHash": "42c44d5"
-  },
-  "commands.shareSelectShare.label": "Anslut till delad mapp",
-  "@commands.shareSelectShare.label": {
-    "sourceHash": "6c48c8c"
+  "commands.shareMountBack.label": "Avbryt öppnandet av en delad mapp eller gå tillbaka",
+  "@commands.shareMountBack.label": {
+    "sourceHash": "ae57399"
   },
   "commands.volumeSelect.label": "Välj volym",
   "@commands.volumeSelect.label": {
@@ -1348,29 +1364,33 @@
   "@commands.handler.shareLinkFailed": {
     "sourceHash": "5ff44b7"
   },
-  "commands.handler.openTerminalHere.hint": "Mappen öppnades i din terminalapp. Vill du att Cmdr öppnar en annan app nästa gång? Välj den i Inställningar, under ”Navigering och filåtgärder”.",
+  "commands.handler.openTerminalHere.hint": "{platform, select, windows {Mappen öppnades i din terminalapp. Vill du att Cmdr öppnar en annan app nästa gång? Välj den i Inställningar, under ”Navigering och filåtgärder”.} linuxGnome {Mappen öppnades i din terminalapp. Vill du att Cmdr öppnar en annan app nästa gång? Välj den i Inställningar, under ”Navigering och filåtgärder”.} linuxKde {Mappen öppnades i din terminalapp. Vill du att Cmdr öppnar en annan app nästa gång? Välj den i ”Anpassa Cmdr”, under ”Navigering och filåtgärder”.} other {Mappen öppnades i din terminalapp. Vill du att Cmdr öppnar en annan app nästa gång? Välj den i Inställningar, under ”Navigering och filåtgärder”.}}",
   "@commands.handler.openTerminalHere.hint": {
-    "sourceHash": "b29b744"
+    "sourceHash": "5d6063c"
   },
   "commands.handler.openTerminalHere.dismiss": "Avfärda",
   "@commands.handler.openTerminalHere.dismiss": {
     "sourceHash": "48845bf"
   },
-  "commands.handler.openTerminalHere.openSettings": "Öppna inställningar",
+  "commands.handler.openTerminalHere.openSettings": "{platform, select, windows {Öppna inställningar} linuxGnome {Öppna inställningar} linuxKde {Anpassa Cmdr} other {Öppna inställningar}}",
   "@commands.handler.openTerminalHere.openSettings": {
-    "sourceHash": "ca381c1"
+    "sourceHash": "a28ffff"
   },
-  "commands.handler.openTerminalHere.appMissing": "{app} är inte installerad längre, så det här öppnades i Terminal.",
+  "commands.handler.openTerminalHere.appMissing": "{platform, select, windows {{app} är inte installerad längre, så Cmdr valde en annan terminalapp för den här mappen.} other {{app} är inte installerad längre, så det här öppnades i Terminal.}}",
   "@commands.handler.openTerminalHere.appMissing": {
-    "sourceHash": "770ded9"
+    "sourceHash": "d0acc66"
   },
-  "commands.handler.openTerminalHere.appMissingUnnamed": "Din terminalapp är inte installerad längre, så det här öppnades i Terminal.",
+  "commands.handler.openTerminalHere.appMissingUnnamed": "{platform, select, windows {Din terminalapp är inte installerad längre, så Cmdr valde en annan för den här mappen.} other {Din terminalapp är inte installerad längre, så det här öppnades i Terminal.}}",
   "@commands.handler.openTerminalHere.appMissingUnnamed": {
-    "sourceHash": "8e40ade"
+    "sourceHash": "e836a9d"
   },
   "commands.handler.openTerminalHere.noPath": "Den här mappen har ingen sökväg som en terminal kan öppna.",
   "@commands.handler.openTerminalHere.noPath": {
     "sourceHash": "7851182"
+  },
+  "commands.handler.openTerminalHere.commandPromptNetworkFolder": "Kommandotolken kan inte starta i en nätverksmapp. Välj PowerShell eller Windows Terminal i Inställningar, under ”Navigering och filåtgärder”, eller anslut den delade mappen som en nätverksenhet med en enhetsbeteckning.",
+  "@commands.handler.openTerminalHere.commandPromptNetworkFolder": {
+    "sourceHash": "5c3fd61"
   },
   "commands.handler.openTerminalHere.launchRefused": "Cmdr kunde inte starta din terminalapp. Öppna den själv en gång och försök igen.",
   "@commands.handler.openTerminalHere.launchRefused": {
@@ -1428,9 +1448,9 @@
   "@commands.helpViewDebugLog.description": {
     "sourceHash": "06f49ab"
   },
-  "commands.handler.viewDebugLog.disabled": "Logglagringen är avstängd. Ställ in en diskutrymmesgräns över 0 i Inställningar > Avancerat och starta sedan om Cmdr för att visa felsökningsloggen.",
+  "commands.handler.viewDebugLog.disabled": "{platform, select, windows {Logglagringen är avstängd. Ställ in en diskutrymmesgräns över 0 i Inställningar > Avancerat och starta sedan om Cmdr för att visa felsökningsloggen.} linuxGnome {Logglagringen är avstängd. Ställ in en diskutrymmesgräns över 0 i Inställningar > Avancerat och starta sedan om Cmdr för att visa felsökningsloggen.} linuxKde {Logglagringen är avstängd. Ställ in en diskutrymmesgräns över 0 i ”Anpassa Cmdr” > Avancerat och starta sedan om Cmdr för att visa felsökningsloggen.} other {Logglagringen är avstängd. Ställ in en diskutrymmesgräns över 0 i Inställningar > Avancerat och starta sedan om Cmdr för att visa felsökningsloggen.}}",
   "@commands.handler.viewDebugLog.disabled": {
-    "sourceHash": "96f16fc"
+    "sourceHash": "1fb0c6a"
   },
   "commands.handler.viewDebugLog.unavailable": "Det gick inte att öppna felsökningsloggen. Försök igen.",
   "@commands.handler.viewDebugLog.unavailable": {

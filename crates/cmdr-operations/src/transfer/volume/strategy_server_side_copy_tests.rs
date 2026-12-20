@@ -21,6 +21,7 @@
 //!   at the final name.
 //! - A pause lands at the backend's checkpoint.
 
+use cmdr_fs::app_path;
 use std::ops::ControlFlow;
 use std::path::Path;
 use std::pin::Pin;
@@ -114,7 +115,7 @@ impl Volume for ServerCopyVolume {
 
     fn write_from_stream<'a>(
         &'a self,
-        dest: &'a Path,
+        dest: &'a AppPath,
         mode: WriteMode,
         length: StreamLength,
         stream: Box<dyn VolumeReadStream>,
@@ -130,8 +131,8 @@ impl Volume for ServerCopyVolume {
 
     fn copy_within<'a>(
         &'a self,
-        from: &'a Path,
-        to: &'a Path,
+        from: &'a AppPath,
+        to: &'a AppPath,
         on_progress: &'a (dyn Fn(u64, u64) -> ControlFlow<()> + Sync),
     ) -> Pin<Box<dyn Future<Output = Result<u64, VolumeError>> + Send + 'a>> {
         self.copies.fetch_add(1, Ordering::SeqCst);
@@ -144,7 +145,7 @@ impl Volume for ServerCopyVolume {
             // A conforming backend reports its own stop as `Cancelled`, the way
             // the chunk loop of a real `copy-data` does.
             if on_progress(0, size).is_break() {
-                return Err(VolumeError::Cancelled(to.display().to_string().into()));
+                return Err(VolumeError::Cancelled(to.as_str().to_owned().into()));
             }
             self.inner
                 .write_from_stream(
@@ -171,10 +172,10 @@ async fn pipe(
 ) -> Result<u64, PathedVolumeError> {
     stream_pipe_file(
         source_volume,
-        Path::new(from),
+        &crate::testing::app_path_of(Path::new(from)),
         SourceFileFacts::default(),
         dest_volume,
-        Path::new(to),
+        &crate::testing::app_path_of(Path::new(to)),
         state,
         &|_, _| ControlFlow::Continue(()),
         WriteStaging::Stage,
@@ -190,7 +191,10 @@ async fn a_copy_inside_one_volume_lets_the_server_do_it() {
     let volume = ServerCopyVolume::new("nas", true);
     volume
         .inner
-        .create_file(Path::new("holiday.mov"), b"a whole lot of bytes")
+        .create_file(
+            &AppPath::legacy_unchecked(Path::new("holiday.mov")),
+            b"a whole lot of bytes",
+        )
         .await
         .unwrap();
     let as_volume: Arc<dyn Volume> = volume.clone();
@@ -207,7 +211,12 @@ async fn a_copy_inside_one_volume_lets_the_server_do_it() {
         0,
         "❗ and nothing was streamed through Cmdr: that IS the whole win"
     );
-    assert!(volume.inner.exists(Path::new("holiday copy.mov")).await);
+    assert!(
+        volume
+            .inner
+            .exists(&AppPath::legacy_unchecked(Path::new("holiday copy.mov")))
+            .await
+    );
 }
 
 /// ❗ Two different volumes are never eligible, whatever either can do alone.
@@ -222,7 +231,7 @@ async fn a_copy_between_two_volumes_never_asks_for_a_server_side_one() {
     let dest = ServerCopyVolume::new("nas-b", true);
     source
         .inner
-        .create_file(Path::new("report.pdf"), b"pages")
+        .create_file(&AppPath::legacy_unchecked(Path::new("report.pdf")), b"pages")
         .await
         .unwrap();
     let source_volume: Arc<dyn Volume> = source.clone();
@@ -236,7 +245,11 @@ async fn a_copy_between_two_volumes_never_asks_for_a_server_side_one() {
     assert_eq!(bytes, 5);
     assert_eq!(source.copies() + dest.copies(), 0, "neither side was asked");
     assert_eq!(dest.streamed(), 1, "the bytes went the ordinary way");
-    assert!(dest.inner.exists(Path::new("report.pdf")).await);
+    assert!(
+        dest.inner
+            .exists(&AppPath::legacy_unchecked(Path::new("report.pdf")))
+            .await
+    );
 }
 
 /// A server that lacks the extension still copies, the ordinary way.
@@ -248,7 +261,11 @@ async fn a_copy_between_two_volumes_never_asks_for_a_server_side_one() {
 async fn a_server_that_cannot_copy_for_itself_falls_back_to_streaming() {
     let engine = TestOperations::new();
     let volume = ServerCopyVolume::new("old-nas", false);
-    volume.inner.create_file(Path::new("notes.txt"), b"kept").await.unwrap();
+    volume
+        .inner
+        .create_file(&AppPath::legacy_unchecked(Path::new("notes.txt")), b"kept")
+        .await
+        .unwrap();
     let as_volume: Arc<dyn Volume> = volume.clone();
     let state = make_state(&engine);
 
@@ -259,7 +276,12 @@ async fn a_server_that_cannot_copy_for_itself_falls_back_to_streaming() {
     assert_eq!(bytes, 4);
     assert_eq!(volume.copies(), 1, "it was asked");
     assert_eq!(volume.streamed(), 1, "said no, and the bytes went the ordinary way");
-    assert!(volume.inner.exists(Path::new("notes copy.txt")).await);
+    assert!(
+        volume
+            .inner
+            .exists(&AppPath::legacy_unchecked(Path::new("notes copy.txt")))
+            .await
+    );
 }
 
 /// ❗ A copy onto a name that already holds a file stages, exactly as a streamed
@@ -272,13 +294,21 @@ async fn a_server_that_cannot_copy_for_itself_falls_back_to_streaming() {
 async fn a_server_side_copy_lands_on_a_temp_and_leaves_none_behind() {
     let engine = TestOperations::new();
     let volume = ServerCopyVolume::new("nas", true);
-    volume.inner.create_file(Path::new("a.txt"), b"fresh").await.unwrap();
+    volume
+        .inner
+        .create_file(&AppPath::legacy_unchecked(Path::new("a.txt")), b"fresh")
+        .await
+        .unwrap();
     let as_volume: Arc<dyn Volume> = volume.clone();
     let state = make_state(&engine);
 
     pipe(&as_volume, &as_volume, &state, "a.txt", "b.txt").await.unwrap();
 
-    let entries = volume.inner.list_directory(Path::new(""), None).await.unwrap();
+    let entries = volume
+        .inner
+        .list_directory(&AppPath::legacy_unchecked(Path::new("")), None)
+        .await
+        .unwrap();
     let leftovers: Vec<&FileEntry> = entries.iter().filter(|e| e.name.contains(".cmdr-tmp-")).collect();
     assert!(
         leftovers.is_empty(),
@@ -295,7 +325,7 @@ async fn a_cancelled_server_side_copy_leaves_no_destination_behind() {
     let volume = ServerCopyVolume::new("nas", true);
     volume
         .inner
-        .create_file(Path::new("big.bin"), b"0123456789")
+        .create_file(&AppPath::legacy_unchecked(Path::new("big.bin")), b"0123456789")
         .await
         .unwrap();
     let as_volume: Arc<dyn Volume> = volume.clone();
@@ -304,10 +334,10 @@ async fn a_cancelled_server_side_copy_leaves_no_destination_behind() {
 
     let outcome = stream_pipe_file(
         &as_volume,
-        Path::new("big.bin"),
+        &crate::testing::app_path_of(Path::new("big.bin")),
         SourceFileFacts::default(),
         &as_volume,
-        Path::new("big copy.bin"),
+        &crate::testing::app_path_of(Path::new("big copy.bin")),
         &state,
         &|_, _| ControlFlow::Break(()),
         WriteStaging::Stage,
@@ -325,7 +355,10 @@ async fn a_cancelled_server_side_copy_leaves_no_destination_behind() {
         "a cancel is a cancel, not a fallback to the slow path: {outcome:?}"
     );
     assert!(
-        !volume.inner.exists(Path::new("big copy.bin")).await,
+        !volume
+            .inner
+            .exists(&AppPath::legacy_unchecked(Path::new("big copy.bin")))
+            .await,
         "and nothing wearing the user's chosen name survives it"
     );
 }
@@ -406,7 +439,7 @@ impl Volume for StorePlace {
 
     fn write_from_stream<'a>(
         &'a self,
-        dest: &'a Path,
+        dest: &'a AppPath,
         mode: WriteMode,
         length: StreamLength,
         stream: Box<dyn VolumeReadStream>,
@@ -423,8 +456,8 @@ impl Volume for StorePlace {
     fn copy_on_server<'a>(
         &'a self,
         source: &'a dyn Volume,
-        from: &'a Path,
-        to: &'a Path,
+        from: &'a AppPath,
+        to: &'a AppPath,
         mode: WriteMode,
         progress: &'a dyn ServerCopyProgress,
     ) -> Pin<Box<dyn Future<Output = Result<StreamWritten, VolumeError>> + Send + 'a>> {
@@ -432,9 +465,12 @@ impl Volume for StorePlace {
             let Some(peer) = self.same_account_peer(source) else {
                 return Err(VolumeError::NotSupported);
             };
-            self.copies.lock().expect("test lock").push((to.to_path_buf(), mode));
+            self.copies
+                .lock()
+                .expect("test lock")
+                .push((to.as_std_legacy().into_owned(), mode));
             if progress.checkpoint().await.is_break() {
-                return Err(VolumeError::Cancelled(to.display().to_string().into()));
+                return Err(VolumeError::Cancelled(to.as_str().to_owned().into()));
             }
             self.checkpointed.store(true, Ordering::SeqCst);
             let stream = peer.inner.open_read_stream(from).await?;
@@ -458,7 +494,7 @@ async fn a_copy_between_two_places_of_one_account_lets_the_server_do_it() {
     let dest = StorePlace::new("archive", "acct-1");
     source
         .inner
-        .create_file(Path::new("a.jpg"), b"jpeg bytes")
+        .create_file(&AppPath::legacy_unchecked(Path::new("a.jpg")), b"jpeg bytes")
         .await
         .unwrap();
     let source_volume: Arc<dyn Volume> = source.clone();
@@ -472,7 +508,7 @@ async fn a_copy_between_two_places_of_one_account_lets_the_server_do_it() {
     assert_eq!(bytes, 10);
     assert_eq!(dest.copies().len(), 1, "the server was asked");
     assert_eq!(dest.streamed.load(Ordering::SeqCst), 0, "and nothing streamed");
-    assert!(dest.inner.exists(Path::new("a.jpg")).await);
+    assert!(dest.inner.exists(&AppPath::legacy_unchecked(Path::new("a.jpg"))).await);
 }
 
 /// Another account's place is another server's namespace: streamed.
@@ -481,7 +517,11 @@ async fn a_copy_from_another_account_streams() {
     let engine = TestOperations::new();
     let source = StorePlace::new("theirs", "acct-1");
     let dest = StorePlace::new("ours", "acct-2");
-    source.inner.create_file(Path::new("a.jpg"), b"jpeg").await.unwrap();
+    source
+        .inner
+        .create_file(&AppPath::legacy_unchecked(Path::new("a.jpg")), b"jpeg")
+        .await
+        .unwrap();
     let source_volume: Arc<dyn Volume> = source.clone();
     let dest_volume: Arc<dyn Volume> = dest.clone();
     let state = make_state(&engine);
@@ -501,7 +541,11 @@ async fn a_copy_from_another_account_streams() {
 async fn a_whole_publishing_destination_copies_straight_to_the_final_name() {
     let engine = TestOperations::new();
     let place = StorePlace::new("bucket", "acct-1");
-    place.inner.create_file(Path::new("a.txt"), b"fresh").await.unwrap();
+    place
+        .inner
+        .create_file(&AppPath::legacy_unchecked(Path::new("a.txt")), b"fresh")
+        .await
+        .unwrap();
     let as_volume: Arc<dyn Volume> = place.clone();
     let state = make_state(&engine);
 
@@ -520,7 +564,11 @@ async fn a_whole_publishing_destination_copies_straight_to_the_final_name() {
 async fn a_paused_server_side_copy_parks_at_its_checkpoint() {
     let engine = TestOperations::new();
     let place = StorePlace::new("bucket", "acct-1");
-    place.inner.create_file(Path::new("a.bin"), b"0123").await.unwrap();
+    place
+        .inner
+        .create_file(&AppPath::legacy_unchecked(Path::new("a.bin")), b"0123")
+        .await
+        .unwrap();
     let as_volume: Arc<dyn Volume> = place.clone();
     let state = make_state(&engine);
     state.pause_gate.pause();
@@ -541,7 +589,7 @@ async fn a_paused_server_side_copy_parks_at_its_checkpoint() {
 
     state.pause_gate.resume();
     task.await.unwrap().unwrap();
-    assert!(place.inner.exists(Path::new("b.bin")).await);
+    assert!(place.inner.exists(&AppPath::legacy_unchecked(Path::new("b.bin"))).await);
 }
 
 /// An ordinary destination (a local disk, an SMB share) that counts every
@@ -601,7 +649,7 @@ impl Volume for PlainDest {
         true
     }
 
-    fn delete<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
+    fn delete<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         self.deletes.fetch_add(1, Ordering::SeqCst);
         self.inner.delete(path)
     }
@@ -609,8 +657,8 @@ impl Volume for PlainDest {
     fn copy_on_server<'a>(
         &'a self,
         source: &'a dyn Volume,
-        from: &'a Path,
-        to: &'a Path,
+        from: &'a AppPath,
+        to: &'a AppPath,
         mode: WriteMode,
         progress: &'a dyn ServerCopyProgress,
     ) -> Pin<Box<dyn Future<Output = Result<StreamWritten, VolumeError>> + Send + 'a>> {
@@ -629,7 +677,10 @@ impl Volume for PlainDest {
 async fn a_destination_that_cannot_copy_from_the_source_stages_nothing_for_it() {
     let engine = TestOperations::new();
     let source = Arc::new(InMemoryVolume::new("nas"));
-    source.create_file(Path::new("scan.pdf"), b"pages").await.unwrap();
+    source
+        .create_file(&AppPath::legacy_unchecked(Path::new("scan.pdf")), b"pages")
+        .await
+        .unwrap();
     let dest = PlainDest::new("mac");
     let source_volume: Arc<dyn Volume> = source;
     let dest_volume: Arc<dyn Volume> = dest.clone();
@@ -646,7 +697,11 @@ async fn a_destination_that_cannot_copy_from_the_source_stages_nothing_for_it() 
         0,
         "and no temp was staged for it, so none was deleted"
     );
-    assert!(dest.inner.exists(Path::new("scan.pdf")).await);
+    assert!(
+        dest.inner
+            .exists(&AppPath::legacy_unchecked(Path::new("scan.pdf")))
+            .await
+    );
 }
 
 /// A server-side copy reads as itself in the transfer probe, never as
@@ -658,7 +713,11 @@ async fn a_server_side_copy_names_its_own_phase_in_the_probe() {
     let engine = TestOperations::new();
 
     let place = StorePlace::new("bucket", "acct-1");
-    place.inner.create_file(Path::new("a.bin"), b"0123").await.unwrap();
+    place
+        .inner
+        .create_file(&AppPath::legacy_unchecked(Path::new("a.bin")), b"0123")
+        .await
+        .unwrap();
     let as_volume: Arc<dyn Volume> = place.clone();
     let guard = engine.register_state("server-copy-phase", make_state(&engine));
     let state = Arc::clone(guard.state());
@@ -708,7 +767,7 @@ async fn a_server_side_copy_whose_landing_reply_was_lost_lands_once() {
     let engine = TestOperations::new();
     let inner = Arc::new(InMemoryVolume::new("nas"));
     inner
-        .create_file(Path::new("/holiday.mov"), b"a whole lot of bytes")
+        .create_file(app_path!("/holiday.mov"), b"a whole lot of bytes")
         .await
         .unwrap();
     let nas = OutageVolume::wrap(Arc::clone(&inner), "server-copy-landing-lost");
@@ -744,7 +803,7 @@ async fn a_server_side_copy_whose_landing_reply_was_lost_lands_once() {
     assert_eq!(nas.server_copies(), 1, "the server copied it once");
     assert_eq!(nas.writes(), 0, "and nothing streamed it");
     let names: Vec<String> = inner
-        .list_directory(Path::new("/"), None)
+        .list_directory(app_path!("/"), None)
         .await
         .unwrap()
         .into_iter()
@@ -755,7 +814,7 @@ async fn a_server_side_copy_whose_landing_reply_was_lost_lands_once() {
         "no temp left: {names:?}"
     );
     assert_eq!(
-        inner.get_metadata(Path::new("/holiday copy.mov")).await.unwrap().size,
+        inner.get_metadata(app_path!("/holiday copy.mov")).await.unwrap().size,
         Some(20)
     );
 }
@@ -775,17 +834,20 @@ async fn a_folder_copied_on_the_server_counts_and_shows_every_file() {
     let volume = ServerCopyVolume::new("nas", true);
     volume
         .inner
-        .create_directory_all(Path::new("/Photos/Lisbon trip"))
+        .create_directory_all(app_path!("/Photos/Lisbon trip"))
         .await
         .unwrap();
     for n in 1..=5 {
         volume
             .inner
-            .create_file(Path::new(&format!("/Photos/Lisbon trip/{n}.jpg")), &[0xAB; 100])
+            .create_file(
+                &AppPath::legacy_unchecked(Path::new(&format!("/Photos/Lisbon trip/{n}.jpg"))),
+                &[0xAB; 100],
+            )
             .await
             .unwrap();
     }
-    volume.inner.create_directory_all(Path::new("/Backup")).await.unwrap();
+    volume.inner.create_directory_all(app_path!("/Backup")).await.unwrap();
     let as_volume: Arc<dyn Volume> = volume.clone();
     let events = Arc::new(CollectorEventSink::new());
     let state = make_state(&engine);
@@ -795,9 +857,9 @@ async fn a_folder_copied_on_the_server_counts_and_shows_every_file() {
         "op-server-copy-folder",
         &state,
         Arc::clone(&as_volume),
-        &[std::path::PathBuf::from("/Photos/Lisbon trip")],
+        &crate::testing::app_paths_of(&[std::path::PathBuf::from("/Photos/Lisbon trip")]),
         Arc::clone(&as_volume),
-        Path::new("/Backup"),
+        &crate::testing::app_path_of(Path::new("/Backup")),
         &crate::VolumeCopyConfig::default(),
     )
     .await

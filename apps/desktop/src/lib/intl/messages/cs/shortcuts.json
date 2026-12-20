@@ -43,6 +43,10 @@
   "@shortcuts.scope.operationLog": {
     "sourceHash": "2c97965"
   },
+  "shortcuts.scope.tellMeAbout": "Povězte mi o tom",
+  "@shortcuts.scope.tellMeAbout": {
+    "sourceHash": "0d5deaf"
+  },
   "shortcuts.scope.askCmdr": "Ask Cmdr",
   "@shortcuts.scope.askCmdr": {
     "sourceHash": "aafb1ce"
@@ -115,13 +119,9 @@
   "@shortcuts.conflict.takenByWindows": {
     "sourceHash": "ced2a90"
   },
-  "shortcuts.conflict.takenByLinuxDesktops": "Kombinaci {combo} si obvykle bere pro sebe pracovní prostředí ({desktops}), takže se tato zkratka do Cmdru možná vůbec nedostane. Uvolnit ji můžete v nastavení klávesnice svého prostředí.",
+  "shortcuts.conflict.takenByLinuxDesktops": "{platform, select, linuxGnome {Kombinaci {combo} si obvykle bere pro sebe pracovní prostředí ({desktops}), takže se tato zkratka do Cmdru možná vůbec nedostane. Uvolnit ji můžete v Nastavení > Klávesnice > Zobrazit a přizpůsobit klávesové zkratky.} linuxKde {Kombinaci {combo} si obvykle bere pro sebe pracovní prostředí ({desktops}), takže se tato zkratka do Cmdru možná vůbec nedostane. Uvolnit ji můžete v Nastavení systému > Klávesnice > Zkratky.} other {Kombinaci {combo} si obvykle bere pro sebe pracovní prostředí ({desktops}), takže se tato zkratka do Cmdru možná vůbec nedostane. Uvolnit ji můžete v nastavení klávesnice svého prostředí.}}",
   "@shortcuts.conflict.takenByLinuxDesktops": {
-    "sourceHash": "610146a"
-  },
-  "shortcuts.conflict.opensMenuBarMenu": "Kombinace {combo} otevírá v řádku nabídek Cmdru nabídku {menu}, takže se tato zkratka k tomuto příkazu dostane, jen když je otevřené dialogové okno.",
-  "@shortcuts.conflict.opensMenuBarMenu": {
-    "sourceHash": "f4b330a"
+    "sourceHash": "8aefc0b"
   },
   "shortcuts.system.spotlight": "Spotlight",
   "@shortcuts.system.spotlight": {
@@ -330,8 +330,8 @@
   "@shortcuts.window.hideEmpty": {
     "sourceHash": "d3cb18e"
   },
-  "shortcuts.window.editInSettings": "Upravit zkratky v Nastavení",
+  "shortcuts.window.editInSettings": "{platform, select, windows {Upravit zkratky v Nastavení} linuxGnome {Upravit zkratky v Předvolbách} linuxKde {Upravit zkratky v okně Nastavit Cmdr} other {Upravit zkratky v Nastavení}}",
   "@shortcuts.window.editInSettings": {
-    "sourceHash": "847b526"
+    "sourceHash": "12661fd"
   }
 }

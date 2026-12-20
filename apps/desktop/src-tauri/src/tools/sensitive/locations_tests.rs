@@ -28,8 +28,16 @@ const MAC: &[Cell] = &[
         Credentials,
     ),
     ("Library/Group Containers/2BUA8C4S2C.com.agilebits/x", Credentials),
+    (
+        "Library/Containers/2BUA8C4S2C.com.agilebits.onepassword-osx-helper/Data/Library/Data/OnePassword.sqlite",
+        Credentials,
+    ),
     (".config/gh/hosts.yml", Credentials),
     (".config/gcloud/credentials.db", Credentials),
+    (".config/containers/auth.json", Credentials),
+    (".config/git/credentials", Credentials),
+    (".s3cfg", Credentials),
+    (".terraform.d/credentials.tfrc.json", Credentials),
     ("Library/Application Support/sops/age/keys.txt", Credentials),
     (".cargo/credentials", Credentials),
     ("Library/Mail/V10/x.emlx", MessageStore),
@@ -59,6 +67,61 @@ const MAC: &[Cell] = &[
     ),
     (
         "Library/Group Containers/UBF8T346G9.Office/Outlook/Outlook 15 Profiles/Main Profile/Data/Outlook.sqlite",
+        MessageStore,
+    ),
+    // Contacts, Calendar, and Reminders.
+    (
+        "Library/Application Support/AddressBook/AddressBook-v22.abcddb",
+        MessageStore,
+    ),
+    ("Library/Containers/com.apple.AddressBook/Data/x", MessageStore),
+    ("Library/Group Containers/group.com.apple.contacts/x", MessageStore),
+    ("Library/Calendars/Calendar.sqlitedb", MessageStore),
+    ("Library/Containers/com.apple.iCal/Data/x", MessageStore),
+    (
+        "Library/Group Containers/group.com.apple.calendar/Calendar.sqlitedb",
+        MessageStore,
+    ),
+    ("Library/Reminders/x", MessageStore),
+    ("Library/Containers/com.apple.reminders/Data/x", MessageStore),
+    (
+        "Library/Group Containers/group.com.apple.reminders/Container_v1/Stores/a.sqlite",
+        MessageStore,
+    ),
+    // Chat apps.
+    ("Library/Application Support/Signal/sql/db.sqlite", MessageStore),
+    ("Library/Application Support/Signal/config.json", MessageStore),
+    ("Library/Application Support/Signal Beta/config.json", MessageStore),
+    ("Library/Application Support/WhatsApp/IndexedDB/x", MessageStore),
+    (
+        "Library/Group Containers/group.net.whatsapp.WhatsApp.shared/ChatStorage.sqlite",
+        MessageStore,
+    ),
+    ("Library/Containers/net.whatsapp.WhatsApp/Data/x", MessageStore),
+    (
+        "Library/Application Support/Telegram Desktop/tdata/key_datas",
+        MessageStore,
+    ),
+    (
+        "Library/Group Containers/6N38VWS5BX.ru.keepcoder.Telegram/stable/x",
+        MessageStore,
+    ),
+    (
+        "Library/Application Support/Slack/Local Storage/leveldb/x",
+        MessageStore,
+    ),
+    (
+        "Library/Containers/com.tinyspeck.slackmacgap/Data/Library/Application Support/Slack/x",
+        MessageStore,
+    ),
+    ("Library/Application Support/discord/Cache/x", MessageStore),
+    ("Library/Application Support/discordptb/Cache/x", MessageStore),
+    ("Library/Application Support/discordcanary/Cache/x", MessageStore),
+    ("Library/Application Support/Element/IndexedDB/x", MessageStore),
+    ("Library/Application Support/Microsoft/Teams/Cookies", MessageStore),
+    ("Library/Containers/com.microsoft.teams2/Data/x", MessageStore),
+    (
+        "Library/Group Containers/UBF8T346G9.com.microsoft.teams/x",
         MessageStore,
     ),
     ("Library/Safari/History.db", BrowserData),
@@ -124,6 +187,14 @@ const MAC: &[Cell] = &[
         "Library/Application Support/com.operasoftware.OperaGX/Default/Cookies",
         BrowserData,
     ),
+    (
+        "Library/Application Support/zen/Profiles/a.Default (release)/logins.json",
+        BrowserData,
+    ),
+    (
+        "Library/Application Support/librewolf/Profiles/a.default-default/cookies.sqlite",
+        BrowserData,
+    ),
 ];
 
 /// Paths under a Linux home folder.
@@ -163,6 +234,49 @@ const LINUX: &[Cell] = &[
     (".local/share/local-mail/inbox/cur/1", MessageStore),
     (".local/share/.local-mail.directory/x", MessageStore),
     (".local/share/akonadi/file_db_data/1_r0", MessageStore),
+    (".claws-mail/passwordstorerc", MessageStore),
+    (
+        ".claws-mail/imapcache/imap.example.org/test_user_1/INBOX/1",
+        MessageStore,
+    ),
+    // Chat apps.
+    (".config/Signal/sql/db.sqlite", MessageStore),
+    (".config/Signal Beta/config.json", MessageStore),
+    ("snap/signal-desktop/current/.config/Signal/config.json", MessageStore),
+    (".var/app/org.signal.Signal/config/Signal/config.json", MessageStore),
+    (".local/share/TelegramDesktop/tdata/key_datas", MessageStore),
+    (".TelegramDesktop/tdata/key_datas", MessageStore),
+    ("snap/telegram-desktop/current/x", MessageStore),
+    (
+        ".var/app/org.telegram.desktop/data/TelegramDesktop/tdata/x",
+        MessageStore,
+    ),
+    (".config/Slack/Local Storage/leveldb/x", MessageStore),
+    ("snap/slack/current/.config/Slack/x", MessageStore),
+    (".var/app/com.slack.Slack/config/Slack/x", MessageStore),
+    (".config/discord/Cache/x", MessageStore),
+    (".config/discordptb/Cache/x", MessageStore),
+    (".config/discordcanary/Cache/x", MessageStore),
+    ("snap/discord/current/.config/discord/x", MessageStore),
+    (".var/app/com.discordapp.Discord/config/discord/x", MessageStore),
+    (".config/Element/IndexedDB/x", MessageStore),
+    (".config/Element-Nightly/IndexedDB/x", MessageStore),
+    (".var/app/im.riot.Riot/config/Element/x", MessageStore),
+    (".config/Microsoft/Microsoft Teams/Cookies", MessageStore),
+    (".config/hcloud/cli.toml", Credentials),
+    (".config/git/credentials", Credentials),
+    (".zen/a.Default (release)/cookies.sqlite", BrowserData),
+    (".config/zen/a.Default (release)/cookies.sqlite", BrowserData),
+    (
+        ".var/app/app.zen_browser.zen/zen/a.Default (release)/cookies.sqlite",
+        BrowserData,
+    ),
+    (".librewolf/a.default-default/logins.json", BrowserData),
+    (".config/librewolf/librewolf/a.default-default/logins.json", BrowserData),
+    (
+        ".var/app/io.gitlab.librewolf-community/.librewolf/a.default/logins.json",
+        BrowserData,
+    ),
     (".mozilla/firefox/a.default-release/logins.json", BrowserData),
     (".config/mozilla/firefox/a.default-release/logins.json", BrowserData),
     (".cache/mozilla/firefox/a.default-release/cache2/x", BrowserData),
@@ -251,6 +365,48 @@ const WINDOWS: &[Cell] = &[
     ("AppData/Roaming/Microsoft/Outlook/Outlook.srs", MessageStore),
     ("AppData/Local/Microsoft/Olk/EBWebView/Default/x", MessageStore),
     ("Documents/Outlook Files/archive.pst", MessageStore),
+    (
+        "AppData/Local/Packages/microsoft.windowscommunicationsapps_8wekyb3d8bbwe/LocalState/Files/S0/4/Attachments/a.pdf",
+        MessageStore,
+    ),
+    // Chat apps.
+    ("AppData/Roaming/Signal/sql/db.sqlite", MessageStore),
+    ("AppData/Roaming/Signal/config.json", MessageStore),
+    ("AppData/Roaming/WhatsApp/IndexedDB/x", MessageStore),
+    ("AppData/Local/WhatsApp/app-2.2.0/x", MessageStore),
+    (
+        "AppData/Local/Packages/5319275A.WhatsAppDesktop_cv1g1gvanyjgm/LocalState/sessions/a/x.db",
+        MessageStore,
+    ),
+    ("AppData/Roaming/Telegram Desktop/tdata/key_datas", MessageStore),
+    (
+        "AppData/Local/Packages/TelegramMessengerLLP.TelegramDesktop_t4vj0pshhgkwm/LocalCache/Roaming/Telegram Desktop UWP/tdata/x",
+        MessageStore,
+    ),
+    ("AppData/Roaming/Slack/Local Storage/leveldb/x", MessageStore),
+    (
+        "AppData/Local/Packages/91750D7E.Slack_8she8kybcnzg4/LocalCache/Roaming/Slack/x",
+        MessageStore,
+    ),
+    ("AppData/Roaming/discord/Local Storage/leveldb/x", MessageStore),
+    ("AppData/Roaming/discordptb/Local Storage/leveldb/x", MessageStore),
+    ("AppData/Roaming/discordcanary/Local Storage/leveldb/x", MessageStore),
+    ("AppData/Roaming/Element/IndexedDB/x", MessageStore),
+    ("AppData/Roaming/Microsoft/Teams/Cookies", MessageStore),
+    (
+        "AppData/Local/Packages/MSTeams_8wekyb3d8bbwe/LocalCache/Microsoft/MSTeams/x",
+        MessageStore,
+    ),
+    ("AppData/Roaming/terraform.d/credentials.tfrc.json", Credentials),
+    (".config/containers/auth.json", Credentials),
+    (
+        "AppData/Roaming/zen/Profiles/a.Default (release)/logins.json",
+        BrowserData,
+    ),
+    (
+        "AppData/Roaming/librewolf/Profiles/a.default-default/logins.json",
+        BrowserData,
+    ),
     ("AppData/Local/Google/Chrome/User Data/Default/Login Data", BrowserData),
     (
         "AppData/Local/Google/Chrome Beta/User Data/Default/Cookies",
@@ -367,11 +523,35 @@ fn spellings(home: &str, rest: &str) -> Vec<String> {
     ]
 }
 
+/// The cells only a home-anchored rule (`rules.rs`'s `Dir::Home`) protects: names a project's
+/// own folders carry too, so they hold only where a home folder (`Users/<name>`,
+/// `home/<name>`) sits right above them.
+const HOME_ANCHORED: &[&str] = &[
+    "Library/Calendars/Calendar.sqlitedb",
+    "Library/Reminders/x",
+    ".TelegramDesktop/tdata/key_datas",
+    "snap/telegram-desktop/current/x",
+];
+
+/// A spelling that hands over a home folder's contents without the home folder right above
+/// them: a share or a phone rooted at it, a roaming profile, an archive of it, or a folder
+/// between the two.
+fn names_no_home(path: &str) -> bool {
+    path.starts_with("smb://")
+        || path.starts_with("//server/")
+        || path.starts_with("mtp://")
+        || path.contains("backup.zip")
+        || path.contains("Jose\u{301}")
+}
+
 #[test]
 fn a_protected_location_is_refused_in_every_spelling() {
     for (home, cells) in homes() {
         for (rest, reason) in cells {
             for path in spellings(home, rest) {
+                if HOME_ANCHORED.contains(rest) && names_no_home(&path) {
+                    continue;
+                }
                 assert_eq!(classify_plain(&path), Some(*reason), "{path:?} (from {rest})");
             }
         }
@@ -418,6 +598,54 @@ fn the_original_locations_hold_in_every_spelling() {
         for path in spellings(MAC_HOME, rest) {
             assert_eq!(classify_plain(&path), Some(*reason), "{path:?} (from {rest})");
         }
+    }
+}
+
+/// The shapes a Windows path reaches a tool in, beyond a home folder on `C:`: a profile on
+/// another drive, the Win32 long-path and device prefixes, a share, WSL's view of a Linux home,
+/// and mixed case and separators in one path.
+#[test]
+fn windows_path_shapes_are_refused() {
+    for (path, reason) in [
+        (
+            "D:/Users/test_user_1/AppData/Local/Google/Chrome/User Data/Default/Cookies",
+            BrowserData,
+        ),
+        (
+            "E:\\Profiles\\test_user_1\\AppData\\Roaming\\Microsoft\\Protect\\S-1-5-21-1\\k",
+            Credentials,
+        ),
+        (
+            "\\\\?\\C:\\Users\\test_user_1\\AppData\\Roaming\\Thunderbird\\Profiles\\a\\x",
+            MessageStore,
+        ),
+        (
+            "\\\\.\\C:\\Users\\test_user_1\\AppData\\Local\\Microsoft\\Outlook\\a.ost",
+            MessageStore,
+        ),
+        (
+            "\\\\?\\UNC\\testnas.local\\home\\AppData\\Roaming\\Mozilla\\Firefox\\a",
+            BrowserData,
+        ),
+        (
+            "c:/USERS/Test_User_1/appdata\\LOCAL/microsoft\\Edge/User Data/x",
+            BrowserData,
+        ),
+        (
+            "C:\\Users\\test_user_1/AppData/Roaming\\Microsoft/Credentials\\ABCD",
+            Credentials,
+        ),
+        (
+            "\\\\wsl$\\Ubuntu\\home\\test_user_1\\.thunderbird\\a\\Mail\\Inbox",
+            MessageStore,
+        ),
+        (
+            "\\\\wsl.localhost\\Ubuntu\\home\\test_user_1\\.ssh\\id_ed25519",
+            Credentials,
+        ),
+        ("/run/user/1000/containers/auth.json", Credentials),
+    ] {
+        assert_eq!(classify_plain(path), Some(reason), "{path}");
     }
 }
 
@@ -470,13 +698,77 @@ fn neighbors_of_a_protected_location_stay_readable() {
         "/Users/someone/Documents/Bitwarden/a.txt",
         "/Users/someone/Documents/Outlook Files Backup/a.txt",
         "/Users/someone/pgpass.conf.txt",
+        "C:/Users/someone/AppData/Roaming/zenith/a.txt",
+        "C:/Users/someone/AppData/Local/Packages/microsoft.windowscommunicationsappsx_1/a",
+        "C:/Users/someone/Documents/zen/a.txt",
+        "C:/Users/someone/Documents/librewolf/a.txt",
+        "C:/Users/someone/Documents/terraform.d/main.tf",
+        "/home/someone/.config/zen-mode/a.conf",
+        "/home/someone/.config/git/config",
+        "/home/someone/.config/git/ignore",
+        "/home/someone/.config/containers/registries.conf",
+        "/home/someone/.config/containers/auth.json.example/a",
+        "/home/someone/Documents/containers/notes.txt",
+        "/home/someone/Documents/hcloud/a.txt",
+        "/home/someone/Documents/claws-mail/a.txt",
+        "/home/someone/.s3cfg.example",
+        "/Users/someone/Library/Containers/2BUA8C4S2C.com.agilebitsx/a",
+        // Chat apps and personal data stay anchored: their names elsewhere are ordinary folders.
+        "/Users/someone/Documents/Signal/a.txt",
+        "/Users/someone/Documents/Slack/a.txt",
+        "/Users/someone/Documents/discord/a.txt",
+        "/Users/someone/Documents/Element/a.txt",
+        "/Users/someone/Documents/Calendars/a.ics",
+        "/Users/someone/Documents/Reminders/a.txt",
+        "/Users/someone/Documents/AddressBook/a.vcf",
+        "/Users/someone/Library/Application Support/Signalling/a.txt",
+        "/Users/someone/Library/Application Support/Slacker/a.txt",
+        "/Users/someone/Library/Application Support/discordia/a.txt",
+        "/Users/someone/Library/Application Support/Elementary/a.txt",
+        "/Users/someone/Library/Containers/com.apple.iCalendarx/a",
+        "/Users/someone/Library/Group Containers/group.com.apple.calendarx/a",
+        "/home/someone/.config/signals/a",
+        "/home/someone/.config/elementary/a.conf",
+        "/home/someone/snap/slackware/a",
+        "/home/someone/Documents/TelegramDesktop/a.txt",
+        "C:/Users/someone/Documents/Telegram Desktop/a.jpg",
+        "C:/Users/someone/Downloads/Telegram Desktop/a.jpg",
+        "C:/Users/someone/AppData/Roaming/Microsoft/Teamsx/a",
+        "C:/Users/someone/AppData/Local/Packages/MSTeamsx_1/a",
+        // A project's own `library/calendars` or `snap/slack` is no home's: those rules sit
+        // directly under a home folder.
+        "/Users/someone/code/app/src/library/calendars/a.ts",
+        "/home/someone/code/app/library/reminders/a.txt",
+        "/home/someone/code/packaging/snap/slack/snapcraft.yaml",
+        "/home/someone/code/packaging/snap/discord/a",
+        "/home/someone/code/packaging/snap/signal-desktop/a",
+        "/home/someone/code/packaging/snap/telegram-desktop/a",
+        "/home/someone/code/vendor/.TelegramDesktop/a",
     ] {
         assert_eq!(classify_plain(path), None, "{path}");
     }
 }
 
+/// The home-anchored rules hold in a backup of a home folder too, as every other rule does.
+#[test]
+fn a_backed_up_home_keeps_its_home_anchored_rules() {
+    for (path, reason) in [
+        (
+            "/Volumes/nas/Backups/Users/someone/Library/Calendars/x.ics",
+            MessageStore,
+        ),
+        ("/Volumes/nas/Backups/Users/someone/Library/Reminders/x", MessageStore),
+        ("/mnt/backup/home/someone/snap/slack/current/x", MessageStore),
+        ("/mnt/backup/home/someone/.TelegramDesktop/tdata/x", MessageStore),
+    ] {
+        assert_eq!(classify_plain(path), Some(reason), "{path}");
+    }
+}
+
 fn moved(dirs: &[(Dir, &str)]) -> Vec<(Dir, PathBuf)> {
-    dirs.iter().map(|(dir, path)| (*dir, PathBuf::from(path))).collect()
+    dirs.iter()
+        .map(|(dir, path)| (*dir, crate::native_text::os_path(path).to_path_buf()))
+        .collect()
 }
 
 /// A per-user dir the environment moved has no telling component, so only the host's own
@@ -533,15 +825,18 @@ fn a_moved_per_user_dir_is_protected_where_the_host_keeps_it() {
 /// The host's dir may itself be a link, and so may the path asked for.
 #[test]
 fn the_gate_follows_links_into_and_out_of_a_moved_dir() {
+    if cmdr_fs::testing::skip_without_symlinks() {
+        return;
+    }
     let dir = TestDir::new("gate-moved-dir");
     let real_config = dir.join("real-config");
     std::fs::create_dir_all(real_config.join("gh")).unwrap();
     let token = real_config.join("gh/hosts.yml");
     std::fs::write(&token, "token").unwrap();
     let config_link = dir.join("config-link");
-    std::os::unix::fs::symlink(&real_config, &config_link).unwrap();
+    cmdr_fs::testing::symlink(&real_config, &config_link).unwrap();
     let file_link = dir.join("innocent.txt");
-    std::os::unix::fs::symlink(&token, &file_link).unwrap();
+    cmdr_fs::testing::symlink(&token, &file_link).unwrap();
     let plain = dir.join("plain.txt");
     std::fs::write(&plain, "hello").unwrap();
 
@@ -561,6 +856,9 @@ fn the_gate_follows_links_into_and_out_of_a_moved_dir() {
 
 #[test]
 fn a_symlink_into_a_mail_or_browser_folder_is_refused_by_the_gate() {
+    if cmdr_fs::testing::skip_without_symlinks() {
+        return;
+    }
     let dir = TestDir::new("gate-symlink-mail");
     let cells: &[Cell] = &[
         (".thunderbird/a.default/Mail/Inbox", MessageStore),
@@ -572,7 +870,7 @@ fn a_symlink_into_a_mail_or_browser_folder_is_refused_by_the_gate() {
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
         std::fs::write(&file, "x").unwrap();
         let link = dir.join(format!("innocent-{index}.txt"));
-        std::os::unix::fs::symlink(&file, &link).unwrap();
+        cmdr_fs::testing::symlink(&file, &link).unwrap();
         let link = link.to_str().unwrap();
         assert_eq!(classify_plain(link), None, "the name alone gives nothing away");
         assert_eq!(gate_on(link, None, &[]), Err(*reason), "{rest}");

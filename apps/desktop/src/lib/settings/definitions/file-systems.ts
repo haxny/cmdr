@@ -14,6 +14,7 @@ export const fileSystemsSettings: SettingDefinitionSource[] = [
     section: ['File systems', 'SMB/Network shares'],
     labelKey: 'settings.network.enabled.label',
     descriptionKey: 'settings.network.enabled.description',
+    descriptionInTip: { summaryKey: 'settings.network.enabled.summary' },
     cardKey: 'settings.network.card.connection',
     keywordsKey: 'settings.network.enabled.keywords',
     terms: ['smb', 'mdns', 'bonjour'],
@@ -23,6 +24,7 @@ export const fileSystemsSettings: SettingDefinitionSource[] = [
   },
   {
     id: 'network.firstTriggerDone',
+    kind: 'state',
     section: ['File systems', 'SMB/Network shares'],
     labelKey: 'settings.network.firstTriggerDone.label',
     descriptionKey: 'settings.network.firstTriggerDone.description',
@@ -32,25 +34,11 @@ export const fileSystemsSettings: SettingDefinitionSource[] = [
     hidden: true,
   },
   {
-    // Internal: hidden from the Settings UI. Remembers whether the person last
-    // opened or collapsed the servers hub's "found nearby" group; `auto` until
-    // they toggle it, which is when the hub picks by whether they saved a server.
-    id: 'network.nearbyServersGroup',
-    section: ['File systems', 'SMB/Network shares'],
-    labelKey: 'settings.network.nearbyServersGroup.label',
-    // A `string`, not an `enum`: an enum's options each need a rendered label, and
-    // nothing ever renders these. `NearbyServersGroupChoice` keeps the three
-    // tokens type-safe at every call site.
-    type: 'string',
-    default: 'auto',
-    component: 'text-input',
-    hidden: true,
-  },
-  {
     id: 'network.directSmbConnection',
     section: ['File systems', 'SMB/Network shares'],
     labelKey: 'settings.network.directSmbConnection.label',
     descriptionKey: 'settings.network.directSmbConnection.description',
+    descriptionInTip: true,
     cardKey: 'settings.network.card.connection',
     keywordsKey: 'settings.network.directSmbConnection.keywords',
     terms: ['smb', 'smb2'],
@@ -65,6 +53,7 @@ export const fileSystemsSettings: SettingDefinitionSource[] = [
     section: ['File systems', 'SMB/Network shares'],
     labelKey: 'settings.network.requireSmbEncryption.label',
     descriptionKey: 'settings.network.requireSmbEncryption.description',
+    descriptionInTip: { summaryKey: 'settings.network.requireSmbEncryption.summary' },
     cardKey: 'settings.network.card.connection',
     keywordsKey: 'settings.network.requireSmbEncryption.keywords',
     terms: ['smb', 'smb3', 'aes'],
@@ -79,6 +68,7 @@ export const fileSystemsSettings: SettingDefinitionSource[] = [
     section: ['File systems', 'SMB/Network shares'],
     labelKey: 'settings.network.shareCacheDuration.label',
     descriptionKey: 'settings.network.shareCacheDuration.description',
+    descriptionInTip: true,
     cardKey: 'settings.network.card.performanceAndTimeouts',
     keywordsKey: 'settings.network.shareCacheDuration.keywords',
     terms: ['smb', 'ttl'],
@@ -100,56 +90,58 @@ export const fileSystemsSettings: SettingDefinitionSource[] = [
     },
   },
   {
-    id: 'network.timeoutMode',
+    // In a share's top folder, `..` opens the server's share list (#1238). Each share can override it from
+    // its row menu; the overrides live in Rust (`network/smb_share_parent.rs`), stored only while they differ.
+    id: 'network.showShareParentRow',
     section: ['File systems', 'SMB/Network shares'],
-    labelKey: 'settings.network.timeoutMode.label',
-    descriptionKey: 'settings.network.timeoutMode.description',
-    cardKey: 'settings.network.card.performanceAndTimeouts',
-    keywordsKey: 'settings.network.timeoutMode.keywords',
-    terms: ['vpn'],
-    type: 'enum',
-    default: 'normal',
-    component: 'radio',
-    constraints: {
-      options: [
-        {
-          value: 'normal',
-          labelKey: 'settings.network.timeoutMode.opt.normal',
-          descriptionKey: 'settings.network.timeoutMode.optDesc.normal',
-        },
-        {
-          value: 'slow',
-          labelKey: 'settings.network.timeoutMode.opt.slow',
-          descriptionKey: 'settings.network.timeoutMode.optDesc.slow',
-        },
-        { value: 'custom', labelKey: 'settings.network.timeoutMode.opt.custom' },
-      ],
-      allowCustom: true,
-    },
+    labelKey: 'settings.network.showShareParentRow.label',
+    descriptionKey: 'settings.network.showShareParentRow.description',
+    cardKey: 'settings.network.card.behavior',
+    keywordsKey: 'settings.network.showShareParentRow.keywords',
+    terms: ['smb'],
+    type: 'boolean',
+    default: true,
+    component: 'switch',
   },
   {
-    id: 'network.customTimeout',
+    // One stepper, in seconds. It replaced a Normal (15 s) / Slow network (45 s) / Custom radio
+    // list plus a custom field; `settings-migrations.ts` migration 10 carries old choices across.
+    id: 'network.timeout',
     section: ['File systems', 'SMB/Network shares'],
-    labelKey: 'settings.network.customTimeout.label',
-    descriptionKey: 'settings.network.customTimeout.description',
+    labelKey: 'settings.network.timeout.label',
+    descriptionKey: 'settings.network.timeout.description',
+    descriptionInTip: true,
     cardKey: 'settings.network.card.performanceAndTimeouts',
-    keywordsKey: 'settings.network.customTimeout.keywords',
-    type: 'number',
-    default: 15,
-    component: 'number-input',
+    keywordsKey: 'settings.network.timeout.keywords',
+    terms: ['vpn'],
+    type: 'duration',
+    default: 15000,
+    component: 'duration',
     constraints: {
-      min: 5,
-      max: 120,
-      step: 1,
+      unit: 's',
+      minMs: 5000,
+      maxMs: 120000,
     },
   },
 
-  // ❗ `File systems › Servers (SFTP, WebDAV)` has NO entry here, on purpose. Its
-  // whole content is the trusted-host-key list, one Forget per row, and the saved
-  // servers live in the hub rather than here
-  // (`src/lib/file-explorer/network/DETAILS.md` § `ServersHub.svelte` says why a
-  // pane state and not a Settings list). Its sidebar row and its search hits come
-  // from `sections/ServersSection.rows.ts`.
+  // `File systems › Servers (SFTP, WebDAV, NFS, S3)`: this one switch, then the trusted host keys,
+  // certificates, and link sign-ins (`sections/ServersSection.rows.ts`). The saved servers
+  // live in the Servers list rather than here (`src/lib/file-explorer/network/DETAILS.md`
+  // § "Acting on a Servers row" says why a pane state and not a Settings list).
+  {
+    // In a server's top folder (SFTP, WebDAV, NFS, an S3 account or bucket), `..` goes back to
+    // where it was opened: the Servers list, or a bucket's account (`pane/top-folder-parent-pane.svelte.ts`).
+    id: 'network.showServerParentRow',
+    section: ['File systems', 'Servers (SFTP, WebDAV, NFS, S3)'],
+    labelKey: 'settings.network.showServerParentRow.label',
+    descriptionKey: 'settings.network.showServerParentRow.description',
+    cardKey: 'settings.network.card.behavior',
+    keywordsKey: 'settings.network.showServerParentRow.keywords',
+    terms: ['sftp', 'webdav', 'nfs', 's3'],
+    type: 'boolean',
+    default: true,
+    component: 'switch',
+  },
 
   // ========================================================================
   // File systems › MTP (Android/Kindle/cameras)
@@ -159,6 +151,7 @@ export const fileSystemsSettings: SettingDefinitionSource[] = [
     section: ['File systems', 'MTP (Android/Kindle/cameras)'],
     labelKey: 'settings.fileOperations.mtpEnabled.label',
     descriptionKey: 'settings.fileOperations.mtpEnabled.description',
+    descriptionInTip: { summaryKey: 'settings.fileOperations.mtpEnabled.summary' },
     keywordsKey: 'settings.fileOperations.mtpEnabled.keywords',
     terms: ['mtp', 'android', 'usb', 'ptpcamerad'],
     type: 'boolean',
@@ -170,11 +163,12 @@ export const fileSystemsSettings: SettingDefinitionSource[] = [
     section: ['File systems', 'MTP (Android/Kindle/cameras)'],
     labelKey: 'settings.fileOperations.mtpConnectionWarning.label',
     descriptionKey: 'settings.fileOperations.mtpConnectionWarning.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.fileOperations.mtpConnectionWarning.keywords',
     terms: ['mtp', 'android'],
     type: 'boolean',
     default: true,
-    component: 'checkbox',
+    component: 'switch',
   },
 
   // ========================================================================
@@ -191,6 +185,7 @@ export const fileSystemsSettings: SettingDefinitionSource[] = [
     section: ['File systems', 'Android (ADB)'],
     labelKey: 'settings.fileOperations.adbEnabled.label',
     descriptionKey: 'settings.fileOperations.adbEnabled.description',
+    descriptionInTip: { summaryKey: 'settings.fileOperations.adbEnabled.summary' },
     keywordsKey: 'settings.fileOperations.adbEnabled.keywords',
     terms: ['adb', 'android', 'platform-tools'],
     type: 'boolean',
@@ -202,6 +197,7 @@ export const fileSystemsSettings: SettingDefinitionSource[] = [
     section: ['File systems', 'Android (ADB)'],
     labelKey: 'settings.fileOperations.adbBinaryPath.label',
     descriptionKey: 'settings.fileOperations.adbBinaryPath.description',
+    descriptionInTip: { summaryKey: 'settings.fileOperations.adbBinaryPath.summary' },
     keywordsKey: 'settings.fileOperations.adbBinaryPath.keywords',
     terms: ['adb', 'android', 'platform-tools', 'sdk'],
     type: 'string',
@@ -217,6 +213,7 @@ export const fileSystemsSettings: SettingDefinitionSource[] = [
     section: ['File systems', 'Git'],
     labelKey: 'settings.fileExplorer.git.showRepoChip.label',
     descriptionKey: 'settings.fileExplorer.git.showRepoChip.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.fileExplorer.git.showRepoChip.keywords',
     terms: ['git'],
     type: 'boolean',
@@ -228,6 +225,7 @@ export const fileSystemsSettings: SettingDefinitionSource[] = [
     section: ['File systems', 'Git'],
     labelKey: 'settings.fileExplorer.git.showStatusColumn.label',
     descriptionKey: 'settings.fileExplorer.git.showStatusColumn.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.fileExplorer.git.showStatusColumn.keywords',
     terms: ['git'],
     type: 'boolean',
@@ -239,6 +237,7 @@ export const fileSystemsSettings: SettingDefinitionSource[] = [
     section: ['File systems', 'Git'],
     labelKey: 'settings.fileExplorer.git.showVirtualGitPortal.label',
     descriptionKey: 'settings.fileExplorer.git.showVirtualGitPortal.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.fileExplorer.git.showVirtualGitPortal.keywords',
     terms: ['git'],
     type: 'boolean',

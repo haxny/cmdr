@@ -50,10 +50,6 @@ export const miscHandlers = {
     explorerRef?.toggleFavoritesMenu()
   },
 
-  'network.refresh': ({ explorerRef }) => {
-    explorerRef?.refreshNetworkHosts()
-  },
-
   'volume.selectByName': ({ explorerRef, dispatchArgs }) => {
     // MCP `select_volume` tool: select a SPECIFIC pane's volume by id or name, and with a
     // request id reply once the pane has come to rest. Voided on purpose: the landing

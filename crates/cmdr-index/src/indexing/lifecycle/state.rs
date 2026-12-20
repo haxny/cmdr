@@ -62,8 +62,8 @@ mod walk_database;
 
 pub use auto_start::{should_auto_start, should_auto_start_indexing};
 pub(crate) use freshness_bridge::{apply_freshness_event, bump_current_epoch_for, get_freshness};
-#[cfg(any(target_os = "macos", target_os = "linux"))]
 pub(crate) use queries::registered_mtp_volume_ids_for_device;
+pub(in crate::indexing::lifecycle) use queries::stays_paused_for_space;
 pub(crate) use queries::{
     all_registered_volume_ids, awaits_its_first_scan, index_failure, is_active_and_staying, is_being_torn_down,
     ready_volumes_to_wire, ready_volumes_with_kind, volume_kind,
@@ -81,11 +81,11 @@ pub use scan_control::{force_scan, stop_scan, trigger_verification};
 pub(crate) use scan_control::{rescan_with_phases_owed_for_test, set_ground_in_flux_for_test, while_detached_for_test};
 #[cfg(test)]
 pub(crate) use space_pause::pause_for_space;
+pub(in crate::indexing::lifecycle) use startup::boot_root;
 pub(crate) use startup::record_drive_index_enabled;
 pub use startup::start_indexing;
 pub(in crate::indexing::lifecycle) use startup::start_indexing_for;
 pub(crate) use startup::{Activation, StartRequest};
-#[cfg(any(target_os = "macos", target_os = "linux"))]
 pub(crate) use startup::{
     start_indexing_for_adb_inner, start_indexing_for_local_external_inner, start_indexing_for_mtp_inner,
     start_indexing_for_smb_inner,
@@ -628,7 +628,7 @@ pub(crate) fn finish_branch_coverage(volume_id: &str, branches: &Arc<BranchWatch
 /// none. Non-blocking work only — the registry lock is held throughout. ❌ That
 /// rules out every `fseventsd` call, a watcher's stop included (DETAILS § "Every
 /// `fseventsd` call runs off the registry").
-fn with_running_manager(volume_id: &str, f: impl FnOnce(&mut IndexManager)) {
+pub(in crate::indexing::lifecycle) fn with_running_manager(volume_id: &str, f: impl FnOnce(&mut IndexManager)) {
     let mut reg = INDEX_REGISTRY.lock_ignore_poison();
     if let Some(IndexPhase::Running(mgr)) = reg.get_mut(volume_id).map(|i| &mut i.phase) {
         f(mgr);

@@ -82,7 +82,9 @@
     "chosen": "Avanzado",
     "confidence": "high",
     "forms": "Cmdr Settings section → Avanzado; quote settings.section.advanced exactly in navigation paths",
-    "sources": "Network.appex Localizable (ADVANCED); catalog settings.section.advanced (macOS 26.6.2 build 25G83, live loctable key cross-reference, 2026-10-02)"
+    "sources": "Network.appex Localizable (ADVANCED); catalog settings.section.advanced (macOS 26.6.2 build 25G83, live loctable key cross-reference, 2026-10-02)",
+    "accept": ["avanzada"],
+    "note": "Agrees with its head noun: Ajustes avanzados (macOS), Configuración avanzada (the windows branch, e.g. ai.cloudConsent.logsNote)."
   },
   "ai-client": {
     "chosen": "cliente de IA",
@@ -1436,7 +1438,7 @@
     "accept": ["olvid", "olvíd"],
     "forms": "with the article on a thing under the cursor: Olvidar el servidor, Olvidar la contraseña guardada",
     "confidence": "high",
-    "sources": "catalog (fileExplorer.network.share.forgetPassword, menu.network.forgetServer)",
+    "sources": "catalog (menu.network.forgetSavedPassword, menu.network.forgetServer)",
     "decision": "Servidores"
   },
   "format": {
@@ -1842,7 +1844,7 @@
   "ip-address": {
     "chosen": "dirección IP",
     "confidence": "high",
-    "sources": "macOS es (dirección IP ×21, Dirección IP ×4 in the pile); catalog fileExplorer.network.browser.tooltip.resolving"
+    "sources": "macOS es (dirección IP ×21, Dirección IP ×4 in the pile)"
   },
   "item": {
     "chosen": "elemento",
@@ -1887,6 +1889,11 @@
     "windows": {
       "chosen": "Administrador de credenciales",
       "note": "Windows' counterpart is the credential-manager concept (Administrador de credenciales)"
+    },
+    "other": {
+      "chosen": "llavero",
+      "accept": ["depósito de claves", "cartera de KDE"],
+      "note": "Linux branches: the generic keyring is llavero; GNOME's own branch says depósito de claves, Seahorse's word (Contraseñas y claves: “El depósito de claves está bloqueado”, l10n.gnome.org seahorse.main es.po, 2026-11-18); KDE's store (English KDE Wallet) is la cartera de KDE, as KDE Spanish writes it (kwalletd6.po: The KDE Wallet System → El sistema de cartera de KDE, KDE Wallet Service → Servicio de cartera de KDE; kwalletmanager.po: Wallet → Cartera), and its manager KWalletManager stays a name, as kwalletmanager.po keeps it. Verified read-only on websvn.kde.org trunk/l10n-kf6 es, 2026-11-18."
     }
   },
   "kind": {
@@ -1944,7 +1951,7 @@
   "list": {
     "chosen": "lista",
     "accept": ["listas"],
-    "forms": "the hub row → la lista Servidores (unquoted); stop listing X → quitar X de la lista",
+    "forms": "the switcher's Servers row → la lista Servidores (unquoted); stop listing X → quitar X de la lista",
     "confidence": "high",
     "sources": "macOS Finder (visualización como lista); catalog la lista Servidores / la lista de servidores"
   },
@@ -1992,7 +1999,7 @@
   },
   "look-inside": {
     "chosen": "mirar dentro de",
-    "accept": ["dentro de", "mirar dentro"],
+    "accept": ["dentro de", "mirar dentro", "mira dentro"],
     "forms": "tool labels Mirando dentro de los archivos / Se ha mirado dentro de los archivos (es-419 Se miró); a named file → Mirando dentro de {name}",
     "confidence": "tentative",
     "sources": "composed; macOS es dentro de for inside",
@@ -2100,7 +2107,8 @@
     "sources": "macOS Finder (N220 Nombre)",
     "exceptions": {
       "errors.write.duplicateSourceNames.title": "The idiom se llaman igual carries the name."
-    }
+    },
+    "forms": "filename → nombre de archivo, in labels and prose alike (`fileOperations.mkfile.nameAria`, `queryUi.mode.filename.label`); folder name → nombre de carpeta"
   },
   "nas": {
     "chosen": "NAS",
@@ -2996,23 +3004,26 @@
   "settings": {
     "chosen": "Ajustes",
     "accept": ["ajuste"],
-    "forms": "capitalized even when English says lowercase settings (en Ajustes, en Ajustes avanzados); the window Ajustes; Open Settings (the window) → Abrir Ajustes; Open settings (the concept) → Abrir los ajustes",
+    "forms": "capitalized even when English says lowercase settings (en Ajustes, en Ajustes avanzados); the window Ajustes; Open Settings (the window) → Abrir Ajustes; Open settings (the concept) → Abrir los ajustes. The windows branch names the window with Microsoft's word, Configuración (see the windows form). Linux desktop branches name the window as that desktop titles it: linuxGnome Preferencias (en Preferencias > IA, Abrir Preferencias / Abrir las preferencias; Nautilus _Preferences → Prefere_ncias); linuxKde Configurar Cmdr, window title Configurar – Cmdr (en Configurar Cmdr > IA, the button Configurar Cmdr, the sidebar Secciones de Configurar Cmdr; kconfigwidgets6.po &Configure %1… → &Configurar %1…, dolphin.po Configure Dolphin > View → Configurar Dolphin > Vista, websvn.kde.org trunk/l10n-kf6 es, 2026-11-18). The window title and menu.app.settings start with the same word on every desktop.",
     "avoid": [
       {
         "form": "Configuración",
-        "why": "the Windows term"
+        "why": "Microsoft's word: right in the windows branch only; macOS es says Ajustes"
       }
     ],
     "confidence": "high",
     "sources": "macOS SystemSettings (Ajustes, Ajustes del Sistema)",
     "exceptions": {
-      "servers.sheet.s3GcsKeyHelp": "Google Cloud’s own Spanish console names that page Configuración; a third-party label is quoted from its own UI."
+      "servers.sheet.s3GcsKeyHelp": "Google Cloud’s own Spanish console names that page Configuración; a third-party label is quoted from its own UI.",
+      "aboutThis.folderClass.versionControl": "A git repository's own configuration (.git/config), not Cmdr's Settings: la configuración de un repositorio, as git's own Spanish says.",
+      "shortcuts.conflict.takenByLinuxDesktops": "The linuxGnome branch quotes GNOME Settings' own path (Configuración > Teclado > Ver y personalizar atajos, gnome-control-center es.po) and the linuxKde branch KDE's (Preferencias del sistema > Teclado > Atajos de teclado, systemsettings es.po): a desktop's settings app, not Cmdr's Ajustes.",
+      "commands.handler.openTerminalHere.commandPromptNetworkFolder": "Windows-only toast: names Cmdr's settings window with Windows' word, the ruling's windows form."
     },
     "decision": "Ask Cmdr",
     "windows": {
       "chosen": "Configuración",
       "accept": ["configuración", "ajuste"],
-      "note": "the Windows Settings app is Configuración (ms TBX Settings → Configuración), so a Windows Settings path reads **Configuración > Red e Internet**, **Configuración > Sistema > Almacenamiento**; a server's or PC's settings in a windows branch → la configuración (del servidor). Cmdr's own Settings stay Ajustes in every branch (Tus ajustes piden …)"
+      "note": "Windows apps name their settings Configuración (ms TBX Settings → Configuración, every region incl. ESP), so Cmdr's own window on Windows is Configuración too: title and menu row Configuración, Abrir Configuración (the window) / Abrir la configuración (the concept), en Configuración > IA, en Configuración avanzada, Secciones de configuración. The Windows Settings app shares the word: Configuración > Red e Internet. A generic lowercase settings that isn't the window (Tus ajustes piden …, tus ajustes de SSH, a data wipe's ajustes) keeps ajustes."
     }
   },
   "share-menu": {
@@ -3125,7 +3136,7 @@
     "confidence": "high",
     "sources": "Nautilus (_Omitir)",
     "exceptions": {
-      "fileOperations.transferDialog.macOnlyFiles.skippingByDefault": "Se omiten por omisión stutters, so the status says no se incluyen, the negative of its includingByDefault sibling"
+      "fileOperations.transferDialog.osJunkFiles.skippingByDefault": "Se omiten por omisión stutters, so the status says no se incluyen, the negative of its includingByDefault sibling"
     }
   },
   "slow": {
@@ -3330,7 +3341,8 @@
     "confidence": "high",
     "sources": "macOS",
     "exceptions": {
-      "settings.appearance.themeColorSwatchAria": "The Linux branch names no settings app, only the system's settings in general (los ajustes de tu sistema); Ajustes del Sistema is the macOS app."
+      "settings.appearance.themeColorSwatchAria": "The Linux branch names no settings app, only the system's settings in general (los ajustes de tu sistema); Ajustes del Sistema is the macOS app.",
+      "shortcuts.conflict.takenByLinuxDesktops": "The linuxKde branch names KDE's System Settings app as KDE Spanish does, Preferencias del sistema (systemsettings._desktop_ es.po); Ajustes del Sistema is the macOS app."
     }
   },
   "system-settings-pane": {
@@ -3406,7 +3418,7 @@
     "chosen": "Pensando",
     "confidence": "high",
     "sources": "catalog",
-    "proseAccept": ["piens"]
+    "proseAccept": ["piens", "pens"]
   },
   "this-computer": {
     "chosen": "ordenador",
@@ -3863,7 +3875,10 @@
       }
     ],
     "confidence": "high",
-    "sources": "macOS Finder (Apps, otras apps, App que admite documentos); catalog (la app ×34)"
+    "sources": "macOS Finder (Apps, otras apps, App que admite documentos); catalog (la app ×34)",
+    "exceptions": {
+      "menu.context.openWithChooseAnother": "Quotes File Explorer's own Open with row on Spanish Windows (Elegir otra aplicación), which says aplicación."
+    }
   },
   "button": {
     "chosen": "botón",
@@ -4271,5 +4286,78 @@
     "forms": "system theme color (macOS) → el color del tema del sistema",
     "confidence": "high",
     "sources": "catalog settings.appearance.appColor.opt.system (Color del tema del sistema), settings.theme.mode.keywords"
+  },
+  "database": {
+    "chosen": "base de datos",
+    "accept": ["bases de datos"],
+    "confidence": "high",
+    "sources": "MS TBX database → base de datos; KDE Dolphin, git.po base de datos"
+  },
+  "font": {
+    "chosen": "tipo de letra",
+    "accept": ["tipos de letra"],
+    "confidence": "high",
+    "sources": "macOS AppKit FontManager Font → Tipo de letra; KDE Dolphin tipo de letra (MS also accepts fuente)"
+  },
+  "importance": {
+    "chosen": "importancia",
+    "confidence": "high",
+    "sources": "MS TBX high importance → importancia alta; the band values agree in the feminine (Alta, Media, Baja)",
+    "accept": ["important", "importan"]
+  },
+  "it-team": {
+    "chosen": "equipo de informática",
+    "confidence": "high",
+    "sources": "the catalog's settled form (ai.managed.hostNotAllowed, askCmdr.error.managedByOrganization, errors.listing.authRequiredEauth.suggestion), the usual Spain wording; MS TBX writes TI",
+    "accept": ["equipo de TI"]
+  },
+  "macos-package": {
+    "chosen": "paquete",
+    "confidence": "high",
+    "sources": "macOS Finder N158 Show Package Contents → Mostrar contenido del paquete"
+  },
+  "on-disk-size": {
+    "chosen": "en disco",
+    "forms": "the catalog's settled form: column option En disco, el tamaño en disco; <size> on disk → <size> en disco",
+    "confidence": "high",
+    "sources": "the catalog (settings.listing.sizeDisplay.opt.physical, fileExplorer.dirSize.onDiskLabel); Thunar Tamaño en disco; macOS Finder writes en el disco (IN_G1)"
+  },
+  "preferences": {
+    "chosen": "Preferencias",
+    "confidence": "high",
+    "sources": "macOS AppKit MenuCommands (Preferences… → Preferencias…); GNOME Nautilus _Preferences → Prefere_ncias; Thunar Preferencias",
+    "note": "GNOME's own settings row (the linuxGnome branch of `menu.app.settings`), no ellipsis; KDE's row is Configurar Cmdr… (Dolphin: Configurar Dolphin)"
+  },
+  "usb-preferences": {
+    "chosen": "Preferencias de USB",
+    "confidence": "high",
+    "sources": "AOSP packages/apps/Settings res/values-es/strings.xml usb_preference → Preferencias de USB (aosp-mirror main, 2026-11-18); usb_use_file_transfers → Transferencia de archivos",
+    "note": "Android phone label quoted in settings.fileOperations.mtpEnabled.description (Ajustes > Preferencias de USB); the phone path keeps Android Ajustes in every branch."
+  },
+  "mac-os-extended": {
+    "chosen": "Mac OS Plus",
+    "confidence": "high",
+    "sources": "Disk Utility format menu: StorageKit Localizable.loctable, key HFS Not Journaled (verified on macOS 27.0.1 (26A434), plutil, 2026-11-19)"
+  },
+  "main-menu": {
+    "chosen": "Menú principal",
+    "confidence": "high",
+    "sources": "GNOME Nautilus and gnome-control-center (Main Menu)"
+  },
+  "last-used": {
+    "chosen": "Último uso",
+    "confidence": "high",
+    "forms": "the Servers list's Last used column header, a noun phrase like macOS's date columns",
+    "avoid": [
+      {
+        "form": "Usado por última vez",
+        "why": "a participle; macOS es names its date columns with nouns (Última apertura)"
+      },
+      {
+        "form": "Última conexión",
+        "why": "says connected, not used"
+      }
+    ],
+    "sources": "macOS Finder/AppKit (Last Opened → Última apertura, N228); Nautilus (fecha de último uso); decisions.md § Servidores"
   }
 }

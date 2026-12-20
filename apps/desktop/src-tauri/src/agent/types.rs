@@ -58,7 +58,18 @@ token_enum! {
         /// own rather than masquerading as a wake thread, because the session list hides it
         /// by exactly this token and the rail's thread icon reads the same set.
         QuietWakes => "quiet_wakes",
+        /// The one reserved row, created by migration v15 and never shown: it holds what "Tell me
+        /// about this" verdicts spent. The verdict has no thread (it's never stored), so its cost
+        /// meters onto this row, and nothing but the cost meter ever reads it. Outside the wake
+        /// loop's daily ceiling, which counts the two proactive origins only.
+        AboutThis => "about_this",
     }
+}
+
+impl ConversationOrigin {
+    /// The reserved ledger rows: cost totals, never conversations. The session list and search
+    /// hide every one, by token, so a new ledger joins both by joining this list.
+    pub const LEDGERS: [ConversationOrigin; 2] = [ConversationOrigin::QuietWakes, ConversationOrigin::AboutThis];
 }
 
 token_enum! {
@@ -116,6 +127,12 @@ token_enum! {
         Completed => "completed",
         /// The user said no.
         Rejected => "rejected",
+        /// Nothing left to offer: every op it named was taken over by a newer suggestion
+        /// (`OpStatus::Superseded`) or already changed by another one that ran
+        /// (`OpStatus::HandledElsewhere`). Nobody answered it, so it teaches the agent nothing
+        /// and counts in no metric (`agent/store/proposals/DETAILS.md` § Two groups naming one
+        /// file).
+        Retired => "retired",
     }
 }
 
@@ -134,6 +151,40 @@ token_enum! {
         Skipped => "skipped",
         /// It ran and didn't succeed.
         Failed => "failed",
+        /// A newer suggestion named the same file, so this older op stepped aside: newest wins,
+        /// per file. Outside the live set, and no selection ever ticks it back on.
+        Superseded => "superseded",
+        /// Another suggestion that ran already changed this file (moved, renamed, trashed, or
+        /// deleted it), so the path this op names is no longer the file it meant. Outside the
+        /// live set, and no selection ever ticks it back on.
+        HandledElsewhere => "handled_elsewhere",
+    }
+}
+
+impl OpStatus {
+    /// The two statuses an op gets when ANOTHER suggestion took its file over: never in the live
+    /// set, never selectable, and what leaves a group with nothing to offer.
+    pub const RETIRED: [OpStatus; 2] = [OpStatus::Superseded, OpStatus::HandledElsewhere];
+
+    /// Whether another suggestion took this op's file over ([`OpStatus::RETIRED`]).
+    pub fn is_retired(self) -> bool {
+        Self::RETIRED.contains(&self)
+    }
+}
+
+impl ProposalVerb {
+    /// Whether a run of this verb leaves its sources somewhere other than their path: a move,
+    /// rename, trash, or delete does; a copy, extract, or compress only reads them. It decides
+    /// whether a settled group's done ops retire other groups' ops on the same files.
+    pub fn moves_its_sources(self) -> bool {
+        match self {
+            ProposalVerb::Move | ProposalVerb::Rename | ProposalVerb::Trash | ProposalVerb::Delete => true,
+            ProposalVerb::Copy
+            | ProposalVerb::Extract
+            | ProposalVerb::Compress
+            | ProposalVerb::AddServer
+            | ProposalVerb::EditServer => false,
+        }
     }
 }
 
@@ -223,7 +274,7 @@ pub enum ProposalOutcomeKind {
 /// user message, AND across IPC as a display block. So a field rename here is a change to data
 /// already on disk, not a refactor.
 ///
-/// ❌ **No rationale, no file names, no op paths.** A decision line goes into the agent's memory
+/// ❌ **No rationale, no filenames, no op paths.** A decision line goes into the agent's memory
 /// ring, which reaches every later thread; the group's own display text (a path or a
 /// pattern the user already saw) plus a count is the whole of what a lesson needs.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, specta::Type)]

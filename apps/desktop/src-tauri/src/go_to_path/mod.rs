@@ -1,411 +1,264 @@
-//! "Go to path" backend: pure path resolution plus the recents store.
+//! "Go to path" backend, and the app's typed-path resolver.
 //!
-//! The dialog lets the user type a path (absolute, `~`-rooted, or relative to
-//! the focused pane) and jump to it. All the path reasoning lives here so the
-//! frontend stays a thin presenter (AGENTS.md principle 3, "smart backend, thin
-//! frontend"). The IPC wrappers in `commands/go_to_path.rs` are pass-throughs.
+//! The dialog lets the user type a path (absolute, `~`-rooted, or relative to the
+//! focused pane) and jump to it. All the path reasoning lives here so the frontend
+//! stays a thin presenter (AGENTS.md principle 3, "smart backend, thin frontend").
+//! The IPC wrappers in `commands/go_to_path.rs` are pass-throughs.
 //!
-//! ## What `resolve` does
-//!
-//! 1. Expands a leading `~` via `crate::commands::file_system::expand_tilde`.
-//! 2. Joins a relative `input` against `base_dir` (the focused pane's path).
-//! 3. **Lexically** normalizes `.` / `..` components (see the no-canonicalize
-//!    decision below) without touching the disk.
-//! 4. Classifies the lexical path against the **local** filesystem into
-//!    [`GoToPathResolution`].
-//!
-//! `resolve` is a pure function (no `AppHandle`) so it's unit-testable over a
-//! `tempfile::tempdir()`. The async command wraps it in `blocking_with_timeout`.
-//!
-//! ## Decision: backend owns resolution
-//!
-//! A single resolution path serves three callers (live as-you-type warning, the
-//! actual jump, the clipboard-prefill decision), so the preview and the action
-//! can never drift. The frontend switches on the returned enum variant and acts.
-//!
-//! ## Decision: no `canonicalize()`
-//!
-//! We normalize `.`/`..` lexically, not via `Path::canonicalize`. `canonicalize`
-//! requires the *whole* path to exist (it errors otherwise), which would break
-//! the nearest-ancestor case where the tail doesn't exist. It also resolves
-//! symlinks, silently rewriting the path we show and navigate to into something
-//! the user didn't type. Lexical normalization keeps the displayed path faithful
-//! to the input and lets nearest-ancestor work. `metadata()` (which *does* follow
-//! symlinks) only classifies the existing target as file vs. directory, so a
-//! symlinked directory navigates into the symlink path and the listing follows
-//! it - correct and intended.
-//!
-//! ## v1 limitations
-//!
-//! - **Relative paths on a non-local pane.** `base_dir` is the focused pane's
-//!   path; if that pane is on MTP/SMB, a relative input resolves against a
-//!   non-local base and the local-fs walk falls back to nearest-ancestor (often
-//!   `/`). Absolute and `~` paths always work. Accepted degraded behavior.
-//! - **Case-insensitive dedupe.** The recents store (see [`history`]) dedupes by
-//!   a raw resolved-path string compare, so on case-insensitive APFS
-//!   `/Users/x/Foo` and `/Users/x/foo` show as two entries. Worst case: a
-//!   duplicate-looking row. We don't `canonicalize()` (reasons above) to fix it.
+//! [`AppHost::resolve_typed`] is the ONE resolver for text a person or an agent typed: Go to
+//! path, the `cmdr` CLI's paths, deep links, and the MCP tools' path inputs
+//! (`tools/agent_path.rs`). It
+//! runs `cmdr_fs::typed_path` over [`AppHost`]: the volume registry picks the volume
+//! holding a path and answers each `..` through `Volume::parent_for_dot_dot`, under a
+//! timeout, so a hung mount refuses instead of blocking. Decisions: `DETAILS.md`.
 
 pub mod command_line_history;
 pub mod complete;
 pub mod history;
+mod long_names;
 
-use std::path::{Component, Path, PathBuf};
+use std::future::Future;
+use std::sync::Arc;
+use std::time::Duration;
 
-use cmdr_fs::volume::path_grammar::{AppPath, PathFlavor};
-use serde::{Deserialize, Serialize};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, PathFlavor, PathKind};
+use cmdr_fs::deadline::{Deadline, timeout_detached_within};
+use cmdr_fs::go_to_path::{FoundKind, GoToHost};
+use cmdr_fs::typed_path::{TypedBy, TypedPath, TypedPathHost, TypedPathRefusal, resolve_typed_with};
+use cmdr_fs::volume::{DEFAULT_VOLUME_ID, Volume, VolumeError};
 
-use crate::commands::file_system::expand_tilde;
+use crate::file_system::volume::manager::get_volume_manager;
 
 pub use complete::complete;
 
-/// The outcome of resolving a typed "go to path" input against the local
-/// filesystem. The variant is the contract the frontend branches on; never
-/// classify by string-matching a message (AGENTS.md § no-error-string-match).
-///
-/// `rename_all_fields = "camelCase"` is REQUIRED: without it, struct-variant
-/// fields ship snake_case through tauri-specta and read `undefined` on the TS
-/// side. Enforced by the `ipc-enum-camelcase` check.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
-pub enum GoToPathResolution {
-    /// The resolved path is an existing directory. Navigate into it.
-    Directory { path: String },
-    /// The resolved path is an existing file. `path` is the canonical normalized
-    /// full path (recorded into recents); `parent_dir` / `file_name` drive the
-    /// navigate-to-parent + select.
-    File {
-        path: String,
-        parent_dir: String,
-        file_name: String,
-    },
-    /// The resolved path doesn't exist. `ancestor_dir` is the nearest existing
-    /// ancestor (worst case `/`). Navigate there and fire an INFO toast.
-    NearestAncestor { requested: String, ancestor_dir: String },
-    /// Defensive: the input was empty or couldn't be turned into a path.
-    Invalid { reason: String },
+/// The contract the dialog branches on, shared with the browser demo's engine:
+/// `cmdr_fs::go_to_path`, where the classification lives.
+pub use cmdr_fs::go_to_path::GoToPathResolution;
+
+/// One resolve's whole budget, every `..` and stat inside it sharing it (the 2 s read tier,
+/// `commands/CLAUDE.md`): the inner layer of the two-layer timeout, under the frontend's
+/// race, so the refusal is ours and typed.
+const RESOLVE_DEADLINE: Duration = Duration::from_secs(2);
+
+/// Which volume holds a path: the registry in the app, a fixed volume in a test.
+type VolumeFor = dyn Fn(&AppPath) -> Option<Arc<dyn Volume>> + Send + Sync;
+
+/// The app as `cmdr_fs::typed_path` and `cmdr_fs::go_to_path` ask it, for ONE resolve.
+pub(crate) struct AppHost {
+    volume_for: Box<VolumeFor>,
+    deadline: Deadline,
 }
 
-/// Lexically normalizes `.` and `..` components without touching the disk.
-///
-/// `.` is dropped; `..` pops the previous normal component, or is kept verbatim
-/// when there's nothing to pop (a leading `..` on a relative path, or a `..`
-/// right after the root). The root prefix (`/`) is preserved.
-fn lexical_normalize(path: &Path) -> PathBuf {
-    let mut out = PathBuf::new();
-    for component in path.components() {
-        match component {
-            Component::CurDir => {}
-            Component::ParentDir => {
-                // Pop only if the last pushed component is a normal name. A
-                // leading `..`, or `..` after the root, has nothing to pop and
-                // is kept so the path stays faithful to the input.
-                let popped = matches!(out.components().next_back(), Some(Component::Normal(_)));
-                if popped {
-                    out.pop();
-                } else {
-                    out.push("..");
+impl AppHost {
+    /// Over the volume registry, with a fresh [`RESOLVE_DEADLINE`].
+    pub(crate) fn registry() -> Self {
+        Self::over(registry_volume_for, RESOLVE_DEADLINE)
+    }
+
+    /// Over ONE volume, every `..` its answer, with a fresh [`RESOLVE_DEADLINE`]: for text
+    /// whose volume the caller already picked, like the transfer dialog's destination box,
+    /// where the volume that will do the write is the one that says what its `..` means.
+    pub(crate) fn on_volume(volume: Arc<dyn Volume>) -> Self {
+        Self::over(move |_| Some(Arc::clone(&volume)), RESOLVE_DEADLINE)
+    }
+
+    /// Over `volume_for`, every answer inside `budget` from now.
+    pub(crate) fn over(
+        volume_for: impl Fn(&AppPath) -> Option<Arc<dyn Volume>> + Send + Sync + 'static,
+        budget: Duration,
+    ) -> Self {
+        Self {
+            volume_for: Box::new(volume_for),
+            deadline: Deadline::new(budget),
+        }
+    }
+
+    /// The volume holding `path`, or `NotConnected` when none is registered (a server
+    /// nobody connected): no volume to ask means no answer, ❌ never a lexical guess.
+    fn volume(&self, path: &AppPath) -> Result<Arc<dyn Volume>, VolumeError> {
+        (self.volume_for)(path).ok_or_else(|| VolumeError::NotConnected(path.to_string()))
+    }
+
+    /// The root of the volume holding `path`, `None` when none does: what the MCP tools' path
+    /// door (`tools/agent_path.rs`) compares to tell a link that leads onto another volume.
+    pub(crate) fn root_holding(&self, path: &AppPath) -> Option<AppPathBuf> {
+        (self.volume_for)(path).map(|volume| volume.root().to_owned())
+    }
+
+    /// `work` within what's left of the deadline. Detached on expiry (the MTP rule,
+    /// `cmdr_fs::deadline`): the caller gets `ConnectionTimeout` at once, and the work
+    /// runs on to its own end rather than being dropped mid-transaction.
+    pub(crate) async fn within<T: Send + 'static>(
+        &self,
+        work: impl Future<Output = Result<T, VolumeError>> + Send + 'static,
+    ) -> Result<T, VolumeError> {
+        timeout_detached_within(
+            &self.deadline,
+            || VolumeError::ConnectionTimeout("the volume didn't answer in time".into()),
+            |detail| VolumeError::IoError {
+                message: detail.into(),
+                raw_os_error: None,
+            },
+            work,
+        )
+        .await
+    }
+}
+
+/// The registered volume whose root holds `path`, the longest root winning (a mount
+/// inside another), routed volumes (archives, `.git` portals) skipped: they route over
+/// the disk that holds them. In memory, no syscall and no dial.
+fn registry_volume_for(path: &AppPath) -> Option<Arc<dyn Volume>> {
+    let manager = get_volume_manager();
+    let held = manager
+        .list_volumes_with_handles()
+        .into_iter()
+        .filter(|(_, volume)| !volume.routes_over_a_parent() && path.is_on_volume(volume.root()))
+        .max_by_key(|(_, volume)| volume.root().as_str().len())
+        .map(|(_, volume)| volume);
+    // A local path always has a disk: the boot volume, when no registered root is closer.
+    held.or_else(|| {
+        (path.kind() != PathKind::Scheme)
+            .then(|| manager.get(DEFAULT_VOLUME_ID))
+            .flatten()
+    })
+}
+
+impl TypedPathHost for AppHost {
+    fn flavor(&self) -> PathFlavor {
+        PathFlavor::HOST
+    }
+
+    fn expand_tilde(&self, text: &str) -> String {
+        cmdr_fs::tilde::expand_tilde(text)
+    }
+
+    async fn parent_for_dot_dot(&self, path: &AppPath) -> Result<AppPathBuf, VolumeError> {
+        let volume = self.volume(path)?;
+        let path = path.to_owned();
+        self.within(async move { volume.parent_for_dot_dot(&path).await }).await
+    }
+}
+
+impl GoToHost for AppHost {
+    /// A local path through `metadata` (follows links, so a link to a folder is a
+    /// folder), off the async thread; a remote one through its volume. Either within
+    /// the deadline, since a hung mount blocks `metadata` for minutes. A missed deadline,
+    /// or no volume to ask, is `Err` ("couldn't check"); a stat that answers with an
+    /// error (missing, refused) is nothing there, as it always was.
+    async fn found(&self, path: &AppPath) -> Result<Option<FoundKind>, VolumeError> {
+        let is_directory = match path.to_native() {
+            Ok(native) => {
+                self.within(async move {
+                    let stat = tokio::task::spawn_blocking(move || std::fs::metadata(native).map(|meta| meta.is_dir()));
+                    Ok(stat.await.ok().and_then(Result::ok))
+                })
+                .await?
+            }
+            Err(_) => {
+                let volume = self.volume(path)?;
+                let path = path.to_owned();
+                match self.within(async move { volume.is_directory(&path).await }).await {
+                    Ok(is_directory) => Some(is_directory),
+                    Err(
+                        err @ (VolumeError::ConnectionTimeout(_)
+                        | VolumeError::NotConnected(_)
+                        | VolumeError::DeviceDisconnected(_)
+                        | VolumeError::DeviceSessionReset(_)),
+                    ) => return Err(err),
+                    Err(_) => None,
                 }
             }
-            other => out.push(other.as_os_str()),
-        }
-    }
-    out
-}
-
-/// The app-path spelling of a path the local OS reads (`C:/Users/test_user_1` on Windows; the path
-/// itself on macOS and Linux), the one form a pane holds. A path the grammar can't read keeps its
-/// native spelling.
-fn app_spelling(path: &Path) -> String {
-    let native = path.to_string_lossy();
-    AppPath::from_native(&native, PathFlavor::HOST).map_or_else(|| native.into_owned(), |app| app.to_string())
-}
-
-/// Walks up from `path` to the closest existing ancestor. Worst case returns
-/// `/` (which always exists on the platforms we target). Returns `path` itself
-/// when it exists.
-fn nearest_existing_ancestor(path: &Path) -> PathBuf {
-    let mut current = path;
-    loop {
-        if current.exists() {
-            return current.to_path_buf();
-        }
-        match current.parent() {
-            Some(parent) => current = parent,
-            None => return current.to_path_buf(),
-        }
-    }
-}
-
-/// Turns typed input into a lexically normalized path: expands a leading `~`,
-/// joins a relative input against `base_dir`, then drops `.` / resolves `..`.
-/// Shared by [`resolve`] and [`complete`] so jumping and Tab completion read
-/// the input identically. Touches no disk.
-fn resolve_input_path(input: &str, base_dir: &str) -> PathBuf {
-    let expanded = expand_tilde(input);
-    let expanded_path = Path::new(&expanded);
-    let joined = if expanded_path.is_absolute() {
-        expanded_path.to_path_buf()
-    } else {
-        Path::new(base_dir).join(expanded_path)
-    };
-    lexical_normalize(&joined)
-}
-
-/// Resolves a typed input against `base_dir` into a [`GoToPathResolution`].
-///
-/// Pure: no `AppHandle`, no IPC. The disk is only read via `exists` / `metadata`
-/// for classification; the async command wraps this in `blocking_with_timeout`
-/// so a hung mount can't freeze IPC.
-pub fn resolve(input: &str, base_dir: &str) -> GoToPathResolution {
-    let trimmed = input.trim();
-    if trimmed.is_empty() {
-        return GoToPathResolution::Invalid {
-            reason: "Type a path to go to.".to_string(),
         };
-    }
-
-    let normalized = resolve_input_path(trimmed, base_dir);
-    // Every path the dialog hands back is an app path (see `app_spelling`).
-    let normalized_str = app_spelling(&normalized);
-
-    // A path that crosses into a supported archive is browsed as a folder, even
-    // though the inner path (or the `.zip` file itself) isn't a real directory on
-    // disk — so typing it in the path bar enters the archive. Confirm the boundary
-    // (a real archive FILE + zip magic) so a directory named `foo.zip` or a
-    // mislabeled file still classifies normally below.
-    if cmdr_archive::path_crosses_archive_boundary(&normalized) {
-        return GoToPathResolution::Directory { path: normalized_str };
-    }
-
-    // `metadata` follows symlinks, so a symlinked dir/file classifies as its target.
-    match std::fs::metadata(&normalized) {
-        Ok(meta) if meta.is_dir() => GoToPathResolution::Directory { path: normalized_str },
-        Ok(_) => {
-            // Existing non-directory (file, symlink-to-file, etc.). Navigate to
-            // the parent and select the entry. A path that exists always has a
-            // parent except for the root, which `is_dir()` already caught above.
-            let parent_dir = normalized.parent().map_or_else(|| "/".to_string(), app_spelling);
-            let file_name = normalized
-                .file_name()
-                .map(|n| n.to_string_lossy().to_string())
-                .unwrap_or_else(|| normalized_str.clone());
-            GoToPathResolution::File {
-                path: normalized_str,
-                parent_dir,
-                file_name,
+        Ok(is_directory.map(|is_directory| {
+            if is_directory {
+                FoundKind::Directory
+            } else {
+                FoundKind::File
             }
+        }))
+    }
+
+    /// A path that crosses into a supported archive is browsed as a folder, even though the
+    /// inner path (or the `.zip` file itself) isn't a real directory on disk, so typing it
+    /// in the path bar enters the archive. The boundary check confirms a real archive FILE +
+    /// zip magic, so a directory named `foo.zip` or a mislabeled file still classifies
+    /// normally. Local disks only.
+    async fn enters_archive(&self, path: &AppPath) -> bool {
+        // The plain form where one names the file (no `\\?\` on Windows), as the app's other
+        // OS reads of a person's path take it.
+        let Ok(native) = path.to_native_plain().or_else(|_| path.to_native()) else {
+            return false;
+        };
+        let check = self.within(async move {
+            let crosses = tokio::task::spawn_blocking(move || cmdr_archive::path_crosses_archive_boundary(&native));
+            Ok(crosses.await.unwrap_or(false))
+        });
+        matches!(check.await, Ok(true))
+    }
+}
+
+impl AppHost {
+    /// Resolves text a person or an agent typed (`by`) against `base` (the pane's folder,
+    /// for a relative input), every `..` answered by the volume holding the path: the one
+    /// door for Go to path, the CLI's paths, deep links, and the MCP tools' path inputs
+    /// (`AppHost::registry().resolve_typed(…)`). An agent's `..` above a root is
+    /// [`TypedPathRefusal::OffRoot`].
+    ///
+    /// # Errors
+    ///
+    /// [`TypedPathRefusal`], typed.
+    pub(crate) async fn resolve_typed(
+        &self,
+        text: &str,
+        base: Option<&AppPath>,
+        by: TypedBy,
+    ) -> Result<TypedPath, TypedPathRefusal> {
+        let typed = resolve_typed_with(text, base, by, self).await?;
+        Ok(self.spelled_long(typed).await)
+    }
+
+    /// `typed` with a Windows 8.3 short name (`LONGNA~1`) in its existing part spelled long,
+    /// as listings name it (#1337), within what's left of the deadline. Only a local path
+    /// holding a `~` is asked: `GetLongPathNameW` reads every folder on the way, so it can
+    /// wait out a dead share. Any miss (the deadline, a name that isn't Unicode) keeps the
+    /// typed spelling, which still opens the same folder.
+    async fn spelled_long(&self, typed: TypedPath) -> TypedPath {
+        if PathFlavor::HOST != PathFlavor::Windows || !typed.path.as_str().contains('~') {
+            return typed;
         }
-        Err(_) => {
-            // Doesn't exist (or unreadable): fall back to the nearest ancestor.
-            let ancestor = nearest_existing_ancestor(&normalized);
-            GoToPathResolution::NearestAncestor {
-                requested: normalized_str,
-                ancestor_dir: app_spelling(&ancestor),
-            }
+        let Ok(native) = typed.path.to_native_plain() else {
+            return typed;
+        };
+        let long = self
+            .within(async move {
+                let spelled = tokio::task::spawn_blocking(move || {
+                    long_names::long_spelling(&native, cmdr_fs::app_path::expand_short_names)
+                });
+                Ok(spelled.await.ok().flatten())
+            })
+            .await;
+        match long.ok().flatten().map(|long| AppPathBuf::from_native_unicode(&long)) {
+            Some(Ok(path)) => TypedPath { path, ..typed },
+            _ => typed,
         }
     }
+}
+
+/// Resolves the dialog's `input` against `base_dir` (the focused pane's path, as the
+/// frontend holds it) into a [`GoToPathResolution`]. A pane path that's no app path
+/// reads a relative input as nothing to go to.
+pub async fn resolve(input: &str, base_dir: &str) -> GoToPathResolution {
+    resolve_over(input, base_dir, &AppHost::registry()).await
+}
+
+async fn resolve_over(input: &str, base_dir: &str, host: &AppHost) -> GoToPathResolution {
+    let base = AppPathBuf::from_wire(base_dir).ok();
+    let typed = host.resolve_typed(input.trim(), base.as_deref(), TypedBy::Person).await;
+    cmdr_fs::go_to_path::answer(typed, host).await
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use std::fs;
-
-    #[test]
-    fn existing_dir_resolves_to_directory() {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let sub = dir.path().join("sub");
-        fs::create_dir(&sub).expect("create sub");
-
-        let res = resolve(&sub.to_string_lossy(), dir.path().to_str().unwrap());
-        assert_eq!(
-            res,
-            GoToPathResolution::Directory {
-                path: sub.to_string_lossy().to_string()
-            }
-        );
-    }
-
-    #[test]
-    fn typing_a_path_into_a_zip_enters_it_as_a_directory() {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let zip = dir.path().join("bundle.zip");
-        // A zip start-of-file signature is enough for the boundary magic check.
-        fs::write(&zip, b"PK\x03\x04rest-of-archive").expect("write zip");
-
-        // An inner path that doesn't exist on disk still enters the archive.
-        let inner = zip.join("docs");
-        let res = resolve(&inner.to_string_lossy(), dir.path().to_str().unwrap());
-        assert_eq!(
-            res,
-            GoToPathResolution::Directory {
-                path: inner.to_string_lossy().to_string()
-            }
-        );
-
-        // Typing the `.zip` path itself also enters it (lists the archive root).
-        let res_root = resolve(&zip.to_string_lossy(), dir.path().to_str().unwrap());
-        assert!(matches!(res_root, GoToPathResolution::Directory { .. }));
-    }
-
-    #[test]
-    fn a_directory_named_like_a_zip_does_not_enter_as_an_archive() {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let fake = dir.path().join("foo.zip");
-        fs::create_dir(&fake).expect("create dir named foo.zip");
-
-        // A non-existent child: the archive branch would wrongly return
-        // `Directory`; a real directory correctly falls to `NearestAncestor`.
-        let child = fake.join("ghost");
-        let res = resolve(&child.to_string_lossy(), dir.path().to_str().unwrap());
-        assert!(matches!(res, GoToPathResolution::NearestAncestor { .. }));
-    }
-
-    #[test]
-    fn existing_file_resolves_to_file_with_parent_and_name() {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let file = dir.path().join("notes.txt");
-        fs::write(&file, b"hi").expect("write file");
-
-        let res = resolve(&file.to_string_lossy(), dir.path().to_str().unwrap());
-        assert_eq!(
-            res,
-            GoToPathResolution::File {
-                path: file.to_string_lossy().to_string(),
-                parent_dir: dir.path().to_string_lossy().to_string(),
-                file_name: "notes.txt".to_string(),
-            }
-        );
-    }
-
-    #[test]
-    fn tilde_expands_to_home() {
-        // `~` alone expands to the home dir, which exists, so it resolves to a Directory.
-        let home = dirs::home_dir().expect("home dir");
-        let res = resolve("~", "/tmp");
-        assert_eq!(
-            res,
-            GoToPathResolution::Directory {
-                path: home.to_string_lossy().to_string()
-            }
-        );
-    }
-
-    #[test]
-    fn relative_input_joins_against_base_dir() {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let sub = dir.path().join("child");
-        fs::create_dir(&sub).expect("create child");
-
-        let res = resolve("child", dir.path().to_str().unwrap());
-        assert_eq!(
-            res,
-            GoToPathResolution::Directory {
-                path: sub.to_string_lossy().to_string()
-            }
-        );
-    }
-
-    #[test]
-    fn dot_and_dotdot_are_lexically_normalized() {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let a = dir.path().join("a");
-        let b = a.join("b");
-        fs::create_dir_all(&b).expect("create a/b");
-
-        // From base `a/b`, `./../.` should land back on `a`.
-        let res = resolve("./../.", b.to_str().unwrap());
-        assert_eq!(
-            res,
-            GoToPathResolution::Directory {
-                path: a.to_string_lossy().to_string()
-            }
-        );
-    }
-
-    #[test]
-    fn dotdot_past_a_nonexistent_middle_segment_normalizes_lexically() {
-        let dir = tempfile::tempdir().expect("tempdir");
-        // `<dir>/nope/../` lexically normalizes to `<dir>`, which exists, even
-        // though `nope` never did. Canonicalize would have errored here; lexical
-        // normalization is exactly why we don't use it.
-        let input = dir.path().join("nope").join("..");
-        let res = resolve(&input.to_string_lossy(), "/tmp");
-        assert_eq!(
-            res,
-            GoToPathResolution::Directory {
-                path: dir.path().to_string_lossy().to_string()
-            }
-        );
-    }
-
-    #[test]
-    fn deep_nonexistent_path_falls_back_to_nearest_ancestor() {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let missing = dir.path().join("nope").join("a.txt");
-        let res = resolve(&missing.to_string_lossy(), "/tmp");
-        assert_eq!(
-            res,
-            GoToPathResolution::NearestAncestor {
-                requested: missing.to_string_lossy().to_string(),
-                ancestor_dir: dir.path().to_string_lossy().to_string(),
-            }
-        );
-    }
-
-    /// The answer is an app path, so a `..` above the root clamps there: a pane never holds `/..`.
-    #[test]
-    fn dotdot_above_the_root_answers_the_root() {
-        assert_eq!(
-            resolve("/..", "/tmp"),
-            GoToPathResolution::Directory { path: "/".to_string() }
-        );
-    }
-
-    #[test]
-    fn totally_nonexistent_absolute_path_falls_back_to_root() {
-        let res = resolve("/totally-nonexistent-xyz-123", "/tmp");
-        assert_eq!(
-            res,
-            GoToPathResolution::NearestAncestor {
-                requested: "/totally-nonexistent-xyz-123".to_string(),
-                ancestor_dir: "/".to_string(),
-            }
-        );
-    }
-
-    #[test]
-    fn empty_input_is_invalid() {
-        let res = resolve("", "/tmp");
-        assert!(matches!(res, GoToPathResolution::Invalid { .. }));
-    }
-
-    #[test]
-    fn whitespace_only_input_is_invalid() {
-        let res = resolve("   ", "/tmp");
-        assert!(matches!(res, GoToPathResolution::Invalid { .. }));
-    }
-
-    #[test]
-    fn resolution_serializes_with_camelcase_kind_and_fields() {
-        let res = GoToPathResolution::File {
-            path: "/Users/x/a.txt".to_string(),
-            parent_dir: "/Users/x".to_string(),
-            file_name: "a.txt".to_string(),
-        };
-        let json = serde_json::to_string(&res).unwrap();
-        assert!(json.contains("\"kind\":\"file\""), "got {json}");
-        assert!(json.contains("\"path\""), "got {json}");
-        assert!(json.contains("\"parentDir\""), "got {json}");
-        assert!(json.contains("\"fileName\""), "got {json}");
-
-        let ancestor = GoToPathResolution::NearestAncestor {
-            requested: "/tmp/nope".to_string(),
-            ancestor_dir: "/tmp".to_string(),
-        };
-        let json = serde_json::to_string(&ancestor).unwrap();
-        assert!(json.contains("\"kind\":\"nearestAncestor\""), "got {json}");
-        assert!(json.contains("\"ancestorDir\""), "got {json}");
-    }
-}
+mod tests;
+#[cfg(test)]
+mod wire_shape_tests;

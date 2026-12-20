@@ -102,12 +102,12 @@ palette-visible; the rest are `showInPalette: false`: low-level navigation and M
 documentation and Settings panes.
 
 **Conditional palette rows.** A source may carry a `paletteCondition` (a `PaletteCondition` member:
-`focusedPaneSharesLinks`, or `trashUndoAvailable`, which hides `edit.undoTrash` exactly while its Edit menu item is
-greyed out), and the palette shows it only while that holds. `CommandPalette.svelte` answers each one through its
-`PALETTE_CONDITIONS` record when it searches, so a new member doesn't compile until it's answered there. Without
-`holds`, `getPaletteCommands` counts every conditional row as shown, which is what pruning stale recents wants. Every
-other surface (Settings, help, MCP) lists the command regardless, and its handler still checks: the palette knows the
-pane, not the cursor row.
+`focusedPaneSharesLinks`, `focusedPaneOnSmbShare` (the focused pane's share's "Show “..”" switch), or
+`trashUndoAvailable`, which hides `edit.undoTrash` exactly while its Edit menu item is greyed out), and the palette
+shows it only while that holds. `CommandPalette.svelte` answers each one through its `PALETTE_CONDITIONS` record when it
+searches, so a new member doesn't compile until it's answered there. Without `holds`, `getPaletteCommands` counts every
+conditional row as shown, which is what pruning stale recents wants. Every other surface (Settings, help, MCP) lists the
+command regardless, and its handler still checks: the palette knows the pane, not the cursor row.
 
 `command-ids.ts::COMMAND_IDS` is also the backend's command-breadcrumb vocabulary. `src-tauri/build.rs` parses the tuple
 into an `OUT_DIR` Rust slice, and `error_reporter/breadcrumbs.rs` retains a command event only when its id is in that
@@ -293,10 +293,10 @@ The keys themselves are `docs/notes/windows-port/keymap-decisions.md`'s; a chang
    `crates/cmdr-menu/src/bar.rs` for the menu bar (rows are tracked by default, which is what lets accelerator rebinding
    reach them; update the pinned bar in `crates/cmdr-menu/src/bar_test.rs` and its enabled states in
    `crates/cmdr-menu/src/bar_states_test.rs` alongside) or add its row to `crates/cmdr-menu/src/context/` for the
-   right-click menu, and add the id to `menuCommands` in `shortcuts-store.ts`. `rust-command-id-drift.test.ts` fails if
-   `menu_id_to_command` emits an unknown id, or if `menuCommands` and the reverse map disagree. Then refresh the parity
-   TSV (`vitest -u default-keymap`): `bar_parity_test.rs` fails until the row's accelerator on each OS is what the
-   command's first default key registers there.
+   right-click menu, and add the id to `menuCommands` in `../shortcuts/menu-commands.ts`.
+   `rust-command-id-drift.test.ts` fails if `menu_id_to_command` emits an unknown id, or if `menuCommands` and the
+   reverse map disagree. Then refresh the parity TSV (`vitest -u default-keymap`): `bar_parity_test.rs` fails until the
+   row's accelerator on each OS is what the command's first default key registers there.
 
 ## Fuzzy search
 

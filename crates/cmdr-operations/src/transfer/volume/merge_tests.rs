@@ -1,7 +1,7 @@
 //! Folder-merge engine tests: per-file conflict resolution INSIDE a directory
 //! merge (scan-as-you-merge). Every file policy over a merging tree, what a deep
 //! skip credits to the progress bars and to the rate, the byte total the
-//! recursion reports, and the destination size a deep clash carries.
+//! walk reports, and the destination size a deep clash carries.
 //!
 //! These drive the real `copy_volumes_with_progress` pipeline against
 //! `InMemoryVolume` pairs + `CollectorEventSink`, so the whole stack (preflight,
@@ -20,6 +20,8 @@ use super::*;
 use crate::Operations;
 use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;
+use cmdr_fs::app_path;
+use std::path::Path;
 
 use crate::types::{
     ConflictResolution, WriteCancelledEvent, WriteCompleteEvent, WriteConflictResolvedEvent, WriteErrorEvent,
@@ -34,7 +36,10 @@ use std::sync::atomic::AtomicU8;
 
 /// Reads a whole file from a volume into a `Vec<u8>`.
 async fn read_all(vol: &Arc<dyn Volume>, path: &str) -> Vec<u8> {
-    let mut stream = vol.open_read_stream(Path::new(path)).await.unwrap();
+    let mut stream = vol
+        .open_read_stream(AppPath::from_normalized(path).expect("a canonical path"))
+        .await
+        .unwrap();
     let mut out = Vec::new();
     while let Some(Ok(chunk)) = stream.next_chunk().await {
         out.extend_from_slice(&chunk);
@@ -54,48 +59,48 @@ async fn make_rich_merge() -> (Arc<dyn Volume>, Arc<dyn Volume>) {
     let (source, dest) = make_volumes();
 
     // Source tree.
-    source.create_directory(Path::new("/album")).await.unwrap();
+    source.create_directory(app_path!("/album")).await.unwrap();
     source
-        .create_file(Path::new("/album/fresh.txt"), b"SRC-fresh")
+        .create_file(app_path!("/album/fresh.txt"), b"SRC-fresh")
         .await
         .unwrap();
     source
-        .create_file(Path::new("/album/clash.txt"), b"SRC-clash-larger")
+        .create_file(app_path!("/album/clash.txt"), b"SRC-clash-larger")
         .await
         .unwrap();
-    source.create_directory(Path::new("/album/sub")).await.unwrap();
+    source.create_directory(app_path!("/album/sub")).await.unwrap();
     source
-        .create_file(Path::new("/album/sub/fresh2.txt"), b"SRC-fresh2")
+        .create_file(app_path!("/album/sub/fresh2.txt"), b"SRC-fresh2")
         .await
         .unwrap();
     source
-        .create_file(Path::new("/album/sub/clash2.txt"), b"SRC-clash2")
+        .create_file(app_path!("/album/sub/clash2.txt"), b"SRC-clash2")
         .await
         .unwrap();
     // Type mismatch: source FILE named `swap`.
     source
-        .create_file(Path::new("/album/swap"), b"SRC-swap-file")
+        .create_file(app_path!("/album/swap"), b"SRC-swap-file")
         .await
         .unwrap();
 
     // Dest tree (pre-existing).
-    dest.create_directory(Path::new("/album")).await.unwrap();
-    dest.create_file(Path::new("/album/keep.txt"), b"DEST-keep")
+    dest.create_directory(app_path!("/album")).await.unwrap();
+    dest.create_file(app_path!("/album/keep.txt"), b"DEST-keep")
         .await
         .unwrap();
-    dest.create_file(Path::new("/album/clash.txt"), b"DEST-clash")
+    dest.create_file(app_path!("/album/clash.txt"), b"DEST-clash")
         .await
         .unwrap();
-    dest.create_directory(Path::new("/album/sub")).await.unwrap();
-    dest.create_file(Path::new("/album/sub/keep2.txt"), b"DEST-keep2")
+    dest.create_directory(app_path!("/album/sub")).await.unwrap();
+    dest.create_file(app_path!("/album/sub/keep2.txt"), b"DEST-keep2")
         .await
         .unwrap();
-    dest.create_file(Path::new("/album/sub/clash2.txt"), b"DEST-clash2")
+    dest.create_file(app_path!("/album/sub/clash2.txt"), b"DEST-clash2")
         .await
         .unwrap();
     // Type mismatch: dest DIR named `swap` with a file inside it.
-    dest.create_directory(Path::new("/album/swap")).await.unwrap();
-    dest.create_file(Path::new("/album/swap/inner.txt"), b"DEST-swap-inner")
+    dest.create_directory(app_path!("/album/swap")).await.unwrap();
+    dest.create_file(app_path!("/album/swap/inner.txt"), b"DEST-swap-inner")
         .await
         .unwrap();
 
@@ -188,9 +193,9 @@ async fn merge_never_deletes_unshadowed_dest_files_under_every_policy() {
             &format!("op-invariant-{policy:?}-{scripted:?}"),
             &state,
             Arc::clone(&source),
-            &[PathBuf::from("/album")],
+            &crate::testing::app_paths_of(&[PathBuf::from("/album")]),
             Arc::clone(&dest),
-            Path::new("/"),
+            &crate::testing::app_path_of(Path::new("/")),
             &config,
         )
         .await;
@@ -289,9 +294,9 @@ async fn merge_cancel_mid_stream_preserves_unshadowed_dest_files() {
         op_id.as_str(),
         &state,
         Arc::clone(&source),
-        &[PathBuf::from("/album")],
+        &crate::testing::app_paths_of(&[PathBuf::from("/album")]),
         Arc::clone(&dest),
-        Path::new("/"),
+        &crate::testing::app_path_of(Path::new("/")),
         &config,
     )
     .await;
@@ -330,9 +335,9 @@ async fn skip_all_merges_folder_and_skips_only_clashing_files() {
         "op-skip-all-merge",
         &state,
         Arc::clone(&source),
-        &[PathBuf::from("/album")],
+        &crate::testing::app_paths_of(&[PathBuf::from("/album")]),
         Arc::clone(&dest),
-        Path::new("/"),
+        &crate::testing::app_path_of(Path::new("/")),
         &config,
     )
     .await;
@@ -381,9 +386,9 @@ async fn a_deep_skip_credits_both_progress_bars() {
         "op-deep-skip-progress",
         &state,
         Arc::clone(&source),
-        &[PathBuf::from("/album")],
+        &crate::testing::app_paths_of(&[PathBuf::from("/album")]),
         Arc::clone(&dest),
-        Path::new("/"),
+        &crate::testing::app_path_of(Path::new("/")),
         &config,
     )
     .await
@@ -438,9 +443,9 @@ async fn a_deep_skip_stays_out_of_the_rate() {
         "op-deep-skip-rate",
         &state,
         Arc::clone(&source),
-        &[PathBuf::from("/album")],
+        &crate::testing::app_paths_of(&[PathBuf::from("/album")]),
         Arc::clone(&dest),
-        Path::new("/"),
+        &crate::testing::app_path_of(Path::new("/")),
         &config,
     )
     .await
@@ -469,18 +474,18 @@ async fn stop_mode_deep_file_clash_emits_conflict_and_resumes() {
     let engine = TestOperations::new();
     let (source, dest) = make_volumes();
     // One deep clash, plus a dest-only sibling that must survive.
-    source.create_directory(Path::new("/album")).await.unwrap();
-    source.create_directory(Path::new("/album/sub")).await.unwrap();
+    source.create_directory(app_path!("/album")).await.unwrap();
+    source.create_directory(app_path!("/album/sub")).await.unwrap();
     source
-        .create_file(Path::new("/album/sub/clash.txt"), b"SRC-deep")
+        .create_file(app_path!("/album/sub/clash.txt"), b"SRC-deep")
         .await
         .unwrap();
-    dest.create_directory(Path::new("/album")).await.unwrap();
-    dest.create_directory(Path::new("/album/sub")).await.unwrap();
-    dest.create_file(Path::new("/album/sub/clash.txt"), b"DEST-deep")
+    dest.create_directory(app_path!("/album")).await.unwrap();
+    dest.create_directory(app_path!("/album/sub")).await.unwrap();
+    dest.create_file(app_path!("/album/sub/clash.txt"), b"DEST-deep")
         .await
         .unwrap();
-    dest.create_file(Path::new("/album/sub/keep.txt"), b"DEST-keep")
+    dest.create_file(app_path!("/album/sub/keep.txt"), b"DEST-keep")
         .await
         .unwrap();
 
@@ -497,9 +502,9 @@ async fn stop_mode_deep_file_clash_emits_conflict_and_resumes() {
         "op-stop-deep",
         &state,
         Arc::clone(&source),
-        &[PathBuf::from("/album")],
+        &crate::testing::app_paths_of(&[PathBuf::from("/album")]),
         Arc::clone(&dest),
-        Path::new("/"),
+        &crate::testing::app_path_of(Path::new("/")),
         &config,
     )
     .await;
@@ -552,25 +557,25 @@ async fn merge_reports_exact_byte_total_across_levels() {
     let engine = TestOperations::new();
     let (source, dest) = make_volumes();
     // Source: top-level file (7), a deep file (11), and a deeper file (13).
-    source.create_directory(Path::new("/album")).await.unwrap();
-    source.create_file(Path::new("/album/a.txt"), &[1u8; 7]).await.unwrap();
-    source.create_directory(Path::new("/album/sub")).await.unwrap();
+    source.create_directory(app_path!("/album")).await.unwrap();
+    source.create_file(app_path!("/album/a.txt"), &[1u8; 7]).await.unwrap();
+    source.create_directory(app_path!("/album/sub")).await.unwrap();
     source
-        .create_file(Path::new("/album/sub/b.txt"), &[2u8; 11])
+        .create_file(app_path!("/album/sub/b.txt"), &[2u8; 11])
         .await
         .unwrap();
-    source.create_directory(Path::new("/album/sub/deep")).await.unwrap();
+    source.create_directory(app_path!("/album/sub/deep")).await.unwrap();
     source
-        .create_file(Path::new("/album/sub/deep/c.txt"), &[3u8; 13])
+        .create_file(app_path!("/album/sub/deep/c.txt"), &[3u8; 13])
         .await
         .unwrap();
     // Dest pre-exists at every level so all three levels MERGE (each takes the
     // AlreadyExists branch and the byte total accumulates through recursion).
-    dest.create_directory(Path::new("/album")).await.unwrap();
-    dest.create_directory(Path::new("/album/sub")).await.unwrap();
-    dest.create_directory(Path::new("/album/sub/deep")).await.unwrap();
+    dest.create_directory(app_path!("/album")).await.unwrap();
+    dest.create_directory(app_path!("/album/sub")).await.unwrap();
+    dest.create_directory(app_path!("/album/sub/deep")).await.unwrap();
     // A clashing dest file at the deepest level, Overwrite ⇒ written ⇒ counted.
-    dest.create_file(Path::new("/album/sub/deep/c.txt"), b"old")
+    dest.create_file(app_path!("/album/sub/deep/c.txt"), b"old")
         .await
         .unwrap();
 
@@ -587,9 +592,9 @@ async fn merge_reports_exact_byte_total_across_levels() {
         "op-byte-total",
         &state,
         Arc::clone(&source),
-        &[PathBuf::from("/album")],
+        &crate::testing::app_paths_of(&[PathBuf::from("/album")]),
         Arc::clone(&dest),
-        Path::new("/"),
+        &crate::testing::app_path_of(Path::new("/")),
         &config,
     )
     .await;
@@ -613,15 +618,15 @@ async fn merge_reports_exact_byte_total_across_levels() {
 /// comparison hang off that difference.
 async fn make_deep_clash_with_bigger_dest() -> (Arc<dyn Volume>, Arc<dyn Volume>) {
     let (source, dest) = make_volumes();
-    source.create_directory(Path::new("/album")).await.unwrap();
-    source.create_directory(Path::new("/album/sub")).await.unwrap();
+    source.create_directory(app_path!("/album")).await.unwrap();
+    source.create_directory(app_path!("/album/sub")).await.unwrap();
     source
-        .create_file(Path::new("/album/sub/clash.txt"), b"SRC")
+        .create_file(app_path!("/album/sub/clash.txt"), b"SRC")
         .await
         .unwrap();
-    dest.create_directory(Path::new("/album")).await.unwrap();
-    dest.create_directory(Path::new("/album/sub")).await.unwrap();
-    dest.create_file(Path::new("/album/sub/clash.txt"), b"DEST-is-much-bigger")
+    dest.create_directory(app_path!("/album")).await.unwrap();
+    dest.create_directory(app_path!("/album/sub")).await.unwrap();
+    dest.create_file(app_path!("/album/sub/clash.txt"), b"DEST-is-much-bigger")
         .await
         .unwrap();
     (source, dest)
@@ -651,9 +656,9 @@ async fn deep_merge_clash_reports_the_real_destination_size() {
         "op-deep-dest-size",
         &state,
         Arc::clone(&source),
-        &[PathBuf::from("/album")],
+        &crate::testing::app_paths_of(&[PathBuf::from("/album")]),
         Arc::clone(&dest),
-        Path::new("/"),
+        &crate::testing::app_path_of(Path::new("/")),
         &config,
     )
     .await;
@@ -704,9 +709,9 @@ async fn overwrite_all_smaller_keeps_a_larger_destination_on_the_first_deep_clas
         "op-deep-overwrite-smaller",
         &state,
         Arc::clone(&source),
-        &[PathBuf::from("/album")],
+        &crate::testing::app_paths_of(&[PathBuf::from("/album")]),
         Arc::clone(&dest),
-        Path::new("/"),
+        &crate::testing::app_path_of(Path::new("/")),
         &config,
     )
     .await;

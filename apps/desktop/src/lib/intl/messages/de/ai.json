@@ -55,9 +55,9 @@
   "@ai.translateError.off.title": {
     "sourceHash": "99ce709"
   },
-  "ai.translateError.off.body": "Aktiviere unter Einstellungen > KI einen Anbieter, um die KI-Suche zu nutzen.",
+  "ai.translateError.off.body": "{platform, select, windows {Aktiviere unter Einstellungen > KI einen Anbieter, um die KI-Suche zu nutzen.} linuxGnome {Aktiviere unter Einstellungen > KI einen Anbieter, um die KI-Suche zu nutzen.} linuxKde {Aktiviere unter „Cmdr einrichten“ > KI einen Anbieter, um die KI-Suche zu nutzen.} other {Aktiviere unter Einstellungen > KI einen Anbieter, um die KI-Suche zu nutzen.}}",
   "@ai.translateError.off.body": {
-    "sourceHash": "d8d6368"
+    "sourceHash": "c9c11e2"
   },
   "ai.cloudConsent.label": "Cloud-KI erlauben",
   "@ai.cloudConsent.label": {
@@ -91,6 +91,70 @@
   "@ai.cloudConsent.selection": {
     "sourceHash": "1e1c3c3"
   },
+  "ai.cloudConsent.aboutThis.title": "<b>Erzähl mir etwas darüber</b>, jedes Mal, wenn du die Karte zu einer Datei oder einem Ordner öffnest, ohne weitere Nachfrage:",
+  "@ai.cloudConsent.aboutThis.title": {
+    "sourceHash": "b60933c"
+  },
+  "ai.cloudConsent.aboutThis.item.identity": "Was es ist (eine Datei, ein Ordner, eine App oder ein Link), Name, Pfad, Größe und Datumsangaben, wie viele Dateien und Ordner ein Ordner enthält, wie viele weitere Namen darauf verweisen, wohin ein Link zeigt, und ob der Name ein Zeichen verbirgt, das die Reihenfolge der angezeigten Buchstaben ändert",
+  "@ai.cloudConsent.aboutThis.item.identity": {
+    "sourceHash": "f01c726"
+  },
+  "ai.cloudConsent.aboutThis.item.realType": "Welche Art Datei es laut seinen ersten Bytes ist, oder laut Name, wo Cmdr sie nicht gelesen hat",
+  "@ai.cloudConsent.aboutThis.item.realType": {
+    "sourceHash": "55e97b9"
+  },
+  "ai.cloudConsent.aboutThis.item.imageIndex": "Bei einem Bild die Tags, die der Bildindex von Cmdr vergeben hat, und die ersten Textzeilen, die er darin gefunden hat, gelesen aus dem Index von Cmdr, nie aus dem Bild selbst",
+  "@ai.cloudConsent.aboutThis.item.imageIndex": {
+    "sourceHash": "020f807"
+  },
+  "ai.cloudConsent.aboutThis.item.download": "{platform, select, macos {Die Website, von der es laut Vermerk heruntergeladen wurde (nur die Hauptadresse der Website, etwa github.com, nie eine Subdomain oder der vollständige Link), wann, und die App, die es heruntergeladen hat. Bei einem Mail-Anhang oder AirDrop nur, dass es einer war, nie, wer es gesendet hat} other {Die Website, von der es laut Vermerk heruntergeladen wurde (nur die Hauptadresse der Website, etwa github.com, nie eine Subdomain oder der vollständige Link), wann, und die App, die es heruntergeladen hat}}",
+  "@ai.cloudConsent.aboutThis.item.download": {
+    "sourceHash": "6594500"
+  },
+  "ai.cloudConsent.aboutThis.item.appAndSigner": "{platform, select, macos {Bei einer App oder einem Programm Name, ID und Version. Dafür oder für ein Image: Name und Team-ID aus der Signatur, ob der Code noch zu dieser Signatur passt und ob der Notarisierungsnachweis von Apple angehängt ist} windows {Keine App-Details und keine Code-Signaturen: Cmdr liest sie auf diesem PC nicht} other {Keine App-Details und keine Code-Signaturen: Cmdr liest sie auf diesem Computer nicht}}",
+  "@ai.cloudConsent.aboutThis.item.appAndSigner": {
+    "sourceHash": "d597a97"
+  },
+  "ai.cloudConsent.aboutThis.item.use": "Wann du es zuletzt geöffnet hast, wie oft und welche App es öffnet",
+  "@ai.cloudConsent.aboutThis.item.use": {
+    "sourceHash": "9664a6e"
+  },
+  "ai.cloudConsent.aboutThis.item.cmdrHistory": "Woher Cmdr es kopiert, bewegt oder entpackt hat und wann, samt diesem Pfad und dem Namen des Laufwerks oder Servers, und ob du das gestartet hast oder ein KI-Assistent",
+  "@ai.cloudConsent.aboutThis.item.cmdrHistory": {
+    "sourceHash": "1d38db2"
+  },
+  "ai.cloudConsent.aboutThis.item.git": "Ordner, Branch und Status seines git-Repos, oder bei einer Datei aus dem git-Verlauf der Commit, der Branch oder das Tag, aus dem sie stammt, und wann sie sich dort zuletzt geändert hat",
+  "@ai.cloudConsent.aboutThis.item.git": {
+    "sourceHash": "a06839e"
+  },
+  "ai.cloudConsent.aboutThis.item.owner": "Zu welcher App oder welchem Installationspaket es gehört, oder welcher Standardordner des Systems es ist, und woher Cmdr das weiß",
+  "@ai.cloudConsent.aboutThis.item.owner": {
+    "sourceHash": "f5d95a6"
+  },
+  "ai.cloudConsent.aboutThis.item.importance": "Bei einem Ordner, wie wichtig er laut der Einstufung von Cmdr ist und wie oft du ihn in Cmdr öffnest",
+  "@ai.cloudConsent.aboutThis.item.importance": {
+    "sourceHash": "b358d29"
+  },
+  "ai.cloudConsent.aboutThis.item.inside": "Bei einem Ordner, welche Sorte Ordner es ist (etwa ein Cache oder eine Build-Ausgabe), wie viele Objekte darin liegen, Namen und Größen der größten davon und seiner größten Dateien, welche Arten von Dateien er enthält und wie viel davon sich seit einem Jahr nicht geändert hat",
+  "@ai.cloudConsent.aboutThis.item.inside": {
+    "sourceHash": "eb93c12"
+  },
+  "ai.cloudConsent.aboutThis.item.appData": "{platform, select, macos {Bei einer App Namen und Größen der Ordner, die sie in deinem Ordner „Library“ aufbewahrt} other {Bei einer App Namen und Größen der Datenordner, die sie aufbewahrt}}",
+  "@ai.cloudConsent.aboutThis.item.appData": {
+    "sourceHash": "d61ade2"
+  },
+  "ai.cloudConsent.aboutThis.item.removal": "Was das Entfernen bedeuten würde, wie Cmdr es aus den Fakten oben ableitet",
+  "@ai.cloudConsent.aboutThis.item.removal": {
+    "sourceHash": "f7ad4bd"
+  },
+  "ai.cloudConsent.aboutThis.item.contentsStayHome": "Bei einem Objekt, dessen Inhalt zu Hause bleibt (unten bei Ask Cmdr aufgeführt), nur Name, Pfad, Größe, Datumsangaben und die App, zu der es gehört",
+  "@ai.cloudConsent.aboutThis.item.contentsStayHome": {
+    "sourceHash": "400db48"
+  },
+  "ai.cloudConsent.aboutThis.lookInside": "Ein kurzer Blick in eine Datei hinein: etwas Text, die erste Seite und der Titel eines PDFs, die Liste der Dateien in einem Archiv oder die Kameraangaben eines Fotos ohne Aufnahmeort",
+  "@ai.cloudConsent.aboutThis.lookInside": {
+    "sourceHash": "a78e673"
+  },
   "ai.cloudConsent.askCmdr.title": "<b>Ask Cmdr</b>, wenn du chattest oder wenn Cmdr von selbst einen Chat beginnt:",
   "@ai.cloudConsent.askCmdr.title": {
     "sourceHash": "bd006c2"
@@ -118,6 +182,10 @@
   "ai.cloudConsent.askCmdr.item.attachments": "Dateien oder Ordner, die du an eine Frage anhängst, nur nach Name und Pfad",
   "@ai.cloudConsent.askCmdr.item.attachments": {
     "sourceHash": "b9ad2af"
+  },
+  "ai.cloudConsent.askCmdr.item.aboutThis": "Wenn Cmdr nachschlägt, was eine Datei oder ein Ordner ist, dieselben Fakten, die „Erzähl mir etwas darüber“ sendet, ohne den Blick hinein",
+  "@ai.cloudConsent.askCmdr.item.aboutThis": {
+    "sourceHash": "1c8e78d"
   },
   "ai.cloudConsent.askCmdr.item.mediaFields": "Angaben zu Fotos und Songs, wenn eine Umbenennung sie verwendet: Aufnahmedatum, Kamera, Titel, Interpret, Album und Ähnliches",
   "@ai.cloudConsent.askCmdr.item.mediaFields": {
@@ -179,25 +247,25 @@
   "@ai.translateError.notConfigured.title": {
     "sourceHash": "bf5688a"
   },
-  "ai.translateError.notConfigured.body": "Schließe die Einrichtung deines Anbieters unter Einstellungen > KI ab und versuche es dann erneut.",
+  "ai.translateError.notConfigured.body": "{platform, select, windows {Schließe die Einrichtung deines Anbieters unter Einstellungen > KI ab und versuche es dann erneut.} linuxGnome {Schließe die Einrichtung deines Anbieters unter Einstellungen > KI ab und versuche es dann erneut.} linuxKde {Schließe die Einrichtung deines Anbieters unter „Cmdr einrichten“ > KI ab und versuche es dann erneut.} other {Schließe die Einrichtung deines Anbieters unter Einstellungen > KI ab und versuche es dann erneut.}}",
   "@ai.translateError.notConfigured.body": {
-    "sourceHash": "65133a8"
+    "sourceHash": "cdb4ab5"
   },
   "ai.translateError.noCloudConsent.title": "Cloud-KI ist ausgeschaltet",
   "@ai.translateError.noCloudConsent.title": {
     "sourceHash": "2e56781"
   },
-  "ai.translateError.noCloudConsent.body": "Erlaube sie unter Einstellungen > KI und versuche es dann erneut.",
+  "ai.translateError.noCloudConsent.body": "{platform, select, windows {Erlaube sie unter Einstellungen > KI und versuche es dann erneut.} linuxGnome {Erlaube sie unter Einstellungen > KI und versuche es dann erneut.} linuxKde {Erlaube sie unter „Cmdr einrichten“ > KI und versuche es dann erneut.} other {Erlaube sie unter Einstellungen > KI und versuche es dann erneut.}}",
   "@ai.translateError.noCloudConsent.body": {
-    "sourceHash": "fde3eb5"
+    "sourceHash": "f54d181"
   },
   "ai.translateError.authFailed.title": "Dieser API-Schlüssel wurde abgelehnt",
   "@ai.translateError.authFailed.title": {
     "sourceHash": "93e6261"
   },
-  "ai.translateError.authFailed.body": "Prüfe deinen Schlüssel unter Einstellungen > KI – er ist möglicherweise falsch oder widerrufen.",
+  "ai.translateError.authFailed.body": "{platform, select, windows {Prüfe deinen Schlüssel unter Einstellungen > KI – er ist möglicherweise falsch oder widerrufen.} linuxGnome {Prüfe deinen Schlüssel unter Einstellungen > KI – er ist möglicherweise falsch oder widerrufen.} linuxKde {Prüfe deinen Schlüssel unter „Cmdr einrichten“ > KI – er ist möglicherweise falsch oder widerrufen.} other {Prüfe deinen Schlüssel unter Einstellungen > KI – er ist möglicherweise falsch oder widerrufen.}}",
   "@ai.translateError.authFailed.body": {
-    "sourceHash": "2159d5e"
+    "sourceHash": "efd14fb"
   },
   "ai.translateError.rateLimited.title": "Dein KI-Anbieter hat keine Kapazität mehr",
   "@ai.translateError.rateLimited.title": {
@@ -227,9 +295,9 @@
   "@ai.translateError.emptyResponse.title": {
     "sourceHash": "61afc33"
   },
-  "ai.translateError.emptyResponse.body": "Dein Modell hat sein Token-Budget möglicherweise aufgebraucht, bevor es geantwortet hat. Probiere unter Einstellungen > KI ein schnelleres Modell wie gpt-4.1-mini.",
+  "ai.translateError.emptyResponse.body": "{platform, select, windows {Dein Modell hat sein Token-Budget möglicherweise aufgebraucht, bevor es geantwortet hat. Probiere unter Einstellungen > KI ein schnelleres Modell wie gpt-4.1-mini.} linuxGnome {Dein Modell hat sein Token-Budget möglicherweise aufgebraucht, bevor es geantwortet hat. Probiere unter Einstellungen > KI ein schnelleres Modell wie gpt-4.1-mini.} linuxKde {Dein Modell hat sein Token-Budget möglicherweise aufgebraucht, bevor es geantwortet hat. Probiere unter „Cmdr einrichten“ > KI ein schnelleres Modell wie gpt-4.1-mini.} other {Dein Modell hat sein Token-Budget möglicherweise aufgebraucht, bevor es geantwortet hat. Probiere unter Einstellungen > KI ein schnelleres Modell wie gpt-4.1-mini.}}",
   "@ai.translateError.emptyResponse.body": {
-    "sourceHash": "d74db0d"
+    "sourceHash": "9068319"
   },
   "ai.translateError.serverError.title": "Dein KI-Anbieter hatte ein Problem",
   "@ai.translateError.serverError.title": {
@@ -243,17 +311,17 @@
   "@ai.translateError.parseError.title": {
     "sourceHash": "02af146"
   },
-  "ai.translateError.parseError.body": "Versuche es erneut oder wähle unter Einstellungen > KI ein anderes Modell.",
+  "ai.translateError.parseError.body": "{platform, select, windows {Versuche es erneut oder wähle unter Einstellungen > KI ein anderes Modell.} linuxGnome {Versuche es erneut oder wähle unter Einstellungen > KI ein anderes Modell.} linuxKde {Versuche es erneut oder wähle unter „Cmdr einrichten“ > KI ein anderes Modell.} other {Versuche es erneut oder wähle unter Einstellungen > KI ein anderes Modell.}}",
   "@ai.translateError.parseError.body": {
-    "sourceHash": "c299ec6"
+    "sourceHash": "5ebf991"
   },
   "ai.translateError.unknownProvider.title": "Dieser KI-Anbieter wird nicht erkannt",
   "@ai.translateError.unknownProvider.title": {
     "sourceHash": "794a4c7"
   },
-  "ai.translateError.unknownProvider.body": "Wähle unter Einstellungen > KI einen Anbieter.",
+  "ai.translateError.unknownProvider.body": "{platform, select, windows {Wähle unter Einstellungen > KI einen Anbieter.} linuxGnome {Wähle unter Einstellungen > KI einen Anbieter.} linuxKde {Wähle unter „Cmdr einrichten“ > KI einen Anbieter.} other {Wähle unter Einstellungen > KI einen Anbieter.}}",
   "@ai.translateError.unknownProvider.body": {
-    "sourceHash": "7042a75"
+    "sourceHash": "a3988aa"
   },
   "ai.translateError.managed.title": "Deine Organisation verwaltet die KI in Cmdr",
   "@ai.translateError.managed.title": {
@@ -366,6 +434,14 @@
   "ai.cloud.providerRefused": "Der Dienst hat die Anfrage abgelehnt (Code {status}).",
   "@ai.cloud.providerRefused": {
     "sourceHash": "e3496e5"
+  },
+  "ai.cloud.notAnAiApi.webPage": "Unter dieser Adresse antwortet eine Webseite, kein KI-Dienst. Prüfe die Endpunkt-URL: Eine OpenAI-kompatible URL endet meist auf /v1.",
+  "@ai.cloud.notAnAiApi.webPage": {
+    "sourceHash": "7b3a1ae"
+  },
+  "ai.cloud.notAnAiApi.other": "Diese Adresse antwortet nicht wie ein KI-Dienst. Prüfe die Endpunkt-URL: Eine OpenAI-kompatible URL endet meist auf /v1.",
+  "@ai.cloud.notAnAiApi.other": {
+    "sourceHash": "4d9f40b"
   },
   "ai.cloud.testConnection": "Verbindung testen",
   "@ai.cloud.testConnection": {
@@ -531,29 +607,29 @@
   "@ai.local.deleteButton": {
     "sourceHash": "e2d0a54"
   },
-  "ai.secretError.title": "{platform, select, macos {{op, select, save {Dein API-Schlüssel ließ sich nicht speichern: Der macOS-Schlüsselbund hat den Zugriff verweigert} other {Dein gespeicherter API-Schlüssel ließ sich nicht lesen: Der macOS-Schlüsselbund hat den Zugriff verweigert}}} windows {{op, select, save {Dein API-Schlüssel ließ sich nicht speichern: Die Anmeldeinformationsverwaltung hat den Zugriff verweigert} other {Dein gespeicherter API-Schlüssel ließ sich nicht lesen: Die Anmeldeinformationsverwaltung hat den Zugriff verweigert}}} other {{op, select, save {Dein API-Schlüssel ließ sich nicht speichern: Dein System-Schlüsselbund hat den Zugriff verweigert} other {Dein gespeicherter API-Schlüssel ließ sich nicht lesen: Dein System-Schlüsselbund hat den Zugriff verweigert}}}}",
+  "ai.secretError.title": "{platform, select, macos {{op, select, save {Dein API-Schlüssel ließ sich nicht speichern: Der macOS-Schlüsselbund hat den Zugriff verweigert} other {Dein gespeicherter API-Schlüssel ließ sich nicht lesen: Der macOS-Schlüsselbund hat den Zugriff verweigert}}} windows {{op, select, save {Dein API-Schlüssel ließ sich nicht speichern: Die Anmeldeinformationsverwaltung hat den Zugriff verweigert} other {Dein gespeicherter API-Schlüssel ließ sich nicht lesen: Die Anmeldeinformationsverwaltung hat den Zugriff verweigert}}} linuxKde {{op, select, save {Dein API-Schlüssel ließ sich nicht speichern: Der KDE-Passwortspeicher hat den Zugriff verweigert} other {Dein gespeicherter API-Schlüssel ließ sich nicht lesen: Der KDE-Passwortspeicher hat den Zugriff verweigert}}} other {{op, select, save {Dein API-Schlüssel ließ sich nicht speichern: Dein System-Schlüsselbund hat den Zugriff verweigert} other {Dein gespeicherter API-Schlüssel ließ sich nicht lesen: Dein System-Schlüsselbund hat den Zugriff verweigert}}}}",
   "@ai.secretError.title": {
-    "sourceHash": "25b34c4"
+    "sourceHash": "4612cfb"
   },
-  "ai.secretError.body": "{platform, select, macos {{op, select, save {Öffne die Schlüsselbundverwaltung und prüfe den Eintrag „Cmdr“, oder lösche ihn und speichere noch einmal.} other {Öffne die Schlüsselbundverwaltung, suche den Eintrag „Cmdr“ und gewähre den Zugriff, oder lösche ihn und gib deinen Schlüssel neu ein.}}} windows {{op, select, save {Öffne die Anmeldeinformationsverwaltung und prüfe den Eintrag „Cmdr“ unter „Windows-Anmeldeinformationen“, oder entferne ihn und speichere noch einmal.} other {Öffne die Anmeldeinformationsverwaltung, suche den Eintrag „Cmdr“ unter „Windows-Anmeldeinformationen“, oder entferne ihn und gib deinen Schlüssel noch einmal ein.}}} other {Entsperre deinen Schlüsselbund (App „Passwörter“ / „Schlüsselbunde“) und versuche es erneut.}}",
+  "ai.secretError.body": "{platform, select, macos {{op, select, save {Öffne die Schlüsselbundverwaltung und prüfe den Eintrag „Cmdr“, oder lösche ihn und speichere noch einmal.} other {Öffne die Schlüsselbundverwaltung, suche den Eintrag „Cmdr“ und gewähre den Zugriff, oder lösche ihn und gib deinen Schlüssel neu ein.}}} windows {{op, select, save {Öffne die Anmeldeinformationsverwaltung und prüfe den Eintrag „Cmdr“ unter „Windows-Anmeldeinformationen“, oder entferne ihn und speichere noch einmal.} other {Öffne die Anmeldeinformationsverwaltung, suche den Eintrag „Cmdr“ unter „Windows-Anmeldeinformationen“, oder entferne ihn und gib deinen Schlüssel noch einmal ein.}}} linuxGnome {Entsperre deinen Schlüsselbund in „Passwörter und Verschlüsselung“ und versuche es erneut.} linuxKde {Entsperre deinen Passwortspeicher in KWalletManager und versuche es erneut.} other {Entsperre deinen Schlüsselbund (App „Passwörter“ / „Schlüsselbunde“) und versuche es erneut.}}",
   "@ai.secretError.body": {
-    "sourceHash": "d65c5e3"
+    "sourceHash": "8a5496f"
   },
   "ai.secretError.genericTitle": "{op, select, save {Dein API-Schlüssel ließ sich nicht speichern.} other {Dein gespeicherter API-Schlüssel ließ sich nicht lesen.}}",
   "@ai.secretError.genericTitle": {
     "sourceHash": "c343e42"
   },
-  "ai.secretError.genericBody": "{platform, select, macos {Prüfe, ob dein System-Schlüsselbund verfügbar ist, und versuche es erneut. Wenn es weiterhin auftritt, starte die App neu.} windows {Prüfe, ob die Anmeldeinformationsverwaltung verfügbar ist, und versuche es erneut. Wenn es weiterhin passiert, starte Cmdr neu.} other {Prüfe, ob dein System-Schlüsselbund verfügbar ist, und versuche es erneut. Wenn es weiterhin auftritt, starte die App neu.}}",
+  "ai.secretError.genericBody": "{platform, select, macos {Prüfe, ob dein Schlüsselbund verfügbar ist, und versuche es erneut. Wenn es weiterhin auftritt, starte die App neu.} windows {Prüfe, ob die Anmeldeinformationsverwaltung verfügbar ist, und versuche es erneut. Wenn es weiterhin passiert, starte Cmdr neu.} linuxKde {Prüfe, ob der KDE-Passwortspeicher verfügbar ist, und versuche es erneut. Wenn es weiterhin auftritt, starte die App neu.} other {Prüfe, ob dein System-Schlüsselbund verfügbar ist, und versuche es erneut. Wenn es weiterhin auftritt, starte die App neu.}}",
   "@ai.secretError.genericBody": {
-    "sourceHash": "9fc0702"
+    "sourceHash": "1c198ff"
   },
   "ai.secretError.removeTitle": "Dein gespeicherter API-Schlüssel ließ sich nicht entfernen.",
   "@ai.secretError.removeTitle": {
     "sourceHash": "5986628"
   },
-  "ai.secretError.removeBody": "{platform, select, macos {Öffne die Schlüsselbundverwaltung, suche den Eintrag „Cmdr“ und lösche ihn dort.} windows {Öffne die Anmeldeinformationsverwaltung, suche den Eintrag „Cmdr“ unter „Windows-Anmeldeinformationen“ und entferne ihn dort.} other {Entsperre deinen Schlüsselbund (App „Passwörter“ / „Schlüsselbunde“) und versuche es erneut.}}",
+  "ai.secretError.removeBody": "{platform, select, macos {Öffne die Schlüsselbundverwaltung, suche den Eintrag „Cmdr“ und lösche ihn dort.} windows {Öffne die Anmeldeinformationsverwaltung, suche den Eintrag „Cmdr“ unter „Windows-Anmeldeinformationen“ und entferne ihn dort.} linuxGnome {Entsperre deinen Schlüsselbund in „Passwörter und Verschlüsselung“ und versuche es erneut.} linuxKde {Entsperre deinen Passwortspeicher in KWalletManager und versuche es erneut.} other {Entsperre deinen Schlüsselbund (App „Passwörter“ / „Schlüsselbunde“) und versuche es erneut.}}",
   "@ai.secretError.removeBody": {
-    "sourceHash": "3a85511"
+    "sourceHash": "ab0d2ec"
   },
   "ai.managed.aiOff": "Deine Organisation hat die KI in Cmdr ausgeschaltet.",
   "@ai.managed.aiOff": {

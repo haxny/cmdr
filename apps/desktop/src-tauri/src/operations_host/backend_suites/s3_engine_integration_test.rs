@@ -35,7 +35,7 @@ use crate::s3_costs::{CostedOperation, planned_workloads};
 use crate::test_support::TestDir;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::ScannedFile;
-use cmdr_local::LocalPosixVolume;
+use cmdr_local::LocalVolume;
 use cmdr_operation_log::rollback::{execute_rollback, rollback_operation};
 use cmdr_operation_log::types::Initiator;
 
@@ -53,7 +53,7 @@ async fn small_parts(target: &S3Target, label: &str) -> (Arc<S3Volume>, String, 
     let volume = target.connect(Some(target.bucket())).await;
     volume.set_part_floor(SMALL_PART);
     let prefix = target.prefix(label);
-    let dir = volume.root().join(prefix.trim_end_matches('/'));
+    let dir = volume.root().as_std_legacy().join(prefix.trim_end_matches('/'));
     (Arc::new(volume), prefix, dir)
 }
 
@@ -116,7 +116,9 @@ pub(super) async fn a_cancel_mid_multipart_leaves_no_object_and_no_upload(target
     );
     assert!(!running.events.cancelled.lock_ignore_poison().is_empty());
     assert!(
-        !volume.exists(&dir.join("big.bin")).await,
+        !volume
+            .exists(&cmdr_operations::testing::app_path_of(&dir.join("big.bin")))
+            .await,
         "a cancelled multipart upload publishes nothing"
     );
     // The cancel answers once its first abort is sent; the confirming rounds run after it,
@@ -261,11 +263,7 @@ fn local_tree(label: &str) -> LocalTree {
             .and_then(|file| file.set_modified(saved))
             .expect("dating the local tree");
     }
-    let volume: Arc<dyn Volume> = Arc::new(LocalPosixVolume::local_folder(
-        "Local",
-        &*dir,
-        crate::volume_host::host(),
-    ));
+    let volume: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder("Local", &*dir, crate::volume_host::host()));
     LocalTree {
         _dir: dir,
         volume,
@@ -409,7 +407,7 @@ pub(super) async fn a_folder_of_1005_objects_deletes(target: &S3Target) {
     app_engine()
         .delete_files_start(
             events.clone() as Arc<dyn OperationEventSink>,
-            vec![dir.join("folder")],
+            vec![cmdr_operations::testing::app_path_of(&dir.join("folder"))],
             WriteOperationConfig::default(),
             Some(volume_id),
             Initiator::User,
@@ -446,7 +444,9 @@ pub(super) async fn a_folder_of_1005_objects_deletes(target: &S3Target) {
     assert!(count("ListObjectsV2") <= 5, "{sent:?}");
 
     assert!(matches!(
-        volume.list_directory(&dir.join("folder"), None).await,
+        volume
+            .list_directory(&cmdr_operations::testing::app_path_of(&dir.join("folder")), None)
+            .await,
         Err(VolumeError::NotFound(_))
     ));
     assert_eq!(leftovers(target, &prefix).await, Vec::<String>::new());
@@ -535,7 +535,7 @@ async fn settled(events: &CollectorEventSink, what: &str) {
 pub(super) async fn requests_sent_against_the_estimate(target: &S3Target) -> Vec<RequestComparison> {
     let volume = Arc::new(target.connect(Some(target.bucket())).await);
     let prefix = target.prefix("cost");
-    let dir = volume.root().join(prefix.trim_end_matches('/'));
+    let dir = volume.root().as_std_legacy().join(prefix.trim_end_matches('/'));
     let remote = Arc::clone(&volume) as Arc<dyn Volume>;
     let volume_id = register(&volume, &format!("cost-{}-{}", target.name(), std::process::id()));
     let local_dir = TestDir::new("s3_cost_compare");
@@ -552,7 +552,7 @@ pub(super) async fn requests_sent_against_the_estimate(target: &S3Target) -> Vec
     for (name, len) in [("t0.bin", top_files[0]), ("t1.bin", top_files[1])] {
         std::fs::write(local_dir.join(name), self_describing_bytes(len, name)).expect("seeding a local file");
     }
-    let local: Arc<dyn Volume> = Arc::new(LocalPosixVolume::local_folder(
+    let local: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
         "Local",
         &*local_dir,
         crate::volume_host::host(),
@@ -562,7 +562,7 @@ pub(super) async fn requests_sent_against_the_estimate(target: &S3Target) -> Vec
     // Destinations the person already has, as the dialogs' are.
     for folder in ["", "copied", "moved", "files"] {
         volume
-            .create_directory_all(&dir.join(folder))
+            .create_directory_all(&cmdr_operations::testing::app_path_of(&dir.join(folder)))
             .await
             .expect("making a destination folder");
     }
@@ -594,7 +594,7 @@ pub(super) async fn requests_sent_against_the_estimate(target: &S3Target) -> Vec
     });
 
     let back_dir = TestDir::new("s3_cost_download");
-    let back: Arc<dyn Volume> = Arc::new(LocalPosixVolume::local_folder(
+    let back: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
         "Local",
         &*back_dir,
         crate::volume_host::host(),
@@ -632,7 +632,7 @@ pub(super) async fn requests_sent_against_the_estimate(target: &S3Target) -> Vec
         .start_volume_move(
             events.clone() as Arc<dyn OperationEventSink>,
             volume_id.clone(),
-            vec![dir.join("copied/batch")],
+            vec![cmdr_operations::testing::app_path_of(&dir.join("copied/batch"))],
             volume_id.clone(),
             dir.join("moved").display().to_string(),
             VolumeCopyConfig::default(),
@@ -653,7 +653,10 @@ pub(super) async fn requests_sent_against_the_estimate(target: &S3Target) -> Vec
         .start_rename_by_move(
             events.clone() as Arc<dyn OperationEventSink>,
             volume_id.clone(),
-            vec![(dir.join("moved/batch"), "renamed".to_string())],
+            vec![(
+                cmdr_operations::testing::app_path_of(&dir.join("moved/batch")),
+                "renamed".to_string(),
+            )],
             dir.join("moved").display().to_string(),
             VolumeCopyConfig::default(),
             Initiator::User,
@@ -669,7 +672,7 @@ pub(super) async fn requests_sent_against_the_estimate(target: &S3Target) -> Vec
     });
 
     let off_dir = TestDir::new("s3_cost_move_off");
-    let off: Arc<dyn Volume> = Arc::new(LocalPosixVolume::local_folder(
+    let off: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
         "Local",
         &*off_dir,
         crate::volume_host::host(),
@@ -681,7 +684,7 @@ pub(super) async fn requests_sent_against_the_estimate(target: &S3Target) -> Vec
         .start_volume_move(
             events.clone() as Arc<dyn OperationEventSink>,
             volume_id.clone(),
-            vec![dir.join("moved/renamed")],
+            vec![cmdr_operations::testing::app_path_of(&dir.join("moved/renamed"))],
             off_id,
             off_dir.display().to_string(),
             VolumeCopyConfig::default(),
@@ -701,7 +704,7 @@ pub(super) async fn requests_sent_against_the_estimate(target: &S3Target) -> Vec
     app_engine()
         .delete_files_start(
             events.clone() as Arc<dyn OperationEventSink>,
-            vec![dir.join("batch")],
+            vec![cmdr_operations::testing::app_path_of(&dir.join("batch"))],
             WriteOperationConfig::default(),
             Some(volume_id.clone()),
             Initiator::User,
@@ -749,7 +752,10 @@ pub(super) async fn requests_sent_against_the_estimate(target: &S3Target) -> Vec
     app_engine()
         .delete_files_start(
             events.clone() as Arc<dyn OperationEventSink>,
-            vec![dir.join("files/t0.bin"), dir.join("files/t1.bin")],
+            vec![
+                cmdr_operations::testing::app_path_of(&dir.join("files/t0.bin")),
+                cmdr_operations::testing::app_path_of(&dir.join("files/t1.bin")),
+            ],
             WriteOperationConfig::default(),
             Some(volume_id),
             Initiator::User,

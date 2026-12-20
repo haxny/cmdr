@@ -128,13 +128,13 @@
   "@fileOperations.delete.foldersPart": {
     "sourceHash": "9bd56b2"
   },
-  "fileOperations.delete.symlinkNoticeSingle": "Det här objektet är en symlänk. Bara länken raderas, inte målet.",
+  "fileOperations.delete.symlinkNoticeSingle": "{platform, select, windows {Det här objektet är en länk. Bara länken raderas, inte det som den pekar på.} other {Det här objektet är en symlänk. Bara länken raderas, inte målet.}}",
   "@fileOperations.delete.symlinkNoticeSingle": {
-    "sourceHash": "c5a4259"
+    "sourceHash": "85fb1a0"
   },
-  "fileOperations.delete.symlinkNoticeMany": "Din markering innehåller {countText} {count, plural, one {symlänk} other {symlänkar}}. Bara själva länkarna raderas, inte deras mål.",
+  "fileOperations.delete.symlinkNoticeMany": "{platform, select, windows {Din markering innehåller {countText} {count, plural, one {länk} other {länkar}}. Bara själva länkarna raderas, inte det som de pekar på.} other {Din markering innehåller {countText} {count, plural, one {symlänk} other {symlänkar}}. Bara själva länkarna raderas, inte deras mål.}}",
   "@fileOperations.delete.symlinkNoticeMany": {
-    "sourceHash": "56b3f52"
+    "sourceHash": "9831d2f"
   },
   "fileOperations.mkfile.notCreatedToast": "Cmdr kunde inte skapa filen ”{name}”. {reason}",
   "@fileOperations.mkfile.notCreatedToast": {
@@ -154,7 +154,7 @@
   },
   "fileOperations.mkfile.nameAria": "Filnamn",
   "@fileOperations.mkfile.nameAria": {
-    "sourceHash": "3efed3d"
+    "sourceHash": "971b974"
   },
   "fileOperations.mkfile.placeholder": "Exempel: anteckningar.txt",
   "@fileOperations.mkfile.placeholder": {
@@ -405,20 +405,20 @@
   "@fileOperations.transferDialog.rememberedOverwriteNote": {
     "sourceHash": "7456023"
   },
-  "fileOperations.transferDialog.macOnlyFiles.toggle": "Hoppa över Mac-specifika dolda filer (.DS_Store, ._*)",
-  "@fileOperations.transferDialog.macOnlyFiles.toggle": {
-    "sourceHash": "0f28753"
+  "fileOperations.transferDialog.osJunkFiles.toggle": "Hoppa över skräpfiler från systemet (.DS_Store, Thumbs.db med flera)",
+  "@fileOperations.transferDialog.osJunkFiles.toggle": {
+    "sourceHash": "03843fd"
   },
-  "fileOperations.transferDialog.macOnlyFiles.dontAskAgain": "Fråga inte igen",
-  "@fileOperations.transferDialog.macOnlyFiles.dontAskAgain": {
+  "fileOperations.transferDialog.osJunkFiles.dontAskAgain": "Fråga inte igen",
+  "@fileOperations.transferDialog.osJunkFiles.dontAskAgain": {
     "sourceHash": "3f6e4da"
   },
-  "fileOperations.transferDialog.macOnlyFiles.includingByDefault": "Tas med som standard",
-  "@fileOperations.transferDialog.macOnlyFiles.includingByDefault": {
+  "fileOperations.transferDialog.osJunkFiles.includingByDefault": "Tas med som standard",
+  "@fileOperations.transferDialog.osJunkFiles.includingByDefault": {
     "sourceHash": "23a2743"
   },
-  "fileOperations.transferDialog.macOnlyFiles.skippingByDefault": "Hoppas över som standard",
-  "@fileOperations.transferDialog.macOnlyFiles.skippingByDefault": {
+  "fileOperations.transferDialog.osJunkFiles.skippingByDefault": "Hoppas över som standard",
+  "@fileOperations.transferDialog.osJunkFiles.skippingByDefault": {
     "sourceHash": "1837ebb"
   },
   "fileOperations.transferDialog.rememberChoice": "Kom ihåg det här valet",
@@ -429,9 +429,9 @@
   "@fileOperations.transferDialog.rememberChoiceInfoLabel": {
     "sourceHash": "30496d1"
   },
-  "fileOperations.transferDialog.rememberChoiceHelp": "Cmdr börjar med det här valet nästa gång, och du kan ändra det i Inställningar. Om valet skriver över filer ser du en varning först.",
+  "fileOperations.transferDialog.rememberChoiceHelp": "{platform, select, windows {Cmdr börjar med det här valet nästa gång, och du kan ändra det i Inställningar. Om valet skriver över filer ser du en varning först.} linuxGnome {Cmdr börjar med det här valet nästa gång, och du kan ändra det i Inställningar. Om valet skriver över filer ser du en varning först.} linuxKde {Cmdr börjar med det här valet nästa gång, och du kan ändra det i ”Anpassa Cmdr”. Om valet skriver över filer ser du en varning först.} other {Cmdr börjar med det här valet nästa gång, och du kan ändra det i Inställningar. Om valet skriver över filer ser du en varning först.}}",
   "@fileOperations.transferDialog.rememberChoiceHelp": {
-    "sourceHash": "c26d762"
+    "sourceHash": "b23a78a"
   },
   "fileOperations.transferDialog.typeMismatchWarning": "Vissa konflikter blandar en fil och en mapp med samma namn. Att skriva över ersätter objekt av en annan typ, inklusive hela innehållet i en mapp.",
   "@fileOperations.transferDialog.typeMismatchWarning": {
@@ -529,6 +529,14 @@
   "@fileOperations.transferProgress.rollbackUnavailableOtherTooltip": {
     "sourceHash": "e9f64aa"
   },
+  "fileOperations.transferProgress.titleRollingBackCopy": "Tar bort det som kopierades…",
+  "@fileOperations.transferProgress.titleRollingBackCopy": {
+    "sourceHash": "ac027fd"
+  },
+  "fileOperations.transferProgress.titleRollingBackMove": "Flyttar tillbaka filerna…",
+  "@fileOperations.transferProgress.titleRollingBackMove": {
+    "sourceHash": "8ccf626"
+  },
   "fileOperations.transferProgress.titleRollingBack": "Ångrar…",
   "@fileOperations.transferProgress.titleRollingBack": {
     "sourceHash": "f89ef2e"
@@ -580,6 +588,10 @@
   "fileOperations.transferProgress.waitingForVolume": "Väntar på att {volume} ska komma tillbaka…",
   "@fileOperations.transferProgress.waitingForVolume": {
     "sourceHash": "41d20d0"
+  },
+  "fileOperations.transferProgress.outgrewCount": "Hittade mer än först räknat",
+  "@fileOperations.transferProgress.outgrewCount": {
+    "sourceHash": "e731adb"
   },
   "fileOperations.transferProgress.stallNotice": "Inget har hänt på {duration}",
   "@fileOperations.transferProgress.stallNotice": {
@@ -877,13 +889,13 @@
   "@fileOperations.alreadyGone.neverShowAgain": {
     "sourceHash": "c9e19cb"
   },
-  "fileOperations.lockedSources.title": "Flytta låsta objekt?",
+  "fileOperations.lockedSources.title": "{platform, select, windows {Flytta skrivskyddade objekt?} other {Flytta låsta objekt?}}",
   "@fileOperations.lockedSources.title": {
-    "sourceHash": "69c0785"
+    "sourceHash": "28b2287"
   },
-  "fileOperations.lockedSources.message": "{count, plural, one {{countText} objekt som du flyttar är låst. Cmdr kan låsa upp det bara under flytten och låsa det igen där det hamnar.} other {{countText} objekt som du flyttar är låsta. Cmdr kan låsa upp dem bara under flytten och låsa dem igen där de hamnar.}}",
+  "fileOperations.lockedSources.message": "{platform, select, windows {{count, plural, one {{countText} objekt som du flyttar är skrivskyddat. Cmdr kan ta bort skrivskyddet bara under flytten och skrivskydda det igen där det hamnar.} other {{countText} objekt som du flyttar är skrivskyddade. Cmdr kan ta bort skrivskyddet bara under flytten och skrivskydda dem igen där de hamnar.}}} other {{count, plural, one {{countText} objekt som du flyttar är låst. Cmdr kan låsa upp det bara under flytten och låsa det igen där det hamnar.} other {{countText} objekt som du flyttar är låsta. Cmdr kan låsa upp dem bara under flytten och låsa dem igen där de hamnar.}}}}",
   "@fileOperations.lockedSources.message": {
-    "sourceHash": "a82868b"
+    "sourceHash": "ee469fc"
   },
   "fileOperations.lockedSources.moreItems": "{count, plural, one {och ytterligare {countText} objekt} other {och ytterligare {countText} objekt}}",
   "@fileOperations.lockedSources.moreItems": {
@@ -893,13 +905,13 @@
   "@fileOperations.lockedSources.moveAnyway": {
     "sourceHash": "c3d9351"
   },
-  "fileOperations.lockedSources.skip": "Hoppa över låsta objekt",
+  "fileOperations.lockedSources.skip": "{platform, select, windows {Hoppa över skrivskyddade objekt} other {Hoppa över låsta objekt}}",
   "@fileOperations.lockedSources.skip": {
-    "sourceHash": "e70b85a"
+    "sourceHash": "2fd312f"
   },
-  "fileOperations.lockedSources.heldToast": "En flytt har en fråga till dig om låsta objekt. Du ser den så fort den öppna dialogen stängs.",
+  "fileOperations.lockedSources.heldToast": "{platform, select, windows {En flytt har en fråga till dig om skrivskyddade objekt. Du ser den så fort den öppna dialogen stängs.} other {En flytt har en fråga till dig om låsta objekt. Du ser den så fort den öppna dialogen stängs.}}",
   "@fileOperations.lockedSources.heldToast": {
-    "sourceHash": "c76d27a"
+    "sourceHash": "4764e05"
   },
   "fileOperations.transferProgress.progressBytes": "Byte",
   "@fileOperations.transferProgress.progressBytes": {
@@ -1305,9 +1317,9 @@
   "@fileOperations.resticPassword.inputAria": {
     "sourceHash": "3e39703"
   },
-  "fileOperations.resticPassword.remember": "{platform, select, macos {Kom ihåg i nyckelringen} windows {Kom ihåg lösenord} other {Kom ihåg i nyckelringen}}",
+  "fileOperations.resticPassword.remember": "{platform, select, macos {Kom ihåg i nyckelringen} windows {Kom ihåg lösenord} linuxKde {Kom ihåg i KDE:s plånbok} other {Kom ihåg i nyckelringen}}",
   "@fileOperations.resticPassword.remember": {
-    "sourceHash": "42237e1"
+    "sourceHash": "62783bd"
   },
   "fileOperations.resticPassword.checking": "Kontrollerar lösenordet…",
   "@fileOperations.resticPassword.checking": {
@@ -1317,21 +1329,45 @@
   "@fileOperations.resticPassword.unreachable": {
     "sourceHash": "cc4542d"
   },
-  "fileOperations.validation.disallowedChars": "{kind, select, folder {Mappnamn får inte innehålla ”/” eller nolltecken} other {Filnamn får inte innehålla ”/” eller nolltecken}}",
-  "@fileOperations.validation.disallowedChars": {
-    "sourceHash": "1a3c594"
+  "fileOperations.validation.disallowedCharacter": "{kind, select, folder {Mappnamn här får inte innehålla ”{character}”} other {Filnamn här får inte innehålla ”{character}”}}",
+  "@fileOperations.validation.disallowedCharacter": {
+    "sourceHash": "7bae6c0"
+  },
+  "fileOperations.validation.reservedName": "{kind, select, folder {Namnet ”{name}” är reserverat av Windows och kan inte användas som mappnamn här} other {Namnet ”{name}” är reserverat av Windows och kan inte användas som filnamn här}}",
+  "@fileOperations.validation.reservedName": {
+    "sourceHash": "72cfc4d"
+  },
+  "fileOperations.validation.endsWithSpaceOrPeriod": "{kind, select, folder {Mappnamn här får inte sluta med ett mellanslag eller en punkt} other {Filnamn här får inte sluta med ett mellanslag eller en punkt}}",
+  "@fileOperations.validation.endsWithSpaceOrPeriod": {
+    "sourceHash": "da6de8e"
   },
   "fileOperations.validation.empty": "{kind, select, folder {Mappnamn får inte vara tomt} other {Filnamn får inte vara tomt}}",
   "@fileOperations.validation.empty": {
     "sourceHash": "2a25343"
   },
-  "fileOperations.validation.nameTooLong": "{kind, select, folder {Mappnamnet är för långt ({byteCount}/{maxBytes} {max, plural, one {byte} other {byte}})} other {Filnamnet är för långt ({byteCount}/{maxBytes} {max, plural, one {byte} other {byte}})}}",
-  "@fileOperations.validation.nameTooLong": {
-    "sourceHash": "4978a6f"
+  "fileOperations.validation.dotName": "{kind, select, folder {Mappnamn kan inte vara ”.” eller ”..”} other {Filnamn kan inte vara ”.” eller ”..”}}",
+  "@fileOperations.validation.dotName": {
+    "sourceHash": "bfa0ccb"
   },
-  "fileOperations.validation.pathTooLong": "Hela sökvägen är för lång ({byteCount}/{maxBytes} {max, plural, one {byte} other {byte}})",
-  "@fileOperations.validation.pathTooLong": {
-    "sourceHash": "9aa3b43"
+  "fileOperations.validation.nameLength": "{kind, select, folder {Mappnamnet är för långt ({length}/{maxLength} {unit, select, bytes {{max, plural, one {byte} other {byte}}} other {{max, plural, one {tecken} other {tecken}}}})} other {Filnamnet är för långt ({length}/{maxLength} {unit, select, bytes {{max, plural, one {byte} other {byte}}} other {{max, plural, one {tecken} other {tecken}}}})}}",
+  "@fileOperations.validation.nameLength": {
+    "sourceHash": "acef623"
+  },
+  "fileOperations.validation.pathLength": "Den fullständiga sökvägen är för lång ({length}/{maxLength} {unit, select, bytes {{max, plural, one {byte} other {byte}}} other {{max, plural, one {tecken} other {tecken}}}})",
+  "@fileOperations.validation.pathLength": {
+    "sourceHash": "1791bc2"
+  },
+  "fileOperations.validation.notPortable.windowsCharacter": "{format, select, smbShare {Namn med ”{character}” fungerar inte i Windows} other {Namn med ”{character}” fungerar inte i Windows eller Linux}}",
+  "@fileOperations.validation.notPortable.windowsCharacter": {
+    "sourceHash": "66201fa"
+  },
+  "fileOperations.validation.notPortable.reservedName": "{format, select, smbShare {”{name}” är reserverat av Windows, så det här namnet fungerar inte där, och den delade mappen kan visa objektet under ett annat namn} other {”{name}” är reserverat av Windows, så det här namnet fungerar inte där}}",
+  "@fileOperations.validation.notPortable.reservedName": {
+    "sourceHash": "b46ff0c"
+  },
+  "fileOperations.validation.notPortable.endsWithSpaceOrPeriod": "{format, select, smbShare {Namn som slutar med ett blanksteg eller en punkt fungerar inte i Windows} other {Namn som slutar med ett blanksteg eller en punkt fungerar inte i Windows eller Linux}}",
+  "@fileOperations.validation.notPortable.endsWithSpaceOrPeriod": {
+    "sourceHash": "86ce7a7"
   },
   "fileOperations.validation.extensionChangeBlocked": "Det går inte att ändra filtillägget (var ”{oldExt}”)",
   "@fileOperations.validation.extensionChangeBlocked": {
@@ -1361,13 +1397,17 @@
   "@fileOperations.validation.pathNullChar": {
     "sourceHash": "271149f"
   },
-  "fileOperations.validation.pathTotalTooLong": "Sökvägen är för lång ({byteCount}/{maxBytes} {max, plural, one {byte} other {byte}})",
-  "@fileOperations.validation.pathTotalTooLong": {
-    "sourceHash": "dd75780"
+  "fileOperations.validation.typedPathLength": "Sökvägen är för lång ({length}/{maxLength} {unit, select, bytes {{max, plural, one {byte} other {byte}}} other {{max, plural, one {tecken} other {tecken}}}})",
+  "@fileOperations.validation.typedPathLength": {
+    "sourceHash": "f953ea2"
   },
-  "fileOperations.validation.pathSegmentTooLong": "Ett mappnamn i sökvägen är för långt ({byteCount}/{maxBytes} {max, plural, one {byte} other {byte}})",
-  "@fileOperations.validation.pathSegmentTooLong": {
-    "sourceHash": "c0773d3"
+  "fileOperations.validation.typedSegmentLength": "Ett mappnamn i sökvägen är för långt ({length}/{maxLength} {unit, select, bytes {{max, plural, one {byte} other {byte}}} other {{max, plural, one {tecken} other {tecken}}}})",
+  "@fileOperations.validation.typedSegmentLength": {
+    "sourceHash": "50ce47b"
+  },
+  "fileOperations.transferDialog.namePortability": "{count, plural, one {{alsoLinux, select, yes {{countText} namn här fungerar inte i Windows eller Linux: ”{example}”} other {{countText} namn här fungerar inte i Windows: ”{example}”}}} other {{alsoLinux, select, yes {{countText} namn här fungerar inte i Windows eller Linux, till exempel ”{example}”} other {{countText} namn här fungerar inte i Windows, till exempel ”{example}”}}}}",
+  "@fileOperations.transferDialog.namePortability": {
+    "sourceHash": "e8c7d0f"
   },
   "fileOperations.transferTree.treeLabel": "Filer i den här överföringen",
   "@fileOperations.transferTree.treeLabel": {

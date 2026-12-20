@@ -131,6 +131,7 @@ const EXPECTED_PALETTE_IDS: readonly CommandId[] = [
   'file.copyShareLink',
   'file.copyShareLinkOneDay',
   'file.copyShareLinkOneHour',
+  'file.tellMeAbout',
   'file.contextMenu',
   'restic.forgetPassword',
   'selection.toggle',
@@ -146,13 +147,13 @@ const EXPECTED_PALETTE_IDS: readonly CommandId[] = [
   'selection.deselectFiles',
   'sync.openDialog',
   'sync.openProfiles',
-  'network.refresh',
-  'share.back',
-  'share.selectShare',
   'servers.show',
   'servers.togglePin',
   'servers.disconnect',
   'servers.forgetSecret',
+  'servers.signInAs',
+  'servers.browseAsGuest',
+  'servers.toggleShareParentRow',
   'servers.connect',
   'servers.edit',
   'about.openWebsite',
@@ -257,6 +258,8 @@ const RUNS_OVER_DIALOGS: readonly CommandId[] = [
   'view.zoom.out',
   // Changes the window, not anything in it.
   'view.toggleFullScreen',
+  // Shows or hides the window's menu bar, nothing in the window.
+  'view.toggleMenuBar',
   // The quit gate asks about work in flight, so no dialog blocks quitting (AppKit's item on macOS).
   'app.quit',
   // macOS runs these from the menu bar, and they never reach the dispatch core.

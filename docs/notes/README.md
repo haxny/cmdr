@@ -19,13 +19,40 @@ Some notes here are load-bearing rather than historical. Those are grouped below
   (#415). Before half only; its committed Criterion baseline sits beside it, and its driver is
   `scripts/transfer-baseline/`.
 
+**A model eval's regression record**, which a rerun compares against:
+
+- `about-verdict-eval.md`: what the "Tell me about this" card's AI take does on real models (three Claude classes and
+  the local model, five languages, an Opus judge), the evidence behind which prompt ships, which classes write no take,
+  and Local staying off, plus every flagged take per round in `about-verdict-eval/`. Read it before changing the
+  verdict's prompt, projection, or default model.
+
+**Drafts waiting on David:**
+
+- `windows-port/privacy-policy-windows-draft.md`: the privacy policy's Windows crash-report sentence, rewritten for what
+  PR #1471 sends (module-relative frames that can name third-party software, panics included). Must be published before
+  any Windows build reaches anyone outside.
+
 **Dated records:**
 
+- `windows-port/windows-lister-2026-11.md`: the Windows lister priced on the hosted runner's NTFS, find data against a
+  stat per entry, and why `FIND_FIRST_EX_LARGE_FETCH` stayed out.
+- `windows-port/real-windows-check-2026-11-19.md`: the first run of the in-page menus, WebView2's browser keys, and the
+  Windows look on a real Windows 10 desktop, one line per check with its evidence, and the open problems by severity.
+- `windows-port/store-distribution.md`: what the Microsoft Store accepts for Cmdr in late 2026 (MSIX over a signed EXE,
+  `runFullTrust`, AppData virtualization, WebView2, Store-managed updates, third-party commerce, privacy, age rating,
+  private audience, submission automation), each with its source, and the route task 57 takes.
+- `windows-port/real-windows-check-2026-11-23.md`: PRs #1389, #1390, #1405, and #1406 in the running app on the real
+  Windows 10 desktop (shares, a folder mount, growing files, junctions, every write op and its undo, 3,000-file bursts),
+  a free look around, and the bugs it filed.
+- `windows-port/real-windows-check-2026-11-25.md`: PRs #1447–#1459 on the real Windows 10 desktop (folder search, open
+  and reveal, Shell icons, the junk set, the index watch, clipboard and drag with Explorer, remote names), one line per
+  check, and the bugs it filed.
 - `ci-gate-review-2026-11-05.md`: the adversarial review of the per-lane CI (lane markers, Rust test scope, runner
   allowlist) before it landed: every false-green path it found, the fixes, and what it checked and found sound.
 - `local-network-after-update-2026-11-06.md`: why Local Network stopped applying after each in-place update (#1019),
   measured on real releases on macOS 27.0.1: `nehelper` caches the replaced binary's UUID, and what does and doesn't
-  make it re-read. Read it before touching `updater/local_network_refresh.rs` or the updater's bundle touch.
+  make it re-read. Read it before touching `updater/platform/macos/local_network_refresh.rs` or the updater's bundle
+  touch.
 - `dock-duplicate-icon-2026-11-07.md`: why a second Cmdr icon shows up in the Dock after an update (#1023), measured on
   real releases on macOS 27.0.1: the Restart button's `open -n` relaunch starts a second instance, which the Dock gives
   its own tile. Read it before changing how Cmdr relaunches.

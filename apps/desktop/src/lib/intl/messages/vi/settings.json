@@ -3,10 +3,6 @@
   "@settings.appearance.language.label": {
     "sourceHash": "a4fe652"
   },
-  "settings.appearance.language.description": "{platform, select, macos {Chọn ngôn ngữ Cmdr dùng. “Mặc định hệ thống” theo ngôn ngữ máy Mac của bạn.} windows {Chọn ngôn ngữ Cmdr dùng. “Mặc định hệ thống” theo ngôn ngữ hiển thị Windows của bạn.} other {Chọn ngôn ngữ Cmdr dùng. “Mặc định hệ thống” theo ngôn ngữ hệ thống của bạn.}}",
-  "@settings.appearance.language.description": {
-    "sourceHash": "7ca0276"
-  },
   "settings.appearance.language.opt.system": "Mặc định hệ thống",
   "@settings.appearance.language.opt.system": {
     "sourceHash": "b045921"
@@ -22,10 +18,6 @@
   "settings.theme.mode.label": "Chế độ giao diện",
   "@settings.theme.mode.label": {
     "sourceHash": "0f79f19"
-  },
-  "settings.theme.mode.description": "Chọn giao diện sáng, tối, hoặc theo hệ thống.",
-  "@settings.theme.mode.description": {
-    "sourceHash": "42b18b9"
   },
   "settings.theme.mode.opt.light": "Sáng",
   "@settings.theme.mode.opt.light": {
@@ -67,9 +59,9 @@
   "@settings.appearance.sizeColors.label": {
     "sourceHash": "7598e9a"
   },
-  "settings.appearance.sizeColors.description": "Tô màu kích cỡ tệp trong danh sách tệp theo bậc. Cầu vồng dùng xanh lá/vàng/cam/đỏ/tím. Ứng dụng dùng các sắc độ của màu ứng dụng.",
+  "settings.appearance.sizeColors.description": "Tô màu kích cỡ tệp trong danh sách tệp theo bậc. Cầu vồng dùng xanh lá, vàng, cam, đỏ và tím. Ứng dụng dùng các sắc độ của màu ứng dụng.",
   "@settings.appearance.sizeColors.description": {
-    "sourceHash": "ecb064a"
+    "sourceHash": "e790d53"
   },
   "settings.appearance.sizeColors.opt.none": "Không có",
   "@settings.appearance.sizeColors.opt.none": {
@@ -115,10 +107,6 @@
   "@settings.appearance.dateTimeFormat.label": {
     "sourceHash": "fcfc2a6"
   },
-  "settings.appearance.dateTimeFormat.description": "Cách hiển thị ngày và giờ trong danh sách tệp.",
-  "@settings.appearance.dateTimeFormat.description": {
-    "sourceHash": "628571a"
-  },
   "settings.appearance.dateTimeFormat.opt.system": "Mặc định hệ thống",
   "@settings.appearance.dateTimeFormat.opt.system": {
     "sourceHash": "b045921"
@@ -128,17 +116,19 @@
     "sourceHash": "408dd66",
     "sameAsSourceJustification": "Standard name 'ISO 8601'; kept verbatim (a format-standard identifier, not translated)."
   },
-  "settings.appearance.dateTimeFormat.optDesc.iso": "ví dụ: 2025-01-25 14:30",
+  "settings.appearance.dateTimeFormat.optDesc.iso": "2025-01-25 14:30",
   "@settings.appearance.dateTimeFormat.optDesc.iso": {
-    "sourceHash": "63c1f1d"
+    "sourceHash": "dc76ffd",
+    "sameAsSourceJustification": "A literal ISO 8601 sample; the @key description requires the exact digit layout with no lead-in."
   },
   "settings.appearance.dateTimeFormat.opt.short": "Ngắn",
   "@settings.appearance.dateTimeFormat.opt.short": {
     "sourceHash": "f5d61ea"
   },
-  "settings.appearance.dateTimeFormat.optDesc.short": "ví dụ: 01/25 14:30",
+  "settings.appearance.dateTimeFormat.optDesc.short": "01/25 14:30",
   "@settings.appearance.dateTimeFormat.optDesc.short": {
-    "sourceHash": "4475197"
+    "sourceHash": "72b6f9f",
+    "sameAsSourceJustification": "A literal month/day 24-hour sample; the @key description requires the exact digit layout with no lead-in."
   },
   "settings.appearance.dateTimeFormat.opt.custom": "Tùy chỉnh…",
   "@settings.appearance.dateTimeFormat.opt.custom": {
@@ -176,10 +166,6 @@
   "@settings.appearance.tintLocal.label": {
     "sourceHash": "d907724"
   },
-  "settings.appearance.tintLocal.description": "Màu nền phủ lên các khung hiển thị ổ đĩa cục bộ.",
-  "@settings.appearance.tintLocal.description": {
-    "sourceHash": "3c86b48"
-  },
   "settings.appearance.tintLocal.keywords": "phủ màu, tô màu, khung, màu, ổ đĩa, cục bộ, nền, làm nổi bật",
   "@settings.appearance.tintLocal.keywords": {
     "sourceHash": "955fcd6"
@@ -187,10 +173,6 @@
   "settings.appearance.tintSmb.label": "Phủ màu cho khung máy chủ (SMB, SFTP, WebDAV, S3)",
   "@settings.appearance.tintSmb.label": {
     "sourceHash": "d912bcf"
-  },
-  "settings.appearance.tintSmb.description": "Màu nền phủ lên các khung hiển thị mục chia sẻ SMB, máy chủ SFTP, máy chủ WebDAV, hoặc kho lưu trữ S3.",
-  "@settings.appearance.tintSmb.description": {
-    "sourceHash": "bddee40"
   },
   "settings.appearance.tintSmb.keywords": "phủ màu, tô màu, khung, màu, ổ đĩa, máy chủ, mạng, nền, làm nổi bật",
   "@settings.appearance.tintSmb.keywords": {
@@ -223,10 +205,6 @@
   "settings.appearance.uiDensity.label": "Mật độ giao diện",
   "@settings.appearance.uiDensity.label": {
     "sourceHash": "81344d8"
-  },
-  "settings.appearance.uiDensity.description": "Kiểm soát khoảng cách và kích cỡ các thành phần giao diện trên toàn ứng dụng.",
-  "@settings.appearance.uiDensity.description": {
-    "sourceHash": "e7ead7a"
   },
   "settings.appearance.uiDensity.opt.compact": "Gọn",
   "@settings.appearance.uiDensity.opt.compact": {
@@ -344,6 +322,30 @@
   "@settings.appearance.showFunctionKeyBar.keywords": {
     "sourceHash": "c42e176"
   },
+  "settings.appearance.menuBar.label": "Hiển thị thanh menu",
+  "@settings.appearance.menuBar.label": {
+    "sourceHash": "63809e3"
+  },
+  "settings.appearance.menuBar.description": "Hiển thị các menu (Tệp, Sửa, Xem, v.v.) trên một thanh ở đầu mỗi cửa sổ. Khi thanh này ẩn, các menu nằm trong nút “Menu chính” ở cuối hàng tab.",
+  "@settings.appearance.menuBar.description": {
+    "sourceHash": "af69e91"
+  },
+  "settings.appearance.menuBar.opt.desktopDefault": "Mặc định của môi trường máy tính để bàn",
+  "@settings.appearance.menuBar.opt.desktopDefault": {
+    "sourceHash": "f3db16c"
+  },
+  "settings.appearance.menuBar.opt.shown": "Hiển thị",
+  "@settings.appearance.menuBar.opt.shown": {
+    "sourceHash": "6ba2a0e"
+  },
+  "settings.appearance.menuBar.opt.hidden": "Ẩn",
+  "@settings.appearance.menuBar.opt.hidden": {
+    "sourceHash": "7e6feff"
+  },
+  "settings.appearance.menuBar.keywords": "menu, thanh, trình đơn, hamburger, ẩn, giấu, Tệp, Sửa, Xem",
+  "@settings.appearance.menuBar.keywords": {
+    "sourceHash": "7598526"
+  },
   "settings.listing.showHiddenFiles.label": "Hiển thị tệp ẩn",
   "@settings.listing.showHiddenFiles.label": {
     "sourceHash": "b5ede7f"
@@ -384,10 +386,6 @@
   "@settings.listing.foldersFirst.label": {
     "sourceHash": "a61d73e"
   },
-  "settings.listing.foldersFirst.description": "Liệt kê thư mục phía trên tệp. Tắt tùy chọn này để xếp lẫn thư mục và tệp với nhau.",
-  "@settings.listing.foldersFirst.description": {
-    "sourceHash": "8505ff3"
-  },
   "settings.listing.foldersFirst.keywords": "sắp xếp, thư mục, lên đầu, trước, trên cùng, trộn lẫn, thứ tự, danh sách",
   "@settings.listing.foldersFirst.keywords": {
     "sourceHash": "c4f9de2"
@@ -407,10 +405,6 @@
   "settings.listing.directorySortMode.label": "Sắp xếp thư mục",
   "@settings.listing.directorySortMode.label": {
     "sourceHash": "7d0b088"
-  },
-  "settings.listing.directorySortMode.description": "Cách sắp xếp thư mục khi đổi cột sắp xếp.",
-  "@settings.listing.directorySortMode.description": {
-    "sourceHash": "797d93b"
   },
   "settings.listing.directorySortMode.disabledReason": "Hiện đang tắt vì thư mục và tệp đang xếp lẫn với nhau. Hãy bật “Hiển thị thư mục lên đầu” để dùng cài đặt này.",
   "@settings.listing.directorySortMode.disabledReason": {
@@ -508,37 +502,41 @@
   "@settings.fileOperations.pasteClipboardAsFile.keywords": {
     "sourceHash": "3e077e3"
   },
-  "settings.fileOperations.macOnlyFiles.label": "Bỏ qua tệp ẩn chỉ dành cho Mac",
-  "@settings.fileOperations.macOnlyFiles.label": {
-    "sourceHash": "be693c6"
+  "settings.fileOperations.osJunkFiles.label": "Bỏ qua tệp rác hệ thống",
+  "@settings.fileOperations.osJunkFiles.label": {
+    "sourceHash": "e19a76b"
   },
-  "settings.fileOperations.macOnlyFiles.description": "Bỏ qua các tệp .DS_Store và ._* khi sao chép, di chuyển hoặc nén.",
-  "@settings.fileOperations.macOnlyFiles.description": {
-    "sourceHash": "02578a7"
+  "settings.fileOperations.osJunkFiles.description": "Bỏ qua các tệp mà hệ điều hành để lại bên cạnh tệp của bạn khi sao chép, di chuyển hoặc nén: .DS_Store, ._*, Thumbs.db, ehthumbs*.db, .nfs* và .fuse_hidden*.",
+  "@settings.fileOperations.osJunkFiles.description": {
+    "sourceHash": "d509ebd"
   },
-  "settings.fileOperations.macOnlyFiles.opt.include": "Bao gồm",
-  "@settings.fileOperations.macOnlyFiles.opt.include": {
+  "settings.fileOperations.osJunkFiles.opt.include": "Bao gồm",
+  "@settings.fileOperations.osJunkFiles.opt.include": {
     "sourceHash": "7285576"
   },
-  "settings.fileOperations.macOnlyFiles.opt.skip": "Bỏ qua",
-  "@settings.fileOperations.macOnlyFiles.opt.skip": {
+  "settings.fileOperations.osJunkFiles.opt.skip": "Bỏ qua",
+  "@settings.fileOperations.osJunkFiles.opt.skip": {
     "sourceHash": "28d0359"
   },
-  "settings.fileOperations.macOnlyFiles.opt.ask": "Luôn hỏi",
-  "@settings.fileOperations.macOnlyFiles.opt.ask": {
+  "settings.fileOperations.osJunkFiles.opt.ask": "Luôn hỏi",
+  "@settings.fileOperations.osJunkFiles.opt.ask": {
     "sourceHash": "3c42771"
   },
-  "settings.fileOperations.macOnlyFiles.keywords": "siêu dữ liệu, tệp rác, rác, lộn xộn, dọn dẹp, nhánh tài nguyên, tệp nén, nén, sao chép, di chuyển, hệ điều hành khác",
-  "@settings.fileOperations.macOnlyFiles.keywords": {
-    "sourceHash": "b668774"
+  "settings.fileOperations.osJunkFiles.keywords": "siêu dữ liệu, tệp rác, rác, lộn xộn, dọn dẹp, sót lại, hình thu nhỏ, bộ đệm, nhánh tài nguyên, tệp nén, nén, sao chép, di chuyển, hệ điều hành khác",
+  "@settings.fileOperations.osJunkFiles.keywords": {
+    "sourceHash": "952738c"
   },
   "settings.fileOperations.skipConfirmation.label": "{platform, select, windows {Bỏ qua xác nhận khi sao chép, di chuyển và xóa} other {Bỏ qua xác nhận khi sao chép, di chuyển và chuyển vào thùng rác}}",
   "@settings.fileOperations.skipConfirmation.label": {
     "sourceHash": "f1b1b39"
   },
-  "settings.fileOperations.skipConfirmation.explanation": "{platform, select, windows {Lệnh Sao chép và Di chuyển chạy ngay sang khung bên kia, còn lệnh Xóa chuyển vào Thùng rác mà không hỏi. Hơi mạo hiểm, vì chỉ một lần nhấn phím là thao tác chạy ngay. Xóa vĩnh viễn thì luôn hỏi trước.} other {Lệnh Sao chép và Di chuyển chạy ngay sang khung bên kia, còn lệnh Xóa chuyển vào thùng rác mà không hỏi. Hơi mạo hiểm, vì chỉ một lần nhấn phím là thao tác chạy ngay. Xóa vĩnh viễn thì luôn hỏi trước.}}",
+  "settings.fileOperations.skipConfirmation.explanation": "{platform, select, windows {Lệnh Sao chép và Di chuyển chạy ngay sang khung bên kia, còn lệnh Xóa chuyển vào Thùng rác mà không hỏi.} other {Lệnh Sao chép và Di chuyển chạy ngay sang khung bên kia, còn lệnh Xóa chuyển vào thùng rác mà không hỏi.}}",
   "@settings.fileOperations.skipConfirmation.explanation": {
-    "sourceHash": "564f000"
+    "sourceHash": "9c53630"
+  },
+  "settings.fileOperations.skipConfirmation.summary": "Hơi mạo hiểm: chỉ một lần nhấn phím là thao tác chạy ngay. Xóa vĩnh viễn thì vẫn hỏi trước.",
+  "@settings.fileOperations.skipConfirmation.summary": {
+    "sourceHash": "ca6d8db"
   },
   "settings.fileOperations.skipConfirmation.keywords": "{platform, select, windows {xác nhận, hộp thoại, hỏi, sao chép, di chuyển, thùng rác, xóa, bỏ qua, lượt bấm} other {xác nhận, hộp thoại, hỏi, sao chép, di chuyển, thùng rác, xóa, bỏ qua, lượt bấm}}",
   "@settings.fileOperations.skipConfirmation.keywords": {
@@ -760,9 +758,13 @@
   "@settings.mediaIndex.enabled.label": {
     "sourceHash": "a2e6604"
   },
-  "settings.mediaIndex.enabled.description": "Đọc văn bản bên trong hình ảnh của bạn để bạn có thể tìm kiếm nó. Chạy trên máy Mac của bạn và không bao giờ rời khỏi đó. Hiện tại bao gồm các ổ đĩa cục bộ.",
+  "settings.mediaIndex.enabled.description": "Tạm thời chỉ áp dụng cho ổ đĩa cục bộ.",
   "@settings.mediaIndex.enabled.description": {
-    "sourceHash": "118fc8d"
+    "sourceHash": "517a7c9"
+  },
+  "settings.mediaIndex.enabled.summary": "{platform, select, macos {Giúp bạn tìm kiếm được văn bản trong hình ảnh. Văn bản không bao giờ rời khỏi máy Mac của bạn.} windows {Giúp bạn tìm kiếm được văn bản trong hình ảnh. Văn bản không bao giờ rời khỏi PC của bạn.} other {Giúp bạn tìm kiếm được văn bản trong hình ảnh. Văn bản không bao giờ rời khỏi máy tính của bạn.}}",
+  "@settings.mediaIndex.enabled.summary": {
+    "sourceHash": "2a55989"
   },
   "settings.mediaIndex.enabled.keywords": "hình ảnh, ảnh, văn bản, chữ, tìm kiếm, chỉ mục, lập chỉ mục, ảnh chụp màn hình, nội dung",
   "@settings.mediaIndex.enabled.keywords": {
@@ -836,9 +838,9 @@
   "@settings.mediaIndex.networkVolumes.optInLabel": {
     "sourceHash": "0a536c8"
   },
-  "settings.mediaIndex.networkVolumes.optInHelp": "Cmdr đọc văn bản bên trong những ảnh này để bạn có thể tìm kiếm nó. Việc này chạy trên máy Mac của bạn, và ảnh không bao giờ rời khỏi mạng của bạn.",
+  "settings.mediaIndex.networkVolumes.optInHelp": "{platform, select, macos {Cmdr đọc văn bản bên trong những ảnh này để bạn có thể tìm kiếm nó. Việc này chạy trên máy Mac của bạn, và ảnh không bao giờ rời khỏi mạng của bạn.} windows {Cmdr đọc văn bản bên trong những ảnh này để bạn có thể tìm kiếm nó. Việc này chạy trên PC của bạn, và ảnh không bao giờ rời khỏi mạng của bạn.} other {Cmdr đọc văn bản bên trong những ảnh này để bạn có thể tìm kiếm nó. Việc này chạy trên máy tính của bạn, và ảnh không bao giờ rời khỏi mạng của bạn.}}",
   "@settings.mediaIndex.networkVolumes.optInHelp": {
-    "sourceHash": "a2da6d4"
+    "sourceHash": "c81e602"
   },
   "settings.mediaIndex.networkVolumes.alwaysLabel": "Luôn lập chỉ mục ổ đĩa này",
   "@settings.mediaIndex.networkVolumes.alwaysLabel": {
@@ -944,9 +946,9 @@
   "@settings.mediaIndex.importanceThreshold.keywords": {
     "sourceHash": "419756c"
   },
-  "settings.mediaIndex.progress.local": "Máy Mac này",
+  "settings.mediaIndex.progress.local": "{platform, select, macos {Máy Mac này} windows {PC này} other {Máy tính này}}",
   "@settings.mediaIndex.progress.local": {
-    "sourceHash": "79a4aef"
+    "sourceHash": "80e7006"
   },
   "settings.mediaIndex.progress.ofTotal": "{total, plural, other {Đã lập chỉ mục {enrichedText} trên {totalText} ảnh}}",
   "@settings.mediaIndex.progress.ofTotal": {
@@ -1015,6 +1017,10 @@
   "settings.indexing.staleNotify.keywords": "ổ đĩa, ổ đĩa ngoài, chỉ mục, cũ, lỗi thời, báo, thông báo, ngắt kết nối, mạng",
   "@settings.indexing.staleNotify.keywords": {
     "sourceHash": "12276c3"
+  },
+  "settings.indexing.pausedForSpaceNote": "{platform, select, macos {Việc lập chỉ mục đang tạm dừng vì ổ đĩa khởi động sắp đầy. Khi có thêm dung lượng, việc lập chỉ mục sẽ tiếp tục từ chỗ đã dừng. <thresholdLink>Đổi ngưỡng tạm dừng</thresholdLink>} windows {Việc lập chỉ mục đang tạm dừng vì ổ đĩa hệ thống sắp đầy. Khi có thêm dung lượng, việc lập chỉ mục sẽ tiếp tục từ chỗ đã dừng. <thresholdLink>Đổi ngưỡng tạm dừng</thresholdLink>} other {Việc lập chỉ mục đang tạm dừng vì ổ đĩa hệ thống sắp đầy. Khi có thêm dung lượng, việc lập chỉ mục sẽ tiếp tục từ chỗ đã dừng. <thresholdLink>Đổi ngưỡng tạm dừng</thresholdLink>}}",
+  "@settings.indexing.pausedForSpaceNote": {
+    "sourceHash": "0d75966"
   },
   "settings.indexing.masterOffNote": "Lập chỉ mục ổ đĩa đang tắt, nên không có ổ đĩa nào được lập chỉ mục và kích cỡ thư mục vẫn ẩn. Mỗi ổ đĩa giữ lựa chọn bật hay tắt của riêng nó, sẵn sàng cho lúc bạn bật lại mục này.",
   "@settings.indexing.masterOffNote": {
@@ -1097,9 +1103,9 @@
   "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.label": {
     "sourceHash": "492d0b6"
   },
-  "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.summary": "Nhảy đến mục tải về gần đây nhất của bạn từ bất kỳ ứng dụng nào bằng một phím tắt toàn hệ thống. Cần quyền truy cập đầy đủ vào ổ đĩa.",
+  "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.summary": "{platform, select, macos {Nhảy đến mục tải về gần đây nhất của bạn từ bất kỳ ứng dụng nào bằng một phím tắt toàn hệ thống. Cần quyền truy cập đầy đủ vào ổ đĩa.} other {Nhảy đến mục tải về gần đây nhất của bạn từ bất kỳ ứng dụng nào bằng một phím tắt toàn hệ thống.}}",
   "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.summary": {
-    "sourceHash": "88e2e48"
+    "sourceHash": "9748f9b"
   },
   "settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.keywords": "phím tắt, tổ hợp phím, toàn cục, tải về, bản tải về, nhảy tới, đi tới, mới nhất",
   "@settings.behavior.fileSystemWatching.globalGoToLatestShortcut.enabled.keywords": {
@@ -1141,9 +1147,9 @@
   "@settings.behavior.notifications.keepUntilClosed.label": {
     "sourceHash": "bc58ecc"
   },
-  "settings.behavior.notifications.keepUntilClosed.description": "Thông báo vẫn ở trên màn hình cho đến khi bạn đóng lại, thay vì tự biến mất sau vài giây.",
+  "settings.behavior.notifications.keepUntilClosed.description": "Thay vì tự biến mất sau vài giây.",
   "@settings.behavior.notifications.keepUntilClosed.description": {
-    "sourceHash": "53890bf"
+    "sourceHash": "2df854c"
   },
   "settings.behavior.notifications.keepUntilClosed.keywords": "thông báo, thời gian chờ, thời gian, biến mất, bỏ qua, đóng, giữ, trợ năng",
   "@settings.behavior.notifications.keepUntilClosed.keywords": {
@@ -1152,10 +1158,6 @@
   "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.label": "Cảnh báo thiếu dung lượng đĩa",
   "@settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.label": {
     "sourceHash": "911b74b"
-  },
-  "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.description": "{platform, select, macos {Cách cảnh báo khi ổ đĩa khởi động của bạn sắp hết dung lượng trống.} windows {Cách cảnh báo khi ổ đĩa hệ thống của bạn sắp hết dung lượng trống.} other {Cách cảnh báo khi ổ đĩa hệ thống của bạn sắp hết dung lượng trống.}}",
-  "@settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.description": {
-    "sourceHash": "07714d7"
   },
   "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.inApp": "Trong ứng dụng",
   "@settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.inApp": {
@@ -1190,9 +1192,13 @@
   "@settings.search.autoApply.label": {
     "sourceHash": "06b0f9f"
   },
-  "settings.search.autoApply.description": "{platform, select, windows {Chạy tìm kiếm theo tên tệp và biểu thức chính quy tự động khi bạn gõ (1 giây sau khi bạn ngừng). Tìm kiếm AI luôn chờ Enter, vì chúng tốn tiền. Khi tắt, nhấn Enter hoặc chọn nút chạy để tìm kiếm.} other {Chạy tìm kiếm theo tên tệp và biểu thức chính quy tự động khi bạn gõ (1 giây sau khi bạn ngừng). Tìm kiếm AI luôn chờ Enter, vì chúng tốn tiền. Khi tắt, nhấn Enter hoặc bấm nút chạy để tìm kiếm.}}",
+  "settings.search.autoApply.description": "{platform, select, windows {Tìm kiếm bắt đầu 1 giây sau khi bạn ngừng gõ. Tìm kiếm AI thì chờ, vì chúng tốn tiền. Khi tắt mục này, hãy nhấn Enter hoặc chọn nút chạy.} other {Tìm kiếm bắt đầu 1 giây sau khi bạn ngừng gõ. Tìm kiếm AI thì chờ, vì chúng tốn tiền. Khi tắt mục này, hãy nhấn Enter hoặc bấm nút chạy.}}",
   "@settings.search.autoApply.description": {
-    "sourceHash": "b0f85fd"
+    "sourceHash": "3aa9f59"
+  },
+  "settings.search.autoApply.summary": "Chạy tìm kiếm theo tên và biểu thức chính quy ngay khi bạn gõ. Tìm kiếm AI chờ bạn nhấn Enter.",
+  "@settings.search.autoApply.summary": {
+    "sourceHash": "ebc6780"
   },
   "settings.search.autoApply.keywords": "tìm kiếm, tự động, áp dụng, trực tiếp, tức thì, ngay lập tức, tên tệp, độ trễ",
   "@settings.search.autoApply.keywords": {
@@ -1201,10 +1207,6 @@
   "settings.ai.provider.label": "Nhà cung cấp",
   "@settings.ai.provider.label": {
     "sourceHash": "472590a"
-  },
-  "settings.ai.provider.description": "Chọn cách vận hành các tính năng AI.",
-  "@settings.ai.provider.description": {
-    "sourceHash": "f8c0f5d"
   },
   "settings.ai.provider.opt.off": "Tắt",
   "@settings.ai.provider.opt.off": {
@@ -1242,10 +1244,6 @@
   "@settings.ai.cloudConsent.keywords": {
     "sourceHash": "c0a0566"
   },
-  "settings.ai.cloudProvider.description": "Dịch vụ AI đám mây nào sẽ dùng.",
-  "@settings.ai.cloudProvider.description": {
-    "sourceHash": "3300ce9"
-  },
   "settings.ai.cloudProvider.keywords": "đám mây, nhà cung cấp, dịch vụ, tùy chỉnh",
   "@settings.ai.cloudProvider.keywords": {
     "sourceHash": "0ccf0ad"
@@ -1270,9 +1268,13 @@
   "@settings.ai.reasoningEfforts.label.thinkingLevel": {
     "sourceHash": "96f115b"
   },
-  "settings.ai.reasoningEfforts.description": "Thời gian mô hình suy nghĩ trước khi trả lời. Suy nghĩ nhiều hơn giúp ích với các tác vụ khó, nhưng câu trả lời đến chậm hơn và phần suy nghĩ được tính phí như đầu ra.",
+  "settings.ai.reasoningEfforts.description": "Phần suy nghĩ của mô hình được tính phí như đầu ra, giống như chính câu trả lời.",
   "@settings.ai.reasoningEfforts.description": {
-    "sourceHash": "0ad6737"
+    "sourceHash": "0a6d851"
+  },
+  "settings.ai.reasoningEfforts.summary": "Suy nghĩ lâu hơn giúp ích với các tác vụ khó, nhưng chậm hơn và tốn kém hơn.",
+  "@settings.ai.reasoningEfforts.summary": {
+    "sourceHash": "5c3f87f"
   },
   "settings.ai.reasoningEfforts.keywords": "nỗ lực suy luận, nỗ lực, lập luận, suy luận, suy nghĩ, độ sâu, tốc độ, chi phí, chất lượng",
   "@settings.ai.reasoningEfforts.keywords": {
@@ -1286,6 +1288,22 @@
   "@settings.ai.localContextSize.description": {
     "sourceHash": "14256da"
   },
+  "settings.aboutThis.aiVerdict.label": "Nhận xét của AI trong “Cho tôi biết về mục này”",
+  "@settings.aboutThis.aiVerdict.label": {
+    "sourceHash": "4c84599"
+  },
+  "settings.aboutThis.aiVerdict.description": "Khi bạn mở bảng thông tin, AI viết hai hoặc ba câu từ các dữ kiện hiển thị trên đó. Việc này diễn ra mỗi lần bạn mở bảng.",
+  "@settings.aboutThis.aiVerdict.description": {
+    "sourceHash": "4c0ef49"
+  },
+  "settings.aboutThis.aiVerdict.summary": "Với AI đám mây, các dữ kiện trên bảng thông tin và một đoạn trích từ tệp được gửi tới nhà cung cấp của bạn.",
+  "@settings.aboutThis.aiVerdict.summary": {
+    "sourceHash": "4e34358"
+  },
+  "settings.aboutThis.aiVerdict.keywords": "giải thích, đánh giá, tóm tắt, thông tin tệp, đây là gì, mô tả, nhận định",
+  "@settings.aboutThis.aiVerdict.keywords": {
+    "sourceHash": "56b9db5"
+  },
   "settings.ai.localContextSize.keywords": "ngữ cảnh, cửa sổ ngữ cảnh, token, bộ nhớ, kích cỡ, cục bộ",
   "@settings.ai.localContextSize.keywords": {
     "sourceHash": "cf1e449"
@@ -1294,9 +1312,14 @@
   "@settings.network.enabled.label": {
     "sourceHash": "ecb8b03"
   },
-  "settings.network.enabled.description": "{platform, select, macos {Tìm các máy chủ SMB trên mạng cục bộ của bạn và kết nối tới chúng. Khi tắt, Cmdr vẫn đọc và ghi tệp được trên các mục chia sẻ đã gắn kết, nhưng sẽ không xin quyền Mạng cục bộ từ macOS.} windows {Tìm các máy chủ SMB trên mạng cục bộ của bạn và kết nối tới chúng. Khi tắt, Cmdr vẫn đọc và ghi tệp được trên các mục chia sẻ đã gắn kết, và Windows sẽ không hỏi có cho Cmdr đi qua tường lửa hay không.} other {Tìm các máy chủ SMB trên mạng cục bộ của bạn và kết nối tới chúng. Khi tắt, Cmdr vẫn đọc và ghi tệp được trên các mục chia sẻ đã gắn kết.}}",
+  "settings.network.enabled.description": "{platform, select, macos {Khi tắt mục này, Cmdr sẽ không xin macOS quyền “Mạng cục bộ”.} windows {Khi tắt mục này, Windows sẽ không hỏi có cho Cmdr đi qua tường lửa hay không.} other {}}",
   "@settings.network.enabled.description": {
-    "sourceHash": "6994272"
+    "sourceHash": "3e2a4b0",
+    "sameAsSourceJustification": "The Linux branch is empty on purpose (no permission prompt exists there), as the @key description says."
+  },
+  "settings.network.enabled.summary": "Tìm máy chủ SMB trên mạng của bạn. Các mục chia sẻ đã gắn kết vẫn hoạt động dù bật hay tắt.",
+  "@settings.network.enabled.summary": {
+    "sourceHash": "1da1cd9"
   },
   "settings.network.enabled.keywords": "mạng, kết nối mạng, bật, khám phá, mạng cục bộ, cục bộ, quyền",
   "@settings.network.enabled.keywords": {
@@ -1310,17 +1333,13 @@
   "@settings.network.firstTriggerDone.description": {
     "sourceHash": "7982e11"
   },
-  "settings.network.nearbyServersGroup.label": "Nhóm máy chủ ở gần",
-  "@settings.network.nearbyServersGroup.label": {
-    "sourceHash": "cfa28b1"
-  },
   "settings.network.directSmbConnection.label": "Kết nối trực tiếp tới mục chia sẻ SMB",
   "@settings.network.directSmbConnection.label": {
     "sourceHash": "407c4f1"
   },
-  "settings.network.directSmbConnection.description": "{platform, select, macos {Khi bật, Cmdr thiết lập kết nối trực tiếp tới các mục chia sẻ SMB để thao tác tệp nhanh hơn. Bản gắn kết hệ thống vẫn giữ cho Finder và các ứng dụng khác.} windows {Khi bật, Cmdr thiết lập kết nối trực tiếp tới các mục chia sẻ SMB để thao tác tệp nhanh hơn. Kết nối hệ thống vẫn giữ cho File Explorer và các ứng dụng khác.} other {Khi bật, Cmdr thiết lập kết nối trực tiếp tới các mục chia sẻ SMB để thao tác tệp nhanh hơn. Bản gắn kết hệ thống vẫn giữ cho trình quản lý tệp của bạn và các ứng dụng khác.}}",
+  "settings.network.directSmbConnection.description": "{platform, select, macos {Khi bật mục này, Cmdr kết nối trực tiếp tới các mục chia sẻ SMB để thao tác tệp nhanh hơn. Bản gắn kết hệ thống vẫn giữ cho Finder và các ứng dụng khác.} windows {Khi bật mục này, Cmdr kết nối trực tiếp tới các mục chia sẻ SMB để thao tác tệp nhanh hơn. Kết nối hệ thống vẫn giữ cho File Explorer và các ứng dụng khác.} other {Khi bật mục này, Cmdr kết nối trực tiếp tới các mục chia sẻ SMB để thao tác tệp nhanh hơn. Bản gắn kết hệ thống vẫn giữ cho trình quản lý tệp của bạn và các ứng dụng khác.}}",
   "@settings.network.directSmbConnection.description": {
-    "sourceHash": "429c68c"
+    "sourceHash": "06e2844"
   },
   "settings.network.directSmbConnection.keywords": "trực tiếp, nhanh, kết nối, mạng, hiệu năng, tốc độ, mục chia sẻ",
   "@settings.network.directSmbConnection.keywords": {
@@ -1330,13 +1349,41 @@
   "@settings.network.requireSmbEncryption.label": {
     "sourceHash": "4519b09"
   },
-  "settings.network.requireSmbEncryption.description": "{platform, select, macos {Cmdr mã hóa các kết nối của mình tới mục chia sẻ SMB, kể cả khi máy chủ không đòi hỏi, và không mở mục chia sẻ nào có kết nối không mã hóa được, kể cả mục mà máy Mac của bạn đã kết nối mà không mã hóa. Kết nối với tư cách khách không mã hóa được, nên bạn cần đăng nhập. Các kết nối Cmdr đang mở vẫn giữ nguyên cho tới khi kết nối lại.} windows {Cmdr mã hóa các kết nối của mình tới mục chia sẻ SMB, kể cả khi máy chủ không đòi hỏi, và không mở mục chia sẻ nào có kết nối không mã hóa được, kể cả mục mà PC của bạn đã kết nối mà không mã hóa. Kết nối với tư cách khách không mã hóa được, nên bạn cần đăng nhập. Các kết nối Cmdr đang mở vẫn giữ nguyên cho tới khi kết nối lại.} other {Cmdr mã hóa các kết nối của mình tới mục chia sẻ SMB, kể cả khi máy chủ không đòi hỏi, và không mở mục chia sẻ nào có kết nối không mã hóa được, kể cả mục mà máy tính của bạn đã kết nối mà không mã hóa. Kết nối với tư cách khách không mã hóa được, nên bạn cần đăng nhập. Các kết nối Cmdr đang mở vẫn giữ nguyên cho tới khi kết nối lại.}}",
+  "settings.network.requireSmbEncryption.description": "{platform, select, macos {Cmdr mã hóa các kết nối SMB của mình ngay cả khi máy chủ không đòi hỏi, kể cả với những mục chia sẻ mà máy Mac của bạn đã kết nối không mã hóa. Các kết nối Cmdr đang mở vẫn giữ nguyên cho tới khi kết nối lại.} windows {Cmdr mã hóa các kết nối SMB của mình ngay cả khi máy chủ không đòi hỏi, kể cả với những mục chia sẻ mà PC của bạn đã kết nối không mã hóa. Các kết nối Cmdr đang mở vẫn giữ nguyên cho tới khi kết nối lại.} other {Cmdr mã hóa các kết nối SMB của mình ngay cả khi máy chủ không đòi hỏi, kể cả với những mục chia sẻ mà máy tính của bạn đã kết nối không mã hóa. Các kết nối Cmdr đang mở vẫn giữ nguyên cho tới khi kết nối lại.}}",
   "@settings.network.requireSmbEncryption.description": {
-    "sourceHash": "26291fe"
+    "sourceHash": "6025cf4"
+  },
+  "settings.network.requireSmbEncryption.summary": "Mục chia sẻ không mã hóa được sẽ không mở. Bạn cần đăng nhập thay vì vào với tư cách khách.",
+  "@settings.network.requireSmbEncryption.summary": {
+    "sourceHash": "bc73348"
   },
   "settings.network.requireSmbEncryption.keywords": "bảo mật, an toàn, riêng tư, quyền riêng tư, bảo vệ, an ninh, mật mã",
   "@settings.network.requireSmbEncryption.keywords": {
     "sourceHash": "1fc0e27"
+  },
+  "settings.network.showShareParentRow.label": "Hiển thị “..” trong thư mục gốc của mỗi mục chia sẻ",
+  "@settings.network.showShareParentRow.label": {
+    "sourceHash": "4f3f7b4"
+  },
+  "settings.network.showShareParentRow.description": "“..” đưa bạn tới danh sách mục chia sẻ của máy chủ. Đổi riêng cho từng mục chia sẻ từ menu của mục đó trong bộ chọn ổ đĩa.",
+  "@settings.network.showShareParentRow.description": {
+    "sourceHash": "0cb9461"
+  },
+  "settings.network.showShareParentRow.keywords": "thư mục cha, đi lên, quay lại, lên trên, mục chia sẻ khác, gốc, cùng cấp, hai dấu chấm, chấm chấm, NAS",
+  "@settings.network.showShareParentRow.keywords": {
+    "sourceHash": "3d7f35d"
+  },
+  "settings.network.showServerParentRow.label": "Hiển thị “..” trong thư mục gốc của mỗi máy chủ",
+  "@settings.network.showServerParentRow.label": {
+    "sourceHash": "a79a327"
+  },
+  "settings.network.showServerParentRow.description": "“..” đưa bạn quay lại danh sách Máy chủ. Trong một bộ chứa S3, “..” đưa bạn tới danh sách bộ chứa của tài khoản.",
+  "@settings.network.showServerParentRow.description": {
+    "sourceHash": "e36dc67"
+  },
+  "settings.network.showServerParentRow.keywords": "thư mục cha, đi lên, quay lại, lên trên, gốc, danh sách máy chủ, danh sách bộ chứa, hai dấu chấm, chấm chấm",
+  "@settings.network.showServerParentRow.keywords": {
+    "sourceHash": "0a7bade"
   },
   "settings.network.shareCacheDuration.label": "Thời lượng bộ đệm mục chia sẻ",
   "@settings.network.shareCacheDuration.label": {
@@ -1370,49 +1417,17 @@
   "@settings.network.shareCacheDuration.keywords": {
     "sourceHash": "df14578"
   },
-  "settings.network.timeoutMode.label": "Chế độ thời gian chờ mạng",
-  "@settings.network.timeoutMode.label": {
-    "sourceHash": "5d1c989"
+  "settings.network.timeout.label": "Thời gian chờ mạng",
+  "@settings.network.timeout.label": {
+    "sourceHash": "fdd0d76"
   },
-  "settings.network.timeoutMode.description": "Chờ bao lâu khi kết nối tới các mục chia sẻ mạng.",
-  "@settings.network.timeoutMode.description": {
-    "sourceHash": "9f6de9d"
+  "settings.network.timeout.description": "Thời gian Cmdr chờ một mục chia sẻ mạng phản hồi trước khi bỏ cuộc. 15 giây hợp với hầu hết mạng cục bộ; hãy thử 45 cho VPN hoặc kết nối có độ trễ cao.",
+  "@settings.network.timeout.description": {
+    "sourceHash": "8cc6def"
   },
-  "settings.network.timeoutMode.opt.normal": "Bình thường",
-  "@settings.network.timeoutMode.opt.normal": {
-    "sourceHash": "a7248ee"
-  },
-  "settings.network.timeoutMode.optDesc.normal": "Cho mạng cục bộ thông thường (thời gian chờ 15 giây)",
-  "@settings.network.timeoutMode.optDesc.normal": {
-    "sourceHash": "e20eca1"
-  },
-  "settings.network.timeoutMode.opt.slow": "Mạng chậm",
-  "@settings.network.timeoutMode.opt.slow": {
-    "sourceHash": "3f940f4"
-  },
-  "settings.network.timeoutMode.optDesc.slow": "Cho VPN hoặc kết nối có độ trễ cao (thời gian chờ 45 giây)",
-  "@settings.network.timeoutMode.optDesc.slow": {
-    "sourceHash": "f8ebf3c"
-  },
-  "settings.network.timeoutMode.opt.custom": "Tùy chỉnh",
-  "@settings.network.timeoutMode.opt.custom": {
-    "sourceHash": "494ca78"
-  },
-  "settings.network.timeoutMode.keywords": "thời gian chờ, hết thời gian, mạng, chậm, kết nối, độ trễ",
-  "@settings.network.timeoutMode.keywords": {
-    "sourceHash": "a00bb47"
-  },
-  "settings.network.customTimeout.label": "Thời gian chờ tùy chỉnh",
-  "@settings.network.customTimeout.label": {
-    "sourceHash": "ea49e01"
-  },
-  "settings.network.customTimeout.description": "Thời gian chờ tùy chỉnh tính bằng giây cho các thao tác mạng.",
-  "@settings.network.customTimeout.description": {
-    "sourceHash": "28a8d46"
-  },
-  "settings.network.customTimeout.keywords": "thời gian chờ, tùy chỉnh, giây",
-  "@settings.network.customTimeout.keywords": {
-    "sourceHash": "cf816c7"
+  "settings.network.timeout.keywords": "hết giờ, hết thời gian, chờ, đợi, chậm, giây, kết nối, độ trễ, trễ, lag, mạng riêng ảo, vpn",
+  "@settings.network.timeout.keywords": {
+    "sourceHash": "bb8a9ac"
   },
   "settings.network.smbConcurrency.label": "Số thao tác đồng thời trên mỗi kết nối SMB",
   "@settings.network.smbConcurrency.label": {
@@ -1430,9 +1445,13 @@
   "@settings.fileOperations.mtpEnabled.label": {
     "sourceHash": "6a315a8"
   },
-  "settings.fileOperations.mtpEnabled.description": "Phát hiện và kết nối tới các thiết bị Android cùng thiết bị khác qua cáp USB để duyệt và truyền tệp. Để dùng tính năng này trên điện thoại Android, bạn nên dùng cáp USB, rồi trên điện thoại, vào đại loại như Settings > USB Preferences, và đặt kết nối thành “File transfer”, “Android Auto”, hoặc tương tự. (Tùy thiết bị mà khác nhau.)",
+  "settings.fileOperations.mtpEnabled.description": "Cmdr phát hiện điện thoại Android, Kindle và máy ảnh cắm qua cáp USB để bạn duyệt và truyền tệp. Trên Android, hãy tìm đại loại như Cài đặt > Lựa chọn ưu tiên về USB; “Android Auto” cũng được. Tùy thiết bị mà khác nhau.",
   "@settings.fileOperations.mtpEnabled.description": {
-    "sourceHash": "c66df04"
+    "sourceHash": "a5b7ef3"
+  },
+  "settings.fileOperations.mtpEnabled.summary": "Trên điện thoại, hãy đặt kết nối USB thành “Truyền tệp” hoặc tùy chọn tương tự.",
+  "@settings.fileOperations.mtpEnabled.summary": {
+    "sourceHash": "355c987"
   },
   "settings.fileOperations.mtpEnabled.keywords": "thiết bị, điện thoại, di động, máy ảnh, máy đọc sách",
   "@settings.fileOperations.mtpEnabled.keywords": {
@@ -1442,9 +1461,13 @@
   "@settings.fileOperations.adbEnabled.label": {
     "sourceHash": "3651356"
   },
-  "settings.fileOperations.adbEnabled.description": "{platform, select, macos {Truy cập toàn bộ hệ thống tệp của một điện thoại Android đang bật gỡ lỗi qua USB, phần mà MTP không cho bạn thấy. Cần có bộ công cụ nền tảng Android (lệnh “adb”) trên máy Mac này. Cứ để bật cũng không tốn gì nếu bạn chưa cài công cụ Android nào.} windows {Truy cập toàn bộ hệ thống tệp của một điện thoại Android đang bật gỡ lỗi qua USB, phần mà MTP không cho bạn thấy. Cần có bộ công cụ nền tảng Android (lệnh “adb”) trên PC này. Cứ để bật cũng không tốn gì nếu bạn chưa cài công cụ Android nào.} other {Truy cập toàn bộ hệ thống tệp của một điện thoại Android đang bật gỡ lỗi qua USB, phần mà MTP không cho bạn thấy. Cần có bộ công cụ nền tảng Android (lệnh “adb”) trên máy tính này. Cứ để bật cũng không tốn gì nếu bạn chưa cài công cụ Android nào.}}",
+  "settings.fileOperations.adbEnabled.description": "ADB truy cập được toàn bộ hệ thống tệp của điện thoại Android, phần mà MTP không thể hiển thị cho bạn. Để bật mục này không tốn gì nếu bạn chưa cài công cụ Android nào.",
   "@settings.fileOperations.adbEnabled.description": {
-    "sourceHash": "4c92b52"
+    "sourceHash": "a16197e"
+  },
+  "settings.fileOperations.adbEnabled.summary": "{platform, select, macos {Cần bật gỡ lỗi qua USB trên điện thoại và có công cụ adb trên máy Mac này.} windows {Cần bật gỡ lỗi qua USB trên điện thoại và có công cụ adb trên PC này.} other {Cần bật gỡ lỗi qua USB trên điện thoại và có công cụ adb trên máy tính này.}}",
+  "@settings.fileOperations.adbEnabled.summary": {
+    "sourceHash": "b20dbc7"
   },
   "settings.fileOperations.adbEnabled.keywords": "gỡ lỗi qua USB, tùy chọn cho nhà phát triển, nhà phát triển, điện thoại, thiết bị",
   "@settings.fileOperations.adbEnabled.keywords": {
@@ -1454,9 +1477,13 @@
   "@settings.fileOperations.adbBinaryPath.label": {
     "sourceHash": "a67fbbd"
   },
-  "settings.fileOperations.adbBinaryPath.description": "{platform, select, macos {Để trống thì Cmdr tìm adb theo cách thông thường, gồm cả Android SDK và Homebrew. Hãy trỏ sang nơi khác nếu bạn để bộ công cụ nền tảng ở chỗ riêng.} other {Để trống thì Cmdr tìm adb theo cách thông thường, gồm cả Android SDK và PATH của bạn. Hãy trỏ sang nơi khác nếu bạn để bộ công cụ nền tảng ở chỗ riêng.}}",
+  "settings.fileOperations.adbBinaryPath.description": "{platform, select, macos {Cmdr tìm ở những nơi thông thường, gồm cả Android SDK và Homebrew. Hãy trỏ sang nơi khác nếu bạn để bộ công cụ nền tảng ở chỗ riêng.} other {Cmdr tìm ở những nơi thông thường, gồm cả Android SDK và PATH của bạn. Hãy trỏ sang nơi khác nếu bạn để bộ công cụ nền tảng ở chỗ riêng.}}",
   "@settings.fileOperations.adbBinaryPath.description": {
-    "sourceHash": "e8cde17"
+    "sourceHash": "e1c5acb"
+  },
+  "settings.fileOperations.adbBinaryPath.summary": "Để trống để Cmdr tự tìm adb.",
+  "@settings.fileOperations.adbBinaryPath.summary": {
+    "sourceHash": "e62a0d3"
   },
   "settings.fileOperations.adbBinaryPath.keywords": "đường dẫn, tệp thực thi, nhị phân, vị trí",
   "@settings.fileOperations.adbBinaryPath.keywords": {
@@ -1490,9 +1517,9 @@
   "@settings.fileExplorer.git.showStatusColumn.label": {
     "sourceHash": "0f6a836"
   },
-  "settings.fileExplorer.git.showStatusColumn.description": "Thêm cột hiển thị trạng thái git theo từng tệp (đã sửa, chưa theo dõi, v.v.) ở Dạng xem đầy đủ.",
+  "settings.fileExplorer.git.showStatusColumn.description": "Thêm cột hiển thị trạng thái git của từng tệp (như đã sửa hoặc chưa theo dõi) ở Dạng xem đầy đủ.",
   "@settings.fileExplorer.git.showStatusColumn.description": {
-    "sourceHash": "fc74b38"
+    "sourceHash": "214eb5d"
   },
   "settings.fileExplorer.git.showStatusColumn.keywords": "trạng thái, cột, đã sửa đổi, chưa theo dõi, bị bỏ qua, đã thêm, đã xóa",
   "@settings.fileExplorer.git.showStatusColumn.keywords": {
@@ -1502,9 +1529,9 @@
   "@settings.fileExplorer.git.showVirtualGitPortal.label": {
     "sourceHash": "40d9fa1"
   },
-  "settings.fileExplorer.git.showVirtualGitPortal.description": "Khi vào `.git`, hiển thị các nhánh, tag, commit, và worktree dưới dạng thư mục ảo duyệt được. Tắt để xem nội dung `.git` thô thay vì vậy.",
+  "settings.fileExplorer.git.showVirtualGitPortal.description": "Khi bạn mở .git, hiển thị các nhánh, tag, commit và worktree dưới dạng thư mục mà bạn có thể duyệt. Tắt mục này để xem nội dung .git thô.",
   "@settings.fileExplorer.git.showVirtualGitPortal.description": {
-    "sourceHash": "70eae72"
+    "sourceHash": "d58b2c3"
   },
   "settings.fileExplorer.git.showVirtualGitPortal.keywords": "cổng, ảo, nhánh, tag, commit, worktree, lịch sử",
   "@settings.fileExplorer.git.showVirtualGitPortal.keywords": {
@@ -1513,10 +1540,6 @@
   "settings.viewer.wordWrap.label": "Tự ngắt dòng",
   "@settings.viewer.wordWrap.label": {
     "sourceHash": "9e210f3"
-  },
-  "settings.viewer.wordWrap.description": "Ngắt các dòng dài ở mép cửa sổ trong trình xem tệp thay vì cuộn ngang.",
-  "@settings.viewer.wordWrap.description": {
-    "sourceHash": "8a87bd2"
   },
   "settings.viewer.wordWrap.keywords": "trình xem, ngắt dòng, xuống dòng, từ, dòng, ngang, cuộn",
   "@settings.viewer.wordWrap.keywords": {
@@ -1550,9 +1573,13 @@
   "@settings.developer.mcpPort.label": {
     "sourceHash": "72e9a59"
   },
-  "settings.developer.mcpPort.description": "Cổng ưu tiên cho máy chủ MCP. Để 0 cho hệ điều hành tự chọn một cổng tạm thời (khuyến nghị; cổng thực tế được hiển thị bên dưới khi đang chạy). Cố định một cổng cụ thể nếu công cụ bên ngoài cần.",
+  "settings.developer.mcpPort.description": "Cổng đang dùng sẽ hiển thị bên dưới khi máy chủ chạy. Hãy cố định một cổng cụ thể nếu một công cụ khác cần biết trước cổng đó.",
   "@settings.developer.mcpPort.description": {
-    "sourceHash": "174e807"
+    "sourceHash": "f2ca537"
+  },
+  "settings.developer.mcpPort.summary": "{platform, select, macos {Giữ 0 để máy Mac của bạn tự chọn một cổng trống.} windows {Giữ 0 để PC của bạn tự chọn một cổng trống.} other {Giữ 0 để máy tính của bạn tự chọn một cổng trống.}}",
+  "@settings.developer.mcpPort.summary": {
+    "sourceHash": "cee7df5"
   },
   "settings.developer.mcpPort.keywords": "cổng, mạng, tạm thời, ngẫu nhiên",
   "@settings.developer.mcpPort.keywords": {
@@ -1573,10 +1600,6 @@
   "settings.updates.autoCheck.label": "Tự động kiểm tra cập nhật",
   "@settings.updates.autoCheck.label": {
     "sourceHash": "409e6a1"
-  },
-  "settings.updates.autoCheck.description": "Định kỳ kiểm tra phiên bản mới ở chế độ nền.",
-  "@settings.updates.autoCheck.description": {
-    "sourceHash": "1ff0b1a"
   },
   "settings.updates.autoCheck.keywords": "cập nhật, tự động, kiểm tra, phiên bản, nền",
   "@settings.updates.autoCheck.keywords": {
@@ -1614,9 +1637,9 @@
   "@settings.analytics.enabled.label": {
     "sourceHash": "89b309e"
   },
-  "settings.analytics.enabled.description": "{platform, select, windows {Hãy bật mục này để giúp chúng tôi thấy tính năng nào quan trọng trong giai đoạn beta công khai.\nThống kê không gắn với tên hay email của bạn, mà gắn với một mã định danh ngẫu nhiên.\nCmdr không bao giờ gửi tên tệp, đường dẫn, từ khóa tìm kiếm hay câu lệnh.\nKhi tắt, Cmdr không gửi bất kỳ thống kê nào.} other {Hãy bật mục này để giúp chúng tôi thấy tính năng nào quan trọng trong giai đoạn beta công khai.\nThống kê không gắn với tên hay email của bạn, mà gắn với một mã định danh ngẫu nhiên.\nCmdr không bao giờ gửi tên tệp, đường dẫn, từ khóa tìm kiếm hay câu lệnh.\nKhi tắt, Cmdr không gửi bất kỳ thống kê nào.}}",
+  "settings.analytics.enabled.description": "Hãy bật mục này để giúp chúng tôi biết tính năng nào quan trọng trong giai đoạn beta công khai.\nThống kê gắn với một mã định danh ngẫu nhiên, không gắn với tên hay email của bạn.\nCmdr không bao giờ gửi tên tệp, đường dẫn, cụm từ tìm kiếm hay lời nhắc gửi cho AI.\nKhi tắt, Cmdr không gửi bất kỳ thống kê nào.",
   "@settings.analytics.enabled.description": {
-    "sourceHash": "2527a03"
+    "sourceHash": "c7057bd"
   },
   "settings.analytics.enabled.keywords": "phân tích, sử dụng, thống kê, quyền riêng tư, đo từ xa, thử nghiệm, theo dõi, từ chối",
   "@settings.analytics.enabled.keywords": {
@@ -1626,10 +1649,6 @@
   "@settings.analytics.email.label": {
     "sourceHash": "71e5c9a"
   },
-  "settings.analytics.email.description": "Ví dụ: you@example.com",
-  "@settings.analytics.email.description": {
-    "sourceHash": "03574f9"
-  },
   "settings.analytics.email.keywords": "email, thư điện tử, thử nghiệm, liên hệ, bản tin, cập nhật, khảo sát",
   "@settings.analytics.email.keywords": {
     "sourceHash": "61438eb"
@@ -1638,9 +1657,13 @@
   "@settings.updates.crashReports.label": {
     "sourceHash": "2b8f06d"
   },
-  "settings.updates.crashReports.description": "{platform, select, macos {Tự động gửi báo cáo khi Cmdr thoát bất ngờ hoặc gặp sự cố ở chế độ nền. Gồm phiên bản ứng dụng, phiên bản macOS, và phần mã nào đã gặp sự cố. Không bao giờ gồm tên tệp hay dữ liệu cá nhân.} windows {Tự động gửi báo cáo khi Cmdr thoát bất ngờ hoặc gặp sự cố ở chế độ nền. Gồm phiên bản ứng dụng, phiên bản Windows, và phần mã nào đã gặp sự cố. Không bao giờ gồm tên tệp hay dữ liệu cá nhân.} other {Tự động gửi báo cáo khi Cmdr thoát bất ngờ hoặc gặp sự cố ở chế độ nền. Gồm phiên bản ứng dụng, bản phân phối và phiên bản Linux, và phần mã nào đã gặp sự cố. Không bao giờ gồm tên tệp hay dữ liệu cá nhân.}}",
+  "settings.updates.crashReports.description": "{platform, select, macos {Cmdr gửi báo cáo khi thoát bất ngờ hoặc gặp sự cố ở chế độ nền. Báo cáo gồm phiên bản ứng dụng, phiên bản macOS, và phần mã nào đã gặp sự cố.} windows {Cmdr gửi báo cáo khi thoát bất ngờ hoặc gặp sự cố ở chế độ nền. Báo cáo gồm phiên bản ứng dụng, phiên bản Windows, và phần mã nào đã gặp sự cố.} other {Cmdr gửi báo cáo khi thoát bất ngờ hoặc gặp sự cố ở chế độ nền. Báo cáo gồm phiên bản ứng dụng, bản phân phối và phiên bản Linux, và phần mã nào đã gặp sự cố.}}",
   "@settings.updates.crashReports.description": {
-    "sourceHash": "abfdc61"
+    "sourceHash": "26508c4"
+  },
+  "settings.updates.crashReports.summary": "Không bao giờ gồm tên tệp hay dữ liệu cá nhân.",
+  "@settings.updates.crashReports.summary": {
+    "sourceHash": "94dc717"
   },
   "settings.updates.crashReports.keywords": "sự cố, báo cáo sự cố, báo cáo, thoát bất ngờ, quyền riêng tư, đo từ xa, lỗi",
   "@settings.updates.crashReports.keywords": {
@@ -1650,9 +1673,13 @@
   "@settings.updates.errorReports.label": {
     "sourceHash": "471575d"
   },
-  "settings.updates.errorReports.description": "Gửi một đoạn nhật ký nhỏ cho nhà phát triển khi có trục trặc xảy ra. Giúp sửa lỗi nhanh hơn. Mặc định tắt. Bạn luôn có thể gửi báo cáo thủ công từ menu Trợ giúp.",
+  "settings.updates.errorReports.description": "Mặc định tắt. Bạn luôn có thể tự gửi báo cáo từ menu Trợ giúp.",
   "@settings.updates.errorReports.description": {
-    "sourceHash": "f3e41eb"
+    "sourceHash": "a33a61c"
+  },
+  "settings.updates.errorReports.summary": "Gửi cho chúng tôi một đoạn nhật ký nhỏ khi có gì đó không ổn, để chúng tôi sửa lỗi nhanh hơn.",
+  "@settings.updates.errorReports.summary": {
+    "sourceHash": "0fdd0ae"
   },
   "settings.updates.errorReports.keywords": "trục trặc, báo cáo trục trặc, báo cáo, tự động, gửi, quyền riêng tư, đo từ xa, lỗi, nhật ký, đoạn trích, chẩn đoán",
   "@settings.updates.errorReports.keywords": {
@@ -1698,9 +1725,9 @@
   "@settings.advanced.virtualizationBufferColumns.label": {
     "sourceHash": "a9e8dba"
   },
-  "settings.advanced.virtualizationBufferColumns.description": "Số cột dựng thêm ở chế độ rút gọn.",
+  "settings.advanced.virtualizationBufferColumns.description": "Số cột dựng thêm ở Dạng xem rút gọn.",
   "@settings.advanced.virtualizationBufferColumns.description": {
-    "sourceHash": "a1cbd98"
+    "sourceHash": "a66189f"
   },
   "settings.advanced.virtualizationBufferColumns.keywords": "ảo hóa, bộ đệm, cột, rút gọn",
   "@settings.advanced.virtualizationBufferColumns.keywords": {
@@ -1734,9 +1761,13 @@
   "@settings.advanced.indexPauseFreeSpacePercent.label": {
     "sourceHash": "c6fe418"
   },
-  "settings.advanced.indexPauseFreeSpacePercent.description": "{platform, select, macos {Cmdr tạm dừng lập chỉ mục ổ đĩa khi dung lượng trống trên ổ đĩa khởi động tụt xuống dưới mức phần trăm này, để chỉ mục không chiếm chỗ mà tệp của bạn cần. Việc lập chỉ mục sẽ tiếp tục từ chỗ đã dừng khi dung lượng trống tăng lên cao hơn mức này một điểm phần trăm. Tính năng này hoạt động dù “Cảnh báo thiếu dung lượng đĩa” đang bật hay tắt.} windows {Cmdr tạm dừng lập chỉ mục ổ đĩa khi dung lượng trống trên ổ đĩa hệ thống tụt xuống dưới mức phần trăm này, để chỉ mục không chiếm chỗ mà tệp của bạn cần. Việc lập chỉ mục sẽ tiếp tục từ chỗ đã dừng khi dung lượng trống tăng lên cao hơn mức này một điểm phần trăm. Tính năng này hoạt động dù “Cảnh báo thiếu dung lượng đĩa” đang bật hay tắt.} other {Cmdr tạm dừng lập chỉ mục ổ đĩa khi dung lượng trống trên ổ đĩa hệ thống tụt xuống dưới mức phần trăm này, để chỉ mục không chiếm chỗ mà tệp của bạn cần. Việc lập chỉ mục sẽ tiếp tục từ chỗ đã dừng khi dung lượng trống tăng lên cao hơn mức này một điểm phần trăm. Tính năng này hoạt động dù “Cảnh báo thiếu dung lượng đĩa” đang bật hay tắt.}}",
+  "settings.advanced.indexPauseFreeSpacePercent.description": "Việc lập chỉ mục chỉ tạm dừng khi dung lượng trống thấp hơn tỷ lệ phần trăm này và cũng dưới 10 GB, nên ổ đĩa lớn vẫn tiếp tục được lập chỉ mục. Việc lập chỉ mục tiếp tục từ chỗ đã dừng khi dung lượng trống cao hơn tỷ lệ phần trăm này một điểm phần trăm hoặc vượt quá 11 GB. Điều này áp dụng dù “Cảnh báo thiếu dung lượng đĩa” đang bật hay tắt.",
   "@settings.advanced.indexPauseFreeSpacePercent.description": {
-    "sourceHash": "bb41d41"
+    "sourceHash": "69929a4"
+  },
+  "settings.advanced.indexPauseFreeSpacePercent.summary": "Giúp chỉ mục không chiếm chỗ mà các tệp của bạn cần.",
+  "@settings.advanced.indexPauseFreeSpacePercent.summary": {
+    "sourceHash": "965796f"
   },
   "settings.advanced.indexPauseFreeSpacePercent.keywords": "đĩa, ổ đĩa, dung lượng, đầy, sắp đầy, còn trống, chỉ mục, tạm dừng, lưu trữ, ngưỡng, phần trăm, thiếu",
   "@settings.advanced.indexPauseFreeSpacePercent.keywords": {
@@ -1746,9 +1777,9 @@
   "@settings.fileViewer.suppressBinaryWarning.label": {
     "sourceHash": "8cdaada"
   },
-  "settings.fileViewer.suppressBinaryWarning.explanation": "{platform, select, macos {Trình xem tệp của Cmdr hiển thị byte thô (với UTF-8 có mất mát cho nội dung không phải văn bản). Khi bạn mở một hình ảnh, PDF, tệp nén hoặc tệp nhị phân khác, trình xem sẽ hiển thị một biểu ngữ đỏ giải thích rằng có lẽ bạn muốn dùng Xem nhanh hoặc mở tệp bằng ứng dụng tương ứng. Bật mục này (hoặc bấm “Không hiển thị cảnh báo này nữa” trên biểu ngữ) để ẩn hẳn cảnh báo.} windows {Trình xem tệp của Cmdr hiển thị byte thô (với UTF-8 có mất mát cho nội dung không phải văn bản). Khi bạn mở một hình ảnh, PDF, tệp nén hoặc tệp nhị phân khác, trình xem sẽ hiển thị một biểu ngữ đỏ giải thích rằng có lẽ bạn muốn mở tệp bằng ứng dụng tương ứng. Bật mục này (hoặc chọn “Không hiển thị cảnh báo này nữa” trên biểu ngữ) để ẩn hẳn cảnh báo.} other {Trình xem tệp của Cmdr hiển thị byte thô (với UTF-8 có mất mát cho nội dung không phải văn bản). Khi bạn mở một hình ảnh, PDF, tệp nén hoặc tệp nhị phân khác, trình xem sẽ hiển thị một biểu ngữ đỏ giải thích rằng có lẽ bạn muốn mở tệp bằng ứng dụng tương ứng. Bật mục này (hoặc bấm “Không hiển thị cảnh báo này nữa” trên biểu ngữ) để ẩn hẳn cảnh báo.}}",
+  "settings.fileViewer.suppressBinaryWarning.explanation": "{platform, select, macos {Trình xem tệp của Cmdr hiển thị nội dung thô của tệp. Khi bạn mở một hình ảnh, PDF, tệp nén hoặc tệp nhị phân khác, trình xem sẽ hiển thị một biểu ngữ đỏ giải thích rằng có lẽ bạn muốn dùng Xem nhanh hoặc mở tệp bằng ứng dụng tương ứng. Bật mục này (hoặc bấm “Không hiển thị cảnh báo này nữa” trên biểu ngữ) để ẩn hẳn cảnh báo.} windows {Trình xem tệp của Cmdr hiển thị nội dung thô của tệp. Khi bạn mở một hình ảnh, PDF, tệp nén hoặc tệp nhị phân khác, trình xem sẽ hiển thị một biểu ngữ đỏ giải thích rằng có lẽ bạn muốn mở tệp bằng ứng dụng tương ứng. Bật mục này (hoặc chọn “Không hiển thị cảnh báo này nữa” trên biểu ngữ) để ẩn hẳn cảnh báo.} other {Trình xem tệp của Cmdr hiển thị nội dung thô của tệp. Khi bạn mở một hình ảnh, PDF, tệp nén hoặc tệp nhị phân khác, trình xem sẽ hiển thị một biểu ngữ đỏ giải thích rằng có lẽ bạn muốn mở tệp bằng ứng dụng tương ứng. Bật mục này (hoặc bấm “Không hiển thị cảnh báo này nữa” trên biểu ngữ) để ẩn hẳn cảnh báo.}}",
   "@settings.fileViewer.suppressBinaryWarning.explanation": {
-    "sourceHash": "9f90a50"
+    "sourceHash": "c255df8"
   },
   "settings.fileViewer.suppressBinaryWarning.keywords": "trình xem, nhị phân, hình ảnh, thô, xem thô, cảnh báo, biểu ngữ, xem nhanh",
   "@settings.fileViewer.suppressBinaryWarning.keywords": {
@@ -1930,9 +1961,9 @@
   "@settings.advanced.maxLogStorageMb.label": {
     "sourceHash": "d6af6b4"
   },
-  "settings.advanced.maxLogStorageMb.description": "Dung lượng đĩa tối đa cho tệp nhật ký. Đặt 0 để tắt lưu nhật ký; không thể gửi báo cáo trục trặc nếu thiếu nhật ký. Thay đổi sang giá trị khác 0 có hiệu lực ở lần khởi chạy ứng dụng tiếp theo.",
+  "settings.advanced.maxLogStorageMb.description": "Đặt 0 để không giữ nhật ký nào, nhưng khi đó không thể gửi báo cáo trục trặc.",
   "@settings.advanced.maxLogStorageMb.description": {
-    "sourceHash": "725bb26"
+    "sourceHash": "2efc7db"
   },
   "settings.advanced.maxLogStorageMb.keywords": "nhật ký, lưu trữ, dung lượng, đĩa, giới hạn, xoay vòng, lỗi, báo cáo, quyền riêng tư",
   "@settings.advanced.maxLogStorageMb.keywords": {
@@ -1941,10 +1972,6 @@
   "settings.advanced.mountTimeout.label": "Thời gian chờ gắn kết",
   "@settings.advanced.mountTimeout.label": {
     "sourceHash": "b5bce4f"
-  },
-  "settings.advanced.mountTimeout.description": "Thời gian chờ khi gắn kết các mục chia sẻ mạng.",
-  "@settings.advanced.mountTimeout.description": {
-    "sourceHash": "3da30e1"
   },
   "settings.advanced.mountTimeout.keywords": "gắn kết, thời gian chờ, mạng, mục chia sẻ",
   "@settings.advanced.mountTimeout.keywords": {
@@ -1978,9 +2005,13 @@
   "@settings.advanced.logLlmCalls.label": {
     "sourceHash": "f865b3e"
   },
-  "settings.advanced.logLlmCalls.description": "{platform, select, macos {Lưu mỗi yêu cầu và phản hồi AI vào một thư mục cục bộ (llm-logs) để gỡ lỗi. Các tệp này ở lại trên máy Mac của bạn và bao gồm tên tệp và đường dẫn mà Cmdr gửi đến nhà cung cấp của bạn.} windows {Lưu mỗi yêu cầu và phản hồi AI vào một thư mục cục bộ (llm-logs) để gỡ lỗi. Các tệp này ở lại trên PC của bạn và bao gồm tên tệp và đường dẫn mà Cmdr gửi đến nhà cung cấp của bạn.} other {Lưu mỗi yêu cầu và phản hồi AI vào một thư mục cục bộ (llm-logs) để gỡ lỗi. Các tệp này ở lại trên máy tính của bạn và bao gồm tên tệp và đường dẫn mà Cmdr gửi đến nhà cung cấp của bạn.}}",
+  "settings.advanced.logLlmCalls.description": "{platform, select, macos {Cmdr ghi các yêu cầu và phản hồi đó vào thư mục llm-logs để gỡ lỗi. Các tệp này ở lại trên máy Mac của bạn.} windows {Cmdr ghi các yêu cầu và phản hồi đó vào thư mục llm-logs để gỡ lỗi. Các tệp này ở lại trên PC của bạn.} other {Cmdr ghi các yêu cầu và phản hồi đó vào thư mục llm-logs để gỡ lỗi. Các tệp này ở lại trên máy tính của bạn.}}",
   "@settings.advanced.logLlmCalls.description": {
-    "sourceHash": "0f9361b"
+    "sourceHash": "c7e917a"
+  },
+  "settings.advanced.logLlmCalls.summary": "Lưu mọi yêu cầu và phản hồi AI ở cục bộ, kể cả đường dẫn tệp.",
+  "@settings.advanced.logLlmCalls.summary": {
+    "sourceHash": "8b9e485"
   },
   "settings.advanced.logLlmCalls.keywords": "trí tuệ nhân tạo, nhật ký, gỡ lỗi, yêu cầu, phản hồi, câu lệnh, lời nhắc, mô hình",
   "@settings.advanced.logLlmCalls.keywords": {
@@ -2065,10 +2096,6 @@
   "settings.advanced.updateCheckInterval.label": "Khoảng thời gian kiểm tra cập nhật",
   "@settings.advanced.updateCheckInterval.label": {
     "sourceHash": "91912bc"
-  },
-  "settings.advanced.updateCheckInterval.description": "Kiểm tra cập nhật thường xuyên đến đâu ở chế độ nền.",
-  "@settings.advanced.updateCheckInterval.description": {
-    "sourceHash": "2bdd38a"
   },
   "settings.advanced.updateCheckInterval.keywords": "cập nhật, khoảng thời gian, nền, kiểm tra, tần suất",
   "@settings.advanced.updateCheckInterval.keywords": {
@@ -2231,9 +2258,9 @@
   "@settings.behavior.textEditorApp.label": {
     "sourceHash": "807338f"
   },
-  "settings.behavior.textEditorApp.description": "Cmdr liệt kê các trình soạn thảo văn bản mà macOS biết trên máy Mac này. Để dùng một ứng dụng khác, hãy chọn “Chọn ứng dụng…”.",
+  "settings.behavior.textEditorApp.description": "{platform, select, macos {Cmdr liệt kê các trình soạn thảo văn bản mà macOS biết trên máy Mac này. Để dùng một ứng dụng khác, hãy chọn “Chọn ứng dụng…”.} windows {Cmdr liệt kê các ứng dụng mà Windows đề xuất cho tệp văn bản trên PC này. Để dùng một ứng dụng khác, hãy chọn “Chọn ứng dụng…”.} other {Cmdr liệt kê các trình soạn thảo văn bản mà hệ thống của bạn biết. Để dùng một ứng dụng khác, hãy chọn “Chọn ứng dụng…”.}}",
   "@settings.behavior.textEditorApp.description": {
-    "sourceHash": "4641320"
+    "sourceHash": "e105305"
   },
   "settings.behavior.textEditorApp.systemDefault": "Mặc định hệ thống ({app})",
   "@settings.behavior.textEditorApp.systemDefault": {
@@ -2242,6 +2269,10 @@
   "settings.behavior.textEditorApp.systemDefaultUnnamed": "Mặc định hệ thống",
   "@settings.behavior.textEditorApp.systemDefaultUnnamed": {
     "sourceHash": "b045921"
+  },
+  "settings.appChoice.pickerFilterName": "Ứng dụng",
+  "@settings.appChoice.pickerFilterName": {
+    "sourceHash": "89dd748"
   },
   "settings.behavior.textEditorApp.chooseApp": "Chọn ứng dụng…",
   "@settings.behavior.textEditorApp.chooseApp": {
@@ -2279,9 +2310,9 @@
   "@settings.behavior.openTerminalHereApp.label": {
     "sourceHash": "d665817"
   },
-  "settings.behavior.openTerminalHereApp.description": "Cmdr liệt kê các ứng dụng terminal mà nó tìm thấy trên máy Mac này. Để dùng một ứng dụng nó chưa biết, hãy chọn “Chọn ứng dụng…”.",
+  "settings.behavior.openTerminalHereApp.description": "{platform, select, macos {Cmdr liệt kê các ứng dụng terminal mà nó tìm thấy trên máy Mac này. Để dùng một ứng dụng nó chưa biết, hãy chọn “Chọn ứng dụng…”.} windows {Cmdr liệt kê các ứng dụng terminal mà nó tìm thấy trên PC này. Để dùng một ứng dụng nó chưa biết, hãy chọn “Chọn ứng dụng…”.} other {Cmdr liệt kê các ứng dụng terminal mà nó tìm thấy trên máy tính này. Để dùng một ứng dụng nó chưa biết, hãy chọn “Chọn ứng dụng…”.}}",
   "@settings.behavior.openTerminalHereApp.description": {
-    "sourceHash": "a921be1"
+    "sourceHash": "d35a321"
   },
   "settings.behavior.openTerminalHereApp.chooseApp": "Chọn ứng dụng…",
   "@settings.behavior.openTerminalHereApp.chooseApp": {
@@ -2359,6 +2390,18 @@
   "@settings.behavior.serversPinHintSeen.description": {
     "sourceHash": "5527df2"
   },
+  "settings.behavior.shareParentRowHintSeen.label": "Ẩn gợi ý về “..” trong thư mục gốc của mục chia sẻ",
+  "@settings.behavior.shareParentRowHintSeen.label": {
+    "sourceHash": "15d8995"
+  },
+  "settings.behavior.shareParentRowHintSeen.description": "Lần đầu “..” đưa bạn từ thư mục gốc của một mục chia sẻ tới các mục chia sẻ của máy chủ, Cmdr sẽ giải thích điều đó. Tắt mục này để xem lại phần giải thích một lần nữa.",
+  "@settings.behavior.shareParentRowHintSeen.description": {
+    "sourceHash": "8a4fb17"
+  },
+  "settings.behavior.shareParentRowHintSeen.keywords": "thư mục cha, đi lên, hai dấu chấm, thông báo, mẹo, lời nhắc, NAS",
+  "@settings.behavior.shareParentRowHintSeen.keywords": {
+    "sourceHash": "6b1ec34"
+  },
   "settings.behavior.serversPinHintSeen.keywords": "máy chủ, ghim, bỏ ghim, mạng, bộ chọn ổ đĩa, danh sách, gợi ý, thông báo nhỏ",
   "@settings.behavior.serversPinHintSeen.keywords": {
     "sourceHash": "64da081"
@@ -2418,6 +2461,18 @@
   "settings.behavior.adbHintDismissed.keywords": "điện thoại, di động, gỡ lỗi, nhà phát triển, tùy chọn cho nhà phát triển, gợi ý, mẹo",
   "@settings.behavior.adbHintDismissed.keywords": {
     "sourceHash": "c520d8c"
+  },
+  "settings.aboutThis.aiHintDismissed.label": "Ẩn gợi ý AI trên “Cho tôi biết về mục này”",
+  "@settings.aboutThis.aiHintDismissed.label": {
+    "sourceHash": "fd81e08"
+  },
+  "settings.aboutThis.aiHintDismissed.description": "Khi AI đang tắt hoặc chưa được thiết lập, bảng thông tin “Cho tôi biết về mục này” hiển thị một dòng bên dưới các nút, cho biết AI sẽ thêm một cái nhìn sâu hơn. Đóng dòng đó bằng nút × sẽ bật mục này. Tắt mục này để xem lại dòng đó.",
+  "@settings.aboutThis.aiHintDismissed.description": {
+    "sourceHash": "7141d88"
+  },
+  "settings.aboutThis.aiHintDismissed.keywords": "mẹo, gợi ý, thông tin tệp, bảng thông tin, giải thích, nhắc nhở",
+  "@settings.aboutThis.aiHintDismissed.keywords": {
+    "sourceHash": "2e77845"
   },
   "settings.section.notifications": "Thông báo",
   "@settings.section.notifications": {
@@ -2482,25 +2537,33 @@
   "@settings.askCmdr.provider.title": {
     "sourceHash": "b9fdc88"
   },
-  "settings.askCmdr.provider.shared": "Cmdr dùng nhà cung cấp AI và khóa mà bạn đã thiết lập trong Cài đặt › AI ({provider}).",
-  "@settings.askCmdr.provider.shared": {
-    "sourceHash": "9442b09"
+  "settings.askCmdr.provider.usesProvider": "Ask Cmdr dùng {provider}, cùng AI với phần còn lại của Cmdr. <providerLink>Thay đổi trong AI › Nhà cung cấp</providerLink>",
+  "@settings.askCmdr.provider.usesProvider": {
+    "sourceHash": "978e715"
   },
-  "settings.askCmdr.provider.off": "Bật một nhà cung cấp AI trong Cài đặt › AI để bắt đầu trò chuyện.",
-  "@settings.askCmdr.provider.off": {
-    "sourceHash": "5cc1481"
+  "settings.askCmdr.provider.none": "Hãy bật một nhà cung cấp AI trong <providerLink>AI › Nhà cung cấp</providerLink> để bắt đầu trò chuyện.",
+  "@settings.askCmdr.provider.none": {
+    "sourceHash": "0e73e8e"
   },
   "settings.askCmdr.interactiveModel.label": "Mô hình Ask Cmdr",
   "@settings.askCmdr.interactiveModel.label": {
     "sourceHash": "194255a"
   },
-  "settings.askCmdr.interactiveModel.description": "Mô hình mà cuộc trò chuyện dùng. Để trống để dùng chung mô hình với các tính năng AI khác của Cmdr. Ví dụ: claude-sonnet-5-5",
+  "settings.askCmdr.interactiveModel.description": "Mô hình mà cuộc trò chuyện dùng. “Giống AI của Cmdr” đi theo mô hình bạn đã chọn trong AI › Nhà cung cấp.",
   "@settings.askCmdr.interactiveModel.description": {
-    "sourceHash": "e301e99"
+    "sourceHash": "a285a77"
   },
   "settings.askCmdr.interactiveModel.placeholder": "Giống AI của Cmdr",
   "@settings.askCmdr.interactiveModel.placeholder": {
     "sourceHash": "2631f3d"
+  },
+  "settings.askCmdr.interactiveModel.sameAs": "Giống AI của Cmdr ({model})",
+  "@settings.askCmdr.interactiveModel.sameAs": {
+    "sourceHash": "e290ccc"
+  },
+  "settings.askCmdr.interactiveModel.localNote": "AI cục bộ chạy một mô hình duy nhất, nên cuộc trò chuyện dùng mô hình đó.",
+  "@settings.askCmdr.interactiveModel.localNote": {
+    "sourceHash": "b2447b5"
   },
   "settings.askCmdr.interactiveModel.keywords": "trí tuệ nhân tạo, trò chuyện, trợ lý, mô hình, ghi đè, thay thế, mô hình khác",
   "@settings.askCmdr.interactiveModel.keywords": {
@@ -2550,9 +2613,13 @@
   "@settings.askCmdr.proactive.label": {
     "sourceHash": "a85ef48"
   },
-  "settings.askCmdr.proactive.description": "Cmdr theo dõi các thư mục bạn đang làm việc và bắt đầu một cuộc trò chuyện khi có điều gì đó để đề xuất. Không có gì chạy cho đến khi bạn phê duyệt.",
+  "settings.askCmdr.proactive.description": "Cmdr theo dõi các thư mục bạn đang làm việc để tìm điều đáng đề xuất.",
   "@settings.askCmdr.proactive.description": {
-    "sourceHash": "556f155"
+    "sourceHash": "e4261b4"
+  },
+  "settings.askCmdr.proactive.summary": "Cmdr bắt đầu một cuộc trò chuyện kèm một đề xuất. Không có gì chạy cho đến khi bạn phê duyệt.",
+  "@settings.askCmdr.proactive.summary": {
+    "sourceHash": "675ea47"
   },
   "settings.askCmdr.proactive.keywords": "chủ động, đề xuất, gợi ý, tự động, để ý, theo dõi, thức dậy, trí tuệ nhân tạo",
   "@settings.askCmdr.proactive.keywords": {
@@ -2630,9 +2697,9 @@
   "@settings.section.smbNetworkShares": {
     "sourceHash": "d971dec"
   },
-  "settings.section.servers": "Máy chủ (SFTP, WebDAV)",
+  "settings.section.servers": "Máy chủ (SFTP, WebDAV, NFS, S3)",
   "@settings.section.servers": {
-    "sourceHash": "58704f8"
+    "sourceHash": "1598634"
   },
   "settings.section.adb": "Android (ADB)",
   "@settings.section.adb": {
@@ -2664,9 +2731,13 @@
   "@settings.operationLog.enabled.label": {
     "sourceHash": "edfee55"
   },
-  "settings.operationLog.enabled.description": "Khi tắt mục này, Cmdr không ghi lại các lần sao chép, di chuyển, đổi tên hay xóa mới, nên bạn không thể hoàn tác chúng. Lịch sử hiện có vẫn được giữ, và bạn vẫn có thể hoàn tác những gì có trong đó.",
+  "settings.operationLog.enabled.description": "Mục này áp dụng cho các lần sao chép, di chuyển, đổi tên và xóa mới. Lịch sử hiện có vẫn được giữ, và bạn vẫn có thể hoàn tác những gì có trong đó.",
   "@settings.operationLog.enabled.description": {
-    "sourceHash": "41f90d4"
+    "sourceHash": "87f3b5d"
+  },
+  "settings.operationLog.enabled.summary": "Khi tắt mục này, Cmdr không ghi lại thay đổi mới, nên bạn không thể hoàn tác chúng.",
+  "@settings.operationLog.enabled.summary": {
+    "sourceHash": "94d4870"
   },
   "settings.operationLog.enabled.keywords": "thao tác, nhật ký, nhật ký thao tác, lịch sử, ghi lại, ghi, hoàn tác, quyền riêng tư, tắt",
   "@settings.operationLog.enabled.keywords": {
@@ -2675,10 +2746,6 @@
   "settings.operationLog.maxAge.label": "Giữ lịch sử trong",
   "@settings.operationLog.maxAge.label": {
     "sourceHash": "ca05015"
-  },
-  "settings.operationLog.maxAge.description": "Cmdr giữ các thao tác đã ghi trong bao lâu trước khi tự động xóa những thao tác cũ nhất.",
-  "@settings.operationLog.maxAge.description": {
-    "sourceHash": "7d35887"
   },
   "settings.operationLog.maxAge.opt.forever": "Mãi mãi",
   "@settings.operationLog.maxAge.opt.forever": {
@@ -2800,13 +2867,21 @@
   "@settings.summary.driveIndexing": {
     "sourceHash": "ef8be32"
   },
-  "settings.summary.imageIndexing": "Tìm kiếm văn bản bên trong hình ảnh của bạn. Chạy trên máy Mac của bạn và không có gì rời khỏi đó.",
+  "settings.summary.imageIndexing": "{platform, select, macos {Tìm kiếm văn bản bên trong hình ảnh của bạn. Chạy trên máy Mac của bạn và không có gì rời khỏi đó.} windows {Tìm kiếm văn bản bên trong hình ảnh của bạn. Chạy trên PC của bạn và không có gì rời khỏi đó.} other {Tìm kiếm văn bản bên trong hình ảnh của bạn. Chạy trên máy tính của bạn và không có gì rời khỏi đó.}}",
   "@settings.summary.imageIndexing": {
-    "sourceHash": "cbeb785"
+    "sourceHash": "287c7fc"
+  },
+  "settings.summary.fallback": "Cài đặt cho {section}.",
+  "@settings.summary.fallback": {
+    "sourceHash": "83b4a28"
   },
   "settings.summary.noSubsections": "Mục này không có tiểu mục.",
   "@settings.summary.noSubsections": {
     "sourceHash": "ba4b5b5"
+  },
+  "settings.control.moreAbout": "Tìm hiểu thêm về “{setting}”",
+  "@settings.control.moreAbout": {
+    "sourceHash": "57968f3"
   },
   "settings.control.resetToDefault": "Đặt lại về mặc định",
   "@settings.control.resetToDefault": {
@@ -2933,9 +3008,9 @@
   "@settings.sidebar.clearSearch": {
     "sourceHash": "3b7ea51"
   },
-  "settings.sidebar.sections": "Các mục cài đặt",
+  "settings.sidebar.sections": "{platform, select, windows {Các mục cài đặt} linuxGnome {Các mục trong Tùy thích} linuxKde {Các mục trong Cấu hình Cmdr} other {Các mục cài đặt}}",
   "@settings.sidebar.sections": {
-    "sourceHash": "e26d51d"
+    "sourceHash": "7de6a12"
   },
   "settings.sidebar.matchCount": "{count, plural, =0 {Không có cài đặt nào khớp} other {{countText} mục khớp}}",
   "@settings.sidebar.matchCount": {
@@ -3098,6 +3173,10 @@
   "@settings.appearance.card.namesAndIcons": {
     "sourceHash": "8386169"
   },
+  "settings.appearance.card.sorting": "Sắp xếp",
+  "@settings.appearance.card.sorting": {
+    "sourceHash": "cb24f7d"
+  },
   "settings.appearance.card.briefMode": "Chế độ rút gọn",
   "@settings.appearance.card.briefMode": {
     "sourceHash": "b75e4b3"
@@ -3105,6 +3184,10 @@
   "settings.network.card.connection": "Kết nối",
   "@settings.network.card.connection": {
     "sourceHash": "639a40e"
+  },
+  "settings.network.card.behavior": "Hành vi",
+  "@settings.network.card.behavior": {
+    "sourceHash": "edf8d3f"
   },
   "settings.network.card.performanceAndTimeouts": "Hiệu năng và thời gian chờ",
   "@settings.network.card.performanceAndTimeouts": {
@@ -3187,17 +3270,21 @@
   "@settings.securityLog.enabled.label": {
     "sourceHash": "9f5e32e"
   },
-  "settings.securityLog.enabled.description": "{platform, select, macos {Giữ một tệp nhỏ trên máy Mac này để ghi lại các thay đổi và lần từ chối liên quan đến bảo mật, như việc đồng ý dùng AI đám mây, một bản cập nhật đã cài đặt hoặc một ứng dụng bị máy chủ MCP từ chối. Tệp này không chứa tên tệp, nội dung hay mật khẩu, và không bao giờ rời khỏi máy Mac của bạn.} windows {Giữ một tệp nhỏ trên PC này để ghi lại các thay đổi và lần từ chối liên quan đến bảo mật, như việc đồng ý dùng AI đám mây, một bản cập nhật đã cài đặt hoặc một ứng dụng bị máy chủ MCP từ chối. Tệp này không chứa tên tệp, nội dung hay mật khẩu, và không bao giờ rời khỏi PC của bạn.} other {Giữ một tệp nhỏ trên máy tính này để ghi lại các thay đổi và lần từ chối liên quan đến bảo mật, như việc đồng ý dùng AI đám mây, một bản cập nhật đã cài đặt hoặc một ứng dụng bị máy chủ MCP từ chối. Tệp này không chứa tên tệp, nội dung hay mật khẩu, và không bao giờ rời khỏi máy tính của bạn.}}",
+  "settings.securityLog.enabled.description": "Bản ghi này ghi nhận các thay đổi và lần từ chối liên quan tới bảo mật, như sự đồng ý dùng AI đám mây, một bản cập nhật đã cài, hay một ứng dụng bị máy chủ MCP từ chối. Bản ghi không chứa tên tệp, nội dung hay mật khẩu.",
   "@settings.securityLog.enabled.description": {
-    "sourceHash": "c0d2160"
+    "sourceHash": "3692a3d"
+  },
+  "settings.securityLog.enabled.summary": "{platform, select, macos {Một bản ghi cục bộ nhỏ về các sự kiện bảo mật. Bản ghi không bao giờ rời khỏi máy Mac của bạn.} windows {Một bản ghi cục bộ nhỏ về các sự kiện bảo mật. Bản ghi không bao giờ rời khỏi PC của bạn.} other {Một bản ghi cục bộ nhỏ về các sự kiện bảo mật. Bản ghi không bao giờ rời khỏi máy tính của bạn.}}",
+  "@settings.securityLog.enabled.summary": {
+    "sourceHash": "84a9146"
   },
   "settings.securityLog.enabled.keywords": "bảo mật, an ninh, nhật ký, kiểm toán, ghi lại, sự kiện, truy cập, quyền riêng tư",
   "@settings.securityLog.enabled.keywords": {
     "sourceHash": "6f113c0"
   },
-  "settings.securityLog.showInFinder": "{platform, select, macos {Hiển thị trong Finder} windows {Hiển thị trong File Explorer} other {Hiển thị trong trình quản lý tệp}}",
+  "settings.securityLog.showInFinder": "{platform, select, macos {Hiển thị trong Finder} windows {Hiển thị trong File Explorer} linuxGnome {Hiển thị trong Tập tin} linuxKde {Hiển thị trong Dolphin} other {Hiển thị trong trình quản lý tệp}}",
   "@settings.securityLog.showInFinder": {
-    "sourceHash": "21f1ff1"
+    "sourceHash": "3b11d71"
   },
   "settings.updates.showSecurityLog.keywords": "bảo mật, nhật ký, kiểm toán, sự kiện, tệp, mở, hiển thị, hiện, thư mục, vị trí",
   "@settings.updates.showSecurityLog.keywords": {
@@ -3236,8 +3323,8 @@
   "@settings.network.permissionWithout": {
     "sourceHash": "a563afd"
   },
-  "settings.network.customTimeoutUnit": "giây",
-  "@settings.network.customTimeoutUnit": {
+  "settings.network.timeoutUnit": "giây",
+  "@settings.network.timeoutUnit": {
     "sourceHash": "59f006d"
   },
   "settings.updates.emailPlaceholder": "ban@example.com",
@@ -3344,10 +3431,6 @@
   "@settings.advanced.defaultPrefix": {
     "sourceHash": "d1f6d9e"
   },
-  "settings.applier.logStorageRestart": "Khởi động lại Cmdr để áp dụng thay đổi lưu trữ nhật ký.",
-  "@settings.applier.logStorageRestart": {
-    "sourceHash": "b833dee"
-  },
   "settings.mediaIndex.progress.coveredOfTotal": "{total, plural, other {Đã lập chỉ mục {enrichedText} trên {totalText} ảnh trong các thư mục được bao phủ}}",
   "@settings.mediaIndex.progress.coveredOfTotal": {
     "sourceHash": "73d547e"
@@ -3404,9 +3487,9 @@
   "@settings.mediaIndex.chosenFolders.removeAria": {
     "sourceHash": "338e30a"
   },
-  "settings.window.title": "Cài đặt",
+  "settings.window.title": "{platform, select, windows {Cài đặt} linuxGnome {Tùy thích} linuxKde {Cấu hình – Cmdr} other {Cài đặt}}",
   "@settings.window.title": {
-    "sourceHash": "74a883a"
+    "sourceHash": "394b03a"
   },
   "settings.window.loading": "Đang tải cài đặt…",
   "@settings.window.loading": {
@@ -3500,9 +3583,9 @@
   "@settings.adb.install.intro": {
     "sourceHash": "9f7a0f4"
   },
-  "settings.adb.pathPlaceholder": "Cmdr tìm adb theo cách thông thường",
+  "settings.adb.pathPlaceholder": "Tự động tìm",
   "@settings.adb.pathPlaceholder": {
-    "sourceHash": "538b307"
+    "sourceHash": "14fac78"
   },
   "settings.adb.browse": "Duyệt…",
   "@settings.adb.browse": {
@@ -3652,13 +3735,13 @@
   "@settings.dataWipe.partialMessage": {
     "sourceHash": "24d0b58"
   },
-  "settings.dataWipe.leftover.secretItems": "{platform, select, macos {{count, plural, other {{countText} mục có tên “{itemName}” trong Truy cập chuỗi khóa}}} windows {{count, plural, other {{countText} mục có tên “{itemName}” trong Trình quản lý thông tin xác thực}}} other {{count, plural, other {{countText} mục có tên “{itemName}” trong kho khóa của bạn}}}}",
+  "settings.dataWipe.leftover.secretItems": "{platform, select, macos {{count, plural, other {{countText} mục có tên “{itemName}” trong Truy cập chuỗi khóa}}} windows {{count, plural, other {{countText} mục có tên “{itemName}” trong Trình quản lý thông tin xác thực}}} linuxKde {{count, plural, other {{countText} mục có tên “{itemName}” trong Ví KDE}}} other {{count, plural, other {{countText} mục có tên “{itemName}” trong kho khóa của bạn}}}}",
   "@settings.dataWipe.leftover.secretItems": {
-    "sourceHash": "6cf1e9c"
+    "sourceHash": "b88051f"
   },
-  "settings.dataWipe.leftover.secretsUnreadable": "{platform, select, macos {Mọi mục có tên “{itemName}” trong Truy cập chuỗi khóa, nếu có} windows {Mọi mục có tên “{itemName}” trong Trình quản lý thông tin xác thực, nếu có} other {Mọi mục có tên “{itemName}” trong kho khóa của bạn, nếu có}}",
+  "settings.dataWipe.leftover.secretsUnreadable": "{platform, select, macos {Mọi mục có tên “{itemName}” trong Truy cập chuỗi khóa, nếu có} windows {Mọi mục có tên “{itemName}” trong Trình quản lý thông tin xác thực, nếu có} linuxKde {Mọi mục có tên “{itemName}” trong Ví KDE, nếu có} other {Mọi mục có tên “{itemName}” trong kho khóa của bạn, nếu có}}",
   "@settings.dataWipe.leftover.secretsUnreadable": {
-    "sourceHash": "0e9e95b"
+    "sourceHash": "78bb1ea"
   },
   "settings.dataWipe.quit": "{platform, select, windows {Thoát Cmdr} other {Thoát Cmdr}}",
   "@settings.dataWipe.quit": {

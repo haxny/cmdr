@@ -165,7 +165,10 @@
     ],
     "confidence": "tentative",
     "sources": "descriptive; the construction reuses the catalog's progress-noun and done-participle conventions",
-    "note": "eszköz is also the device word; context separates them, but never coin platformeszközök for Android tools."
+    "note": "eszköz is also the device word; context separates them, but never coin platformeszközök for Android tools.",
+    "exceptions": {
+      "settings.fileOperations.adbEnabled.summary": "The English \"the adb tool\" is a command-line program, not an AI tool; style.md renders it az adb parancs."
+    }
   },
   "allow": {
     "chosen": "Engedélyezés",
@@ -880,7 +883,7 @@
     ],
     "confidence": "high",
     "sources": "macOS Finder (N84 Kapcsolódás szerverre…, MN1 Kapcsolódás ide: ^0…); AppKit SavePanel (Connected = Kapcsolódva); Home (Csatlakozás…)",
-    "note": "The two stems are a deliberate split: the pane title keeps Apple's kapcsolód-, the sheet's button and its siblings keep csatlakoz- because Connect is shared with fileExplorer.network.connect.",
+    "note": "The two stems are a deliberate split: the pane title keeps Apple's kapcsolód-, the sheet's button and its siblings keep csatlakoz-.",
     "decision": "A szerverlap"
   },
   "data": {
@@ -1174,7 +1177,10 @@
   "desktop": {
     "chosen": "Asztal",
     "confidence": "high",
-    "sources": "macOS (Desktop = Asztal)"
+    "sources": "macOS (Desktop = Asztal)",
+    "exceptions": {
+      "aboutThis.standardFolder.desktop": "Names the folder as Finder shows it: macOS SystemFolderLocalizations hu.lproj maps Desktop → Íróasztal (macOS 26, plutil, 2026-11-14), while the Desktop & Dock pane and the rest of the catalog say Asztal."
+    }
   },
   "destination": {
     "chosen": "cél",
@@ -1295,7 +1301,15 @@
   },
   "download": {
     "chosen": "letöltés",
-    "accept": ["letölt", "le kell tölt", "töltsd le", "le van töltve", "le kellene tölt"],
+    "accept": [
+      "letölt",
+      "le kell tölt",
+      "töltsd le",
+      "le van töltve",
+      "le kellene tölt",
+      "töltötték le",
+      "töltötte le"
+    ],
     "forms": "the folder → Letöltések; Remove download → Letöltés eltávolítása; the Downloading / Uploading cloud badge → Letöltés / Feltöltés (Finder’s own badge nouns)",
     "confidence": "high",
     "sources": "macOS (Finder AXBADGE8 Letöltés, AXBADGE7 Feltöltés); ms"
@@ -1476,7 +1490,7 @@
   },
   "extract": {
     "chosen": "kicsomagolás",
-    "accept": ["kicsomagol"],
+    "accept": ["kicsomagol", "csomagolta ki"],
     "forms": "Extracted an archive → Archívum kicsomagolása",
     "confidence": "high",
     "sources": "Total Commander (Fájl kicsomagolása, Kicsomagolás:)"
@@ -1623,7 +1637,7 @@
     ],
     "confidence": "high",
     "sources": "macOS BluetoothUIServer (Forget = Elfelejtés)",
-    "decision": "A szerverközpont: kapcsolódás"
+    "decision": "A szerverlista: kapcsolódás"
   },
   "format": {
     "chosen": "formátum",
@@ -1821,7 +1835,7 @@
   },
   "restore": {
     "chosen": "visszaállítás",
-    "accept": ["visszaállít", "állítsd vissza"],
+    "accept": ["visszaállít", "állítsd vissza", "vissza tudja állítani"],
     "forms": "restore it (a cold-storage file) → állítsd vissza; until it’s restored → a visszaállításáig; A restore → A visszaállítás",
     "confidence": "high",
     "sources": "macOS AppKit Revisions (Restore → Visszaállítás); ms (restore → visszaállítás); catalog (Visszaállítás 3×)",
@@ -2021,7 +2035,7 @@
   },
   "hide": {
     "chosen": "elrejtés",
-    "accept": ["elrejt", "rejtve", "rejtett"],
+    "accept": ["elrejt", "rejtve", "rejtett", "rejt"],
     "forms": "Hide Cmdr → Cmdr elrejtése (bare name, no article); Hide Others → Többi elrejtése",
     "confidence": "high",
     "sources": "macOS 26.6.2 Finder MenuBar.strings (300728.title Finder elrejtése, 300729.title Többi elrejtése)"
@@ -2202,7 +2216,7 @@
     "chosen": "IP-cím",
     "forms": "hyphenated compound: IP-cím, IP-címek",
     "confidence": "high",
-    "sources": "Microsoft terminology (IP address → IP-cím); catalog (fileExplorer.network.browser.tooltip.resolving)"
+    "sources": "Microsoft terminology (IP address → IP-cím)"
   },
   "item": {
     "chosen": "elem",
@@ -2250,7 +2264,8 @@
       }
     ],
     "confidence": "high",
-    "sources": "macOS 26.6.2 Keychain Access.app InfoPlist.loctable (CFBundleDisplayName Kulcskarika-elérés); Apple's Hungarian Mac User Guide (iCloud-kulcskarika)"
+    "sources": "macOS 26.6.2 Keychain Access.app InfoPlist.loctable (CFBundleDisplayName Kulcskarika-elérés); Apple's Hungarian Mac User Guide (iCloud-kulcskarika)",
+    "note": "KDE Wallet → KDE jelszókezelő, as KDE's own Hungarian catalog names it (kwalletd6.po: The KDE Wallet System → A KDE jelszókezelő rendszer; KDE Wallet Service → KDE jelszókezelő szolgáltatás; read-only from websvn.kde.org trunk/l10n-kf6 hu, 2026-11-18); it takes the article and suffixes of jelszókezelő: a KDE jelszókezelő megtagadta, a KDE jelszókezelőben, a KDE jelszókezelőből, a KDE jelszókezelőbe. KWalletManager stays a name and takes the base word app (a KWalletManager appban). GNOME's store is kulcstartó in the Jelszavak és kulcsok app."
   },
   "kind": {
     "chosen": "Fajta",
@@ -2269,7 +2284,7 @@
     ],
     "confidence": "high",
     "sources": "macOS Security.prefPane Localizable.loctable (Last Used = Utolsó használat)",
-    "decision": "A szerverközpont táblázata"
+    "decision": "A szerverlista táblázata"
   },
   "later": {
     "chosen": "Később",
@@ -2406,7 +2421,7 @@
   },
   "look-inside": {
     "chosen": "belenéz",
-    "accept": ["átnéz", "beleolvas", "néz bele"],
+    "accept": ["átnéz", "beleolvas", "néz bele", "nézett bele"],
     "forms": "prose → belenéz (egy fájlba csak akkor néz bele, ha arról kérdezed); the tool pair → Fájlok átnézése / Fájlok átnézve",
     "confidence": "tentative",
     "sources": "catalog (search.coverage.denied)",
@@ -3092,7 +3107,12 @@
   "read-only": {
     "chosen": "csak olvasható",
     "confidence": "high",
-    "sources": "macOS; ms"
+    "sources": "macOS; ms",
+    "windows": {
+      "chosen": "írásvédett",
+      "accept": ["írásvéd"],
+      "note": "Hungarian Windows names the File Explorer Properties attribute checkbox Írásvédett (MS TBX read-only → írásvédett, beside csak olvasható); `errors.write.fileLocked.suggestion` already quotes „Írásvédett”. Only the windows branch."
+    }
   },
   "recent": {
     "chosen": "legutóbbi",
@@ -3578,9 +3598,23 @@
     "confidence": "high",
     "sources": "macOS (Beállítások); ms",
     "windows": {
-      "chosen": "Gépház",
+      "chosen": "Beállítások",
       "accept": ["beállítás", "állít"],
-      "note": "the Windows Settings app is Gépház (ms TBX: Settings, “The app where people can find Windows and device settings” → Gépház), so a Windows Settings path reads itt: **Gépház > Hálózat és internet**; Cmdr's own Settings stay Beállítások"
+      "note": "Windows names an app's settings Beállítások, the same word as macOS (ms TBX Settings, “The feature in an app that allows users to change its properties or behavior” → Beállítások), so Cmdr's own window on Windows reads like the macOS branch: title Beállítások, prose a beállításokban, paths itt: Beállítások > AI. The Windows Settings app itself is Gépház (ms TBX: Settings, “The app where people can find Windows and device settings” → Gépház), so a path into Windows' own Settings app reads itt: **Gépház > Hálózat és internet**."
+    },
+    "other": {
+      "chosen": "Beállítások",
+      "accept": ["beállítás", "állít", "Cmdr beállítása"],
+      "note": "Linux desktop branches: GNOME's Preferences is Beállítások (nautilus.po), so the linuxGnome branch reads like the other branch. KDE titles the window Beállítások – Cmdr (dolphin.po Configure @title:window → Beállítások) and the menu item is Cmdr beállítása… (KDE's Configure %1… pattern), so the linuxKde branch names Cmdr: buttons and links Cmdr beállítása, paths itt: Cmdr beállítása > AI, prose a Cmdr beállításaiban (the don't-translate check requires the Cmdr the English KDE branch carries). Title and menu share beállít but not their first word: Hungarian word order puts Cmdr first in the menu item."
+    },
+    "exceptions": {
+      "errors.listing.diskFullErrno.suggestion": "Windows branch: quotes the Windows Settings app (Gépház > Rendszer > Tárterület), not Cmdr's window.",
+      "errors.listing.networkDown.suggestion": "Windows branch: quotes the Windows Settings app (Gépház > Hálózat és internet), not Cmdr's window.",
+      "errors.listing.storageFull.suggestion": "Windows branch: quotes the Windows Settings app (Gépház > Rendszer > Tárterület), not Cmdr's window.",
+      "settings.appearance.appColor.description": "Windows branch: quotes the Windows Settings app (Gépház > Személyre szabás > Színek), not Cmdr's window.",
+      "settings.appearance.appColorHintLink": "Windows branch: quotes the Windows Settings app (Gépház > Személyre szabás > Színek), not Cmdr's window.",
+      "settings.appearance.themeColorSwatchAria": "Windows branch: opens the Windows Settings app (Gépház), not Cmdr's window.",
+      "settings.dataWipe.doneMessage": "Windows branch: quotes the Windows Settings app (Gépház > Alkalmazások), not Cmdr's window."
     }
   },
   "share-menu": {
@@ -3603,9 +3637,9 @@
     "confidence": "high",
     "sources": "macOS (Billentyűparancsok)",
     "exceptions": {
-      "shortcuts.conflict.systemShortcut": "The {combo}: colon frame names the key itself, and the genderless ezt points back at it unambiguously; the macOS text is frozen, and its siblings keep the same frame.",
-      "shortcuts.conflict.takenByWindows": "Same {combo}: ezt … frame as the frozen shortcuts.conflict.systemShortcut and reservedByMacOs; Hungarian ezt carries no gender, so no noun is needed.",
-      "shortcuts.conflict.takenByLinuxDesktops": "Same {combo}: ezt … frame as the frozen shortcuts.conflict.systemShortcut and reservedByMacOs; Hungarian ezt carries no gender, so no noun is needed."
+      "shortcuts.conflict.systemShortcut": "The {combo}: colon frame names the key itself, and the genderless ezt points back at it unambiguously; the macOS text keeps it, and so do its siblings.",
+      "shortcuts.conflict.takenByWindows": "Same {combo}: ezt … frame as shortcuts.conflict.systemShortcut and reservedByMacOs; Hungarian ezt carries no gender, so no noun is needed.",
+      "shortcuts.conflict.takenByLinuxDesktops": "Same {combo}: ezt … frame as shortcuts.conflict.systemShortcut and reservedByMacOs; Hungarian ezt carries no gender, so no noun is needed."
     }
   },
   "show": {
@@ -3919,7 +3953,12 @@
       }
     ],
     "confidence": "high",
-    "sources": "macOS Finder (Bélyegképméret:); Xfce Thunar"
+    "sources": "macOS Finder (Bélyegképméret:); Xfce Thunar",
+    "windows": {
+      "chosen": "miniatűr",
+      "accept": ["miniatűr"],
+      "note": "Windows branch: Microsoft's word (HUNGARIAN.tbx thumbnail → miniatűr), as in settings.fileOperations.osJunkFiles.label."
+    }
   },
   "time-left": {
     "chosen": "van hátra",
@@ -4512,5 +4551,102 @@
     "forms": "Cmdr closes afterwards → Utána a Cmdr bezárul; then closes → aztán bezárul; after Cmdr closes → miután a Cmdr bezárult; only in a platform select's windows branch (macOS and Linux say kilép)",
     "confidence": "tentative",
     "sources": "catalog (quit unexpectedly → váratlanul bezárult); ms (close → bezár); no TBX entry for an app closing by itself"
+  },
+  "font": {
+    "chosen": "betűtípus",
+    "forms": "the file kind → Betűtípus",
+    "confidence": "high",
+    "sources": "macOS AppKit FontManager (Font → Betűtípus); Double Commander (Font → Betűtípus); ms says betűkészlet, GNOME Betűkészlet, but macOS wins"
+  },
+  "it-team": {
+    "chosen": "IT-csapat",
+    "forms": "your IT team → az IT-csapatod; its policy → az IT-csapatod házirendje",
+    "confidence": "tentative",
+    "sources": "no pile hit for IT team; built from IT + csapat, hyphenated as an acronym compound (like AI-szolgáltató); policy → házirend (ms)"
+  },
+  "macos-package": {
+    "chosen": "csomag",
+    "forms": "the item kind → Csomag; Show Package Contents → Csomag tartalmának megjelenítése",
+    "confidence": "high",
+    "sources": "macOS Finder N158 (Show Package Contents → Csomag tartalmának megjelenítése)"
+  },
+  "generate": {
+    "chosen": "generál",
+    "accept": ["generált"],
+    "forms": "generated files → generált fájlok",
+    "confidence": "tentative",
+    "sources": "ms (generated allocation → generált felosztás); no macOS hit"
+  },
+  "on-disk-size": {
+    "chosen": "lemezen",
+    "forms": "the column and the label On disk → Lemezen; N on disk → lemezen: N",
+    "confidence": "high",
+    "sources": "catalog (fileExplorer.dirSize.onDiskLabel, settings.listing.sizeDisplay.opt.physical: Lemezen)"
+  },
+  "preferences": {
+    "chosen": "Beállítások",
+    "confidence": "high",
+    "sources": "GNOME nautilus.po (_Preferences → _Beállítások); macOS AppKit MenuCommands (Preferences → Beállítások); Thunar (Beállítások)",
+    "accept": ["beállítás", "Beállítás"],
+    "note": "GNOME's name for Cmdr's settings window in the linuxGnome branch. Hungarian has one word for Preferences and Settings (nautilus.po _Preferences → _Beállítások), so a linuxGnome branch reads like the other branch (Beállítási szakaszok included). Android's label is the usb-preferences concept."
+  },
+  "detect": {
+    "chosen": "felismerés",
+    "confidence": "high",
+    "accept": ["felismer", "észlel"],
+    "sources": "gnome-nautilus (_Detect Media → A_dathordozó felismerése); double-commander (Detect archive type by content → Archívum típus felismerése a tartalom alapján); catalog settings.summary.mtp",
+    "exceptions": {
+      "fileExplorer.network.share.credentialsStoredLocally": "\"no system keyring detected\" reads naturally as nem található (not found); felismer would be stilted for a missing store."
+    }
+  },
+  "personal-data": {
+    "chosen": "személyes adatok",
+    "confidence": "high",
+    "accept": ["személyes adat", "magánjellegű adat"],
+    "sources": "catalog crashReporter.dialog.privacyNote and settings.updates.crashReports.* (6 hits); ms TBX personal data → személyi adatok / személyhez köthető adatok (formal; the catalog's everyday form wins)"
+  },
+  "open-beta": {
+    "chosen": "nyílt béta",
+    "confidence": "high",
+    "accept": ["nyílt bétá", "béta"],
+    "sources": "catalog licensing.about.version, onboarding.stepBeta.openBeta, onboarding.stepBeta.analyticsLede; no pile hits"
+  },
+  "bug": {
+    "chosen": "hiba",
+    "confidence": "high",
+    "accept": ["programhiba", "hibá"],
+    "sources": "ms TBX bug → hiba; kde-dolphin bug reports → hibajelentések; catalog onboarding.stepBeta.openBeta (kijavítsam a hibákat)",
+    "note": "A defect the developer fixes is hiba; the voice rule against a bare hiba label covers problems shown to the user, not bugs."
+  },
+  "prompt": {
+    "chosen": "prompt",
+    "confidence": "tentative",
+    "accept": ["utasítás", "kér", "kérdez"],
+    "sources": "catalog settings.advanced.logLlmCalls.keywords (prompt, utasítás); ms TBX prompt (generative AI) → parancs, a system prompt → kér / kérdés",
+    "note": "The AI sense keeps the loanword (AI-promptokat); a system prompt asking the user is kérés / rákérdezés."
+  },
+  "speed": {
+    "chosen": "sebesség",
+    "confidence": "high",
+    "accept": ["gyors", "sebess"],
+    "sources": "double-commander Speed (MB/s) → Sebesség (MB/s); catalog 6× sebesség",
+    "note": "faster → gyorsabb(an) in prose."
+  },
+  "usb-preferences": {
+    "chosen": "USB-beállítások",
+    "accept": ["USB-beállítás"],
+    "confidence": "tentative",
+    "sources": "no Android source in the pile; settings.fileOperations.mtpEnabled.description quotes USB-beállítások, built on the preferences ruling (Beállítások) with Hungarian's hyphenated acronym compound",
+    "note": "Quote the label the user's phone shows."
+  },
+  "mac-os-extended": {
+    "chosen": "Mac OS kiterjesztett",
+    "confidence": "high",
+    "sources": "Disk Utility format menu: StorageKit Localizable.loctable, key HFS Not Journaled (verified on macOS 27.0.1 (26A434), plutil, 2026-11-19)"
+  },
+  "main-menu": {
+    "chosen": "Főmenü",
+    "confidence": "high",
+    "sources": "GNOME Nautilus and gnome-control-center (Main Menu)"
   }
 }

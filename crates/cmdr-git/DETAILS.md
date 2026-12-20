@@ -31,11 +31,11 @@ app's two seams, and nothing in this crate ever asks it.
 
 ## The public surface is capped
 
-`index-crate-isolation` holds this crate to **11 root promises, 0 public modules, and 0 public items inside them**, set
+`index-crate-isolation` holds this crate to **13 root promises, 0 public modules, and 0 public items inside them**, set
 on 2026-09-05 to exactly what it exposes — no headroom, so the first addition has to be argued for.
 
 **Every module is private**, which is the tightest shape a backend crate here has taken: a host can name no path into
-this crate, so all 11 names arrive as root re-exports and both other buckets are zero. That also means `GitPortal`'s own
+this crate, so all 13 names arrive as root re-exports and both other buckets are zero. That also means `GitPortal`'s own
 methods are reachable but unmeasured, so what holds them is the list below rather than a number.
 
 **A backend's API is the `Volume` trait it implements**, which is `cmdr-fs`'s promise rather than this crate's, so
@@ -49,6 +49,11 @@ which:
   which is what `GitPortal::discover` answers with.
 - **The status column** (the same commands file): `EntryStatus` and `EntryStatusCode`, both crossing IPC, and
   `list_status`.
+- **One item's status** (`apps/desktop/src-tauri/src/about/git.rs`, the "Tell me about this" card): `path_status` and
+  `PathStatus` (approved 2026-11-14, #1188, 11 → 13). `list_status` lists changed entries only, so it can't say a file
+  is committed and clean, or tell ignored from outside the repo; this reads the index, the ignore stack, and a status
+  walk limited to the one path by a literal pathspec, with no cache. Only `Clean` may become "git can restore it": a
+  folder holding ignored files beside its tracked ones, or a submodule, is `TrackedInPart`.
 - **Reporting a change** (`file_system/git/wiring.rs`): the `GitStateSink` trait the app implements, and
   `no_git_state_sink` for a session with no window.
 - **Filling in commit counts** (`apps/desktop/src-tauri/src/file_system/git/commit_counts.rs`):
@@ -70,7 +75,7 @@ by string prefix, so it left with the caller rather than waiting for another.
 **A `testing`-gated method on `GitPortal` spends nothing here**, which is why the scripted watcher arrived without a
 conversation: `with_scripted_watcher` and `fire_watcher` are methods on a type in a private module (unmeasured, like
 every other `GitPortal` method), and the `GitWatcherBackend` trait plus both backends are `pub(crate)`. The count stands
-at 11 / 0 / 0 with them in place. ❗ That is not a loophole to route a real API through: an item a HOST calls in
+at 13 / 0 / 0 with them in place. ❗ That is not a loophole to route a real API through: an item a HOST calls in
 production is a root promise whatever it's attached to.
 
 Two gated items sit outside those numbers: `RecordingGitStateSink` and the whole `test_fixtures` module, both behind
@@ -218,7 +223,9 @@ the old set didn't.
 
 ❗ **`NoCache`, ❌ never the default `FileIdMap`.** The map pairs a rename's two halves by file id, and pays for it by
 walking and `stat`ing the whole watched tree at arm time, which for a recursive gitdir is every loose object.
-`is_repo_state_path` reads paths only, so the pairing buys nothing.
+`is_repo_state_path` reads paths only, so the pairing buys nothing. The config also turns off `follow_symlinks`, which
+only inotify reads: it walks the recursive gitdir to arm a watch per directory, and a link there mustn't take the walk
+elsewhere (#1538).
 
 ❗ **A linked worktree watches the COMMON gitdir.** Its `.git` is a FILE (gitlink) pointing at its own gitdir
 (`<common>/worktrees/<name>/`), which holds only `HEAD`, `index`, `logs/HEAD`, and the merge/fetch heads; every branch,
@@ -348,6 +355,34 @@ listing.
 - **Every `gix` call runs on `VolumeHost::runtime().spawn_blocking`**, ❌ never on the caller's async worker: a listing
   of a big repo is a blocking walk.
 
+### Portal paths are app paths; only the repo on the disk is native
+
+The portal's paths are app paths (`crates/cmdr-fs/DETAILS.md` § "App paths"), and gix's are native, so each crosses at
+one named place:
+
+- **In**: `classify_in` takes the `&AppPath` a `Volume` method got and splits it at its first `.git` by the app path's
+  own names (`path::split_app_at_dot_git`); only the worktree root crosses down (`to_native`) for gix's `discover`. A
+  `..` before the `.git` resolves nothing (`None`, so `NotFound`): the `std::path` split dropped it and asked gix about
+  another folder. Only a transition-bridge value can spell one.
+- **Out**: gix answers the canonical worktree root natively, and every row is app-path arithmetic below its `.git`
+  (`row_path::RowPath`, crossing once per listing with `from_native_unicode`), so on Windows a row reads
+  `C:/x/.git/branches/main` where `PathBuf::join` wrote `C:\x\…`. A name that is no name (`..`, an empty one, a `/` in a
+  tree name, a NUL: only a hostile repo lists one) is no row, logged at debug; `PathBuf::join` had made the parent
+  (`main/..`) or replaced the whole path (`/abs`). A root that isn't Unicode text (Linux bytes) keeps its rows' lossy
+  text (`RowPath::Lossy`) until escapes go live. A row's `redirectToPath` (a linked worktree, a submodule) crosses the
+  same way (`row_path::redirect_text`).
+- **Tree paths walk by `/` alone** (`tree::tree_names`, gix's `peel_to_entry`), and a tree name's extension is
+  `tree::extension_of`: both `Path`'s answers for POSIX text, on every OS, since a tree name may hold a `\`.
+- **Measured against the `std::path` mapping** (2026-11-21, 8,565 generated cases: the split, `root()`, every row and
+  redirect under 19 roots, the count pass's filter): no difference for a canonical root and real names. The ones left
+  are the refusals above, non-canonical native text (`/x//r`, a trailing `/`; gix and the host canonicalize first), and
+  a root holding an escape-range code point, whose commit rows get no counts.
+- **What still crosses the bridge** (`volume::host_app_path`, `legacy_unchecked`, the crate's one call): the host's
+  `std::path` values, a commit row's path for `GitPortal::commit_rows_with_counts` and a portal root that isn't Unicode
+  text in `GitPortalVolume::new`. `portal_route` keeps its `std::path` split, since the app's routing orders route
+  boundaries by that root's `components()`. All three go when the app's git wiring and routing speak app paths. No typed
+  twin sits beside them: the capped surface takes no item without a caller (§ "The public surface is capped").
+
 ### `GitPortal`: the value that owns the mutable state
 
 `GitPortal` (`portal.rs`) holds the `RepoCache`, the per-repo watcher registry, the `GitStateSink` that registry reports
@@ -393,9 +428,9 @@ without more, the user would read "This repo looks damaged" (`CorruptRepo`) abou
 after; one that moved means some page read in between may have been zeros, so the operation answers
 `FriendlyGitErrorKind::VolumeGone` (the host words it as "the drive with this repo went away") and drops the repo's
 cached status. The watches sit at every entry point a host reaches, inside a `GuardedRead` (which also carries the stop
-flag of § "Letting go of a volume that's about to unmount"): `repo_info`, `list_status`'s walk, every `GitPortalVolume`
-call (its `blocking` wrapper), and `GitPortal::category_rows`; `commit_rows_with_counts` takes a bare watch (its rows
-then stay pending). The watcher's recompute and the chip's handshake go through `repo_info`.
+flag of § "Letting go of a volume that's about to unmount"): `repo_info`, `list_status`'s walk, `path_status`, every
+`GitPortalVolume` call (its `blocking` wrapper), and `GitPortal::category_rows`; `commit_rows_with_counts` takes a bare
+watch (its rows then stay pending). The watcher's recompute and the chip's handshake go through `repo_info`.
 
 - **No memo stores what a watch refused.** The status cache and the snapshot-dates memo are content- or mtime-keyed and
   would otherwise serve zeros for good, so both skip the insert when the walk under them tripped.
@@ -458,7 +493,7 @@ approver"), which:
 Every portal lookup that can legitimately find nothing answers `Lookup<T>` (`Result<Option<T>, FriendlyGitError>`, in
 `lib.rs`): `Ok(None)` means "that path isn't in this snapshot", `Err` means the repo couldn't answer at all.
 `found_or_not_found` folds the first into `VolumeError::NotFound` carrying the path the caller asked for, which is what
-the transfer layer renders as the user's own file name, and the second into `VolumeError::FriendlyGit` with the
+the transfer layer renders as the user's own filename, and the second into `VolumeError::FriendlyGit` with the
 git-specific repair copy.
 
 Four things resolve to `Ok(None)`: a name `gix`'s tree walk doesn't find (`tree::resolve_tree_at`, `get_tree_entry`,

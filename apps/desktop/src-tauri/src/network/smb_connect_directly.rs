@@ -141,7 +141,7 @@ fn read_mount(mount_path: &str) -> MountRead {
     }
     // No SMB mount there. Whether the root exists at all is what separates a share
     // that just went away from a volume that never was one.
-    if std::path::Path::new(mount_path).exists() {
+    if crate::volumes::os_mount_path(mount_path).exists() {
         MountRead::NotSmb
     } else {
         MountRead::Gone
@@ -161,7 +161,7 @@ async fn find_mounted_share_within(
     if volume.backend_kind() == cmdr_fs::volume::BackendKind::Smb {
         return Err(UpgradeResult::Success);
     }
-    let mount_path = volume.root().to_string_lossy().to_string();
+    let mount_path = volume.root().as_std_legacy().to_string_lossy().to_string();
     let path = mount_path.clone();
     // ❗ Only this read is bounded, ❌ never the whole flow: the saved-password door
     // goes on to wait for the person's answer to the Keychain consent dialog.
@@ -238,8 +238,14 @@ pub(crate) async fn connect_directly(volume_id: &str) -> UpgradeResult {
     // warm up, so nobody is asked for a password they already saved.
     let discovered = discover_server(&info.server, HOSTNAME_WAIT).await;
     let display_name = friendly_server_name(&info.server);
-    let Some((username, password)) =
-        get_keychain_password(&info.server, discovered.hostname.as_deref(), info.port, &info.share).await
+    let Some((username, password)) = get_keychain_password(
+        &info.server,
+        discovered.hostname.as_deref(),
+        info.port,
+        &info.share,
+        &mount_path,
+    )
+    .await
     else {
         log::info!("No stored credentials found, requesting credentials from user");
         let hint = info.username.clone();

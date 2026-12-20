@@ -22,9 +22,10 @@
 //! The device-lifecycle sequence a user would have seen is
 //! `connection::events::device_lifecycle_test`.
 
+use cmdr_fs::app_path;
 use std::future::Future;
 use std::ops::ControlFlow;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::Arc;
 
@@ -36,6 +37,7 @@ use crate::connection::MtpConnectionManager;
 use crate::connection::events::no_device_events;
 use crate::testing::{ConnectedDevice, connect_virtual_device, device_lock, recording_registrar, volume_for};
 use crate::volume::MtpVolume;
+use crate::volume::test_paths::child;
 use cmdr_fs::volume::WriteMode;
 
 /// How many files the walked directory holds.
@@ -75,7 +77,7 @@ async fn recording_walk_fixture() -> (
 async fn a_walk_over_a_directory_reports_nothing_however_many_entries_it_holds() {
     let _guard = device_lock().await;
     let (listings, manager, device, volume) = recording_walk_fixture().await;
-    let dir = Path::new("/host-seam");
+    let dir = app_path!("/host-seam");
 
     volume
         .create_directory(dir)
@@ -84,7 +86,7 @@ async fn a_walk_over_a_directory_reports_nothing_however_many_entries_it_holds()
     for i in 0..WALKED_FILES {
         volume
             .write_from_stream(
-                &dir.join(format!("file-{i:03}.txt")),
+                &child(dir, &format!("file-{i:03}.txt")),
                 WriteMode::CreateOrReplace,
                 StreamLength::Known(1),
                 Box::new(BytesStream::new(b"x".to_vec())),
@@ -111,7 +113,7 @@ async fn a_walk_over_a_directory_reports_nothing_however_many_entries_it_holds()
         "a listing is a READ: it crossed every entry and must tell the panes nothing"
     );
 
-    let one = dir.join("file-000.txt");
+    let one = child(dir, "file-000.txt");
     volume.get_metadata(&one).await.expect("stat one entry");
     assert_eq!(
         listings.change_count(),
@@ -173,6 +175,54 @@ async fn a_walk_over_a_directory_reports_nothing_however_many_entries_it_holds()
     assert!(
         matches!(&changes.last().expect("the delete").2, DirectoryChange::Removed(name) if name == "file-000.txt"),
         "the last change is the delete, carrying the name the cache removes by"
+    );
+
+    device.teardown(&manager).await;
+}
+
+/// A new folder or upload whose typed name spells a device name with escapes (a literal
+/// `U+10FEE9`, as the bridge escapes it) still patches its pane: the patch looks the new
+/// object up by the typed name, as a stat does, ❌ never by the device's decoded spelling,
+/// which read back as app text names nothing.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_new_object_whose_name_needs_an_escape_patches_its_pane() {
+    let _guard = device_lock().await;
+    let (listings, manager, device, volume) = recording_walk_fixture().await;
+    let dir = app_path!("/host-seam-escaped");
+    volume.create_directory(dir).await.expect("creating the folder");
+    // The bytes of U+10FEE9 (F4 8F BB A9), one byte escape each.
+    let escaped = "\u{10FEF4}\u{10FE8F}\u{10FEBB}\u{10FEA9}";
+    let folder_text = format!("/host-seam-escaped/dir-{escaped}");
+    let file_text = format!("/host-seam-escaped/file-{escaped}.txt");
+    let folder = app_path::AppPath::from_normalized(&folder_text).expect("the canonical spelling of that device name");
+    let file = app_path::AppPath::from_normalized(&file_text).expect("the canonical spelling of that device name");
+
+    volume
+        .create_directory(folder)
+        .await
+        .expect("creating the escaped folder");
+    volume
+        .write_from_stream(
+            file,
+            WriteMode::CreateOrReplace,
+            StreamLength::Known(1),
+            Box::new(BytesStream::new(b"x".to_vec())),
+            &|_| ControlFlow::Continue(()),
+        )
+        .await
+        .expect("uploading the escaped file");
+
+    let added: Vec<String> = listings
+        .changes()
+        .into_iter()
+        .filter_map(|(_, _, change)| match change {
+            DirectoryChange::Added(entry) => Some(entry.name),
+            _ => None,
+        })
+        .collect();
+    assert!(
+        added.contains(&"dir-\u{10FEE9}".to_string()) && added.contains(&"file-\u{10FEE9}.txt".to_string()),
+        "both new objects reach the pane as an `Added` row under the device's name, got {added:?}"
     );
 
     device.teardown(&manager).await;

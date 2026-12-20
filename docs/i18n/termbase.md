@@ -93,7 +93,9 @@ fork table `apps/desktop/scripts/i18n-en-overlays.test.ts` mirrors.
   `Windows` keeps the OS name out of `window`, which still reads "close all windows". When no phrase tells the senses
   apart (the bare label `Archive` names the zip noun in one key and archiving a chat in another), an entry can be
   `{ "key": "<message key>", "why": "…" }` instead of a form: it excludes that one key, which must exist in the English
-  catalog. An `exceptions` entry for that key then turns stale, so drop it.
+  catalog. An `exceptions` entry for that key then turns stale, so drop it. The term-consistency check reads these too:
+  a key excluded this way never groups with same-English keys the concept still names, so no locale needs an allowlist
+  entry for that split.
 - `sense` (required): one sentence, what this concept means in Cmdr. Split one English word into several concepts when
   it has several senses (`browse-file-picker` vs `browse-archive`), give each a `match` as specific as possible (they
   may overlap; the brief shows both), and link them with `distinct`.
@@ -146,10 +148,10 @@ fork table `apps/desktop/scripts/i18n-en-overlays.test.ts` mirrors.
 - `windows` / `other` (optional): per-OS forms, `{ chosen, accept?, proseAccept?, avoid?, note? }` (same field rules as
   the ruling's own), for a concept a Windows or Linux UI names differently from macOS (Portuguese Windows says "Excluir"
   where a macOS ruling may list it under `avoid`). The drift check judges a platform block's `windows` branch against
-  `windows` and its `other` branch (Linux, plus Windows where the block has no `windows` branch) against `other`, each
-  REPLACING the base forms for that branch; a branch whose OS has no forms, a `macos` branch, and a plain value all meet
-  the base ruling. `exceptions` and `decision` stay ruling-wide. The brief prints them beside the base form. Add them
-  only once a translated branch needs them; no locale carries any yet.
+  `windows` and its `other`, `linuxGnome`, and `linuxKde` branches (Linux, plus Windows where the block has no `windows`
+  branch) against `other`, each REPLACING the base forms for that branch; a branch whose OS has no forms, a `macos`
+  branch, and a plain value all meet the base ruling. `exceptions` and `decision` stay ruling-wide. The brief prints
+  them beside the base form. Add them only once a translated branch needs them; no locale carries any yet.
 - A concept this locale deliberately keeps English still gets an entry, with `chosen` = the English form.
 - A locale may omit concepts it has no ruling for; the brief then says "no ruling" for it.
 
@@ -195,7 +197,7 @@ A locale's typography, which the brief prints beside its digest and `i18n-mechan
   flag), with a one-line `why`. The pattern runs over the scanned text ("What the scanner reads" under § Tooling), where
   an insert is U+FFFC, so a rule can require a space next to one. Macros name what a rule wants at an insert (a lone
   brace is invalid in `u` mode, so no real regex means one):
-  - `{@name}`: a value Cmdr can't know (a file name, a path, a host, a reason): its first sound, gender, and ending are
+  - `{@name}`: a value Cmdr can't know (a filename, a path, a host, a reason): its first sound, gender, and ending are
     unknown, so this is what an article or suffix hedge targets.
   - `{@number}`: a count or a quantity Cmdr formats (`#`, `{countText}`, a size, a date, a duration).
   - `{@token}`: a value from a closed set Cmdr supplies (`{system_settings}`, `{localNetwork}`, a key chip, a verb).
@@ -227,7 +229,7 @@ A `###` section whose `##` parent also matches is left out, since the parent's b
 
 ## Tooling
 
-### `pnpm i18n:brief` (`apps/desktop/scripts/i18n-brief.ts`, assembly in `i18n-brief-lib.ts`, key selection in `i18n-brief-select.ts`, memory in `i18n-brief-memory.ts`, the per-OS key note in `i18n-brief-per-os.ts`, the word diff and current-value lines in `i18n-brief-changes.ts`, the run-directory and frozen-macOS notes in `i18n-brief-run.ts`)
+### `pnpm i18n:brief` (`apps/desktop/scripts/i18n-brief.ts`, assembly in `i18n-brief-lib.ts`, key selection in `i18n-brief-select.ts`, memory in `i18n-brief-memory.ts`, the per-OS key note in `i18n-brief-per-os.ts`, the word diff and current-value lines in `i18n-brief-changes.ts`, the run-directory notes in `i18n-brief-run.ts`)
 
 - `--lang nl` | `--lang nl,de` | `--lang all` (every full translation; overlays are refused).
 - Key selectors, which narrow each other when combined: `--keys a.b.c,servers.sheet.*` (exact keys or `*` globs; a
@@ -243,10 +245,9 @@ A `###` section whose `##` parent also matches is left out, since the parent's b
   proposal, or process feedback to the report. Each locale's own files can't race, so they stay as usual.
 - `--out <file>` (`-` for stdout), `--stats` (chars and rough tokens per section, to stderr). Without `--out`, the brief
   goes into each language's run directory, `_ignored/i18n-work/<tag>/<timestamp>/` in the checkout (gitignored, so
-  neither git nor the doc checks see it, and per run, so parallel translators never share a file name), beside
+  neither git nor the doc checks see it, and per run, so parallel translators never share a filename), beside
   `keys.txt`, the batch. The header names the directory, the `values.json` to write there, and the batch-scoped
-  `pnpm i18n:check-locale <tag> --keys-file <dir>/keys.txt`. A key whose macOS text the frozen copy baseline holds gets
-  a note saying so, plain values included, with the `ACCEPTED_TRANSLATION_CHANGES` path for a wrong one.
+  `pnpm i18n:check-locale <tag> --keys-file <dir>/keys.txt`.
 - `--exclude-target-values`: a blind run for A/B tests. Withholds the batch keys' current translations and the decision
   excerpts (a section citing a batch key discusses exactly those translations), drops a ruling's batch-key `exceptions`
   and its `decision` pointer, and redacts the batch's shipped values, whole or clause by clause (10+ chars), wherever
@@ -274,10 +275,10 @@ Sections, each selected by the batch:
    shows up as work instead of passing for settled. A search keyword list gets a one-line note instead (§ Search keyword
    lists below). A per-OS value gets a note naming which OS reads each of its branches, that OS's pile folders, and
    which branch macOS reads (its translation stays). A per-OS batch says each repeated thing once
-   (`i18n-brief-changes.ts` and the two note modules): the per-OS and frozen-macOS notes are full on the first key that
-   carries each and one line after, an English that only became a block says which branch is the old text where the diff
-   would repeat the value, and a half-done value shows only its translated branches. Why: every model turn re-reads the
-   brief, and an 88-key per-OS batch went from about 108k to 81k tokens (2026-11-13).
+   (`i18n-brief-changes.ts` and the per-OS note module): the per-OS note is full on the first key that carries it and
+   one line after, an English that only became a block says which branch is the old text where the diff would repeat the
+   value, and a half-done value shows only its translated branches. Why: every model turn re-reads the brief, and an
+   88-key per-OS batch went from about 108k to 81k tokens (2026-11-13).
    - Regional overlays, when a target language has one (`es-419` for `es`): the batch keys it already forks (values
      withheld in a blind run), that a value using a form it replaces needs a fork, and the
      `pnpm i18n:apply --lang <overlay>` call that writes a fork stamped with the hash of the base value it overrides.
@@ -310,16 +311,14 @@ The translator's one write path into a catalog. `--lang <tag> --values <file.jso
   exactly.
 - `--values` defaults to `values.json` in the language's newest run directory, and the expected keys to the `keys.txt`
   beside the values file.
-- The values file maps key → a string (the whole value), `{ "macos"?, "windows"?, "other"? }` (a per-OS value given
-  branch by branch: a branch left out keeps what that OS reads in the catalog now), or `null` (an overlay drops its
-  fork). `"@<key>": { "sameAsSourceJustification": "…" }` records a justification, ARB-style as in the catalogs.
+- The values file maps key → a string (the whole value),
+  `{ "macos"?, "windows"?, "linuxGnome"?, "linuxKde"?, "other"? }` (a per-OS value given branch by branch, naming only
+  branches the source has: a branch left out keeps what that OS reads in the catalog now), or `null` (an overlay drops
+  its fork). `"@<key>": { "sameAsSourceJustification": "…" }` records a justification, ARB-style as in the catalogs.
 - The whole batch is planned first, and one refused value writes nothing. Refused: a key English lacks; a key a full
   translation's catalog lacks (it names the `sync-locale-keys.ts` call); placeholder/tag parity, ICU validity and
-  raw-family apostrophes, the per-OS block shape, and plural coverage, each by the ERROR-class check's own function; a
-  `macos` text the frozen baseline holds (`frozenMacosIssue`), unless the values file gives the key
-  `"@<key>": { "macosChangeReason": "…" }`, which records an accepted change in the catalog's own
-  `src/lib/intl/__fixtures__/macos-copy-accepted/<tag>.json` (an overlay keeps its own; a value back at the frozen text
-  drops its entry); for an overlay, a fork identical to what it overrides, or one carrying a justification.
+  raw-family apostrophes, the per-OS block shape, and plural coverage, each by the ERROR-class check's own function; for
+  an overlay, a fork identical to what it overrides, or one carrying a justification.
 - Stamping: `@key.sourceHash` becomes the hash of the source (`en`, or an overlay's layered base); a value or hash that
   moves drops `reviewed` and `sameAsSourceJustification`, as `--restamp` does. A per-OS value with a branch still
   byte-identical to English is written but keeps its old stamp, so it stays on the stale list, unless the file justifies

@@ -14,11 +14,20 @@ backend behavior, you MUST add: (a) a Tauri command on the Rust side (see the mi
 setting looks "structural" (like re-opening a TCP connection, rebinding a port, swapping a thread pool), still
 live-apply. Reconnect, rebind, restart the worker, whatever it takes. **MUST.** No exceptions.
 
-⚠️ **"The backend reads it fresh" is not always an escape from this.** Two `askCmdr.*` settings genuinely need no case
-(`interactiveModel` and `chatMemorySize` are read on each send), but the three that drive the proactive loop
-(`proactive`, `wakeDelay`, `wakeToast`) do: there is no send to read them fresh at, only a timer parked on the wake
-loop's own thread. They push `askCmdrWakeSettingsChanged()`, and the loop re-reads. Before deciding a backend setting
-needs no case, ask what re-reads it and when — a sleeping consumer never does.
+⚠️ **A key the backend reads fresh from `settings.json` takes no applier case: the backend follows it itself.**
+`settings::store_watch` (Rust) listens to the store plugin's own `store://change` event and, for each key in its
+`fresh_key_move` table, saves the shared store to disk at once and then tells the key's owner (Ask Cmdr's switch:
+readiness refresh and stopping turns; `proactive` / `wakeDelay`: the wake loop re-arms). Before deciding a backend
+setting needs no case, ask what re-reads it and when: a sleeping consumer never does, so it needs a `FreshKeyMove`.
+
+Decision/Why the backend and not the window (#1194): the frontend can't make "the file holds it, then the backend
+re-reads" reliable. Only the main window runs the applier, so a change made in the Settings window reached it through
+`settings:changed` before that window's debounced save, and the applier's push re-read the old file (Ask Cmdr switched
+off stayed `ready`, a running turn kept going). A window that saves and THEN broadcasts drops the broadcast if it closes
+in between, and a push from the changing window can't cover MCP or a window closed inside its debounce. The store event
+fires in Rust on the one IPC that already went out (`setSetting` hands the key to the store at once), from any window.
+The Rust save writes the plugin's own memory, the same write it makes at quit, so it never fights a window's later
+debounced save: both write the same store.
 
 ## Purpose
 
@@ -68,11 +77,11 @@ Each entry is authored as a `SettingDefinitionSource` (in `types.ts`) carrying:
 ### i18n: the registry stores message KEYS, resolved through `t()`
 
 **Decision / why.** Settings copy is translation-ready: `settings-registry.ts` stores message KEYS, and the rendered
-text lives in `messages/en/settings.json` (the i18n catalog), not inline. `resolveDefinition` turns each authored
-`SettingDefinitionSource` into a `SettingDefinition` whose `label`, `description`, and enum-option `label`s are
-**getter-backed**: reading `getSettingDefinition(id).label` calls `tString(labelKey)` at read time. This was the
-cleanest shape because it leaves the entire `getSettingDefinition(...).label` / `.description` consumer surface (the
-section components, the search index in `settings-search.ts`, the MCP YAML bridge in `mcp-main-bridge.ts`,
+text lives in `messages/en/settings.json` (the i18n catalog), not inline. `resolveDefinition` (`settings-resolve.ts`)
+turns each authored `SettingDefinitionSource` into a `SettingDefinition` whose `label`, `description`, and enum-option
+`label`s are **getter-backed**: reading `getSettingDefinition(id).label` calls `tString(labelKey)` at read time. This
+was the cleanest shape because it leaves the entire `getSettingDefinition(...).label` / `.description` consumer surface
+(the section components, the search index in `settings-search.ts`, the MCP YAML bridge in `mcp-main-bridge.ts`,
 `AdvancedSection`) unchanged — zero call-site churn — while moving the copy into the catalog. Getters also give the
 right reactivity semantics for free: a `t()` read in markup re-renders on a locale change, and a read in plain `.ts` is
 a snapshot (the same semantics the transfer pilot uses). An empty description (no `descriptionKey`) resolves to `''`.
@@ -84,6 +93,25 @@ reactive; why a description is a text sink: `../shortcuts/DETAILS.md` § Shortcu
 a key the user moved, or a dangling "with". ❌ Never a literal key in a catalog value: the copy row either passes the
 key or doesn't name one. A key that isn't a command's (the global go-to-latest hotkey) is rendered by its section from
 the setting, and the registry keeps keyless text for search and agents.
+
+**Where the description shows** is the registry's call, so a row opts in without its section changing.
+`descriptionInTip` on the source picks one of four shapes:
+
+- No `descriptionKey` (or `descriptionWithKey`): no description. The row renders no empty paragraph.
+- `descriptionKey` alone: under the label, in the label column (the default).
+- `descriptionKey` + `descriptionInTip: true`: an ⓘ `InfoTip` after the label carries it, nothing inline.
+- `descriptionKey` + `descriptionInTip: { summaryKey }`: a short line under the label and the ⓘ holding the detail.
+
+The resolved definition keeps `description` as the FULL text whatever the placement, so search, the MCP bridge, and
+agents read the same thing, and adds `descriptionPlacement` (`'inline' | 'tip'`) and `summary` (`''` when none). Search
+indexes the summary too. While Settings search has a query, a tip's text shows under the label and the ⓘ steps aside:
+search matches description text (in translated locales too), so a hit on hidden words would read as a wrong result. Both
+renderers (`SettingRow` and `AdvancedSection`'s auto-rendered rows) take that rule from one pure helper,
+`components/description-placement.ts`. A section's rich `descriptionContent` snippet always shows under the label too.
+Only `disabledNote` renders under the whole row, outside the label column, so the disabled row's dimming doesn't reach
+it. The ⓘ's accessible name is `settings.control.moreAbout`. No control points `aria-describedby` at the description
+today, so the tip's text is reached through the ⓘ button (focus opens it). `settings-resolve.ts` holds
+`resolveDefinition`, split out of the registry so its tests can feed it authored sources directly.
 
 **Why `section` stays English.** The `section: string[]` array is a STRUCTURAL identity used for routing
 (`SettingsContent`), the section tree (`buildSectionTree`), section matching (`getSettingsInSection`), and search's
@@ -152,6 +180,13 @@ what a user CHANGED, so it can measure deviation but never adoption. The dashboa
 key against the defaults that shipped in that install's app version, from a manifest generated out of this registry
 (`apps/desktop/scripts/gen-analytics-defaults-lib.ts`, enforced by the `settings-defaults` check). Nothing here has to
 change for it, but a default flip now also moves an analytics artifact.
+
+**State vs preference is a typed tag.** `SettingDefinition.kind: 'state'` marks remembered UI or onboarding state (hint
+flags, nudge stamps, `onboarding.*`, a group left open); absent means a preference. It drives analytics only: the
+manifest lists tagged ids as `stateKeys` (`apps/desktop/scripts/DETAILS.md` § The defaults manifest), and the dashboard
+reads them there, never from an id pattern like `*Seen`. A switch the person flips to silence something
+(`fileExplorer.suppressQuickLookHint`, `fileViewer.suppressBinaryWarning`) is their chosen behavior, so it stays a
+preference.
 
 Mechanics (`settings-store.ts`):
 
@@ -368,8 +403,8 @@ mirror-in-multiple-sections pattern, and the AI hybrid-section split live in `se
 ### Components (`components/`)
 
 Reusable setting-row primitives (`SettingRow`, `SettingSwitch`, `SettingSelect`, `SettingSlider`, etc.) plus
-`SettingsSidebar` / `SettingsContent` / `SectionSummary`. See `components/CLAUDE.md` for the file map, the 50-50
-split-layout rule, and the `SettingPasswordInput` store-driven vs controlled modes.
+`SettingsSidebar` / `SettingsContent` / `SectionSummary`. See `components/CLAUDE.md` for the file map, the row layout
+rule, and the `SettingPasswordInput` store-driven vs controlled modes.
 
 ### Other files
 
@@ -604,12 +639,6 @@ empty-card bug for non-registry and mirrored rows.
 **Decision / why: a non-setting row is a `SearchableRow`, never a setting.** See § "Searchable rows" below; a card that
 renders one puts its id in the card's `anyVisible(...)` guard exactly like a setting's.
 
-**Decision / why: a page with no control is anchored by one of its ROWS.** `File systems > Servers (SFTP, WebDAV)`
-renders one list (the trusted SSH host keys, a Forget button per row) and no setting at all, so nothing in the registry
-would put it in the sidebar. The row that describes that list says `anchorsSection` instead, and `buildSectionTree`
-creates the node for it. See § "Searchable rows" below for the field. ❌ Don't reach for it when the page HAS a control:
-that control's `section` already carries the page, and a second source of the node is how two disagree.
-
 **Decision / why: "subsection" stays the level-2 nav term.** The card axis is named `cardKey` (not `subsection`),
 because `subsection` already means the level-2 nav entry (`SettingsSection.subsections`, the page you click). The
 terminology group → subsection → card holds; cards are not a fourth `section[]` element (that would spawn a spurious nav
@@ -655,20 +684,15 @@ A `SearchableRow` (`types.ts`) gives such a row a searchable identity without mo
 - **What they never do**: decide what renders. Sections stay free-form Svelte and own their markup. That separation is
   why the empty-card bug can't come back through this: a row is one more id in the SAME `shouldShow` predicate the frame
   and the rows already share, never a second source of truth for visibility.
-- **Anchoring a page (`anchorsSection`)**: the one exception to "a row adds no nav entry". A page whose whole content is
-  action rows has no setting to create its node, so one of its rows opts in with
-  `anchorsSection: { after: '<sibling subsection>' }` and `buildSectionTree` creates the node, still pushing nothing
-  into `section.settings`. `after` exists because sibling order is otherwise registry order and an anchored page has no
-  registry position; an `after` naming no sibling puts the page last. `Servers (SFTP, WebDAV)` is the only user.
-  `searchable-rows.test.ts` fails if an anchoring row names a page that DOES carry a setting, or if the sibling order
-  drifts.
+- **So every page needs a setting**: a row's page must already be in the tree, or the row is unreachable
+  (`searchable-rows.test.ts` fails on one). A page of action rows alone would need a way for a row to create its node;
+  the `anchorsSection` field that did was removed once no page used it (git has it).
 
 **Decision / why not a hidden setting.** The predecessor was `indexing.indexSize`: a `hidden: true` registry entry with
 its own `SettingsValues` key, `type: 'boolean'`, `default: false`, that nothing ever read or wrote, modeled only because
 `SettingId = keyof SettingsValues`. It worked, and it lied — a fake setting in the store's type surface, invisible to
 every reader as anything else. One instance was tolerable; the ~15 rows users can reasonably search for were not. ❌ The
-same reasoning forbids a fake setting for a whole PAGE: `anchorsSection` on a real row does that job without a
-`SettingsValues` key.
+same reasoning forbids a fake setting to put a whole PAGE in the sidebar.
 
 **Decision / why `row:` prefixed ids.** Row ids and setting ids share one namespace (`shouldShow` takes a `string`), so
 a collision would silently make a row masquerade as a setting. The prefix makes them disjoint by construction: no
@@ -878,7 +902,17 @@ gave for an unreadable blob); v6 renames `onboarding.fullDiskAccessChoice`'s ope
 `unanswered`; v7 drops a stored `advanced.updateCheckInterval` of exactly one hour, the old default that pre-sparse
 files pinned, so the three-hour default applies (it also resets someone who picked one hour on purpose, which can't be
 told apart and costs them one settings visit); v8 deletes a leftover plaintext `ai.openaiApiKey` (from releases before
-AI keys moved to the OS secret store) without reading it, and is due to become a no-op on or after 2027-01-14.
+AI keys moved to the OS secret store) without reading it, and is due to become a no-op on or after 2027-01-14; v9 drops
+a stored `mediaIndex.enabled: true` where there's no image engine (#1001); v10 folds `network.timeoutMode` (Normal /
+Slow network / Custom) and `network.customTimeout` (seconds) into the one `network.timeout` stepper (ms), keeping the
+timeout each person ran with (Normal 15 s writes nothing as it's the default, Slow network 45 s, Custom its own number
+clamped to the stepper's range) and deleting both legacy keys. Only the frontend reads the timeout (it rides each
+network IPC call), so v10 needs no Rust-side rule. v11 (#1305) moves `fileOperations.macOnlyFiles` to
+`fileOperations.osJunkFiles` (the toggle skips one merged set of macOS, Windows, and Linux clutter on every OS, #1416),
+carrying a valid `include` / `skip` / `ask` unless the new key already holds one, and deletes the old key. The merged
+set holds the `.DS_Store` and `._*` the old key skipped, so every machine's choice keeps its meaning (a `skip` widens to
+the other OSes' names, which needs no further step). Only the frontend reads it (it rides each transfer's IPC call), so
+v11 needs no Rust-side rule either.
 
 A migration that changes a BACKEND-read setting also needs the same rule applied Rust-side (v3:
 `media_index::gate::scope_from_settings`), because the backend reads `settings.json` at startup and would otherwise see

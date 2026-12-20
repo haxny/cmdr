@@ -26,6 +26,17 @@ switcher row each key on a place.
 - **App paths are the account's**, `s3://<key id>@<host>:<port>/<bucket>/<key>`, and a place's root hangs under that
   prefix (`/` or `/<bucket>`). So one object has one app spelling whichever place reached it, and a bucket place refuses
   another bucket's path (`RemoteRoot`'s containment check).
+- **Every body speaks typed app paths** (`cmdr_fs::app_path`, `crates/cmdr-fs/DETAILS.md` § "App paths"); the key layer
+  stays text, and the two meet only in `paths.rs`: `resolve` (`RemoteRoot::to_remote`, then the beside-folder map) going
+  down, `row_path` coming back. ❗ A row's `FileEntry.path` is `RemoteRoot::to_app_path`'s text
+  (`<prefix><normalized server path>`), ❌ never the typed `to_app`'s, as in SFTP, WebDAV, and NFS: a key holding an
+  escape-range code point keeps its literal row text, byte for byte what it always was (pinned as literal strings,
+  `paths_test::a_rows_text_is_the_normalized_server_path_under_the_prefix`), and goes through the listed-text door both
+  ways (#1310, `crates/cmdr-fs/DETAILS.md` § "App paths"), so its patch and every request name it as listed
+  (`paths_test::a_listed_escape_range_key_is_reached_as_listed`). `Volume::root` answers the typed root `paths::Place`
+  builds once at connect, the same text as `RemoteRoot::app_root`; a bucket or key id holding a NUL or an escape-range
+  code point (U+10E800–U+10EFFF, U+10FE80–U+10FEFF) refuses the connect before the probe (`NoSuchBucket` /
+  `KeysRejected`, pinned by `paths_test::a_place_the_app_path_cant_hold_refuses_the_connect`): no provider allows one.
 - **Two places of one account each hold their own client.** Sharing one is an optimisation for later; nothing depends on
   it.
 - **The account root needs `ListBuckets`.** A bucket-scoped key (R2 non-admin tokens, B2 keys without
@@ -80,12 +91,26 @@ keys and the rights. `integration_test.rs` pins both servers' answers.
 ## Listing and stat
 
 - **The account root**: `ListBuckets`, every page (AWS paginates past 10,000), buckets as folders carrying their
-  creation date as `created_at`.
+  creation date as `created_at` and the reserved icon id `network:bucket` (`query.rs::BUCKET_ICON_ID`), which the
+  frontend draws as its own bucket glyph (`apps/desktop/src/lib/glyph-icons.ts`), ❌ never an OS folder icon.
+- **`..` out of a place's top folder** (the account root to the Servers list, a bucket place to its account's bucket
+  list) is the app's answer, not this crate's: `apps/desktop/src-tauri/src/network/DETAILS.md` § "`..` out of every
+  server's top folder".
 - **A folder**: `ListObjectsV2` with `prefix=<key>/` and `delimiter=/`, every page, `on_progress` after each page with
   the running tally (never per entry), cancel checked between pages. `listing.rs` turns a page into children:
   `CommonPrefixes` are folders; the folder's own marker (the key `<key>/` itself) is left out; a key with a `/` past the
   prefix (a child's marker, or a server that ignored the delimiter) names a folder, once; an empty, `.`, or `..` name is
-  left out (unaddressable). `settle` then works on every page at once (a file and its folder can straddle a page break).
+  left out and counted (`PageChildren::unaddressable`, one `debug` line per listing). `settle` then works on every page
+  at once (a file and its folder can straddle a page break).
+- ❗ **Keys aren't paths**: `a/b`, `a//b`, `a/./b`, and `a/../b` are four objects, but an app path has one spelling for
+  them all (`…/a/b`), and an operation on it maps to the key `a/b` alone (`RemoteRoot` normalizes on the way down). So
+  the other three never list: their segment under `a/` is empty, `.`, or `..`. They stay unreachable from the app (a
+  copy of `a` leaves them behind, as before), and a folder holding only such keys lists empty and refuses its delete
+  with `VolumeError::HoldsUnlistedItems` (`listing::FolderContents::OnlyUnaddressable`, read off the delete's one capped
+  listing; a page that stops short stays a plain `NotEmpty`), which the dialog words as "looks empty, but the storage
+  keeps items in it under names Cmdr can't show". ❗ Those keys are real objects: ❌ never deleted for the person. The
+  listing itself says nothing yet: telling the pane "N items can't be shown" needs a count on the listing result, which
+  no backend carries (`docs/specs/app-path-plan.md` milestone 6). Pinned by `key_collision_test.rs` over `fake_s3.rs`.
 - **A file beside a folder of its name lists as `<name> (file)`.** S3 allows `notes` beside `notes/…`, but a pane row is
   one path: the frontend keys rows, selection, the listing cache, and every operation by `path`, and Svelte throws on a
   duplicate key. Showing both under one name would need a row whose name isn't its path's last segment, which the app

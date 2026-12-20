@@ -2,13 +2,14 @@
 //!
 //! `cmdr-smb`'s own `write_stream_integration_test` covers what a write does with
 //! a source in general; this cell is here because its source is a second app
-//! backend, `LocalPosixVolume`, which is the pairing every local-to-share copy
+//! backend, `LocalVolume`, which is the pairing every local-to-share copy
 //! actually runs.
 //!
 //! Same gating as every SMB integration cell: `#[ignore]`d by default, so start
 //! the containers with `./apps/desktop/test/smb-servers/start.sh` and run
 //! `cargo nextest run smb_integration --run-ignored all`.
 
+use cmdr_fs::app_path::AppPath;
 use std::path::Path;
 use std::sync::atomic::Ordering;
 
@@ -17,7 +18,7 @@ use cmdr_fs::testing::TestDir;
 use super::smb_test_support::*;
 use cmdr_fs::volume::{StreamLength, WriteMode};
 
-/// A multi-MB local file streams onto the share through `LocalPosixVolume`'s
+/// A multi-MB local file streams onto the share through `LocalVolume`'s
 /// `open_read_stream` into `SmbVolume`'s `write_from_stream`: progress fires more
 /// than once (so the chunked path really ran) and the destination hashes equal to
 /// the source.
@@ -29,7 +30,9 @@ async fn smb_integration_write_from_stream_local_source_large_file() {
     let vol = make_docker_volume().await;
     let dir = test_dir_name();
     ensure_clean(&vol, &dir).await;
-    vol.create_directory(Path::new(&dir)).await.unwrap();
+    vol.create_directory(&cmdr_operations::testing::app_path_of(Path::new(&dir)))
+        .await
+        .unwrap();
 
     let size = 4 * 1024 * 1024; // 4 MB, spans multiple import chunks
     let data: Vec<u8> = (0..size).map(|i| ((i * 13) % 251) as u8).collect();
@@ -38,18 +41,21 @@ async fn smb_integration_write_from_stream_local_source_large_file() {
     std::fs::write(local_tmp.join("import-large.bin"), &data).unwrap();
 
     let local_vol =
-        cmdr_local::LocalPosixVolume::local_folder("local-src", local_tmp.to_path_buf(), crate::volume_host::host());
+        cmdr_local::LocalVolume::local_folder("local-src", local_tmp.to_path_buf(), crate::volume_host::host());
 
     let smb_path = format!("{}/import-large.bin", dir);
     let progress_calls = AtomicUsize::new(0);
     let last_bytes = AtomicU64::new(0);
 
-    let stream = local_vol.open_read_stream(Path::new("import-large.bin")).await.unwrap();
+    let stream = local_vol
+        .open_read_stream(&AppPath::legacy_unchecked(Path::new("import-large.bin")))
+        .await
+        .unwrap();
     assert_eq!(stream.total_size(), StreamLength::Known(size as u64));
 
     let bytes = vol
         .write_from_stream(
-            Path::new(&smb_path),
+            &cmdr_operations::testing::app_path_of(Path::new(&smb_path)),
             WriteMode::CreateOrReplace,
             StreamLength::Known(size as u64),
             stream,
@@ -99,13 +105,15 @@ async fn smb_integration_staged_write_of_a_name_at_the_byte_limit_lands() {
     let vol = make_docker_volume().await;
     let dir = test_dir_name();
     ensure_clean(&vol, &dir).await;
-    vol.create_directory(Path::new(&dir)).await.unwrap();
+    vol.create_directory(&cmdr_operations::testing::app_path_of(Path::new(&dir)))
+        .await
+        .unwrap();
 
     let data = b"a book, at last".to_vec();
     let local_tmp = TestDir::new("smb-long-name");
     std::fs::write(local_tmp.join("book.epub"), &data).unwrap();
     let local_vol =
-        cmdr_local::LocalPosixVolume::local_folder("local-src", local_tmp.to_path_buf(), crate::volume_host::host());
+        cmdr_local::LocalVolume::local_folder("local-src", local_tmp.to_path_buf(), crate::volume_host::host());
 
     for name in [
         format!("{}.epub", "a".repeat(250)),
@@ -115,9 +123,12 @@ async fn smb_integration_staged_write_of_a_name_at_the_byte_limit_lands() {
         let final_path = format!("{dir}/{name}");
         let temp = StagingTemp::mint(Path::new(&final_path), None);
 
-        let stream = local_vol.open_read_stream(Path::new("book.epub")).await.unwrap();
+        let stream = local_vol
+            .open_read_stream(&AppPath::legacy_unchecked(Path::new("book.epub")))
+            .await
+            .unwrap();
         vol.write_from_stream(
-            temp.path(),
+            &cmdr_operations::testing::app_path_of(temp.path()),
             WriteMode::CreateNew,
             StreamLength::Known(data.len() as u64),
             stream,
@@ -125,9 +136,13 @@ async fn smb_integration_staged_write_of_a_name_at_the_byte_limit_lands() {
         )
         .await
         .unwrap_or_else(|e| panic!("the share refused the temp {}: {e:?}", temp.path().display()));
-        vol.rename(temp.path(), Path::new(&final_path), false)
-            .await
-            .unwrap_or_else(|e| panic!("the share refused the landing onto {final_path}: {e:?}"));
+        vol.rename(
+            &cmdr_operations::testing::app_path_of(temp.path()),
+            &cmdr_operations::testing::app_path_of(Path::new(&final_path)),
+            false,
+        )
+        .await
+        .unwrap_or_else(|e| panic!("the share refused the landing onto {final_path}: {e:?}"));
 
         assert_eq!(
             hash_volume_file(&vol as &dyn Volume, Path::new(&final_path)).await,
@@ -136,7 +151,7 @@ async fn smb_integration_staged_write_of_a_name_at_the_byte_limit_lands() {
     }
 
     let names: Vec<String> = vol
-        .list_directory(Path::new(&dir), None)
+        .list_directory(&cmdr_operations::testing::app_path_of(Path::new(&dir)), None)
         .await
         .unwrap()
         .into_iter()
@@ -163,21 +178,26 @@ async fn smb_integration_staged_write_of_a_name_past_the_byte_limit_is_an_invali
     let vol = make_docker_volume().await;
     let dir = test_dir_name();
     ensure_clean(&vol, &dir).await;
-    vol.create_directory(Path::new(&dir)).await.unwrap();
+    vol.create_directory(&cmdr_operations::testing::app_path_of(Path::new(&dir)))
+        .await
+        .unwrap();
 
     let data = b"too long a name".to_vec();
     let local_tmp = TestDir::new("smb-too-long-name");
     std::fs::write(local_tmp.join("book.epub"), &data).unwrap();
     let local_vol =
-        cmdr_local::LocalPosixVolume::local_folder("local-src", local_tmp.to_path_buf(), crate::volume_host::host());
+        cmdr_local::LocalVolume::local_folder("local-src", local_tmp.to_path_buf(), crate::volume_host::host());
 
     // 150 Greek letters: 300 bytes, which a Windows server would hold (150
     // UTF-16 units) but a Linux one can't.
     let final_path = format!("{dir}/{}.epub", "αβγδε".repeat(30));
     let temp = StagingTemp::mint(Path::new(&final_path), None);
-    let stream = local_vol.open_read_stream(Path::new("book.epub")).await.unwrap();
+    let stream = local_vol
+        .open_read_stream(&AppPath::legacy_unchecked(Path::new("book.epub")))
+        .await
+        .unwrap();
     vol.write_from_stream(
-        temp.path(),
+        &cmdr_operations::testing::app_path_of(temp.path()),
         WriteMode::CreateNew,
         StreamLength::Known(data.len() as u64),
         stream,
@@ -187,11 +207,17 @@ async fn smb_integration_staged_write_of_a_name_past_the_byte_limit_is_an_invali
     .expect("the shortened temp fits");
 
     let refused = vol
-        .rename(temp.path(), Path::new(&final_path), false)
+        .rename(
+            &cmdr_operations::testing::app_path_of(temp.path()),
+            &cmdr_operations::testing::app_path_of(Path::new(&final_path)),
+            false,
+        )
         .await
         .expect_err("a 300-byte name can't land on a Linux share");
     assert!(matches!(refused, VolumeError::InvalidName(_)), "got {refused:?}");
 
-    vol.delete(temp.path()).await.unwrap();
+    vol.delete(&cmdr_operations::testing::app_path_of(temp.path()))
+        .await
+        .unwrap();
     ensure_clean(&vol, &dir).await;
 }

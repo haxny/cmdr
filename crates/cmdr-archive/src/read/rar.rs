@@ -20,6 +20,8 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use cmdr_fs::rt::Runtime;
+
 use super::error::ArchiveError;
 use super::extract::{SubtreeMember, SubtreeTx};
 use super::libarchive::{EntryMeta, LibArchive};
@@ -47,12 +49,13 @@ impl RarStore {
         inner: &str,
         total: u64,
         source: Arc<dyn ArchiveByteSource>,
+        runtime: &Runtime,
     ) -> Result<ArchiveEntryReader, ArchiveError> {
         if !self.members.contains_key(inner) {
             return Err(ArchiveError::NotFound(inner.to_string()));
         }
         let target = inner.to_string();
-        Ok(ArchiveEntryReader::spawn_with(total, move |tx| {
+        Ok(ArchiveEntryReader::spawn_with(runtime, total, move |tx| {
             stream_entry(source, &target, &tx);
         }))
     }

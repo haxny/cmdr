@@ -92,8 +92,10 @@ pub struct EjectContext<'a> {
     /// NSURL-derived ejectability for physical/DMG volumes. Always `false` for
     /// SMB and device volumes (those route via their own branches).
     pub is_ejectable: bool,
-    /// True if this is an SMB volume (any state: Direct, OsMount, Disconnected).
-    pub is_smb: bool,
+    /// True for a share: an SMB volume (any state: Direct, OsMount, Disconnected), or a volume
+    /// on a network filesystem mount, which Finder ejects by unmounting
+    /// (`eject::unmounts_like_a_share`). Wins over `is_ejectable`.
+    pub is_network_mount: bool,
     /// True if the volume is a remote server session Cmdr dials itself (SFTP,
     /// WebDAV), which detaches by dropping that session
     /// (`BackendKind::detaches_by_session_drop`).
@@ -120,7 +122,7 @@ pub fn decide_eject_action(ctx: &EjectContext) -> Result<EjectAction, EjectDecis
             volume_id: ctx.volume_id.to_string(),
         });
     }
-    if ctx.is_smb {
+    if ctx.is_network_mount {
         return Ok(EjectAction::DiskutilUnmount);
     }
     if ctx.is_ejectable {
@@ -199,6 +201,12 @@ pub enum EjectError {
         /// Who's holding the disk.
         holders: HolderScan,
     },
+    /// The OS wants an administrator's rights for this eject (Windows: locking or detaching a
+    /// mounted VHD). Nobody holds the drive, so ❌ never worded as "close what's using it".
+    NeedsAdministrator {
+        /// What Windows answered, for the log and the details line.
+        detail: String,
+    },
     /// The `diskutil` / `umount` subprocess (or a device provider's eject) didn't
     /// finish within the timeout. ❗ The unmount was NOT cancelled; it may still land.
     TimedOut,
@@ -258,6 +266,7 @@ impl std::fmt::Display for EjectError {
             }
             Self::UnmountRefused { holders, detail } => write!(f, "unmount refused ({holders}): {detail}"),
             Self::HeldBeforeEject { holders } => write!(f, "nothing was unmounted, since the disk is held ({holders})"),
+            Self::NeedsAdministrator { detail } => write!(f, "needs an administrator's rights: {detail}"),
             Self::TimedOut => f.write_str("timed out"),
             Self::NotResponding { step } => write!(f, "{step} didn't finish in time, so nothing was unmounted"),
             Self::Unexpected { detail } => write!(f, "unexpected: {detail}"),

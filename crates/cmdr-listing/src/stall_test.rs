@@ -7,9 +7,9 @@
 //! The engine's mount table puts `/` on a local disk, so a stall there names a
 //! drive; the app's real table is its own cell (`listing_host/mounts.rs`).
 
+use cmdr_fs::app_path::AppPath;
 use std::collections::VecDeque;
 use std::future::Future;
-use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -23,6 +23,7 @@ use crate::stalled_on::StalledOn;
 use crate::testing::{FakeMountTable, StreamingListingState, TestEngine, TestListingGuard, request};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::os_error::OsErrorClass;
 use cmdr_fs::testing::unique_test_id;
 use cmdr_fs::testing::wait_until_async;
 use cmdr_fs::volume::{ListingPhase, ListingProgress, Volume, VolumeError};
@@ -56,7 +57,7 @@ struct Step {
 
 /// A volume whose reads block like a hung kernel mount until `server_back` flips.
 struct SilentServerVolume {
-    root: PathBuf,
+    root: &'static AppPath,
     server_back: watch::Receiver<bool>,
     /// What each read does, in call order; the last step repeats.
     script: Mutex<VecDeque<Step>>,
@@ -68,7 +69,7 @@ struct SilentServerVolume {
 impl SilentServerVolume {
     fn new(server_back: watch::Receiver<bool>, script: Vec<Step>) -> Self {
         Self {
-            root: PathBuf::from("/"),
+            root: AppPath::from_normalized(LOCAL_ROOT).expect("the local root is an app path"),
             server_back,
             script: Mutex::new(script.into()),
             calls: AtomicUsize::new(0),
@@ -109,8 +110,8 @@ impl Volume for SilentServerVolume {
         "Silent server"
     }
 
-    fn root(&self) -> &Path {
-        &self.root
+    fn root(&self) -> &AppPath {
+        self.root
     }
 
     fn as_any(&self) -> &dyn std::any::Any {
@@ -119,7 +120,7 @@ impl Volume for SilentServerVolume {
 
     fn list_directory<'a>(
         &'a self,
-        _path: &'a Path,
+        _path: &'a AppPath,
         _on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
@@ -139,11 +140,11 @@ impl Volume for SilentServerVolume {
                 Answer::Entries(n) => Ok((0..n).map(entry).collect()),
                 Answer::NotConnected => Err(VolumeError::IoError {
                     message: "Socket is not connected".into(),
-                    raw_os_error: Some(libc::ENOTCONN),
+                    raw_os_error: OsErrorClass::NotConnected.host_code(),
                 }),
                 Answer::TimedOut => Err(VolumeError::IoError {
                     message: "Operation timed out".into(),
-                    raw_os_error: Some(libc::ETIMEDOUT),
+                    raw_os_error: OsErrorClass::TimedOut.host_code(),
                 }),
                 Answer::NotFound => Err(VolumeError::NotFound("/".to_string())),
             }
@@ -152,29 +153,40 @@ impl Volume for SilentServerVolume {
 
     fn get_metadata<'a>(
         &'a self,
-        _path: &'a Path,
+        _path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
         Box::pin(async { Err(VolumeError::NotFound("not scripted".to_string())) })
     }
 
-    fn exists<'a>(&'a self, _path: &'a Path) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+    fn exists<'a>(&'a self, _path: &'a AppPath) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
         Box::pin(async { true })
     }
 
     fn is_directory<'a>(
         &'a self,
-        _path: &'a Path,
+        _path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<bool, VolumeError>> + Send + 'a>> {
         Box::pin(async { Ok(true) })
     }
 }
 
-/// An engine whose mount table puts `/` on a local disk, as every machine the
-/// tests run on does.
+/// The local disk's root on this host, which the rig's volume reads: a POSIX `/`
+/// is no native path on Windows, so a stall there could name no mount at all.
+#[cfg(windows)]
+const LOCAL_ROOT: &str = "C:/";
+#[cfg(not(windows))]
+const LOCAL_ROOT: &str = "/";
+
+/// An engine whose mount table puts [`LOCAL_ROOT`] on a local disk, as every
+/// machine the tests run on does. On Windows in both spellings the stall report
+/// asks in: the plain one first, then the verbatim one `canonicalize` gives.
 fn engine_on_a_local_disk() -> TestEngine {
-    TestEngine::builder()
-        .mounts(Arc::new(FakeMountTable::default().mount("/", "apfs", "/dev/disk3s1s1")))
-        .build()
+    let mounts = FakeMountTable::default().mount("/", "apfs", "/dev/disk3s1s1");
+    #[cfg(windows)]
+    let mounts = mounts
+        .mount(r"C:\", "ntfs", r"\\?\Volume{00000000-0000-0000-0000-000000000001}\")
+        .mount(r"\\?\C:\", "ntfs", r"\\?\Volume{00000000-0000-0000-0000-000000000001}\");
+    TestEngine::builder().mounts(Arc::new(mounts)).build()
 }
 
 /// One engine, one volume, and the switch that brings its server back.
@@ -227,7 +239,7 @@ impl Rig {
             let listing_id = listing_id.to_string();
             tokio::spawn(async move {
                 engine
-                    .read_with(&state, &request(&listing_id, &volume_id, Path::new("/")))
+                    .read_with(&state, &request(&listing_id, &volume_id, LOCAL_ROOT))
                     .await
             })
         };
@@ -282,7 +294,7 @@ async fn a_read_that_never_answers_reports_the_listing_stalled_within_the_deadli
     assert!(rig.engine.events.complete.lock_ignore_poison().is_empty());
     assert!(rig.engine.events.failed.lock_ignore_poison().is_empty());
     // The event names what the folder lives on: this volume is a plain filesystem
-    // backend reading `/`, which is a local disk on every machine the tests run on.
+    // backend reading `LOCAL_ROOT`, a local disk on every machine the tests run on.
     assert_eq!(
         rig.engine.events.stalled.lock_ignore_poison().as_slice(),
         [(listing.id().to_string(), StalledOn::Drive)]
@@ -429,7 +441,7 @@ async fn reads_on_a_hung_volume_stay_bounded_however_many_listings_start() {
 /// A slow read that ticks every third of the stall deadline, with whatever
 /// `tick` reports for step `n`, and then lists `STEPS` entries.
 struct SlowButSteady {
-    root: PathBuf,
+    root: &'static AppPath,
     tick: fn(usize) -> ListingProgress,
 }
 
@@ -441,15 +453,15 @@ impl Volume for SlowButSteady {
     fn name(&self) -> &str {
         "Slow but steady"
     }
-    fn root(&self) -> &Path {
-        &self.root
+    fn root(&self) -> &AppPath {
+        self.root
     }
     fn as_any(&self) -> &dyn std::any::Any {
         self
     }
     fn list_directory<'a>(
         &'a self,
-        _path: &'a Path,
+        _path: &'a AppPath,
         on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
@@ -466,16 +478,16 @@ impl Volume for SlowButSteady {
     }
     fn get_metadata<'a>(
         &'a self,
-        _path: &'a Path,
+        _path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
         Box::pin(async { Err(VolumeError::NotFound("not scripted".to_string())) })
     }
-    fn exists<'a>(&'a self, _path: &'a Path) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+    fn exists<'a>(&'a self, _path: &'a AppPath) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
         Box::pin(async { true })
     }
     fn is_directory<'a>(
         &'a self,
-        _path: &'a Path,
+        _path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<bool, VolumeError>> + Send + 'a>> {
         Box::pin(async { Ok(true) })
     }
@@ -489,7 +501,7 @@ async fn list_slow_but_steady(tick: fn(usize) -> ListingProgress, name: &str) ->
     engine.volumes.register(
         &volume_id,
         Arc::new(SlowButSteady {
-            root: PathBuf::from("/"),
+            root: cmdr_fs::app_path!("/"),
             tick,
         }) as Arc<dyn Volume>,
     );
@@ -499,9 +511,7 @@ async fn list_slow_but_steady(tick: fn(usize) -> ListingProgress, name: &str) ->
             policy: TEST_POLICY,
             reads: Arc::new(HungReads::new()),
         }));
-        let result = engine
-            .read_with(&state, &request(listing.id(), &volume_id, Path::new("/")))
-            .await;
+        let result = engine.read_with(&state, &request(listing.id(), &volume_id, "/")).await;
         assert!(result.is_ok(), "got {result:?}");
     }
     engine

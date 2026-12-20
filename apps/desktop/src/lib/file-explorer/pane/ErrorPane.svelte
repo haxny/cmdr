@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { onDestroy } from 'svelte'
+    import { onDestroy, tick } from 'svelte'
     import Icon from '#lib/ui/Icon.svelte'
     import type { FriendlyError } from '../types'
     import { openPrivacySettings } from '#lib/tauri-commands/index.js'
@@ -16,6 +16,8 @@
     import { offersErrorReport } from '#lib/error-messages/listing-error.js'
     import ReportOffer from '#lib/error-reporter/ReportOffer.svelte'
     import { openSettingsToSmbEncryption } from '../network/smb-encryption-setting'
+    import { askToSignInToList } from '../network/share-list-sign-in'
+    import CopyBox from '#lib/ui/CopyBox.svelte'
 
     const log = getAppLogger('errorPane')
 
@@ -31,6 +33,11 @@
     interface Props {
         friendly: FriendlyError
         folderPath: string
+        /**
+         * What to SHOW for the place, when that isn't `folderPath`: a server's share list
+         * names its server as the path bar does, ❌ never the path's host key.
+         */
+        folderLabel?: string
         onRetry?: () => void
         /**
          * Whether this pane's tab has somewhere to go back to. False on a first-paint
@@ -41,6 +48,13 @@
          */
         canGoBack?: boolean
         onGoBack?: () => void
+        /**
+         * Whether the folder that failed has a way up: a folder above it, or where `..` leads
+         * out of a server's top folder (a refused bucket's account, the Servers list). Its `..`
+         * row is gone with the listing, so this button is the one in its place.
+         */
+        canGoUp?: boolean
+        onGoUp?: () => void
         onGoHome?: () => void
         /** Asks the person about the sign-in `friendly.linkConsent` names. */
         onReviewLinkConsent?: () => void
@@ -51,9 +65,12 @@
     const {
         friendly,
         folderPath,
+        folderLabel,
         onRetry,
         canGoBack = false,
         onGoBack,
+        canGoUp = false,
+        onGoUp,
         onGoHome,
         onReviewLinkConsent,
         isFocused = false,
@@ -115,6 +132,46 @@
 
     const isPermissionDenied = $derived(friendly.actionKind === 'open_privacy_settings')
     const offersSmbEncryptionSetting = $derived(friendly.actionKind === 'open_smb_encryption_setting')
+    /**
+     * A server's share list that wants an account: a normal step, not a failure. Its Sign in
+     * is the one share-list sheet, and the screen is no assertive alert, since that sheet
+     * opens over it on its own (`share-list-pane.svelte.ts`) and VoiceOver would read both.
+     */
+    const offersSignIn = $derived(friendly.actionKind === 'sign_in_to_server')
+    /** The command a missing share-listing tool installs with, for the copy box. */
+    const installCommand = $derived(
+        friendly.shareListRefusal?.type === 'missing_dependency' ? friendly.shareListRefusal.installCommand : null,
+    )
+
+    let ctaRow: HTMLDivElement | undefined = $state()
+
+    /**
+     * Puts keyboard focus on Sign in, where a cancelled share-list sign-in leaves the pane
+     * (`share-list-pane.svelte.ts`): Enter asks again, ⌘[ goes back. Waits a tick so the
+     * sheet that just closed has unmounted. The action row is pane chrome, so the sheet's own
+     * focus restore and the explorer's focus guard both leave it there. False when this
+     * screen offers no Sign in.
+     */
+    export async function focusSignIn(): Promise<boolean> {
+        await tick()
+        // Sign in leads the action row whenever it's offered.
+        const signInButton = offersSignIn ? ctaRow?.querySelector('button') : null
+        if (!signInButton) return false
+        signInButton.focus()
+        return true
+    }
+
+    /**
+     * The sheet, for the server this share list names; a listing that landed (or failed anew)
+     * re-lists, and a cancel lands back on Sign in (the sheet took focus into its fields as it
+     * opened, so its own restore has nowhere to go back to).
+     */
+    async function signIn() {
+        const refusal = friendly.shareListRefusal ?? { type: 'auth_required', message: '' }
+        const outcome = await askToSignInToList(folderPath, refusal)
+        if (outcome?.kind === 'cancelled') void focusSignIn()
+        else if (outcome) onRetry?.()
+    }
 
     // `retryHint` alone decides this: it IS the backend's "retrying might help"
     // signal, and it's deliberately set on Serious errnos (`friendly_error/errno.rs`'s
@@ -143,7 +200,7 @@
     })
 </script>
 
-<div class="error-pane" role="alert" aria-live="assertive">
+<div class="error-pane" role={offersSignIn ? undefined : 'alert'} aria-live={offersSignIn ? undefined : 'assertive'}>
     <div class="content">
         <h2 class="title">
             {#if friendly.category === 'serious'}
@@ -153,7 +210,7 @@
             {/if}
             {friendly.title}
         </h2>
-        <p class="folder-path">{folderPath}</p>
+        <p class="folder-path">{folderLabel ?? folderPath}</p>
 
         <!-- Click delegate for anchor tags inside rendered markdown. Each link is focusable, and its Enter bubbles here as a click. -->
         <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
@@ -174,7 +231,18 @@
           ways out read as one set. Every error screen gets at least "Go to home folder":
           44 of the ~60 error reasons carry no CTA of their own and were dead ends.
         -->
-        <div class="cta">
+        {#if installCommand}
+            <CopyBox text={installCommand} />
+        {/if}
+
+        <!-- Pane chrome (`pane-chrome.ts`): a button focused here keeps Enter and Space, ←/→ walk
+             the row, and Escape goes back to the pane. Only a cancelled share-list sign-in puts
+             focus here on its own (`focusSignIn`); a click doesn't focus a button in WKWebView. -->
+        <div class="cta" bind:this={ctaRow} data-pane-chrome>
+            {#if offersSignIn}
+                <Button variant="primary" onclick={() => void signIn()}>{tString('fileExplorer.network.signIn')}</Button>
+            {/if}
+
             {#if showRetryButton}
                 <Button variant="primary" onclick={handleRetry}>{tString('fileExplorer.errorPane.tryAgain')}</Button>
             {/if}
@@ -197,6 +265,12 @@
                 <Button onclick={() => void openSettingsToSmbEncryption()}
                     >{tString('fileExplorer.errorPane.openSmbEncryptionSetting')}</Button
                 >
+            {/if}
+
+            {#if canGoUp}
+                <Button onclick={() => onGoUp?.()} keyHint={{ commandId: 'nav.parent' }}>
+                    {tString('fileExplorer.errorPane.goUp')}
+                </Button>
             {/if}
 
             {#if canGoBack}

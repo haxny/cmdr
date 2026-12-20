@@ -11,6 +11,7 @@
 //! claim path deliberately doesn't call it (`claim.rs` streams instead), and a test pins
 //! that.
 
+use cmdr_fs::app_path::AppPathBuf;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use super::super::AgentStoreError;
@@ -59,6 +60,9 @@ pub struct GroupSummary {
     pub live_op_count: u64,
     /// Every op row the group has, whatever its status.
     pub total_op_count: u64,
+    /// How many of those another suggestion took over (`OpStatus::RETIRED`): rows the review
+    /// shows, labelled, that no selection ever ticks.
+    pub retired_op_count: u64,
     /// What a server group proposes; `None` for a file group. A server group whose draft is
     /// missing fails the read rather than arriving without one.
     pub server: Option<ServerProposal>,
@@ -129,15 +133,20 @@ pub fn list_groups(conn: &Connection, status: Option<ProposalStatus>) -> Result<
     let sql = format!(
         "SELECT {GROUP_COLUMNS},
                 (SELECT COUNT(*) FROM proposal_ops o WHERE o.group_id = p.id AND o.status = ?2) AS live_ops,
-                (SELECT COUNT(*) FROM proposal_ops o WHERE o.group_id = p.id) AS total_ops
+                (SELECT COUNT(*) FROM proposal_ops o WHERE o.group_id = p.id) AS total_ops,
+                (SELECT COUNT(*) FROM proposal_ops o WHERE o.group_id = p.id AND o.status IN (?3, ?4))
+                    AS retired_ops
          FROM proposals p
          WHERE (?1 IS NULL OR p.status = ?1)
          ORDER BY p.created_at DESC, p.id DESC"
     );
     let mut stmt = conn.prepare_cached(&sql)?;
+    let [superseded, handled] = OpStatus::RETIRED;
     let mut rows = stmt.query(params![
         status.map(ProposalStatus::as_token),
-        OpStatus::Pending.as_token()
+        OpStatus::Pending.as_token(),
+        superseded.as_token(),
+        handled.as_token(),
     ])?;
     let mut out = Vec::new();
     while let Some(row) = rows.next()? {
@@ -145,6 +154,7 @@ pub fn list_groups(conn: &Connection, status: Option<ProposalStatus>) -> Result<
             group: map_group_row(row)?,
             live_op_count: row.get(16)?,
             total_op_count: row.get(17)?,
+            retired_op_count: row.get(18)?,
             server: None,
         });
     }
@@ -265,6 +275,22 @@ pub(super) fn read_sidecar(conn: &Connection, group_id: i64) -> Result<ServerPro
     })
 }
 
+/// A stored destination, read as the app path it was written as ([`super::typed_place`]). A
+/// row an older build wrote with a `..` in it names no place without its volume's answer,
+/// which nothing can ask now: it reads as no destination, so its approval refuses as
+/// `TargetMissing`, ❌ never a lexical guess.
+fn typed_destination(group_id: i64, stored: Option<String>) -> Option<AppPathBuf> {
+    let text = stored?;
+    let typed = super::typed_place(&text);
+    if typed.is_none() {
+        log::warn!(
+            target: "agent::store",
+            "group {group_id}: its stored destination names no place, so it reads as none"
+        );
+    }
+    typed
+}
+
 fn map_group_row(row: &rusqlite::Row<'_>) -> Result<ProposalGroup, AgentStoreError> {
     Ok(ProposalGroup {
         id: row.get(0)?,
@@ -273,7 +299,7 @@ fn map_group_row(row: &rusqlite::Row<'_>) -> Result<ProposalGroup, AgentStoreErr
         verb: decode_token("proposals.verb", row.get(3)?, ProposalVerb::from_token)?,
         status: decode_token("proposals.status", row.get(4)?, ProposalStatus::from_token)?,
         source_volume_id: row.get(5)?,
-        destination: row.get(6)?,
+        destination: typed_destination(row.get(0)?, row.get(6)?),
         destination_volume_id: row.get(7)?,
         reversible: decode_token("proposals.reversible", row.get(8)?, Reversibility::from_token)?,
         display_name: row.get(9)?,

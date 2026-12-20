@@ -10,7 +10,7 @@ import type { McpSelectMode, McpTabAction, ConfirmDialogType } from '#lib/comman
 import type { ActiveTabMove, TabMoveRequest } from '#lib/file-explorer/pane/tab-operations.js'
 import type { MoveTabResult } from '#lib/file-explorer/tabs/tab-state-manager.svelte.js'
 import type { QuickLookKeyEventPayload } from '#lib/file-explorer/quick-look/quick-look-state.svelte.js'
-import type { FileEntry, FriendlyError, NetworkHost, TransferOperationType } from '#lib/file-explorer/types.js'
+import type { FileEntry, FriendlyError, TransferOperationType } from '#lib/file-explorer/types.js'
 import type {
   AdoptedOperationData,
   ConfirmOptions,
@@ -34,7 +34,7 @@ import type {
   StartRenameOptions,
 } from '#lib/file-explorer/pane/types.js'
 import type { Initiator } from '#lib/tauri-commands/index.js'
-import type { HubRow } from '#lib/file-explorer/network/servers-hub-rows.js'
+import type { ServerRow } from '#lib/file-explorer/network/server-row-of-entry.js'
 import type { SmbHandOff } from '#lib/servers/open-sign-in.js'
 
 /**
@@ -117,7 +117,12 @@ export interface ExplorerAPI {
    * Async because it RE-READS the row: the displayed cursor entry is one IPC behind
    * a cursor move or a row change, and a command that acts on the row can't be.
    */
-  getFileAndPathUnderCursor: () => Promise<{ path: string; filename: string } | null>
+  getFileAndPathUnderCursor: () => Promise<{
+    path: string
+    filename: string
+    iconId: string
+    isDirectory: boolean
+  } | null>
   /**
    * The path the "copy path" command copies: the cursor entry's path, or the pane's
    * own directory when the cursor sits on `..`. Null when no row is under the cursor.
@@ -328,24 +333,19 @@ export interface ExplorerAPI {
   moveCursor: (pane: 'left' | 'right', to: number | string, by: PaneMoveBy) => Promise<void>
   scrollTo: (pane: 'left' | 'right', index: number) => void
   refreshPane: () => Promise<void>
-  refreshNetworkHosts: () => void
-  /** Takes the focused pane to the servers hub (the `servers.show` command). */
+  /** Takes the focused pane to the Servers list (the `servers.show` command). */
   showServersInFocusedPane: () => void
   /** An SMB add's hand-off: the saved host's share list in the focused pane, mounting the share it named. */
   openSmbHandOffInFocusedPane: (handOff: SmbHandOff) => void
+  /** A server "Add" saved: its row selected once listed, when the focused pane shows the Servers list. Answers whether it does. */
+  selectAddedServerInFocusedPane: (serverId: string) => boolean
   /**
-   * The hub row under the focused pane's cursor, or `null` when that pane isn't
-   * on the hub. What the servers commands aim at before they fall back to the
-   * pane's own volume.
+   * The Servers row under the focused pane's cursor, an SMB host's included, or `null`
+   * off the Servers list: the cursor entry's (`network/server-row-of-entry.ts`, resolved
+   * by the row's own id). What the servers commands aim at (`serverCommandTarget`), what
+   * Edit and Rename there edit (`editServerInView`), and what F8 forgets.
    */
-  getFocusedPaneServerRow: () => HubRow | null
-  /**
-   * Any hub row under the focused pane's cursor, an SMB host's included, or `null`
-   * off the hub. Edit and Rename there are "Edit server…" (`editHubRow`).
-   */
-  getFocusedPaneHubRow: () => HubRow | null
-  /** The host whose share list the focused pane shows, or `null`. */
-  getFocusedPaneNetworkHost: () => NetworkHost | null
+  getFocusedPaneServerRow: () => Promise<ServerRow | null>
   injectError: (pane: 'left' | 'right', friendly: FriendlyError) => void
   resetError: (pane: 'left' | 'right' | 'both') => void
   /** E2E only: drive the native drag-and-drop drop entry programmatically (real

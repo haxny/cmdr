@@ -27,8 +27,13 @@ use serde::{Deserialize, Serialize};
 pub enum MutationError {
     /// The name was blank, or only whitespace.
     NameEmpty,
-    /// The name held a `/` or a null byte, neither of which any filesystem takes.
-    NameHasDisallowedCharacter,
+    /// The destination's filesystem doesn't take the name: a `/` or a null byte
+    /// anywhere, or what its `NameRules` refuse (a reserved device name on a share,
+    /// a `:` on an exFAT stick). Carries which rule, for the frontend to word.
+    NameNotAllowed {
+        /// Which rule the name breaks.
+        reason: cmdr_fs::validation::ValidationError,
+    },
     /// The item to rename isn't there any more.
     NotFound {
         /// The path that was asked for.
@@ -102,6 +107,13 @@ pub enum MutationError {
         /// What `NSFileManager` (or the Linux `trash` crate) reported, for the
         /// technical-details disclosure.
         detail: String,
+        /// The OS's error codes, the underlying ones too (`NSCocoaErrorDomain 513 <
+        /// NSOSStatusErrorDomain -5000`): what tells two refusals with the same
+        /// sentence apart (cmdr-reports#104). Typed, so a batch refusal can carry
+        /// them ahead of its words (`WriteOperationError::TrashRefused::codes`).
+        /// `None` where the platform gives none.
+        #[serde(default)]
+        codes: Option<String>,
     },
     /// The volume refused, and said why in its own vocabulary.
     Volume {
@@ -137,7 +149,7 @@ impl ErrorLogText for MutationError {
         use std::fmt::Write as _;
         match self {
             Self::NameEmpty => out.write_str("name is empty"),
-            Self::NameHasDisallowedCharacter => out.write_str("name holds a disallowed character"),
+            Self::NameNotAllowed { reason } => write!(out, "the destination doesn't take the name: {reason:?}"),
             Self::NotFound { path } => {
                 out.write_str("not found: ")?;
                 out.value(LogPrivate::path(path))
@@ -174,7 +186,16 @@ impl ErrorLogText for MutationError {
                 out.value(LogPrivate::name(name))
             }
             Self::TrashNotSupported => out.write_str("this platform has no Trash"),
-            Self::TrashRefused { reason, detail } => write!(out, "the Trash refused it ({reason:?}): {detail}"),
+            Self::TrashRefused {
+                reason,
+                detail,
+                codes: Some(codes),
+            } => write!(out, "the Trash refused it ({reason:?}; {codes}): {detail}"),
+            Self::TrashRefused {
+                reason,
+                detail,
+                codes: None,
+            } => write!(out, "the Trash refused it ({reason:?}): {detail}"),
             Self::Volume { error } => {
                 out.write_str("volume: ")?;
                 out.error(error)

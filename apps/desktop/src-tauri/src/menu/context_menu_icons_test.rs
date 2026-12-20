@@ -50,7 +50,7 @@ fn every_icon_names_an_item_the_context_menu_builds() {
 /// would mint a random one, and `arm` would find no host and drop the run silently.
 #[test]
 fn the_submenus_holding_runs_are_built_with_their_ids() {
-    assert!(include_str!("open_with.rs").contains("Submenu::with_id(app, OPEN_WITH_SUBMENU_ID"));
+    assert!(include_str!("open_with/platform/macos.rs").contains("Submenu::with_id(app, OPEN_WITH_SUBMENU_ID"));
     assert!(include_str!("share_submenu.rs").contains("Submenu::with_id(app, SHARE_SUBMENU_ID"));
 }
 
@@ -93,6 +93,7 @@ fn app(bundle_id: &str, with_icon: bool) -> AppCandidate {
             width: 1,
             height: 1,
         }),
+        is_default: false,
     }
 }
 
@@ -239,9 +240,13 @@ fn open_with_is_one_run_in_its_submenu_with_a_gap_where_an_app_has_no_icon() {
 /// styled title: the pin's and the OS default's.
 #[test]
 fn a_pinned_app_leads_the_open_with_run_and_both_marks_are_styled() {
+    let preview = AppCandidate {
+        is_default: true,
+        ..app("com.apple.Preview", true)
+    };
     let info = FileContextInfo {
         open_with: Slow::Ready(OpenWithChoices {
-            candidates: vec![app("com.apple.Preview", true), app("com.apple.Safari", true)],
+            candidates: vec![preview, app("com.apple.Safari", true)],
         }),
         open_rule: OpenRulePin {
             extension: Some("pdf".to_string()),

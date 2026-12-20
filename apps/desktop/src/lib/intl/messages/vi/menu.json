@@ -72,9 +72,9 @@
   "@menu.app.cliCommandHomebrew": {
     "sourceHash": "cc4c0fd"
   },
-  "menu.app.settings": "{platform, select, windows {Cài đặt} other {Cài đặt…}}",
+  "menu.app.settings": "{platform, select, windows {Cài đặt} linuxGnome {Tùy thích} linuxKde {Cấu hình Cmdr…} other {Cài đặt…}}",
   "@menu.app.settings": {
-    "sourceHash": "7af8e23"
+    "sourceHash": "4b21626"
   },
   "menu.app.services": "Dịch vụ",
   "@menu.app.services": {
@@ -148,9 +148,9 @@
   "@menu.context.showInFolder": {
     "sourceHash": "da47876"
   },
-  "menu.file.showInFileManager": "{platform, select, macos {Hiển thị trong Finder} windows {Hiển thị trong File Explorer} other {Hiển thị trong trình quản lý tệp}}",
+  "menu.file.showInFileManager": "{platform, select, macos {Hiển thị trong Finder} windows {Hiển thị trong File Explorer} linuxGnome {Hiển thị trong Tập tin} linuxKde {Hiển thị trong Dolphin} other {Hiển thị trong trình quản lý tệp}}",
   "@menu.file.showInFileManager": {
-    "sourceHash": "21f1ff1"
+    "sourceHash": "3b11d71"
   },
   "menu.file.openTerminalHere": "Mở terminal tại đây",
   "@menu.file.openTerminalHere": {
@@ -159,6 +159,10 @@
   "menu.file.getInfo": "Lấy thông tin",
   "@menu.file.getInfo": {
     "sourceHash": "91c64ca"
+  },
+  "menu.file.tellMeAbout": "Cho tôi biết về mục này",
+  "@menu.file.tellMeAbout": {
+    "sourceHash": "0d5deaf"
   },
   "menu.file.quit": "{platform, select, windows {Thoát Cmdr} other {Thoát Cmdr}}",
   "@menu.file.quit": {
@@ -303,6 +307,10 @@
   "menu.view.fullScreen": "Toàn màn hình",
   "@menu.view.fullScreen": {
     "sourceHash": "674fe2a"
+  },
+  "menu.view.showMenuBar": "Hiển thị thanh menu",
+  "@menu.view.showMenuBar": {
+    "sourceHash": "63809e3"
   },
   "menu.view.commandPalette": "Bảng lệnh…",
   "@menu.view.commandPalette": {
@@ -588,6 +596,10 @@
   "menu.context.openWithAlwaysSystem": "Use the macOS default",
   "@menu.context.openWithAlwaysSystem": {
     "sourceHash": "6a5833f"
+  },
+  "menu.context.openWithChooseAnother": "Chọn ứng dụng khác",
+  "@menu.context.openWithChooseAnother": {
+    "sourceHash": "2d57ca6"
   },
   "menu.context.openWithOther": "Khác…",
   "@menu.context.openWithOther": {

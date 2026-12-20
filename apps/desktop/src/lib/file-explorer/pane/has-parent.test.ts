@@ -5,7 +5,9 @@
  * guard, ⌘A in a snapshot pane silently skipped the first row.
  */
 import { describe, it, expect } from 'vitest'
-import { computeHasParent, effectiveVolumeRootFor } from './has-parent'
+import type { CanonicalPath } from '#lib/path/canonical.js'
+import { computeHasParent, effectiveVolumeRootFor, parentRowPath } from './has-parent'
+import { capabilitiesForKind } from './volume-capabilities'
 import { createSelectionState } from './selection-state.svelte'
 
 describe('computeHasParent (R3 T1)', () => {
@@ -43,6 +45,39 @@ describe('computeHasParent (R3 T1)', () => {
         hasParentRow: true,
         currentPath: '/Volumes/External',
         effectiveVolumeRoot: '/Volumes/External',
+      }),
+    ).toBe(false)
+  })
+
+  it('returns true at an SMB share’s top folder whose “..” opens the server’s shares (#1238)', () => {
+    expect(
+      computeHasParent({
+        hasParentRow: true,
+        currentPath: '/Volumes/media',
+        effectiveVolumeRoot: '/Volumes/media',
+        topFolderLeadsOut: true,
+      }),
+    ).toBe(true)
+  })
+
+  it('returns false at an SMB share’s top folder with “..” turned off, as a root does', () => {
+    expect(
+      computeHasParent({
+        hasParentRow: true,
+        currentPath: '/Volumes/media',
+        effectiveVolumeRoot: '/Volumes/media',
+        topFolderLeadsOut: false,
+      }),
+    ).toBe(false)
+  })
+
+  it('never gives a snapshot pane a “..” row, even when its top folder would lead out', () => {
+    expect(
+      computeHasParent({
+        hasParentRow: false,
+        currentPath: 'search-results://sr-1',
+        effectiveVolumeRoot: 'search-results://sr-1',
+        topFolderLeadsOut: true,
       }),
     ).toBe(false)
   })
@@ -114,6 +149,53 @@ describe('effectiveVolumeRootFor', () => {
         hasParentRow: true,
         currentPath: root,
         effectiveVolumeRoot: effectiveVolumeRootFor('restic', '/', root),
+      }),
+    ).toBe(true)
+  })
+})
+
+describe("a server's share list", () => {
+  it('has a `..`: the network volume is rooted at the Servers list, and the share list sits one step in', () => {
+    expect(
+      computeHasParent({
+        hasParentRow: capabilitiesForKind('share-list').hasParentRow,
+        currentPath: 'smb://testnas',
+        effectiveVolumeRoot: effectiveVolumeRootFor('share-list', 'smb://', 'smb://'),
+      }),
+    ).toBe(true)
+  })
+
+  it('leads its `..` where it leads out (the Servers list), and every other folder to the one above', () => {
+    expect(parentRowPath('smb://', 'smb://testnas' as CanonicalPath)).toBe('smb://')
+    expect(parentRowPath(null, '/Users/test_user_1/Documents' as CanonicalPath)).toBe('/Users/test_user_1')
+  })
+})
+
+describe('computeHasParent: Rust says where the volume’s top is', () => {
+  const root = 's3://test_key_1@s3.example.com:443/'
+
+  // David's QA (2026-11-26): `..` on an S3 account's bucket list landed on `s3:/`, because the
+  // pane's `s3://…:443` and the root's `s3://…:443/` read as two folders.
+  it('has no `..` at a server root spelled without its `/`, once the listing says it’s the top', () => {
+    const at = { hasParentRow: true, currentPath: 's3://test_key_1@s3.example.com:443', effectiveVolumeRoot: root }
+    expect(computeHasParent(at)).toBe(true)
+    expect(computeHasParent({ ...at, atVolumeTop: true })).toBe(false)
+  })
+
+  it('has a `..` in a folder the listing says is below the top, whatever the spellings', () => {
+    expect(
+      computeHasParent({ hasParentRow: true, currentPath: root, effectiveVolumeRoot: root, atVolumeTop: false }),
+    ).toBe(true)
+  })
+
+  it('has a `..` at a server’s top folder whose `..` leads out (the Servers list, a bucket’s account)', () => {
+    expect(
+      computeHasParent({
+        hasParentRow: true,
+        currentPath: root,
+        effectiveVolumeRoot: root,
+        atVolumeTop: true,
+        topFolderLeadsOut: true,
       }),
     ).toBe(true)
   })

@@ -18,6 +18,11 @@ source's parent is watcher-fresh in the listing cache, and otherwise the walker 
 `with_scan_meta(current_dir, dirs_done, None)` so the scanning UI shows the dir count and the directory the walker is
 currently in. The per-entry callback is throttled so the FE tally climbs mid-listing on slow MTP roundtrips.
 
+**The walk keeps its depth on the heap** (`volume_scan.rs::scan_volume_recursive`): the folders it's inside live on a
+`Vec`, each folder's own entry is pushed once its children are, so the list stays deepest first, ❌ never a future per
+level. A recursive one overflowed the 2 MiB tokio worker on a 400-level tree (#1541). Pinned by
+`volume_deep_tree_tests.rs`, red on the recursive walk.
+
 **Files go in the backend's batches where it has them.** A backend that answers `Volume::delete_batch_size` (S3:
 `DeleteObjects`, 1,000 keys a request) gets the scanned files in chunks of that size through `delete_files`, with the
 pause and Cancel point between chunks; everyone else gets one `delete_with_cancel` per file, as before. Decision/Why:
@@ -42,6 +47,11 @@ cross-volume copy streams what a link points at), so the walker re-asks the pare
 per top-level folder with a cold parent. A delete-purpose preview recounts a selected link as one leaf
 (`count_selected_links_as_links`), so the dialog's count describes the delete, but the walker's own answer is what
 protects the target.
+
+The local walker removes each leaf through `local_disk::remove_leaf` (`cmdr_local::remove_leaf`), one rule with
+`LocalWindowsVolume::delete`: on Windows a folder link (a junction, a folder symlink) wears `FILE_ATTRIBUTE_DIRECTORY`
+itself, so it goes through `RemoveDirectoryW`, which takes the link and never its target's contents; `DeleteFileW`
+answered "Access is denied" for one (#1386). Elsewhere it's `unlink`. `local_link_delete_tests.rs` pins it on every OS.
 
 A child's `EntryKind::of` is only as good as the listing under it. Where a listing can list a link as the folder it
 points to (`BackendKind::listings_mark_links` is `false`: SMB, since Samba never marks a Unix symlink), the walker asks
@@ -298,6 +308,16 @@ bails would fire it once per stacked frame. It returns `Err(Cancelled)` silently
 through `emit_cancelled_if_aborted`. **Any new per-level-cancel scan owes the same split**, whichever operation adds it.
 Pinned by `delete_cancel_during_scan_emits_write_cancelled`.
 
+## A refused delete says what's already gone
+
+A permanent delete the OS stops partway (a root-owned folder inside an app bundle answers `EACCES`) can't be undone, so
+the dialog says how many files are gone (`permissionDeniedMessage`'s `deletedSoFar`, off the event's
+`progress_at_stop`). That reads the status cache, which progress frames update only every `progress_interval`, so the
+local walker flushes its counts into the cache before it returns a leaf's refusal (`remove_one_leaf`'s caller). Without
+it a refusal inside the first frame reported nothing deleted (ERR-RB2XQ, cmdr-reports#122; pinned by
+`a_refused_delete_reports_every_file_it_already_removed`). Cmdr has no elevated delete on purpose: a privileged helper
+is a security-sensitive surface for a rare case, and Finder (with an admin password) or `sudo` is the way through.
+
 ## What a batch trash reports (`trash_files_with_progress`)
 
 `trashItemAtURL` is atomic per top-level item, so a batch has three endings, not two, and each one has to be readable
@@ -312,9 +332,9 @@ is one, comes from sizes computed before the batch started, never from the trash
 - **Some taken, some refused** → `write-complete` with `refused: Some(TrashRefusedItems { item_count, reason })`, the
   same `strongest_refusal`, so the mixed ending explains itself exactly as the total one does.
 
-**A permission refusal is narrowed by the item, at the refusal** (`trash.rs::refine_permission_refusal`). Each of these
-comes back as the same 513 a TCC-protected spot does, so the `NSError` can't tell them apart, but the item and where it
-sits can, asked in this order:
+**A permission refusal is narrowed by the item, at the refusal** (`trash/platform/macos.rs::refine_permission_refusal`).
+Each of these comes back as the same 513 a TCC-protected spot does, so the `NSError` can't tell them apart, but the item
+and where it sits can, asked in this order:
 
 - **A lock flag** (`uchg`, `schg`, append-only) → `Locked`.
 - **A parent failing `access(W_OK)`** → `FolderNotWritable`.
@@ -322,18 +342,28 @@ sits can, asked in this order:
   there, so only the ownership rule (`sticky_rule_refuses`) sees it. Finder gets through by asking for an admin password
   (its usual prompt, not re-tested for this case).
 - **The item's trash folder (`trash_dir_for_path`) failing `access(W_OK)`** → `TrashNotWritable`, as after a migration
-  leaves `~/.Trash` owned by someone else. The only one offered a permanent delete: the source folder is fine.
+  leaves `~/.Trash` owned by someone else. The only one offered a permanent delete: the source folder is fine. Once per
+  such batch, `note_unwritable_trash` logs that folder's facts at info (`platform::trash_folder_facts`, macOS: home or
+  volume trash, owner uid against our euid, mode, symlink, `st_flags`), numbers only, so a report tells the migration
+  case from a mode or flag change (cmdr-reports#121). The dialog's advice says how to repair the folder, beside the
+  permanent delete.
 - **Else** it stays `NotPermitted`.
 
 (verified on macOS 27.0 with `trashItemAtURL`: a `chflags uchg` file and a file in a `0555` folder, 2026-10-14; a
 root-owned file hard-linked into `/private/tmp`, and a file on a disk image whose `.Trashes/501` is `0500`, both 513
 over `NSOSStatusErrorDomain -5000`, 2026-11-10.) Rank in `strongest_refusal`: `NotPermitted` (may be a grant away),
-`Locked`, `FolderNotWritable`, `OwnedByAnotherUser`, `TrashNotWritable`, `NoTrashForVolume`, `Other`. Regression
-anchors: ERR-JQK62, ERR-KKQHK.
+`Locked`, `FolderNotWritable`, `OwnedByAnotherUser`, `TrashNotWritable`, `InUse` (Windows), `NoTrashForVolume`, `Other`.
+Regression anchors: ERR-JQK62, ERR-KKQHK.
 
-**The refusal's `detail` carries the `NSError` codes**, underlying chain included (`error_codes`:
-`[NSCocoaErrorDomain 513 < NSOSStatusErrorDomain -5000]`), after the OS's sentence. The sentence is identical across
-every cause above; the codes are what a report can tell apart.
+**The refusal carries the `NSError` codes as their own field**, underlying chain included (`error_codes`:
+`NSCocoaErrorDomain 513 < NSOSStatusErrorDomain -5000`), in `MutationError::TrashRefused::codes`, and a batch's
+`WriteOperationError::TrashRefused::codes` holds each distinct chain once (`refused_codes`, at most three). The sentence
+is identical across every cause above; the codes are what a report can tell apart. ❗ They stay a field AHEAD of
+`message`: a report caps a `detail=` value at 200 chars, and appended to the sentence, behind the item's path, they were
+cut from every line (ERR-J3GAK, cmdr-reports#121; pinned by
+`a_refused_trash_keeps_its_os_error_codes_under_the_report_cap`). The refusal's own text names them before the words too
+(`the Trash refused it (Reason; codes): …`). Windows' `HRESULT` still rides in its `detail` (`codes: None` there and on
+Linux).
 
 **Decision/Why no `NSWorkspace.recycleURLs` fallback.** It looked like a way through for an unexplained 513 ("it goes
 via Finder"), but on macOS 27.0 it refused both reproducible 513 cases above with the same 513, while plain files with
@@ -378,6 +408,68 @@ puts a file.
 
 `None` stays the ordinary answer for a volume with no trash (FAT32, SMB) and on non-macOS, so callers say "nowhere to
 go" rather than reporting something went wrong.
+
+## Windows: the Recycle Bin (`trash/platform/windows/`)
+
+One `IFileOperation::DeleteItem` per top-level item, on the caller's worker thread in a single-threaded COM apartment it
+enters and leaves (`shell.rs`; a thread already in a multithreaded apartment hands the call to a short-lived thread of
+its own, since Microsoft supports `IFileOperation` in a single-threaded one only), with
+`FOF_NO_UI | FOF_ALLOWUNDO | FOFX_RECYCLEONDELETE | FOFX_EARLYFAILURE`. `IFileOperation` over `SHFileOperationW` because
+Microsoft replaced the latter with it in Vista, and only it hands back the in-trash item (`PostDeleteItem`'s
+`psiNewlyCreated`). Cancel and progress stay the batch loop's, between items, exactly as on macOS: a same-drive recycle
+is one rename, so a folder costs one call.
+
+- **❗ The Shell DELETES what it can't recycle**, silently under `FOF_NO_UI` (a share, a USB stick, a `subst` letter, a
+  bin turned off, an item past the bin's size limit). Three walls stop it, each refusing as `NoTrashForVolume`: the item
+  stays, and the dialog offers the permanent delete with its own consent.
+  - **`bin.rs`, before the Shell**: a drive that keeps no bin, and a FILE past the bin's limit. Whether a drive keeps
+    one is `cmdr_local::recycle_bin`, the ONE answer the volume's `has_trash` and the switcher row's `supports_trash`
+    read too, so the UI never offers a bin the refusal then denies (#1332): a fixed disk (`GetDriveTypeW`) Windows names
+    a volume GUID for (a `subst` letter has none), its bin not turned off (`NukeOnDelete`, the `NoRecycleFiles` policy).
+    Read live, so a setting changed in Explorer counts at the next question. The limit is Explorer's per-drive
+    `MaxCapacity` in MiB under `HKCU\…\Explorer\BitBucket\Volume\{GUID}`, or the `RecycleBinSize` policy's percentage,
+    the smaller; 5% of the drive when neither is written, at or below Windows' own starting size. ❗ The sink can't
+    catch that file: the Shell announces it WITH `TSF_DELETE_RECYCLE_IF_POSSIBLE`, deletes it for good, and reports
+    `PostDeleteItem` success (`0x00270008`) with no new item. A bin that's merely full takes the item (it trims old ones
+    later), so only the limit matters.
+  - **The sink's `PreDeleteItem`**: a delete announced without `TSF_DELETE_RECYCLE_IF_POSSIBLE`, which cancels it before
+    anything is touched (Microsoft's documented contract for an error from it).
+  - **The sink again: any announcement past the first.** One item recycles as one move, so a second means the Shell fell
+    back to a folder's children: it does for a folder that can't move whole (past the limit in total, even when each
+    file fits), answering the folder `COPYENGINE_S_NOT_HANDLED` and announcing each child for good.
+  - ❌ Never `FOF_WANTNUKEWARNING` instead: it raises the Shell's own dialog. ❌ Never drop a wall because another one
+    or the switcher row ("no trash", the same `cmdr_local::recycle_bin` answer) seems to cover it.
+  - A success with no bin item still logs an error (`trash` target): it's how the Shell reports a delete for good it
+    chose, so a case none of the walls knows reaches a report.
+  - (verified on Windows 10 22H2, NTFS, `C:` with a 5,831 MB bin, sparse files, `windows_tests.rs` on the builder,
+    2026-11-21: 5,831 MiB recycled, 5,832 MiB and 64 GiB were deleted for good before `bin.rs`; a folder of two 4 GiB
+    files fell back to its children and was vetoed whole; a 4 GiB file into a bin already holding 3 GiB landed.)
+- **The in-trash location is the Shell's `$R…` item** (`C:\$Recycle.Bin\<SID>\$RAB12CD.txt`), returned in the app
+  spelling and journaled as the trash row's dest like macOS's, so the trash undo is the same one rename back. The bin
+  lists an item by its `$I…` record beside it (original path, size, date), so a restore then deletes that record
+  (`forget_restored`, called by the rollback runner after a same-volume restore rename on a local-disk volume; a no-op
+  off Windows and for any other path), or Explorer would list an entry whose item is gone. The pair is the Shell's own
+  naming (`$R` and `$I` share their random suffix in one `<SID>` folder), and the restore first proves the `$R` item is
+  the one the trash left (`landed_node_holds` when the row recorded its node, a file's size and date), so the record
+  removed is that item's. A restore by hand in Explorer is Explorer's own and needs nothing from us; an emptied bin
+  reads as "nothing came back".
+- **Refusals are read from the Shell's `HRESULT`**, ❌ never its words: a sharing or lock violation (the Win32 codes or
+  `COPYENGINE_E_SHARING_VIOLATION_SRC`) is `InUse`, which the dialog words with a Retry (closing the item elsewhere is
+  the fix), an access refusal `NotPermitted`, the rest `Other`. The `detail` carries the `HRESULT`.
+- **A read-only file recycles**: Windows moves one like any other, so it isn't Locked here (only the permanent delete
+  and an Overwrite refuse it, `local_disk::locked_against_removal`).
+- **"Go to Recycle Bin" opens File Explorer** (the app's `open_trash_view`, in
+  `apps/desktop/src-tauri/src/commands/file_actions/platform/windows.rs`: `ShellExecuteExW` with
+  `FOLDERID_RecycleBinFolder`'s ID list), and `trash_dir_for_path` answers `None`. Decision (#1332): the bin is one
+  Shell view of every drive's `$R…` items, whose names and places only the `$I…` records hold, so no folder a pane lists
+  is it; a virtual listing of the records would be a second Recycle Bin to keep in step with the Shell's. The frontend
+  asks `open_trash_view` first (macOS and Linux answer `NoView` with no I/O), so the toast never lands a pane on a `$R…`
+  name either. A drive with no bin answers `NoView`, and the pane path says there's no trash.
+- (verified on Windows 10 22H2, NTFS, `windows_tests.rs` on the builder and the running app, 2026-11-21: a file and a
+  folder on `C:` land as `$R…` items with their bytes, a file another program holds unshared refuses as `InUse` and
+  stays, so does a folder holding one, a junction recycles as the link and its target stays, a file through
+  `\\localhost\C$` (no bin) is vetoed by the sink and by `bin.rs` each on its own, and a restore by rename plus
+  `forget_restored` takes the entry out of the bin.)
 
 ## A trash of online-only cloud content becomes a delete (`cloud_trash.rs`)
 

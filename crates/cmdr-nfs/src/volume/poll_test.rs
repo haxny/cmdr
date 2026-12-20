@@ -3,7 +3,8 @@
 //! tick and nothing else, nothing at all with no pane open or while the volume
 //! is down, and nothing for a directory no pane shows any more.
 
-use std::path::{Path, PathBuf};
+use cmdr_fs::app_path::AppPathBuf;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -43,16 +44,25 @@ fn seeded() -> FakeNfs {
 }
 
 /// `remote` as a pane addresses it on `volume`.
-fn at(volume: &NfsVolume, remote: &str) -> PathBuf {
-    PathBuf::from(format!("{}{remote}", volume.root().display()))
+fn at(volume: &NfsVolume, remote: &str) -> AppPathBuf {
+    crate::volume::testing::app_path(volume, remote)
+}
+
+/// Where the store files a pane on `remote`: the listing host still keys
+/// listings by `std::path`, spelled as the text the pane holds.
+fn filed(volume: &NfsVolume, remote: &str) -> PathBuf {
+    PathBuf::from(at(volume, remote).into_string())
 }
 
 /// A pane opens on `remote`: the volume lists it, and the store files it.
 async fn open_pane(volume: &NfsVolume, panes: &RecordingListings, remote: &str) -> PathBuf {
-    let path = at(volume, remote);
-    volume.list_directory(&path, None).await.expect("the folder lists");
-    panes.open_path(volume.volume_id(), &path);
-    path
+    volume
+        .list_directory(&at(volume, remote), None)
+        .await
+        .expect("the folder lists");
+    let filed = filed(volume, remote);
+    panes.open_path(volume.volume_id(), &filed);
+    filed
 }
 
 /// One poll interval and a little, in virtual time.
@@ -153,7 +163,7 @@ async fn a_change_for_a_directory_no_pane_shows_any_more_is_dropped() {
 
     assert_eq!(refreshed(&panes), [docs], "only the directory a pane still shows");
     let before = fake.calls(proc::GETATTR);
-    panes.close_path(volume.volume_id(), Path::new(&at(&volume, "/docs")));
+    panes.close_path(volume.volume_id(), &filed(&volume, "/docs"));
     a_tick().await;
     a_tick().await;
     assert_eq!(

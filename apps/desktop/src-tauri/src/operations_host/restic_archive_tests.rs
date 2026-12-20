@@ -6,17 +6,20 @@
 //! archive read through the view (they list and copy out), and nothing writes
 //! into it or moves out of it: a snapshot can't be rewritten.
 
+#![cfg(unix)] // Builds on `restic::test_repo`, which is POSIX (modes, symlinks, a FIFO)
+
+use cmdr_fs::app_path::AppPath;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
 use crate::file_system::restic::test_repo::{BackedUpDrive, SourceFile, backed_up_drive};
 use crate::file_system::volume::manager::get_volume_manager;
-use crate::test_support::isolate_secrets;
+use crate::test_support::{isolate_secrets, native_app_path};
 use cmdr_archive::test_fixtures::{build_encrypted_7z, build_zip, deflated, dir, stored};
 use cmdr_fs::volume::{LockedContainer, RoutedKind, Volume, VolumeError};
 use cmdr_listing::host::ListingVolumes;
-use cmdr_local::LocalPosixVolume;
+use cmdr_local::LocalVolume;
 use cmdr_operation_log::types::Initiator;
 use cmdr_operations::testing::{CollectorEventSink, copy_volumes_with_progress, new_operation_state};
 use cmdr_operations::{MutationError, ReadOnlySide, VolumeCopyConfig, WriteOperationConfig, WriteOperationError};
@@ -51,11 +54,7 @@ async fn drive_with_a_zip(tag: &str) -> (BackedUpDrive, PathBuf) {
 fn dest_drive(tag: &str) -> (tempfile::TempDir, PathBuf, String, Arc<dyn Volume>) {
     let dir = tempfile::tempdir().expect("tempdir");
     let root = std::fs::canonicalize(dir.path()).expect("canonical tempdir");
-    let volume: Arc<dyn Volume> = Arc::new(LocalPosixVolume::local_folder(
-        "Dest",
-        &root,
-        crate::volume_host::host(),
-    ));
+    let volume: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder("Dest", &root, crate::volume_host::host()));
     let id = cmdr_fs::testing::unique_test_id(tag);
     get_volume_manager().register(&id, Arc::clone(&volume));
     (dir, root, id, volume)
@@ -72,7 +71,10 @@ async fn copy_out(
 ) {
     let engine = super::test_engine();
     let (source, resolved) = engine
-        .resolve_source_volume(&drive.volume_id, sources.first())
+        .resolve_source_volume(
+            &drive.volume_id,
+            Some(&cmdr_operations::testing::app_path_of(&sources[0])),
+        )
         .await
         .expect("the source volume");
     assert_eq!(resolved, Some(route));
@@ -85,9 +87,9 @@ async fn copy_out(
         "restic-archive-copy-out",
         &Arc::new(new_operation_state(&engine, Duration::from_millis(50))),
         source,
-        &sources,
+        &cmdr_operations::testing::app_paths_of(&sources),
         dest,
-        dest_root,
+        &cmdr_operations::testing::app_path_of(dest_root),
         &config,
     )
     .await;
@@ -114,11 +116,11 @@ async fn a_pane_enters_the_zip_and_lists_its_insides() {
     let (drive, zip) = drive_with_a_zip("restic-archive-list").await;
 
     let seam = crate::listing_host::volumes::AppVolumes;
-    let entered = seam.resolve(&drive.volume_id, &zip).await;
+    let entered = seam.resolve(&drive.volume_id, &native_app_path(&zip)).await;
     assert_eq!(entered.routed, Some(RoutedKind::ArchiveInSnapshot));
     let archive = entered.volume.expect("the archive");
     let mut names: Vec<String> = archive
-        .list_directory(&zip, None)
+        .list_directory(&AppPath::legacy_unchecked(&zip), None)
         .await
         .expect("the archive's root lists")
         .into_iter()
@@ -127,11 +129,11 @@ async fn a_pane_enters_the_zip_and_lists_its_insides() {
     names.sort();
     assert_eq!(names, ["docs", "readme.txt"]);
 
-    let inside = seam.resolve(&drive.volume_id, &zip.join("docs")).await;
+    let inside = seam.resolve(&drive.volume_id, &native_app_path(zip.join("docs"))).await;
     let docs = inside
         .volume
         .expect("the archive")
-        .list_directory(&zip.join("docs"), None)
+        .list_directory(&AppPath::legacy_unchecked(&zip.join("docs")), None)
         .await
         .expect("a folder inside lists");
     assert_eq!(docs.iter().map(|e| e.name.as_str()).collect::<Vec<_>>(), ["notes.txt"]);
@@ -156,10 +158,14 @@ async fn a_locked_7z_in_a_snapshot_asks_for_the_archive_password() {
     let sevenz = drive.backed_up.join("locked.7z");
 
     let entered = crate::listing_host::volumes::AppVolumes
-        .resolve(&drive.volume_id, &sevenz)
+        .resolve(&drive.volume_id, &native_app_path(&sevenz))
         .await;
     assert_eq!(entered.routed, Some(RoutedKind::ArchiveInSnapshot));
-    let listed = entered.volume.expect("the archive").list_directory(&sevenz, None).await;
+    let listed = entered
+        .volume
+        .expect("the archive")
+        .list_directory(&AppPath::legacy_unchecked(&sevenz), None)
+        .await;
     assert!(
         matches!(
             listed,
@@ -223,7 +229,7 @@ async fn writes_into_the_zip_and_a_move_out_refuse_before_anything_moves() {
         .start_volume_copy(
             Arc::new(CollectorEventSink::new()),
             dest_id.clone(),
-            vec![dest_root.join("new.txt")],
+            vec![cmdr_operations::testing::app_path_of(&dest_root.join("new.txt"))],
             drive.volume_id.clone(),
             zip.join("docs").to_string_lossy().into_owned(),
             VolumeCopyConfig::default(),
@@ -237,7 +243,7 @@ async fn writes_into_the_zip_and_a_move_out_refuse_before_anything_moves() {
         .start_volume_move(
             Arc::new(CollectorEventSink::new()),
             drive.volume_id.clone(),
-            vec![zip.join("readme.txt")],
+            vec![cmdr_operations::testing::app_path_of(&zip.join("readme.txt"))],
             dest_id,
             dest_root.to_string_lossy().into_owned(),
             VolumeCopyConfig::default(),
@@ -251,7 +257,7 @@ async fn writes_into_the_zip_and_a_move_out_refuse_before_anything_moves() {
     let delete = engine
         .delete_files_start(
             Arc::new(CollectorEventSink::new()),
-            vec![zip.join("readme.txt")],
+            vec![cmdr_operations::testing::app_path_of(&zip.join("readme.txt"))],
             WriteOperationConfig::default(),
             Some(drive.volume_id.clone()),
             Initiator::User,
@@ -262,8 +268,8 @@ async fn writes_into_the_zip_and_a_move_out_refuse_before_anything_moves() {
 
     let renamed = engine
         .rename_managed(
-            zip.join("readme.txt"),
-            zip.join("renamed.txt"),
+            cmdr_operations::testing::app_path_of(&zip.join("readme.txt")),
+            cmdr_operations::testing::rename_target(&cmdr_operations::testing::app_path_of(&zip.join("renamed.txt"))),
             false,
             drive.volume_id.clone(),
             Initiator::User,
@@ -283,12 +289,12 @@ async fn writes_into_the_zip_and_a_move_out_refuse_before_anything_moves() {
 
     // The snapshot still holds the zip it held.
     let archive = get_volume_manager()
-        .resolve_to_list(&drive.volume_id, &zip)
+        .resolve_to_list(&drive.volume_id, &native_app_path(&zip))
         .await
         .volume
         .expect("the archive");
     let names: Vec<String> = archive
-        .list_directory(&zip, None)
+        .list_directory(&AppPath::legacy_unchecked(&zip), None)
         .await
         .expect("lists")
         .into_iter()

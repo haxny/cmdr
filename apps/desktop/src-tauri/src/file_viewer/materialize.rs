@@ -45,6 +45,7 @@
 //!   dir, so side-by-side dev/prod/worktree instances never reap each other's live
 //!   temps). The startup reaper removes any `.cmdr-viewer-*` subdir left by a crash.
 
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{LazyLock, RwLock};
@@ -197,7 +198,7 @@ impl<'a> TempSpot<'a> {
 
 /// A routed pull that couldn't be made, and which route served the path, so open-with's
 /// toast can say where the file came from.
-#[cfg(any(target_os = "macos", test))]
+#[cfg(any(target_os = "macos", target_os = "windows", test))]
 #[derive(Debug)]
 pub(super) struct RoutedPullFailure {
     pub(super) routed: RoutedKind,
@@ -206,7 +207,7 @@ pub(super) struct RoutedPullFailure {
 
 /// [`extract_routed`] into another temp family's spot, unwatched: open-with's pull
 /// (`open_with_extract.rs`), which has no window to close and no deadline to honor.
-#[cfg(any(target_os = "macos", test))]
+#[cfg(any(target_os = "macos", target_os = "windows", test))]
 pub(super) fn extract_routed_into(
     requested: &Path,
     volume_id: &str,
@@ -337,7 +338,8 @@ fn materialize_with(
     // Locality is `paths_are_os_visible`, ❌ never `supports_local_fs_access`: a
     // direct SMB share answers `false` there, yet its mounted path opens with
     // `std::fs` and keeps tail mode, so it stays a direct open until its mount goes.
-    let resolved = tauri::async_runtime::block_on(get_volume_manager().resolve(volume_id, requested));
+    let resolved =
+        tauri::async_runtime::block_on(get_volume_manager().resolve(volume_id, &requested_on_volume(requested)));
     let Some(volume) = resolved.volume else {
         // Unregistered (an eject or unmount race): the caller's existence check answers.
         return Ok(None);
@@ -420,7 +422,7 @@ fn extract_routed(
 /// which route it was.
 struct Route {
     volume: std::sync::Arc<dyn Volume>,
-    entry_path: PathBuf,
+    entry_path: AppPathBuf,
     kind: RoutedKind,
 }
 
@@ -435,7 +437,8 @@ fn resolve_route(requested: &Path, volume_id: &str) -> Option<Route> {
     if !path_routes_over_its_parent(requested) {
         return None;
     }
-    let resolved = tauri::async_runtime::block_on(get_volume_manager().resolve(volume_id, requested));
+    let resolved =
+        tauri::async_runtime::block_on(get_volume_manager().resolve(volume_id, &requested_on_volume(requested)));
     let kind = resolved.routed?;
     // `None`: the route confirmed but the volume vanished (unmount / evict race). Treat
     // as unrouted; the caller's existence check surfaces NotFound.
@@ -447,12 +450,21 @@ fn resolve_route(requested: &Path, volume_id: &str) -> Option<Route> {
     })
 }
 
+/// `requested` as the routing seam and the pull's two volume calls read it: the
+/// viewer core and `inspect_file` hand a `std::path` value, crossed here once
+/// through the bridge, byte for byte (an escape-range code point decodes and
+/// re-escapes, as it always did). Goes when those callers hand app paths
+/// (`cmdr-viewer`'s `pulls` seam, 10d's `inspect_file`).
+fn requested_on_volume(requested: &Path) -> AppPathBuf {
+    AppPath::legacy_unchecked(requested).into_owned()
+}
+
 /// Streams one file to a fresh temp subdir in `spot`, refusing an oversize file
 /// before writing anything. `routed` is the route that minted `volume`, or `None`
 /// for a volume the OS can't open.
 async fn pull_to_temp(
     volume: std::sync::Arc<dyn Volume>,
-    entry_path: PathBuf,
+    entry_path: AppPathBuf,
     spot: TempSpot<'_>,
     cap: u64,
     routed: Option<RoutedKind>,
@@ -526,7 +538,7 @@ async fn pull_to_temp(
 )]
 async fn stream_to_file(
     volume: &dyn Volume,
-    entry_path: &Path,
+    entry_path: &AppPath,
     temp_file: &Path,
     cap: u64,
     declared_size: Option<u64>,
@@ -588,10 +600,10 @@ fn stopped_error(open: &PendingOpen, cancel: Option<&AtomicBool>) -> Option<View
 /// Empty or separator-bearing names fall back to a fixed name (the subdir already
 /// guarantees uniqueness; this only affects the viewer's displayed title + extension).
 fn temp_basename(entry_name: &str) -> String {
-    let candidate = Path::new(entry_name).file_name().and_then(|n| n.to_str()).unwrap_or("");
-    if candidate.is_empty() {
-        "preview".to_string()
+    // A listed name, read as the one name it must be (no `/`, `.`, `..`, or NUL).
+    if cmdr_fs::app_path::AppName::from_listed_text(entry_name).is_ok() {
+        entry_name.to_string()
     } else {
-        candidate.to_string()
+        "preview".to_string()
     }
 }

@@ -1,6 +1,6 @@
 //! The one gate for every path that yields file contents or image-derived text, for both
 //! callers: `inspect_file`, `image_facts`, `search_photos`, and `multi_rename`'s media
-//! fields. It blocks CONTENTS only: file names in these folders may still reach a provider.
+//! fields. It blocks CONTENTS only: filenames in these folders may still reach a provider.
 //!
 //! - [`classify`] is pure: path components against the rules. It's the whole check
 //!   for a path with no realpath (a phone, a routed path, a stored index path).
@@ -41,8 +41,10 @@ pub enum Protected {
     Credentials,
     /// A browser's profile: cookies, saved passwords, history.
     BrowserData,
-    /// Mail, messages, and notes: Apple's Mail, Messages, and Notes, and the mail clients
-    /// each OS has (Thunderbird, Outlook, Evolution, Geary, KMail).
+    /// Mail, messages, and notes: Apple's Mail, Messages, and Notes, the mail clients each OS
+    /// has (Thunderbird, Outlook, Windows Mail, Evolution, Geary, KMail, Claws Mail), the chat
+    /// apps (Signal, WhatsApp, Telegram, Slack, Discord, Element, Teams), and macOS Contacts,
+    /// Calendar, and Reminders.
     MessageStore,
     /// Cmdr's own data dir: tokens, databases, raw logs.
     CmdrData,
@@ -162,6 +164,12 @@ pub(crate) fn path_gate(path: &str) -> Result<(), Protected> {
     gate_against(path, crate::config::standalone_app_data_dir().as_deref())
 }
 
+/// [`path_gate`] on the path as given, following no link: the rules plus Cmdr's real data dir.
+/// Pure, for a caller that may not touch the volume (a DB-only read on a turn Cmdr started).
+pub(crate) fn names_gate(path: &str) -> Result<(), Protected> {
+    check_rules(path, crate::config::standalone_app_data_dir().as_deref(), &MOVED)
+}
+
 fn gate_against(path: &str, data_dir: Option<&Path>) -> Result<(), Protected> {
     gate_on(path, data_dir, &MOVED_DIRS)
 }
@@ -176,6 +184,20 @@ fn gate_on(path: &str, data_dir: Option<&Path>, moved: &[(Dir, PathBuf)]) -> Res
     let Some(real) = resolve_existing(Path::new(path)) else {
         return Ok(());
     };
+    check_resolved(&real, data_dir, moved)
+}
+
+/// [`path_gate`] with the links already followed by the caller, as far as it may follow
+/// them (the card's own resolve never enters a share: `about/place.rs`). The rules run on
+/// `path` as given and again on `real`. Blocking only for the host's own dirs' realpath.
+pub(crate) fn resolved_gate(path: &str, real: &Path) -> Result<(), Protected> {
+    let data_dir = crate::config::standalone_app_data_dir();
+    check_rules(path, data_dir.as_deref(), &MOVED)?;
+    check_resolved(real, data_dir.as_deref(), &MOVED_DIRS)
+}
+
+/// The rules on a resolved path, against the host's dirs resolved too.
+fn check_resolved(real: &Path, data_dir: Option<&Path>, moved: &[(Dir, PathBuf)]) -> Result<(), Protected> {
     let real = real.to_string_lossy();
     check_rules(&real, data_dir, &folded_dirs(moved))?;
     // The host's dirs resolved too: `/tmp` and `/var` are links on a Mac, so a resolved path

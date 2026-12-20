@@ -3,7 +3,7 @@
 //
 // ❗ The frontend branches on protocol NOWHERE above this line. The per-protocol
 // commands (`./sftp`, `./webdav`) stay for what only that protocol has (host
-// keys, key files, a WebDAV URL); everything the hub, the switcher, and the
+// keys, key files, a WebDAV URL); everything the Servers list, the switcher, and the
 // sign-in sheet do goes through here.
 //
 // What each outcome means and which side owns it:
@@ -25,6 +25,7 @@ import type {
 } from '#lib/ipc/bindings.js'
 import { TypedFailure, failureOf } from '#lib/ipc/typed-failure.js'
 import { throwKeychainError } from '#lib/servers/keychain-failure.js'
+import type { NetworkHost } from '#lib/file-explorer/types.js'
 
 export type {
   EjectAndSaveOutcome,
@@ -66,6 +67,25 @@ export function asSavedPlaceRefusal(error: unknown): SavedPlaceRefusal | null {
  */
 export async function listSavedServers(): Promise<SavedServer[]> {
   return await commands.listSavedServers()
+}
+
+/**
+ * The id of the saved server whose Servers row opens the share list at `path`, or `null` (a
+ * server nobody saved): what Edit server edits on a share list. Cached state only.
+ */
+export async function savedServerOfShareList(path: string): Promise<string | null> {
+  return await commands.savedServerOfShareList(path)
+}
+
+/**
+ * The host the share list at `path` signs in to, as its listing resolves it (so by the id
+ * the share cache and the session credential are keyed by), or `null`. Cached state only.
+ */
+export async function shareListHost(path: string): Promise<NetworkHost | null> {
+  const host = await commands.shareListHost(path)
+  if (!host) return null
+  const { hostname, ipAddress, ...rest } = host
+  return { ...rest, hostname: hostname ?? undefined, ipAddress: ipAddress ?? undefined }
 }
 
 /**
@@ -273,4 +293,13 @@ export async function updateSavedS3Account(
   endpoint: S3ProviderChoice | null,
 ): Promise<SavedServerOutcome> {
   return await commands.updateSavedS3Account(id, name, endpoint)
+}
+
+/**
+ * Saves the root of the S3 account `accountId` names (the place listing its buckets) when it
+ * isn't saved yet, answering whether it is now: what Enter on an S3 account's Servers row
+ * runs before the pane opens that root. `false` when nothing under the account is saved.
+ */
+export async function saveS3AccountRoot(accountId: string): Promise<boolean> {
+  return await commands.saveS3AccountRoot(accountId)
 }

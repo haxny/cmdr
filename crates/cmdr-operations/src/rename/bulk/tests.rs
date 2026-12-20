@@ -119,7 +119,7 @@ struct UndoLoop {
 impl UndoLoop {
     fn new(name: &str) -> Self {
         use cmdr_fs::volume::Volume;
-        use cmdr_local::LocalPosixVolume;
+        use cmdr_local::LocalVolume;
 
         // Held in the struct below, not just here: the writer keeps using this
         // database for the fixture's whole life, so dropping the log at the end
@@ -127,14 +127,20 @@ impl UndoLoop {
         let log = TestOperationLog::new(&format!("bulk_rename_test_{name}_journal"));
         let engine = TestOperations::journaling_into(&log);
 
+        let dir = create_test_dir(name);
         let vm = crate::host::testing::FakeVolumes::default();
-        // Rooted at `/` so the fixture's absolute paths resolve, matching how the
-        // real `root` volume is registered.
+        // Rooted at the scratch folder's filesystem root (`/`, or its drive on Windows) so the
+        // fixture's absolute paths resolve, matching how the real `root` volume is registered.
+        let fs_root = dir
+            .ancestors()
+            .last()
+            .expect("an absolute path has a root")
+            .to_path_buf();
         vm.register(
             "root",
-            Arc::new(LocalPosixVolume::local_folder(
+            Arc::new(LocalVolume::local_folder(
                 "Test root",
-                "/",
+                &fs_root,
                 crate::host::testing::pane_order_host(),
             )) as Arc<dyn Volume>,
         );
@@ -142,7 +148,7 @@ impl UndoLoop {
             engine,
             log,
             vm,
-            dir: create_test_dir(name),
+            dir,
             op_id: format!("op-{name}"),
         }
     }
@@ -228,7 +234,7 @@ async fn undo_of_an_untouched_batch_rename_restores_the_original_name() {
 
     let report = undo_loop.undo().await;
 
-    assert_eq!(report.reversed, 1, "an untouched rename reverses");
+    assert_eq!(report.reversed, 1, "an untouched rename reverses: {report:?}");
     assert_eq!(report.skipped, 0);
     assert_eq!(report.final_state, cmdr_operation_log::types::RollbackState::RolledBack);
     assert_eq!(fs::read_to_string(&source).expect("read restored source"), "reviewed");
@@ -686,7 +692,7 @@ fn a_name_swap_journals_every_hop_of_its_rotation() {
 /// Undo a batch that skipped a row and only the landed row is offered for reversal.
 #[test]
 fn a_skipped_row_is_logged_but_never_offered_to_undo_as_a_rollback_unit() {
-    use cmdr_operation_log::store::{open_read_connection, read_rollback_units_page};
+    use cmdr_operation_log::store::{open_read_connection, read_typed_rollback_units};
 
     let bed = LandingJournal::new("skip_not_a_unit");
     let tmp = create_test_dir("skip_not_a_unit_files");
@@ -717,10 +723,52 @@ fn a_skipped_row_is_logged_but_never_offered_to_undo_as_a_rollback_unit() {
     assert_eq!(rows.len(), 2, "both rows are in the log: {rows:?}");
 
     let conn = open_read_connection(bed.log.db()).expect("read conn");
-    let units = read_rollback_units_page(&conn, &bed.op_id, i64::MAX, 100).expect("rollback units");
+    let units = read_typed_rollback_units(&conn, &bed.op_id, i64::MAX, 100).expect("rollback units");
     assert_eq!(
         units.len(),
         1,
         "only the row that actually moved is reversible: {units:?}"
+    );
+}
+
+/// #1229: an Ask Cmdr batch meets the folder's name rules like every other rename. On a
+/// share (255 bytes), a 256-byte name is refused; `CON` lands, with the warning the review
+/// already showed.
+#[tokio::test]
+async fn the_batch_refuses_the_rows_whose_names_the_folder_refuses() {
+    use cmdr_fs::volume::{BackendKind, InMemoryVolume, Volume};
+
+    let engine = TestOperations::new();
+    let share = InMemoryVolume::new("share").with_backend_kind(BackendKind::Smb);
+    engine.volumes().register("share", Arc::new(share) as Arc<dyn Volume>);
+    let long = format!("/docs/{}", "é".repeat(128));
+    let rows = [
+        planning_row("/docs/a.txt", "/docs/CON"),
+        planning_row("/docs/b.txt", &long),
+        planning_row("/docs/c.txt", "/docs/.."),
+        planning_row("/docs/d.txt", "/docs/."),
+    ];
+
+    assert_eq!(
+        refused_rows(engine.host(), "share", &rows).await,
+        vec![false, true, true, true]
+    );
+}
+
+#[test]
+fn a_refused_row_fails_in_place_and_the_rest_keep_their_order() {
+    let run = BulkRenameRun {
+        outcomes: vec![BulkRenameOutcome::Done, BulkRenameOutcome::Skipped],
+        cancelled: false,
+    }
+    .with_refused(&[false, true, false, true]);
+    assert_eq!(
+        run.outcomes,
+        vec![
+            BulkRenameOutcome::Done,
+            BulkRenameOutcome::Failed,
+            BulkRenameOutcome::Skipped,
+            BulkRenameOutcome::Failed
+        ]
     );
 }

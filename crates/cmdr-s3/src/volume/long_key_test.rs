@@ -9,6 +9,7 @@ use std::time::Duration;
 use cmdr_fs::volume::{RenameWork, Volume, VolumeError};
 
 use super::fake_s3::FakeS3;
+use super::test_support::at;
 
 /// An ASCII key of exactly 1,024 bytes (so its wire spelling is the same).
 fn ceiling_key() -> String {
@@ -21,7 +22,7 @@ async fn a_key_at_the_ceiling_stats_tallies_renames_and_deletes() {
     let key = ceiling_key();
     s3.seed(&key, 42);
     let volume = s3.volume();
-    let path = volume.root().join(&key);
+    let path = at(&volume, &key);
 
     let stat = volume.get_metadata(&path).await;
     assert!(
@@ -46,7 +47,7 @@ async fn a_key_at_the_ceiling_stats_tallies_renames_and_deletes() {
 async fn a_missing_key_at_the_ceiling_is_not_found() {
     let s3 = FakeS3::start(Duration::ZERO).await;
     let volume = s3.volume();
-    let path = volume.root().join(ceiling_key());
+    let path = at(&volume, &ceiling_key());
     let stat = volume.get_metadata(&path).await;
     assert!(matches!(stat, Err(VolumeError::NotFound(_))), "{stat:?}");
     let listed = volume.list_directory(&path, None).await;

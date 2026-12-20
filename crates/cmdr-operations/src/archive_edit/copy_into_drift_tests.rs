@@ -11,6 +11,7 @@
 //! rewrite's first progress tick: the sources were read before it, and the
 //! originals go after it.
 
+use cmdr_fs::app_path;
 use std::sync::Mutex;
 
 use futures_util::FutureExt;
@@ -129,7 +130,7 @@ async fn a_remote_source_keeps_what_changed_or_appeared_during_a_move_into_a_zip
 
     let edited = Arc::clone(&source);
     let events = EditOnFirstProgress::new(move || {
-        let draft = Path::new("/d/draft.txt");
+        let draft = app_path!("/d/draft.txt");
         let modified = edited
             .get_metadata(draft)
             .now_or_never()
@@ -143,9 +144,9 @@ async fn a_remote_source_keeps_what_changed_or_appeared_during_a_move_into_a_zip
             .now_or_never()
             .unwrap()
             .unwrap();
-        edited.set_modified_at(draft, Some(modified + 5));
+        edited.set_modified_at(Path::new("/d/draft.txt"), Some(modified + 5));
         edited
-            .create_file(Path::new("/d/download.zip"), b"arrived mid-move")
+            .create_file(app_path!("/d/download.zip"), b"arrived mid-move")
             .now_or_never()
             .unwrap()
             .unwrap();
@@ -158,12 +159,12 @@ async fn a_remote_source_keeps_what_changed_or_appeared_during_a_move_into_a_zip
         Some(b"first draft".as_slice())
     );
     assert!(
-        source.exists(Path::new("/d/draft.txt")).await,
+        source.exists(app_path!("/d/draft.txt")).await,
         "the saved-over original stays"
     );
-    assert!(source.exists(Path::new("/d/download.zip")).await, "the newcomer stays");
+    assert!(source.exists(app_path!("/d/download.zip")).await, "the newcomer stays");
     assert!(
-        !source.exists(Path::new("/d/report.txt")).await,
+        !source.exists(app_path!("/d/report.txt")).await,
         "an untouched original still goes"
     );
     let left = complete.appeared_during_move.expect("what stayed is news");
@@ -175,7 +176,7 @@ async fn a_remote_source_keeps_what_changed_or_appeared_during_a_move_into_a_zip
 /// `remove_dir_all`.
 #[tokio::test]
 async fn a_local_source_keeps_what_changed_or_appeared_during_a_move_into_a_zip() {
-    use cmdr_local::LocalPosixVolume;
+    use cmdr_local::LocalVolume;
 
     let engine = TestOperations::new();
     let tmp = tempfile::tempdir().expect("tempdir");
@@ -193,7 +194,7 @@ async fn a_local_source_keeps_what_changed_or_appeared_during_a_move_into_a_zip(
         std::fs::write(&draft_in_sink, b"final draft, longer").expect("save over");
         std::fs::write(&newcomer_in_sink, b"arrived mid-move").expect("newcomer");
     });
-    let source_volume: Arc<dyn Volume> = Arc::new(LocalPosixVolume::local_folder(
+    let source_volume: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
         "src",
         src_root.clone(),
         crate::host::testing::pane_order_host(),

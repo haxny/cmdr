@@ -4,6 +4,16 @@ use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::ops::Deref;
 use std::path::{Path, PathBuf};
+
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
+
+/// Canonical app text as an owned app path, for a test helper's `&str` input.
+/// Panics on non-canonical text.
+pub fn app_text(text: &str) -> AppPathBuf {
+    AppPath::from_normalized(text)
+        .unwrap_or_else(|why| panic!("{text:?} is no canonical app path: {why}"))
+        .to_owned()
+}
 use std::pin::Pin;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
@@ -112,12 +122,15 @@ pub async fn read_to_end(engine: &Listings, request: &ListingRequest) -> Result<
 
 /// A request for `path` on `volume_id` under `id`, hidden files shown, sorted
 /// Name / Ascending / LikeFiles. Set a field to change one.
-pub fn request(id: &str, volume_id: &str, path: impl Into<PathBuf>) -> ListingRequest {
+///
+/// `path` is canonical app text (`/`, `/dir`); anything else panics, so a
+/// cell can't silently list a different path.
+pub fn request(id: &str, volume_id: &str, path: &str) -> ListingRequest {
     use crate::{DirectorySortMode, ListingId, SortColumn, SortOrder};
     ListingRequest {
         id: ListingId::new(id),
         volume_id: volume_id.to_string(),
-        path: path.into(),
+        path: app_text(path),
         include_hidden: true,
         sort_by: SortColumn::Name,
         sort_order: SortOrder::Ascending,
@@ -157,7 +170,7 @@ pub(crate) fn replace_entries(
     prepared: crate::pipeline::Prepared,
 ) -> crate::RefreshOutcome {
     let generation = engine.inner.next_read_generation();
-    engine.inner.update_listing_entries(listing_id, prepared, generation)
+    engine.inner.update_listing_entries(listing_id, prepared, generation).0
 }
 
 /// Hands `entries` to `listing_id` on `engine` the way a backend's `Replaced`
@@ -170,21 +183,22 @@ pub fn publish_replacement(
     overlay_rows: usize,
 ) {
     use crate::pipeline::{OverlayRows, Prepared};
-    let generation = engine.inner.next_read_generation();
-    engine.inner.publish_replacement(
+    // As the `Replaced` arm does: a read dated on arrival, ended once it landed.
+    let read = engine.inner.start_read([listing_id]);
+    let _owed = engine.inner.publish_replacement(
         listing_id,
         Prepared::for_test(entries, OverlayRows::Recounted(overlay_rows)),
-        generation,
+        read.generation(),
     );
 }
 
 /// One `FullRefresh` of `path` on `volume_id`, as a watcher event drives it,
 /// landing on `listing_id` (sorted the listing's own way), awaited to its end:
 /// what a refresh does to a listing, without waiting on a spawn.
-pub async fn full_refresh(engine: &Listings, volume_id: &str, path: &Path, listing_id: &str) {
+pub async fn full_refresh(engine: &Listings, volume_id: &str, path: &AppPath, listing_id: &str) {
     engine
         .inner
-        .notify_full_refresh(volume_id.to_string(), path.to_path_buf(), vec![listing_id.to_string()])
+        .notify_full_refresh(volume_id.to_string(), path.to_owned(), vec![listing_id.to_string()])
         .await;
 }
 
@@ -195,7 +209,7 @@ pub async fn decorate(
     engine: &Listings,
     volume_id: &str,
     volume: &Arc<dyn Volume>,
-    path: &Path,
+    path: &AppPath,
     entries: &mut Vec<cmdr_fs::entry::FileEntry>,
 ) -> usize {
     engine.inner.decorate(volume_id, volume, path, entries).await
@@ -210,6 +224,8 @@ pub struct TestEngineBuilder {
     mounts: Option<Arc<dyn MountTable>>,
     overlays: Vec<Arc<dyn ListingOverlay>>,
     observers: Vec<Arc<dyn ListingObserver>>,
+    #[cfg(not(target_family = "wasm"))]
+    runtime: Option<tokio::runtime::Handle>,
 }
 
 impl Default for TestEngineBuilder {
@@ -221,6 +237,8 @@ impl Default for TestEngineBuilder {
             mounts: None,
             overlays: Vec::new(),
             observers: Vec::new(),
+            #[cfg(not(target_family = "wasm"))]
+            runtime: None,
         }
     }
 }
@@ -262,6 +280,15 @@ impl TestEngineBuilder {
         self
     }
 
+    /// Spawns the engine's background work onto `handle` (the shared fallback runtime by
+    /// default). A `start_paused` test passes its own, so what the engine spawns runs on the
+    /// clock the test pauses: on another runtime it races that clock's auto-advance.
+    #[cfg(not(target_family = "wasm"))]
+    pub fn runtime(mut self, handle: tokio::runtime::Handle) -> Self {
+        self.runtime = Some(handle);
+        self
+    }
+
     /// Starts the engine.
     pub fn build(self) -> TestEngine {
         let recorder = Arc::new(RecordingEvents::new());
@@ -280,6 +307,10 @@ impl TestEngineBuilder {
         }
         for observer in self.observers {
             builder = builder.observer(observer);
+        }
+        #[cfg(not(target_family = "wasm"))]
+        if let Some(handle) = self.runtime {
+            builder = builder.runtime(handle);
         }
         TestEngine {
             listings: builder.build(),
@@ -322,19 +353,19 @@ impl ListingVolumes for FakeVolumes {
     fn resolve<'a>(
         &'a self,
         volume_id: &'a str,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = ResolvedVolume> + Send + 'a>> {
         Box::pin(async move { self.resolve_local_only(volume_id, path) })
     }
 
-    fn resolve_local_only(&self, volume_id: &str, path: &Path) -> ResolvedVolume {
-        ResolvedVolume::passthrough(self.get(volume_id), path)
+    fn resolve_local_only(&self, volume_id: &str, path: &AppPath) -> ResolvedVolume {
+        ResolvedVolume::passthrough_at(self.get(volume_id), path)
     }
 
     fn unregistered<'a>(
         &'a self,
         volume_id: &'a str,
-        _path: &'a Path,
+        _path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Unregistered> + Send + 'a>> {
         let not_connected = self.not_connected.lock_ignore_poison().contains(volume_id);
         Box::pin(async move {

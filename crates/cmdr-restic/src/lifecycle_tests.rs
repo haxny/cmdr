@@ -5,8 +5,9 @@
 
 use super::{KEYCHAIN_SERVICE, ResticRepos, Tuning};
 use crate::path::VIRTUAL_ENTRY_NAME;
-use crate::test_fixtures::{self, FixtureRepo};
+use crate::test_fixtures::{self, At, FixtureRepo, app};
 use crate::volume::ResticVolume;
+use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::testing::{TestDir, wait_until_async};
 use cmdr_fs::volume::host::VolumeHost;
@@ -18,7 +19,7 @@ use cmdr_fs::volume::{
     VolumeReadStream,
 };
 use std::future::Future;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -40,12 +41,12 @@ fn at(secs: u64) -> SystemTime {
     UNIX_EPOCH + Duration::from_secs(secs)
 }
 
-fn view(root: &str) -> PathBuf {
-    Path::new(root).join(VIRTUAL_ENTRY_NAME)
+fn view(root: &str) -> AppPathBuf {
+    app(root).at(VIRTUAL_ENTRY_NAME)
 }
 
-fn latest(root: &str) -> PathBuf {
-    view(root).join("latest")
+fn latest(root: &str) -> AppPathBuf {
+    view(root).at("latest")
 }
 
 /// A parent over an in-memory repo whose index-file reads can be held at a gate
@@ -80,9 +81,9 @@ impl ScriptedParent {
         self.in_flight.load(Ordering::SeqCst)
     }
 
-    fn is_index_file(path: &Path) -> bool {
+    fn is_index_file(path: &AppPath) -> bool {
         path.parent()
-            .and_then(Path::file_name)
+            .and_then(PathArithmetic::file_name)
             .is_some_and(|dir| dir == "index")
     }
 }
@@ -92,7 +93,7 @@ impl Volume for ScriptedParent {
         self.inner.name()
     }
 
-    fn root(&self) -> &Path {
+    fn root(&self) -> &AppPath {
         self.inner.root()
     }
 
@@ -102,7 +103,7 @@ impl Volume for ScriptedParent {
 
     fn list_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
@@ -127,14 +128,14 @@ impl Volume for ScriptedParent {
 
     fn get_metadata<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
         self.inner.get_metadata(path)
     }
 
     fn read_range<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         offset: u64,
         len: usize,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<u8>, VolumeError>> + Send + 'a>> {
@@ -143,13 +144,13 @@ impl Volume for ScriptedParent {
 
     fn open_read_stream<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
             if !Self::is_index_file(path) {
                 if path
                     .parent()
-                    .and_then(Path::file_name)
+                    .and_then(PathArithmetic::file_name)
                     .is_some_and(|dir| dir == self.gated_dir)
                 {
                     self.gated_files_started.fetch_add(1, Ordering::SeqCst);
@@ -224,9 +225,9 @@ impl Rig {
             fixture.backup(&source, at(1_791_000_000 + i * 3_600));
         }
         let inner = Arc::new(InMemoryVolume::new("testshare"));
-        fixture.write_into(inner.as_ref(), Path::new(ROOT)).await;
+        fixture.write_into_at(inner.as_ref(), &app(ROOT)).await;
         if options.second_repo {
-            fixture.write_into(inner.as_ref(), Path::new(OTHER_ROOT)).await;
+            fixture.write_into_at(inner.as_ref(), &app(OTHER_ROOT)).await;
         }
         let index: Vec<(PathBuf, Vec<u8>)> = fixture
             .files()
@@ -283,13 +284,13 @@ impl Rig {
 
 fn view_of(hub: &Arc<ResticRepos>, parent: &Arc<ScriptedParent>, root: &str) -> ResticVolume {
     let parent: Arc<dyn Volume> = Arc::clone(parent) as Arc<dyn Volume>;
-    ResticVolume::new(Arc::clone(hub), VOLUME_ID, parent, PathBuf::from(root))
+    ResticVolume::new_at(Arc::clone(hub), VOLUME_ID, parent, app(root))
 }
 
 /// Lists `path` on a task of its own, the way a pane's read runs.
 fn spawn_listing(
     volume: &Arc<ResticVolume>,
-    path: PathBuf,
+    path: AppPathBuf,
     cancel: Option<CancellationToken>,
 ) -> tokio::task::JoinHandle<Result<Vec<FileEntry>, VolumeError>> {
     let volume = Arc::clone(volume);
@@ -686,25 +687,25 @@ async fn a_new_snapshot_reloads_the_index_while_an_old_reader_finishes() {
     let fixture = FixtureRepo::init(PASSWORD);
     fixture.backup(&source, at(1_791_000_000));
     let parent = Arc::new(InMemoryVolume::new("testshare"));
-    fixture.write_into(parent.as_ref(), Path::new(ROOT)).await;
+    fixture.write_into_at(parent.as_ref(), &app(ROOT)).await;
     let hub = Arc::new(ResticRepos::new(VolumeHost::detached()));
-    let volume = ResticVolume::new(
+    let volume = ResticVolume::new_at(
         Arc::clone(&hub),
         VOLUME_ID,
         Arc::clone(&parent) as Arc<dyn Volume>,
-        PathBuf::from(ROOT),
+        app(ROOT),
     );
     assert!(test_fixtures::unlock(&volume, PASSWORD).await);
     let old_snapshot = volume.list_directory(&view(ROOT), None).await.expect("lists")[0]
         .name
         .clone();
-    let old_file = find_file(&volume, view(ROOT).join(&old_snapshot), "a.txt").await;
+    let old_file = find_file(&volume, view(ROOT).at(&old_snapshot), "a.txt").await;
     let mut old_stream = volume.open_read_stream(&old_file).await.expect("opens");
     let first = old_stream.next_chunk().await.expect("a chunk").expect("reads");
 
     std::fs::write(source.join("a.txt"), b"newer").expect("change the source");
     fixture.backup(&source, at(1_792_000_000));
-    fixture.write_into(parent.as_ref(), Path::new(ROOT)).await;
+    fixture.write_into_at(parent.as_ref(), &app(ROOT)).await;
     let rows = volume
         .list_directory(&view(ROOT), None)
         .await
@@ -714,7 +715,7 @@ async fn a_new_snapshot_reloads_the_index_while_an_old_reader_finishes() {
         .map(|row| row.name.clone())
         .find(|name| *name != old_snapshot && name != "latest")
         .expect("the new backup is listed");
-    let new_file = find_file(&volume, view(ROOT).join(&new_snapshot), "a.txt").await;
+    let new_file = find_file(&volume, view(ROOT).at(&new_snapshot), "a.txt").await;
     let mut new_stream = volume.open_read_stream(&new_file).await.expect("opens");
     assert_eq!(
         new_stream.next_chunk().await.expect("a chunk").expect("reads"),
@@ -783,7 +784,7 @@ async fn a_snapshot_landing_during_a_refresh_shows_in_the_listing_that_asked_aft
     // The running refresh has one new snapshot file to read, and stands inside
     // that read: it has listed `snapshots/` already.
     rig.fixture.add_snapshot(at(1_798_000_000), "laptop");
-    rig.fixture.write_into(rig.parent.inner.as_ref(), Path::new(ROOT)).await;
+    rig.fixture.write_into_at(rig.parent.inner.as_ref(), &app(ROOT)).await;
     rig.file_gate.send_replace(false);
     let running = spawn_listing(&rig.volume, view(ROOT), None);
     wait_until_async(WITHIN, "the running refresh reads a new snapshot file", || {
@@ -793,7 +794,7 @@ async fn a_snapshot_landing_during_a_refresh_shows_in_the_listing_that_asked_aft
 
     // A backup lands after that listing, and the watch's re-list asks.
     rig.fixture.add_snapshot(at(1_799_000_000), "laptop");
-    rig.fixture.write_into(rig.parent.inner.as_ref(), Path::new(ROOT)).await;
+    rig.fixture.write_into_at(rig.parent.inner.as_ref(), &app(ROOT)).await;
     let slot = rig.volume.slot_for_tests();
     let landed = std::time::Instant::now();
     let asked_after = spawn_listing(&rig.volume, view(ROOT), None);
@@ -854,8 +855,8 @@ async fn a_refresh_after_a_cancelled_stuck_one_waits_for_it_instead_of_piling_up
 impl Rig {
     /// Deletes every file of the repo from the drive (the folders stay, empty).
     async fn delete_repo_files(&self) {
-        for (path, _) in self.fixture.files() {
-            self.parent.inner.delete(&Path::new(ROOT).join(path)).await.expect("rm");
+        for (path, _) in self.fixture.files_at(&app(ROOT)) {
+            self.parent.inner.delete(&path).await.expect("rm");
         }
     }
 }
@@ -885,7 +886,7 @@ async fn a_repo_replaced_in_place_opens_again_and_lists_the_new_one() {
     rig.delete_repo_files().await;
     let replacement = FixtureRepo::init(PASSWORD);
     replacement.add_snapshot(at(1_795_000_000), "test-host");
-    replacement.write_into(rig.parent.inner.as_ref(), Path::new(ROOT)).await;
+    replacement.write_into_at(rig.parent.inner.as_ref(), &app(ROOT)).await;
 
     let rows = rig
         .volume
@@ -897,16 +898,16 @@ async fn a_repo_replaced_in_place_opens_again_and_lists_the_new_one() {
 
 /// Walks down from `dir` to the folder holding `name` (a snapshot of a Mac
 /// starts at `/`), and answers that file's path.
-async fn find_file(volume: &ResticVolume, mut dir: PathBuf, name: &str) -> PathBuf {
+async fn find_file(volume: &ResticVolume, mut dir: AppPathBuf, name: &str) -> AppPathBuf {
     loop {
         let entries = volume.list_directory(&dir, None).await.expect("lists");
         if entries.iter().any(|e| e.name == name) {
-            return dir.join(name);
+            return dir.at(name);
         }
         let [only] = entries.as_slice() else {
-            panic!("{} should hold one folder on the way down: {entries:?}", dir.display());
+            panic!("{dir:?} should hold one folder on the way down: {entries:?}");
         };
-        dir = dir.join(&only.name);
+        dir = dir.at(&only.name);
     }
 }
 

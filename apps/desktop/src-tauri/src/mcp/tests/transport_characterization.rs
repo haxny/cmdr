@@ -12,8 +12,11 @@
 //! this event is what raises the toast.
 
 use std::net::SocketAddr;
-use std::os::unix::fs::{MetadataExt, PermissionsExt};
+#[cfg(unix)] // POSIX modes: the exact `0o600` checks run where files carry one.
+use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
+
+use cmdr_fs::file_identity::{FileId, Follow};
 
 use serde_json::{Value, json};
 use tauri::Manager;
@@ -162,12 +165,19 @@ fn free_port() -> u16 {
         .port()
 }
 
+#[cfg(unix)] // POSIX modes.
 fn mode_of(path: &Path) -> u32 {
     std::fs::metadata(path)
         .expect("the file should exist")
         .permissions()
         .mode()
         & 0o777
+}
+
+/// Readable by this user alone, on every OS: mode 0o600 on unix, a protected DACL with one entry
+/// for this user on Windows (`cmdr_fs::private_file`, whose own test asserts the exact DACL).
+fn is_owner_only(path: &Path) -> bool {
+    cmdr_fs::private_file::is_private_to_current_user(path).expect("the file's access reads")
 }
 
 fn port_on_disk(dir: &Path) -> u16 {
@@ -231,7 +241,7 @@ async fn every_bind_mode_listens_on_loopback_only() {
 }
 
 #[test]
-fn startup_binds_ephemeral_when_the_port_is_zero_and_writes_owner_only_files() {
+fn startup_binds_ephemeral_when_the_port_is_zero_and_writes_owner_only_discovery_files() {
     let data_dir = isolate_secrets();
     let app = app_with_stores();
     on_tauri_runtime(async {
@@ -246,8 +256,13 @@ fn startup_binds_ephemeral_when_the_port_is_zero_and_writes_owner_only_files() {
         assert_eq!(token.len(), 32, "a fresh random token, with no trailing newline");
         assert!(serves_with_token(port, &token).await);
 
-        assert_eq!(mode_of(&dir.join(PORT_FILE_NAME)), 0o600);
-        assert_eq!(mode_of(&dir.join(TOKEN_FILE_NAME)), 0o600);
+        assert!(is_owner_only(&dir.join(PORT_FILE_NAME)));
+        assert!(is_owner_only(&dir.join(TOKEN_FILE_NAME)));
+        #[cfg(unix)] // POSIX modes.
+        {
+            assert_eq!(mode_of(&dir.join(PORT_FILE_NAME)), 0o600);
+            assert_eq!(mode_of(&dir.join(TOKEN_FILE_NAME)), 0o600);
+        }
         assert_eq!(
             std::fs::read_to_string(dir.join(PORT_FILE_NAME)).expect("the port file"),
             format!("{port}\n")
@@ -273,26 +288,25 @@ fn the_discovery_files_are_replaced_atomically_and_never_inherit_a_loose_mode() 
         for name in [PORT_FILE_NAME, TOKEN_FILE_NAME] {
             let path = dir.join(name);
             std::fs::write(&path, "stale").expect("seed a leftover");
+            #[cfg(unix)] // POSIX modes.
             std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).expect("loosen it");
-            stale.push((path.clone(), std::fs::metadata(&path).expect("seeded").ino()));
+            stale.push((path.clone(), FileId::at(&path, Follow::NotLinks).expect("seeded")));
         }
 
         start_mcp_server(app.handle().clone(), McpConfig { enabled: true, port: 0 })
             .await
             .expect("the server should start");
 
-        for (path, stale_inode) in stale {
-            assert_ne!(
-                std::fs::metadata(&path).expect("written").ino(),
-                stale_inode,
-                "{path:?}"
-            );
+        for (path, stale_node) in stale {
+            assert_ne!(FileId::at(&path, Follow::NotLinks), Some(stale_node), "{path:?}");
+            assert!(is_owner_only(&path), "{path:?}");
+            #[cfg(unix)] // POSIX modes.
             assert_eq!(mode_of(&path), 0o600, "{path:?}");
         }
         let leftovers: Vec<_> = std::fs::read_dir(dir)
             .expect("the data dir reads")
             .map(|entry| entry.expect("an entry").file_name().to_string_lossy().into_owned())
-            .filter(|name| name.contains(".tmp."))
+            .filter(|name| name.contains(cmdr_fs::staging::STAGING_TEMP_MARKER))
             .collect();
         assert_eq!(leftovers, Vec::<String>::new(), "no tempfile outlives the rename");
 
@@ -440,6 +454,8 @@ fn the_token_env_var_pins_the_token_across_restarts() {
             .await
             .expect("the server should start");
         assert_eq!(token_on_disk(dir), "pinned-by-env", "trimmed");
+        assert!(is_owner_only(&dir.join(TOKEN_FILE_NAME)));
+        #[cfg(unix)] // POSIX modes.
         assert_eq!(mode_of(&dir.join(TOKEN_FILE_NAME)), 0o600);
         assert!(serves_with_token(port_on_disk(dir), "pinned-by-env").await);
 

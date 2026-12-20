@@ -755,6 +755,18 @@
   "@errors.listing.archiveUnreadable.suggestion": {
     "sourceHash": "67b7e70"
   },
+  "errors.listing.nestedArchive.title": "A Cmdr még nem tud archívumban lévő archívumot megnyitni",
+  "@errors.listing.nestedArchive.title": {
+    "sourceHash": "7ede157"
+  },
+  "errors.listing.nestedArchive.explanation": "Ez a fájl egy másik archívumba van csomagolva. A Cmdr a meghajtón vagy szerveren lévő archívumokat nyitja meg, a más archívumokban lévők megnyitása pedig még a tervek között szerepel.",
+  "@errors.listing.nestedArchive.explanation": {
+    "sourceHash": "e838896"
+  },
+  "errors.listing.nestedArchive.suggestion": "Másold ki ebből az archívumból egy mappába, aztán nyisd meg a másolatot.",
+  "@errors.listing.nestedArchive.suggestion": {
+    "sourceHash": "11d55a6"
+  },
   "errors.listing.archiveNeedsPassword.title": "Ehhez az archívumhoz jelszó kell",
   "@errors.listing.archiveNeedsPassword.title": {
     "sourceHash": "d6d0ad4"
@@ -1551,7 +1563,7 @@
   },
   "errors.write.nameTooLong.message": "A fájlnév túl hosszú a célhelyhez.",
   "@errors.write.nameTooLong.message": {
-    "sourceHash": "03258f0"
+    "sourceHash": "91a01a0"
   },
   "errors.write.nameTooLong.suggestion": "Próbáld átnevezni a fájlt rövidebb névre.",
   "@errors.write.nameTooLong.suggestion": {
@@ -1631,7 +1643,7 @@
   },
   "errors.write.invalidName.title": "Érvénytelen fájlnév",
   "@errors.write.invalidName.title": {
-    "sourceHash": "1fb1e45"
+    "sourceHash": "0af3e69"
   },
   "errors.write.invalidName.message": "{path} neve olyan, amit a célhely nem tud tárolni.",
   "@errors.write.invalidName.message": {
@@ -1669,6 +1681,10 @@
   "@errors.write.trashRefused.message.noTrashForVolume": {
     "sourceHash": "07e7834"
   },
+  "errors.write.trashRefused.message.inUse": "Egy másik appban meg van nyitva a kiválasztott elemek közül {count} darab, ezért ezek a helyükön maradtak.",
+  "@errors.write.trashRefused.message.inUse": {
+    "sourceHash": "133593e"
+  },
   "errors.write.trashRefused.message.other": "{platform, select, macos {A macOS a kiválasztott elemek közül {count} darabot nem helyezett a Kukába.} windows {A Windows a kiválasztott elemek közül {count} darabot nem helyezett a Lomtárba.} other {A Cmdr a kiválasztott elemek közül {count} darabot nem tudott a Kukába helyezni.}}",
   "@errors.write.trashRefused.message.other": {
     "sourceHash": "cdd735e"
@@ -1689,13 +1705,13 @@
   "@errors.write.trashRefused.suggestion.ownedByAnotherUser": {
     "sourceHash": "b2708c6"
   },
-  "errors.write.trashRefused.suggestion.trashNotWritableWithKey": "{platform, select, macos {Ez akkor fordulhat elő, ha megváltoznak a Kuka mappájának engedélyei, például egy új Macre való átállás után. Az elemeket viszont véglegesen törölheted ezzel: {deletePermanentlyKey}.} windows {Ez akkor fordulhat elő, ha megváltoznak a Lomtár engedélyei, például egy új gépre való átállás után. Az elemeket viszont véglegesen törölheted ezzel: {deletePermanentlyKey}.} other {Ez akkor fordulhat elő, ha megváltoznak a Kuka mappájának engedélyei, például egy új számítógépre való átállás után. Az elemeket viszont véglegesen törölheted ezzel: {deletePermanentlyKey}.}}",
+  "errors.write.trashRefused.suggestion.trashNotWritableWithKey": "{platform, select, macos {Ez akkor fordulhat elő, ha megváltoznak a Kuka mappájának engedélyei, például egy új Macre való átállás után. A javításhoz tedd újra a saját felhasználói fiókodat a Kuka mappájának tulajdonosává, olvasási és írási hozzáféréssel. A Mac fő meghajtóján ez a saját mappádban lévő rejtett .Trash mappa. Az elemeket viszont véglegesen törölheted ezzel: {deletePermanentlyKey}.} windows {Ez akkor fordulhat elő, ha megváltoznak a Lomtár engedélyei, például egy új gépre való átállás után. Az elemeket viszont véglegesen törölheted ezzel: {deletePermanentlyKey}.} other {Ez akkor fordulhat elő, ha megváltoznak a Kuka mappájának engedélyei, például egy új számítógépre való átállás után. A javításhoz tedd újra a saját felhasználói fiókodat a Kuka mappájának tulajdonosává, olvasási és írási hozzáféréssel. Az elemeket viszont véglegesen törölheted ezzel: {deletePermanentlyKey}.}}",
   "@errors.write.trashRefused.suggestion.trashNotWritableWithKey": {
-    "sourceHash": "0025847"
+    "sourceHash": "d7766ac"
   },
-  "errors.write.trashRefused.suggestion.trashNotWritableWithoutKey": "{platform, select, macos {Ez akkor fordulhat elő, ha megváltoznak a Kuka mappájának engedélyei, például egy új Macre való átállás után. Az elemeket viszont törölheted a Végleges törlés paranccsal.} windows {Ez akkor fordulhat elő, ha megváltoznak a Lomtár engedélyei, például egy új gépre való átállás után. Az elemeket viszont törölheted a Végleges törlés paranccsal.} other {Ez akkor fordulhat elő, ha megváltoznak a Kuka mappájának engedélyei, például egy új számítógépre való átállás után. Az elemeket viszont törölheted a Végleges törlés paranccsal.}}",
+  "errors.write.trashRefused.suggestion.trashNotWritableWithoutKey": "{platform, select, macos {Ez akkor fordulhat elő, ha megváltoznak a Kuka mappájának engedélyei, például egy új Macre való átállás után. A javításhoz tedd újra a saját felhasználói fiókodat a Kuka mappájának tulajdonosává, olvasási és írási hozzáféréssel. A Mac fő meghajtóján ez a saját mappádban lévő rejtett .Trash mappa. Az elemeket viszont törölheted a Végleges törlés paranccsal.} windows {Ez akkor fordulhat elő, ha megváltoznak a Lomtár engedélyei, például egy új gépre való átállás után. Az elemeket viszont törölheted a Végleges törlés paranccsal.} other {Ez akkor fordulhat elő, ha megváltoznak a Kuka mappájának engedélyei, például egy új számítógépre való átállás után. A javításhoz tedd újra a saját felhasználói fiókodat a Kuka mappájának tulajdonosává, olvasási és írási hozzáféréssel. Az elemeket viszont törölheted a Végleges törlés paranccsal.}}",
   "@errors.write.trashRefused.suggestion.trashNotWritableWithoutKey": {
-    "sourceHash": "e92ef8a"
+    "sourceHash": "5425b4b"
   },
   "errors.write.trashRefused.suggestion.noTrashForVolumeWithKey": "{platform, select, windows {Néhány helyen nincs saját Lomtár, például a felhős mappákban és a legtöbb hálózati meghajtón. Az elemeket viszont véglegesen törölheted ezzel: {deletePermanentlyKey}.} other {Néhány helyen nincs saját Kuka, például a felhős mappákban és a legtöbb hálózati meghajtón. Az elemeket viszont véglegesen törölheted ezzel: {deletePermanentlyKey}.}}",
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithKey": {
@@ -1704,6 +1720,10 @@
   "errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": "{platform, select, windows {Néhány helyen nincs saját Lomtár, például a felhős mappákban és a legtöbb hálózati meghajtón. Az elemeket viszont törölheted a Végleges törlés paranccsal.} other {Néhány helyen nincs saját Kuka, például a felhős mappákban és a legtöbb hálózati meghajtón. Az elemeket viszont törölheted a Végleges törlés paranccsal.}}",
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": {
     "sourceHash": "d582f73"
+  },
+  "errors.write.trashRefused.suggestion.inUse": "Zárd be őket abban az appban, majd próbáld újra.",
+  "@errors.write.trashRefused.suggestion.inUse": {
+    "sourceHash": "5254176"
   },
   "errors.write.trashRefused.suggestion.other": "{platform, select, macos {Nézd meg lent a technikai részleteket, hogy mit jelzett a macOS.} windows {Nézd meg lent a technikai részleteket, hogy mit jelzett a Windows.} other {Nézd meg lent a technikai részleteket a pontos okért.}}",
   "@errors.write.trashRefused.suggestion.other": {
@@ -1764,6 +1784,10 @@
   "errors.write.permissionDenied.message.delete": "Nincs engedélyed itt fájlokat törölni.",
   "@errors.write.permissionDenied.message.delete": {
     "sourceHash": "0c03fc4"
+  },
+  "errors.write.permissionDenied.deletedSoFar": "A Cmdr a leállásáig {total} fájlból már {done} fájlt törölt.",
+  "@errors.write.permissionDenied.deletedSoFar": {
+    "sourceHash": "4bee284"
   },
   "errors.write.permissionDenied.message.trash": "{platform, select, windows {Nincs engedélyed itt fájlokat a Lomtárba helyezni.} other {Nincs engedélyed itt fájlokat a Kukába helyezni.}}",
   "@errors.write.permissionDenied.message.trash": {
@@ -1957,6 +1981,30 @@
   "@errors.write.sourceInColdStorage.suggestion": {
     "sourceHash": "f279603"
   },
+  "errors.write.folderHoldsUnlistedItems.title": "Ebben a mappában még vannak rejtett elemek",
+  "@errors.write.folderHoldsUnlistedItems.title": {
+    "sourceHash": "11b4b1f"
+  },
+  "errors.write.folderHoldsUnlistedItems.message": "{path} üresnek látszik, de a tárhely olyan nevek alatt tárol benne elemeket, amelyeket a Cmdr nem tud megjeleníteni, ezért a mappa megmarad.",
+  "@errors.write.folderHoldsUnlistedItems.message": {
+    "sourceHash": "2b301e3"
+  },
+  "errors.write.folderHoldsUnlistedItems.suggestion": "Töröld ezeket az elemeket a tárhelyszolgáltatód konzolján vagy egy másik S3-kezelő programmal, aztán próbáld újra.",
+  "@errors.write.folderHoldsUnlistedItems.suggestion": {
+    "sourceHash": "b3e259b"
+  },
+  "errors.write.cantTellIfSameFile.title": "Lehet, hogy ez az a fájl, amit éppen másolsz",
+  "@errors.write.cantTellIfSameFile.title": {
+    "sourceHash": "80f2303"
+  },
+  "errors.write.cantTellIfSameFile.message": "Ez a meghajtó nem árulja el, hogy ez a fájl ugyanaz-e, amit éppen másolsz, csak más úton elérve: {path}. Ha a Cmdr lecserélte volna, törölhette volna az eredeti fájlodat, ezért itt leállította a másolást, és a fájlt úgy hagyta, ahogy volt.",
+  "@errors.write.cantTellIfSameFile.message": {
+    "sourceHash": "358ef5a"
+  },
+  "errors.write.cantTellIfSameFile.suggestion": "Ha biztosan tudod, hogy két különböző fájlról van szó, töröld a célhelyen lévőt, és másold újra. Másolhatsz másik mappába is, vagy megtarthatod mindkét fájlt különböző néven.",
+  "@errors.write.cantTellIfSameFile.suggestion": {
+    "sourceHash": "c5c76a7"
+  },
   "errors.write.mountedVolumeInside.title": "Útban van egy csatolt meghajtó",
   "@errors.write.mountedVolumeInside.title": {
     "sourceHash": "eedcbbc"
@@ -2072,6 +2120,18 @@
   "errors.write.landingNotRecorded.suggestion": "{platform, select, macos {Próbáld újra. Ha ismét előfordul, nézd meg, van-e szabad hely a Mac lemezén, majd indítsd újra a Cmdrt.} windows {Próbáld újra. Ha ismét előfordul, nézd meg, van-e szabad hely a gépeden, majd indítsd újra a Cmdrt.} other {Próbáld újra. Ha ismét előfordul, nézd meg, van-e szabad hely a számítógéped lemezén, majd indítsd újra a Cmdrt.}}",
   "@errors.write.landingNotRecorded.suggestion": {
     "sourceHash": "98864f9"
+  },
+  "errors.write.linksNotSupported.title": "Ez a meghajtó nem tud linkeket tárolni",
+  "@errors.write.linksNotSupported.title": {
+    "sourceHash": "d084f5e"
+  },
+  "errors.write.linksNotSupported.message": "A cél fájlrendszere nem tud szimbolikus linkeket tárolni, ezért a Cmdr nem másolta át a linket ide: {path}. Ott semmi sem változott.",
+  "@errors.write.linksNotSupported.message": {
+    "sourceHash": "bb2d53a"
+  },
+  "errors.write.linksNotSupported.suggestion": "{platform, select, macos {Másolj APFS vagy Mac OS kiterjesztett formátumú meghajtóra, vagy hagyd ki a linket abból, amit másolsz.} windows {Windowson a Cmdr egyelőre nem tud linkeket létrehozni. Hagyd ki a linket abból, amit másolsz, vagy másold azt az elemet, amelyre a link mutat.} other {Másolj olyan meghajtóra, amelyen linuxos fájlrendszer van (például ext4), vagy hagyd ki a linket abból, amit másolsz.}}",
+  "@errors.write.linksNotSupported.suggestion": {
+    "sourceHash": "8e0a0f7"
   },
   "errors.write.newDataKeptAt.title": "Az új fájlod más néven van meg",
   "@errors.write.newDataKeptAt.title": {
@@ -2277,6 +2337,10 @@
   "@errors.volume.isADirectory": {
     "sourceHash": "224ae5e"
   },
+  "errors.volume.nestedArchive": "„{path}” egy másik archívumban lévő archívum, ilyeneket pedig a Cmdr még nem tud megnyitni.",
+  "@errors.volume.nestedArchive": {
+    "sourceHash": "d648960"
+  },
   "errors.volume.notADirectory": "Egy fájl van itt, ahol mappának kellene lennie: „{path}”.",
   "@errors.volume.notADirectory": {
     "sourceHash": "2f66bc8"
@@ -2300,6 +2364,10 @@
   "errors.volume.coldStorage": "„{path}” archiválva van. Előbb állítsd vissza a tárhelyszolgáltatód konzolján.",
   "@errors.volume.coldStorage": {
     "sourceHash": "c742f7c"
+  },
+  "errors.volume.holdsUnlistedItems": "„{path}” üresnek látszik, de a tárhely olyan nevek alatt tárol benne elemeket, amelyeket a Cmdr nem tud megjeleníteni. Előbb töröld őket egy másik S3-kezelő programmal.",
+  "@errors.volume.holdsUnlistedItems": {
+    "sourceHash": "8cfaa58"
   },
   "errors.volume.sourceChanged": "„{path}” megváltozott, miközben a Cmdr másolta, ezért a Cmdr nem mentett semmit. Próbáld újra az új változat másolásához.",
   "@errors.volume.sourceChanged": {
@@ -2436,6 +2504,10 @@
   "errors.eject.unmountRefusedByCmdr": "Maga a Cmdr még használ ott valamit. Várj egy pillanatot, és próbáld újra, vagy küldj jelentést, ha továbbra is előfordul.",
   "@errors.eject.unmountRefusedByCmdr": {
     "sourceHash": "1f682f4"
+  },
+  "errors.eject.needsAdministrator": "Ehhez rendszergazdai jogosultság kell. Kérj meg egy rendszergazdát, hogy adja ki a meghajtót, vagy jelentkezz be rendszergazdaként, és próbáld újra.",
+  "@errors.eject.needsAdministrator": {
+    "sourceHash": "0a3d436"
   },
   "errors.eject.timedOut": "A meghajtó még nem válaszolt, de a kiadás magától is befejeződhet.",
   "@errors.eject.timedOut": {
@@ -2645,9 +2717,9 @@
   "@errors.listing.smbEncryptionRequired.explanation": {
     "sourceHash": "5eeef51"
   },
-  "errors.listing.smbEncryptionRequired.suggestion": "Ezeket próbálhatod:\n- Jelentkezz be egy fiókkal: a vendégkapcsolatok nem titkosíthatók\n- Kapcsold be az SMB-titkosítást a szerveren\n- Ha nincs rá szükséged, kapcsold ki a „Mindig kötelező SMB-titkosítás” beállítást a Beállításokban",
+  "errors.listing.smbEncryptionRequired.suggestion": "{platform, select, windows {Ezeket próbálhatod:\n- Jelentkezz be egy fiókkal: a vendégkapcsolatok nem titkosíthatók\n- Kapcsold be az SMB-titkosítást a szerveren\n- Ha nincs rá szükséged, kapcsold ki a „Mindig kötelező SMB-titkosítás” beállítást a Beállításokban} linuxGnome {Ezeket próbálhatod:\n- Jelentkezz be egy fiókkal: a vendégkapcsolatok nem titkosíthatók\n- Kapcsold be az SMB-titkosítást a szerveren\n- Ha nincs rá szükséged, kapcsold ki a „Mindig kötelező SMB-titkosítás” beállítást a Beállításokban} linuxKde {Ezeket próbálhatod:\n- Jelentkezz be egy fiókkal: a vendégkapcsolatok nem titkosíthatók\n- Kapcsold be az SMB-titkosítást a szerveren\n- Ha nincs rá szükséged, kapcsold ki a „Mindig kötelező SMB-titkosítás” beállítást a Cmdr beállításaiban} other {Ezeket próbálhatod:\n- Jelentkezz be egy fiókkal: a vendégkapcsolatok nem titkosíthatók\n- Kapcsold be az SMB-titkosítást a szerveren\n- Ha nincs rá szükséged, kapcsold ki a „Mindig kötelező SMB-titkosítás” beállítást a Beállításokban}}",
   "@errors.listing.smbEncryptionRequired.suggestion": {
-    "sourceHash": "f16274b"
+    "sourceHash": "c91f084"
   },
   "errors.volume.encryptionRequired": "A megosztás kapcsolata nem titkosítható, a Cmdrben pedig be van kapcsolva a „Mindig kötelező SMB-titkosítás” beállítás.",
   "@errors.volume.encryptionRequired": {
@@ -2669,9 +2741,9 @@
   "@errors.write.smbEncryptionRequired.message": {
     "sourceHash": "ec53744"
   },
-  "errors.write.smbEncryptionRequired.suggestion": "Jelentkezz be egy fiókkal vendég helyett, vagy kapcsold be az SMB-titkosítást a szerveren. A „Mindig kötelező SMB-titkosítás” beállítást is kikapcsolhatod a Beállításokban.",
+  "errors.write.smbEncryptionRequired.suggestion": "{platform, select, windows {Jelentkezz be egy fiókkal vendég helyett, vagy kapcsold be az SMB-titkosítást a szerveren. A „Mindig kötelező SMB-titkosítás” beállítást is kikapcsolhatod a Beállításokban.} linuxGnome {Jelentkezz be egy fiókkal vendég helyett, vagy kapcsold be az SMB-titkosítást a szerveren. A „Mindig kötelező SMB-titkosítás” beállítást is kikapcsolhatod a Beállításokban.} linuxKde {Jelentkezz be egy fiókkal vendég helyett, vagy kapcsold be az SMB-titkosítást a szerveren. A „Mindig kötelező SMB-titkosítás” beállítást is kikapcsolhatod a Cmdr beállításaiban.} other {Jelentkezz be egy fiókkal vendég helyett, vagy kapcsold be az SMB-titkosítást a szerveren. A „Mindig kötelező SMB-titkosítás” beállítást is kikapcsolhatod a Beállításokban.}}",
   "@errors.write.smbEncryptionRequired.suggestion": {
-    "sourceHash": "20a90d4"
+    "sourceHash": "a7fe1d2"
   },
   "errors.listing.smbNegotiationInvalid.title": "A szerver nem erősítette meg ezt a kapcsolatot",
   "@errors.listing.smbNegotiationInvalid.title": {

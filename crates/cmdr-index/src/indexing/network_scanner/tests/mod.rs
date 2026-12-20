@@ -3,6 +3,7 @@
 //! and the reconcile setup helpers. The themes themselves are the sibling
 //! modules (`fresh_scan`, `disconnects`, `reconcile`, `nas_system_dirs`).
 
+use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicU64;
 
 use std::future::Future;
@@ -15,6 +16,7 @@ use crate::indexing::network_scanner::scan_pace::{FULL_LISTING_BUDGET, ScanPacer
 use crate::indexing::scanner::ScanProgress;
 use crate::indexing::store::{EntryRow, IndexStore, ROOT_ID, resolve_path};
 use crate::indexing::writer::{AggSource, IndexWriter, WriteMessage};
+use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::volume::{InMemoryVolume, ListingProgress, VolumeError};
 use rusqlite::Connection;
@@ -24,6 +26,7 @@ mod fresh_scan;
 mod listing_timeout;
 mod nas_system_dirs;
 mod reconcile;
+mod walk_depth;
 
 pub(super) fn progress() -> Arc<ScanProgress> {
     // `ScanProgress::new` is private; build the public-fielded struct directly.
@@ -48,7 +51,7 @@ pub(super) fn entry(name: &str, path: &str, is_dir: bool, size: Option<u64>) -> 
 /// skip-and-continue, distinct from a typed `DeviceDisconnected` (terminal).
 struct FailingListVolume {
     inner: InMemoryVolume,
-    fail_path: PathBuf,
+    fail_path: AppPathBuf,
 }
 
 type ListFut<'a, T> = Pin<Box<dyn Future<Output = Result<T, VolumeError>> + Send + 'a>>;
@@ -57,7 +60,7 @@ impl Volume for FailingListVolume {
     fn name(&self) -> &str {
         self.inner.name()
     }
-    fn root(&self) -> &Path {
+    fn root(&self) -> &AppPath {
         self.inner.root()
     }
     fn as_any(&self) -> &dyn std::any::Any {
@@ -65,10 +68,10 @@ impl Volume for FailingListVolume {
     }
     fn list_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
     ) -> ListFut<'a, Vec<FileEntry>> {
-        if path == self.fail_path {
+        if *path == self.fail_path {
             return Box::pin(async {
                 Err(VolumeError::PermissionDenied {
                     path: "test: subdir listing failed".into(),
@@ -78,13 +81,13 @@ impl Volume for FailingListVolume {
         }
         self.inner.list_directory(path, on_progress)
     }
-    fn get_metadata<'a>(&'a self, path: &'a Path) -> ListFut<'a, FileEntry> {
+    fn get_metadata<'a>(&'a self, path: &'a AppPath) -> ListFut<'a, FileEntry> {
         self.inner.get_metadata(path)
     }
-    fn exists<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+    fn exists<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
         self.inner.exists(path)
     }
-    fn is_directory<'a>(&'a self, path: &'a Path) -> ListFut<'a, bool> {
+    fn is_directory<'a>(&'a self, path: &'a AppPath) -> ListFut<'a, bool> {
         self.inner.is_directory(path)
     }
 }
@@ -109,7 +112,7 @@ impl Volume for CountingDisconnectVolume {
     fn name(&self) -> &str {
         self.inner.name()
     }
-    fn root(&self) -> &Path {
+    fn root(&self) -> &AppPath {
         self.inner.root()
     }
     fn as_any(&self) -> &dyn std::any::Any {
@@ -117,7 +120,7 @@ impl Volume for CountingDisconnectVolume {
     }
     fn list_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
     ) -> ListFut<'a, Vec<FileEntry>> {
         let n = (self.calls.fetch_add(1, Ordering::Relaxed) + 1) as usize;
@@ -136,13 +139,13 @@ impl Volume for CountingDisconnectVolume {
         }
         self.inner.list_directory(path, on_progress)
     }
-    fn get_metadata<'a>(&'a self, path: &'a Path) -> ListFut<'a, FileEntry> {
+    fn get_metadata<'a>(&'a self, path: &'a AppPath) -> ListFut<'a, FileEntry> {
         self.inner.get_metadata(path)
     }
-    fn exists<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+    fn exists<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
         self.inner.exists(path)
     }
-    fn is_directory<'a>(&'a self, path: &'a Path) -> ListFut<'a, bool> {
+    fn is_directory<'a>(&'a self, path: &'a AppPath) -> ListFut<'a, bool> {
         self.inner.is_directory(path)
     }
 }
@@ -171,7 +174,7 @@ impl Volume for ConcurrencyTrackingVolume {
     fn name(&self) -> &str {
         self.inner.name()
     }
-    fn root(&self) -> &Path {
+    fn root(&self) -> &AppPath {
         self.inner.root()
     }
     fn as_any(&self) -> &dyn std::any::Any {
@@ -179,7 +182,7 @@ impl Volume for ConcurrencyTrackingVolume {
     }
     fn list_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
     ) -> ListFut<'a, Vec<FileEntry>> {
         Box::pin(async move {
@@ -191,13 +194,13 @@ impl Volume for ConcurrencyTrackingVolume {
             r
         })
     }
-    fn get_metadata<'a>(&'a self, path: &'a Path) -> ListFut<'a, FileEntry> {
+    fn get_metadata<'a>(&'a self, path: &'a AppPath) -> ListFut<'a, FileEntry> {
         self.inner.get_metadata(path)
     }
-    fn exists<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+    fn exists<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
         self.inner.exists(path)
     }
-    fn is_directory<'a>(&'a self, path: &'a Path) -> ListFut<'a, bool> {
+    fn is_directory<'a>(&'a self, path: &'a AppPath) -> ListFut<'a, bool> {
         self.inner.is_directory(path)
     }
 }
@@ -214,7 +217,7 @@ impl Volume for RootFailsVolume {
     fn name(&self) -> &str {
         self.inner.name()
     }
-    fn root(&self) -> &Path {
+    fn root(&self) -> &AppPath {
         self.inner.root()
     }
     fn as_any(&self) -> &dyn std::any::Any {
@@ -222,10 +225,10 @@ impl Volume for RootFailsVolume {
     }
     fn list_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
     ) -> ListFut<'a, Vec<FileEntry>> {
-        if path == Path::new("/") {
+        if path == cmdr_fs::app_path!("/") {
             return Box::pin(async {
                 Err(VolumeError::PermissionDenied {
                     path: "test: root listing denied".into(),
@@ -235,13 +238,13 @@ impl Volume for RootFailsVolume {
         }
         self.inner.list_directory(path, on_progress)
     }
-    fn get_metadata<'a>(&'a self, path: &'a Path) -> ListFut<'a, FileEntry> {
+    fn get_metadata<'a>(&'a self, path: &'a AppPath) -> ListFut<'a, FileEntry> {
         self.inner.get_metadata(path)
     }
-    fn exists<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+    fn exists<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
         self.inner.exists(path)
     }
-    fn is_directory<'a>(&'a self, path: &'a Path) -> ListFut<'a, bool> {
+    fn is_directory<'a>(&'a self, path: &'a AppPath) -> ListFut<'a, bool> {
         self.inner.is_directory(path)
     }
 }
@@ -281,7 +284,7 @@ async fn fresh_scan(vol: Arc<dyn Volume>) -> (IndexWriter, PathBuf, tempfile::Te
     let cancelled = CancellationToken::new();
     scan_volume_via_trait(
         vol,
-        PathBuf::from("/"),
+        cmdr_fs::app_path!("/").to_owned(),
         writer.clone(),
         progress(),
         cancelled,

@@ -365,6 +365,10 @@
   "@licensing.error.server": {
     "sourceHash": "89870f9"
   },
+  "licensing.error.serverBusy": "De licentieserver heeft het nu druk en kon je code daarom niet opzoeken.",
+  "@licensing.error.serverBusy": {
+    "sourceHash": "947a6e2"
+  },
   "licensing.error.serverHint": "Probeer het later opnieuw.",
   "@licensing.error.serverHint": {
     "sourceHash": "386b914"
@@ -413,6 +417,30 @@
   "licensing.section.getLicense": "Koop een licentie",
   "@licensing.section.getLicense": {
     "sourceHash": "fab19d3"
+  },
+  "licensing.section.includedTitle": "Wat is inbegrepen",
+  "@licensing.section.includedTitle": {
+    "sourceHash": "a441e05"
+  },
+  "licensing.section.includedFeatures": "Alle functies van de bestandsbeheerder",
+  "@licensing.section.includedFeatures": {
+    "sourceHash": "0a54a41"
+  },
+  "licensing.section.includedMacs": "{platform, select, macos {Al je eigen Macs, voor persoonlijk gebruik} windows {Al je eigen pc''s, voor persoonlijk gebruik} other {Al je eigen computers, voor persoonlijk gebruik}}",
+  "@licensing.section.includedMacs": {
+    "sourceHash": "109bfe5"
+  },
+  "licensing.section.includedUpdates": "Automatische updates",
+  "@licensing.section.includedUpdates": {
+    "sourceHash": "147b1b6"
+  },
+  "licensing.section.includedAi": "Cmdr AI, gratis tijdens de bèta, met je eigen API-sleutel of lokaal",
+  "@licensing.section.includedAi": {
+    "sourceHash": "1fec548"
+  },
+  "licensing.section.commercialNeeded": "Gebruik je Cmdr voor werk, ook voor een baan, opdrachtwerk of je eigen bedrijf? Dan heb je een commerciële licentie nodig. Je kunt het eerst tot 14 dagen op je werk uitproberen.",
+  "@licensing.section.commercialNeeded": {
+    "sourceHash": "a3d7314"
   },
   "licensing.section.typePersonal": "Personal (gratis)",
   "@licensing.section.typePersonal": {

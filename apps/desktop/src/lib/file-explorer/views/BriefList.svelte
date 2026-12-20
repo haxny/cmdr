@@ -36,6 +36,7 @@
         refetchIconsForEntries,
         updateIndexSizesInPlace,
         applyFolderSizes,
+        rowBadgeFor,
         type DirStats,
     } from './file-list-utils'
     import { fileRowAttributes, fileRowName, renderedCursorRow } from './file-row-a11y'
@@ -54,6 +55,7 @@
         isDirSizeUpdating,
         isHiddenRowDimmed,
         wordResticSnapshot,
+        rowDescription,
     } from './full-list-utils'
     import {
         getRowHeight,
@@ -86,6 +88,9 @@
     import type { RenameState, RenameSessionId } from '../rename/rename-state.svelte'
     import type { RenameStepDirection } from '../rename/rename-step'
     import { formatByteSizeTiered } from '#lib/units/index.js'
+    import type { ListWords } from './list-words'
+    import { cursorRowCount, trailingRowIndex, trailingRowWithin, widenTrailingColumn, type TrailingRow } from './trailing-row'
+    import TrailingActionRow from './TrailingActionRow.svelte'
     import { createRowActivation } from './row-activation'
     import { sortFallbackNote } from '../pane/sort-fallback'
 
@@ -104,6 +109,8 @@
         totalCount: number
         /** Hidden items the pane hides while it shows no rows: the empty state's hint (`EmptyFolderState`). */
         hiddenCount?: number
+        /** The pane kind's own words for the `..` row, the empty state, and (Full) the Ext header. */
+        listWords?: ListWords
         includeHidden: boolean
         cacheGeneration?: number
         /**
@@ -170,6 +177,10 @@
         listLabel?: string
         /** The cursor row just landed as the active descendant after focus or a navigation. */
         onCursorRowLanded?: () => void
+        /** The kind's last action row, drawn after every entry (`trailing-row.ts`). */
+        trailingRow?: TrailingRow
+        /** Runs the trailing row (a double-click or double tap on it). */
+        onActivateTrailingRow?: () => void
     }
 
     const {
@@ -178,6 +189,7 @@
         volumeId,
         totalCount,
         hiddenCount = 0,
+        listWords,
         includeHidden,
         cacheGeneration = 0,
         softRefreshTick = 0,
@@ -214,7 +226,13 @@
         loadingOverlay,
         listLabel,
         onCursorRowLanded,
+        trailingRow,
+        onActivateTrailingRow,
     }: Props = $props()
+
+    /** Every row the list draws: the entries (`..` included, `totalCount`) and the trailing row. */
+    const rowCount = $derived(cursorRowCount(totalCount, trailingRow))
+    const trailingIndex = $derived(trailingRowIndex(totalCount, trailingRow))
 
     // Unique per mounted list, so the two panes never render the same row id.
     const listId = $props.id()
@@ -328,7 +346,7 @@
     }
 
     // Total number of columns needed (FE-derived; backend uses the same formula).
-    const totalColumns = $derived(Math.ceil(totalCount / itemsPerColumn))
+    const totalColumns = $derived(Math.ceil(rowCount / itemsPerColumn))
 
     /**
      * Cap applied to each column AFTER chrome is added.
@@ -356,15 +374,18 @@
         onFirstWidths: snapWidthTransition,
     })
 
+    /** Width of any column past the measured set: in flight, or given up on. */
+    const provisionalWidth = $derived(provisionalColumnWidth(capPx))
     /**
      * Rendered per-column widths: chrome added at the live text scale (the icon grows with
      * it), clamped to the live pane. Derived rather than stored, so a pane resize is pure
-     * frontend math and never an IPC round-trip.
+     * frontend math and never an IPC round-trip. The trailing row's column reads its label
+     * in full: measured widths only know the entries' names.
      */
-    const columnWidths = $derived(clampColumnWidths(widthsStore.rawWidths, capPx, getEffectiveScale()))
-
-    /** Width of any column past the measured set: in flight, or given up on. */
-    const provisionalWidth = $derived(provisionalColumnWidth(capPx))
+    const columnWidths = $derived(widenTrailingColumn({
+        widths: clampColumnWidths(widthsStore.rawWidths, capPx, getEffectiveScale()),
+        trailingIndex, itemsPerColumn, minWidth: provisionalWidth,
+    }))
 
     /**
      * Running cumulative width totals: `prefixSums[i] = sum(widths[0..i))`.
@@ -502,7 +523,12 @@
         const retained = entries.length > 0 && cachedEntriesListingId !== listingId
         const parentRow = retained ? cachedEntriesParentRow : live
 
-        const columns: { columnIndex: number; files: { file: FileEntry; globalIndex: number }[] }[] = []
+        const columns: {
+            columnIndex: number
+            files: { file: FileEntry; globalIndex: number }[]
+            /** The trailing row's index when this column draws it, else `null`. */
+            trailingAt: number | null
+        }[] = []
         for (let col = virtualWindow.startIndex; col < virtualWindow.endIndex; col++) {
             const startFileIndex = col * itemsPerColumn
             const endFileIndex = Math.min(startFileIndex + itemsPerColumn, totalCount)
@@ -522,8 +548,9 @@
                     columnFiles.push({ file: entry, globalIndex: i })
                 }
             }
-            if (columnFiles.length > 0) {
-                columns.push({ columnIndex: col, files: columnFiles })
+            const trailingAt = trailingRowWithin(trailingIndex, startFileIndex, startFileIndex + itemsPerColumn)
+            if (columnFiles.length > 0 || trailingAt !== null) {
+                columns.push({ columnIndex: col, files: columnFiles, trailingAt })
             }
         }
         return columns
@@ -535,6 +562,7 @@
             listId,
             cursorIndex,
             visibleColumns.flatMap((column) => column.files),
+            { index: visibleColumns.find((column) => column.trailingAt !== null)?.trailingAt ?? null },
         ),
     )
     const listFocus = createListFocus({
@@ -625,6 +653,11 @@
     // Handle file mousedown - selects and initiates drag tracking
     function handleMouseDown(event: MouseEvent, index: number) {
         if (event.button !== 0) return
+        // The trailing row only takes the cursor: no modifier selects it, and it never drags.
+        if (index === trailingIndex) {
+            onSelect({ index })
+            return
+        }
 
         const entry = getEntryAt(index)
         if (!entry) return
@@ -644,7 +677,15 @@
             const fileInfo: DragFileInfo = { name: entry.name, isDirectory: entry.isDirectory, iconId: entry.iconId }
             startSelectionDragTracking(
                 event,
-                { type: 'single', path: entry.path, iconId: entry.iconId, index, sourceVolumeId: volumeId, fileInfo },
+                {
+                    type: 'single',
+                    path: entry.path,
+                    iconId: entry.iconId,
+                    index,
+                    sourceVolumeId: volumeId,
+                    sourcePath: currentPath,
+                    fileInfo,
+                },
                 {
                     onDragStart: () => {
                         onSelect(rowSelectPayload(event, index))
@@ -680,6 +721,7 @@
                     pane: pressedPane,
                     includeHidden,
                     sourceVolumeId: volumeId,
+                    sourcePath: currentPath,
                     iconId,
                     fileInfos,
                 },
@@ -694,6 +736,10 @@
         hold: handleMouseDown,
         activate: (index) => {
             cancelClickToRename()
+            if (index === trailingIndex) {
+                onActivateTrailingRow?.()
+                return
+            }
             const entry = getEntryAt(index)
             if (entry) onNavigate(entry)
         },
@@ -766,7 +812,7 @@
             const visibleColumns = countVisibleColumns()
             const result = handleNavigationShortcut(event, {
                 currentIndex: cursorIndex,
-                totalCount,
+                totalCount: rowCount,
                 itemsPerColumn,
                 visibleColumns,
             })
@@ -781,7 +827,7 @@
             return { newIndex, overflow: newIndex === cursorIndex }
         }
         if (key === 'ArrowDown') {
-            const newIndex = Math.min(totalCount - 1, cursorIndex + 1)
+            const newIndex = Math.min(rowCount - 1, cursorIndex + 1)
             return { newIndex, overflow: newIndex === cursorIndex }
         }
         if (key === 'ArrowLeft') {
@@ -790,7 +836,7 @@
         }
         if (key === 'ArrowRight') {
             const raw = cursorIndex + itemsPerColumn
-            return { newIndex: raw < totalCount ? raw : totalCount - 1, overflow: raw >= totalCount }
+            return { newIndex: raw < rowCount ? raw : rowCount - 1, overflow: raw >= rowCount }
         }
         return undefined
     }
@@ -900,13 +946,14 @@
 
     /**
      * Build tooltip for a directory entry showing recursive size info, under a
-     * restic snapshot row's host, tags, and paths (Brief has no Ext cell to show
-     * the host in, so the hover is where they live).
+     * restic snapshot row's host, tags, and paths, or a server's share row's
+     * description (Brief has no Ext cell to show them in, so the hover is where
+     * they live).
      */
     function buildDirTooltip(file: FileEntry): string | { html: string } | undefined {
         const sizeTip = buildDirSizeOnlyTooltip(file)
-        if (file.resticMeta == null) return sizeTip
-        const snapshotTip = wordResticSnapshot(file.resticMeta)
+        const snapshotTip =
+            file.resticMeta != null ? wordResticSnapshot(file.resticMeta) : (rowDescription(file) ?? '')
         if (snapshotTip === '') return sizeTip
         if (!sizeTip) return snapshotTip
         const sizeHtml = typeof sizeTip === 'object' ? sizeTip.html : escapeHtml(sizeTip)
@@ -956,7 +1003,7 @@
         const startCol = virtualWindow.startIndex
         const endCol = virtualWindow.endIndex
         const startItem = startCol * itemsPerColumn
-        const endItem = Math.min(endCol * itemsPerColumn, totalCount)
+        const endItem = Math.min(endCol * itemsPerColumn, rowCount)
         onVisibleRangeChange?.({ start: startItem, end: endItem })
     })
 </script>
@@ -977,7 +1024,7 @@
         }}
     >
         <!-- Dead space standing in for the rows' icon cell, the same trick `FullList`'s
-             header uses, so "Name" starts exactly above the file names rather than
+             header uses, so "Name" starts exactly above the filenames rather than
              above their icons. -->
         <span class="header-icon" aria-hidden="true"></span>
         <SortableHeader
@@ -1058,7 +1105,8 @@
             role="listbox"
             aria-multiselectable="true"
             aria-label={listLabel ?? tString('fileExplorer.list.fileListAriaLabel')}
-            aria-activedescendant={listFocus.activeDescendant()}
+            aria-activedescendant={loadingOverlay ? undefined : listFocus.activeDescendant()}
+            aria-busy={loadingOverlay ? 'true' : undefined}
             tabindex="-1"
             onfocus={listFocus.handleFocus}
             onblur={listFocus.handleBlur}
@@ -1088,12 +1136,13 @@
                                 {...fileRowAttributes({
                                     listId,
                                     globalIndex,
-                                    totalCount,
+                                    totalCount: rowCount,
                                     isMarked: selectedIndices.has(globalIndex),
                                     name: fileRowName({
                                         entry: file,
                                         syncStatus: syncStatusMap[file.path],
                                         isRestricted: fileIsRestricted,
+                                        parentRowName: listWords?.parentRowName,
                                     }),
                                 })}
                                 class="file-entry"
@@ -1128,6 +1177,7 @@
                             >
                                 <FileIcon
                                     {file}
+                                    statusBadge={rowBadgeFor(file)}
                                     syncStatus={syncStatusMap[file.path]}
                                     {imageIndexBadge}
                                     dimmed={rowIsHiddenDimmed}
@@ -1153,6 +1203,22 @@
                                 {/if}
                             </div>
                         {/each}
+                        {#if trailingRow && column.trailingAt !== null}
+                            {@const trailingAt = column.trailingAt}
+                            <TrailingActionRow
+                                row={trailingRow}
+                                {listId}
+                                index={trailingAt}
+                                {rowCount}
+                                isUnderCursor={trailingAt === cursorIndex}
+                                isStriped={stripedRows && trailingAt % 2 === 1}
+                                {rowHeight}
+                                onPress={() => { onSelect({ index: trailingAt }) }}
+                                onPointerDown={(e: PointerEvent) => { rowActivation.onPointerDown(e, trailingAt) }}
+                                onClick={() => { rowActivation.onClick(trailingAt) }}
+                                onDoubleClick={() => { rowActivation.onDoubleClick(trailingAt) }}
+                            />
+                        {/if}
                     </div>
                 {/each}
             </div>
@@ -1190,7 +1256,7 @@
         <div class="loading-overlay">{@render loadingOverlay()}</div>
     {:else if (hasParent ? totalCount - 1 : totalCount) === 0}
         <!-- Beside the listbox, never in it: see `EmptyFolderState`. -->
-        <EmptyFolderState {hiddenCount} />
+        <EmptyFolderState {hiddenCount} emptyText={listWords?.emptyText} />
     {/if}
     </div>
 </div>
@@ -1207,7 +1273,7 @@
 
     /* Laid out to mirror a row: the same left inset (the scroll surface's gutter PLUS
        `.file-entry`'s own padding), an icon-width spacer, and the same `--spacing-sm`
-       gap. That puts "Name" directly above the file names; the headings after it
+       gap. That puts "Name" directly above the filenames; the headings after it
        spread across the row (see the `:global(.sortable-header)` rule below), each
        left-aligned in its share. The background still runs edge to edge. */
     .header-row {
@@ -1228,7 +1294,7 @@
     }
 
     /* Each heading takes an equal share of the row (`flex: 1`) but sits at the LEFT of
-       its share, so "Name" lands above the file names and the rest read as column
+       its share, so "Name" lands above the filenames and the rest read as column
        headings rather than floating captions. Overrides `SortableHeader`'s own
        centring-agnostic defaults from outside, hence `:global`. */
     /*noinspection CssUnusedSymbol*/
@@ -1258,8 +1324,19 @@
     }
 
     /* The previous folder's rows stay laid out (scroll and measurements hold) but
-       unpainted and out of the a11y tree while the loading view stands in for them. */
+       unpainted and out of the a11y tree while the loading view stands in for them.
+       ❗ The listbox itself stays visible: it holds the pane's focus, and WebKit drops a
+       hidden element's focus to `<body>`, which left arrows and Escape (cancel the load)
+       going nowhere. It paints nothing of its own, and says `aria-busy` meanwhile. */
     .brief-list.is-covered {
+        visibility: hidden;
+    }
+
+    .is-covered .listbox-region {
+        visibility: visible;
+    }
+
+    .is-covered .listbox-region > :global(*) {
         visibility: hidden;
     }
 

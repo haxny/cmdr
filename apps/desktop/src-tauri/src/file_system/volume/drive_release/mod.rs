@@ -34,13 +34,14 @@ use crate::ignore_poison::IgnorePoison;
 
 pub(crate) use release::VolumeRelease;
 pub(crate) use release::{LateRelease, Release};
-// Resuming is macOS-only work (the unmount approver and the per-disk eject flight), and
-// so are the tests that drive it, so the gates carry no `test` arm.
+// Resuming is the unmount approver's and the per-disk eject flight's work on macOS, and the
+// drive watcher's and the drive eject flight's on Windows; the eject flights' tests run on
+// every OS.
 #[cfg(all(test, target_os = "macos"))]
 pub(crate) use resume::RESUME_SETTLE;
 #[cfg_attr(
-    not(target_os = "macos"),
-    expect(unused_imports, reason = "only the macOS unmount approver resumes through the gate")
+    all(not(test), target_os = "linux"),
+    expect(unused_imports, reason = "Linux resumes nothing")
 )]
 pub(crate) use resume::{ResumeBatch, ResumeCandidate, ResumeOwner};
 
@@ -530,13 +531,7 @@ impl IndexDoor for AppIndexDoor {
     }
 
     fn is_ejecting(&self, volume_id: &str) -> bool {
-        #[cfg(any(target_os = "macos", target_os = "linux"))]
-        return super::eject::is_ejecting(volume_id);
-        #[cfg(not(any(target_os = "macos", target_os = "linux")))]
-        {
-            let _ = volume_id;
-            false
-        }
+        super::eject::is_ejecting(volume_id)
     }
 
     fn is_listed(&self, volume_id: &str) -> bool {
@@ -546,12 +541,6 @@ impl IndexDoor for AppIndexDoor {
         if !cmdr_fs::volume::VolumeScheme::of(volume_id).is_mount_backed() {
             return true;
         }
-        #[cfg(any(target_os = "macos", target_os = "linux"))]
-        return super::eject::is_still_mounted(&volume.root().to_string_lossy());
-        #[cfg(not(any(target_os = "macos", target_os = "linux")))]
-        {
-            let _ = volume;
-            true
-        }
+        super::eject::is_still_mounted(&volume.root().as_std_legacy().to_string_lossy())
     }
 }

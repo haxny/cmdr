@@ -42,7 +42,7 @@ export type DispatchExemptId =
   | 'nav.right'
   | 'nav.firstInFull'
   // Family 3 — Component-scoped. Handled inside the component that owns the modal /
-  // sub-view (CommandPalette, VolumeChooser, ServersHub, PlacesBrowser), via its own
+  // sub-view (CommandPalette, VolumeChooser, a share's mount), via its own
   // keydown handler — not the global dispatch spine. Registered for the rebinding UI.
   | 'palette.up'
   | 'palette.down'
@@ -80,9 +80,9 @@ export type DispatchExemptId =
   | 'operationLog.selectAll'
   | 'operationLog.deselectAll'
   | 'operationLog.rollBack'
-  | 'network.selectHost'
+  // The "Tell me about this" card's Stop (⌥S), answered by the card's keydown
+  | 'aboutThis.stopVerdict'
   | 'share.back'
-  | 'share.selectShare'
   // The operation queue window's keys: a window of its own, answered by its keydown.
   | 'queue.cursorUp'
   | 'queue.cursorDown'

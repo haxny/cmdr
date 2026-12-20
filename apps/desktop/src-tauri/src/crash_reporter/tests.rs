@@ -1,6 +1,6 @@
 use super::*;
 // The next-launch assembly moved to its own module; these tests drive it directly.
-use super::next_launch::{is_crash_loop, process_pending_crash};
+use super::next_launch::process_pending_crash;
 
 #[test]
 fn crash_report_roundtrip() {
@@ -20,6 +20,7 @@ fn crash_report_roundtrip() {
         thread_count: 8,
         app_version: "0.8.2".to_string(),
         os_version: "macOS 15.3".to_string(),
+        os: "macos".to_string(),
         arch: "aarch64".to_string(),
         uptime_secs: 42.5,
         active_settings: ActiveSettings {
@@ -239,24 +240,6 @@ fn sanitize_multiple_paths() {
 }
 
 #[test]
-fn crash_loop_detection_recent_timestamp() {
-    // A timestamp from "just now" should be detected as a crash loop
-    let recent = chrono::Utc::now().to_rfc3339();
-    assert!(is_crash_loop(&recent));
-}
-
-#[test]
-fn crash_loop_detection_old_timestamp() {
-    let old = (chrono::Utc::now() - chrono::Duration::minutes(5)).to_rfc3339();
-    assert!(!is_crash_loop(&old));
-}
-
-#[test]
-fn crash_loop_detection_invalid_timestamp() {
-    assert!(!is_crash_loop("not-a-timestamp"));
-}
-
-#[test]
 fn parse_backtrace_frames_extracts_function_names() {
     let backtrace = "   0: std::backtrace::Backtrace::create\n\
                        at /rustc/abc123/library/std/src/backtrace.rs:100\n\
@@ -270,7 +253,7 @@ fn parse_backtrace_frames_extracts_function_names() {
     assert_eq!(frames[2], "std::panicking::rust_panic_with_hook");
 }
 
-#[cfg(unix)]
+#[cfg(unix)] // POSIX signals: `signal_handler` exists on unix only
 mod signal_tests {
     use super::super::signal_handler;
     use std::io::Write as _;
@@ -367,8 +350,8 @@ fn a_background_panic_writes_its_report_dispatches_a_courier_and_leaves_the_app_
         "a_background_panic_writes_its_report_dispatches_a_courier_and_leaves_the_app_running"
     );
 
-    if let Ok(dir) = std::env::var(PANIC_CHILD_DIR_ENV) {
-        panic_hook_child(Path::new(&dir));
+    if let Some(dir) = crate::native_text::env_path(PANIC_CHILD_DIR_ENV) {
+        panic_hook_child(&dir);
         return;
     }
 
@@ -493,6 +476,7 @@ fn make_test_report() -> CrashReport {
         thread_count: 1,
         app_version: env!("CARGO_PKG_VERSION").to_string(),
         os_version: "test".to_string(),
+        os: "macos".to_string(),
         arch: "test".to_string(),
         uptime_secs: 0.0,
         active_settings: ActiveSettings::default(),
@@ -950,6 +934,20 @@ fn a_crash_file_written_before_app_fate_existed_claims_nothing() {
 
     let loaded = read_crash_report(&path).expect("a crash file from an older build still parses");
     assert_eq!(loaded.app_fate, AppFate::Unknown);
+}
+
+#[test]
+fn a_crash_file_written_before_os_existed_reads_as_this_machines_os() {
+    // The crash file never leaves the machine before it's sent, so the OS it crashed on is this one.
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join(CRASH_FILE_NAME);
+
+    let mut json = serde_json::to_value(make_test_report()).unwrap();
+    json.as_object_mut().unwrap().remove("os");
+    std::fs::write(&path, serde_json::to_string(&json).unwrap()).unwrap();
+
+    let loaded = read_crash_report(&path).expect("a crash file from an older build still parses");
+    assert_eq!(loaded.os, std::env::consts::OS);
 }
 
 #[test]

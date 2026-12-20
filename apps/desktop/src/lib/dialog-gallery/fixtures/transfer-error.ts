@@ -208,6 +208,11 @@ const perVariant: Record<WriteOperationError['type'], TransferErrorFixture> = {
     operationType: 'copy',
     error: { type: 'symlink_loop', path: '/Users/test_user_11/dev/node_modules/.pnpm/self/node_modules/self' },
   },
+  // A link copied onto a drive whose file system has no link operation.
+  links_not_supported: {
+    operationType: 'copy',
+    error: { type: 'links_not_supported', path: '/Volumes/USB/projects/current' },
+  },
   cancelled: {
     operationType: 'copy',
     error: { type: 'cancelled', message: 'Cancelled after 1,284 of 12,900 files' },
@@ -323,7 +328,7 @@ const perVariant: Record<WriteOperationError['type'], TransferErrorFixture> = {
     error: {
       type: 'invalid_name',
       path: '/Volumes/USB-STICK (FAT32)/notes: draft?.md',
-      message: 'FAT32 file names can’t contain : or ?',
+      message: 'FAT32 filenames can’t contain : or ?',
     },
   },
   delete_pending: {
@@ -334,6 +339,19 @@ const perVariant: Record<WriteOperationError['type'], TransferErrorFixture> = {
   file_in_use: {
     operationType: 'copy',
     error: { type: 'file_in_use', path: '/Volumes/archive/documents/reports/2026-annual-report.pdf' },
+  },
+  // A delete of an S3 folder that lists empty but keeps keys like `exports//a.jpg`.
+  folder_holds_unlisted_items: {
+    operationType: 'delete',
+    error: {
+      type: 'folder_holds_unlisted_items',
+      path: 's3://AKIAIOSFODNN7EXAMPLE@s3.eu-west-1.amazonaws.com:443/family-photos/2019/exports',
+    },
+  },
+  // An Overwrite onto a file a Windows share reports no file id for.
+  cant_tell_if_same_file: {
+    operationType: 'copy',
+    error: { type: 'cant_tell_if_same_file', path: '//testnas.local/public/reports/notes.txt' },
   },
   // A copy off an S3 bucket meeting an object in Glacier.
   source_in_cold_storage: {

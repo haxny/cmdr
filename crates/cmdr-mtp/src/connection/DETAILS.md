@@ -8,7 +8,9 @@ Depth and rationale. `CLAUDE.md` holds the must-knows; the depth lives here.
   disconnect. A suppressed event schedules a TRAILING re-emit so a burst's last change isn't lost, and it must
   `claim_trailing` first so the burst gets one trailing emit rather than one per event. See § "Trailing emits must be
   claimed".
-- **Async recursion** (`bulk_ops.rs`, recursive `delete()`): `Box::pin(async move { ... })` breaks the infinite future.
+- **Async recursion** (`delete_object_with_cancel` under `MtpDeleteScope::Tree`, which nothing in the app calls):
+  `Box::pin(async move { ... })` breaks the infinite future. Every walk the app runs keeps its depth on the heap
+  (`bulk_ops.rs::scan_entries`, the heal, `PathHandleCache::remove_path`; #1541).
 - **Event-loop shutdown**: biased `tokio::select!` so the shutdown signal always wins over the event poll.
 
 ## Foreground-priority device scheduler
@@ -262,8 +264,14 @@ cleanup never masks the original upload error. Pinned by `upload_failure_deletes
 
 The path cache holds only what a listing put there, and a path reaches an op by routes that never listed its parent: a
 pane restored after a reconnect or a session reset, a search result, a go-to-path, or a pane still showing a file an
-earlier op removed. So every op resolves through `resolve_path_to_handle`, which on a miss lists the parent (resolving
-the parent the same way, recursively up to the constant root) and looks again.
+earlier op removed. So every op resolves through `resolve_path_to_handle`, which on a miss lists the parent and looks
+again.
+
+- **One loop, any depth.** A miss climbs by cache reads alone to the nearest folder the cache knows (or the constant
+  root), then lists each unknown folder's parent top-down, so every listing finds its own folder in the cache. ❌ Never
+  let a listing heal its folder by nesting another heal: that held one listing future per missing level and overflowed a
+  2 MiB worker near 90 levels in a debug build (verified on macOS 27, `resolve_test.rs`'s deep cell at 400 levels,
+  2026-11-27; #1541). Pinned by `a_folder_150_levels_below_anything_listed_heals_on_a_workers_stack`.
 
 - **Still missing means gone.** It answers `MtpConnectionError::ObjectNotFound { path }` naming the path ASKED about,
   also when a folder above it is what's missing, since the user acted on the file. `mapping.rs` turns that into
@@ -304,6 +312,44 @@ handle on upload"). A row still on screen then names a handle that belongs to so
 Pinned by `connection/stale_handle_test.rs` (a planted stale entry; the virtual device never reuses a handle) and
 `cache.rs`'s `path_handle_cache_tests`.
 
+## Storage paths are app paths (`storage_path.rs`)
+
+The session layer's paths (`/DCIM/Camera`, `/` for the storage root) are typed app paths under the POSIX `/` root, so
+every split and join is the app path's own on every OS. `PathBuf::join` wrote `\` on Windows, so a renamed twin came
+back as `/Documents\report-2.txt` and a device name holding `\` read as two (`crates/cmdr-fs/DETAILS.md` § "App paths").
+
+- **One door from text**: the session calls take `&str` (`DCIM/Camera`, `/DCIM/Camera`, ``, `.`), and `storage_path` is
+  where it turns typed. It is canonical, so `//`, `.`, and a trailing `/` fold the way `PathBuf`'s component-wise
+  equality folded them for the cache keys. A `..` name or a NUL that's no pick is no storage path: an op on one answers
+  `ObjectNotFound` naming the text asked about (`storage_path_on`, `storage_text`), which is what the device lookup
+  answered before.
+- **A listed name joins through `child`** (`AppName::from_app_spelling`). An object the device names `..`, ``, `.`, or
+  with a `/` lists no row (`directory_ops::entry_for_object`, a debug line per object): its row's path would have named
+  the folder's parent, the folder itself, or another folder's object, so a delete of that row reached something nobody
+  picked. A folder holding only such objects lists empty, so its delete refuses as `HoldsUnlistedItems` (→
+  `VolumeError::HoldsUnlistedItems`, S3's refusal for its unlisted keys), ❌ never a bare `DirectoryNotEmpty` that
+  contradicts the empty pane; a tree delete takes every child a path names, keeps the unlisted ones, and refuses the
+  same way. ❌ Nothing unlisted is ever deleted: it's a real object only the device's own tools name. The handle walk
+  resolves such a chain to nothing (a blanket refresh). Pinned by
+  `same_name_test::an_object_no_path_can_address_lists_no_row` and
+  `delete_test::a_folder_holding_only_an_unlisted_object_refuses_its_delete_as_holding_it`.
+- **A new name the device took that no path can address** (a rename to `a/b`) still reports its text (`child_and_text`),
+  and the caches stay out of it.
+- **The report URL** (`url_of`, `mtp://{device}/{storage}[/inner]`) is the storage path's text under `storage_url`, the
+  volume's root too, through the listed-text door (`AppPathBuf::from_listed_text`): a storage path holds the device's
+  literal text, and the URL is what the host keys a pane by, in the app's spelling of the row (#1310).
+- **The host seams still take `&Path`**: `directory_changed`, `authoritative_listing`, and `ScanBoundary::dir` / `file`.
+  Each call crosses through `std_path_for_host`, the crate's one bridge call; its doc names what retires each seam. The
+  index feed's `ResolvedMtpObject::path` is the typed storage path itself (`AppPathBuf`), which the index splits by the
+  app path's own arithmetic. The whole-device `FullRefresh` key (`mtp://{device}`) is a host key built as text, never an
+  app path.
+- **Text that isn't valid Unicode keeps today's answer**: no device name holds an escape (`mtp-rs` hands over
+  `String`s), and a device name with a literal escape-range code point lists under its literal text, as the rows did.
+  Storage paths hold that literal text too (`child` reads a device name as app spelling, so a name whose escape-range
+  code points aren't canonical escapes, `caf\u{10FEC3}\u{10FEA9}`, has no path and no row). Every exit to the app
+  respells it (`url_of`, `listing_path`, a pre-scan child, `move_rename::sibling`), ❗ except the index feed's
+  `ResolvedMtpObject::path`, which hands the literal storage path over typed (#1310's class, left for 10f).
+
 ## Same-named siblings
 
 PTP lets a folder hold two objects with the same name: a file is a database record keyed by a handle, and the name is
@@ -317,30 +363,35 @@ row two's file (#523).
   shared name, and the leaf of the path is the real name, so a copy names its destination after it and a walk below a
   twin folder builds relative paths from it. NUL because no real name can hold one (Android names are Linux names, PTP
   strings are NUL-terminated), so a pick never collides with a folder the device holds.
-- **"The folder holding this" steps over the pick**: `twins::folder_of`, ❌ never `Path::parent`, at every site that
-  lists, invalidates, or verifies a path's folder (resolver heal, mutations' parent check, the batch scan's grouping,
-  `MtpVolume::get_metadata`, uploads, the event loop's affected dir). A child of a twin folder is an ordinary child of
-  that row path.
+- **"The folder holding this" steps over the pick**: `twins::folder_of` (`twin_path::folder_of_app`), ❌ never `parent`,
+  at every site that lists, invalidates, or verifies a path's folder (resolver heal, mutations' parent check, the batch
+  scan's grouping, `MtpVolume::get_metadata`, uploads, the event loop's affected dir). A child of a twin folder is an
+  ordinary child of that row path.
 - **The cache holds both.** `PathHandleCache::record_listing` caches each row path like any other path (its reverse
   entry points at the row, so an event finds it), and marks the shared name `same_named` (no forward entry, nothing
   beneath it). A row path whose twin has since gone still reaches its object while the shared name now resolves to that
   very handle, so a row a pane hasn't re-read yet keeps working.
+- **A handle walk never ties a shared name to one twin.** `resolve_handle_to_path` spells a twin by the name it shares,
+  so it records what it found through `PathHandleCache::learn_resolved`: a path the cache ties to a pair stays
+  same-named, and one tied to another handle loses its entry (two objects answer to it now; the next op re-lists), ❌
+  never pointing at the walked handle, or a row meaning the first object would act on the newcomer. Pinned by
+  `cache::path_handle_cache_tests::a_handle_walk_never_ties_a_shared_name_to_one_twin`.
 - **Only the name alone is refused.** A path with no row behind it (an MCP call, a typed path) that names the shared
   name answers `MtpConnectionError::AmbiguousName` and touches nothing. `MtpVolume` maps it to
   `VolumeError::DuplicateName`, its own variant (not SMB's look-alike `AmbiguousName`) so the person reads the device's
   cause, and `MtpVolume::presence` (so `exists`) counts it as taken, so a no-clobber rename or upload can't add a third.
-- **A twin's change re-reads its folder.** `MtpVolume::notify_mutation` given a row path minus its name (what
-  `Path::parent` of a row path yields) reports `FullRefresh` on the real folder: the by-name `Removed` / `Renamed`
-  patches can't tell a twin from its sibling.
+- **A twin's change re-reads its folder.** `MtpVolume::notify_mutation` given a row path minus its name (what `parent`
+  of a row path yields) reports `FullRefresh` on the real folder: the by-name `Removed` / `Renamed` patches can't tell a
+  twin from its sibling.
 - **A copy keeps both.** The second twin meets the first as a clash, settled by the conflict policy:
   `crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "A source listing one name twice".
 - **The grammar is backend-blind** (`cmdr_fs::twin_path`): `folder_of`, `unpicked`, and `shown`, so engine code steps
   over a pick without knowing MTP. `twins.rs` adds only that the id is an object handle.
-- **A destination never carries a pick.** A new name built as `Path::parent(row).join(new)` means `folder/new`:
-  `MtpVolume`'s `rename`, `create_directory`, and `write_from_stream` take `twin_path::unpicked` of it before the
-  no-clobber check, and so does a bulk rename's start (`cmdr-operations/src/rename/bulk.rs`), which compares rows by
-  `folder_of` (a twin and its plain destination are one folder, never a cross-folder rename). The transfer tree hangs a
-  twin off its real folder too (`transfer_tree/build.rs`).
+- **A destination never carries a pick.** A new name built as `parent(row).join(new)` means `folder/new`: `MtpVolume`'s
+  `rename`, `create_directory`, and `write_from_stream` take `twin_path::unpicked_app` of it before the no-clobber
+  check, and so does a bulk rename's start (`cmdr-operations/src/rename/bulk.rs`), which compares rows by `folder_of` (a
+  twin and its plain destination are one folder, never a cross-folder rename). The transfer tree hangs a twin off its
+  real folder too (`transfer_tree/build.rs`).
 - **❌ A pick never reaches a person.** `twin_path::shown` (Rust) and `displayPath`
   (`apps/desktop/src/lib/utils/display-path.ts`, the same rule) take every pick out of text holding a path, at the few
   places a path becomes something read, copied, or sent: `McpResponse::into_shown` (every MCP reply),

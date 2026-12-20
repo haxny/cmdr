@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Locator } from '@playwright/test'
+import { emulateVisitor, visitors } from './visitor'
 
 /**
  * Visual-regression (golden screenshot) safety net for the marketing site.
@@ -35,7 +36,7 @@ import { test, expect, type Page, type Locator } from '@playwright/test'
  * - The theme is forced deterministically by seeding `localStorage.theme` + `data-theme` on
  *   `<html>` before any page script runs (the same mechanism `ThemeToggle.astro` /
  *   `Layout.astro` use), so we don't depend on the OS/browser color scheme.
- * - Every non-`localhost` request is aborted. Nothing visible on these pages is cross-origin
+ * - Every request to anything but the run's own server is aborted. Nothing visible on these pages is cross-origin
  *   (system fonts, local `_astro`/`blog` images), but analytics (PostHog, Umami), Remark42
  *   comments, and the `api.getcmdr.com/r-codes.json` acquisition fetch are. Blocking them
  *   guarantees `networkidle` fires and keeps the render offline-stable.
@@ -45,7 +46,8 @@ import { test, expect, type Page, type Locator } from '@playwright/test'
  */
 
 const VIEWPORT = { width: 1280, height: 800 }
-const VIEWPORT_PORT = 18473 // matches playwright.config.ts baseURL / webServer
+// The run's server, as `playwright.config.ts` sets it (it fills the env var before workers start).
+const SITE_HOST = `127.0.0.1:${process.env.CMDR_WEBSITE_E2E_PORT}`
 
 const FULL_PAGE_MODE = !!process.env.VISUAL_FULL
 
@@ -62,11 +64,16 @@ function volatileMasks(page: Page): Locator[] {
 
 type Theme = 'light' | 'dark'
 
-/** Seed the forced theme + reduced motion, and block all cross-origin traffic, for this page. */
+/**
+ * Seed the forced theme + reduced motion, and block all cross-origin traffic, for this page. The visitor is an Intel
+ * Mac, so the download picker settles the same way on every runner (it reads the OS and arch off `navigator`, which
+ * would otherwise be the CI box's) and the dropdown shot keeps its recommended ✓.
+ */
 async function preparePage(page: Page, theme: Theme): Promise<void> {
+  await emulateVisitor(page, visitors.macIntel)
   await page.route('**/*', (route) => {
     const host = new URL(route.request().url()).host
-    if (host === `localhost:${VIEWPORT_PORT}`) return route.continue()
+    if (host === SITE_HOST) return route.continue()
     return route.abort()
   })
   await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' })

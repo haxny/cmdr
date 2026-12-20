@@ -237,6 +237,10 @@
   "@fileExplorer.errorPane.openSystemSettings": {
     "sourceHash": "f735c5c"
   },
+  "fileExplorer.errorPane.goUp": "Ir a la carpeta superior",
+  "@fileExplorer.errorPane.goUp": {
+    "sourceHash": "7d4c500"
+  },
   "fileExplorer.errorPane.goBack": "Atrás",
   "@fileExplorer.errorPane.goBack": {
     "sourceHash": "6aadac2"
@@ -333,6 +337,22 @@
   "@fileExplorer.open.didNotOpen": {
     "sourceHash": "5df1868"
   },
+  "fileExplorer.open.noPlainPath": "Otras apps no pueden abrir {fileName} por su ruta. La ruta es más larga de lo que admiten las apps de Windows, o un nombre en ella termina en punto o espacio, o es un nombre reservado como CON. Acorta la ruta o renombra el archivo o la carpeta, o míralo en Cmdr.",
+  "@fileExplorer.open.noPlainPath": {
+    "sourceHash": "f51a142"
+  },
+  "fileExplorer.reveal.notShown": "{platform, select, macos {Finder no ha podido mostrar este elemento. Puede que se haya movido, o que su disco o servidor no esté disponible.} windows {El Explorador de archivos no ha podido mostrar este elemento. Puede que se haya movido, o que su unidad o recurso compartido de red no esté disponible.} other {Tu gestor de archivos no ha podido mostrar este elemento. Puede que se haya movido, o que su disco o servidor no esté disponible.}}",
+  "@fileExplorer.reveal.notShown": {
+    "sourceHash": "d44a645"
+  },
+  "fileExplorer.reveal.noPath": "{platform, select, macos {Este elemento no es un archivo normal de tu Mac, así que Finder no puede mostrarlo.} windows {Este elemento no es un archivo normal de tu PC, así que el Explorador de archivos no puede mostrarlo.} other {Este elemento no es un archivo normal de tu ordenador, así que tu gestor de archivos no puede mostrarlo.}}",
+  "@fileExplorer.reveal.noPath": {
+    "sourceHash": "2931363"
+  },
+  "fileExplorer.reveal.noPlainPath": "El Explorador de archivos no puede mostrar este elemento por su ruta. La ruta es más larga de lo que admiten las apps de Windows, o un nombre en ella termina en punto o espacio, o es un nombre reservado como CON. Acorta la ruta o renombra el archivo o la carpeta, y vuelve a intentarlo.",
+  "@fileExplorer.reveal.noPlainPath": {
+    "sourceHash": "786da65"
+  },
   "fileExplorer.openingToast.noApp": "Abriendo {fileName}…",
   "@fileExplorer.openingToast.noApp": {
     "sourceHash": "45d83ec"
@@ -342,9 +362,9 @@
     "sourceHash": "e0926fd",
     "sameAsSourceJustification": "Loanword: the generic name for this class of app is \"Terminal\" here too, and Apple keeps the app name English in its localized Finder (\"Abrir en Terminal\", key N67, verified against the macOS reference pile 2026-09-05). Byte-identical to settings.navigationAndFileOps.card.terminal."
   },
-  "fileExplorer.functionKeyBar.hiddenToast": "{platform, select, windows {La barra de teclas de función ahora está oculta. Puedes volver a activarla cuando quieras en <settingsLink>Ajustes</settingsLink>.} other {La barra de teclas de función ahora está oculta. Puedes volver a activarla cuando quieras en <settingsLink>Ajustes</settingsLink>.}}",
+  "fileExplorer.functionKeyBar.hiddenToast": "{platform, select, windows {La barra de teclas de función ahora está oculta. Puedes volver a activarla cuando quieras en <settingsLink>Configuración</settingsLink>.} linuxGnome {La barra de teclas de función ahora está oculta. Puedes volver a activarla cuando quieras en <settingsLink>Preferencias</settingsLink>.} linuxKde {La barra de teclas de función ahora está oculta. Puedes volver a activarla cuando quieras en <settingsLink>Configurar Cmdr</settingsLink>.} other {La barra de teclas de función ahora está oculta. Puedes volver a activarla cuando quieras en <settingsLink>Ajustes</settingsLink>.}}",
   "@fileExplorer.functionKeyBar.hiddenToast": {
-    "sourceHash": "cb00b6d"
+    "sourceHash": "a829741"
   },
   "fileExplorer.typeToJump.prefix": "Saltar: ",
   "@fileExplorer.typeToJump.prefix": {
@@ -361,22 +381,6 @@
   "fileExplorer.searchResults.unavailableBody": "El conjunto de resultados de esta búsqueda se ha borrado. Abre una nueva búsqueda para empezar de nuevo.",
   "@fileExplorer.searchResults.unavailableBody": {
     "sourceHash": "3e4cfa2"
-  },
-  "fileExplorer.network.connect": "Conectar",
-  "@fileExplorer.network.connect": {
-    "sourceHash": "1a2303e"
-  },
-  "fileExplorer.network.connecting": "Conectando…",
-  "@fileExplorer.network.connecting": {
-    "sourceHash": "72021eb"
-  },
-  "fileExplorer.network.back": "Atrás",
-  "@fileExplorer.network.back": {
-    "sourceHash": "76900f1"
-  },
-  "fileExplorer.network.retry": "Reintentar",
-  "@fileExplorer.network.retry": {
-    "sourceHash": "942087c"
   },
   "fileExplorer.network.signIn": "Iniciar sesión",
   "@fileExplorer.network.signIn": {
@@ -398,94 +402,6 @@
   "@fileExplorer.network.osMountFallback.closeTooltip": {
     "sourceHash": "48845bf"
   },
-  "fileExplorer.network.browser.searching": "Buscando…",
-  "@fileExplorer.network.browser.searching": {
-    "sourceHash": "c31723a"
-  },
-  "fileExplorer.network.browser.refresh": "Actualizar",
-  "@fileExplorer.network.browser.refresh": {
-    "sourceHash": "0e91610"
-  },
-  "fileExplorer.network.browser.refreshHint": "{platform, select, windows {Pulsa <key></key> o selecciona aquí para actualizar} other {Pulsa <key></key> o haz clic aquí para actualizar}}",
-  "@fileExplorer.network.browser.refreshHint": {
-    "sourceHash": "3e17581"
-  },
-  "fileExplorer.network.browser.status.resolving": "Resolviendo…",
-  "@fileExplorer.network.browser.status.resolving": {
-    "sourceHash": "6d2b99e"
-  },
-  "fileExplorer.network.browser.status.waitingForNetwork": "Esperando a la red…",
-  "@fileExplorer.network.browser.status.waitingForNetwork": {
-    "sourceHash": "d1c5574"
-  },
-  "fileExplorer.network.browser.status.notChecked": "Sin comprobar",
-  "@fileExplorer.network.browser.status.notChecked": {
-    "sourceHash": "d16948e"
-  },
-  "fileExplorer.network.browser.status.loggedIn": "Sesión iniciada",
-  "@fileExplorer.network.browser.status.loggedIn": {
-    "sourceHash": "55a8cd8"
-  },
-  "fileExplorer.network.browser.status.loginFailed": "No se ha podido iniciar sesión",
-  "@fileExplorer.network.browser.status.loginFailed": {
-    "sourceHash": "5a96e84"
-  },
-  "fileExplorer.network.browser.status.loginNeeded": "Inicio de sesión necesario",
-  "@fileExplorer.network.browser.status.loginNeeded": {
-    "sourceHash": "de0b59e"
-  },
-  "fileExplorer.network.browser.status.timeout": "Tiempo agotado",
-  "@fileExplorer.network.browser.status.timeout": {
-    "sourceHash": "70594d9"
-  },
-  "fileExplorer.network.browser.status.unreachable": "Sin acceso",
-  "@fileExplorer.network.browser.status.unreachable": {
-    "sourceHash": "abaa46a"
-  },
-  "fileExplorer.network.browser.status.error": "Problema",
-  "@fileExplorer.network.browser.status.error": {
-    "sourceHash": "54a0e8c"
-  },
-  "fileExplorer.network.browser.status.loggedInOk": "Sesión iniciada",
-  "@fileExplorer.network.browser.status.loggedInOk": {
-    "sourceHash": "55a8cd8"
-  },
-  "fileExplorer.network.browser.status.guest": "Invitado",
-  "@fileExplorer.network.browser.status.guest": {
-    "sourceHash": "5ed8944"
-  },
-  "fileExplorer.network.browser.status.connected": "Conectado",
-  "@fileExplorer.network.browser.status.connected": {
-    "sourceHash": "2296556"
-  },
-  "fileExplorer.network.browser.tooltip.resolving": "Resolviendo el nombre de host y la dirección IP…",
-  "@fileExplorer.network.browser.tooltip.resolving": {
-    "sourceHash": "cac249d"
-  },
-  "fileExplorer.network.browser.tooltip.waitingForNetwork": "Esperando a que la red resuelva el nombre",
-  "@fileExplorer.network.browser.tooltip.waitingForNetwork": {
-    "sourceHash": "81ac569"
-  },
-  "fileExplorer.network.browser.tooltip.doubleClickToConnect": "Haz doble clic para conectarte y ver los recursos compartidos",
-  "@fileExplorer.network.browser.tooltip.doubleClickToConnect": {
-    "sourceHash": "a068f74"
-  },
-  "fileExplorer.network.browser.tooltip.credsStored": "Credenciales guardadas. Haz doble clic para conectarte.",
-  "@fileExplorer.network.browser.tooltip.credsStored": {
-    "sourceHash": "ff82a32"
-  },
-  "fileExplorer.network.browser.tooltip.credsRejected": "Se han rechazado las credenciales guardadas. Inicia sesión con credenciales actualizadas.",
-  "@fileExplorer.network.browser.tooltip.credsRejected": {
-    "sourceHash": "a3d55a2"
-  },
-  "fileExplorer.network.browser.tooltip.requiresLogin": "Este host requiere iniciar sesión. Haz doble clic para introducir las credenciales.",
-  "@fileExplorer.network.browser.tooltip.requiresLogin": {
-    "sourceHash": "8e64ac0"
-  },
-  "fileExplorer.network.browser.tooltip.authFailed": "No se ha podido autenticar. Revisa tus credenciales e inténtalo de nuevo.",
-  "@fileExplorer.network.browser.tooltip.authFailed": {
-    "sourceHash": "b8620ab"
-  },
   "fileExplorer.network.browser.cannotRemoveDiscovered": "No se pueden quitar los hosts detectados",
   "@fileExplorer.network.browser.cannotRemoveDiscovered": {
     "sourceHash": "bde1b3c"
@@ -501,6 +417,18 @@
   "fileExplorer.network.browser.hostRemoveFailed": "No se ha podido olvidar {hostName}",
   "@fileExplorer.network.browser.hostRemoveFailed": {
     "sourceHash": "4411547"
+  },
+  "fileExplorer.network.browser.removeMountedHostConfirm": "{platform, select, windows {Algunos recursos compartidos de {hostName} siguen conectados, así que Cmdr volvería a mostrar el servidor en la lista enseguida. ¿Desconectarlos y olvidar el servidor {hostName}?} other {Algunos recursos compartidos de {hostName} siguen montados, así que Cmdr volvería a mostrar el servidor en la lista enseguida. ¿Desmontarlos y olvidar el servidor {hostName}?}}",
+  "@fileExplorer.network.browser.removeMountedHostConfirm": {
+    "sourceHash": "18d3f8c"
+  },
+  "fileExplorer.network.browser.disconnectAndForgetButton": "{platform, select, windows {Desconectar y olvidar} other {Desmontar y olvidar}}",
+  "@fileExplorer.network.browser.disconnectAndForgetButton": {
+    "sourceHash": "8e17a3c"
+  },
+  "fileExplorer.network.browser.hostStillMounted": "{platform, select, windows {Algunos recursos compartidos de {hostName} siguen conectados, así que Cmdr conserva el servidor. Cierra lo que los esté usando y vuelve a intentarlo.} other {Algunos recursos compartidos de {hostName} siguen montados, así que Cmdr conserva el servidor. Cierra lo que los esté usando y vuelve a intentarlo.}}",
+  "@fileExplorer.network.browser.hostStillMounted": {
+    "sourceHash": "cffde55"
   },
   "fileExplorer.network.forgotPassword": "Se ha olvidado la contraseña guardada de {hostName}",
   "@fileExplorer.network.forgotPassword": {
@@ -518,21 +446,13 @@
   "@fileExplorer.network.browser.noMountedShares": {
     "sourceHash": "913c7e6"
   },
-  "fileExplorer.network.browser.disconnectFailed": "No se ha podido desconectar: {message}",
-  "@fileExplorer.network.browser.disconnectFailed": {
-    "sourceHash": "e394098"
-  },
-  "fileExplorer.network.share.credentialsStoredLocally": "{platform, select, windows {Credenciales guardadas localmente (el Administrador de credenciales no está disponible)} other {Credenciales guardadas localmente (no se ha detectado ningún llavero del sistema)}}",
+  "fileExplorer.network.share.credentialsStoredLocally": "{platform, select, windows {Credenciales guardadas localmente (el Administrador de credenciales no está disponible)} linuxKde {Credenciales guardadas localmente (la cartera de KDE no está disponible)} other {Credenciales guardadas localmente (no se ha detectado ningún llavero del sistema)}}",
   "@fileExplorer.network.share.credentialsStoredLocally": {
-    "sourceHash": "e14f91d"
+    "sourceHash": "438153a"
   },
   "fileExplorer.network.share.notFound": "El recurso compartido “{shareName}” no se ha encontrado en {hostName}",
   "@fileExplorer.network.share.notFound": {
     "sourceHash": "afdd472"
-  },
-  "fileExplorer.network.share.connecting": "Conectando con {hostName}…",
-  "@fileExplorer.network.share.connecting": {
-    "sourceHash": "fe38aec"
   },
   "fileExplorer.network.share.connectFailedTitle": "No se ha podido conectar con {hostName}",
   "@fileExplorer.network.share.connectFailedTitle": {
@@ -546,21 +466,13 @@
   "@fileExplorer.network.share.signInMessage": {
     "sourceHash": "a07c053"
   },
-  "fileExplorer.network.share.noSharesTitle": "No hay recursos compartidos disponibles",
-  "@fileExplorer.network.share.noSharesTitle": {
-    "sourceHash": "56890aa"
+  "fileExplorer.network.share.parentRowName": "Volver a los servidores",
+  "@fileExplorer.network.share.parentRowName": {
+    "sourceHash": "745bf49"
   },
-  "fileExplorer.network.share.noSharesMessage": "Este host no tiene recursos compartidos accesibles, o se necesita autenticación.",
-  "@fileExplorer.network.share.noSharesMessage": {
-    "sourceHash": "6633416"
-  },
-  "fileExplorer.network.share.backArrow": "Atrás",
-  "@fileExplorer.network.share.backArrow": {
-    "sourceHash": "76900f1"
-  },
-  "fileExplorer.network.share.forgetPasswordTooltip": "{platform, select, macos {Quitar la contraseña guardada del Llavero} windows {Quitar la contraseña guardada del Administrador de credenciales} other {Quitar la contraseña guardada de tu llavero}}",
-  "@fileExplorer.network.share.forgetPasswordTooltip": {
-    "sourceHash": "4ae6a02"
+  "fileExplorer.network.share.emptyList": "{platform, select, windows {No hay recursos compartidos que mostrar aquí. Para ver más, inicia sesión: selecciona la cuenta junto a la ruta.} other {No hay recursos compartidos que mostrar aquí. Para ver más, inicia sesión: haz clic en la cuenta junto a la ruta.}}",
+  "@fileExplorer.network.share.emptyList": {
+    "sourceHash": "6c74a05"
   },
   "fileExplorer.network.share.useGuest": "Explorar como invitado",
   "@fileExplorer.network.share.useGuest": {
@@ -570,13 +482,63 @@
   "@fileExplorer.network.share.signInAs": {
     "sourceHash": "6a34e17"
   },
-  "fileExplorer.network.share.forgetPassword": "Olvidar la contraseña guardada",
-  "@fileExplorer.network.share.forgetPassword": {
-    "sourceHash": "ed68566"
+  "fileExplorer.network.share.accountMenuLabel": "Cuenta en {hostName}: {account}",
+  "@fileExplorer.network.share.accountMenuLabel": {
+    "sourceHash": "e2b925e"
   },
   "fileExplorer.network.share.shareCount": "{count, plural, one {{countText} recurso compartido} many {{countText} recursos compartidos} other {{countText} recursos compartidos}}",
   "@fileExplorer.network.share.shareCount": {
     "sourceHash": "4cc6002"
+  },
+  "fileExplorer.columns.details": "Detalles",
+  "@fileExplorer.columns.details": {
+    "sourceHash": "45989de"
+  },
+  "fileExplorer.columns.lastUsed": "Último uso",
+  "@fileExplorer.columns.lastUsed": {
+    "sourceHash": "830ec7f"
+  },
+  "fileExplorer.network.servers.details": "{protocol} · {address}",
+  "@fileExplorer.network.servers.details": {
+    "sourceHash": "b7648ac",
+    "sameAsSourceJustification": "Solo marcadores y el punto medio, que en español separa igual una lista de datos; no hay texto que traducir."
+  },
+  "fileExplorer.network.servers.detailsWithAccount": "{protocol} · {address} · {account}",
+  "@fileExplorer.network.servers.detailsWithAccount": {
+    "sourceHash": "7deea5a",
+    "sameAsSourceJustification": "Solo marcadores y puntos medios; {account} ya llega redactado en español (`servers.hub.shareAccount` = “como {username}”, `servers.hub.guestAccount` = “como invitado”)."
+  },
+  "fileExplorer.network.servers.serverCount": "{count, plural, one {{countText} servidor} many {{countText} servidores} other {{countText} servidores}}",
+  "@fileExplorer.network.servers.serverCount": {
+    "sourceHash": "7ef87d1"
+  },
+  "fileExplorer.network.servers.serverCountSearching": "{count, plural, one {{countText} servidor, buscando más en la red local…} many {{countText} servidores, buscando más en la red local…} other {{countText} servidores, buscando más en la red local…}}",
+  "@fileExplorer.network.servers.serverCountSearching": {
+    "sourceHash": "5fbcf02"
+  },
+  "fileExplorer.network.servers.serverCountDiscoveryOff": "{count, plural, one {{countText} servidor, red desactivada} many {{countText} servidores, red desactivada} other {{countText} servidores, red desactivada}}",
+  "@fileExplorer.network.servers.serverCountDiscoveryOff": {
+    "sourceHash": "cfaccb6"
+  },
+  "fileExplorer.network.servers.emptyList": "Aún no hay servidores. Pulsa F7 para añadir uno.",
+  "@fileExplorer.network.servers.emptyList": {
+    "sourceHash": "2036046"
+  },
+  "fileExplorer.network.servers.addServerKey": "Añadir servidor",
+  "@fileExplorer.network.servers.addServerKey": {
+    "sourceHash": "1099b2a"
+  },
+  "fileExplorer.network.servers.forgetKey": "Olvidar",
+  "@fileExplorer.network.servers.forgetKey": {
+    "sourceHash": "a6bd489"
+  },
+  "fileExplorer.network.servers.accountRootGone": "Ya no queda nada guardado en la cuenta {name}, así que no hay nada que abrir.",
+  "@fileExplorer.network.servers.accountRootGone": {
+    "sourceHash": "f8cc647"
+  },
+  "fileExplorer.network.servers.notAFile": "{name} es un servidor. Ábrelo para ver qué hay dentro.",
+  "@fileExplorer.network.servers.notAFile": {
+    "sourceHash": "5ed9610"
   },
   "fileExplorer.network.reconnect.once": "una vez",
   "@fileExplorer.network.reconnect.once": {
@@ -602,10 +564,6 @@
   "@fileExplorer.networkMount.mountingSlow": {
     "sourceHash": "8267138"
   },
-  "fileExplorer.networkMount.mountFailedTitle": "No se ha podido montar el recurso compartido",
-  "@fileExplorer.networkMount.mountFailedTitle": {
-    "sourceHash": "d04d142"
-  },
   "fileExplorer.networkMount.signInTitle": "Iniciar sesión para abrir “{share}”",
   "@fileExplorer.networkMount.signInTitle": {
     "sourceHash": "8e161f1"
@@ -613,14 +571,6 @@
   "fileExplorer.networkMount.signInMessage": "“{server}” solo abre este recurso compartido a cuentas que hayan iniciado sesión.",
   "@fileExplorer.networkMount.signInMessage": {
     "sourceHash": "bec2bf7"
-  },
-  "fileExplorer.networkMount.tryAgain": "Reintentar",
-  "@fileExplorer.networkMount.tryAgain": {
-    "sourceHash": "d8b8392"
-  },
-  "fileExplorer.networkMount.back": "Atrás",
-  "@fileExplorer.networkMount.back": {
-    "sourceHash": "76900f1"
   },
   "fileExplorer.unreachable.title": "No se ha podido acceder a {path}",
   "@fileExplorer.unreachable.title": {
@@ -770,21 +720,21 @@
   "@fileExplorer.edit.notOnThisMacWithoutKey": {
     "sourceHash": "4572115"
   },
-  "fileExplorer.edit.hint": "Archivo abierto en {app}. ¿Quieres otro editor la próxima vez? Elígelo en Ajustes.",
+  "fileExplorer.edit.hint": "{platform, select, windows {Archivo abierto en {app}. ¿Quieres otro editor la próxima vez? Elígelo en Configuración.} linuxGnome {Archivo abierto en {app}. ¿Quieres otro editor la próxima vez? Elígelo en Preferencias.} linuxKde {Archivo abierto en {app}. ¿Quieres otro editor la próxima vez? Elígelo en Configurar Cmdr.} other {Archivo abierto en {app}. ¿Quieres otro editor la próxima vez? Elígelo en Ajustes.}}",
   "@fileExplorer.edit.hint": {
-    "sourceHash": "3632f06"
+    "sourceHash": "2640119"
   },
-  "fileExplorer.edit.hintUnnamed": "Archivo abierto en tu editor de texto por omisión. ¿Quieres otro la próxima vez? Elígelo en Ajustes.",
+  "fileExplorer.edit.hintUnnamed": "{platform, select, windows {Archivo abierto en tu editor de texto por omisión. ¿Quieres otro la próxima vez? Elígelo en Configuración.} linuxGnome {Archivo abierto en tu editor de texto por omisión. ¿Quieres otro la próxima vez? Elígelo en Preferencias.} linuxKde {Archivo abierto en tu editor de texto por omisión. ¿Quieres otro la próxima vez? Elígelo en Configurar Cmdr.} other {Archivo abierto en tu editor de texto por omisión. ¿Quieres otro la próxima vez? Elígelo en Ajustes.}}",
   "@fileExplorer.edit.hintUnnamed": {
-    "sourceHash": "6216471"
+    "sourceHash": "5b5c767"
   },
   "fileExplorer.edit.dismiss": "Descartar",
   "@fileExplorer.edit.dismiss": {
     "sourceHash": "48845bf"
   },
-  "fileExplorer.edit.openSettings": "Abrir los ajustes",
+  "fileExplorer.edit.openSettings": "{platform, select, windows {Abrir la configuración} linuxGnome {Abrir las preferencias} linuxKde {Configurar Cmdr} other {Abrir los ajustes}}",
   "@fileExplorer.edit.openSettings": {
-    "sourceHash": "ca381c1"
+    "sourceHash": "a28ffff"
   },
   "fileExplorer.edit.appMissing": "Cmdr no encuentra el editor que has elegido, así que este archivo se ha abierto en {app}.",
   "@fileExplorer.edit.appMissing": {
@@ -822,6 +772,18 @@
   "@fileExplorer.clipboard.noFilesWithKey": {
     "sourceHash": "1eb6ea9"
   },
+  "fileExplorer.clipboard.noPlainPath": "Otras apps no pueden abrir “{name}” desde el portapapeles, así que no se puso nada en él. Acorta su ruta o renómbralo, y vuelve a intentarlo.",
+  "@fileExplorer.clipboard.noPlainPath": {
+    "sourceHash": "5cb921d"
+  },
+  "fileExplorer.clipboard.unreadablePath": "Cmdr no puede saber a qué archivo se refiere “{path}” en el portapapeles, así que no se ha pegado nada. Renómbralo en la app desde la que lo copiaste y vuelve a copiarlo.",
+  "@fileExplorer.clipboard.unreadablePath": {
+    "sourceHash": "60b3e8c"
+  },
+  "fileExplorer.clipboard.busy": "Otra app está usando el portapapeles. Vuelve a intentarlo en un momento.",
+  "@fileExplorer.clipboard.busy": {
+    "sourceHash": "c9833a6"
+  },
   "fileExplorer.clipboard.noFiles": "No hay archivos en el portapapeles. Copia archivos primero.",
   "@fileExplorer.clipboard.noFiles": {
     "sourceHash": "295341a"
@@ -838,9 +800,9 @@
   "@fileExplorer.clipboard.pastedAsFile": {
     "sourceHash": "d61d4b5"
   },
-  "fileExplorer.clipboard.pastedAsFileSettings": "Ajustes",
+  "fileExplorer.clipboard.pastedAsFileSettings": "{platform, select, windows {Configuración} linuxGnome {Preferencias} linuxKde {Configurar Cmdr} other {Ajustes}}",
   "@fileExplorer.clipboard.pastedAsFileSettings": {
-    "sourceHash": "74a883a"
+    "sourceHash": "6613a01"
   },
   "fileExplorer.clipboard.copiedPath": "Ruta copiada, ya está en el portapapeles:",
   "@fileExplorer.clipboard.copiedPath": {
@@ -926,6 +888,38 @@
   "@fileExplorer.readOnly.resticMessage": {
     "sourceHash": "68f4b46"
   },
+  "fileExplorer.readOnly.shareListTitle": "Abre primero un recurso compartido",
+  "@fileExplorer.readOnly.shareListTitle": {
+    "sourceHash": "6346450"
+  },
+  "fileExplorer.readOnly.shareListMessage": "Esta lista muestra los recursos compartidos del servidor. Abre uno para crear, renombrar o eliminar archivos dentro.",
+  "@fileExplorer.readOnly.shareListMessage": {
+    "sourceHash": "7dca150"
+  },
+  "fileExplorer.readOnly.shareListDestinationMessage": "Esta lista muestra los recursos compartidos del servidor, así que los archivos no pueden ir aquí. Abre un recurso compartido y luego copia o mueve archivos dentro.",
+  "@fileExplorer.readOnly.shareListDestinationMessage": {
+    "sourceHash": "969502b"
+  },
+  "fileExplorer.readOnly.shareListSourceMessage": "Un recurso compartido es un lugar del servidor, así que aquí no hay nada que copiar. Abre el recurso compartido para copiar archivos desde él.",
+  "@fileExplorer.readOnly.shareListSourceMessage": {
+    "sourceHash": "0f02fa6"
+  },
+  "fileExplorer.readOnly.serversListTitle": "Abre primero un servidor",
+  "@fileExplorer.readOnly.serversListTitle": {
+    "sourceHash": "df012ea"
+  },
+  "fileExplorer.readOnly.serversListSourceMessage": "Un servidor es un lugar de la red, así que aquí no hay nada que copiar. Abre el servidor y luego uno de sus recursos compartidos para copiar archivos desde él.",
+  "@fileExplorer.readOnly.serversListSourceMessage": {
+    "sourceHash": "1135e8c"
+  },
+  "fileExplorer.readOnly.notASourceTitle": "Aquí no hay nada que copiar",
+  "@fileExplorer.readOnly.notASourceTitle": {
+    "sourceHash": "666c739"
+  },
+  "fileExplorer.readOnly.notASourceMessage": "Cmdr no puede leer archivos de este lugar para copiarlos o moverlos.",
+  "@fileExplorer.readOnly.notASourceMessage": {
+    "sourceHash": "0ee4fc8"
+  },
   "fileExplorer.restic.copyOutWithKey": "Para copiar archivos fuera de una copia de seguridad, usa {copyKey}.",
   "@fileExplorer.restic.copyOutWithKey": {
     "sourceHash": "d49d631"
@@ -950,9 +944,9 @@
   "@fileExplorer.restic.forgetPassword.forgotten": {
     "sourceHash": "bd4ac8e"
   },
-  "fileExplorer.restic.forgetPassword.keychainKeptIt": "{platform, select, macos {Cmdr ha bloqueado {name} por ahora, pero la contraseña guardada sigue en el Llavero. Para quitarla del todo, elimínala en Acceso a Llaveros.} windows {Cmdr ha bloqueado {name} por ahora, pero la contraseña guardada sigue en el Administrador de credenciales. Para quitarla del todo, elimínala en el Administrador de credenciales.} other {Cmdr ha bloqueado {name} por ahora, pero la contraseña guardada sigue en tu llavero. Para quitarla del todo, elimínala en la app de tu llavero.}}",
+  "fileExplorer.restic.forgetPassword.keychainKeptIt": "{platform, select, macos {Cmdr ha bloqueado {name} por ahora, pero la contraseña guardada sigue en el Llavero. Para quitarla del todo, elimínala en Acceso a Llaveros.} windows {Cmdr ha bloqueado {name} por ahora, pero la contraseña guardada sigue en el Administrador de credenciales. Para quitarla del todo, elimínala en el Administrador de credenciales.} linuxGnome {Cmdr ha bloqueado {name} por ahora, pero la contraseña guardada sigue en tu depósito de claves. Para quitarla del todo, elimínala en Contraseñas y claves.} linuxKde {Cmdr ha bloqueado {name} por ahora, pero la contraseña guardada sigue en la cartera de KDE. Para quitarla del todo, elimínala en KWalletManager.} other {Cmdr ha bloqueado {name} por ahora, pero la contraseña guardada sigue en tu llavero. Para quitarla del todo, elimínala en la app de tu llavero.}}",
   "@fileExplorer.restic.forgetPassword.keychainKeptIt": {
-    "sourceHash": "20277f3"
+    "sourceHash": "52da364"
   },
   "fileExplorer.restic.forgetPassword.unreachable": "Cmdr no ha podido acceder a {name} ahora mismo, así que la contraseña sigue guardada. Inténtalo de nuevo en un momento.",
   "@fileExplorer.restic.forgetPassword.unreachable": {
@@ -1127,6 +1121,10 @@
     "sourceHash": "8c92eec",
     "sameAsSourceJustification": "'Ext' is the universal short form of 'extension', and the Spanish word 'extensión' also abbreviates to 'Ext'. Kept as the tight, column-sizing-stable header."
   },
+  "fileExplorer.columns.description": "Descripción",
+  "@fileExplorer.columns.description": {
+    "sourceHash": "526e008"
+  },
   "fileExplorer.columns.size": "Tamaño",
   "@fileExplorer.columns.size": {
     "sourceHash": "1af8519"
@@ -1196,6 +1194,10 @@
   "fileExplorer.list.parentRowName": "Carpeta superior",
   "@fileExplorer.list.parentRowName": {
     "sourceHash": "158f5a0"
+  },
+  "fileExplorer.list.parentRowNameBackTo": "Volver a {placeName}",
+  "@fileExplorer.list.parentRowNameBackTo": {
+    "sourceHash": "dfaa8c1"
   },
   "fileExplorer.list.parentRowSize": "esta carpeta {size}",
   "@fileExplorer.list.parentRowSize": {
@@ -1840,13 +1842,13 @@
   "@fileExplorer.navigation.favoriteUnreachable.driveUnplugged": {
     "sourceHash": "4b44a30"
   },
-  "fileExplorer.navigation.favoriteUnreachable.mtpOff": "El acceso a teléfonos y cámaras por MTP está desactivado en Ajustes.",
+  "fileExplorer.navigation.favoriteUnreachable.mtpOff": "{platform, select, windows {El acceso a teléfonos y cámaras por MTP está desactivado en Configuración.} linuxGnome {El acceso a teléfonos y cámaras por MTP está desactivado en Preferencias.} linuxKde {El acceso a teléfonos y cámaras por MTP está desactivado en Configurar Cmdr.} other {El acceso a teléfonos y cámaras por MTP está desactivado en Ajustes.}}",
   "@fileExplorer.navigation.favoriteUnreachable.mtpOff": {
-    "sourceHash": "53be5f6"
+    "sourceHash": "53f2cbb"
   },
-  "fileExplorer.navigation.favoriteUnreachable.adbOff": "El acceso a teléfonos Android está desactivado en Ajustes.",
+  "fileExplorer.navigation.favoriteUnreachable.adbOff": "{platform, select, windows {El acceso a teléfonos Android está desactivado en Configuración.} linuxGnome {El acceso a teléfonos Android está desactivado en Preferencias.} linuxKde {El acceso a teléfonos Android está desactivado en Configurar Cmdr.} other {El acceso a teléfonos Android está desactivado en Ajustes.}}",
   "@fileExplorer.navigation.favoriteUnreachable.adbOff": {
-    "sourceHash": "4fba610"
+    "sourceHash": "eb9bed4"
   },
   "fileExplorer.navigation.favoriteUnreachable.forgotten": "Cmdr ya no sabe cómo acceder a {kind, select, share {el recurso compartido “{place}”} server {el servidor “{place}”} phone {el teléfono “{place}”} other {“{place}”}}. Vuelve a conectarte desde Servidores y este favorito volverá a funcionar.",
   "@fileExplorer.navigation.favoriteUnreachable.forgotten": {
@@ -1856,9 +1858,9 @@
   "@fileExplorer.navigation.favoriteUnreachable.notFound": {
     "sourceHash": "0fd2e21"
   },
-  "fileExplorer.navigation.favoriteUnreachable.openSettings": "Abrir los ajustes",
+  "fileExplorer.navigation.favoriteUnreachable.openSettings": "{platform, select, windows {Abrir la configuración} linuxGnome {Abrir las preferencias} linuxKde {Configurar Cmdr} other {Abrir los ajustes}}",
   "@fileExplorer.navigation.favoriteUnreachable.openSettings": {
-    "sourceHash": "ca381c1"
+    "sourceHash": "a28ffff"
   },
   "fileExplorer.navigation.favoriteUnreachable.openServers": "Mostrar servidores",
   "@fileExplorer.navigation.favoriteUnreachable.openServers": {
@@ -1891,6 +1893,30 @@
   "fileExplorer.navigation.useDirectConnection": "Usar la conexión directa rápida de Cmdr",
   "@fileExplorer.navigation.useDirectConnection": {
     "sourceHash": "68ff111"
+  },
+  "fileExplorer.navigation.showShareParentRow": "Mostrar “..” en la carpeta raíz",
+  "@fileExplorer.navigation.showShareParentRow": {
+    "sourceHash": "fe7ac1b"
+  },
+  "fileExplorer.navigation.showShareParentRowTooltip": "En la carpeta raíz de este recurso compartido, “..” te lleva a los demás recursos compartidos de {server}.",
+  "@fileExplorer.navigation.showShareParentRowTooltip": {
+    "sourceHash": "2282b68"
+  },
+  "fileExplorer.shareParentRow.hint": "“..” te ha llevado a los recursos compartidos de {server}. Si prefieres que la carpeta raíz del recurso compartido se comporte como una carpeta raíz, desactívalo aquí. Puedes cambiarlo cuando quieras en el menú del recurso compartido, en el selector de volúmenes.",
+  "@fileExplorer.shareParentRow.hint": {
+    "sourceHash": "bdafe17"
+  },
+  "fileExplorer.shareParentRow.turnOffForShare": "Desactivar en este recurso compartido",
+  "@fileExplorer.shareParentRow.turnOffForShare": {
+    "sourceHash": "1616e09"
+  },
+  "fileExplorer.shareParentRow.turnOffForAll": "Desactivar en todos los recursos compartidos",
+  "@fileExplorer.shareParentRow.turnOffForAll": {
+    "sourceHash": "b9133dc"
+  },
+  "fileExplorer.shareParentRow.gotIt": "Entendido",
+  "@fileExplorer.shareParentRow.gotIt": {
+    "sourceHash": "5ad3dbd"
   },
   "fileExplorer.navigation.connectDirectlyNow": "Conectar directamente ahora",
   "@fileExplorer.navigation.connectDirectlyNow": {
@@ -2218,21 +2244,21 @@
   "@fileExplorer.navigation.driveIndex.refusedNotIndexable": {
     "sourceHash": "4ef8487"
   },
-  "fileExplorer.navigation.driveIndex.refusedIndexingOff": "La indexación de unidades está desactivada en Ajustes, así que {name} sigue sin indexar. Actívala en “Indexación > Indexación de unidades”.",
+  "fileExplorer.navigation.driveIndex.refusedIndexingOff": "{platform, select, windows {La indexación de unidades está desactivada en Configuración, así que {name} sigue sin indexar. Actívala en “Indexación > Indexación de unidades”.} linuxGnome {La indexación de unidades está desactivada en Preferencias, así que {name} sigue sin indexar. Actívala en “Indexación > Indexación de unidades”.} linuxKde {La indexación de unidades está desactivada en Configurar Cmdr, así que {name} sigue sin indexar. Actívala en “Indexación > Indexación de unidades”.} other {La indexación de unidades está desactivada en Ajustes, así que {name} sigue sin indexar. Actívala en “Indexación > Indexación de unidades”.}}",
   "@fileExplorer.navigation.driveIndex.refusedIndexingOff": {
-    "sourceHash": "0253edd"
+    "sourceHash": "e91977e"
   },
   "fileExplorer.navigation.driveIndex.driveLeaving": "{name} se está desconectando, así que Cmdr ha dejado su índice como estaba. Si la unidad sigue conectada, vuelve a intentarlo en un momento.",
   "@fileExplorer.navigation.driveIndex.driveLeaving": {
     "sourceHash": "99f19f9"
   },
-  "fileExplorer.navigation.driveIndex.tooltipIndexingOff": "La indexación de unidades está desactivada en Ajustes, así que ahora mismo no se indexa ninguna unidad.",
+  "fileExplorer.navigation.driveIndex.tooltipIndexingOff": "{platform, select, windows {La indexación de unidades está desactivada en Configuración, así que ahora mismo no se indexa ninguna unidad.} linuxGnome {La indexación de unidades está desactivada en Preferencias, así que ahora mismo no se indexa ninguna unidad.} linuxKde {La indexación de unidades está desactivada en Configurar Cmdr, así que ahora mismo no se indexa ninguna unidad.} other {La indexación de unidades está desactivada en Ajustes, así que ahora mismo no se indexa ninguna unidad.}}",
   "@fileExplorer.navigation.driveIndex.tooltipIndexingOff": {
-    "sourceHash": "6ebf6f4"
+    "sourceHash": "76cf912"
   },
-  "fileExplorer.navigation.driveIndex.menuIndexingOffNote": "La indexación de unidades está desactivada en Ajustes. Actívala en “Indexación > Indexación de unidades”, y esta unidad continuará donde lo dejó.",
+  "fileExplorer.navigation.driveIndex.menuIndexingOffNote": "{platform, select, windows {La indexación de unidades está desactivada en Configuración. Actívala en “Indexación > Indexación de unidades”, y esta unidad continuará donde lo dejó.} linuxGnome {La indexación de unidades está desactivada en Preferencias. Actívala en “Indexación > Indexación de unidades”, y esta unidad continuará donde lo dejó.} linuxKde {La indexación de unidades está desactivada en Configurar Cmdr. Actívala en “Indexación > Indexación de unidades”, y esta unidad continuará donde lo dejó.} other {La indexación de unidades está desactivada en Ajustes. Actívala en “Indexación > Indexación de unidades”, y esta unidad continuará donde lo dejó.}}",
   "@fileExplorer.navigation.driveIndex.menuIndexingOffNote": {
-    "sourceHash": "26e250c"
+    "sourceHash": "90d82ab"
   },
   "fileExplorer.dragOut.failed": "{count, plural, =1 {No se ha podido copiar “{name}”.} one {No se ha podido copiar {countText} elemento.} many {No se han podido copiar {countText} elementos.} other {No se han podido copiar {countText} elementos.}}",
   "@fileExplorer.dragOut.failed": {
@@ -2241,6 +2267,10 @@
   "fileExplorer.dragOut.partial": "{summary} {count, plural, =1 {No se ha podido copiar “{name}”.} one {No se ha podido copiar {countText} elemento.} many {No se han podido copiar {countText} elementos.} other {No se han podido copiar {countText} elementos.}}",
   "@fileExplorer.dragOut.partial": {
     "sourceHash": "9215226"
+  },
+  "fileExplorer.drop.uncrossedPaths": "Cmdr no puede leer dónde están uno o varios de los elementos arrastrados, así que ha omitido todo lo que has soltado. Vuelve a intentarlo sin esos elementos.",
+  "@fileExplorer.drop.uncrossedPaths": {
+    "sourceHash": "c4daabf"
   },
   "fileExplorer.dropIn.sourceNameFromAppAndHost": "{name} de {appName} ({host})",
   "@fileExplorer.dropIn.sourceNameFromAppAndHost": {
@@ -2338,17 +2368,17 @@
   "@fileExplorer.quickFilter.intro.escape": {
     "sourceHash": "af749ad"
   },
-  "fileExplorer.quickFilter.intro.jumpNote": "¿Prefieres mover el cursor a un nombre que coincida sin ocultar nada? Cambia a “Saltar”, aquí o en Ajustes.",
+  "fileExplorer.quickFilter.intro.jumpNote": "{platform, select, windows {¿Prefieres mover el cursor a un nombre que coincida sin ocultar nada? Cambia a “Saltar”, aquí o en Configuración.} linuxGnome {¿Prefieres mover el cursor a un nombre que coincida sin ocultar nada? Cambia a “Saltar”, aquí o en Preferencias.} linuxKde {¿Prefieres mover el cursor a un nombre que coincida sin ocultar nada? Cambia a “Saltar”, aquí o en Configurar Cmdr.} other {¿Prefieres mover el cursor a un nombre que coincida sin ocultar nada? Cambia a “Saltar”, aquí o en Ajustes.}}",
   "@fileExplorer.quickFilter.intro.jumpNote": {
-    "sourceHash": "ac6d3c8"
+    "sourceHash": "a9cadc8"
   },
   "fileExplorer.quickFilter.intro.switchToJump": "Cambiar a “Saltar”",
   "@fileExplorer.quickFilter.intro.switchToJump": {
     "sourceHash": "38642f9"
   },
-  "fileExplorer.quickFilter.intro.openSettings": "{platform, select, windows {Ajustes} other {Ajustes…}}",
+  "fileExplorer.quickFilter.intro.openSettings": "{platform, select, windows {Configuración} linuxGnome {Preferencias} linuxKde {Configurar Cmdr…} other {Ajustes…}}",
   "@fileExplorer.quickFilter.intro.openSettings": {
-    "sourceHash": "7af8e23"
+    "sourceHash": "4b21626"
   },
   "fileExplorer.quickFilter.intro.gotIt": "Entendido",
   "@fileExplorer.quickFilter.intro.gotIt": {
@@ -2406,9 +2436,9 @@
   "@fileExplorer.smbLinkConsent.warning": {
     "sourceHash": "295e81e"
   },
-  "fileExplorer.smbLinkConsent.note": "Cmdr recuerda tu respuesta para estos dos servidores. Puedes olvidarla en Ajustes, en Servidores.",
+  "fileExplorer.smbLinkConsent.note": "{platform, select, windows {Cmdr recuerda tu respuesta para estos dos servidores. Puedes olvidarla en Configuración, en Servidores.} linuxGnome {Cmdr recuerda tu respuesta para estos dos servidores. Puedes olvidarla en Preferencias, en Servidores.} linuxKde {Cmdr recuerda tu respuesta para estos dos servidores. Puedes olvidarla en Configurar Cmdr, en Servidores.} other {Cmdr recuerda tu respuesta para estos dos servidores. Puedes olvidarla en Ajustes, en Servidores.}}",
   "@fileExplorer.smbLinkConsent.note": {
-    "sourceHash": "3f9615a"
+    "sourceHash": "4e49784"
   },
   "fileExplorer.smbLinkConsent.allow": "Permitir e iniciar sesión",
   "@fileExplorer.smbLinkConsent.allow": {

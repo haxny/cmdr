@@ -2,7 +2,8 @@
 //! this path?".
 
 use std::future::Future;
-use std::path::Path;
+
+use cmdr_fs::app_path::AppPath;
 use std::pin::Pin;
 use std::sync::Arc;
 
@@ -15,7 +16,6 @@ use cmdr_listing::host::{ListingVolumes, Unregistered};
 /// and reports the volume missing. It reads the mount table and one NSURL
 /// resource, which is sub-millisecond locally and can hang on a wedged mount, so
 /// it's bounded like every other mount-touching read (`commands/CLAUDE.md`).
-#[cfg(any(target_os = "macos", target_os = "linux"))]
 const ADOPT_MOUNT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(2);
 
 /// Answers from the app's `VolumeManager`, resolved per call.
@@ -29,14 +29,14 @@ impl ListingVolumes for AppVolumes {
     fn resolve<'a>(
         &'a self,
         volume_id: &'a str,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = ResolvedVolume> + Send + 'a>> {
         // Every resolve the engine makes is for a listing, which enters an archive's
         // root where a caller acting on the path would get the file.
-        Box::pin(get_volume_manager().resolve_to_list(volume_id, path))
+        Box::pin(async move { get_volume_manager().resolve_to_list(volume_id, path).await })
     }
 
-    fn resolve_local_only(&self, volume_id: &str, path: &Path) -> ResolvedVolume {
+    fn resolve_local_only(&self, volume_id: &str, path: &AppPath) -> ResolvedVolume {
         get_volume_manager().resolve_local_only(volume_id, path)
     }
 
@@ -51,7 +51,7 @@ impl ListingVolumes for AppVolumes {
     fn unregistered<'a>(
         &'a self,
         volume_id: &'a str,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Unregistered> + Send + 'a>> {
         Box::pin(async move {
             if let Some(adopted) = adopt_mount(volume_id, path).await {
@@ -66,20 +66,14 @@ impl ListingVolumes for AppVolumes {
 }
 
 /// Registers the live mount serving `path` when it derives exactly `volume_id`,
-/// off the async thread and under [`ADOPT_MOUNT_TIMEOUT`].
-async fn adopt_mount(volume_id: &str, path: &Path) -> Option<Arc<dyn Volume>> {
-    #[cfg(any(target_os = "macos", target_os = "linux"))]
-    {
-        let volume_id = volume_id.to_string();
-        let path = path.to_path_buf();
-        cmdr_fs::deadline::blocking_with_timeout(ADOPT_MOUNT_TIMEOUT, None, move || {
-            crate::file_system::volume::mount_registration::adopt_mount_serving(&volume_id, &path)
-        })
-        .await
-    }
-    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
-    {
-        let _ = (volume_id, path);
-        None
-    }
+/// off the async thread and under [`ADOPT_MOUNT_TIMEOUT`]. A mount is an OS
+/// thing, so only a path with a native spelling can sit on one: a server URL
+/// (`sftp://…`) has none and adopts nothing, as it matched no mount before.
+async fn adopt_mount(volume_id: &str, path: &AppPath) -> Option<Arc<dyn Volume>> {
+    let volume_id = volume_id.to_string();
+    let path = path.to_native().ok()?;
+    cmdr_fs::deadline::blocking_with_timeout(ADOPT_MOUNT_TIMEOUT, None, move || {
+        crate::file_system::volume::mount_registration::adopt_mount_serving(&volume_id, &path)
+    })
+    .await
 }

@@ -6,11 +6,12 @@
 //! answer, `Err` what the promise rejects with (the command's serialized error,
 //! or a string for arguments that don't parse, as Tauri does).
 
-use std::path::{Path, PathBuf};
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use cmdr_fs::archive_format::{archive_boundary_candidate, has_supported_archive_extension};
+use cmdr_fs::archive_format::{archive_boundary_candidate_at, has_supported_archive_extension};
 
 use cmdr_brief_columns::{
     BriefColumnsIpcError, BriefColumnsQuery, FontMetrics, FontMetricsError, FontMetricsStore,
@@ -28,14 +29,18 @@ use serde_json::Value;
 
 use cmdr_fs::volume::host::VolumeHost;
 
+use crate::about::{ABOUT_COMMANDS, DemoAbout};
 use crate::backend_listings::BackendListings;
 use crate::events::{DemoEvents, EventSink, ListingPathEvent};
+use crate::folder_count::{self, FOLDER_COUNT_COMMANDS};
 use crate::folder_sizes::FolderSizes;
+use crate::go_to::{DemoGoTo, GO_TO_COMMANDS};
 use crate::imports::{DemoImports, IMPORT_BUDGET_BYTES, ImportWatch};
-use crate::invoke::{answer, ok, page_runtime, parse};
+use crate::invoke::{answer, demo_path, ok, page_runtime, parse};
 use crate::multi_rename::{DemoMultiRename, MULTI_RENAME_COMMANDS};
 use crate::operations_host::DemoOperations;
 use crate::search::{DemoSearch, SEARCH_COMMANDS};
+use crate::selection_recents::{SELECTION_RECENTS_COMMANDS, SelectionRecents};
 use crate::tree::{DemoTree, TreeError};
 use crate::viewer::{DemoViewer, VIEWER_COMMANDS};
 
@@ -114,6 +119,12 @@ pub struct Demo {
     imports: Arc<DemoImports>,
     /// ⌃M over the same panes, renaming through the same write engine (`multi_rename.rs`).
     multi_rename: Arc<DemoMultiRename>,
+    /// "Tell me about this" over the same volume (`about.rs`).
+    about: Arc<DemoAbout>,
+    /// The go-to dialog (⌘G) over the same volume, and its recent paths (`go_to.rs`).
+    go_to: Arc<DemoGoTo>,
+    /// The Selection dialog's recent selections, for the visit (`selection_recents.rs`).
+    selection_recents: Arc<SelectionRecents>,
 }
 
 impl Demo {
@@ -134,6 +145,7 @@ impl Demo {
         // The drive index's stand-in, for the panes, the dialogs, the status bar, and ⌘F.
         let sizes = Arc::new(FolderSizes::new(Arc::clone(&store)));
         let searched = Arc::clone(&store);
+        let go_to = Arc::new(DemoGoTo::new(Arc::clone(&store), home.clone()));
         let imports = Arc::new(DemoImports::new(Arc::clone(&store), IMPORT_BUDGET_BYTES));
         let volume: Arc<dyn Volume> = store;
         let viewer = DemoViewer::new(
@@ -178,6 +190,7 @@ impl Demo {
             home.map(PathBuf::from),
         );
         let listed = Arc::clone(&volume);
+        let about = Arc::new(DemoAbout::new(Arc::clone(&volume), Arc::clone(&sink)));
         let multi_rename = Arc::new(DemoMultiRename::new(
             listings.clone(),
             page_runtime(),
@@ -197,6 +210,9 @@ impl Demo {
             search,
             imports,
             multi_rename,
+            about,
+            go_to,
+            selection_recents: Arc::default(),
         })
     }
 
@@ -213,6 +229,10 @@ impl Demo {
             || DemoViewer::handles(command)
             || DemoSearch::handles(command)
             || DemoMultiRename::handles(command)
+            || DemoAbout::handles(command)
+            || DemoGoTo::handles(command)
+            || FOLDER_COUNT_COMMANDS.contains(&command)
+            || SelectionRecents::handles(command)
     }
 
     /// Every command [`Demo::invoke`] answers, by its Tauri name.
@@ -222,6 +242,10 @@ impl Demo {
             .chain(VIEWER_COMMANDS)
             .chain(SEARCH_COMMANDS)
             .chain(MULTI_RENAME_COMMANDS)
+            .chain(ABOUT_COMMANDS)
+            .chain(GO_TO_COMMANDS)
+            .chain(FOLDER_COUNT_COMMANDS)
+            .chain(SELECTION_RECENTS_COMMANDS)
             .copied()
             .chain(DemoOperations::commands())
     }
@@ -236,8 +260,8 @@ impl Demo {
     /// has no archive route, so the listing that follows ends in the volume's
     /// own "that's a file", and the page says why. A folder that only carries an
     /// archive's name lists as the folder it is, and costs one metadata read.
-    async fn note_archive_refusal(&self, path: &Path) {
-        let Some((archive, _inner)) = archive_boundary_candidate(path) else {
+    async fn note_archive_refusal(&self, path: &AppPath) {
+        let Some((archive, _inner)) = archive_boundary_candidate_at(path) else {
             return;
         };
         if matches!(self.volume.get_metadata(&archive).await, Ok(entry) if !entry.is_directory) {
@@ -272,11 +296,15 @@ impl Demo {
         match command {
             "list_directory_start_streaming" => {
                 let a: StartArgs = parse(command, args)?;
-                self.note_archive_refusal(Path::new(&a.path)).await;
+                // Text that names no app path is an argument that doesn't parse, rejected as
+                // Tauri rejects one.
+                let path = demo_path(&a.path)
+                    .map_err(|e| Value::String(format!("invalid args for command `{command}`: {e}")))?;
+                self.note_archive_refusal(&path).await;
                 l.start(ListingRequest {
                     id: ListingId::new(a.listing_id.clone()),
                     volume_id: a.volume_id,
-                    path: PathBuf::from(a.path),
+                    path,
                     include_hidden: a.include_hidden,
                     sort_by: a.sort_by,
                     sort_order: a.sort_order,
@@ -459,6 +487,10 @@ impl Demo {
             _ if DemoViewer::handles(command) => self.viewer.invoke(command, args),
             _ if DemoSearch::handles(command) => self.search.invoke(command, args),
             _ if DemoMultiRename::handles(command) => self.multi_rename.invoke(command, args).await,
+            _ if DemoAbout::handles(command) => self.about.invoke(command, args).await,
+            _ if DemoGoTo::handles(command) => self.go_to.invoke(command, args).await,
+            _ if FOLDER_COUNT_COMMANDS.contains(&command) => folder_count::invoke(l, command, args),
+            _ if SelectionRecents::handles(command) => self.selection_recents.invoke(command, args),
             _ => Err(Value::String(format!("the browser demo doesn't answer `{command}`"))),
         }
     }
@@ -469,7 +501,7 @@ impl Demo {
     async fn refresh(&self, listing_id: String) -> TimedOut<()> {
         let id = ListingId::new(listing_id.clone());
         if let RefreshOutcome::DirectoryGone(path) = self.listings.refresh(&id).await {
-            let path = path.to_string_lossy().into_owned();
+            let path = path.into_string();
             let event = ListingPathEvent {
                 listing_id: &listing_id,
                 path,
@@ -485,7 +517,7 @@ impl Demo {
 
 /// A transfer command's sources, and whether it copies: what a drop's staging
 /// folder is claimed by (`imports.rs`). `None` for any other command.
-fn transfer_sources(command: &str, args: &Value) -> Option<(bool, Vec<PathBuf>)> {
+fn transfer_sources(command: &str, args: &Value) -> Option<(bool, Vec<AppPathBuf>)> {
     let (copy, key) = match command {
         "copy_between_volumes" => (true, "sourcePaths"),
         "move_between_volumes" => (false, "sourcePaths"),
@@ -495,14 +527,18 @@ fn transfer_sources(command: &str, args: &Value) -> Option<(bool, Vec<PathBuf>)>
     let sources = args.get(key)?.as_array()?;
     Some((
         copy,
-        sources.iter().filter_map(Value::as_str).map(PathBuf::from).collect(),
+        // A source naming no app path lies in no staging folder.
+        sources
+            .iter()
+            .filter_map(|source| demo_path(source.as_str()?).ok())
+            .collect(),
     ))
 }
 
 /// [`ARCHIVE_REFUSED`]'s payload.
 #[derive(Serialize)]
 struct ArchiveRefusedEvent<'a> {
-    path: &'a Path,
+    path: &'a AppPath,
 }
 
 /// `ListingStatus` and `StreamingListingStartResult` in the app: the answer is
@@ -534,19 +570,19 @@ impl ListingVolumes for OneVolume {
     fn resolve<'a>(
         &'a self,
         volume_id: &'a str,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> std::pin::Pin<Box<dyn Future<Output = ResolvedVolume> + Send + 'a>> {
         Box::pin(async move { self.resolve_local_only(volume_id, path) })
     }
 
-    fn resolve_local_only(&self, volume_id: &str, path: &Path) -> ResolvedVolume {
-        ResolvedVolume::passthrough(self.get(volume_id), path)
+    fn resolve_local_only(&self, volume_id: &str, path: &AppPath) -> ResolvedVolume {
+        ResolvedVolume::passthrough_at(self.get(volume_id), path)
     }
 
     fn unregistered<'a>(
         &'a self,
         _volume_id: &'a str,
-        _path: &'a Path,
+        _path: &'a AppPath,
     ) -> std::pin::Pin<Box<dyn Future<Output = Unregistered> + Send + 'a>> {
         Box::pin(async { Unregistered::Gone })
     }

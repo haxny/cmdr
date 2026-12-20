@@ -36,7 +36,7 @@ ALL_FILES_QUIT_*). ❌ `Доступ ко всему диску`: an older label
 
 The TCC button (`QUIT_APP`, 26A428); a back-translated `Завершить и открыть заново` names no real button.
 
-## Click and double-click: нажать over щелкнуть (`*oubleClick*`, `fileExplorer.network.browser.tooltip.*`, `viewer.binaryWarning.body*`, `*navigateTooltip`)
+## Click and double-click: нажать over щелкнуть (`*oubleClick*`, `viewer.binaryWarning.body*`, `*navigateTooltip`)
 
 macOS (Finder MR20 `Нажмите «Отменить»`, AppKit `Нажать для выбора`, zero `Щелкните`): `нажмите`, `дважды нажмите` /
 `двойное нажатие`. MS's `щелкнуть` passes the check but isn't the default; one verb per catalog.
@@ -86,7 +86,7 @@ Apple's form (iPhone Mirroring, Rosetta): `Нужен Mac с чипом Apple`.
 - A switch named after a command keeps it byte for byte (`Перейти к последней загрузке`).
 - A label read into a dropdown is a noun (`Редактор файлов`), or `Редактировать файлы в Как в системе (TextEdit)`.
 
-## Host: хост over узел (`commands.network*`, `commands.shareBack.label`, `fileExplorer.network.*`)
+## Host: хост over узел (`commands.network*`, `fileExplorer.network.*`)
 
 macOS (DirectoryBinding Хост, ssh `подлинность хоста`); MS's `узел` gave one panel two words.
 
@@ -321,3 +321,8 @@ Short slots say `Regex` / `Hex` (`Регулярное выражение` is 20
 ## NFS export is `общая папка` (`servers.*xport*`, `*LockedNfs`, `*nfsStartFolderHelp`)
 
 Over `экспорт` (reads as exporting), as Synology DSM ru says (kb.synology.com/ru-ru, 2026-10-22).
+
+## Tell me about this card (`aboutThis.*`, `*TellMeAbout*`, `*aboutThis*`)
+
+Command `Расскажите об этом`: a polite request, as the English asks, over an infinitive. AI take → `комментарий ИИ`.
+`{what}`/`{kind}` rows take nouns (`записана загрузка`, `копирование сюда`), never a participle guessing the gender.

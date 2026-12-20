@@ -13,6 +13,7 @@ use cmdr_fs::volume::{ServerCopyProgress, Volume, VolumeError, VolumeReadStream,
 
 use super::S3Volume;
 use super::fake_s3::FakeS3;
+use super::test_support::at;
 use super::testing::BytesSource;
 
 const MIB: usize = 1024 * 1024;
@@ -28,7 +29,7 @@ async fn write_cancelled_at_the_end(
     let length = source.total_size();
     let total = len as u64;
     volume
-        .write_from_stream(&volume.root().join(key), mode, length, Box::new(source), &|progress| {
+        .write_from_stream(&at(volume, key), mode, length, Box::new(source), &|progress| {
             if progress.bytes_written >= total {
                 ControlFlow::Break(())
             } else {
@@ -78,7 +79,7 @@ async fn a_cancel_before_the_last_piece_still_publishes_nothing() {
     let length = source.total_size();
     let outcome = volume
         .write_from_stream(
-            &volume.root().join("kept.bin"),
+            &at(&volume, "kept.bin"),
             WriteMode::CreateOrReplace,
             length,
             Box::new(source),
@@ -100,7 +101,7 @@ async fn a_cancel_before_the_last_piece_still_publishes_nothing() {
 async fn write_through(volume: &S3Volume, key: &str, mode: WriteMode, source: BytesSource) -> Result<u64, VolumeError> {
     let length = source.total_size();
     volume
-        .write_from_stream(&volume.root().join(key), mode, length, Box::new(source), &|_| {
+        .write_from_stream(&at(volume, key), mode, length, Box::new(source), &|_| {
             ControlFlow::Continue(())
         })
         .await
@@ -186,7 +187,7 @@ async fn a_truncated_body_a_server_kept_is_still_removed() {
     let length = source.total_size();
     let outcome = volume
         .write_from_stream(
-            &volume.root().join("cut.bin"),
+            &at(&volume, "cut.bin"),
             WriteMode::CreateNew,
             length,
             Box::new(source),
@@ -222,8 +223,8 @@ async fn copy_in_parts(s3: &FakeS3) -> Result<u64, VolumeError> {
     volume
         .copy_on_server(
             &volume,
-            &volume.root().join("source.bin"),
-            &volume.root().join("copy.bin"),
+            &at(&volume, "source.bin"),
+            &at(&volume, "copy.bin"),
             WriteMode::CreateNew,
             &Straight,
         )

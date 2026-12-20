@@ -12,6 +12,10 @@ orchestration, and background search. Reusable FE primitives live at `apps/deskt
 Per-file inventory for the route. Locate symbols via `codegraph_search`; this is the orientation layer.
 
 - **`+page.svelte`**: top-level component (lifecycle, window management, UI).
+- **`ViewerMenuBar.svelte`**: the window's in-page menu bar off macOS (`pageDrawsMenuBar()`), asked of
+  `get_viewer_menu_bar` again whenever word wrap, the history steps (`viewer-navigation.svelte.ts`'s `canGoBack` /
+  `canGoForward`), or the search box's focus move; a pick goes through `pick_menu_bar_item` to this viewer's lanes.
+  macOS's shared native bar follows the same state through the `viewer_set_*` pushes.
 - **`ViewerRow.svelte`**: one rendered ROW: the gutter number (only where a line starts), the text split into
   search-highlight and selection spans, and the continuation marker. See § "Rows, not lines".
 - **`RawByteView.svelte` / `raw-byte-view.ts`**: bounded raw-byte window, fixed-width binary and hex formatting, and a
@@ -51,8 +55,9 @@ Per-file inventory for the route. Locate symbols via `codegraph_search`; this is
   rect; `ensureVisibleOffset` nudges a line just into view for keyboard extension. Different coordinate spaces, see §
   "Keyboard motion model".
 - Copy: **`viewer-copy.ts`** (pure silent/confirm/refuse policy + thresholds), **`viewer-copy.svelte.ts`**
-  (`createViewerCopy` + `createViewerCopyOrchestrator`). Autoscroll: **`viewer-autoscroll.ts`** (curve) +
-  **`.svelte.ts`** (RAF controller).
+  (`createViewerCopy` + `createViewerCopyOrchestrator`; Save as asks `chooseSaveTarget`, so the panel's answer is an app
+  path, `C:/…` on Windows, which the routed-destination check and the toast's file name read, #1311). Autoscroll:
+  **`viewer-autoscroll.ts`** (curve) + **`.svelte.ts`** (RAF controller).
 - Media: **`media-view.ts`** (pure helpers incl. `mediaUrl(token)`, the ONE `cmdr-media://localhost/` origin, + zoom
   math), **`viewer-media.svelte.ts`** (`createViewerMedia`: state, `isMedia`/`mediaSrc`, `lastMediaKind`, switch
   triggers), **`MediaImageView` / `MediaPdfView`** (inline `<img>` / `<embed>`), **`MediaMarkdownView`** (the formatted
@@ -126,8 +131,12 @@ branches on `viewMode`: text uses the line pipeline; binary and hex use original
 `MediaImageView` / `MediaPdfView` from `media.mediaSrc` (`cmdr-media://localhost/<token>`, built ONLY via
 `mediaUrl(token)` in `media-view.ts`, the single source for the origin form). `openViewerSession` hands the result to
 `media.setFromOpenResult(result)`. `mediaUrl` asks Tauri's `convertFileSrc(token, 'cmdr-media')` for the webview's form
-of the scheme, so the browser demo answers with a `blob:` URL over the token's bytes (`lib/demo/webview.ts`), and Vitest
-answers macOS's form (`test-setup.ts`). `no-restricted-syntax` refuses a `cmdr-media://` literal anywhere else.
+of the scheme: `cmdr-media://localhost/<token>` on macOS and Linux, `http://cmdr-media.localhost/<token>` in WebView2
+(Windows; Android too), because WebView2 can't register a custom scheme (verified on tauri 2.12.5's `scripts/core.js`
+and `protocol::origin`, source read 2026-11-18). The browser demo answers with a `blob:` URL over the token's bytes
+(`lib/demo/webview.ts`), and Vitest answers macOS's form (`test-setup.ts`; `media-view.test.ts` also pins the Windows
+form). `no-restricted-syntax` refuses a `cmdr-media://` literal anywhere else. The backend handler reads only the
+request path, so both forms carry the token (`media_protocol_test.rs`).
 
 - **Text-only paths are data-gated, not just hidden.** Every page `$effect` driving the line machinery early-returns
   unless `viewMode === 'text'`, `openViewerSession` skips the line/index/tail/encoding setup for media, and the window
@@ -262,8 +271,11 @@ selection/copy model does not interpret them.
   general surface tokens.** `--color-bg-primary` vs `--color-bg-tertiary` is ~1.2:1 (light) and ~1.5:1 (dark), too faint
   to read as a checker even when it tiles correctly. Keep the pair at roughly 1.6:1 or more per theme (Preview.app /
   Photoshop "light" checker range).
-- CSP: the `cmdr-media:` token is in `img-src` + `object-src` (`tauri.conf.json`); `viewer-media.spec.ts` locks "no
-  `cmdr-media`/`img-src`/`object-src` violation". WKWebView applies EXIF orientation by default (phone photos upright).
+- CSP: the `cmdr-media:` token is in `img-src` + `object-src` (`tauri.conf.json`), and `tauri.windows.conf.json`
+  restates the CSP with `http://cmdr-media.localhost` in its place (`tauri_config.rs` fails on drift; the macOS CSP
+  doesn't name that origin, so a page there can't reach a local port-80 server through it); `viewer-media.spec.ts` locks
+  "no `cmdr-media`/`img-src`/`object-src` violation". WKWebView applies EXIF orientation by default (phone photos
+  upright).
 
 ### Virtual scrolling: the window, the cache, and the fetch loop
 
@@ -731,7 +743,7 @@ starts calling the rendered bar "the caret" and then wonders why `viewer-caret-g
 The viewer window opens with `titleBarStyle: 'overlay'` and `trafficLightPosition: { x: 9, y: 17 }` (see
 `lib/file-viewer/open-viewer.ts` — kept in sync with the main window's `tauri.conf.json`). The toolbar at the top of
 `+page.svelte` reserves 80 px of left padding for the macOS traffic lights and lets the empty space remain draggable via
-`data-tauri-drag-region`. The pickers and indexing status sit on the right; the file name occupies the flexible middle.
+`data-tauri-drag-region`. The pickers and indexing status sit on the right; the filename occupies the flexible middle.
 
 The encoding picker fetches its options once via `commands.viewerGetEncodingOptions(sessionId)` on open; the list is
 backend-authoritative (no FE-side encoding catalog). Switching encoding calls `commands.viewerSetEncoding`, clears the
@@ -899,7 +911,7 @@ so the page shows how far it got. Backend half: `apps/desktop/src-tauri/src/file
   key presses are synthetic and never trip the heuristic, so Vitest pins this, not Playwright.
 - **`user-select: none` on `.file-content` is deliberate.** The viewer owns its own selection model (above); the
   browser's native selection would render a competing-and-broken one on top of ours that loses its anchor as soon as the
-  line scrolls out. `.status-bar` opts back in with `user-select: text` so users can still copy the file name or line
+  line scrolls out. `.status-bar` opts back in with `user-select: text` so users can still copy the filename or line
   count. `.line-number` keeps the global default (`none`), it's aria-hidden chrome.
   - The browser's caret-from-point APIs are wrong on `user-select: none` text in some WebKit builds, so we don't use
     them at all (§ "Pointer → caret"). ❌ Don't reintroduce one as a "fast path": the wrong answer looks exactly like a

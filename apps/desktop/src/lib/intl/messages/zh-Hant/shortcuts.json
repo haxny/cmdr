@@ -43,6 +43,10 @@
   "@shortcuts.scope.operationLog": {
     "sourceHash": "2c97965"
   },
+  "shortcuts.scope.tellMeAbout": "告訴我這是什麼",
+  "@shortcuts.scope.tellMeAbout": {
+    "sourceHash": "0d5deaf"
+  },
   "shortcuts.scope.askCmdr": "Ask Cmdr",
   "@shortcuts.scope.askCmdr": {
     "sourceHash": "aafb1ce",
@@ -116,13 +120,9 @@
   "@shortcuts.conflict.takenByWindows": {
     "sourceHash": "ced2a90"
   },
-  "shortcuts.conflict.takenByLinuxDesktops": "在 {desktops} 上，桌面環境通常會自己佔用 {combo}，所以可能永遠傳不到 Cmdr。你可以在桌面環境的鍵盤設定裡把它空出來。",
+  "shortcuts.conflict.takenByLinuxDesktops": "{platform, select, linuxGnome {在 {desktops} 上，桌面環境通常會自己佔用 {combo}，所以可能永遠傳不到 Cmdr。你可以在「設定 > 鍵盤 > 檢視與自訂快捷鍵」裡把它空出來。} linuxKde {在 {desktops} 上，桌面環境通常會自己佔用 {combo}，所以可能永遠傳不到 Cmdr。你可以在「系統設定 > 鍵盤 > 快捷鍵」裡把它空出來。} other {在 {desktops} 上，桌面環境通常會自己佔用 {combo}，所以可能永遠傳不到 Cmdr。你可以在桌面環境的鍵盤設定裡把它空出來。}}",
   "@shortcuts.conflict.takenByLinuxDesktops": {
-    "sourceHash": "610146a"
-  },
-  "shortcuts.conflict.opensMenuBarMenu": "{combo} 會開啟 Cmdr 選單列中的「{menu}」選單，所以除非有對話方塊開著，否則傳不到這個指令。",
-  "@shortcuts.conflict.opensMenuBarMenu": {
-    "sourceHash": "f4b330a"
+    "sourceHash": "8aefc0b"
   },
   "shortcuts.system.spotlight": "Spotlight",
   "@shortcuts.system.spotlight": {
@@ -330,8 +330,8 @@
   "@shortcuts.window.hideEmpty": {
     "sourceHash": "d3cb18e"
   },
-  "shortcuts.window.editInSettings": "在「設定」中編輯快速鍵",
+  "shortcuts.window.editInSettings": "{platform, select, windows {在「設定」中編輯快速鍵} linuxGnome {在「偏好設定」中編輯快速鍵} linuxKde {在「設定 Cmdr」中編輯快速鍵} other {在「設定」中編輯快速鍵}}",
   "@shortcuts.window.editInSettings": {
-    "sourceHash": "847b526"
+    "sourceHash": "12661fd"
   }
 }

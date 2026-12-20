@@ -795,7 +795,7 @@ fn a_host_disconnect_folds_normalization_and_case() {
 
 /// ❗ **Disconnect takes the host's own mounts: its port, under any name the machine
 /// goes by, and nothing from another server on the same machine.** It compared the
-/// hub's label (`localhost:11482`) with `statfs`'s `localhost`, found nothing, and
+/// Servers row's label (`localhost:11482`) with `statfs`'s `localhost`, found nothing, and
 /// said "No mounted shares" while two were mounted (QA 2026-09-25).
 #[test]
 fn a_host_disconnect_takes_its_own_ports_mounts_only() {
@@ -927,8 +927,11 @@ async fn smb_integration_a_saved_share_connects_on_its_stored_password_and_asks_
     if let ServerConnectOutcome::Connected { volume_id } = &stored
         && let Some(volume) = crate::file_system::volume::manager::get_volume_manager().get(volume_id)
     {
+        let mount = volume.root().to_native().expect("a mount path the OS opens");
         let _ = std::process::Command::new("diskutil")
-            .args(["unmount", "force", &volume.root().to_string_lossy()])
+            .arg("unmount")
+            .arg("force")
+            .arg(&mount)
             .output();
     }
     assert!(

@@ -16,8 +16,10 @@ import { getAdbDisplayPath } from '#lib/adb/adb-path-utils.js'
 import { boundShortcuts } from '#lib/shortcuts/index.js'
 import { isVolumeEjectable } from '../navigation/eject-predicate'
 import type { VolumeChangePayload } from './types'
-import { displayPath } from '#lib/utils/display-path.js'
-import { volumePrefix } from '#lib/path/grammar.js'
+import { displayPath, withoutPicks } from '#lib/utils/display-path.js'
+import { parsePath, shownPath, volumePrefix } from '#lib/path/grammar.js'
+import { isShareListLocation } from '#lib/servers/share-list-path.js'
+import { shareListServerLabel } from '../network/share-list-label'
 
 export interface BreadcrumbDisplayPathInput {
   currentPath: string
@@ -41,15 +43,40 @@ export interface BreadcrumbDisplayPathInput {
  * itself reads the generic "Search results" so the slots map cleanly:
  * volume-kind on the left, query-specific label on the right. Don't invert this
  * (label on the left, no path on the right) — see `lib/search/CLAUDE.md`
- * § "Search-specific UI behavior".
+ * § "Search-specific UI behavior". A server's share list likewise shows the server's
+ * friendly name after "Servers", followed by its account (`ShareListAccountChip`).
  */
 export function breadcrumbDisplayPath(input: BreadcrumbDisplayPathInput): string {
   if (input.isSearchResultsView) {
     return input.searchLabel ?? 'Search'
   }
+  // A server's share list reads as the server's friendly name, ❌ never the path's host key.
+  if (isShareListLocation(input.volumeId, input.currentPath)) {
+    return shareListServerLabel(input.currentPath) ?? input.currentPath
+  }
+  const drive = driveOrShareDisplayPath(input.currentPath, input.volumePath)
+  if (drive !== null) return drive
   // A same-named twin folder's pick never shows (`displayPath`); clicking a
   // segment still reaches that twin (`breadcrumb-navigation.ts`).
   return displayPath(volumeDisplayPath(input))
+}
+
+/**
+ * A Windows drive or share volume reads the way Explorer's address bar does: the whole
+ * path from its root (`C:\Windows`, `\\server\share\x`), the root alone at the root (`C:\`).
+ * The names stay `/`-joined for the segment split, with the root as the first segment
+ * (`C:` or `\\server\share`, no `/` inside), and the bar draws `\` between them. `null` for
+ * every other volume, so macOS and Linux keep their readout.
+ */
+function driveOrShareDisplayPath(currentPath: string, volumePath: string): string | null {
+  const volumeKind = parsePath(volumePath)?.kind
+  if (volumeKind !== 'drive' && volumeKind !== 'unc') return null
+  const parsed = parsePath(currentPath)
+  if (parsed?.root == null || parsed.names === null) return null
+  const shownRoot = shownPath(parsed.root)
+  if (parsed.names.length === 0) return shownRoot
+  const head = parsed.kind === 'drive' ? shownRoot.slice(0, -1) : shownRoot
+  return withoutPicks([head, ...parsed.names].join('/'))
 }
 
 /** The path readout for a real folder, before a twin's pick is taken out. */
@@ -60,10 +87,12 @@ function volumeDisplayPath(input: BreadcrumbDisplayPathInput): string {
   if (scheme === 'mtp') return getMtpDisplayPath(currentPath)
   if (scheme === 'adb') return getAdbDisplayPath(currentPath)
 
-  // For non-root volumes, strip the volume path prefix. A drive or share root keeps
-  // its `/` for the path below it (`C:/Users` reads `/Users`, shown `\Users` on Windows).
+  // For non-root volumes, strip the volume path prefix (`/Volumes/X/sub` reads `/sub`). A
+  // server's root spelled without its `/` (`s3://k@host:443`) is still that root.
   if (volumePath !== '/') {
     const prefix = volumePrefix(volumePath)
+    // eslint-disable-next-line cmdr/no-raw-path-arithmetic -- the `/` closing a scheme URL's authority, ❌ no local root
+    if (`${currentPath}/` === prefix) return '/'
     return currentPath.startsWith(prefix) ? currentPath.slice(prefix.length) || '/' : currentPath
   }
 
@@ -128,12 +157,14 @@ export function createBreadcrumbHandlers(deps: BreadcrumbHandlerDeps): Breadcrum
     deps.setCurrentPath(targetPath)
     deps.onVolumeChange(change)
 
-    // Don't load directory for network views (they handle their own data)
-    // or device-only MTP views (they need connection first via auto-connect effect)
-    // But DO load for connected MTP views (storage-specific volume ID contains ":")
+    // ❗ The pane committed `targetPath` above, so `path-sync.ts` sees no change and this is
+    // the only load. The Servers list (`smb://`) is a listing too: skipping it left the
+    // previous share's rows under the Servers columns. A device-only MTP view skips it (it
+    // connects first, via the auto-connect effect); a connected one (storage-specific
+    // volume ID, with ":") loads. The disk space follows the pane's volume on its own
+    // (`volume-space.svelte.ts`).
     const isDeviceOnlyMtp = volumeScheme(newVolumeId) === 'mtp' && !newVolumeId.includes(':')
-    // The disk space follows the pane's volume on its own (`volume-space.svelte.ts`).
-    if (newVolumeId !== 'network' && !isDeviceOnlyMtp) {
+    if (!isDeviceOnlyMtp) {
       deps.loadDirectory(targetPath)
     }
   }

@@ -13,7 +13,7 @@ function call(cmd: string, payload: Record<string, unknown> = {}): unknown {
   return handler(payload)
 }
 
-// The store map is module state, so every test loads its own file name.
+// The store map is module state, so every test loads its own filename.
 function load(path: string, defaults?: Record<string, unknown>): number {
   return call('plugin:store|load', { path, options: defaults ? { defaults } : undefined }) as number
 }
@@ -54,6 +54,7 @@ describe('in-memory store plugin', () => {
       appearanceAppColor: 'cmdr-gold',
       appearanceFileSizeFormat: null,
       appearanceLanguage: 'hu',
+      appearanceMenuBar: null,
     })
     call('plugin:store|delete', { rid, key: 'viewer.wordWrap' })
     call('plugin:store|delete', { rid, key: 'appearance.language' })
@@ -64,6 +65,12 @@ describe('in-memory store plugin', () => {
     for (const [id, combos] of Object.entries(browserSafeShortcuts(visitorPlatform(navigator.userAgent)))) {
       expect(call('plugin:store|get', { rid, key: `shortcut:${id}` })).toEqual([combos, true])
     }
+  })
+
+  it("keeps the fixed-key commands' keys out of the file (`boot.ts` sets them as host defaults)", () => {
+    const rid = load('shortcuts.json')
+    const keys = call('plugin:store|keys', { rid }) as string[]
+    expect(keys.filter((key) => !key.startsWith('shortcut:'))).toEqual([])
   })
 
   it('reads the custom shortcuts back the way the viewer window asks for them', () => {
@@ -161,7 +168,7 @@ describe('path and app plugins', () => {
   })
 
   it('knows no other plugin command', () => {
-    expect(pluginHandler('plugin:dialog|open')).toBeUndefined()
+    expect(pluginHandler('plugin:shell|open')).toBeUndefined()
   })
 })
 

@@ -33,6 +33,114 @@ fn a_network_mount_without_a_backend_reads_as_network() {
     assert_eq!(kind_for_location(Some("s3"), true), VolumeKind::S3);
 }
 
+/// A Windows drive reads as a local disk and a mapped share as SMB, off the
+/// `fs_type` the drive table gives each row.
+#[cfg(target_os = "windows")]
+#[test]
+fn a_windows_drive_reads_as_local_and_a_mapped_share_as_smb() {
+    for fs in ["NTFS", "FAT32", "exFAT", "ReFS"] {
+        assert_eq!(kind_for_location(Some(fs), false), VolumeKind::Local, "{fs}");
+    }
+    assert_eq!(
+        kind_for_location(Some(crate::volumes::NETWORK_FS_TYPE), false),
+        VolumeKind::Smb
+    );
+}
+
+/// ❗ **The agent sees the drives the panes see.** The Windows snapshot once
+/// listed `root` alone (the Linux branch's hardcoded row), so an agent asked
+/// about `D:` was told it didn't exist while the switcher showed it.
+#[cfg(target_os = "windows")]
+#[tokio::test]
+async fn every_drive_the_switcher_lists_is_a_volume_the_agent_sees() {
+    let volumes = snapshot_volumes().await;
+    let drives: Vec<_> = crate::volumes::list_locations()
+        .into_iter()
+        .filter(|loc| loc.category != crate::volumes::LocationCategory::Favorite)
+        .collect();
+    assert!(!drives.is_empty(), "precondition: the switcher lists a drive");
+    for drive in &drives {
+        let row = volumes
+            .iter()
+            .find(|v| v.id == drive.id)
+            .unwrap_or_else(|| panic!("{} ({}) is missing from the snapshot", drive.name, drive.id));
+        assert_eq!(row.name, drive.name);
+        assert_eq!(row.mount_path.as_deref(), Some(drive.path.as_str()), "{}", drive.id);
+    }
+    let root = volumes
+        .iter()
+        .find(|v| v.id == cmdr_index::ROOT_VOLUME_ID)
+        .expect("the system drive is listed");
+    assert_eq!(root.kind, VolumeKind::Local);
+    assert_eq!(root.mount_path, Some(cmdr_fs::mount_layout::boot_volume_root()));
+}
+
+/// ❗ #1481: **a mapped drive is a share, and nothing indexes it uninvited**, as on macOS, where
+/// a freshly mounted share waits for its owner's enable. Its row read `root`'s `scanning`: by
+/// path, a letter the registry hadn't adopted yet routes to `root`, so the agent was told the
+/// whole share was being indexed. Each Windows row is its own volume, so its status is its id's.
+#[cfg(target_os = "windows")]
+#[tokio::test]
+async fn a_mapped_drive_reads_its_own_index_status_and_not_the_system_drives() {
+    use cmdr_index::IndexVolumeKind;
+    use cmdr_index::testing::reserve_initializing_index_for_test;
+
+    let _root = reserve_initializing_index_for_test(cmdr_index::ROOT_VOLUME_ID, IndexVolumeKind::Local);
+    // Forgets the stand-in root index however the cell ends, a failed assert included.
+    struct ForgetRoot;
+    impl Drop for ForgetRoot {
+        fn drop(&mut self) {
+            // a cell that already ended has nothing left to forget
+            let _ = index().forget_volume(cmdr_index::ROOT_VOLUME_ID);
+        }
+    }
+    let _forget = ForgetRoot;
+    assert_eq!(
+        index_status_token(&index().volume_status(cmdr_index::ROOT_VOLUME_ID)),
+        "fresh",
+        "precondition: root reads fresh"
+    );
+
+    let mapped = cmdr_fs::volume::windows_volume_ids::mapped_drive(
+        "Q:/",
+        Some(r"\\testnas.local\media\test_folder_1"),
+        &cmdr_fs::mount_layout::boot_volume_root(),
+    );
+    let row = crate::volume_listing::LocationInfo {
+        id: mapped.id.clone(),
+        name: mapped.display_name(),
+        path: mapped.root.clone(),
+        category: crate::volumes::LocationCategory::Network,
+        icon: None,
+        is_ejectable: false,
+        fs_type: Some(crate::volumes::NETWORK_FS_TYPE.to_string()),
+        supports_trash: false,
+        mount_is_read_only: false,
+        is_disk_image: false,
+        shares_disk_with_others: false,
+        is_cloud_mount: false,
+        case_sensitive: crate::volumes::LOCAL_DISK_CASE_SENSITIVE,
+        connection_state: None,
+        pinned: None,
+        landing_path: None,
+        device_readiness: None,
+        usb_speed: None,
+        capabilities: None,
+        favorite_shortcut: None,
+        favorite_target: None,
+        root_label: None,
+        mount_account: None,
+    };
+    let volumes = snapshot_volumes_from(std::slice::from_ref(&row)).await;
+
+    let summary = volumes
+        .iter()
+        .find(|v| v.id == mapped.id)
+        .expect("the mapped drive's row");
+    assert_eq!(summary.kind, VolumeKind::Smb);
+    assert_eq!(summary.index_status, Some("off"), "nothing indexes a mapped share");
+}
+
 /// ❗ **A saved share's last mount path is not where its status lives.** With
 /// nothing mounted there, the path routes to `root`, and the row read `root`'s
 /// `fresh`: the model trusted it and went listing a share that wasn't there.

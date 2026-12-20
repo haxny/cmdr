@@ -1,5 +1,7 @@
 //! Tests for "Open with" on a file only a route serves (`open_with_extract`).
 
+#![cfg(unix)] // Windows: #1225 milestone 10c, an archive entry path is joined natively (`x.zip\entry`)
+
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -15,14 +17,10 @@ use super::{ArchiveFailureKind, ViewerError};
 /// Registers a real local-FS "root" volume so the archive route finds a parent.
 fn ensure_root_volume() {
     use crate::file_system::volume::manager::get_volume_manager;
-    use cmdr_local::LocalPosixVolume;
+    use cmdr_local::LocalVolume;
     get_volume_manager().register_if_absent(
         "root",
-        Arc::new(LocalPosixVolume::local_folder(
-            "Test root",
-            "/",
-            crate::volume_host::host(),
-        )),
+        Arc::new(LocalVolume::local_folder("Test root", "/", crate::volume_host::host())),
     );
 }
 
@@ -224,7 +222,7 @@ fn the_notice_names_the_file_and_the_app_as_the_person_sees_them() {
         error: ViewerError::IsDirectory,
     };
 
-    let notice = OpenWithCopyRefused::new(&refused, Path::new("/System/Applications/Preview.app"));
+    let notice = OpenWithCopyRefused::new(&refused, "Preview".to_string());
 
     assert_eq!(notice.file_name, "report.pdf");
     assert_eq!(notice.app_name, "Preview");
@@ -293,14 +291,13 @@ fn the_launched_notice_names_the_first_copy_and_counts_the_copies() {
         PathBuf::from("/data/.cmdr-open-with-2/b.pdf"),
     ];
 
-    let notice = OpenWithCopyLaunched::new(&rows, &launched, Path::new("/System/Applications/Preview.app"))
-        .expect("two rows were copies");
+    let notice = OpenWithCopyLaunched::new(&rows, &launched, "Preview".to_string()).expect("two rows were copies");
 
     assert_eq!(notice.file_name, "a.pdf");
     assert_eq!(notice.copy_count, 2);
     assert_eq!(notice.app_name, "Preview");
     assert!(
-        OpenWithCopyLaunched::new(&rows[1..2], &launched[1..2], Path::new("/Applications/Preview.app")).is_none(),
+        OpenWithCopyLaunched::new(&rows[1..2], &launched[1..2], "Preview".to_string()).is_none(),
         "a launch with no copy says nothing"
     );
 }

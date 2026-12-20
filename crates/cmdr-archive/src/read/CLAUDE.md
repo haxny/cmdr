@@ -31,10 +31,11 @@ the `Volume` trait, capability flags, and any write path.
 - **Zip Slip: `sanitize_entry_name` is the single choke point every entry passes before entering the tree; don't bypass
   it.** No `Accepted` inner path escapes its root. Don't swap in rc-zip's coarser `Entry::sanitized_name`.
 - **Format is decided by NAME SUFFIX (`format_for_name`, the single source of truth), then confirmed by per-format magic
-  (in `../boundary.rs`).** Longest suffix wins: `.tar.gz` is a gzip tar, a bare `.gz` isn't.
-- **We drive rc-zip's sans-IO fsm directly, NOT `rc-zip-tokio`** (it decompresses on the executor).
-- **Decompression runs on `spawn_blocking`; reads are chunked, never whole-entry buffered** — don't add a whole-entry
-  `Vec` to the read path.
+  (in `../boundary.rs`).** Longest-suffix wins: `.tar.gz` is a gzip tar, a bare `.gz` is not an archive.
+- **We drive rc-zip's sans-IO fsm directly, NOT `rc-zip-tokio`** (which borrows its handle and decompresses on the
+  executor).
+- **Decompression runs on the passed `Runtime`'s blocking pool**, ❌ never an ambient `spawn_blocking`; reads are
+  chunked, never whole-entry buffered.
 - **Compressed tar, 7z, and RAR are SEQUENTIAL-access**; plain `.tar` and zip are random. `ArchiveFormat::is_sequential`
   declares the class (the volume layer surfaces it via `Volume::extraction_is_sequential`).
 - **Encryption: browsing usually works; extraction decrypts with a per-archive password.** Zip (ZipCrypto, WinZip AES)

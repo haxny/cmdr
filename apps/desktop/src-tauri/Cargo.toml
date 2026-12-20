@@ -1,16 +1,12 @@
 [package]
 name = "cmdr"
-version = "0.61.0"
+version = "0.62.0"
 description = "A blazing fast, keyboard-driven, two-pane file manager built, Rust, Tauri, and ❤️"
 authors = ["David Veszelovszki <david@getcmdr.com>"]
 edition = "2024"
 license = "LicenseRef-BSL-1.1"
 default-run = "Cmdr"
 publish = false  # Private application, not for crates.io
-
-[package.metadata.cmdr]
-# Not on Windows yet; see `docs/tooling/ci.md` § Windows lane.
-platforms = ["linux", "macos"]
 
 # The house lint set lives in the workspace root's `[workspace.lints]`, so every
 # crate we write shares one definition. Unlike the crate-root `#![deny(…)]` block
@@ -69,6 +65,10 @@ serde_json = "1"
 # `Volume` trait and its data types, `FileEntry`, the typed error classification,
 # thread QoS, process memory, poison-free locking. No Tauri, no index.
 cmdr-fs = { path = "../../../crates/cmdr-fs" }
+# "Tell me about this": the fact vocabulary, the plan, the removal and headline
+# rules, and the gathering engine. No `tauri` in its tree; `about/` gathers the
+# raw inputs (xattrs, a file's first bytes, Spotlight, the code signature).
+cmdr-about = { path = "../../../crates/cmdr-about" }
 # The archive backend: a `Volume` over a zip / tar / 7z file. Its own crate, with
 # no `tauri` in its tree, so the ~10 codec crates it needs stay out of this
 # manifest and `cargo check -p cmdr-archive` verifies it without building the app.
@@ -141,7 +141,7 @@ cmdr-sync = { path = "../../../crates/cmdr-sync" }
 cmdr-viewer = { path = "../../../crates/cmdr-viewer" }
 # The Multi-Rename Tool's engine; this crate hosts it (`src/multi_rename/`).
 cmdr-multi-rename = { path = "../../../crates/cmdr-multi-rename" }
-# The file-name collator the panes sort with. The write engine names it from
+# The filename collator the panes sort with. The write engine names it from
 # here rather than through `cmdr-listing`'s re-export, so it never needs the
 # listing engine for one type.
 cmdr-collation = { path = "../../../crates/cmdr-collation" }
@@ -164,12 +164,15 @@ cmdr-tags = { path = "../../../crates/cmdr-tags", features = ["specta"] }
 # and what a click asks for, shared with the browser demo. `menu/` builds the
 # native menus from it.
 cmdr-menu = { path = "../../../crates/cmdr-menu" }
+# `latest.json`'s reader, shared with the release gate (`cmdr-check-update-manifest`) so a
+# manifest the app can't read never ships. `updater/manifest.rs` re-exports it.
+cmdr-update-manifest = { path = "../../../crates/cmdr-update-manifest" }
 tauri = { version = "2", features = ["macos-private-api"] }
 tauri-plugin-opener = "2"
 tauri-plugin-mcp-bridge = "0.13"
 tauri-plugin-store = "2"
 tauri-plugin-dialog = "2.6"
-tauri-plugin-notification = "2.8.0"
+tauri-plugin-notification = "2.8.1"
 # Global system-wide keyboard shortcut (default ⌃⌥⌘J for "reveal latest download"). On
 # macOS, the plugin uses Carbon's `RegisterEventHotKey` so it needs no extra TCC grant
 # (Accessibility/Input Monitoring not required). Pinned at 2.4.1.
@@ -209,7 +212,7 @@ image = { version = "0.25.10", default-features = false, features = [
 # `kamadak-exif`) so the key matches the `exif::` paths in code and `cargo-machete` sees
 # it used. 0.6.1 verified on crates.io and GitHub 2026-09-02 (published 2024-11-06; the
 # EXIF spec doesn't move).
-exif = { package = "kamadak-exif", version = "0.6.1" }
+exif = { package = "kamadak-exif", version = "0.6.2" }
 # PDF text for `inspect_file`'s PDF rows (page text, page count, title and author): the
 # one mature pure-Rust extractor with CMap handling for CID fonts, MIT. It re-exports
 # `lopdf`, so page count, header version, and the Info dict come through it with no second
@@ -221,14 +224,15 @@ mime_guess = "2"
 base64 = "0.23.0"
 rayon = "1.11.0"
 regex = "1"
-uuid = { version = "1.29.1", features = ["v4", "v7"] }
-# The tag editor's scratch folder for a file staged off a share (`tag_editor/remote_write.rs`).
+uuid = { version = "1.29.3", features = ["v4", "v7"] }
+# The tag editor scratch folder for a file staged off a share (`tag_editor/remote_write.rs`).
 tempfile = "3"
 tauri-plugin-clipboard-manager = "2"
 notify-debouncer-full = "0.7.0"
 bincode2 = "2"
 tauri-plugin-fs = "2.4.4"
-chrono = "0.4"
+# Time: instants, zones, and the exact RFC 3339 bytes we write (`src/timestamps.rs`).
+jiff = "0.2.43"
 ed25519-dalek = { version = "3.0", features = ["rand_core"] }
 # Device ID hashing for fair-use license tracking
 sha2 = "0.11"
@@ -245,7 +249,7 @@ reqwest = { version = "0.13", features = ["cookies", "json", "rustls", "stream",
 # The one door every HTTP client is built through: proxy routing the way macOS decides it.
 cmdr-http = { path = "../../../crates/cmdr-http" }
 # MCP server. `rmcp` is the official Rust SDK; ❌ never its `local` feature (its handlers would stop being `Send`).
-rmcp = { version = "=3.9.0", default-features = false, features = ["server", "transport-streamable-http-server"] }
+rmcp = { version = "=3.11.0", default-features = false, features = ["server", "transport-streamable-http-server"] }
 axum = "0.8"
 tokio = { version = "1", features = ["rt-multi-thread", "net", "time", "sync", "macros", "process"] }
 futures-util = "0.3"
@@ -255,14 +259,18 @@ futures-util = "0.3"
 # stable (published 2026-01-04). MIT license; tracks tokio's release cadence.
 tokio-util = { version = "0.7.18", features = ["rt"] }
 tower-http = { version = "0.7", features = ["cors"] }
+# Off macOS, runs the installer the updater verified and staged (`updater/handoff.rs`); macOS
+# installs by syncing into the bundle and doesn't register it.
 tauri-plugin-updater = "2"
+# The updater's minisign verification against both updater keys, on every OS (`updater/signature.rs`).
+minisign-verify = "0.3"
 tauri-plugin-process = "2"
 memchr = "2"
 walkdir = "2"
 # Drive indexing: SQLite store and macOS FSEvents watcher (the parallel directory
 # walker is now the in-tree `indexing::scanner::walker`, not a dependency)
-rusqlite = { version = "0.41", features = ["bundled", "collation", "fallible_uint"] }
-sysinfo = { version = "0.40.1", default-features = false, features = ["system"] }
+rusqlite = { version = "0.43", features = ["bundled", "collation", "fallible_uint"] }
+sysinfo = { version = "0.40.4", default-features = false, features = ["system"] }
 time = { version = "0.3", features = ["parsing", "macros", "formatting"] }
 # Playwright E2E testing plugin: socket bridge for direct webview injection (optional, feature-gated, dev-only).
 # Provides multi-window command targeting and label-aware macOS native screenshots (so E2E can capture
@@ -273,7 +281,7 @@ tauri-plugin-playwright = { version = "0.4.1", optional = true }
 # use of this crate (the write side, and the decrypt path rc-zip can't serve) lives in
 # `cmdr-archive`; `aes-crypto` is declared there and unifies here, so the feature set is a
 # superset of both. `aes 0.9.1` (stable) unifies with `smb2`'s SMB3 AEAD stack.
-zip = { version = "9.4.1", default-features = false, features = ["deflate", "aes-crypto", "unreserved"] }
+zip = { version = "9.8.0", default-features = false, features = ["deflate", "aes-crypto", "unreserved"] }
 # Error reporter: short-ID generation (`ERR-XXXXX`) using rejection sampling.
 rand = "0.10"
 # Multi-provider LLM client. Normalizes OpenAI / OpenAI Responses / Anthropic / Gemini /
@@ -283,13 +291,13 @@ rand = "0.10"
 # that reject custom `temperature` (HTTP 400) and (2) Responses-only models that 404 on
 # `/v1/chat/completions`.
 #
-# Pinned at the EXACT 0.7.3 (published 2026-11-03). The line ships often and breaks APIs in
+# Pinned at the EXACT 0.7.4 (published 2026-11-11). The line ships often and breaks APIs in
 # minors, so pin exact to avoid surprise breakage on `cargo update`. 0.7 is what lets reasoning
 # survive a tool loop: Anthropic signed and redacted thinking blocks, OpenAI Responses encrypted
 # reasoning items, Gemini per-part thought signatures, Mistral `thinking` chunks, and OpenRouter's
 # streamed `reasoning_details` round-trip (`src/agent/llm/DETAILS.md` § Reasoning round-trip).
 # Solo maintainer; MIT/Apache-2.0; ~25k LOC if we ever need to fork.
-genai = "=0.7.3"
+genai = "=0.7.5"
 # Type-safe IPC: typed Rust↔TS bindings for tauri commands and events.
 # Generated `bindings.ts` lands in `apps/desktop/src/lib/ipc/`; the frontend
 # imports `commands.commandName(args)` instead of `invoke('command_name', ...)`.
@@ -308,7 +316,7 @@ url = "2"
 semver = "1"
 # Property lists: macOS bundle and Dock plists, and the managed-policy values (`managed_policy/`),
 # which the test-build plist-file override also reads on Linux.
-plist = "1.10.3"
+plist = "1.10.4"
 # CommonMark rendering for the What's-new popup, so a lead renders the way GitHub and the website
 # render the same changelog, and for the viewer's rendered Markdown view. `html` only: the default
 # `getopts` feature is the crate's own CLI.
@@ -316,11 +324,11 @@ pulldown-cmark = { version = "0.13.6", default-features = false, features = ["ht
 # mDNS discovery for network host browsing (pure Rust, cross-platform).
 # 0.21.5 is the floor: older releases retry a failed multicast join every 5 s forever
 # on Macs with VM or container bridges. See `src/network/DETAILS.md`.
-mdns-sd = { version = "0.21.7", features = ["logging"] }
+mdns-sd = { version = "0.22.0", features = ["logging"] }
 # SMB2/3 protocol client for share enumeration (pure Rust, pipelined I/O).
 # When bumping: also re-vendor the test containers per
 # apps/desktop/test/smb-servers/.compose/VENDORED.md
-smb2 = { version = "0.43.0", features = ["serde"] }
+smb2 = { version = "0.43.1", features = ["serde"] }
 # The MTP backend: device discovery, the PTP session layer, and the `Volume` over
 # one device storage. No `tauri` in its tree, so `cargo check -p cmdr-mtp`
 # verifies it without building the app. The hotplug watcher, the ptpcamerad
@@ -343,25 +351,111 @@ xattr = "1"
 keyring-core = "1"
 zbus-secret-service-keyring-store = { version = "1", features = ["rt-tokio-crypto-rust"] }
 # Encrypted file-based credential storage fallback when no secret service is available
-cocoon = "0.5"
+cocoon = "0.6"
 # D-Bus client for XDG Desktop Portal (accent color, appearance settings)
 zbus = "5"
 # Native file icons: XDG icon theme lookup (pure Rust, no GTK dependency)
 freedesktop-icons = "0.4"
-# The menu bar's mnemonic mask (`menu/mnemonic_mask/`): `GtkWindow::set_mnemonic_modifier` on the
-# window Tauri hands us. Tauri and muda already link gtk 0.18 (the last gtk3-rs release), so this
-# adds no crate; the version must stay Tauri's, or `gtk_window()` returns a different type.
-gtk = "0.18"
-# Edit > Cut / Copy / Paste / Select all in a window other than the main one
-# (`menu/focused_field_edit/`): `WebViewExt::execute_editing_command` on the view Tauri hands us.
-# Tauri's wry already links webkit2gtk 2.0, so this adds no crate; the version must stay wry's, or
-# `PlatformWebview::inner()` returns a different type.
-webkit2gtk = "2.0"
+# The clipboard's plain text (`clipboard/platform/arboard_text.rs`), read off the GTK main thread.
+# Already linked through `tauri-plugin-clipboard-manager` (same version and features), so it adds
+# no crate; direct because its typed `ContentNotAvailable` tells "no text" from a failure, which
+# the plugin flattens into a string.
+arboard = { version = "3.7", default-features = false, features = ["wayland-data-control"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+# The clipboard's plain text (`clipboard/platform/arboard_text.rs`), as on Linux. Its files
+# (`CF_HDROP`, `Preferred DropEffect`) go through `windows` below.
+arboard = { version = "3.7", default-features = false }
+# Win32 calls behind the app's `platform/` seams: the registry (device id, OS names, managed
+# policy and its change watch), `RtlGetVersion`, the memory counters, the instance lock's
+# message box, the drive table (volume GUIDs, drive types, mapped shares), the system look's
+# settings window (`WM_SETTINGCHANGE`; `WNDCLASSW` needs Gdi's brush type) and its contrast-theme
+# read (`SPI_GETHIGHCONTRAST`), the user's languages and format locale (`intl/platform/`), and the
+# windows' `SC_KEYMENU` guard (`platform/windows/keymenu.rs`: comctl32's `SetWindowSubclass`, in
+# `Win32_UI_Shell`), and "Go to Recycle Bin" (`commands/file_actions/platform/windows.rs`: the Shell's
+# `ShellExecuteExW` in a COM apartment), the updater's "is this the Store's package?" question
+# (`updater/platform/windows.rs`: `GetCurrentPackageFullName`), and the crash reporter's native-crash
+# capture (`crash_reporter/platform/exception_filter.rs`: the unhandled-exception filter, the stack walk,
+# `VirtualQuery`, `NtQueryVirtualMemory` for an image's name, `WriteFile` to the pre-opened record, and the
+# Toolhelp thread count), and Cmdr's own drive eject (`volumes/platform/windows/storage.rs` and
+# `file_system/volume/eject/platform/windows.rs`: storage IOCTLs, cfgmgr32's device tree and
+# `CM_Request_Device_EjectW`, and virtdisk's detach). Already in the lockfile through the
+# workspace crates.
+windows-sys = { version = "0.61", features = [
+    "Wdk_Storage_FileSystem",
+    "Wdk_System_SystemServices",
+    "Win32_Devices_DeviceAndDriverInstallation",
+    "Win32_Devices_Properties",
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_Graphics_Gdi",
+    "Win32_NetworkManagement_WNet",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_Storage_Packaging_Appx",
+    "Win32_Storage_Vhd",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Com",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_IO",
+    "Win32_System_Ioctl",
+    "Win32_System_Kernel",
+    "Win32_System_Memory",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Registry",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_UI_Accessibility",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_WindowsAndMessaging",
+] }
+# The system look's WinRT half (`system_look/platform/windows/ui_settings.rs`): `UISettings` for
+# the accent color and its shades, the transparency-effects switch, and their change events. The
+# version tao, wry, and tauri already link, so nothing new enters the lockfile. Also the file
+# icons' Shell lookup (`icons/platform/windows/shell_image.rs`): `IShellItemImageFactory` in a
+# COM apartment, read back through GDI's `GetDIBits`, and a shortcut's places read through
+# `IShellLinkW::GetPath`, whose find-data type is `Win32_Storage_FileSystem`'s. And drag and drop
+# (`commands/file_system/drag/platform/windows/`): OLE's `IDropTarget`, the Shell's data object
+# and `SHDoDragDrop`, `CF_HDROP` reads, and the window and key reads around them; the same
+# features wry turns on, so no new crate. And "Open with" and F4's editors
+# (`platform/windows/assoc.rs`): `IAssocHandler` invoked on an item array's data object (ID lists
+# are `Win32_UI_Shell_Common`'s), its icon drawn from an `HICON` (`Win32_UI_WindowsAndMessaging`).
+windows = { version = "0.62", features = [
+    "UI_ViewManagement",
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    # The file clipboard (`clipboard/platform/windows.rs`): `CF_HDROP` and `Preferred DropEffect`
+    # through the plain clipboard API, and `Paste Succeeded` on the source's `IDataObject`, whose
+    # `STGMEDIUM` needs `StructuredStorage` (and Gdi, above).
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_DataExchange",
+    "Win32_System_Memory",
+    "Win32_System_Ole",
+    "Win32_System_SystemServices",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_WindowsAndMessaging",
+] }
+# Secrets in Windows Credential Manager (`secrets/platform/windows/`): the `keyring-core` backend
+# from the same maintainers as the Linux Secret Service one, so both arms share one API.
+keyring-core = "1"
+windows-native-keyring-store = "1.1"
+# WebView2's own settings, reached through Tauri's `with_webview` (`platform/windows/webview.rs`):
+# the COM bindings and the `Interface::cast` they need. Pinned to the versions wry links, so the
+# controller Tauri hands over is this crate's type; both already in the lockfile through wry.
+webview2-com = "=0.39.1"
+windows-core = "0.62"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # The custom updater's trust check: unpacking the release tarball and requiring Cmdr's Developer
 # ID code signature on the bundle inside, shared with the release gate (`cmdr-vet-update`) so the
-# two can't disagree. `mod updater` is macOS-only, so on Linux the lib never touches it, and a
+# two can't disagree. Only macOS installs a bundle (`updater/installer.rs`), so on Linux the lib
+# never touches it, and a
 # plain `[dependencies]` entry trips `unused_crate_dependencies` there (as `tar` once did: CI red
 # on the `Desktop (Rust)` lane).
 cmdr-update-trust = { path = "../../../crates/cmdr-update-trust" }
@@ -371,10 +465,6 @@ cmdr-update-trust = { path = "../../../crates/cmdr-update-trust" }
 # touches it. `urlencoding` can't do the job: it escapes `/` too, and
 # the scheme wants a literal path. Already in the lockfile via `cmdr-webdav`.
 percent-encoding = "2"
-# The updater touches the installed bundle's mtime with it (`updater/installer.rs`), and
-# `mod updater` is macOS-only, so it sits here for the reason `cmdr-update-trust` gives. Tests on
-# every platform age fixture files with it through `[dev-dependencies]`.
-filetime = "0.2"
 core-foundation = "0.10.1"
 core-services = "1.0.0"
 icns = "0.5.0"
@@ -466,9 +556,6 @@ security-framework = "3.2"
 # Finder/macOS saved (internet-password items the high-level crate can't filter by
 # server/protocol). Already in the lockfile as a transitive dep of `security-framework`.
 security-framework-sys = "2.17"
-# Custom updater: minisign signature verification (extraction and the code-signature check
-# live in `cmdr-update-trust`).
-minisign-verify = "0.3"
 # `CFUserNotification` (+ its `CFDate` / `CFURL` prerequisites) powers the instance-lock refusal
 # alert: it's the one alert API that doesn't pump our run loop (see `instance_lock.rs`).
 # `CFPreferences` (+ `CFPropertyList` and its `CFError` prerequisite) is how `dock/` reads and
@@ -495,10 +582,9 @@ objc2-io-kit = { version = "0.3.2", default-features = false, features = ["std",
 
 
 [dev-dependencies]
-filetime = "0.2"
 # The Linux-only `cocoon` above, again for every platform's tests, so the encrypted credential
 # store's recovery cells (`secrets/encrypted_file.rs`) run on a Mac too. Same package, no new one.
-cocoon = "0.5"
+cocoon = "0.6"
 # Tauri's no-window mock runtime for real HTTP-boundary tests of the MCP router.
 # This is the same package as the production dependency; the feature only publishes
 # `tauri::test` helpers to dev targets and adds no package to the graph.

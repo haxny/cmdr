@@ -2,6 +2,9 @@
 
 use super::*;
 use crate::agent::store::proposals::ProposalGroup;
+use cmdr_fs::app_path;
+use cmdr_fs::app_path::AppPath;
+use std::path::Path;
 
 /// Every refusal sends the user somewhere different, so the mapping is the thing worth
 /// pinning: "somebody already answered" closes the group, "the list changed" sends them back
@@ -85,6 +88,15 @@ fn a_refusal_to_start_carries_a_reason_the_dialog_can_word() {
         refusal_view(ApprovalRefusal::Rename(RenameStartError::NothingToRename)),
         ApprovalResultView::NothingToRun
     ));
+    // #1524: gone and unreadable are two answers, so the dialog can say which.
+    assert!(matches!(
+        refusal_view(ApprovalRefusal::NothingToRun(NothingLeft::Gone)),
+        ApprovalResultView::SourcesGone
+    ));
+    assert!(matches!(
+        refusal_view(ApprovalRefusal::NothingToRun(NothingLeft::Unreadable)),
+        ApprovalResultView::NothingToRun
+    ));
     assert!(matches!(
         refusal_view(ApprovalRefusal::TargetMissing {
             verb: ProposalVerb::Move
@@ -102,7 +114,7 @@ fn group(id: i64, set_id: i64, verb: ProposalVerb) -> GroupSummary {
             verb,
             status: ProposalStatus::Pending,
             source_volume_id: "root".into(),
-            destination: Some("/Users/someone/Documents/Invoices".into()),
+            destination: crate::agent::store::proposals::typed_place("/Users/someone/Documents/Invoices"),
             destination_volume_id: None,
             reversible: Reversibility::RestoreMove,
             display_name: "five invoices".into(),
@@ -115,6 +127,7 @@ fn group(id: i64, set_id: i64, verb: ProposalVerb) -> GroupSummary {
         },
         live_op_count: 5,
         total_op_count: 7,
+        retired_op_count: 1,
         server: None,
     }
 }
@@ -123,6 +136,7 @@ fn group(id: i64, set_id: i64, verb: ProposalVerb) -> GroupSummary {
 fn facts(destination_state: DestinationState) -> GroupReadFacts {
     GroupReadFacts {
         destination_state,
+        destination_lands_on: None,
         source_volume_name: None,
         destination_volume_name: None,
         runs_as: None,
@@ -158,7 +172,7 @@ impl Volume for TrashKeeping {
     fn name(&self) -> &str {
         self.0.name()
     }
-    fn root(&self) -> &Path {
+    fn root(&self) -> &AppPath {
         self.0.root()
     }
     fn as_any(&self) -> &dyn std::any::Any {
@@ -166,14 +180,14 @@ impl Volume for TrashKeeping {
     }
     fn list_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         on_progress: Option<&'a (dyn Fn(cmdr_fs::volume::ListingProgress) + Sync)>,
     ) -> std::pin::Pin<Box<dyn Future<Output = Result<Vec<cmdr_fs::entry::FileEntry>, VolumeError>> + Send + 'a>> {
         self.0.list_directory(path, on_progress)
     }
     fn get_metadata<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> std::pin::Pin<Box<dyn Future<Output = Result<cmdr_fs::entry::FileEntry, VolumeError>> + Send + 'a>> {
         self.0.get_metadata(path)
     }
@@ -289,7 +303,10 @@ fn a_re_addressed_destination_is_named_as_the_volume_written_to() {
         Some("testshare on 192.168.1.5")
     );
     assert_eq!(destination_volume_id_of(&group), Some("smb-testshare"));
-    assert_eq!(group.destination.as_deref(), Some("/Volumes/testshare-1/documents"));
+    assert_eq!(
+        group.destination.as_ref().map(|p| p.as_str()),
+        Some("/Volumes/testshare-1/documents")
+    );
 }
 
 fn sweep(id: i64) -> ProposalSweep {
@@ -311,6 +328,7 @@ fn a_group_view_carries_every_fact_the_user_judges_it_by() {
         group(7, 2, ProposalVerb::Move),
         GroupReadFacts {
             destination_state: DestinationState::WillBeCreated,
+            destination_lands_on: Some("/Volumes/Other/inbox".into()),
             source_volume_name: Some("Macintosh HD".into()),
             destination_volume_name: Some("Macintosh HD".into()),
             runs_as: Some(RunsAs::PermanentDelete),
@@ -327,6 +345,7 @@ fn a_group_view_carries_every_fact_the_user_judges_it_by() {
     assert_eq!(view.source_volume_id, "root");
     assert_eq!(view.destination.as_deref(), Some("/Users/someone/Documents/Invoices"));
     assert_eq!(view.destination_volume_name.as_deref(), Some("Macintosh HD"));
+    assert_eq!(view.destination_lands_on.as_deref(), Some("/Volumes/Other/inbox"));
     assert_eq!(view.source_volume_name.as_deref(), Some("Macintosh HD"));
     assert_eq!(
         view.destination_volume_id.as_deref(),
@@ -343,6 +362,10 @@ fn a_group_view_carries_every_fact_the_user_judges_it_by() {
     assert_eq!(view.destination_state, DestinationState::WillBeCreated);
     assert_eq!(view.live_op_count, 5);
     assert_eq!(view.total_op_count, 7, "the deselected rows are part of the record");
+    assert_eq!(
+        view.retired_op_count, 1,
+        "the rows another suggestion took over, which no selection ticks"
+    );
     assert!(!view.from_selector);
 }
 
@@ -403,7 +426,7 @@ fn only_the_verbs_that_can_create_a_folder_answer_the_destination_question() {
 
 fn move_to(destination_volume_id: &str, destination: &str) -> ProposalGroup {
     let mut summary = group(1, 1, ProposalVerb::Move);
-    summary.group.destination = Some(destination.into());
+    summary.group.destination = crate::agent::store::proposals::typed_place(destination);
     summary.group.destination_volume_id = Some(destination_volume_id.into());
     summary.group
 }
@@ -446,7 +469,7 @@ async fn a_connected_destination_answers_whether_the_folder_is_there() {
     let volume_id = "suggested-ops-destination-test";
     let volume = InMemoryVolume::new("Share").with_root("/Volumes/share-test");
     volume
-        .create_directory(Path::new("/Volumes/share-test/Invoices"))
+        .create_directory(app_path!("/Volumes/share-test/Invoices"))
         .await
         .expect("seed folder");
     let _registration = TestVolumeRegistration::install(volume_id, std::sync::Arc::new(volume));
@@ -470,7 +493,7 @@ async fn a_destination_whose_volume_refuses_the_check_is_unknown() {
     let volume_id = "suggested-ops-destination-refusing-test";
     let volume = InMemoryVolume::new("Share").with_root("/Volumes/refusing-test");
     volume
-        .create_directory(Path::new("/Volumes/refusing-test/Invoices"))
+        .create_directory(app_path!("/Volumes/refusing-test/Invoices"))
         .await
         .expect("seed folder");
     volume.set_stat_failing(Path::new("/Volumes/refusing-test/Invoices"));
@@ -582,4 +605,32 @@ fn the_source_volume_is_named_even_before_anyone_connects_it() {
     assert_eq!(name(&group).as_deref(), Some("archive on 192.168.1.5"));
     group.source_volume_id = "nothing-knows-this".into();
     assert_eq!(name(&group), None);
+}
+
+/// A link walk that couldn't finish (a hung mount) reads as "couldn't check", whatever the
+/// destination check said, ❌ never as landing on the drive the card names; a walk that did
+/// finish leaves the destination's own state as it was (#1354).
+#[test]
+fn a_link_walk_that_couldnt_finish_reads_as_unknown() {
+    assert_eq!(
+        with_landing(DestinationState::Exists, Landing::Unchecked),
+        (DestinationState::Unknown, None)
+    );
+    assert_eq!(
+        with_landing(DestinationState::NotApplicable, Landing::Unchecked),
+        (DestinationState::Unknown, None),
+        "a compress card shows a destination too"
+    );
+    assert_eq!(
+        with_landing(DestinationState::Exists, Landing::AsNamed),
+        (DestinationState::Exists, None)
+    );
+    let elsewhere = AppPathBuf::parse("/Volumes/Other/inbox", app_path::PathFlavor::Posix).expect("an app path");
+    assert_eq!(
+        with_landing(DestinationState::WillBeCreated, Landing::OffVolume(elsewhere)),
+        (
+            DestinationState::WillBeCreated,
+            Some("/Volumes/Other/inbox".to_string())
+        )
+    );
 }

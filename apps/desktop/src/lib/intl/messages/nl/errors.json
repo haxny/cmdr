@@ -755,6 +755,18 @@
   "@errors.listing.archiveUnreadable.suggestion": {
     "sourceHash": "67b7e70"
   },
+  "errors.listing.nestedArchive.title": "Cmdr kan nog geen archieven in archieven openen",
+  "@errors.listing.nestedArchive.title": {
+    "sourceHash": "7ede157"
+  },
+  "errors.listing.nestedArchive.explanation": "Dit bestand zit in een ander archief. Cmdr opent archieven die op een schijf of server staan, en archieven in andere archieven openen staat nog op de planning.",
+  "@errors.listing.nestedArchive.explanation": {
+    "sourceHash": "e838896"
+  },
+  "errors.listing.nestedArchive.suggestion": "Kopieer het uit dit archief naar een map en open daarna de kopie.",
+  "@errors.listing.nestedArchive.suggestion": {
+    "sourceHash": "11d55a6"
+  },
   "errors.listing.archiveNeedsPassword.title": "Dit archief vereist een wachtwoord",
   "@errors.listing.archiveNeedsPassword.title": {
     "sourceHash": "d6d0ad4"
@@ -1551,7 +1563,7 @@
   },
   "errors.write.nameTooLong.message": "De bestandsnaam is te lang voor de bestemming.",
   "@errors.write.nameTooLong.message": {
-    "sourceHash": "03258f0"
+    "sourceHash": "91a01a0"
   },
   "errors.write.nameTooLong.suggestion": "Probeer het bestand een kortere naam te geven.",
   "@errors.write.nameTooLong.suggestion": {
@@ -1631,7 +1643,7 @@
   },
   "errors.write.invalidName.title": "Ongeldige bestandsnaam",
   "@errors.write.invalidName.title": {
-    "sourceHash": "1fb1e45"
+    "sourceHash": "0af3e69"
   },
   "errors.write.invalidName.message": "{path} heeft een naam die de bestemming niet kan opslaan.",
   "@errors.write.invalidName.message": {
@@ -1669,6 +1681,10 @@
   "@errors.write.trashRefused.message.noTrashForVolume": {
     "sourceHash": "07e7834"
   },
+  "errors.write.trashRefused.message.inUse": "Cmdr liet {count} van de onderdelen die je koos staan, want een andere app heeft ze open.",
+  "@errors.write.trashRefused.message.inUse": {
+    "sourceHash": "133593e"
+  },
   "errors.write.trashRefused.message.other": "{platform, select, macos {macOS verplaatste {count} van de onderdelen die je koos niet naar de prullenmand.} windows {Windows verplaatste {count} van de onderdelen die je koos niet naar de prullenbak.} other {Cmdr kon {count} van de onderdelen die je koos niet naar de prullenbak verplaatsen.}}",
   "@errors.write.trashRefused.message.other": {
     "sourceHash": "cdd735e"
@@ -1689,13 +1705,13 @@
   "@errors.write.trashRefused.suggestion.ownedByAnotherUser": {
     "sourceHash": "b2708c6"
   },
-  "errors.write.trashRefused.suggestion.trashNotWritableWithKey": "{platform, select, macos {Dit kan gebeuren als de bevoegdheden van de prullenmandmap veranderen, bijvoorbeeld na de overstap naar een nieuwe Mac. Je kunt de onderdelen wel definitief verwijderen met {deletePermanentlyKey}.} windows {Dit kan gebeuren als de bevoegdheden van de prullenbak veranderen, bijvoorbeeld na de overstap naar een nieuwe pc. Je kunt de onderdelen wel definitief verwijderen met {deletePermanentlyKey}.} other {Dit kan gebeuren als de bevoegdheden van de prullenbakmap veranderen, bijvoorbeeld na de overstap naar een nieuwe computer. Je kunt de onderdelen wel definitief verwijderen met {deletePermanentlyKey}.}}",
+  "errors.write.trashRefused.suggestion.trashNotWritableWithKey": "{platform, select, macos {Dit kan gebeuren als de bevoegdheden van de prullenmandmap veranderen, bijvoorbeeld na de overstap naar een nieuwe Mac. Om dit op te lossen, maak je je gebruikersaccount weer eigenaar van de prullenmandmap, met lees- en schrijftoegang. Op de hoofdschijf van je Mac is dat de verborgen map .Trash in je thuismap. Je kunt de onderdelen wel definitief verwijderen met {deletePermanentlyKey}.} windows {Dit kan gebeuren als de bevoegdheden van de prullenbak veranderen, bijvoorbeeld na de overstap naar een nieuwe pc. Je kunt de onderdelen wel definitief verwijderen met {deletePermanentlyKey}.} other {Dit kan gebeuren als de bevoegdheden van de prullenbakmap veranderen, bijvoorbeeld na de overstap naar een nieuwe computer. Om dit op te lossen, maak je je gebruikersaccount weer eigenaar van de prullenbakmap, met lees- en schrijftoegang. Je kunt de onderdelen wel definitief verwijderen met {deletePermanentlyKey}.}}",
   "@errors.write.trashRefused.suggestion.trashNotWritableWithKey": {
-    "sourceHash": "0025847"
+    "sourceHash": "d7766ac"
   },
-  "errors.write.trashRefused.suggestion.trashNotWritableWithoutKey": "{platform, select, macos {Dit kan gebeuren als de bevoegdheden van de prullenmandmap veranderen, bijvoorbeeld na de overstap naar een nieuwe Mac. Je kunt de onderdelen wel verwijderen met de opdracht ‘Verwijder definitief’.} windows {Dit kan gebeuren als de bevoegdheden van de prullenbak veranderen, bijvoorbeeld na de overstap naar een nieuwe pc. Je kunt de onderdelen wel verwijderen met de opdracht ‘Verwijder definitief’.} other {Dit kan gebeuren als de bevoegdheden van de prullenbakmap veranderen, bijvoorbeeld na de overstap naar een nieuwe computer. Je kunt de onderdelen wel verwijderen met de opdracht ‘Verwijder definitief’.}}",
+  "errors.write.trashRefused.suggestion.trashNotWritableWithoutKey": "{platform, select, macos {Dit kan gebeuren als de bevoegdheden van de prullenmandmap veranderen, bijvoorbeeld na de overstap naar een nieuwe Mac. Om dit op te lossen, maak je je gebruikersaccount weer eigenaar van de prullenmandmap, met lees- en schrijftoegang. Op de hoofdschijf van je Mac is dat de verborgen map .Trash in je thuismap. Je kunt de onderdelen wel verwijderen met de opdracht ‘Verwijder definitief’.} windows {Dit kan gebeuren als de bevoegdheden van de prullenbak veranderen, bijvoorbeeld na de overstap naar een nieuwe pc. Je kunt de onderdelen wel verwijderen met de opdracht ‘Verwijder definitief’.} other {Dit kan gebeuren als de bevoegdheden van de prullenbakmap veranderen, bijvoorbeeld na de overstap naar een nieuwe computer. Om dit op te lossen, maak je je gebruikersaccount weer eigenaar van de prullenbakmap, met lees- en schrijftoegang. Je kunt de onderdelen wel verwijderen met de opdracht ‘Verwijder definitief’.}}",
   "@errors.write.trashRefused.suggestion.trashNotWritableWithoutKey": {
-    "sourceHash": "e92ef8a"
+    "sourceHash": "5425b4b"
   },
   "errors.write.trashRefused.suggestion.noTrashForVolumeWithKey": "{platform, select, windows {Sommige plekken hebben geen eigen prullenbak, waaronder cloudmappen en de meeste netwerkschijven. Je kunt de onderdelen wel definitief verwijderen met {deletePermanentlyKey}.} other {Sommige plekken hebben geen eigen prullenmand, waaronder cloudmappen en de meeste netwerkschijven. Je kunt de onderdelen wel definitief verwijderen met {deletePermanentlyKey}.}}",
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithKey": {
@@ -1704,6 +1720,10 @@
   "errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": "{platform, select, windows {Sommige plekken hebben geen eigen prullenbak, waaronder cloudmappen en de meeste netwerkschijven. Je kunt de onderdelen wel verwijderen met de opdracht ‘Verwijder definitief’.} other {Sommige plekken hebben geen eigen prullenmand, waaronder cloudmappen en de meeste netwerkschijven. Je kunt de onderdelen wel verwijderen met de opdracht ‘Verwijder definitief’.}}",
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": {
     "sourceHash": "d582f73"
+  },
+  "errors.write.trashRefused.suggestion.inUse": "Sluit ze in die app en probeer het daarna opnieuw.",
+  "@errors.write.trashRefused.suggestion.inUse": {
+    "sourceHash": "5254176"
   },
   "errors.write.trashRefused.suggestion.other": "{platform, select, macos {Bekijk de technische details hieronder voor wat macOS meldde.} windows {Bekijk de technische details hieronder voor wat Windows meldde.} other {Bekijk de technische details hieronder voor de precieze reden.}}",
   "@errors.write.trashRefused.suggestion.other": {
@@ -1764,6 +1784,10 @@
   "errors.write.permissionDenied.message.delete": "Je hebt geen bevoegdheid om hier bestanden te verwijderen.",
   "@errors.write.permissionDenied.message.delete": {
     "sourceHash": "0c03fc4"
+  },
+  "errors.write.permissionDenied.deletedSoFar": "Toen Cmdr stopte, waren er al {done} van {total} bestanden verwijderd.",
+  "@errors.write.permissionDenied.deletedSoFar": {
+    "sourceHash": "4bee284"
   },
   "errors.write.permissionDenied.message.trash": "{platform, select, windows {Je hebt geen bevoegdheid om hier bestanden naar de prullenbak te verplaatsen.} other {Je hebt geen bevoegdheid om hier bestanden naar de prullenmand te verplaatsen.}}",
   "@errors.write.permissionDenied.message.trash": {
@@ -1957,6 +1981,30 @@
   "@errors.write.sourceInColdStorage.suggestion": {
     "sourceHash": "f279603"
   },
+  "errors.write.folderHoldsUnlistedItems.title": "Deze map bevat nog verborgen onderdelen",
+  "@errors.write.folderHoldsUnlistedItems.title": {
+    "sourceHash": "11b4b1f"
+  },
+  "errors.write.folderHoldsUnlistedItems.message": "{path} lijkt leeg, maar de opslag bewaart er onderdelen in onder namen die Cmdr niet kan tonen, dus de map blijft staan.",
+  "@errors.write.folderHoldsUnlistedItems.message": {
+    "sourceHash": "2b301e3"
+  },
+  "errors.write.folderHoldsUnlistedItems.suggestion": "Verwijder die onderdelen in de console van je opslagaanbieder of met een ander S3-programma en probeer het dan opnieuw.",
+  "@errors.write.folderHoldsUnlistedItems.suggestion": {
+    "sourceHash": "b3e259b"
+  },
+  "errors.write.cantTellIfSameFile.title": "Dit is misschien het bestand dat je kopieert",
+  "@errors.write.cantTellIfSameFile.title": {
+    "sourceHash": "80f2303"
+  },
+  "errors.write.cantTellIfSameFile.message": "Deze schijf laat niet weten of {path} precies het bestand is dat je kopieert, alleen via een andere weg bereikt. Bij vervangen had je je origineel kwijt kunnen raken, dus Cmdr is hier gestopt met kopiëren en heeft dat bestand gelaten zoals het was.",
+  "@errors.write.cantTellIfSameFile.message": {
+    "sourceHash": "358ef5a"
+  },
+  "errors.write.cantTellIfSameFile.suggestion": "Weet je zeker dat het twee verschillende bestanden zijn? Verwijder dan het bestand op de bestemming en kopieer opnieuw. Of kopieer naar een andere map, of houd beide bestanden onder verschillende namen.",
+  "@errors.write.cantTellIfSameFile.suggestion": {
+    "sourceHash": "c5c76a7"
+  },
   "errors.write.mountedVolumeInside.title": "Een gekoppelde schijf staat in de weg",
   "@errors.write.mountedVolumeInside.title": {
     "sourceHash": "eedcbbc"
@@ -2072,6 +2120,18 @@
   "errors.write.landingNotRecorded.suggestion": "{platform, select, macos {Probeer het opnieuw. Als het blijft gebeuren, controleer dan of de schijf van je Mac nog vrije ruimte heeft en herstart Cmdr daarna.} windows {Probeer het opnieuw. Als het blijft gebeuren, controleer dan of je pc nog vrije ruimte heeft en herstart Cmdr daarna.} other {Probeer het opnieuw. Als het blijft gebeuren, controleer dan of de schijf van je computer nog vrije ruimte heeft en herstart Cmdr daarna.}}",
   "@errors.write.landingNotRecorded.suggestion": {
     "sourceHash": "98864f9"
+  },
+  "errors.write.linksNotSupported.title": "Deze schijf kan geen koppelingen bewaren",
+  "@errors.write.linksNotSupported.title": {
+    "sourceHash": "d084f5e"
+  },
+  "errors.write.linksNotSupported.message": "Het bestandssysteem van de bestemming kan geen symbolische koppelingen bewaren, dus Cmdr heeft de koppeling niet naar {path} gekopieerd. Daar is niets veranderd.",
+  "@errors.write.linksNotSupported.message": {
+    "sourceHash": "bb2d53a"
+  },
+  "errors.write.linksNotSupported.suggestion": "{platform, select, macos {Kopieer naar een schijf die geformatteerd is als APFS of Mac OS Uitgebreid, of laat de koppeling weg uit wat je kopieert.} windows {Cmdr kan op Windows nog geen symbolische koppelingen maken. Laat de koppeling weg uit wat je kopieert, of kopieer het onderdeel waar de koppeling naar wijst.} other {Kopieer naar een schijf met een Linux-bestandssysteem zoals ext4, of laat de koppeling weg uit wat je kopieert.}}",
+  "@errors.write.linksNotSupported.suggestion": {
+    "sourceHash": "8e0a0f7"
   },
   "errors.write.newDataKeptAt.title": "Je nieuwe bestand staat onder een andere naam",
   "@errors.write.newDataKeptAt.title": {
@@ -2277,6 +2337,10 @@
   "@errors.volume.isADirectory": {
     "sourceHash": "224ae5e"
   },
+  "errors.volume.nestedArchive": "‘{path}’ is een archief in een ander archief, en zulke archieven kan Cmdr nog niet openen.",
+  "@errors.volume.nestedArchive": {
+    "sourceHash": "d648960"
+  },
   "errors.volume.notADirectory": "Er staat een bestand op ‘{path}’, waar een map moet staan.",
   "@errors.volume.notADirectory": {
     "sourceHash": "2f66bc8"
@@ -2300,6 +2364,10 @@
   "errors.volume.coldStorage": "‘{path}’ is gearchiveerd. Herstel het bestand eerst in de console van je opslagaanbieder.",
   "@errors.volume.coldStorage": {
     "sourceHash": "c742f7c"
+  },
+  "errors.volume.holdsUnlistedItems": "‘{path}’ lijkt leeg, maar de opslag bewaart er onderdelen in onder namen die Cmdr niet kan tonen. Verwijder ze eerst met een ander S3-programma.",
+  "@errors.volume.holdsUnlistedItems": {
+    "sourceHash": "8cfaa58"
   },
   "errors.volume.sourceChanged": "‘{path}’ is tijdens het kopiëren gewijzigd, dus Cmdr heeft niets bewaard. Probeer het opnieuw om de nieuwe versie te kopiëren.",
   "@errors.volume.sourceChanged": {
@@ -2436,6 +2504,10 @@
   "errors.eject.unmountRefusedByCmdr": "Cmdr zelf gebruikt daar nog iets. Wacht even en probeer het opnieuw, of verstuur een rapport als het blijft gebeuren.",
   "@errors.eject.unmountRefusedByCmdr": {
     "sourceHash": "1f682f4"
+  },
+  "errors.eject.needsAdministrator": "Hiervoor zijn beheerdersrechten nodig. Vraag een beheerder om de schijf uit te werpen, of log in als beheerder en probeer het opnieuw.",
+  "@errors.eject.needsAdministrator": {
+    "sourceHash": "0a3d436"
   },
   "errors.eject.timedOut": "De schijf heeft nog niet gereageerd, dus hij wordt misschien toch nog uitgeworpen.",
   "@errors.eject.timedOut": {
@@ -2645,9 +2717,9 @@
   "@errors.listing.smbEncryptionRequired.explanation": {
     "sourceHash": "5eeef51"
   },
-  "errors.listing.smbEncryptionRequired.suggestion": "Dit kun je proberen:\n- Log in met een account: gastverbindingen kunnen niet worden versleuteld\n- Zet SMB-versleuteling aan op de server\n- Zet ‘Altijd SMB-versleuteling vereisen’ uit in Instellingen, als je het niet nodig hebt",
+  "errors.listing.smbEncryptionRequired.suggestion": "{platform, select, windows {Dit kun je proberen:\n- Meld je aan met een account: gastverbindingen kunnen niet worden versleuteld\n- Zet SMB-versleuteling aan op de server\n- Zet ‘Altijd SMB-versleuteling vereisen’ uit in Instellingen, als je het niet nodig hebt} linuxGnome {Dit kun je proberen:\n- Log in met een account: gastverbindingen kunnen niet worden versleuteld\n- Zet SMB-versleuteling aan op de server\n- Zet ‘Altijd SMB-versleuteling vereisen’ uit in Voorkeuren, als je het niet nodig hebt} linuxKde {Dit kun je proberen:\n- Log in met een account: gastverbindingen kunnen niet worden versleuteld\n- Zet SMB-versleuteling aan op de server\n- Zet ‘Altijd SMB-versleuteling vereisen’ uit in ‘Cmdr configureren’, als je het niet nodig hebt} other {Dit kun je proberen:\n- Log in met een account: gastverbindingen kunnen niet worden versleuteld\n- Zet SMB-versleuteling aan op de server\n- Zet ‘Altijd SMB-versleuteling vereisen’ uit in Instellingen, als je het niet nodig hebt}}",
   "@errors.listing.smbEncryptionRequired.suggestion": {
-    "sourceHash": "f16274b"
+    "sourceHash": "c91f084"
   },
   "errors.volume.encryptionRequired": "De verbinding met deze gedeelde map kan niet worden versleuteld en in Cmdr staat ‘Altijd SMB-versleuteling vereisen’ aan.",
   "@errors.volume.encryptionRequired": {
@@ -2669,9 +2741,9 @@
   "@errors.write.smbEncryptionRequired.message": {
     "sourceHash": "ec53744"
   },
-  "errors.write.smbEncryptionRequired.suggestion": "Log in met een account in plaats van als gast, of zet SMB-versleuteling aan op de server. Je kunt ‘Altijd SMB-versleuteling vereisen’ ook uitzetten in Instellingen.",
+  "errors.write.smbEncryptionRequired.suggestion": "{platform, select, windows {Meld je aan met een account in plaats van als gast, of zet SMB-versleuteling aan op de server. Je kunt ‘Altijd SMB-versleuteling vereisen’ ook uitzetten in Instellingen.} linuxGnome {Log in met een account in plaats van als gast, of zet SMB-versleuteling aan op de server. Je kunt ‘Altijd SMB-versleuteling vereisen’ ook uitzetten in Voorkeuren.} linuxKde {Log in met een account in plaats van als gast, of zet SMB-versleuteling aan op de server. Je kunt ‘Altijd SMB-versleuteling vereisen’ ook uitzetten in ‘Cmdr configureren’.} other {Log in met een account in plaats van als gast, of zet SMB-versleuteling aan op de server. Je kunt ‘Altijd SMB-versleuteling vereisen’ ook uitzetten in Instellingen.}}",
   "@errors.write.smbEncryptionRequired.suggestion": {
-    "sourceHash": "20a90d4"
+    "sourceHash": "a7fe1d2"
   },
   "errors.listing.smbNegotiationInvalid.title": "De server bevestigde deze verbinding niet",
   "@errors.listing.smbNegotiationInvalid.title": {

@@ -7,6 +7,7 @@
 //! share and settles, and a wait that ends without the share leaves the record
 //! for the sweep that next reaches it, which puts the file back.
 
+use cmdr_fs::app_path;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -46,8 +47,11 @@ struct Share {
 async fn share(lane: &str, meanwhile: Meanwhile) -> Share {
     let engine = TestOperations::new();
     let inner = Arc::new(InMemoryVolume::new("Testnas"));
-    inner.create_directory(Path::new("/photos")).await.unwrap();
-    inner.create_file(Path::new(ORIGINAL), BYTES).await.unwrap();
+    inner.create_directory(app_path!("/photos")).await.unwrap();
+    inner
+        .create_file(AppPath::from_normalized(ORIGINAL).expect("a canonical path"), BYTES)
+        .await
+        .unwrap();
     let nas = OutageVolume::wrap(Arc::clone(&inner), lane);
     let ledger = Ledger::for_test();
     let budget = match meanwhile {
@@ -87,7 +91,7 @@ async fn share(lane: &str, meanwhile: Meanwhile) -> Share {
 }
 
 async fn read_all(volume: &dyn Volume, path: &Path) -> Option<Vec<u8>> {
-    let mut stream = volume.open_read_stream(path).await.ok()?;
+    let mut stream = volume.open_read_stream(&AppPath::legacy_unchecked(path)).await.ok()?;
     let mut buf = Vec::new();
     while let Some(chunk) = stream.next_chunk().await {
         buf.extend_from_slice(&chunk.ok()?);
@@ -103,7 +107,12 @@ impl Share {
     async fn displace(&self) -> Result<Option<DisplacedDestination>, PathedVolumeError> {
         tokio::time::timeout(
             WAIT,
-            displace_destination(&self.state, &self.volume(), Path::new(ORIGINAL), false),
+            displace_destination(
+                &self.state,
+                &self.volume(),
+                &crate::testing::app_path_of(Path::new(ORIGINAL)),
+                false,
+            ),
         )
         .await
         .expect("the rename aside ends, one way or the other")
@@ -112,7 +121,7 @@ impl Share {
     /// Every `.cmdr-temp-` aside beside the original.
     async fn asides(&self) -> Vec<PathBuf> {
         self.inner
-            .list_directory(Path::new("/photos"), None)
+            .list_directory(app_path!("/photos"), None)
             .await
             .unwrap()
             .into_iter()
@@ -257,13 +266,45 @@ async fn a_refused_rename_aside_fails_at_once_and_retires_its_record() {
         .arc();
     let volume = Arc::clone(&refusing) as Arc<dyn Volume>;
 
-    let failure = displace_destination(&share.state, &volume, Path::new(ORIGINAL), false)
-        .await
-        .expect_err("a refusal fails the rename");
+    let failure = displace_destination(
+        &share.state,
+        &volume,
+        &crate::testing::app_path_of(Path::new(ORIGINAL)),
+        false,
+    )
+    .await
+    .expect_err("a refusal fails the rename");
 
     assert!(refusing.fault_fired(FaultyOp::Rename));
     assert!(matches!(failure.error, VolumeError::PermissionDenied { .. }));
     assert_eq!(share.nas.reconnect_attempts(), 0, "nothing to wait for");
     assert_eq!(share.original().await.as_deref(), Some(BYTES));
     assert!(share.ledger.live_paths().is_empty(), "nothing claimed that isn't there");
+}
+
+/// An aside is minted BESIDE its original by the app path's own split, on every host: a
+/// POSIX server's `a\b`, `foo\..`, and `..\bar` each stay one name, so the aside is their
+/// sibling in the same folder (on Windows `Path` minted `a\b`'s inside a folder `a`, under
+/// a name the leftover sweep's `.cmdr-temp-` prefix never matched).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_aside_beside_a_backslash_name_is_its_sibling_on_every_host() {
+    use cmdr_fs::app_path::{AppPath, PathArithmetic, PathFlavor};
+    let engine = TestOperations::new();
+    let state = Arc::new(engine.new_operation_state(Duration::from_millis(50)));
+    for name in [r"a\b", r"foo\..", r"..\bar"] {
+        let text = format!("/dst/{name}");
+        let original = AppPath::from_normalized_as(&text, PathFlavor::Posix).expect("a canonical path");
+        let aside = DisplacedDestination::hold_for_swap(&state, None, original, 1)
+            .await
+            .expect("no ledger home, nothing to confirm");
+        let aside_app = aside.aside_app().to_owned();
+        aside.forget();
+        assert_eq!(
+            aside_app.parent().map(AppPath::as_str),
+            Some("/dst"),
+            "{name:?}: {aside_app}"
+        );
+        let aside_name = aside_app.file_name().expect("an aside has a name");
+        assert!(aside_name.contains(".cmdr-temp-"), "{name:?}: {aside_name:?}");
+    }
 }

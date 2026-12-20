@@ -24,6 +24,7 @@ import type {
   RenameEvidenceCoverage,
   RenameStartError,
 } from '#lib/tauri-commands/index.js'
+import type { BulkRenameWarning } from '#lib/ipc/bindings.js'
 
 /** How many messages a thread page holds. Most threads are small, so the first page is
  * usually the whole thread; paging is the insurance for a long one. Loading is
@@ -45,7 +46,7 @@ export interface BulkRenameReviewRow {
   coverage: RenameEvidenceCoverage | null
   allowed: boolean
   blockedReason: string | null
-  warnings: Array<'extensionChanged' | 'cycle'>
+  warnings: BulkRenameWarning[]
   /** True when the last name the user typed here wasn't a usable filename, so the row kept the
    * name it had. Display only; the backend is the authority on what a name may be. */
   nameRejected: boolean
@@ -138,6 +139,11 @@ interface AskCmdrState {
   /** Bumped to ask the composer to take focus (a new chat, the sessions panel closing). A
    * counter so the same request twice still lands; the composer also focuses on mount. */
   composerFocusRequest: number
+  /** Text for the composer to take as its draft, unsent, the next time it's mounted (then
+   * cleared). Set only by {@link openNewChatWith}, with a fixed string: ❌ never text from a
+   * file, a tool, or a model, since what the person sends is the most trusted text the agent
+   * reads. */
+  composerDraft: string | null
 }
 
 export const RAIL_MIN_WIDTH = 280
@@ -163,6 +169,7 @@ export const askCmdrState = $state<AskCmdrState>({
   spendPausedMicros: null,
   deniedNames: [],
   composerFocusRequest: 0,
+  composerDraft: null,
 })
 
 /**

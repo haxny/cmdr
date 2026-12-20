@@ -16,6 +16,7 @@
 //! the active one just aren't necessarily next. `volume/DETAILS.md` §
 //! "Processing order".
 
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -23,10 +24,11 @@ use std::sync::{Arc, Mutex};
 use super::super::super::state::WriteOperationState;
 use super::super::super::transfer_tree::NodeId;
 use super::super::retry::after_a_cut_off_landing_wait;
-use super::super::staged_write::{LandingError, Resumed, StagedWrite};
+use super::super::staged_write::{LandingError, Resumed, StagedWrite, announce_app_on};
 use super::super::transfer_driver::SourceProgress;
 use super::super::volume_outage::{self, OutageEnd, OutageFailure, StartedOn, lost_connection, wait_after_failure};
 use super::folder_metadata::{FolderMetadata, SourceFolderDates};
+use super::listed_name::std_of;
 use super::merge::copy_directory_streaming;
 use super::merge_ctx::{CreatedPaths, MergeCtx};
 use super::piped_file::landed_at_final_name;
@@ -39,7 +41,7 @@ use cmdr_fs::volume::{Volume, VolumeError};
 /// what that does to a file at the name (for a file→file Overwrite
 /// safe-replace, the original to swap the temp over once written).
 pub(super) struct PlannedWrite {
-    pub(super) dest_path: PathBuf,
+    pub(super) dest_path: AppPathBuf,
     pub(super) replaces: Replaces,
     /// Whether a conflict resolution picked `dest_path`, which is what the
     /// landing needs to tell its own placeholder from the user's file
@@ -110,9 +112,9 @@ impl ExtractPlan {
 )]
 pub(super) async fn extract_sequential_subtree(
     source_volume: &Arc<dyn Volume>,
-    source_path: &Path,
+    source_path: &AppPath,
     dest_volume: &Arc<dyn Volume>,
-    dest_path: &Path,
+    dest_path: &AppPath,
     state: &Arc<WriteOperationState>,
     created: &CreatedPaths,
     progress: &Arc<SourceProgress>,
@@ -153,7 +155,9 @@ pub(super) async fn extract_sequential_subtree(
         }
         // Not in the plan ⇒ the file was skipped by conflict resolution (or isn't
         // wanted). Drop it; the next `next_file` drains its bytes.
-        let Some(planned) = plan.take(&file.source_path) else {
+        // The member's path as the plan and the read watch key it, crossed once.
+        let member_path = file.source_path.as_std_legacy();
+        let Some(planned) = plan.take(&member_path) else {
             continue;
         };
 
@@ -168,13 +172,16 @@ pub(super) async fn extract_sequential_subtree(
         let staging = resolve_staging(staging_for(&planned.replaces, planned.landing), lands_whole);
         // Register the destination before the write, exactly as `stream_pipe_file`
         // does (covers a Downloads-landing local dest; a no-op for MTP/SMB).
-        let announced_dest = state.scope().host().announce_on(&**dest_volume, &planned.dest_path);
+        let announced_dest = announce_app_on(state.scope().host(), &**dest_volume, &planned.dest_path);
+        // The destination's `std::path` spelling, for the text exits and the
+        // claimed-name ledger: a borrow for UTF-8.
+        let dest_std = std_of(&planned.dest_path);
         let staged = StagedWrite::begin(state, &**dest_volume, announced_dest, staging);
         // The member reports its own mode off the archive's index; an extract
         // adds the archive's quarantine to its xattrs (`extract_quarantine.rs`).
         // A member that fails to decode comes back as the WRITE's error; the
         // watch is what still names the archive for it.
-        let (stream, source_reads) = super::source_reads::watch(extractor.current_stream(), &file.source_path, length);
+        let (stream, source_reads) = super::source_reads::watch(extractor.current_stream(), &member_path, length);
         let stream = super::extract_quarantine::quarantine_stream(state, source_volume, stream);
         let lost = super::super::super::metadata_losses::file_losses(&**source_volume, &**dest_volume, &*stream);
         // One decode pass means one member at a time, but this member still
@@ -183,28 +190,29 @@ pub(super) async fn extract_sequential_subtree(
         let leaf = progress.begin_leaf(planned.row);
         let on_chunk = |progress: cmdr_fs::volume::StreamWriteProgress| leaf.on_chunk(progress.bytes_written);
         let written = dest_volume
-            .write_from_stream(staged.target(), staged.write_mode(), length, stream, &on_chunk)
+            .write_from_stream(staged.target_app(), staged.write_mode(), length, stream, &on_chunk)
             .await;
         let written = match written {
             Ok(written) => written,
             Err(e) => {
                 staged.abandon(dest_volume).await;
-                return Err(source_reads.label(e, &file.source_path, &planned.dest_path));
+                return Err(source_reads.label(e, &member_path, &dest_std));
             }
         };
-        let landed = landed_at_final_name(&written, staged.target(), &planned.dest_path);
-        land_member(state, dest_volume, staged, written.bytes, &planned.dest_path).await?;
+        let landed = landed_at_final_name(&written, staged.target(), &dest_std);
+        land_member(state, dest_volume, staged, written.bytes, &dest_std).await?;
         // Landed, so the ` (N)` placeholder the plan pass reserved here is filled.
         // Every one this pass never reaches (a failure, a cancel between members)
         // stays on the op's ledger for the post-loop to take back
         // (`naming.rs::take_back_unfilled_reservations`).
-        state.claimed_names.release_placeholder(&planned.dest_path);
+        state.claimed_names.release_placeholder(&dest_std);
+        drop(dest_std);
         // What the destination refused on the way joins what its caps couldn't
         // hold.
         state.metadata_losses.note_file(lost.union(written.refused()));
         let bytes = written.bytes;
 
-        // A landed overwrite is recorded the way `merge.rs::copy_leaf` records
+        // A landed overwrite is recorded the way `merge_leaves.rs::copy_leaf` records
         // it: an op that overwrote isn't rollbackable, and the journal can only
         // say so if it's told.
         if planned.replaces.overwrites() {

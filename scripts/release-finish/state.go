@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"slices"
 	"time"
+
+	"cmdr/scripts/release-assets/manifest"
 )
 
 // The decisions that make the finish step resumable: each run reads where the release stands
@@ -58,20 +60,18 @@ func nextFinishAction(runs []workflowRun) (finishAction, workflowRun) {
 	}
 }
 
-// arches are the release's three builds, as the asset names spell them (`x64`, not `x86_64`).
-var arches = []string{"aarch64", "x64", "universal"}
-
-// updateArchiveNames are the assets the updater downloads, the only ones this key signs.
-func updateArchiveNames(version string) []string {
-	names := make([]string, 0, len(arches))
-	for _, arch := range arches {
-		names = append(names, fmt.Sprintf("Cmdr_%s_%s.app.tar.gz", version, arch))
-	}
-	return names
+// signedNames are the core's assets the updater downloads, the ones this key must sign for the
+// release to ship: every core update payload in the release asset manifest
+// (`scripts/release-assets/manifest`). A leg's (Windows: its installer and the advisory list) are
+// `legSigned`'s, signed only when the leg is whole (`legs.go`).
+func signedNames(version string) []string {
+	return manifest.Names(manifest.For(version).Core().Signed())
 }
 
 type releaseAsset struct {
 	Name string `json:"name"`
+	// State is GitHub's: `uploaded` once fully saved. A leg counts only those (`legsOnDraft`).
+	State string `json:"state"`
 }
 
 // releaseInfo is `gh release view --json isDraft,assets`; gh finds a draft by its tag too.

@@ -1,6 +1,7 @@
 //! Managed fresh-archive creation: plan source entries, stream one seedless ZIP
 //! producer into a tracked destination stage, validate it, then publish it.
 
+use cmdr_fs::app_path::AppPath;
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
@@ -16,6 +17,7 @@ use super::super::scratch_dir::ScratchDir;
 use super::super::state::{WriteOperationState, WriteSettledGuard};
 use super::super::summary::volume_items;
 use super::super::transfer::StagedWrite;
+use super::super::transfer::staged_write::announce_app_on;
 use super::super::transfer::volume_outage::StartedOn;
 use super::super::transfer_tree::{TreeLanding, TreeOrder, from_archive_plan};
 use super::super::types::{ConflictResolution, WriteOperationError, WriteOperationStartResult, WriteOperationType};
@@ -89,7 +91,7 @@ pub(super) async fn start(
     preview_id: Option<String>,
     net_new: bool,
     initiator: Initiator,
-    mac_only: cmdr_fs::mac_only_files::MacOnlyFiles,
+    os_junk: cmdr_fs::os_junk_files::OsJunkFiles,
 ) -> Result<WriteOperationStartResult, WriteOperationError> {
     // Plain `get`: a new `.zip` lands as a plain file on its parent drive.
     let (dest_volume, dest_lane) = match engine.host().volumes().get(&parent_volume_id) {
@@ -134,7 +136,7 @@ pub(super) async fn start(
         engine
             .new_operation_state(Duration::from_millis(progress_interval_ms))
             .with_journal_volumes(source_volume_id.clone(), parent_volume_id.clone())
-            .leaving_out(mac_only),
+            .leaving_out(os_junk),
     );
     let mut lanes = vec![source_volume.lane_key(), dest_lane];
     lanes.dedup();
@@ -251,7 +253,7 @@ pub(super) async fn start(
                     dest_volume
                         .notify_mutation(
                             &parent_volume_id,
-                            parent,
+                            &AppPath::legacy_unchecked(parent),
                             if net_new {
                                 MutationEvent::Created(name.to_string_lossy().into_owned())
                             } else {
@@ -260,7 +262,10 @@ pub(super) async fn start(
                         )
                         .await;
                 }
-                let meta = dest_volume.get_metadata(&archive_path).await.ok();
+                let meta = dest_volume
+                    .get_metadata(&AppPath::legacy_unchecked(&archive_path))
+                    .await
+                    .ok();
                 super::super::journal::record_compress_archive(
                     state.scope(),
                     &parent_volume_id,
@@ -585,7 +590,7 @@ async fn upload_spool(
     runs: &ProducerRuns,
 ) -> Result<u64, StepError> {
     let stream = spool_volume
-        .open_read_stream(spool_path)
+        .open_read_stream(&AppPath::legacy_unchecked(spool_path))
         .await
         .map_err(|error| StepError::Ended(volume_read_error(spool_full, error)))?;
     let stream: Box<dyn VolumeReadStream> = Box::new(PausableSpoolStream {
@@ -612,7 +617,7 @@ async fn upload_spool(
     let stage_path = stage.target();
     let written = match dest_volume
         .write_from_stream(
-            stage_path,
+            &AppPath::legacy_unchecked(stage_path),
             WriteMode::CreateNew,
             StreamLength::Known(produced),
             stream,
@@ -645,7 +650,8 @@ fn begin_stage(
     archive_path: &Path,
     replace_existing: bool,
 ) -> StagedWrite {
-    let archive = state.scope().host().announce_on(dest_volume, archive_path);
+    let archive_app = crate::transfer::volume::on_volume(archive_path);
+    let archive = announce_app_on(state.scope().host(), dest_volume, &archive_app);
     StagedWrite::begin_generated(state, dest_volume, archive, replace_existing)
 }
 

@@ -21,7 +21,7 @@ use crate::file_system::volume::manager::get_volume_manager;
 use crate::file_viewer::{MAX_SEARCH_MATCHES, SearchMode};
 use crate::test_support::TestDir;
 use cmdr_archive::test_fixtures::{build_zip, stored};
-use cmdr_local::LocalPosixVolume;
+use cmdr_local::LocalVolume;
 
 // ── Authoring ─────────────────────────────────────────────────────────────────
 
@@ -152,7 +152,11 @@ fn literal(query: &str) -> TextAsk {
 }
 
 fn inspect(path: &Path, ask: &TextAsk) -> FileRow {
-    inspect_path(path.to_str().unwrap(), ask, &AtomicBool::new(false))
+    inspect_path(
+        crate::test_support::native_app_path(path).as_str(),
+        ask,
+        &AtomicBool::new(false),
+    )
 }
 
 fn pdf_of(row: &FileRow) -> &PdfContent {
@@ -540,11 +544,7 @@ fn find_skips_an_unparseable_page_and_keeps_going() {
 fn a_pdf_inside_a_zip_reads_as_a_pdf() {
     get_volume_manager().register_if_absent(
         "root",
-        Arc::new(LocalPosixVolume::local_folder(
-            "Test root",
-            "/",
-            crate::volume_host::host(),
-        )),
+        Arc::new(LocalVolume::local_folder("Test root", "/", crate::volume_host::host())),
     );
     let dir = TestDir::new("inspect_pdf_in_zip");
     let zip = write(
@@ -784,7 +784,7 @@ fn a_pdf_read_out_of_time_shows_no_unchecked_page() {
     let dir = TestDir::new("inspect_pdf_key_stopped");
     let path = write(&dir, "report.pdf", &two_page_pdf());
     let row = inspect_path(
-        path.to_str().unwrap(),
+        crate::test_support::native_app_path(path).as_str(),
         &TextAsk::Window(WindowOpts::default()),
         &AtomicBool::new(true),
     );

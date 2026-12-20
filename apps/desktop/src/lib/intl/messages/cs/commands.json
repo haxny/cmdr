@@ -35,9 +35,9 @@
   "@commands.appCommandPalette.label": {
     "sourceHash": "c022b19"
   },
-  "commands.appSettings.label": "Otevřít Nastavení",
+  "commands.appSettings.label": "{platform, select, windows {Otevřít Nastavení} linuxGnome {Otevřít Předvolby} linuxKde {Nastavit Cmdr} other {Otevřít Nastavení}}",
   "@commands.appSettings.label": {
-    "sourceHash": "ca381c1"
+    "sourceHash": "a28ffff"
   },
   "commands.appCheckForUpdates.label": "Vyhledat aktualizace…",
   "@commands.appCheckForUpdates.label": {
@@ -247,6 +247,10 @@
   "commands.viewToggleFullScreen.label": "{platform, select, macos {Přepnout režim celé obrazovky} windows {Přepnout režim celé obrazovky} other {Přepnout režim celé obrazovky}}",
   "@commands.viewToggleFullScreen.label": {
     "sourceHash": "76055d3"
+  },
+  "commands.viewToggleMenuBar.label": "Zobrazit nebo skrýt řádek nabídek",
+  "@commands.viewToggleMenuBar.label": {
+    "sourceHash": "aad33a7"
   },
   "commands.sortByName.label": "Seřadit podle názvu",
   "@commands.sortByName.label": {
@@ -940,9 +944,9 @@
   "@commands.dialogConfirm.label": {
     "sourceHash": "fef0684"
   },
-  "commands.fileShowInFileManager.label": "{platform, select, macos {Zobrazit ve Finderu} windows {Zobrazit v Průzkumníku souborů} other {Zobrazit ve správci souborů}}",
+  "commands.fileShowInFileManager.label": "{platform, select, macos {Zobrazit ve Finderu} windows {Zobrazit v Průzkumníku souborů} linuxGnome {Zobrazit v aplikaci Soubory} linuxKde {Zobrazit v Dolphinu} other {Zobrazit ve správci souborů}}",
   "@commands.fileShowInFileManager.label": {
-    "sourceHash": "21f1ff1"
+    "sourceHash": "3b11d71"
   },
   "commands.fileOpenTerminalHere.label": "Otevřít terminál zde",
   "@commands.fileOpenTerminalHere.label": {
@@ -967,6 +971,18 @@
   "commands.fileGetInfo.label": "{platform, select, macos {Informace} windows {Vlastnosti} other {Vlastnosti souboru}}",
   "@commands.fileGetInfo.label": {
     "sourceHash": "da65a65"
+  },
+  "commands.fileTellMeAbout.label": "Povězte mi o tom",
+  "@commands.fileTellMeAbout.label": {
+    "sourceHash": "0d5deaf"
+  },
+  "commands.fileTellMeAbout.description": "Zobrazí, odkud položka pochází, co to je a co by znamenalo její odstranění",
+  "@commands.fileTellMeAbout.description": {
+    "sourceHash": "66f0488"
+  },
+  "commands.aboutThisStopVerdict.label": "Zastavit komentář AI",
+  "@commands.aboutThisStopVerdict.label": {
+    "sourceHash": "0ffd7ae"
   },
   "commands.fileQuickLook.label": "{platform, select, macos {Rychlý náhled} other {Náhled}}",
   "@commands.fileQuickLook.label": {
@@ -1204,10 +1220,6 @@
   "@commands.selectionMcpSelectByNames.label": {
     "sourceHash": "8cfc75d"
   },
-  "commands.networkSelectHost.label": "Vybrat síťového hostitele",
-  "@commands.networkSelectHost.label": {
-    "sourceHash": "4a9ede5"
-  },
   "commands.serversShow.label": "Zobrazit servery",
   "@commands.serversShow.label": {
     "sourceHash": "092283a"
@@ -1215,6 +1227,10 @@
   "commands.serversTogglePin.label": "Připnout nebo odepnout server",
   "@commands.serversTogglePin.label": {
     "sourceHash": "7d800c8"
+  },
+  "commands.serversToggleShareParentRow.label": "Zobrazit nebo skrýt „..“ v kořenové složce této sdílené složky",
+  "@commands.serversToggleShareParentRow.label": {
+    "sourceHash": "91b0b2e"
   },
   "commands.serversDisconnect.label": "Odpojit server",
   "@commands.serversDisconnect.label": {
@@ -1224,6 +1240,14 @@
   "@commands.serversForgetSecret.label": {
     "sourceHash": "ed68566"
   },
+  "commands.serversSignInAs.label": "Přihlásit se k serveru jako…",
+  "@commands.serversSignInAs.label": {
+    "sourceHash": "ea3b934"
+  },
+  "commands.serversBrowseAsGuest.label": "Procházet server jako host",
+  "@commands.serversBrowseAsGuest.label": {
+    "sourceHash": "3120e52"
+  },
   "commands.serversEdit.label": "Upravit server…",
   "@commands.serversEdit.label": {
     "sourceHash": "a3282a7"
@@ -1232,17 +1256,9 @@
   "@commands.serversConnect.label": {
     "sourceHash": "6188f47"
   },
-  "commands.networkRefresh.label": "Znovu načíst síťové hostitele",
-  "@commands.networkRefresh.label": {
-    "sourceHash": "73966bd"
-  },
-  "commands.shareBack.label": "Zpět na seznam hostitelů",
-  "@commands.shareBack.label": {
-    "sourceHash": "42c44d5"
-  },
-  "commands.shareSelectShare.label": "Připojit se ke sdílené složce",
-  "@commands.shareSelectShare.label": {
-    "sourceHash": "6c48c8c"
+  "commands.shareMountBack.label": "Zrušit otevírání sdílené složky nebo se vrátit zpět",
+  "@commands.shareMountBack.label": {
+    "sourceHash": "ae57399"
   },
   "commands.volumeSelect.label": "Vybrat svazek",
   "@commands.volumeSelect.label": {
@@ -1356,13 +1372,13 @@
   "@commands.handler.openTerminalHere.dismiss": {
     "sourceHash": "48845bf"
   },
-  "commands.handler.openTerminalHere.openSettings": "Otevřít Nastavení",
+  "commands.handler.openTerminalHere.openSettings": "{platform, select, windows {Otevřít Nastavení} linuxGnome {Otevřít Předvolby} linuxKde {Nastavit Cmdr} other {Otevřít Nastavení}}",
   "@commands.handler.openTerminalHere.openSettings": {
-    "sourceHash": "ca381c1"
+    "sourceHash": "a28ffff"
   },
-  "commands.handler.openTerminalHere.appMissing": "Aplikace {app} už není nainstalovaná, proto se složka otevřela v Terminálu.",
+  "commands.handler.openTerminalHere.appMissing": "{platform, select, windows {Aplikace {app} už není nainstalovaná, proto Cmdr pro tuto složku vybral jinou terminálovou aplikaci.} other {Aplikace {app} už není nainstalovaná, proto se složka otevřela v Terminálu.}}",
   "@commands.handler.openTerminalHere.appMissing": {
-    "sourceHash": "770ded9"
+    "sourceHash": "d0acc66"
   },
   "commands.handler.openTerminalHere.appMissingUnnamed": "Tvoje terminálová aplikace už není nainstalovaná, proto se složka otevřela v Terminálu.",
   "@commands.handler.openTerminalHere.appMissingUnnamed": {
@@ -1371,6 +1387,10 @@
   "commands.handler.openTerminalHere.noPath": "Tato složka nemá cestu, kterou by terminál mohl otevřít.",
   "@commands.handler.openTerminalHere.noPath": {
     "sourceHash": "7851182"
+  },
+  "commands.handler.openTerminalHere.commandPromptNetworkFolder": "Příkazový řádek se nedá spustit v síťové složce. Vyberte PowerShell nebo Windows Terminal v Nastavení v části Navigace a operace se soubory, nebo sdílenou složku připojte jako síťovou jednotku s písmenem.",
+  "@commands.handler.openTerminalHere.commandPromptNetworkFolder": {
+    "sourceHash": "5c3fd61"
   },
   "commands.handler.openTerminalHere.launchRefused": "Cmdr nedokázal spustit tvou terminálovou aplikaci. Zkus ji jednou otevřít ručně a pak se vrať.",
   "@commands.handler.openTerminalHere.launchRefused": {

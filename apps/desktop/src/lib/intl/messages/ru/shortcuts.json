@@ -43,6 +43,10 @@
   "@shortcuts.scope.operationLog": {
     "sourceHash": "2c97965"
   },
+  "shortcuts.scope.tellMeAbout": "Расскажите об этом",
+  "@shortcuts.scope.tellMeAbout": {
+    "sourceHash": "0d5deaf"
+  },
   "shortcuts.scope.askCmdr": "Ask Cmdr",
   "@shortcuts.scope.askCmdr": {
     "sourceHash": "aafb1ce",
@@ -116,13 +120,9 @@
   "@shortcuts.conflict.takenByWindows": {
     "sourceHash": "ced2a90"
   },
-  "shortcuts.conflict.takenByLinuxDesktops": "Сочетание {combo} обычно занимает сама рабочая среда ({desktops}), поэтому оно может не доходить до Cmdr. Освободить его можно в настройках клавиатуры вашей рабочей среды.",
+  "shortcuts.conflict.takenByLinuxDesktops": "{platform, select, linuxGnome {Сочетание {combo} обычно занимает сама рабочая среда ({desktops}), поэтому оно может не доходить до Cmdr. Освободить его можно здесь: Параметры > Клавиатура > Просмотр и настройка комбинаций клавиш.} linuxKde {Сочетание {combo} обычно занимает сама рабочая среда ({desktops}), поэтому оно может не доходить до Cmdr. Освободить его можно здесь: Параметры системы > Клавиатура > Комбинации клавиш.} other {Сочетание {combo} обычно занимает сама рабочая среда ({desktops}), поэтому оно может не доходить до Cmdr. Освободить его можно в настройках клавиатуры вашей рабочей среды.}}",
   "@shortcuts.conflict.takenByLinuxDesktops": {
-    "sourceHash": "610146a"
-  },
-  "shortcuts.conflict.opensMenuBarMenu": "Сочетание {combo} открывает меню «{menu}» в строке меню Cmdr, поэтому до этой команды сочетание дойдет, только когда открыто диалоговое окно.",
-  "@shortcuts.conflict.opensMenuBarMenu": {
-    "sourceHash": "f4b330a"
+    "sourceHash": "8aefc0b"
   },
   "shortcuts.system.spotlight": "Spotlight",
   "@shortcuts.system.spotlight": {
@@ -332,8 +332,8 @@
   "@shortcuts.window.hideEmpty": {
     "sourceHash": "d3cb18e"
   },
-  "shortcuts.window.editInSettings": "Изменить сочетания клавиш в настройках",
+  "shortcuts.window.editInSettings": "{platform, select, windows {Изменить сочетания клавиш в параметрах} linuxGnome {Изменить сочетания клавиш в параметрах} linuxKde {Изменить сочетания клавиш в окне «Настроить Cmdr»} other {Изменить сочетания клавиш в настройках}}",
   "@shortcuts.window.editInSettings": {
-    "sourceHash": "847b526"
+    "sourceHash": "12661fd"
   }
 }

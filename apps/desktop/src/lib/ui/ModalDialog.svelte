@@ -3,6 +3,19 @@
     import type { Snippet } from 'svelte'
     import { notifyDialogOpened, notifyDialogClosed } from '#lib/tauri-commands/index.js'
     import { focusFirstField, trapFocus } from './focus-trap'
+    import { convention } from '#lib/platform/index.js'
+    import type { CommandScope } from '#lib/commands/types.js'
+    import { createAccessKeys, type AccessKeyTip } from './access-keys'
+    import {
+        commandPeriodCancels,
+        defaultButtonIn,
+        isButtonLike,
+        isCommandPeriod,
+        isDefaultButton,
+        isPlainEnter,
+        ownsReturn,
+        returnPressesTarget,
+    } from './dialog-keys'
     import { captureFocusOrigin, restoreFocus, type FocusOrigin } from './focus-restore'
     import { anchoredTopFor } from './modal-anchor'
     import { clampDragOffset, clampPointToArea, dragFrameOf } from './modal-drag'
@@ -35,9 +48,12 @@
         title: Snippet
         children: Snippet
         /**
-         * Action buttons, rendered in a right-aligned footer to match macOS.
-         * Put the primary action last (rightmost). When omitted, no footer renders
-         * (dialogs that own a custom button layout still place buttons in `children`).
+         * Action buttons, rendered in a right-aligned footer. Write them in macOS order, Cancel
+         * first and the primary action last; where the platform puts the affirmative button
+         * first (`dialogButtonOrder`), the row shows them reversed and Tab follows. Each button
+         * is its own child of the row (a wrapper around several flips as one). When omitted, no
+         * footer renders (dialogs that own a custom button layout still place buttons in
+         * `children`).
          */
         footer?: Snippet
         /**
@@ -46,6 +62,12 @@
          * only alongside `footer`; the buttons stay right-aligned.
          */
         footerLeading?: Snippet
+        /**
+         * One quiet line on a row of its own under the footer's buttons (a hint where to turn
+         * something on). Renders only alongside `footer`, so the buttons' row keeps its height
+         * and alignment.
+         */
+        footerNote?: Snippet
         /** MCP dialog tracking: sends notifyDialogOpened/Closed on mount/destroy */
         dialogId?: SoftDialogId
         role?: 'dialog' | 'alertdialog'
@@ -145,6 +167,12 @@
         opensOnItsOwn?: boolean
         /** A guarded dialog with no field whose bare letters answer it: they need no click or Tab first. */
         letterKeysAnswer?: boolean
+        /**
+         * The command scope of the dialog's own keys (`'Main window/Multi-rename'`). Its Alt+letter
+         * commands are the dialog's access keys already, so on a platform with access keys
+         * (`convention('accessKeys')`) no other control is given their letters.
+         */
+        keyScope?: CommandScope
         /** Renders × button and handles Escape key */
         onclose?: () => void
         /**
@@ -163,6 +191,7 @@
         children,
         footer,
         footerLeading,
+        footerNote,
         dialogId,
         role = 'dialog',
         draggable = true,
@@ -182,9 +211,42 @@
         startedBy,
         opensOnItsOwn = false,
         letterKeysAnswer = false,
+        keyScope,
         onclose,
         onescape,
     }: Props = $props()
+
+    /**
+     * Where the affirmative button goes (`#lib/platform` § Conventions). The footer is written in
+     * macOS order; Windows and KDE read it reversed, with Tab following (`focus-trap.ts`).
+     */
+    const affirmativeFirst = convention('dialogButtonOrder') === 'affirmativeFirst'
+
+    /** ⌘. cancels on the Mac, as Escape does (`dialog-keys.ts`; DETAILS § Platform conventions). */
+    const cancelsOnCommandPeriod = commandPeriodCancels()
+
+    /**
+     * Where the keytips are drawn while Alt is held: the stand-in for underlines where the
+     * Highlight API is missing (WebKitGTK; `access-keys.ts`).
+     */
+    let accessKeyTips = $state<AccessKeyTip[]>([])
+    /**
+     * Alt+letter access keys (`access-keys.ts`), on Windows and Linux; macOS has none. A dialog
+     * whose bare letters answer it (`letterKeysAnswer`) already has a key per button, shown on the
+     * button, so it gets no second set: one key scheme per dialog.
+     */
+    const accessKeys =
+        convention('accessKeys') !== 'none' && !untrack(() => letterKeysAnswer)
+            ? createAccessKeys({
+                  scope: () => dialogElement,
+                  layer: () => overlayElement,
+                  commandScope: () => keyScope,
+                  onTips: (tips) => {
+                      accessKeyTips = tips
+                  },
+              })
+            : null
+    onMount(() => accessKeys?.attach())
 
     /** Read once: a host's prop getter may read state that's already gone as the dialog comes down. */
     const guardedFor = untrack(() => startedBy)
@@ -495,9 +557,22 @@
 
     function handleOverlayKeydown(event: KeyboardEvent) {
         event.stopPropagation()
+        if (cancelsOnCommandPeriod && isCommandPeriod(event)) {
+            // ⌘. is the Mac's Escape. Pressed again as Escape from where it landed, so whatever
+            // answers Escape (a popover in the body, an `ownsKeyboard` dialog, this one) answers it.
+            // ❌ Never drop the `preventDefault`: unprevented, AppKit reads ⌘. as `cancelOperation:`,
+            // the same full-screen exit Escape's comment below guards against.
+            event.preventDefault()
+            const from = event.target instanceof Node ? event.target : overlayElement
+            from?.dispatchEvent(
+                new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }),
+            )
+            return
+        }
         // The consumer owns Escape and Enter (see `ownsKeyboard`); forward untouched.
         if (ownsKeyboard) {
             onkeydown?.(event)
+            accessKeys?.handleKeydown(event)
             return
         }
         if (event.key === 'Escape' && escapeAction) {
@@ -508,17 +583,49 @@
             escapeAction()
             return
         }
-        // When a button is focused (user Tab'd to it), let the browser activate
-        // that button on Enter instead of firing the dialog's default action.
-        // Without this, Tab'ing to Cancel and pressing Enter would still trigger
-        // Copy/Move/etc., which surprises users coming from Windows or the web. Plain Enter
-        // only: ⌘↩ is a dialog's own key from anywhere in it (Multi-rename's Rename, the
-        // Operation log's Roll back), a focused button included.
-        const plainEnter = !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey
-        if (event.key === 'Enter' && plainEnter && event.target instanceof HTMLButtonElement) {
+        // Plain Return only: ⌘↩ is a dialog's own key from anywhere in it (Multi-rename's
+        // Rename, the Operation log's Roll back), a focused button included.
+        if (isPlainEnter(event)) {
+            handleReturn(event)
             return
         }
         onkeydown?.(event)
+        // After the dialog's own keys: an Alt+letter it claimed (`defaultPrevented`) stays its own.
+        accessKeys?.handleKeydown(event)
+    }
+
+    /**
+     * Return, per `enterActivates` (DETAILS § Platform conventions). The dialog's `onkeydown` hears
+     * it first and claims it with `preventDefault()`; unclaimed, it presses the default button
+     * (`Button`'s `isDefault`). On a `focusedButton` desktop a focused button takes Return as its
+     * own press. On the Mac Return presses only the default button (Apple's HIG): on any other
+     * footer button it does nothing at all (no `onkeydown`, no press; Space presses the focused
+     * one). Someone who moved to Cancel and pressed Return meant to cancel, and mustn't start a
+     * Move or a Trash instead.
+     */
+    function handleReturn(event: KeyboardEvent) {
+        const target = event.target
+        // A focused button (Windows, Linux), or on the Mac a widget's own button or a body
+        // button (a recent path's row, a suggestion chip): the browser presses it.
+        if (returnPressesTarget(target)) return
+        // A field that owns Return (a new line, a list's row) keeps it; the dialog may still claim it.
+        if (ownsReturn(target)) {
+            onkeydown?.(event)
+            return
+        }
+        // A Mac footer button that isn't the default: Return does nothing, not even fall through
+        // to the default. Prevented, as the browser would press the focused button otherwise.
+        if (isButtonLike(target) && !isDefaultButton(target)) {
+            event.preventDefault()
+            return
+        }
+        onkeydown?.(event)
+        if (event.defaultPrevented) return
+        const defaultButton = defaultButtonIn(dialogElement)
+        if (defaultButton) {
+            event.preventDefault()
+            defaultButton.click()
+        }
     }
 
     /**
@@ -696,7 +803,13 @@
             {#if footer}
                 <div class="modal-footer">
                     {#if footerLeading}<div class="modal-footer-leading">{@render footerLeading()}</div>{/if}
-                    <div class="modal-footer-actions" bind:this={footerActionsElement}>{@render footer()}</div>
+                    <div
+                        class="modal-footer-actions"
+                        class:affirmative-first={affirmativeFirst}
+                        data-focus-order={affirmativeFirst ? 'reverse' : undefined}
+                        bind:this={footerActionsElement}
+                    >{@render footer()}</div>
+                    {#if footerNote}<div class="modal-footer-note">{@render footerNote()}</div>{/if}
                 </div>
             {/if}
         </div>
@@ -712,7 +825,12 @@
                 }}
             ></div>
         {/each}
-    </div>
+    </div>{#if accessKeys}{#each accessKeyTips as tip (tip.letter)}<span
+                class="access-key-tip"
+                aria-hidden="true"
+                style:left="{tip.x}px"
+                style:top="{tip.y}px">{tip.letter}</span
+            >{/each}{/if}
 </div>
 
 <style>
@@ -722,7 +840,7 @@
            region: the user can still drag the window while a dialog is open.
            `--titlebar-height` is per-window (see app.css § Window chrome). */
         inset: var(--titlebar-height) 0 0 0;
-        background: var(--color-overlay-light);
+        background: var(--color-dialog-scrim);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -994,7 +1112,7 @@
         align-items: center;
         gap: var(--spacing-sm);
         margin: 0;
-        font-size: var(--font-size-lg);
+        font-size: var(--font-dialog-title-size);
         font-weight: 600;
         color: var(--color-text-primary);
         text-align: left;
@@ -1060,6 +1178,10 @@
         justify-content: flex-end;
         gap: var(--spacing-md);
         padding: var(--spacing-dialog);
+        /* Windows' command space: its own fill under a separator line (ContentDialog) */
+        background: var(--color-dialog-footer-bg);
+        box-shadow: var(--shadow-dialog-footer);
+        border-radius: var(--radius-dialog-footer);
     }
 
     /* `margin-right: auto` eats the slack, so the buttons stay hard right no matter
@@ -1067,6 +1189,13 @@
     .modal-footer-leading {
         margin-right: auto;
         min-width: 0;
+    }
+
+    /* A row of its own under the buttons (the footer wraps), so the buttons' row keeps its height. */
+    .modal-footer-note {
+        flex-basis: 100%;
+        min-width: 0;
+        margin-top: calc(-1 * var(--spacing-xs));
     }
 
     /* The buttons are one row that never shrinks, never wraps, and never wraps a
@@ -1080,8 +1209,41 @@
         flex-wrap: nowrap;
         justify-content: flex-end;
         align-items: center;
-        gap: var(--spacing-md);
+        gap: var(--spacing-dialog-actions-gap);
         margin-left: auto;
         white-space: nowrap;
+    }
+
+    /* `dialogButtonOrder: affirmativeFirst` (Windows, KDE): the same buttons, affirmative first,
+       still hard right. Only the order flips; Tab follows it through `data-focus-order`. */
+    .modal-footer-actions.affirmative-first {
+        flex-direction: row-reverse;
+    }
+
+    /* An access key's keytip, drawn while Alt is held where underlines can't paint (no Highlight
+       API, `access-keys.ts`), centered on the bottom
+       edge of the control it presses. Never in the way of a click: Alt up, a key, or a pointer
+       press hides it. */
+    .access-key-tip {
+        position: absolute;
+        z-index: 1;
+        transform: translate(-50%, -50%);
+        padding: 0 var(--spacing-xs);
+        background: var(--color-bg-tertiary);
+        border: 1px solid var(--color-border-strong);
+        border-radius: var(--radius-xs);
+        color: var(--color-text-primary);
+        font-size: var(--font-size-xs);
+        font-weight: 600;
+        line-height: var(--font-line-height-flat);
+        pointer-events: none;
+    }
+
+    /* An access key's letter on GNOME and KDE, underlined in its label while Alt is held
+       (`access-keys.ts`), painted through the CSS Custom Highlight API so the label's text nodes,
+       which Svelte owns, stay untouched. `currentColor` keeps it the label's own color. */
+    :global(::highlight(cmdr-access-key)) {
+        text-decoration: underline;
+        text-decoration-color: currentColor;
     }
 </style>

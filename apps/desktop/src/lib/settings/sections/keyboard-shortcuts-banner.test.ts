@@ -5,10 +5,8 @@ import { BLOCKED_BY_DIALOGS } from '#lib/commands/while-dialog-open.js'
 import { sameOnAll } from '#lib/commands/platform-shortcuts.js'
 import {
   classifyConflict,
-  classifyMenuBarMnemonic,
   classifySystemShortcut,
   fixedKeyMessage,
-  menuBarMnemonicMessage,
   reservedByMacOsMessage,
   systemShortcutMessage,
 } from './keyboard-shortcuts-banner'
@@ -138,16 +136,19 @@ describe('classifySystemShortcut', () => {
     expect(classifySystemShortcut('Ctrl+Shift+K')).toBeNull()
   })
 
-  it('flags what a Linux desktop takes, naming every one that does', () => {
-    onTestFinished(withPlatform('linux'))
+  it('flags what the running Linux desktop takes, naming only it', () => {
+    onTestFinished(withPlatform('linux', 'gnome'))
     expect(classifySystemShortcut('Ctrl+Alt+→')?.reservation).toEqual({
       os: 'linux',
-      desktops: ['GNOME', 'Xfce', 'Cinnamon', 'Ubuntu'],
+      desktops: ['GNOME', 'Ubuntu'],
     })
-    expect(classifySystemShortcut('Alt+F4')?.reservation).toEqual({
-      os: 'linux',
-      desktops: ['GNOME', 'KDE Plasma', 'Xfce', 'Cinnamon', 'Ubuntu'],
-    })
+    // KDE and Xfce reserve Ctrl+F3; GNOME doesn't, so a GNOME user hears nothing.
+    expect(classifySystemShortcut('Ctrl+F3')).toBeNull()
+  })
+
+  it('names KDE Plasma alone on KDE', () => {
+    onTestFinished(withPlatform('linux', 'kde'))
+    expect(classifySystemShortcut('Alt+F4')?.reservation).toEqual({ os: 'linux', desktops: ['KDE Plasma'] })
   })
 })
 
@@ -175,51 +176,5 @@ describe('systemShortcutMessage', () => {
     expect(systemShortcutMessage('Ctrl+Alt+D', { os: 'linux', desktops: ['Ubuntu'] })).toBe(
       'On Ubuntu, the desktop usually takes Ctrl+Alt+D for itself, so the shortcut may never reach Cmdr. You can free it up in your desktop’s keyboard settings.',
     )
-  })
-})
-
-/**
- * On Linux GTK opens a bar menu on its title's `Alt+<letter>` before the page sees the key, except
- * while a modal surface holds the window's mnemonics off, so a binding there is dead outside one.
- */
-describe('classifyMenuBarMnemonic', () => {
-  const ENGLISH = [
-    { letter: 'f', menu: 'File' },
-    { letter: 'g', menu: 'Go' },
-  ]
-
-  it('warns on Linux for a title letter on a command outside a modal surface', () => {
-    onTestFinished(withPlatform('linux'))
-    expect(classifyMenuBarMnemonic('Alt+F', 'Main window/File list', ENGLISH)).toEqual({
-      kind: 'menuBarMnemonic',
-      menu: 'File',
-    })
-    expect(classifyMenuBarMnemonic('Alt+G', 'Operation queue window', ENGLISH)).toEqual({
-      kind: 'menuBarMnemonic',
-      menu: 'Go',
-    })
-  })
-
-  it('stays quiet for a modal surface, another letter, or another chord', () => {
-    onTestFinished(withPlatform('linux'))
-    expect(classifyMenuBarMnemonic('Alt+F', 'Main window/Search dialog', ENGLISH)).toBeNull()
-    expect(classifyMenuBarMnemonic('Alt+F', 'Command palette', ENGLISH)).toBeNull()
-    expect(classifyMenuBarMnemonic('Alt+Q', 'Main window/File list', ENGLISH)).toBeNull()
-    expect(classifyMenuBarMnemonic('Ctrl+Alt+F', 'Main window/File list', ENGLISH)).toBeNull()
-    expect(classifyMenuBarMnemonic('Alt+Shift+F', 'Main window/File list', ENGLISH)).toBeNull()
-  })
-
-  it('stays quiet off Linux, whose bars take no Alt+<letter> before the page', () => {
-    for (const platform of ['macos', 'windows'] as const) {
-      const undo = withPlatform(platform)
-      expect(classifyMenuBarMnemonic('Alt+F', 'Main window/File list', ENGLISH)).toBeNull()
-      undo()
-    }
-  })
-
-  it('names the key and the menu', () => {
-    const message = menuBarMnemonicMessage('Alt+F', 'File')
-    expect(message).toContain('Alt+F')
-    expect(message).toContain('File')
   })
 })

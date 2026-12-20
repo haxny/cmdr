@@ -1,0 +1,72 @@
+{
+  "macos": {
+    "dialogButtonOrder": "cancelFirst",
+    "enterActivates": "defaultButton",
+    "cancelKeys": "escapeOrCommandPeriod",
+    "accessKeys": "none",
+    "menuModel": "systemMenuBar",
+    "hiddenMenuBar": "none",
+    "contextMenus": "native",
+    "dropModifiers": "optionCopiesCommandMoves",
+    "standardFolderIcons": "accentTinted",
+    "screenReaders": ["voiceOver"],
+    "linuxDesktop": null,
+    "appFile": "appBundle"
+  },
+  "windows": {
+    "dialogButtonOrder": "affirmativeFirst",
+    "enterActivates": "focusedButton",
+    "cancelKeys": "escape",
+    "accessKeys": "underlinesAfterKeyboardUse",
+    "menuModel": "windowMenuBar",
+    "hiddenMenuBar": "showsOnAltOrF10",
+    "contextMenus": "inPage",
+    "dropModifiers": "controlCopiesShiftMoves",
+    "standardFolderIcons": "ownColors",
+    "screenReaders": ["jaws", "nvda", "narrator"],
+    "linuxDesktop": null,
+    "appFile": "exe"
+  },
+  "gnome": {
+    "dialogButtonOrder": "cancelFirst",
+    "enterActivates": "focusedButton",
+    "cancelKeys": "escape",
+    "accessKeys": "underlinesWhileAltHeld",
+    "menuModel": "primaryMenu",
+    "hiddenMenuBar": "f10OpensMainMenu",
+    "contextMenus": "native",
+    "dropModifiers": "controlCopiesShiftMoves",
+    "standardFolderIcons": "accentTinted",
+    "screenReaders": ["orca"],
+    "linuxDesktop": "gnome",
+    "appFile": "executable"
+  },
+  "kde": {
+    "dialogButtonOrder": "affirmativeFirst",
+    "enterActivates": "focusedButton",
+    "cancelKeys": "escape",
+    "accessKeys": "underlinesWhileAltHeld",
+    "menuModel": "windowMenuBar",
+    "hiddenMenuBar": "f10OpensMainMenu",
+    "contextMenus": "native",
+    "dropModifiers": "controlCopiesShiftMoves",
+    "standardFolderIcons": "accentTinted",
+    "screenReaders": ["orca"],
+    "linuxDesktop": "kde",
+    "appFile": "executable"
+  },
+  "otherLinux": {
+    "dialogButtonOrder": "cancelFirst",
+    "enterActivates": "focusedButton",
+    "cancelKeys": "escape",
+    "accessKeys": "underlinesWhileAltHeld",
+    "menuModel": "windowMenuBar",
+    "hiddenMenuBar": "f10OpensMainMenu",
+    "contextMenus": "native",
+    "dropModifiers": "controlCopiesShiftMoves",
+    "standardFolderIcons": "accentTinted",
+    "screenReaders": ["orca"],
+    "linuxDesktop": "other",
+    "appFile": "executable"
+  }
+}

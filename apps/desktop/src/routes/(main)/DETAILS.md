@@ -80,7 +80,7 @@ here:
   `await` after `startWindowServices`. Pinned by `window-services.test.ts`.
 - **The window hands out one dispatcher per road (`dispatchers`), and which one a caller gets is a correctness
   question.** The road is the dispatch's source, which the dialog gate and the cross-source dedup both read (§ The
-  dialog gate). The five user roads absorb a rejection: a few handlers reject on purpose, a user gesture has nobody to
+  dialog gate). The six user roads absorb a rejection: a few handlers reject on purpose, a user gesture has nobody to
   hand that to, and the handler has already said its piece in a toast, so the alternative is an unhandled rejection. The
   `mcp` one propagates it, and the MCP adapter is the one caller that needs it — several tools refuse BY rejecting
   (`select` naming a file that isn't in the listing, `pane.refresh` when a re-read outlives its wait), and the adapter
@@ -95,8 +95,15 @@ here:
   webview-keydown double fire. The source is the dispatch's own road (`ctx.source`). Same-source repeats (a user
   pressing a key twice) and the other roads (palette, MCP, mouse, explorer) always pass. Unit-tested with injectable
   time.
+- **`gesture-copy-guard.ts` ignores a FILE copy right after a double-click or a window drag** (§ Copy right after a
+  mouse gesture). Started by `window-services.ts`, read by the `edit.copy` handler.
 - **`+page.svelte` mounts Ask Cmdr's bulk-rename review beside the rail, but doesn't own it**: the rail owns its user
   decisions and the proposal's lifetime.
+- **`MainMenuBar.svelte` is the window's in-page menu bar off macOS** (`pageDrawsMenuBar()`), between the title bar and
+  the content, so it takes the panes' height from the top. It follows `get_menu_bar` live (`followMenuBar`), sends a
+  pick down `pick_menu_bar_item` (the native click's handler, so it reaches the frontend on the menu road), and goes
+  inert with `dialogsOnScreen()`'s dialog or palette bit, as the dialog gate does. It sits in a `<header>`, the window's
+  banner landmark off macOS (axe's `region` rule failed the bar outside one). `#lib/ui/DETAILS.md` § Command menus.
 
 ## Startup: showing the main window
 
@@ -198,6 +205,28 @@ Arg-carrying ids take a typed payload.
 focus sits inside `.error-pane` or a `[data-text-region]`, so copying an error message copies its text rather than the
 files selected behind it.
 
+### Copy right after a mouse gesture
+
+Selection utilities (PopClip-style) post a synthetic ⌘C right after a double-click or a drag, to grab the selected text.
+With no text selected, that reached the file copy: the cursor file replaced whatever was on the clipboard and "1 file
+copied" showed on every double-click on `..` and every window drag (ERR-YTH9K / ERR-7KEBV, the copy 1–115 ms after each
+gesture with no key press, 2026-11-26 bundles). So the `edit.copy` handler skips the FILE copy within
+`GESTURE_COPY_GUARD_MS` (500 ms) of one, and logs it at debug under `FE:user-action`.
+
+- **Only the file copy.** The check sits past the handler's two text branches (a focused field, then any text
+  selection), so a real text copy right after a double-click still copies. ❌ Don't move it into the core ahead of them.
+- **Only the keystroke roads** (`keyboard`, `menu`); the palette, MCP, and the other roads are deliberate picks.
+- **The gestures.** A left-button `mouseup` with `detail >= 2` on the window (capture phase), and the window's
+  `onMoved`: the title bar is a `data-tauri-drag-region`, so AppKit runs the drag and the webview never sees its
+  `mouseup`.
+- **Decision: a timing guard, ❌ not a synthesized-event check.** The ⌘C arrives as the native Edit > Copy accelerator,
+  same as a real one. Telling them apart needs the triggering CGEvent's source, and by the time the menu event reaches
+  `handle_menu_event`, `NSApp.currentEvent` can already be a later event (the same staleness `native_drag/mod.rs` works
+  around), so a source check there isn't reliable. Even a fresh one would miss a utility that posts at the HID level.
+  David accepted the trade (a real ⌘C within half a second of a double-click is ignored, cmdr-reports#126).
+- **In-page drags aren't guarded** (rubber-band select, then ⌘C, is a real fast flow), though a utility fires on them
+  too.
+
 ## The dialog gate
 
 Every command declares what it does while a dialog, an explorer overlay, or the palette is up: `whileDialogOpen` in
@@ -208,7 +237,11 @@ the answer is the same whichever road a command came in by.
 - **Each road has its own dispatcher**, bound once in `+page.svelte` (`dispatchers`, typed
   `Record<DispatchSource, CommandDispatcher>`, so a new road doesn't compile until it's wired). That's how the core
   knows the source, which both the gate and the cross-source dedup read. The menu road also carries the Dock menu, other
-  windows' `execute-command` emits, `view-mode-changed`, and `menu-sort`.
+  windows' `execute-command` emits, `view-mode-changed`, and `menu-sort`. An `execute-command` whose `road` is
+  `contextMenu` (a right-click row with an id the bar doesn't share, today "Tell me about this") takes the `contextMenu`
+  road: a single gesture, so it skips the keyboard+menu dedup and the menu claims, and the text-field gate lets it
+  through like the palette. One whose `road` is `barClick` (a row clicked on a bar the page draws, off macOS) takes the
+  `barClick` road the same way: a click, never a key (`listener-setup.ts`'s `dispatcherForRoad`).
 - **MCP is exempt**, so every MCP pane command (`select_volume`, `select`, `move_cursor`, `sort`, and the rest) runs
   behind an open dialog. Only the tools that start a file operation refuse, in Rust before they dispatch, with a typed
   `data.blockingDialog` (`#lib/file-explorer/pane/DETAILS.md` § "The operation-start gate"), and `dialog.confirm` acts
@@ -334,8 +367,8 @@ the pane and replies with where it came to rest, on the same wire shape as `mcp-
 
 1. Await the switch's `corrected`, so the folder the switch reopens (the one last used on the volume) is decided.
 2. Wait for the pane to go quiet (`mcp-nav-landing.ts`). It requires a NEW listing only when the landing differs from
-   where the pane was and the volume lists at all (`expectsNewListing`): re-selecting in place and the servers hub list
-   nothing new, and waiting for a listing there would burn the whole budget.
+   where the pane was and the volume lists at all (`expectsNewListing`): re-selecting in place and a search snapshot
+   list nothing new, and waiting for a listing there would burn the whole budget.
 3. Flush the pane state, then reply with `classifyVolumeLanding`'s outcome. Any folder on the selected volume counts as
    `navigated`.
 
@@ -546,8 +579,19 @@ dispatch path can't rely on the keydown bail.
   leaves the key unclaimed so the field gets it; the dispatch core refuses the menu road, because a bar accelerator
   (macOS's `F8`, `⇧F8`, `F6`, `⌥⌘V`) fires before the field sees the key: ⌥⌘V in the path bar or a rename editor once
   moved the clipboard's files, and `⌘⌫` trashed the selection. The menu event can't tell a click from a key, so a click
-  on File > Delete with a field focused does nothing too; the palette, the F-key bar, and MCP run them.
-  `text-field-gate.test.ts` walks every default key of every such command on all three OSes. Off macOS Move here's
+  on File > Delete with a field focused does nothing too on macOS; the palette, the F-key bar, and MCP run them. Off
+  macOS the page draws the bar and knows a click from a key, so a row clicked there (the `barClick` road) runs, while
+  every key stays refused: the command's own (`keyboard`, or `menu` from another window's
+  `pick_menu_bar_item(…, 'key')`) and the open menu's own keys (a stray Alt, then `f`, then `l` once opened Delete from
+  a field: review of #1281). `text-field-gate.test.ts` walks every default key of every such command on all three OSes.
+  A page bar's key from a menu opened over a text field takes its own road, `barKeyInTextField`, refused whatever has
+  focus when it lands: focus is read at dispatch, a backend round trip after the pick. Regression anchor (#1464): an
+  explorer effect pulled focus from the field into the file list while the bar's menu was open, so Alt, `f`, `l` trashed
+  the cursor file on the Linux E2E lane. The pick's target is where focus was when the menu opened
+  (`page_bar::BarPickOrigin`, `apps/desktop/src-tauri/src/menu/DETAILS.md` § The bar a page draws). The net is exactly
+  `FILE_MOVING_COMMAND_IDS` (delete, deletePermanently, move, pasteAsMove, undoTrash, removeDownload), no wider: a key's
+  pick from a field still runs duplicate, compress, makeOffline, rename, newFolder, and open on the cursor file, and a
+  CLICK on File > Delete over a field still acts on the cursor file, by design (review of #1281). Off macOS Move here's
   `Ctrl+Shift+V` is also the field's paste as plain text, which the bar only shows.
 - **The text-editing family while a dialog is open.** `edit.cut` / `edit.copy` / `edit.paste` / `selection.selectAll`
   declare `IN_TEXT_INPUTS_ONLY`, so the dialog gate (§ The dialog gate) lets them through with focus in a text input,

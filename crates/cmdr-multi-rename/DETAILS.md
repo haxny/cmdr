@@ -101,12 +101,18 @@ it today), "next step" chaining, and editing names in an editor.
 
 ## Session, preview, and apply (`session.rs`, `plan.rs`, `run.rs`)
 
-- Row statuses: `Ready`, `Unchanged` (same name), `InvalidName` (via `validate_filename`, plus `.` / `..`), `Duplicate`
-  (two rows get one folded name), `TargetExists` (a sibling that STAYS holds the folded name; siblings include hidden
-  entries), and `Missing` (the session's file left the folder; set by `session.rs`, never by `plan`). A batch row
-  renaming away frees its name, so chains and swaps preview as ready. Names fold as the Mac does, so a case-sensitive
-  volume gets over-cautious statuses; a block cascades (a blocked row stays, which can block the row renaming into it)
-  through a worklist, so a long chain stays linear.
+- Row statuses: `Ready`, `Unchanged` (same name), `InvalidName` (via `validate_filename` against the folder's
+  `NameRules`, read once at open through `Operations::name_rules_at`: a name the folder REFUSES, like `.` / `..`, one
+  past its length limit in its unit, or `12:30` on a stick a Linux driver writes), `Duplicate` (two rows get one folded
+  name), `TargetExists` (a sibling that STAYS holds the folded name; siblings include hidden entries), and `Missing`
+  (the session's file left the folder; set by `session.rs`, never by `plan`). A batch row renaming away frees its name,
+  so chains and swaps preview as ready. Names fold as the Mac does, so a case-sensitive volume gets over-cautious
+  statuses; a block cascades (a blocked row stays, which can block the row renaming into it) through a worklist, so a
+  long chain stays linear.
+- **A ready row may carry a `warning`** (`PreviewRow::warning`, a `PortabilityWarning`): the folder takes the name but
+  Windows won't read it as typed (`12:30` on a Mac's exFAT stick, `CON` on a share). It stays `Ready` and renames;
+  `settle` clears the warning off any row it blocks. `PreviewCounts::not_portable` / `not_portable_on_linux` count them
+  over every row, and the preview carries the folder's `name_format` for the words.
 - **Decision: a backend session holds the files, by name.**
   `open_multi_rename(listing, includeHidden, rows | null, sequence)` reads the pane's rows (`null`: every row the pane
   shows, which is what "all selected" and "nothing selected" both mean) through `Listings::selection_names`, refuses
@@ -158,10 +164,11 @@ it today), "next step" chaining, and editing names in an editor.
   its rename. Dropping a `Written` deletes the file, so close, eviction, and clear tidy up. The file is read outside the
   sessions lock. Ported from PR #386 (Jiri Slovacek), whose read-back was process-wide.
 - **Decision/Why: the Results folder is the user's alone.** `names_file::write` makes `multi-rename/` with mode `0700`
-  and refuses one that's a symlink, someone else's, or open to others; the file is `create_new` + `O_NOFOLLOW`, `0600`,
-  and a stale one is removed first only if it's a regular file. `read` won't follow a link or open a named pipe. Why: in
-  a shared `/tmp` on Linux, another account could pre-create the folder, plant a link at the guessable name so the write
-  overwrote the user's own file, swap in its own names, or read the user's (issue #546).
+  and refuses one that's a symlink, someone else's, or open to others; the file is `cmdr_fs::private_file::create_new`
+  (`O_EXCL`, `0600`; a user-only DACL on Windows), and a stale one is removed first only if it's a regular file. `read`
+  won't follow a link or open a named pipe. Why: in a shared `/tmp` on Linux, another account could pre-create the
+  folder, plant a link at the guessable name so the write overwrote the user's own file, swap in its own names, or read
+  the user's (issue #546).
 - Plain search: a `*` is lazy (`IMG_*_` ends at the first `_`) except a trailing one, which runs to the end. Search and
   names are composed (NFC) first, so `é` typed finds the decomposed `é` an SMB share stores.
 - A single search takes its replacement literally (`|` included); only a list pairs with a list. A list of nothing (`|`)
@@ -362,6 +369,11 @@ Ported from PR #386 (Jiri Slovacek), where it lived in `presets.rs`.
   pool the IPC commands' blocking work always ran on; the MCP tool passes its own `Handle::current()`.
 - **IPC-level deadlines stay in the hosts**: the desktop wraps each method in its `blocking_*` / `timeout_detached_*`
   budgets and the previews' `BlockingBudget`; a browser host calls the methods inline.
+- **The session's folder is a `std::path` value, and no bridge call**: `dir` (from the host's `open`) feeds only
+  `std::path` seams, `BulkRenameRow`'s `source` and `destination` (public, built here and by the app), the write
+  engine's `SourceFingerprint::capture_remote` / `capture_local`, and `rename_place`, so it types with them, ❌ never
+  alone (typing it alone adds a crossing per row). The Results file's path is the host's native `PathBuf`
+  (`results_path`), so `names_file.rs` holds no app path and crosses nothing.
 
 ## The public surface
 
@@ -397,8 +409,10 @@ upstream grows an equivalent, take theirs and shrink this.
 - The engine's own session-level cells over an in-memory volume are the demo's (`multi_rename_test.rs` there), and the
   Node smoke (`smoke-multi-rename.mjs`) is what proves the browser half: open, a media read to `done`, preview, apply,
   and undo on the real `.wasm`.
-- `chrono::Local` reads the offset from JS `Date` there (chrono's default `wasmbind`), and uuid's `js` feature comes
-  from `cmdr-fs`.
+- A modified time becomes a wall clock through `jiff::tz::TimeZone::system()` (`plan.rs::local_time`), which in the
+  browser asks the page's `Intl` for its zone only with jiff's `js` feature; the host turns that on
+  (`crates/cmdr-listing-wasm/DETAILS.md` § The build), as uuid's `js` comes from `cmdr-fs`. Without it the demo's dates
+  are UTC. Past year 9999 (an SMB FILETIME reaches 30,828) a modified time is no date: the row reads as undated.
 
 ## Tests
 

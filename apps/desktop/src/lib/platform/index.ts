@@ -1,15 +1,28 @@
 /**
- * Which OS this window runs on, and what that OS lets Cmdr offer, as the backend says, read
- * synchronously.
+ * Which OS this window runs on, what that OS lets Cmdr offer, and how its own apps behave
+ * (`conventions.ts`), as the backend says, read synchronously.
  *
- * The backend injects both into every webview before any script runs (the Rust `platform`
+ * The backend injects all three into every webview before any script runs (the Rust `platform`
  * module's `frontend.rs`), so a module may read them at load time. A context with no backend to
- * ask (a plain browser, Vitest) gets {@link FALLBACK_PLATFORM} and {@link NO_CAPABILITIES}.
+ * ask (a plain browser, Vitest) gets {@link FALLBACK_PLATFORM}, {@link NO_CAPABILITIES}, and the
+ * fallback platform's conventions.
  * Mechanics and the browser demo's answer: `DETAILS.md`.
  */
 import type { PlatformCapabilities } from '#lib/ipc/bindings.js'
 
 export type { PlatformCapabilities }
+
+export {
+  CONVENTIONS_GLOBAL,
+  CONVENTIONS_ON,
+  convention,
+  FALLBACK_CONVENTIONS,
+  linuxDesktop,
+  pageDrawsMenuBar,
+  platformConventions,
+  type ConventionsDesktop,
+  type PlatformConventions,
+} from './conventions.js'
 
 export type Platform = 'macos' | 'linux' | 'windows'
 
@@ -27,6 +40,27 @@ function isPlatform(value: unknown): value is Platform {
 export function getPlatform(): Platform {
   const injected = (globalThis as Record<string, unknown>)[PLATFORM_GLOBAL]
   return isPlatform(injected) ? injected : FALLBACK_PLATFORM
+}
+
+/**
+ * The global a `CMDR_MOCK_CONVENTIONS` dev run adds: the mocked desktop's OS, which only the copy
+ * reader follows, so the window speaks the words of the desktop whose conventions it shows.
+ */
+export const COPY_PLATFORM_GLOBAL = '__CMDR_COPY_PLATFORM__'
+
+/**
+ * The OS whose catalog branch this window's copy reads, and whose look the window wears
+ * ({@link getLook}): {@link getPlatform}, unless a dev run mocks another desktop's conventions. For
+ * the message runtime and `data-look` alone; ❌ never for a capability, a key, or a habit.
+ */
+export function getCopyPlatform(): Platform {
+  const mocked = (globalThis as Record<string, unknown>)[COPY_PLATFORM_GLOBAL]
+  return isPlatform(mocked) ? mocked : getPlatform()
+}
+
+/** Whose OS look the menus and controls wear (`app-menu.css`, `app-controls*.css`): {@link getCopyPlatform}'s. */
+export function getLook(): Platform {
+  return getCopyPlatform()
 }
 
 export function isMacOS(): boolean {
@@ -58,15 +92,18 @@ export const NO_CAPABILITIES: Readonly<PlatformCapabilities> = Object.freeze({
   dockPin: false,
   cliCommand: false,
   overlayTitleBar: false,
+  windowMaterial: false,
   imageIndexing: false,
   localNetworkPermission: false,
   localAi: false,
   safeSaveFiles: false,
   appBundles: false,
   fullScreen: false,
+  hideableMenuBar: false,
   homebrewCask: false,
   globalShortcuts: false,
-  processDiagnostics: false,
+  memoryDiagnostics: false,
+  cpuDiagnostics: false,
 })
 
 /**
@@ -90,12 +127,14 @@ export function hasCapability(capability: Capability): boolean {
 }
 
 /**
- * Writes `data-platform` on `<html>`, and `data-overlay-title-bar` where the page draws the title
- * bar, so CSS can follow both (`app.css` § Window chrome). Called once per window, before the first
- * route renders (`hooks.client.ts`).
+ * Writes `data-platform` on `<html>`, `data-look` ({@link getLook}),
+ * and `data-overlay-title-bar` where the page draws the title bar, so CSS can follow them
+ * (`app.css` § Window chrome). Called once per window, before the first route renders
+ * (`hooks.client.ts`).
  */
 export function applyPlatformAttributes(root: HTMLElement = document.documentElement): void {
   root.dataset.platform = getPlatform()
+  root.dataset.look = getLook()
   if (hasCapability('overlayTitleBar')) root.dataset.overlayTitleBar = ''
   else delete root.dataset.overlayTitleBar
 }

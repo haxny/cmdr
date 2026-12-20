@@ -123,7 +123,10 @@ fn a_destination_on_a_live_volume_stages_where_it_was_named() {
     let group = get_group(&conn, report.groups[0].group_id)
         .expect("read")
         .expect("exists");
-    assert_eq!(group.destination.as_deref(), Some("/Volumes/testshare-1/documents"));
+    assert_eq!(
+        group.destination.as_ref().map(|p| p.as_str()),
+        Some("/Volumes/testshare-1/documents")
+    );
     assert_eq!(group.destination_volume_id.as_deref(), Some("lan"));
 
     // `volumeId` is optional: a bare path lands on the live volume holding it.
@@ -136,6 +139,33 @@ fn a_destination_on_a_live_volume_stages_where_it_was_named() {
 }
 
 // ── A place that can't ────────────────────────────────────────────────────────
+
+/// ❗ #1518: a Samba GUID is the NetBIOS name (here `raspberrypi`), so a live box with
+/// the sleeping one's name and share name is no sibling: the place refuses, ❌ never
+/// re-addressed onto the wrong box.
+#[test]
+fn a_name_derived_guid_never_re_addresses_a_place() {
+    const SAMBA_BOX: &str = "70736172-6562-7272-7970-690000000000";
+    let mut facts = local_facts();
+    for (id, mount, live) in [("ts", "testshare", false), ("lan", "testshare-1", true)] {
+        facts.volumes.push(share(
+            id,
+            mount,
+            live,
+            (SAMBA_BOX, GuidProof::Authenticated),
+            "testshare",
+            "test_user_3",
+        ));
+    }
+    let call = move_into(json!({ "volumeId": "ts", "path": "/Volumes/testshare/documents" }));
+
+    let (_, field, miss) = location_miss(&call, &facts);
+    assert_eq!(
+        (field, miss.miss),
+        (PlaceField::Destination, MissToken::VolumeNotConnected)
+    );
+    assert_eq!(miss.same_share_as.as_deref(), Some(&[][..]));
+}
 
 /// The whole call refuses, the group before it included, so nothing waits on the user that
 /// approval would only refuse.
@@ -271,7 +301,10 @@ fn a_dead_volume_with_a_signed_in_sibling_is_stored_on_the_sibling() {
     let group = get_group(&conn, report.groups[0].group_id)
         .expect("read")
         .expect("exists");
-    assert_eq!(group.destination.as_deref(), Some("/Volumes/testshare-1/documents"));
+    assert_eq!(
+        group.destination.as_ref().map(|p| p.as_str()),
+        Some("/Volumes/testshare-1/documents")
+    );
     assert_eq!(group.destination_volume_id.as_deref(), Some("lan"));
 }
 
@@ -566,7 +599,7 @@ fn conversation_179_files_onto_the_live_lan_share_or_refuses_whole() {
         .expect("exists");
     assert_eq!(group.destination_volume_id.as_deref(), Some(LAN));
     assert_eq!(
-        group.destination.as_deref(),
+        group.destination.as_ref().map(|p| p.as_str()),
         Some(format!("/Volumes/testshare-1/{INVOICES}").as_str())
     );
 

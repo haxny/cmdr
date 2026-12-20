@@ -2,8 +2,8 @@
 //! back as the volume answered it, a cancel or a timeout keeps nothing, and a
 //! path that leads into nothing locked is a typed refusal.
 
+use cmdr_fs::app_path::AppPath;
 use std::future::Future;
-use std::path::Path;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -116,7 +116,7 @@ impl Volume for LockedStub {
         self.inner.name()
     }
 
-    fn root(&self) -> &Path {
+    fn root(&self) -> &AppPath {
         self.inner.root()
     }
 
@@ -130,7 +130,7 @@ impl Volume for LockedStub {
 
     fn list_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
         self.inner.list_directory(path, on_progress)
@@ -138,7 +138,7 @@ impl Volume for LockedStub {
 
     fn get_metadata<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
         self.inner.get_metadata(path)
     }
@@ -229,7 +229,7 @@ async fn an_unlock_past_its_budget_times_out_and_keeps_nothing() {
     let cancel = tokio_util::sync::CancellationToken::new();
     let answer = unlock_within(
         &id,
-        Path::new("/repo"),
+        "/repo",
         "hunter2".to_string(),
         true,
         &cancel,
@@ -251,7 +251,7 @@ async fn a_cancelled_unlock_answers_cancelled_and_keeps_nothing() {
 
     let unlocking = unlock_within(
         &id,
-        Path::new("/repo"),
+        "/repo",
         "hunter2".to_string(),
         true,
         &cancel,
@@ -279,7 +279,7 @@ async fn a_cancel_right_after_the_answer_forgets_and_files_nothing() {
 
     let answer = unlock_within(
         &id,
-        Path::new("/repo"),
+        "/repo",
         "hunter2".to_string(),
         true,
         &cancel,

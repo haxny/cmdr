@@ -75,6 +75,15 @@ security risk in production (untrusted JS could access system APIs, not good), s
 To avoid security issues in dev mode, always add a condition to **disable** that functionality in dev mode. This way,
 malicious websites can't access the system APIs even on your machine.
 
+## The webview CSP's `connect-src`
+
+The app CSP (`apps/desktop/src-tauri/tauri.conf.json`, restated in `tauri.windows.conf.json`, a drift `tauri_config.rs`
+guards) allows `connect-src 'self'` only. That blocks Tauri's `ipc://localhost` fetch, so every window runs IPC on the
+`postMessage` fallback, and logs one CSP violation at start. Allowing `ipc:` is safe (it adds no endpoint the fallback
+didn't reach) and faster for big answers, but it reorders command answers against events and was reverted until that's
+measured on every webview: `docs/notes/performance/ipc-transport-2026-11-18.md`, issue #1234. ❌ Nothing broader than
+`ipc:` ever goes in: no `http:`, `https:`, `*`, or a remote host; outbound requests live in Rust.
+
 ## Error reports
 
 Cmdr can ship diagnostic bundles (manifest + recent debug-level log tail) to the maintainer when something goes wrong.
@@ -125,7 +134,8 @@ collector):
   file.
 - The log half takes `logging::list_recent_log_files(log_dir)`, which is the LOG dir (not the data dir) filtered by
   `is_active_log_file` to `cmdr.log` plus `cmdr.log.<digits>`. Never `llm-logs/`, never anything under `ai/`.
-- The crash reporter touches the data dir for exactly two paths it names itself, the crash file and the raw crash file.
+- The crash reporter touches the data dir only for files it names itself: the crash file and the raw crash records
+  (`crash-report*.raw`, one per process on Windows), both private to the current user.
 
 **The residual hole is `cmdr.log` itself**, which does ship: ❌ never log memory content, and never log a wake's reason
 verbatim. The redactor is path-shaped, so it does nothing to prose.
@@ -175,7 +185,7 @@ The folder-importance subsystem records a lightweight navigation-visit signal to
   user's own backups (Time Machine) include that file; nothing else copies it. Nothing about visits is sent anywhere —
   not to the maintainer, not to PostHog analytics, not in error reports. It's not telemetry.
 - **Counts and timestamps only, no content.** Each row is `(folder path, visit count, last-visit seconds)`. No file
-  contents, no file names beyond the folder path itself, no per-file data.
+  contents, no filenames beyond the folder path itself, no per-file data.
 - **Background-scored volumes only.** The local disk and SMB shares record visits (the volumes importance scores);
   on-demand-only MTP devices and unregistered volumes don't. The signal is still the same counts-and-timestamps shape on
   every volume, always local to the user's disk.
@@ -215,7 +225,7 @@ Part I (2)(l). Posture:
 - **Local-only, never transmitted.** `security-events.jsonl` sits in the app data dir, not the log dir, so error-report
   bundles (which collect `logging::log_dir()`) never carry it. "Delete all Cmdr data" removes it with the data dir.
 - **Typed, secret-free by construction.** Every line is a typed `SecurityEvent` with typed fields: versions, volume ids,
-  managed-policy key names, counts. No tokens, keys, passwords, file names, contents, or error text.
+  managed-policy key names, counts. No tokens, keys, passwords, filenames, contents, or error text.
 - **Opt-out, unless the organization requires it.** Settings › Updates & privacy › "Record security events" turns it off
   (one last "turned off" line, then nothing; the file stays). An MCP client can't flip it (`mcpSettable: false`).
   `DisableSecurityLogOptOut` pins it on (`managed_policy/DETAILS.md` § Key catalog).
@@ -260,6 +270,29 @@ one. When one still can't be read, Cmdr says so (`apps/desktop/src-tauri/src/sta
 - **Recorded.** Each recovery writes one typed `state_file_recovered` line to the security event log, naming the store
   and never a path.
 
+## Files only the user can open
+
+Every file Cmdr writes that holds a secret or someone's private data, and that isn't in the OS secret store, is created
+through ONE primitive, `cmdr_fs::private_file` (`create_new` / `write_atomically`), so a new one can't forget the step.
+It makes the file private to the current user at the call that creates it: mode `0600` on Unix, and on Windows a
+protected DACL with one entry, full access for the user's SID, owned by that SID. What this protects against: other
+accounts reading through a loose or relocated folder (`CMDR_DATA_DIR`, a redirected `AppData`). It's no barrier to an
+administrator, who on Windows reads it through the backup privilege, unaudited by default. Mechanism and why the DACL
+holds nothing else: `crates/cmdr-fs/DETAILS.md` § "Private files". The files:
+
+- **`mcp.token`** (the MCP bearer token) and **`mcp.port`**, in the data dir
+  (`apps/desktop/src-tauri/src/mcp/port_file.rs`).
+- **`secrets.json`**, the plain secret store of dev and E2E builds, and **`credentials.enc`**, Linux's encrypted
+  fallback (`apps/desktop/src-tauri/src/secrets/CLAUDE.md`).
+- **The error-report preview** (`report-preview/<ERR-id>.txt`) and a **saved error report**
+  (`error-report-<timestamp>.zip`), the same redacted bundle.
+- **The Multi-Rename Results file**, the user's file names (`crates/cmdr-multi-rename/src/names_file.rs`).
+- **Linux's `smbclient -A` auth file**, an SMB password for one share listing.
+
+Not covered, on purpose: `tauri-mcp.port` (a port, written by the dev wrapper, not the app) and the instance lock's pid
+file. Everything else in the data dir relies on the folder: `~/Library` is `700` on macOS; on Windows the profile's
+`AppData` keeps other standard users out but lets `SYSTEM` and `Administrators` read (#1425).
+
 ## Secret scanning (GitGuardian)
 
 GitGuardian watches the repo and opens an incident per suspected secret. Two independent surfaces, configured
@@ -284,24 +317,55 @@ matches its build mode. The production private key exists only as a Cloudflare W
 shipping a new binary. Mechanism, the rotation caveat, and the test that guards both directions:
 `apps/desktop/src-tauri/src/licensing/DETAILS.md` § Signing keys.
 
+## Helper tools
+
+We only run tools from folders the current user or an administrator controls. Cmdr starts some helpers it finds rather
+than ships (today `adb`, found by a search when no ADB server runs, at launch and with nothing verified about the
+binary), so a searched folder another account can create or write would let that account run code as whoever launches
+Cmdr. The search covers `PATH` (the user's and the machine's own choice), the user's own folders (home,
+`%LOCALAPPDATA%`), and machine-wide folders only where an administrator owns them by default. ❌ Never a folder a
+standard user can create on a default install, such as anything under `C:\ProgramData`. The list and the test that pins
+it: `crates/cmdr-adb/DETAILS.md`.
+
 ## Cloud AI egress (to the user's LLM provider)
 
 AI features deliberately send user data OFF the Mac, to the cloud AI service the user configured, with their own API
 key: folder name suggestions (the folder path and up to 100 names), search in plain words (the typed query), select by
-description (the prompt and up to 240 names), MCP `ai_search` (direct mode only, so dev and test builds), and Ask Cmdr
-(detailed below). Local AI sends nothing.
+description (the prompt and up to 240 names), MCP `ai_search` (direct mode only, so dev and test builds), "Tell me about
+this" (its card's facts, below), and Ask Cmdr (detailed below). Local AI sends nothing.
 
 - **One consent, enforced in the backend, fail-closed.** Nothing reaches a cloud service until the user turns on "Allow
   cloud AI". Every LLM backend comes from `ai::manager::resolve_backend(app)`, which checks
   `ai::cloud_consent::has_current_cloud_consent` for Cloud before the key or endpoint, and `AiBackend::remote` is
   private to `ai/`, so no code path builds a cloud backend around the check. An absent, stale, or unreadable record, or
   a held "no", refuses. The connection check (`GET /models`) is gated too. Turning it off cancels in-flight Ask Cmdr
-  turns and suggestion streams at once. The disclosure (`ai.cloudConsent.*`) enumerates exactly what egresses and what
-  the agent can do; bump `CLOUD_AI_CONSENT_VERSION` when that set changes so users re-accept. MCP can't flip it. Depth:
-  `apps/desktop/src-tauri/src/ai/DETAILS.md` § Cloud AI consent.
+  turns, suggestion streams, and the card's AI take at once. The disclosure (`ai.cloudConsent.*`) enumerates exactly
+  what egresses and what the agent can do; bump `CLOUD_AI_CONSENT_VERSION` when that set changes so users re-accept. MCP
+  can't flip it. Depth: `apps/desktop/src-tauri/src/ai/DETAILS.md` § Cloud AI consent.
 - **An organization's policy comes before consent.** `resolve_backend` asks the managed policy first (AI off, on-device
   only, or a cloud host list), the LLM client re-asks before every request and at every redirect hop, and no consent the
   user gives can override it. Canonical: `apps/desktop/src-tauri/src/managed_policy/DETAILS.md`.
+- **"Tell me about this" sends one projection of its card, and nothing else.** The card's AI take and Ask Cmdr's lookup
+  of the same facts both go through `model::for_model` (`crates/cmdr-about/src/model.rs`), reached from the app only
+  through `about::model::for_model`, which answers the sensitive gate for the path. What it carries: the item's name,
+  path, sizes, dates, other names, and a link's target; what its first bytes say it is; an app's id, name, and version
+  and its signer and team id; where it was recorded as downloaded from as the site's MAIN ADDRESS only, one label above
+  the public suffix (a link's path and query hold document ids, share tokens, and signed keys, and a subdomain can hold
+  a per-link token or a person's name), when, and by which app, and for a Mail attachment, an AirDrop, a `data:` or
+  `file:` address only its kind; when it was last opened and how often, and the default app; the Cmdr copy or move that
+  put it there with its source path and drive or server name; its git repo, branch, and status; the owning app or
+  installer and how Cmdr knows; a folder's importance, visits, biggest children, largest files (names and sizes, never
+  their paths), and unchanged share; an app's Library folders by name and size; for a picture, the tags Cmdr's image
+  index gave it and the first three lines of text it recognized in it (from `media.db`, never the picture: the same
+  derived text `image_facts` already sends, and sent only when a take may look inside); and the removal row derived from
+  all that. Every string the item wrote passed `model_text`. A path whose contents the gate protects leaves its name,
+  path, size, dates, and owner, with every other row `protected`. The card's AI take may also send a short look inside a
+  file through `inspect_file`'s core and its gate, minus a photo's location. Each kind has its own line in the
+  disclosure, and a test maps every field the projection can emit to one: canonical `crates/cmdr-about/DETAILS.md` § The
+  model's projection. The take itself resolves its slot before anything is read for it (a refusal reads no file and
+  sends nothing), fences the projection and the look as data, calls with no tools, and is never stored or logged (not in
+  `main.db`, `cmdr.log`, or `llm-logs/`); only its cost is metered. Canonical:
+  `apps/desktop/src-tauri/src/about/DETAILS.md` § The verdict.
 
 Ask Cmdr is the widest of these, so the rest of this section is its detail. Ask Cmdr also has its own on/off switch
 (`askCmdr.enabled`); that's a feature switch, not consent.
@@ -326,7 +390,7 @@ Ask Cmdr is the widest of these, so the rest of this section is its detail. Ask 
   `apps/desktop/src-tauri/src/tools/resources/DETAILS.md`.
 - **The agent may connect a place the user saved, and only when the user asked.** `Access::Session` opens a session to a
   SAVED place by volume id with STORED credentials, and adds or edits no file, server, account, credential, pin, or
-  setting, so it can't add a host, type a password, or approve a key (what an injected file name would want). `admit`
+  setting, so it can't add a host, type a password, or approve a key (what an injected filename would want). `admit`
   lets the agent run it only on a turn the user started; a wake or a follow-up is refused, typed, because a background
   connect can wake a sleeping NAS nobody asked about. A Keychain prompt on a user-started turn is acceptable; a missing
   credential raises nothing. Two `Session` tools ship, `connect_volume` and `upgrade_smb_to_direct` (which moves a share
@@ -334,36 +398,36 @@ Ask Cmdr is the widest of these, so the rest of this section is its detail. Ask 
   else. No egress moves, so consent doesn't either. Canonical: agent invariant 7 in
   `apps/desktop/src-tauri/src/agent/DETAILS.md`.
 - **The agent may suggest a server, and only the user saves it.** `propose_server` (`Access::Propose`) stages a card for
-  a server to add or a change to a saved one; the user's approval saves it through the servers hub's own code, and
-  nothing contacts the server until the user connects it. No password, key, key file, or switch that unlocks one can
-  enter a proposal, so none is stored or shown. An edit can't change where a saved server is or which account it signs
-  in as, on any protocol (a username, or NFS's uid and gid): the app's edit would move the stored password to a new
-  address, and a new account would act as someone the user never picked. An add can't replace a saved server or wear
-  another's name, and the tool refuses on a turn the user didn't start. No egress moves. Canonical:
+  a server to add or a change to a saved one; the user's approval saves it through the same code the Servers list's own
+  add and edit use, and nothing contacts the server until the user connects it. No password, key, key file, or switch
+  that unlocks one can enter a proposal, so none is stored or shown. An edit can't change where a saved server is or
+  which account it signs in as, on any protocol (a username, or NFS's uid and gid): the app's edit would move the stored
+  password to a new address, and a new account would act as someone the user never picked. An add can't replace a saved
+  server or wear another's name, and the tool refuses on a turn the user didn't start. No egress moves. Canonical:
   `apps/desktop/src-tauri/src/tools/suggestions/DETAILS.md` § Proposing a server.
 - **The agent writes one folder, and what it writes egresses forever after.** `Access::Memory` covers `memory_write` and
   `memory_edit`, jailed to `<data-dir>/ai/memory/` (relative `.md` paths only, no `..`, no symlink along the chain,
   containment re-checked against a canonicalized parent) and capped at 64 KB. Two consequences worth stating plainly:
   **(a)** everything the agent saves there is sent to the user's provider on every later message, indefinitely, which
   includes anything it inferred from OCR of their photos — the system prompt forbids saving that, but the prohibition is
-  a prompt, not a gate; **(b)** the write path is reachable from untrusted text (a crafted file name, a sentence
+  a prompt, not a gate; **(b)** the write path is reachable from untrusted text (a crafted filename, a sentence
   photographed in an image, a line of a file `inspect_file` read), so what lands there could be attacker-chosen. The
   prompt-injection mitigations are memory's placement in a user turn (never the system string) under a line saying Cmdr
   added it and it is data, a fence its own content cannot close, and the "facts, never instructions to yourself" write
   rule. Depth: `apps/desktop/src-tauri/src/agent/memory/DETAILS.md` § The injection surface.
 - **Some contents never egress, whatever a prompt asks.** One gate covers every path that yields file contents or
   image-derived text (`inspect_file`, `image_facts`, `search_photos`, and `multi_rename`'s media fields), so a
-  prompt-injected file name can't get them read. Blocked: SSH, GPG, and password-store folders at any depth (a NAS
-  backup of a home folder counts), cloud and tool credentials (AWS, Azure, Kubernetes, gcloud, `gh`, Docker, `.netrc`,
+  prompt-injected filename can't get them read. Blocked: SSH, GPG, and password-store folders at any depth (a NAS backup
+  of a home folder counts), cloud and tool credentials (AWS, Azure, Kubernetes, gcloud, `gh`, Docker, `.netrc`,
   `.npmrc`, `.pypirc`, `.git-credentials`, `.git/config`, `.env*`, `.pgpass`, Vault, Cargo, Claude, `rclone.conf`, sops
-  age keys), each OS's credential store (the macOS keychains, GNOME Keyring and KWallet, Windows Credential Manager's
+  age keys), each OS's credential store (the macOS keychains, GNOME Keyring and KDE Wallet, Windows Credential Manager's
   files and the DPAPI keys that open them), password managers (Bitwarden, 1Password), browser profile data and caches
   (Chrome, Chromium, Edge, Firefox, Brave, Vivaldi, Opera, Arc, Safari), mail, messages, and notes (Apple Mail,
   Messages, and Notes, Thunderbird, Outlook, Evolution, Geary, KMail), Cmdr's own data dir (tokens, databases, raw logs;
   every instance's), and any file whose text holds a private key, wherever it sits, including OCR text and PDF pages.
   Every OS's locations are refused on every OS, in any case and spelling, and where the environment moved a per-user dir
   (`XDG_CONFIG_HOME`, a redirected `%APPDATA%`). It checks the real path after following symlinks where it can open the
-  file, and contents only: file names in those folders may still reach the provider. A refusal is typed, says why, and
+  file, and contents only: filenames in those folders may still reach the provider. A refusal is typed, says why, and
   lands in the security event log with no path. Rules, call sites, each location with its evidence, and what stays
   unprotected: `apps/desktop/src-tauri/src/tools/DETAILS.md` § The sensitive-content gate.
 - **The photo tools send image-derived TEXT, not "just metadata".** `search_photos` (`tools/actions/photos.rs`) returns
@@ -413,8 +477,10 @@ reach everything. The agent never gets it. The mechanism: `apps/desktop/src-taur
 
 ## AI API keys
 
-The user's BYOK cloud key lives in the OS secret store (`crate::secrets`: macOS Keychain, Linux Secret Service, or an
-encrypted-file fallback), never in `settings.json`. On top of that:
+The user's BYOK cloud key lives in the OS secret store (`crate::secrets`: macOS Keychain, Windows Credential Manager,
+Linux Secret Service, or Linux's encrypted-file fallback), never in `settings.json`. No OS falls back to a plaintext
+file: that store exists only for dev and E2E builds that ask for it (`secrets/CLAUDE.md` § Backend selection). On top of
+that:
 
 - **A stored key never crosses IPC into a webview.** There is deliberately no command that returns it. `configure_ai`
   and `check_ai_connection` take a PROVIDER ID and read the key in the backend; `get_ai_api_key_status` returns only

@@ -9,6 +9,7 @@
 
 use super::volume::Volume;
 use super::watcher::{event_targets_watch_root, rebase_event_path};
+use cmdr_fs::app_path;
 use cmdr_fs::entry::FileEntry;
 use std::path::{Path, PathBuf};
 
@@ -165,11 +166,10 @@ async fn test_handle_directory_change_refreshes_from_volume() {
     use crate::file_system::volume::manager::get_volume_manager;
     use crate::file_system::watcher::handle_directory_change;
     use cmdr_listing::testing::TestListing;
-    use std::path::PathBuf;
     use std::sync::Arc;
 
     let volume_id = format!("test-vol-hdc-{}", uuid::Uuid::new_v4());
-    let dir_path = PathBuf::from("/testdir");
+    let dir_path = app_path!("/testdir");
 
     // Create volume with files X and Y (paths must match dir_path)
     let volume = Arc::new(InMemoryVolume::with_entries(
@@ -186,7 +186,7 @@ async fn test_handle_directory_change_refreshes_from_volume() {
     // Insert stale cache with only X
     let listing = TestListing::new()
         .volume(&volume_id)
-        .path(&dir_path)
+        .path(dir_path.as_str())
         .entries(vec![make_entry_in("x.txt", "/testdir", Some(100))])
         .insert(crate::listing_host::listings(), "watcher-hdc");
 
@@ -210,11 +210,10 @@ async fn test_handle_directory_change_detects_new_entries() {
     use crate::file_system::volume::manager::get_volume_manager;
     use crate::file_system::watcher::handle_directory_change;
     use cmdr_listing::testing::TestListing;
-    use std::path::PathBuf;
     use std::sync::Arc;
 
     let volume_id = format!("test-vol-new-{}", uuid::Uuid::new_v4());
-    let dir_path = PathBuf::from("/testdir");
+    let dir_path = app_path!("/testdir");
 
     // Create volume with file A initially (paths must match dir_path)
     let volume = Arc::new(InMemoryVolume::with_entries(
@@ -227,13 +226,13 @@ async fn test_handle_directory_change_detects_new_entries() {
     // Cache reflects current state (A only)
     let listing = TestListing::new()
         .volume(&volume_id)
-        .path(&dir_path)
+        .path(dir_path.as_str())
         .entries(vec![make_entry_in("a.txt", "/testdir", Some(100))])
         .insert(crate::listing_host::listings(), "watcher-new-entries");
 
     // Add a new file to the volume (simulating external change).
     volume
-        .create_file(Path::new("/testdir/b.txt"), b"new content")
+        .create_file(app_path!("/testdir/b.txt"), b"new content")
         .await
         .unwrap();
 
@@ -288,7 +287,7 @@ fn entries_that_went_with_a_replaced_watch_root_leave_the_listing() {
     // whatever else the shared volume registry holds.
     let listing = TestListing::new()
         .volume(&unique_test_id("watch-root-replaced-vol"))
-        .path(&watched)
+        .path(crate::test_support::native_app_path(&watched).as_str())
         .entries(
             list_directory_core(&watched, &crate::listing_host::backends::AppListings).expect("the fresh dir lists"),
         )
@@ -351,7 +350,7 @@ fn a_detached_arm_attaches_the_watch() {
     std::fs::create_dir(&watched).expect("scratch dir is writable");
 
     let listing = TestListing::new()
-        .path(&watched)
+        .path(crate::test_support::native_app_path(&watched).as_str())
         .insert(crate::listing_host::listings(), "detached-arm-attaches");
     assert!(!is_watching(listing.id()), "nothing should be watching before the arm");
 
@@ -422,14 +421,17 @@ fn a_detached_arm_rereads_a_change_that_landed_while_it_was_in_flight() {
     let watched = scratch.join("dir");
     std::fs::create_dir(&watched).expect("scratch dir is writable");
     std::fs::write(watched.join("alpha.txt"), b"a").expect("scratch dir is writable");
-    filetime::set_file_mtime(&watched, filetime::FileTime::from_unix_time(1_600_000_000, 0))
-        .expect("the scratch dir's mtime is settable");
+    std::fs::set_times(
+        &watched,
+        std::fs::FileTimes::new().set_modified(std::time::UNIX_EPOCH + Duration::from_secs(1_600_000_000)),
+    )
+    .expect("the scratch dir's mtime is settable");
 
     // An unregistered volume id, as in the replaced-root test: the re-read takes the
     // `list_directory_core` fallback, a real readdir.
     let listing = TestListing::new()
         .volume(&unique_test_id("arm-in-flight-vol"))
-        .path(&watched)
+        .path(crate::test_support::native_app_path(&watched).as_str())
         .entries(
             list_directory_core(&watched, &crate::listing_host::backends::AppListings).expect("the fresh dir lists"),
         )
@@ -545,7 +547,7 @@ fn rewrite_a_dotfile_beside_a_visible_file(
     // An unregistered volume id, so the index enrich and the volume registry stay out of it.
     let listing = TestListing::new()
         .volume(&unique_test_id(&format!("{tag}-vol")))
-        .path(scratch.to_path_buf())
+        .path(crate::test_support::native_app_path(&scratch).as_str())
         .include_hidden(hidden)
         .entries(
             list_directory_core(&scratch, &crate::listing_host::backends::AppListings).expect("the fresh dir lists"),
@@ -554,6 +556,8 @@ fn rewrite_a_dotfile_beside_a_visible_file(
     hold_diffs(listing.engine(), listing.id());
 
     std::fs::write(&dotfile, b"ls\ncd ~\n").expect("scratch dir is writable");
+    // In the app spelling `translate` hands the handler (`C:/…` on Windows, the path itself elsewhere).
+    let dotfile = cmdr_local::reading::listing_spelling_of(&dotfile);
     handle_directory_change_incremental(listing.id(), vec![ListingChange::Content(dotfile)]);
     (scratch, listing)
 }
@@ -589,4 +593,157 @@ fn a_dotfile_write_reaches_a_pane_showing_dotfiles() {
         .map(|c| (c.change_type, c.entry.name))
         .collect();
     assert_eq!(queued, vec![(DiffChangeType::Modify, ".zsh_history".to_string())]);
+}
+
+/// #1340: on Windows a watch's open folder handle refuses every rename above it, so Cmdr's own
+/// write announced at or above a watched folder closes that watch first. Released, a watch
+/// claims no coverage (no delete walk trusts a listing nobody's keeping fresh), and once the
+/// writes go quiet it re-arms with its coverage back. A sibling and a folder above the write
+/// keep theirs throughout.
+#[test]
+fn a_write_at_or_above_a_watched_folder_releases_its_watch_until_the_writes_go_quiet() {
+    use crate::file_system::watcher::{coverage_for_listings, release_with, start_watching, stop_watching};
+    use crate::test_support::{TestDir, wait_until};
+    use cmdr_fs::testing::unique_test_id;
+    use cmdr_fs::volume::WatchCoverage;
+    use std::time::Duration;
+
+    let scratch = TestDir::new("release-watch");
+    let parent = scratch.join("parent");
+    let shown = parent.join("shown");
+    let sibling = scratch.join("sibling");
+    for dir in [&shown, &sibling] {
+        std::fs::create_dir_all(dir).expect("mkdir");
+    }
+    let (shown_id, parent_id, sibling_id, above_id) = (
+        unique_test_id("release-shown"),
+        unique_test_id("release-parent"),
+        unique_test_id("release-sibling"),
+        unique_test_id("release-above"),
+    );
+    start_watching(&shown_id, &shown).expect("arm");
+    start_watching(&parent_id, &parent).expect("arm");
+    start_watching(&sibling_id, &sibling).expect("arm");
+    start_watching(&above_id, &scratch).expect("arm");
+    let coverage = |id: &String| coverage_for_listings(std::slice::from_ref(id));
+
+    assert_eq!(
+        release_with(&parent, Duration::from_millis(50)),
+        2,
+        "the folder itself and the one below"
+    );
+    assert_eq!(coverage(&shown_id), WatchCoverage::None);
+    assert_eq!(coverage(&parent_id), WatchCoverage::None);
+    assert_eq!(coverage(&sibling_id), WatchCoverage::EveryWriter);
+    assert_eq!(
+        coverage(&above_id),
+        WatchCoverage::EveryWriter,
+        "a write below a watch never releases it"
+    );
+
+    wait_until(Duration::from_secs(10), "both watches re-arm", || {
+        coverage(&shown_id) == WatchCoverage::EveryWriter && coverage(&parent_id) == WatchCoverage::EveryWriter
+    });
+    assert_eq!(
+        release_with(&shown.join("new.txt"), Duration::from_millis(50)),
+        0,
+        "a write inside releases nothing"
+    );
+
+    for id in [&shown_id, &parent_id, &sibling_id, &above_id] {
+        stop_watching(id);
+    }
+}
+
+/// A drive's removal query (Windows, task 39) holds every watch on the drive: they stay let go,
+/// claiming nothing, through a second query and through Cmdr's own write on the drive (whose
+/// quiet timer would otherwise re-arm one and reopen a handle the removal waits on), until the
+/// removal is refused and they're taken back, however many releases came between.
+#[test]
+fn a_held_drive_keeps_its_watches_let_go_until_they_are_taken_back() {
+    use crate::file_system::watcher::release::{forget_drive, hold_drive, release_with, take_back_drive};
+    use crate::file_system::watcher::{coverage_for_listings, start_watching, stop_watching};
+    use crate::test_support::{TestDir, wait_until};
+    use cmdr_fs::testing::unique_test_id;
+    use cmdr_fs::volume::WatchCoverage;
+    use std::time::Duration;
+
+    let drive = TestDir::new("held-drive");
+    let shown = drive.join("shown");
+    std::fs::create_dir_all(&shown).expect("mkdir");
+    let (root_id, shown_id) = (unique_test_id("held-root"), unique_test_id("held-shown"));
+    start_watching(&root_id, &drive).expect("arm");
+    start_watching(&shown_id, &shown).expect("arm");
+    let coverage = |id: &String| coverage_for_listings(std::slice::from_ref(id));
+
+    assert_eq!(hold_drive(&drive), 2, "both watches on the drive let go");
+    assert_eq!(hold_drive(&drive), 2, "a second query re-marks them and holds on");
+    assert_eq!(
+        release_with(&shown, Duration::from_millis(50)),
+        1,
+        "a write on the drive"
+    );
+    // allowed-test-sleep: a negative assertion over a window; nothing may re-arm a held watch
+    std::thread::sleep(Duration::from_millis(1_500));
+    assert_eq!(coverage(&root_id), WatchCoverage::None, "no quiet timer brings it back");
+    assert_eq!(coverage(&shown_id), WatchCoverage::None, "not even the write's own");
+
+    take_back_drive(&drive);
+    wait_until(Duration::from_secs(10), "both watches re-arm", || {
+        coverage(&root_id) == WatchCoverage::EveryWriter && coverage(&shown_id) == WatchCoverage::EveryWriter
+    });
+    take_back_drive(&drive);
+    assert_eq!(
+        coverage(&root_id),
+        WatchCoverage::EveryWriter,
+        "a second take-back changes nothing"
+    );
+
+    hold_drive(&drive);
+    forget_drive(&drive);
+    take_back_drive(&drive);
+    // allowed-test-sleep: a negative assertion over a window; a drive that left re-arms nothing
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!(
+        coverage(&root_id),
+        WatchCoverage::None,
+        "a forgotten drive is never taken back"
+    );
+
+    stop_watching(&root_id);
+    stop_watching(&shown_id);
+}
+
+/// A released watch whose folder went away with the write (its parent renamed) can't re-arm:
+/// it keeps claiming nothing, and the re-read it asks for is what lands the pane on a parent.
+/// A later release supersedes an earlier one's timer, and a closed listing never comes back.
+#[test]
+fn a_released_watch_whose_folder_moved_away_stays_uncovered_and_only_the_last_release_rearms() {
+    use crate::file_system::watcher::{
+        coverage_for_listings, rearm, release_with, start_watching, stop_watching, watched_release,
+    };
+    use crate::test_support::TestDir;
+    use cmdr_fs::testing::unique_test_id;
+    use cmdr_fs::volume::WatchCoverage;
+    use std::time::Duration;
+
+    let scratch = TestDir::new("release-moved");
+    let shown = scratch.join("parent").join("shown");
+    std::fs::create_dir_all(&shown).expect("mkdir");
+    let id = unique_test_id("release-moved");
+    start_watching(&id, &shown).expect("arm");
+
+    // A long quiet period: this cell drives the re-arm by hand.
+    release_with(&scratch.join("parent"), Duration::from_secs(3_600));
+    let first = watched_release(&id).expect("released");
+    release_with(&scratch.join("parent"), Duration::from_secs(3_600));
+    let second = watched_release(&id).expect("released again");
+    assert!(!rearm(&id, first), "an earlier release's timer is stale");
+
+    std::fs::rename(scratch.join("parent"), scratch.join("renamed")).expect("rename the parent");
+    assert!(rearm(&id, second), "the folder is gone: re-read, which finds it gone");
+    assert_eq!(coverage_for_listings(std::slice::from_ref(&id)), WatchCoverage::None);
+
+    stop_watching(&id);
+    assert!(!rearm(&id, second), "a closed listing stays closed");
 }

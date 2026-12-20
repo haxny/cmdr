@@ -88,6 +88,11 @@ pub const COPY_FILENAME_ID: &str = "copy_filename";
 /// Edit > Undo move to trash: the trash toast's Undo, reachable from the menu bar.
 pub const UNDO_TRASH_ID: &str = "undo_trash";
 pub const GET_INFO_ID: &str = "get_info";
+/// File > Tell me about this: Cmdr's own card about the item under the cursor, on every OS.
+pub const TELL_ME_ABOUT_ID: &str = "tell_me_about";
+/// The file context menu's "Tell me about this": its own id, so a pick says it came from a
+/// right-click and never from the bar (`context_click` answers `ContextClick::RowCommand`).
+pub const TELL_ME_ABOUT_CONTEXT_ID: &str = "tell_me_about_context";
 pub const QUICK_LOOK_ID: &str = "quick_look";
 pub const RENAME_ID: &str = "rename";
 
@@ -183,6 +188,10 @@ pub const QUIT_ID: &str = "quit";
 /// Menu item ID for View > Full screen, on Windows and Linux. macOS has no Cmdr row: AppKit adds
 /// its own full-screen item to the View menu.
 pub const VIEW_FULL_SCREEN_ID: &str = "view_full_screen";
+/// View > Show menu bar, the check that hides the bar a page draws (Windows and Linux; macOS's
+/// bar is the system's). Its pick runs `view.toggleMenuBar`, which flips the
+/// `appearance.menuBar` setting; the setting's push moves the check.
+pub const SHOW_MENU_BAR_ID: &str = "show_menu_bar";
 
 /// Menu item ID for Search files.
 pub const SEARCH_FILES_ID: &str = "search_files";
@@ -215,7 +224,7 @@ pub const GO_HOME_ID: &str = "go_home";
 
 /// "Connect to server…" (⌘K, Go menu): opens the add-server sheet, the same `servers.connect` the palette runs.
 pub const SERVERS_CONNECT_ID: &str = "servers_connect";
-/// "Show servers" (Go menu): takes the focused pane to the servers hub (`servers.show`). No default shortcut.
+/// "Show servers" (Go menu): takes the focused pane to the Servers list (`servers.show`). No default shortcut.
 pub const SERVERS_SHOW_ID: &str = "servers_show";
 
 /// "Add to favorites", menu bar + palette: maps to the `favorites.add` command, which favorites the
@@ -277,6 +286,11 @@ pub const VIEWER_EDIT_PASTE_ID: &str = "viewer_edit_paste";
 pub const VIEWER_GO_BACK_ID: &str = "viewer_go_back";
 pub const VIEWER_GO_FORWARD_ID: &str = "viewer_go_forward";
 
+/// Menu item ID for the VIEWER bar's File > Close as a page draws it (`page::viewer`). The native
+/// bar's Close is the OS's own predefined item and carries no id of ours; a page bar has no OS
+/// item, so its pick closes the viewer window it came from. Unmapped in `menu_id_to_command`.
+pub const VIEWER_CLOSE_ID: &str = "viewer_close";
+
 /// Menu item IDs for the viewer's right-click menu over the file text (Copy, Select all).
 ///
 /// ❗ Distinct from the bar's `VIEWER_EDIT_COPY_ID` / `VIEWER_SELECT_ALL_ID`: those go through
@@ -302,12 +316,6 @@ pub const TAB_CLOSE_ID: &str = "tab_close";
 
 /// Menu item ID for the function key bar's context menu ("Hide function key bar").
 pub const FUNCTION_KEY_BAR_HIDE_ID: &str = "function_key_bar_hide";
-
-/// Menu item IDs for network host context menu.
-pub const NETWORK_HOST_FORGET_SERVER_ID: &str = "network_host_forget_server";
-pub const NETWORK_HOST_FORGET_SECRET_ID: &str = "network_host_forget_secret";
-pub const NETWORK_HOST_DISCONNECT_ID: &str = "network_host_disconnect";
-pub const NETWORK_HOST_EDIT_ID: &str = "network_host_edit";
 
 /// Menu item ID for "Eject (name)" in the breadcrumb context menu.
 pub const EJECT_VOLUME_ID: &str = "eject_volume";
@@ -417,6 +425,7 @@ pub fn menu_id_to_command(menu_id: &str) -> Option<(&'static str, CommandScope)>
         SWAP_PANES_ID => Some(("pane.swap", CommandScope::FileScoped)),
         CLONE_PANE_ID => Some(("pane.clone", CommandScope::FileScoped)),
         VIEW_FULL_SCREEN_ID => Some(("view.toggleFullScreen", CommandScope::FileScoped)),
+        SHOW_MENU_BAR_ID => Some(("view.toggleMenuBar", CommandScope::App)),
         CALCULATE_FOLDER_SIZES_ID => Some(("view.calculateFolderSizes", CommandScope::FileScoped)),
 
         // Navigation commands (file-scoped)
@@ -474,6 +483,7 @@ pub fn menu_id_to_command(menu_id: &str) -> Option<(&'static str, CommandScope)>
         COPY_FILENAME_ID => Some(("file.copyFilename", CommandScope::FileScoped)),
         UNDO_TRASH_ID => Some(("edit.undoTrash", CommandScope::FileScoped)),
         GET_INFO_ID => Some(("file.getInfo", CommandScope::FileScoped)),
+        TELL_ME_ABOUT_ID => Some(("file.tellMeAbout", CommandScope::FileScoped)),
         QUICK_LOOK_ID => Some(("file.quickLook", CommandScope::FileScoped)),
         // Intercepted by on_menu_event before this lookup (like cut/copy/paste): main window →
         // execute-command, non-main → native selectAll: so ⌘A still works in text fields there.
@@ -547,6 +557,7 @@ pub fn command_id_to_menu_id(command_id: &str) -> Option<&'static str> {
         "app.toggleCliCommand" => Some(CLI_INSTALL_ID),
         "app.quit" => Some(QUIT_ID),
         "view.toggleFullScreen" => Some(VIEW_FULL_SCREEN_ID),
+        "view.toggleMenuBar" => Some(SHOW_MENU_BAR_ID),
         "pane.switch" => Some(SWITCH_PANE_ID),
         "pane.swap" => Some(SWAP_PANES_ID),
         "pane.clone" => Some(CLONE_PANE_ID),
@@ -589,6 +600,7 @@ pub fn command_id_to_menu_id(command_id: &str) -> Option<&'static str> {
         "file.copyFilename" => Some(COPY_FILENAME_ID),
         "edit.undoTrash" => Some(UNDO_TRASH_ID),
         "file.getInfo" => Some(GET_INFO_ID),
+        "file.tellMeAbout" => Some(TELL_ME_ABOUT_ID),
         "file.quickLook" => Some(QUICK_LOOK_ID),
         "selection.selectAll" => Some(SELECT_ALL_ID),
         "selection.deselectAll" => Some(DESELECT_ALL_ID),

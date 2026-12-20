@@ -35,7 +35,7 @@ browser demo, where `std`'s clock and tokio's timer trap; natively each is the s
 - **A multi-operation undo reverses NEWEST FIRST** (`undo_order`): a later rename batch can take a name an earlier one
   freed. Callers pass ids in APPLY order.
 - **Rollback FAILS SAFE** (data-safety-critical): recheck each item against its snapshot AND its restore target (a copy:
-  its original; a trash: the node it landed as); drift, unverifiable, or occupied target ⇒ SKIP (→
+  its original; any row that recorded one: the node it landed as); drift, unverifiable, or occupied target ⇒ SKIP (→
   `partially_rolled_back`), never operate, and a restore-move never overwrites. `verify_snapshot` + `SkipReason` +
   `SkipTally` are SHARED with the in-flight reversals (`crates/cmdr-operations/src/reversal.rs`): ❌ don't fork them.
   `rolling_back` guards double-rollback and the retention race.
@@ -105,6 +105,62 @@ read side), which is what actually happened.
 because their data is regenerable derived state. The operation log's data is the user's history — wiping it loses
 undo-ability, which is exactly what makes the log valuable. So it migrates.
 
+**The escape mark** (`src/store/escape_mark.rs`, Decision/Why; #1225's typed app path, review 2's N7): once the app
+path's escapes go live (`cmdr_fs::app_path::ESCAPES_LIVE`, milestone 10f), a stored path's plane-16 private-use code
+points mean raw bytes or units. A row written before then can hold one as LITERAL text, and read live,
+`/d/\u{10FEC3}\u{10FEA9}.txt` names `/d/é.txt`, a real, different file, so a rollback could act on it (APFS too, not
+only Linux). So the first write open with escapes live stamps one `meta` row, `escape_mark_last_literal_op_id`, the
+newest op id then on record (`INSERT OR IGNORE`: once, ever), and `stored_path_reading(conn, op_id)` answers `Literal`
+for an op at or below it (UUIDv7 ids sort by time as text) and for every op while no mark exists. A reader turns a
+stored path into an app path with `StoredPathReading::app_path`, which for `Literal` goes through
+`AppPathBuf::from_literal_store`: the file the row named, exactly. No row changes shape, so it's no migration step. ❗
+Every reader that turns a stored path into a typed path goes through it; a `from_wire` of a stored row skips the mark.
+Tag writes journal here too (`OpKind::Tag`), so they're covered.
+
+**The planner reads every row typed** (`src/store/rollback_unit.rs`, Decision/Why; David, 2026-11-21). `UnitReader`
+holds an op's `StoredPathReading` (read once per run) and the host's namer per volume, and turns each row into a
+`UnitReading`: `Read(RollbackUnit)`, whose `AppPathBuf` paths every check (size, date, node) and every act reads, so an
+undo acts on exactly what its checks read; or `Refused { unit, reason }`, the row with its stored text, which the loop
+records as skipped with `reason` and ❌ never acts on (no pause, pace, or deepest-first turn; it still credits the bar).
+
+- **A stored path no app path takes** (a `..` name, a NUL, anything `AppPathBuf::parse` refuses) is
+  `SkipReason::UnreadablePath`. No operation Cmdr journals writes one (the journal interns every folder from a root, so
+  relative text can't reach a row); it guards a damaged or hand-edited log. Why skip, not migrate or rewrite: the
+  theoretical case gets the cheapest safe answer, and the stored row stays the evidence. A live root a rebase lands on
+  that can't hold the names refuses the unit the same way (`rollback/live_roots.rs`).
+- **The namer comes from `VolumeLookup::namer`** (default: the registered volume's own `Volume::namer` in `cmdr-fs`,
+  which defaults to `BackendKind::namer`: a local disk is the host's, SMB and MTP units, the rest bytes; an archive
+  volume answers per format, a 7z's UTF-16 as units), asked only for literal text holding an escape-range code point:
+  every other text spells the same through either namer, so a row on a volume nobody registered reads exactly as it did.
+  An unknown volume for text that needs one is the planner's "can't tell", `SkipReason::Failed` (the verdict an
+  unregistered volume gets at the act), ❌ never a guessed namer. While escapes aren't live a wrong namer changes
+  nothing that matters: the backends read app text through `cmdr_fs::app_path::listed_text` (#1310), which decodes
+  either alphabet's literal spelling, so a literal escape-range row reaches its server as the row held it. Once 10f
+  flips `ESCAPES_LIVE`, each backend decodes its own alphabet, which is what `Volume::namer` names.
+- **On Windows a row reads by its own shape** (`StoredPathReading::app_path_as`, which a cell runs under either host's
+  rules). A drive or UNC row reads `\` as a separator, as Win32 did when the engine acted: the engine journals an end
+  that isn't a native path (a remote volume's text) as `std::path` split it, `to_string_lossy` of a `PathBuf` that
+  `Path::join` built, so such a row can hold one (`C:/src\sub\a.txt`), and a name on a Windows disk can't. Refusing
+  those (`Backslash`) would turn every folder copy's undo partial. A POSIX `/` row (the in-memory volume's, a POSIX
+  server's) reads by POSIX rules, its `\` a name character. On macOS and Linux every row reads POSIX, byte for byte as
+  before.
+- **The writer stores app text, `/` between names** (`cmdr-operations`' `journal::journal_split`): a native end crosses
+  up through `from_native_unicode`, so a Windows drive row stores `C:/Users/x`. The dir interning (`store/dirs.rs`)
+  splits by `/` only: a native `C:\Users\x` interned as ONE name under `/` and read back as `/C:\Users\x`, a
+  POSIX-shaped path no Windows volume answers, so every local undo there skipped as `Failed` (#1351, reproduced on Mami,
+  Windows 10 22H2 NTFS, 2026-11-22). macOS and Linux rows keep their bytes (pinned by `journal_split_tests.rs`).
+- **The books keep the journal's spelling**: the inverse op's rows, a skip's example name, the progress line, the
+  dispatch summary, and the folder sweep's depth all read `rollback/target.rs`' `StoredPath` (a typed path decodes each
+  escape back to the literal text it stood for), split by `std::path` exactly as every row was made.
+- **Evidence** (throwaway differential on macOS, 2026-11-21: the old `PathBuf` reading against the typed one over
+  1,000,000 generated rows through a real store; POSIX, scheme, MTP, and drive-shaped dirs; names with `..`, `.`, NUL,
+  `\`, `:`, NFC/NFD, U+FFFD, and literal byte- and unit-escape code points): with the host's namer every canonical path
+  (908,891) is byte-exact in its act path, inverse-row split, skip name, sweep depth, in-place test, and root rebase;
+  non-canonical text (`/./`, `//`, a trailing `/`, which no journal row holds) names the same place respelled; every
+  `..` or NUL row is refused. With SMB's units namer, only text holding a literal escape-range code point differs (unit
+  escapes where the host bridge spelled byte escapes); since #1310's door, `to_smb_path` decodes either spelling back to
+  the row's text (`listed_text`), so both address the file.
+
 ## Case folding, not a collation
 
 The index and importance stores register a `platform_case` collation for case-insensitive `UNIQUE`, which is why the
@@ -146,6 +202,14 @@ appended step). The shape and its non-obvious choices (the fourth, `operation_tr
     as `/adb:/serial/x`: a path no volume answers to, in the item views AND in the `RollbackUnit` the rollback hands to
     the volume. No real folder name can hold `://` (a name has no `/`), so the rule can't misfire on a local path. Rows
     written before it keep their mangled chain. Pinned by `intern_dir_round_trips_a_scheme_rooted_path`.
+  - **On Windows a drive and a UNC share are ONE name each too** (`store/dirs.rs`, `split_root`): `C:/` (the letter
+    uppercased, as the app path spells it) and `//server/share/`, each ending in `/`, which no real name can, so
+    `reconstruct_dir_path` renders `C:/x/y` and `//srv/share/x` again, and a folder NAMED `C:` under `/` stays `/C:`.
+    Split on `/` like the rest, they came back as `/C:/x/y` and `/srv/share/x`, paths a rollback would hand a volume
+    that never held them. Only under the Windows rules (`PathFlavor::HOST`): on macOS and Linux `C:/x` is relative text
+    and a leading `//` is the `/` root, so every POSIX row keeps its bytes. No migration: no Windows install has rows.
+    The leaf joins by `join_leaf_text` (`Path::join`'s rule over `/` alone; `Path::join` wrote `C:/x\a` there). Pinned
+    by `a_drive_or_unc_path_is_one_root_name_on_windows` (on every OS, through `intern_dir_as`) and its POSIX twin.
 - **`operations` — one row per batch.** `op_id` (the pipeline UUID), typed `kind` + nullable `archive_subkind`,
   `initiator`, the two-axis status (`execution_status` + `rollback_state` + nullable `not_rollbackable_reason`),
   `rolls_back_op_id` (the rollback linkage), source/dest volume ids, timestamps, `item_count` (the **planned** total,
@@ -170,16 +234,16 @@ appended step). The shape and its non-obvious choices (the fourth, `operation_tr
   `rolls_back_op_id`). The plain name `skip_reason` stays free for a future "why did the OPERATION skip this item". No
   index: read per row, never filtered on. The nullable `dest_inode` + `dest_birth_ns` pair (v4) is the
   `cmdr_fs::volume::NodeIdentity` the item landed as at its dest, both set or both NULL, the inode bit-cast to a signed
-  integer; only a trash writes it (§ "A trashed item must still be the one trashed"). The nullable `tags_before` +
-  `tags_after` BLOB pair (v5) is a tag write's Finder-tags value around the write, both set or both NULL, only on a
-  `tag` op's rows (§ "A tag write restores the exact prior value"). Directories the op created are **first-class `dir`
-  rows** sequenced after their contents, so a `seq DESC` rollback removes files before the dirs that held them. Names
-  are indexed folded (search) and, unlike dirs, **not interned** — a b-tree handles the massive duplication across a
-  large op fine, and names must stay directly queryable. The nullable `self_dir_id` (v6) is a DIR row's own folder on
-  the op's tree axis (§ "Tree summary"). Indexes: `(op_id, seq)`, `(source_name_folded)`, partial `(dest_name_folded)`,
-  and `(op_id, source_dir_id, source_name_folded)` plus partial `(op_id, dest_dir_id, dest_name_folded)`, which serve
-  "this folder's files of this op, in name order" and which the writer builds after open, outside the ladder (§ "Tree
-  summary").
+  integer; a trash writes it, and a copy or move onto a local disk (§ "A landed item must still be the node that
+  landed"). The nullable `tags_before` + `tags_after` BLOB pair (v5) is a tag write's Finder-tags value around the
+  write, both set or both NULL, only on a `tag` op's rows (§ "A tag write restores the exact prior value"). Directories
+  the op created are **first-class `dir` rows** sequenced after their contents, so a `seq DESC` rollback removes files
+  before the dirs that held them. Names are indexed folded (search) and, unlike dirs, **not interned** — a b-tree
+  handles the massive duplication across a large op fine, and names must stay directly queryable. The nullable
+  `self_dir_id` (v6) is a DIR row's own folder on the op's tree axis (§ "Tree summary"). Indexes: `(op_id, seq)`,
+  `(source_name_folded)`, partial `(dest_name_folded)`, and `(op_id, source_dir_id, source_name_folded)` plus partial
+  `(op_id, dest_dir_id, dest_name_folded)`, which serve "this folder's files of this op, in name order" and which the
+  writer builds after open, outside the ladder (§ "Tree summary").
 
 ## The writer (`writer.rs`)
 
@@ -292,9 +356,10 @@ for any ordinary-sized op. The frontend side of this contract lives in
 
 ### Per-kind record points and granularity
 
-Each point is where the op already stats the item, so journaling is near-zero marginal cost (no new syscalls). The row
-SHAPES below (which side each row's source and dest sit on, created-in-place folder rows, a folder unit's `size` being
-its inode length) are pinned through the real capture paths, resolved to full paths, in
+Each point is where the op already stats the item, so journaling is near-zero marginal cost (no new syscalls, but for
+the one `lstat` per file a volume transfer onto a local disk reads its landed node with). The row SHAPES below (which
+side each row's source and dest sit on, created-in-place folder rows, a folder unit's `size` being its inode length) are
+pinned through the real capture paths, resolved to full paths, in
 `crates/cmdr-operations/src/journal_row_shape_tests.rs`. Three facts a reader of rows trips on:
 
 - **Dest presence**: every `rollback_unit` row carries a dest except a delete's (source only). A `search_only` leaf
@@ -309,13 +374,13 @@ its inode length) are pinned through the real capture paths, resolved to full pa
 The per-kind record points:
 
 - **copy** — per-leaf `rollback_unit` rows at `transfer/copy/single_item.rs` (right where each file commits to the
-  `CopyTransaction`, carrying the free source `mtime` + the overwrite flag), plus the **created-directory rows** from
-  `CopyTransaction::created_dirs`. Files record during the op, dirs after, so dir `seq` > their contents' `seq` the
-  rollback engine removes files before dirs. The dir rows land on EVERY terminal path, not only the successful one — a
-  canceled copy keeps the directories it created, and without their rows a reversal puts every file back and leaves the
-  destination's empty skeleton standing. `copy/mod.rs` routes all its terminal arms through one
-  `commit_journaling_created_dirs`, so the next arm added can't forget; `volume/copy.rs` journals once post-loop, before
-  it branches on the terminal state.
+  `CopyTransaction`, carrying the free source `mtime`, the overwrite flag, and the node it landed as, off the ledger's
+  own `lstat`), plus the **created-directory rows** from `CopyTransaction::created_dirs`. Files record during the op,
+  dirs after, so dir `seq` > their contents' `seq` the rollback engine removes files before dirs. The dir rows land on
+  EVERY terminal path, not only the successful one — a canceled copy keeps the directories it created, and without their
+  rows a reversal puts every file back and leaves the destination's empty skeleton standing. `copy/mod.rs` routes all
+  its terminal arms through one `commit_journaling_created_dirs`, so the next arm added can't forget; `volume/copy.rs`
+  journals once post-loop, before it branches on the terminal state.
 - **delete** — per-leaf at `delete/walker.rs` and `delete/volume_walker.rs`, one row per file, deliberately (a 1M-file
   delete journals ~1M rows on the order of tens-to-~150 MB — leaf search is the requirement, and retention (§
   "Retention") manages the cost, NOT a row cap). Delete is never rollbackable, so these rows exist purely for "when did
@@ -600,8 +665,9 @@ it), feeding a `partially_rolled_back` result.
 (`crates/cmdr-operations/src/reversal.rs`, and `transfer/DETAILS.md` § "What a reversal does with that identity").
 `verify_snapshot`, `SnapshotVerdict`, `SkipReason`, and `SkipTally` have one definition each: a user shouldn't meet two
 answers to "did this file change". The in-flight side reports its verdicts on the `write-cancelled` event rather than
-storing them, and adds a local-only node-id check of its own. This path's node check is narrower: only a trashed item
-carries one (§ "A trashed item must still be the one trashed"). ❌ Don't fork any of them.
+storing them, and adds a local-only node-id check of its own (`dev+ino`, good for the minutes a transfer runs). This
+path's node check is the row's recorded `NodeIdentity` (§ "A landed item must still be the node that landed"). ❌ Don't
+fork any of them.
 
 1. **Snapshot recheck** (`verify_snapshot`). The item must still match the size/mtime the journal recorded. Every
    recorded field must have a present, equal live value; a recorded field whose live counterpart is absent (an MTP/SMB
@@ -609,7 +675,7 @@ carries one (§ "A trashed item must still be the one trashed"). ❌ Don't fork 
    recorded field that differs ⇒ **Drift** — skip. This is why a leaf that recorded only `size` (a volume leaf whose
    landed mtime wasn't read back) still verifies on size, while an item whose only field (mtime) is absent live is
    skipped. Directories aren't cheaply verifiable, so a dir's recheck is existence-only, plus the node check when the
-   row recorded one (a trash).
+   row recorded one (a trash, a same-filesystem move).
 2. **Pinned non-destructive restore.** A restore-move (move/trash/rename undo) NEVER overwrites: if the restore target
    is occupied by a DIFFERENT entry it skips (`RestoreTargetOccupied`). The one exception is a **self-collision**
    (`src/rollback/self_collision.rs`): restoring `dog.JPG` → `dog.jpg` on a case-insensitive volume sees the target
@@ -627,12 +693,13 @@ carries one (§ "A trashed item must still be the one trashed"). ❌ Don't fork 
      `scan_preview/volume.rs`) key a seen-set on the bare inode with no device, so every file would join that set
      (memory on a 1M-file scan), and same-numbered inodes on two devices under one walked tree would dedupe as one file.
    - **Spelled identically ⇒ self** (the very path the entry sits at).
-   - **Otherwise the listings decide** (`listing_confirms_twin`): for each component whose spelling differs, list its
-     parent (sliced from the landed path, so a remote `scheme://` root survives) and compare EXACT names. Only the
-     landed spelling listed and the target spelling absent ⇒ the volume folded the target onto the landed entry ⇒ self.
-     Both listed ⇒ two entries ⇒ `RestoreTargetOccupied`. Neither, only the target, or a failed listing ⇒ unproven ⇒
-     occupied too. The same rule covers NFC/NFD-only differences and a move between case-twin folders. It costs one
-     listing per differing component, and only when the target is already occupied.
+   - **Otherwise the listings decide** (`listing_confirms_twin`): for each name whose spelling differs, list its parent
+     (the landed path's app-path ancestor, so a remote root stays `sftp://nas/` and a remote name holding `\` stays one
+     name on Windows; two different roots never twin) and compare EXACT names. Only the landed spelling listed and the
+     target spelling absent ⇒ the volume folded the target onto the landed entry ⇒ self. Both listed ⇒ two entries ⇒
+     `RestoreTargetOccupied`. Neither, only the target, or a failed listing ⇒ unproven ⇒ occupied too. The same rule
+     covers NFC/NFD-only differences and a move between case-twin folders. It costs one listing per differing component,
+     and only when the target is already occupied.
 
    Pinned by `rollback/decision_tests.rs` and `crates/cmdr-operations/src/rollback/planner_tests/case_twin_tests.rs`:
    three case-sensitive `InMemoryVolume` cells that must skip and keep the occupant's bytes, and a macOS cell on the
@@ -646,12 +713,14 @@ the end state the undo wanted already holds. That's only true for a path the vol
 operation ran (`network/DETAILS.md` § "Editing a connected place"). Reading that refusal as "gone" reported a clean undo
 that left every copied file on the server (seen on a real NAS, 2026-09-11).
 
-So `missing_item` checks every side an item touches (both ends of a restore) against `volume.root()`, by whole path
-components, and a path outside one is `SkipReason::Failed`: the op lands `partially_rolled_back`. A path inside the root
-keeps the idempotent no-op. It fails safe in the one other shape that reaches it, a local share whose active mount root
-moved to a second mount: a path under the old mount reads as outside, and the item is reported unreversed rather than
-counted. Pinned by `planner_tests/root_reach_tests.rs`, where `RootFenced` (`planner_tests/test_support.rs`) stands in
-for the refusing volume, since `InMemoryVolume` serves any path it holds.
+So `missing_item` checks every side an item touches (both ends of a restore) against `volume.root()`, by whole names
+(the app path's `starts_with`), and a path outside one is `SkipReason::Failed`: the op lands `partially_rolled_back`. A
+recorded path holding a `..` sits under no root, so it's `Failed` too: `Path::starts_with` read `/Volumes/x/../y` as
+under `/Volumes/x`, which it isn't (`rollback/target.rs`' test). A path inside the root keeps the idempotent no-op. It
+fails safe in the one other shape that reaches it, a local share whose active mount root moved to a second mount: a path
+under the old mount reads as outside, and the item is reported unreversed rather than counted. Pinned by
+`planner_tests/root_reach_tests.rs`, where `RootFenced` (`planner_tests/test_support.rs`) stands in for the refusing
+volume, since `InMemoryVolume` serves any path it holds.
 
 **A restore-move whose item is gone asks the OTHER side before calling it done** (`restore_move`). Back at its original
 path (an earlier undo, Finder's Put Back) is the end state the undo wanted: `AlreadyGone`, credited. Absent from BOTH
@@ -685,6 +754,65 @@ original is there, a file, at the recorded size.
 Pinned by `crates/cmdr-operations/src/rollback/planner_tests/copy_original_tests.rs`. Copy cells that want their copies
 removed seed the originals with `Rig::put_originals`.
 
+### A landed item must still be the node that landed
+
+A row's snapshot is a size and a date, and a folder's is existence alone. Both can match a stranger: a file saved over
+the copy by an app that writes a temp and renames it, a download that reuses the name, a folder made where the moved one
+used to be. Undoing a copy would delete that stranger, and undoing a move would carry it off to the source. So a row
+records WHICH node landed (`dest_identity`, a `cmdr_fs::volume::NodeIdentity`: inode plus birth time), and every inverse
+asks `landed_node_holds` (`rollback/inverse.rs`) before it acts on what landed: `remove_file_if_unchanged`,
+`remove_dir_if_empty`, and `restore_move` alike. The same identity is what lets "Tell me about this" say an item is the
+one an operation put there (§ "Where an item landed").
+
+- **A different node ⇒ `Drift`**, and the stranger stays. A volume that can't report one ⇒ `UnverifiablePrecondition`; a
+  failed stat ⇒ `Failed`. One `lstat` (`Volume::node_identity`), only on the row's own item, never a walk. The node
+  check runs before the snapshot check, and after the "already gone" one, so a copy that's gone stays an idempotent
+  `AlreadyGone`.
+- **A row with no identity keeps exactly the checks it had**: files size + mtime, folders existence. That's every row
+  from before a kind recorded one, every row landed where no lasting identity exists, and a row whose `lstat` failed at
+  record time. Refusing them would make every older operation un-undoable.
+- **Who records it** (`cmdr-operations`, `journal_landed.rs`): a trash (below); a local copy and a staged (cross-FS)
+  move, per file, off the `lstat` the in-flight ledger already takes of each landed file; a same-filesystem move, per
+  top-level item, off the `lstat` of the source it already holds (a rename carries the node across); a volume transfer
+  onto a local disk (a download off a share or a phone, an extract out of an archive), one `lstat` per landed file, read
+  back after its dates went on. Not: a folder the operation created (its row is source == dest, and its undo is "remove
+  if empty"); a folder MERGED into one that was already there (the node at the destination is the old folder's); a
+  rename, a create, a compress; anything a stopped or failed volume source left (it reads nothing back).
+- **Only on a filesystem that keeps the pair for good** (`local_disk::keeps_node_identity`: APFS, HFS+, ext4, Btrfs,
+  XFS, ZFS), decided once per operation (`OpScope::records_landed_nodes`). FAT32 and exFAT derive the inode from a
+  file's first cluster (`FilesystemKind::has_stable_inodes`), a network or FUSE mount's numbers are the server's or the
+  driver's to change, and a wrong "yes" would make an undo refuse everything it landed there. A destination that isn't a
+  local disk (`Volume::mount_class`) is never asked: ❌ no call per file on a share, a server, or a phone.
+- **A staged move records the node while the file sits in staging**, and the rename into place keeps it. When phase 3
+  resolves a conflict and the file lands elsewhere (§ "A staged write records where the file will LIVE"), the row names
+  a path whose node isn't the recorded one, so the node check is a second guard behind the not-rollbackable flag.
+- **What it costs an undo, on purpose**: a landed file later REPLACED by an identical one (restored from a backup,
+  re-downloaded, saved by an app that swaps files) no longer counts as the operation's, even at the same size and date.
+  It's skipped as `Drift`, where a row without an identity would have removed or moved it.
+- **Decision: the cloud-sync case is the same tradeoff, accepted.** A File Provider folder (iCloud Drive, Dropbox,
+  Google Drive) can rewrite a synced file by replacement: a new inode with the same bytes and date. An undo that
+  `verify_snapshot` alone would allow is refused as `Drift` there. That's the fail-safe direction (Cmdr can't tell the
+  sync client's twin from a stranger saved over the name), and a skipped undo leaves the file where the person sees it.
+  Treating a size + mtime match inside a File Provider domain as the snapshot check alone was considered and not done:
+  it needs a per-path "is this a File Provider domain" call at undo time, and a wrong yes deletes someone's file
+  (decided 2026-11-14).
+- **Backdating also fails the node check for undo, and that's fine.** On APFS, setting a modified time before a file's
+  birth moves the birth time back (verified on macOS 27, APFS, `stat` before and after `touch -t 202001010000`,
+  2026-11-14), so the recorded pair no longer matches. The mtime moved too, so `verify_snapshot` would refuse that item
+  anyway: the undo's outcome doesn't change. Only the card reads it differently (§ "Where an item landed").
+- **Inode plus birth time, no device number.** `st_dev` follows the order disks attached, so it can change across a
+  reboot or a replug while the node stays put, which would strand every older undo on an external drive. The path
+  already names the volume. Both fields survive a rename.
+
+Pinned by `crates/cmdr-operations/src/rollback/planner_tests/landed_node_tests.rs` (each inverse, with an identity and
+without), `journal_landed_node_tests.rs` (what each record point writes, read back off a real disk after the operation
+ended) with its `journal_landed_paths_tests.rs` (an extract out of a zip and, through the one-pass body, a compressed
+tar; a volume overwrite; a merge through either engine; a copy stopped after one file, which ends exactly as an
+unjournaled one does; a node read that fails, which records none and leaves the copy whole), `landed_node_undo_tests.rs`
+(undo on a real disk: a copy and a move undone; the same file saved over by a temp and a rename at the same size and
+date is kept under a row with a node and removed, as ever, under one without), and
+`transfer/move_op/move_journal_tests.rs::a_cross_fs_move_records_the_node_that_ends_up_at_the_final_path`.
+
 ### A trashed item must still be the one trashed
 
 The Trash hands a freed name to the next item trashed under it. Trash `~/Work/Invoices`, empty it from the Trash, and a
@@ -693,19 +821,18 @@ trashed via Finder, `rm -rf`'d from the Trash, then a second same-name folder tr
 in-Trash path with a new inode and birth time, while the first had kept its inode on the way in; 2026-10-20). A
 path-only check moved that stranger back to `~/Work/` and credited a restore (#535).
 
-So the trash records WHICH node landed, and the restore moves back only that node:
+So the trash records WHICH node landed, and the restore moves back only that node (the rule every landed row follows,
+above; the Trash is where it was first needed):
 
 - **Recording.** `journal::record_trashed` (`cmdr-operations`) reads one `lstat` of the in-Trash path right after
   `trashItemAtURL` returns it, and stores `NodeIdentity::of` that on the row (`dest_identity`). Both trash paths (the
   batch and `trash_single_journaled`) go through it. Never the source: the Trash, or a File Provider behind it, may land
   a different node than the one trashed, and the in-Trash node is what the undo will find.
-- **Restoring.** `restore_move` asks `same_node` (`Volume::node_identity`, one `lstat` on `LocalPosixVolume`) before the
-  snapshot check, for files and folders alike: a size and date can match by chance. A different node ⇒ `Drift`, and the
-  stranger stays in the Trash. A volume that can't report one ⇒ `UnverifiablePrecondition`; a failed stat ⇒ `Failed`.
-  Only the top-level item, never a walk.
-- **Inode plus birth time, no device number.** `st_dev` follows the order disks attached, so it can change across a
-  reboot or a replug while the node stays put, which would strand every older trash undo on an external drive. The path
-  already names the volume. Both fields survive a rename, which is all a trip into and out of the Trash is.
+- **Restoring.** `restore_move` asks `landed_node_holds` before the snapshot check, for files and folders alike. A
+  different node ⇒ `Drift`, and the stranger stays in the Trash. Only the top-level item, never a walk.
+- **No filesystem allowlist here**: `record_trashed` records on any disk that reports a birth time. ⚠️ Unverified
+  whether a FAT32 or exFAT disk's Trash keeps the pair across a remount; if it doesn't, an undo there skips as `Drift`
+  (safe, but it restores nothing).
 - **Rows from before v4 carry no identity** and keep the old checks (folders: existence; files: size + mtime), so the
   stranger case stays open for them. Refusing them would make every older trash un-undoable. Same for a row whose
   `lstat` failed at record time, or a filesystem with no birth time (`NodeIdentity::of` answers `None`).
@@ -752,9 +879,9 @@ The op kind + item entry-type map to one of four inverse actions (`inverse_actio
 created-in-place override below and is the ONE per-item decision: the reversal acts on it and the dispatch summary
 (`summarize_inverse`) names it, so the queue row can't say "move back" for a folder the reversal removes:
 
-- **copy** → file: `RemoveCopyIfOriginalStays` (delete the copied dest if it still matches the snapshot AND its original
-  is still there, § "A copy's original must still be there"); dir: the created dir is `RemoveDirIfEmpty`. A copy of a
-  whole tree removes its copied files, then its created dirs.
+- **copy** → file: `RemoveCopyIfOriginalStays` (delete the copied dest if it's still the node that landed, still matches
+  the snapshot, AND its original is still there, § "A copy's original must still be there"); dir: the created dir is
+  `RemoveDirIfEmpty`. A copy of a whole tree removes its copied files, then its created dirs.
 - **create_file / compress** (`archive_edit`) → `RemoveFileIfUnchanged` (delete the created file / net-new archive only
   if unchanged — a later zip-edit drifts the archive, so it's left untouched).
 - **create_folder** → `RemoveDirIfEmpty` (remove only if still empty — a file added since ⇒ keep, partial).
@@ -796,6 +923,17 @@ name search shows one; `get_operation` still reads one by id.
   `tools/actions/operation_log/tests.rs::what_the_journal_refuses_is_typed_with_no_dialog`, and
   `query/tests.rs::neither_the_feed_nor_a_search_lists_a_rollback`.
 
+### A volume whose root moved
+
+A volume's root can move between an op and its undo (a Windows drive back on another letter). `VolumeLookup::root_move`
+says where a volume's recorded paths land now, and `src/rollback/live_roots.rs` rebases each unit ONCE, as the page loop
+takes it, before anything reads it: the progress line, the skip report, the inverse op's own journal rows, and the act
+all name the same place, and the confirm summary (`gate.rs::summarize_inverse`) rebases its sample the same way. The
+host is asked once per volume per run. The app answers only for an id that is provably one disk (never seen at two roots
+at once: a block clone shares its twin's id, size, mtime, and inode, so the snapshot check alone can't tell them apart);
+otherwise `None`, and the undo acts on the recorded path or refuses as it always did. Regression cell:
+`crates/cmdr-operations/src/rollback/planner_tests/root_move_tests.rs`.
+
 ### Streaming + ordering
 
 Reversal streams the original op's `rollback_unit` rows via `store::read_rollback_units_page` (a `seq DESC` paged
@@ -830,7 +968,7 @@ reads the summary), `tooManyToggles` (normalizing drops the NEWEST toggles past 
 a row the person unchecked), `nothingSelected` (`N = 0`). A selection that normalizes to everything IS `None`, so its
 run, report, and bar are an unfiltered run's. The engine normalizes again before it streams.
 
-- **Decided on the RAW row, before any path resolves** (`store::read_rollback_rows_page`, then `store::rollback_unit_of`
+- **Decided on the RAW row, before any path resolves** (`store::read_rollback_rows_page`, then `UnitReader::unit_of`
   only for kept rows): a left-out row costs one `HashMap` lookup plus one summary read per distinct folder for the run
   (each page's `OpReader` borrows the filter's run-long `DirCache` and hands it back; past `DIR_CACHE_CAP` folders it
   starts over at the next page; gated by `scale_tests.rs`, `the_engine_reads_each_folder_once_per_run`), is never
@@ -1037,9 +1175,10 @@ rollback reverses the whole tree rather than skipping its contents. The byte cou
 returns what it piped, off a size hint the walker's `list_directory` already paid for, and `CreatedPaths` carries a
 `WrittenFile` per destination (`crates/cmdr-operations/src/ledger.rs`) so it rides through to the row (`journal.rs`).
 
-**Each leaf also records the landed file's OWN mtime** (`journal::LandedTimes` and `record_volume_transfer_source` in
-`crates/cmdr-operations/src/journal.rs`). Size alone passed a file edited in place at the same length (a VM disk image,
-a SQLite database, a re-saved document), and undoing the copy deleted it with the user's edits (#519).
+**Each leaf also records the landed file's OWN mtime** (`LandedReadBack` in
+`crates/cmdr-operations/src/journal_landed.rs`, `record_volume_transfer_source` in `journal.rs`). Size alone passed a
+file edited in place at the same length (a VM disk image, a SQLite database, a re-saved document), and undoing the copy
+deleted it with the user's edits (#519).
 
 - **The destination's own time, ❌ never the source's.** A destination that doesn't keep the source's date (WebDAV on
   Apache, an Android phone over MTP) would differ from a read-time capture on every leaf, flipping each one to `Drift`,
@@ -1142,6 +1281,45 @@ same off the MCP task.
 - **No rendered prose crosses the wire.** Rows carry typed enums (`kind`, `status`, `initiator`, item outcomes) and
   counts; every label and the per-operation summary are composed frontend-side, so they localize per viewer. A
   pre-rendered English `summary` column would be unlocalizable the day it shipped.
+
+### Where an item landed (`src/query/landed.rs`)
+
+`landed_at(conn, volume_id, path, node)` answers which operation put the node now at a path there: the read behind the
+"Cmdr copied this from …" row of "Tell me about this" (`apps/desktop/src-tauri/src/about/`). Name search can't answer
+it: it matches SOURCE names, and where an item came from isn't where it is.
+
+- **A row speaks only for the node it recorded.** A path proves nothing: the file Cmdr copied to `Documents/report.pdf`
+  last month may have been replaced since by a download of the same name, and naming the copy there is a false statement
+  of where a file came from. So the caller brings the live node's `NodeIdentity` (the read never touches the disk), and
+  a row answers only when its `dest_inode` + `dest_birth_ns` equal it (§ "A landed item must still be the node that
+  landed" for who records them).
+- **Three answers, typed** (`LandedAt`): `ByOperation` (the NEWEST operation that landed this node: its kind, initiator,
+  end time, and the source's volume id and path), `NodeChangedSince` (rows land at the path with a node, and none is
+  this one), `NoRecord` (no row lands there, or only rows with no node: written before a kind recorded one, landed on a
+  filesystem with no lasting identity or on a remote volume, or pruned by retention). An older row for this node is
+  found behind newer rows for other nodes (the file left and came back).
+- **A rollback's rows never answer** (`rolls_back_op_id IS NULL`, as in the feed): they record no node, and the original
+  carries the story.
+- **Nor does a row an undo reversed** (`outcome != 'rolled_back'`): the undo carried that node off or removed it, so if
+  it's at the path again, something else brought it back (Cmdr moved it `/a` → `/b`, an undo moved it back, Finder moved
+  it to `/b` again). Crediting the move would tell a stale story; the answer is `NoRecord`
+  (`a_landing_an_undo_reversed_credits_nothing`).
+- **Same inode, EARLIER birth is the same node, its dates changed** (`ByOperation { dates_changed: true }`): backdating
+  a file on APFS moves its birth time back (§ "A landed item must still be the node that landed"), and reading that as
+  `NodeChangedSince` would tell the person their file was replaced. Nothing moves a birth LATER, so a later one is a new
+  node that got the number. The card adds "its dates have changed since" under the operation.
+- **Matching**: the item's folder by the EXACT names `dirs` interned (`store::find_dir`, the read-only twin of
+  `intern_dir`; a folder the journal never saw ends the read at once), its own name folded with `fold_name` as at
+  insert, plain b-tree equality, no collation. The fold can match a case twin's row; the node check discards it.
+- **Index-served**: `operation_items_dest_name` (the standalone partial index on `dest_name_folded`) finds the rows, the
+  `operations` key joins the header, and `dest_dir_id` filters. Pinned by `EXPLAIN QUERY PLAN`
+  (`query::landed::tests::the_lookup_is_index_served`). A name that lands in very many folders (`index.js`) reads that
+  many item rows to filter by folder; the tree's `operation_items_dest_dir` index leads with `op_id` and can't help. No
+  migration: add a `(dest_dir_id, dest_name_folded)` index only if a real journal shows this read slow.
+- **Bounded**: the 64 newest rows at the path. Older ones go unread, which reads the same as retention having pruned
+  them.
+- **Renamed after it landed** answers `NoRecord` at the new name: the read never searches for a node by itself (no index
+  on it, and a rename journals no node).
 
 ## Tree summary (`src/tree/`, `src/writer/tree_summary.rs`)
 
@@ -1427,13 +1605,16 @@ the write engine, whose `OperationVolumes` is its supertrait.
 
 ### The public surface is capped
 
-`index-crate-isolation` holds the surface to 11 root promises, 7 `OperationLog` methods, seven public modules, and 95
+`index-crate-isolation` holds the surface to 11 root promises, 7 `OperationLog` methods, seven public modules, and 97
 items in them, with no headroom: measured at the extraction, re-measured when the journal API took `OperationId`,
 tightened when the test-only accessors went behind `cfg(test)`, raised for the item tree's backfill (`tree_backfills`,
 and in `query` the backfill job, its four wire types, `BackfillRegistry`, `BackfillProgress`, and `UnbuiltReason`; start
 and cancel live on `TreeBackfill` and the registry, not the handle), and raised for the item tree's window (§ "The tree
 view"), whose request, answer, and selection vocabulary both hosts pass through, and raised for partial rollback
-(`rollback_operation_with_selection`, `execute_rollback_with_selection`, `SelectionRefusal`; § "Streaming + ordering")
+(`rollback_operation_with_selection`, `execute_rollback_with_selection`, `SelectionRefusal`; § "Streaming + ordering"),
+and raised by two for where an item landed (`query::landed_at` and its answer `LandedAt`; § "Where an item landed"): no
+other read answers by an item's DESTINATION, and the rule that keeps the answer honest (a row speaks only for the node
+it recorded) sits beside the schema that stores the node, where a host reading raw rows would have to re-derive it
 (`scripts/check/checks/index-crate-isolation-ceilings.go`). A helper only this crate's tests call stays `#[cfg(test)]`
 (`OperationLogStore::conn` and `schema_version`, `query::coverage_is_complete`), so the count promises nothing to no
 caller. By module:
@@ -1444,8 +1625,8 @@ caller. By module:
 - **`store`**: the DB path, `fold_name`, the error type, the row types, the migration ladder, and the low-level reads
   the IPC commands, the MCP tools, the dump tool, and the planner's app-side cells use.
 - **`query`**: the paged history read and indexed name search behind the IPC commands and MCP tools, the item tree's
-  backfill job and the registry the hosts drive (§ "Tree summary"), and its window (`operation_tree`) with its wire
-  types (§ "The tree view").
+  backfill job and the registry the hosts drive (§ "Tree summary"), its window (`operation_tree`) with its wire types (§
+  "The tree view"), and `landed_at` with its answer (§ "Where an item landed").
 - **`writer`** and **`capture`**: the writer thread and the journal the write engine records through.
 - **`types`**: the typed classification tokens, which cross IPC, and `OperationId` (with its `as_str`, and a
   `Borrow<str>` so an id-keyed map answers a wire row's text), which the journal API and the write engine's public verbs

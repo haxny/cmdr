@@ -92,7 +92,10 @@ same epochs, same frontier query, same descent rule. The one place the two walks
 there an indexed query is free next to the network round trip that produced the listing, while here it would sit in the
 hot path of eight worker threads reading a `readdir` that costs microseconds.
 
-Each root also picks the walk's `WalkPolicy` — what it refuses to descend into — described below.
+Each root also picks the walk's `WalkPolicy` — what it refuses to descend into — described below, and the writer message
+its rows travel in (`ScanRoot::insert_message`): only `Volume` sends `InsertEntriesV2`, which feeds the writer's
+accumulator maps for the `Maps` aggregate it ends in; `Rebuild` and `Virgin` send `InsertSubtreeEntries`
+(`../writer/DETAILS.md` § "Only a fresh full scan feeds the maps").
 
 ## `WalkPolicy`: what a walk refuses to descend into
 
@@ -244,8 +247,9 @@ message goes out.
 
 ### Which refusal Full Disk Access opens
 
-Rust folds `EPERM` and `EACCES` into one `ErrorKind::PermissionDenied`, so `refusal.rs` reads the raw errno, plus the
-folder's own `lstat` when it's `EPERM`:
+Rust folds `EPERM` and `EACCES` into one `ErrorKind::PermissionDenied`, so `refusal.rs` reads the error's `OsErrorClass`
+(`NotPermitted` is `EPERM`, `AccessDenied` is `EACCES`), plus the folder's own `lstat` when it's `EPERM`. Only macOS
+splits the cases; every other OS answers by class alone:
 
 - `EACCES` (13) → `OffLimits`. Plain POSIX permissions (`/private/var/root`, `/private/etc/cups/certs`, root-only
   folders under `/Library/Application Support`). TCC never answers with it. A SIP folder that's ALSO mode 700

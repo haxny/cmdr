@@ -128,13 +128,13 @@
   "@fileOperations.delete.foldersPart": {
     "sourceHash": "9bd56b2"
   },
-  "fileOperations.delete.symlinkNoticeSingle": "Ez az elem egy szimbolikus link. Csak a link törlődik, a célja nem.",
+  "fileOperations.delete.symlinkNoticeSingle": "{platform, select, windows {Ez az elem egy link. Csak a link törlődik, az nem, amire mutat.} other {Ez az elem egy szimbolikus link. Csak a link törlődik, a célja nem.}}",
   "@fileOperations.delete.symlinkNoticeSingle": {
-    "sourceHash": "c5a4259"
+    "sourceHash": "85fb1a0"
   },
-  "fileOperations.delete.symlinkNoticeMany": "A kijelölésed {countText} {count, plural, one {szimbolikus linket} other {szimbolikus linket}} tartalmaz. Csak maguk a linkek törlődnek, a céljaik nem.",
+  "fileOperations.delete.symlinkNoticeMany": "{platform, select, windows {A kijelölésed {countText} {count, plural, one {linket} other {linket}} tartalmaz. Csak maguk a linkek törlődnek, az nem, amire mutatnak.} other {A kijelölésed {countText} {count, plural, one {szimbolikus linket} other {szimbolikus linket}} tartalmaz. Csak maguk a linkek törlődnek, a céljaik nem.}}",
   "@fileOperations.delete.symlinkNoticeMany": {
-    "sourceHash": "56b3f52"
+    "sourceHash": "9831d2f"
   },
   "fileOperations.mkfile.notCreatedToast": "A Cmdr nem tudta létrehozni ezt a fájlt: „{name}”. {reason}",
   "@fileOperations.mkfile.notCreatedToast": {
@@ -154,7 +154,7 @@
   },
   "fileOperations.mkfile.nameAria": "Fájlnév",
   "@fileOperations.mkfile.nameAria": {
-    "sourceHash": "3efed3d"
+    "sourceHash": "971b974"
   },
   "fileOperations.mkfile.placeholder": "Példa: jegyzetek.txt",
   "@fileOperations.mkfile.placeholder": {
@@ -405,20 +405,20 @@
   "@fileOperations.transferDialog.rememberedOverwriteNote": {
     "sourceHash": "7456023"
   },
-  "fileOperations.transferDialog.macOnlyFiles.toggle": "Mac-specifikus rejtett fájlok átugrása (.DS_Store, ._*)",
-  "@fileOperations.transferDialog.macOnlyFiles.toggle": {
-    "sourceHash": "0f28753"
+  "fileOperations.transferDialog.osJunkFiles.toggle": "Rendszerek hagyta kacatfájlok átugrása (.DS_Store, Thumbs.db stb.)",
+  "@fileOperations.transferDialog.osJunkFiles.toggle": {
+    "sourceHash": "03843fd"
   },
-  "fileOperations.transferDialog.macOnlyFiles.dontAskAgain": "Ne kérdezd újra",
-  "@fileOperations.transferDialog.macOnlyFiles.dontAskAgain": {
+  "fileOperations.transferDialog.osJunkFiles.dontAskAgain": "Ne kérdezd újra",
+  "@fileOperations.transferDialog.osJunkFiles.dontAskAgain": {
     "sourceHash": "3f6e4da"
   },
-  "fileOperations.transferDialog.macOnlyFiles.includingByDefault": "Alapból nem ugorja át",
-  "@fileOperations.transferDialog.macOnlyFiles.includingByDefault": {
+  "fileOperations.transferDialog.osJunkFiles.includingByDefault": "Alapból nem ugorja át",
+  "@fileOperations.transferDialog.osJunkFiles.includingByDefault": {
     "sourceHash": "23a2743"
   },
-  "fileOperations.transferDialog.macOnlyFiles.skippingByDefault": "Alapból átugorja",
-  "@fileOperations.transferDialog.macOnlyFiles.skippingByDefault": {
+  "fileOperations.transferDialog.osJunkFiles.skippingByDefault": "Alapból átugorja",
+  "@fileOperations.transferDialog.osJunkFiles.skippingByDefault": {
     "sourceHash": "1837ebb"
   },
   "fileOperations.transferDialog.rememberChoice": "Választás megjegyzése",
@@ -429,9 +429,9 @@
   "@fileOperations.transferDialog.rememberChoiceInfoLabel": {
     "sourceHash": "30496d1"
   },
-  "fileOperations.transferDialog.rememberChoiceHelp": "A Cmdr legközelebb ezzel a választással indul, és a Beállításokban módosíthatod. Ha ez a választás felülír fájlokat, előbb figyelmeztetést látsz.",
+  "fileOperations.transferDialog.rememberChoiceHelp": "{platform, select, windows {A Cmdr legközelebb ezzel a választással indul, és a Beállításokban módosíthatod. Ha ez a választás felülír fájlokat, előbb figyelmeztetést látsz.} linuxGnome {A Cmdr legközelebb ezzel a választással indul, és a Beállításokban módosíthatod. Ha ez a választás felülír fájlokat, előbb figyelmeztetést látsz.} linuxKde {A Cmdr legközelebb ezzel a választással indul, és a Cmdr beállításaiban módosíthatod. Ha ez a választás felülír fájlokat, előbb figyelmeztetést látsz.} other {A Cmdr legközelebb ezzel a választással indul, és a Beállításokban módosíthatod. Ha ez a választás felülír fájlokat, előbb figyelmeztetést látsz.}}",
   "@fileOperations.transferDialog.rememberChoiceHelp": {
-    "sourceHash": "c26d762"
+    "sourceHash": "b23a78a"
   },
   "fileOperations.transferDialog.typeMismatchWarning": "Néhány ütközésben egy fájl és egy azonos nevű mappa keveredik. A felülírás eltérő típusú elemeket cserél le, beleértve egy mappa teljes tartalmát is.",
   "@fileOperations.transferDialog.typeMismatchWarning": {
@@ -529,6 +529,14 @@
   "@fileOperations.transferProgress.rollbackUnavailableOtherTooltip": {
     "sourceHash": "e9f64aa"
   },
+  "fileOperations.transferProgress.titleRollingBackCopy": "Az átmásoltak eltávolítása…",
+  "@fileOperations.transferProgress.titleRollingBackCopy": {
+    "sourceHash": "ac027fd"
+  },
+  "fileOperations.transferProgress.titleRollingBackMove": "A fájlok visszahelyezése…",
+  "@fileOperations.transferProgress.titleRollingBackMove": {
+    "sourceHash": "8ccf626"
+  },
   "fileOperations.transferProgress.titleRollingBack": "Visszagörgetés…",
   "@fileOperations.transferProgress.titleRollingBack": {
     "sourceHash": "f89ef2e"
@@ -580,6 +588,10 @@
   "fileOperations.transferProgress.waitingForVolume": "Várakozás, amíg újra elérhető lesz: {volume}…",
   "@fileOperations.transferProgress.waitingForVolume": {
     "sourceHash": "41d20d0"
+  },
+  "fileOperations.transferProgress.outgrewCount": "Többet talált az első számlálásnál",
+  "@fileOperations.transferProgress.outgrewCount": {
+    "sourceHash": "e731adb"
   },
   "fileOperations.transferProgress.stallNotice": "{duration} óta nincs előrehaladás",
   "@fileOperations.transferProgress.stallNotice": {
@@ -877,13 +889,13 @@
   "@fileOperations.alreadyGone.neverShowAgain": {
     "sourceHash": "c9e19cb"
   },
-  "fileOperations.lockedSources.title": "Áthelyezed a zárolt elemeket?",
+  "fileOperations.lockedSources.title": "{platform, select, windows {Áthelyezed az írásvédett elemeket?} other {Áthelyezed a zárolt elemeket?}}",
   "@fileOperations.lockedSources.title": {
-    "sourceHash": "69c0785"
+    "sourceHash": "28b2287"
   },
-  "fileOperations.lockedSources.message": "{count, plural, one {{countText} elem, amelyet áthelyezel, zárolva van. A Cmdr feloldhatja a zárolását, de csak az áthelyezés idejére: az új helyén újra zárolja.} other {{countText} elem, amelyet áthelyezel, zárolva van. A Cmdr feloldhatja a zárolásukat, de csak az áthelyezés idejére: az új helyükön újra zárolja őket.}}",
+  "fileOperations.lockedSources.message": "{platform, select, windows {{count, plural, one {{countText} elem, amelyet áthelyezel, írásvédett. A Cmdr feloldhatja az írásvédelmét, de csak az áthelyezés idejére: az új helyén újra írásvédetté teszi.} other {{countText} elem, amelyet áthelyezel, írásvédett. A Cmdr feloldhatja az írásvédelmüket, de csak az áthelyezés idejére: az új helyükön újra írásvédetté teszi őket.}}} other {{count, plural, one {{countText} elem, amelyet áthelyezel, zárolva van. A Cmdr feloldhatja a zárolását, de csak az áthelyezés idejére: az új helyén újra zárolja.} other {{countText} elem, amelyet áthelyezel, zárolva van. A Cmdr feloldhatja a zárolásukat, de csak az áthelyezés idejére: az új helyükön újra zárolja őket.}}}}",
   "@fileOperations.lockedSources.message": {
-    "sourceHash": "a82868b"
+    "sourceHash": "ee469fc"
   },
   "fileOperations.lockedSources.moreItems": "{count, plural, one {és {countText} további elem} other {és {countText} további elem}}",
   "@fileOperations.lockedSources.moreItems": {
@@ -893,13 +905,13 @@
   "@fileOperations.lockedSources.moveAnyway": {
     "sourceHash": "c3d9351"
   },
-  "fileOperations.lockedSources.skip": "Zárolt elemek átugrása",
+  "fileOperations.lockedSources.skip": "{platform, select, windows {Írásvédett elemek átugrása} other {Zárolt elemek átugrása}}",
   "@fileOperations.lockedSources.skip": {
-    "sourceHash": "e70b85a"
+    "sourceHash": "2fd312f"
   },
-  "fileOperations.lockedSources.heldToast": "Egy áthelyezésnek kérdése van hozzád a zárolt elemekkel kapcsolatban. Látni fogod, amint bezárul a nyitott párbeszédablak.",
+  "fileOperations.lockedSources.heldToast": "{platform, select, windows {Egy áthelyezésnek kérdése van hozzád az írásvédett elemekkel kapcsolatban. Látni fogod, amint bezárul a nyitott párbeszédablak.} other {Egy áthelyezésnek kérdése van hozzád a zárolt elemekkel kapcsolatban. Látni fogod, amint bezárul a nyitott párbeszédablak.}}",
   "@fileOperations.lockedSources.heldToast": {
-    "sourceHash": "c76d27a"
+    "sourceHash": "4764e05"
   },
   "fileOperations.transferProgress.progressBytes": "Bájtok",
   "@fileOperations.transferProgress.progressBytes": {
@@ -1305,9 +1317,9 @@
   "@fileOperations.resticPassword.inputAria": {
     "sourceHash": "3e39703"
   },
-  "fileOperations.resticPassword.remember": "{platform, select, macos {Megjegyzés a kulcskarikában} windows {Jelszó megjegyzése} other {Megjegyzés a kulcstartóban}}",
+  "fileOperations.resticPassword.remember": "{platform, select, macos {Megjegyzés a kulcskarikában} windows {Jelszó megjegyzése} linuxKde {Megjegyzés a KDE jelszókezelőben} other {Megjegyzés a kulcstartóban}}",
   "@fileOperations.resticPassword.remember": {
-    "sourceHash": "42237e1"
+    "sourceHash": "62783bd"
   },
   "fileOperations.resticPassword.checking": "Jelszó ellenőrzése…",
   "@fileOperations.resticPassword.checking": {
@@ -1317,21 +1329,45 @@
   "@fileOperations.resticPassword.unreachable": {
     "sourceHash": "cc4542d"
   },
-  "fileOperations.validation.disallowedChars": "{kind, select, folder {A mappa neve nem tartalmazhat „/” vagy null karaktert} other {A fájlnév nem tartalmazhat „/” vagy null karaktert}}",
-  "@fileOperations.validation.disallowedChars": {
-    "sourceHash": "1a3c594"
+  "fileOperations.validation.disallowedCharacter": "{kind, select, folder {Itt a mappa neve nem tartalmazhat ilyen karaktert: „{character}”} other {Itt a fájlnév nem tartalmazhat ilyen karaktert: „{character}”}}",
+  "@fileOperations.validation.disallowedCharacter": {
+    "sourceHash": "7bae6c0"
+  },
+  "fileOperations.validation.reservedName": "{kind, select, folder {„{name}” a Windows által fenntartott név, ezért itt nem használható mappanévként} other {„{name}” a Windows által fenntartott név, ezért itt nem használható fájlnévként}}",
+  "@fileOperations.validation.reservedName": {
+    "sourceHash": "72cfc4d"
+  },
+  "fileOperations.validation.endsWithSpaceOrPeriod": "{kind, select, folder {Itt a mappa neve nem végződhet szóközre vagy pontra} other {Itt a fájlnév nem végződhet szóközre vagy pontra}}",
+  "@fileOperations.validation.endsWithSpaceOrPeriod": {
+    "sourceHash": "da6de8e"
   },
   "fileOperations.validation.empty": "{kind, select, folder {A mappa neve nem lehet üres} other {A fájlnév nem lehet üres}}",
   "@fileOperations.validation.empty": {
     "sourceHash": "2a25343"
   },
-  "fileOperations.validation.nameTooLong": "{kind, select, folder {A mappa neve túl hosszú ({byteCount}/{maxBytes} {max, plural, one {bájt} other {bájt}})} other {A fájlnév túl hosszú ({byteCount}/{maxBytes} {max, plural, one {bájt} other {bájt}})}}",
-  "@fileOperations.validation.nameTooLong": {
-    "sourceHash": "4978a6f"
+  "fileOperations.validation.dotName": "{kind, select, folder {A mappa neve nem lehet „.” vagy „..”} other {A fájlnév nem lehet „.” vagy „..”}}",
+  "@fileOperations.validation.dotName": {
+    "sourceHash": "bfa0ccb"
   },
-  "fileOperations.validation.pathTooLong": "A teljes útvonal túl hosszú ({byteCount}/{maxBytes} {max, plural, one {bájt} other {bájt}})",
-  "@fileOperations.validation.pathTooLong": {
-    "sourceHash": "9aa3b43"
+  "fileOperations.validation.nameLength": "{kind, select, folder {A mappa neve túl hosszú ({length}/{maxLength} {unit, select, bytes {{max, plural, one {bájt} other {bájt}}} other {{max, plural, one {karakter} other {karakter}}}})} other {A fájlnév túl hosszú ({length}/{maxLength} {unit, select, bytes {{max, plural, one {bájt} other {bájt}}} other {{max, plural, one {karakter} other {karakter}}}})}}",
+  "@fileOperations.validation.nameLength": {
+    "sourceHash": "acef623"
+  },
+  "fileOperations.validation.pathLength": "A teljes útvonal túl hosszú ({length}/{maxLength} {unit, select, bytes {{max, plural, one {bájt} other {bájt}}} other {{max, plural, one {karakter} other {karakter}}}})",
+  "@fileOperations.validation.pathLength": {
+    "sourceHash": "1791bc2"
+  },
+  "fileOperations.validation.notPortable.windowsCharacter": "{format, select, smbShare {Az ilyen karaktert tartalmazó nevek nem működnek Windowson: „{character}”} other {Az ilyen karaktert tartalmazó nevek nem működnek Windowson és Linuxon: „{character}”}}",
+  "@fileOperations.validation.notPortable.windowsCharacter": {
+    "sourceHash": "66201fa"
+  },
+  "fileOperations.validation.notPortable.reservedName": "{format, select, smbShare {„{name}” a Windows által fenntartott név, ezért ez a név ott nem fog működni, és a megosztás más néven is listázhatja} other {„{name}” a Windows által fenntartott név, ezért ez a név ott nem fog működni}}",
+  "@fileOperations.validation.notPortable.reservedName": {
+    "sourceHash": "b46ff0c"
+  },
+  "fileOperations.validation.notPortable.endsWithSpaceOrPeriod": "{format, select, smbShare {A szóközre vagy pontra végződő nevek nem működnek Windowson} other {A szóközre vagy pontra végződő nevek nem működnek Windowson és Linuxon}}",
+  "@fileOperations.validation.notPortable.endsWithSpaceOrPeriod": {
+    "sourceHash": "86ce7a7"
   },
   "fileOperations.validation.extensionChangeBlocked": "A fájlkiterjesztés módosítása nem engedélyezett (eredeti: „{oldExt}”)",
   "@fileOperations.validation.extensionChangeBlocked": {
@@ -1361,13 +1397,17 @@
   "@fileOperations.validation.pathNullChar": {
     "sourceHash": "271149f"
   },
-  "fileOperations.validation.pathTotalTooLong": "Az útvonal túl hosszú ({byteCount}/{maxBytes} {max, plural, one {bájt} other {bájt}})",
-  "@fileOperations.validation.pathTotalTooLong": {
-    "sourceHash": "dd75780"
+  "fileOperations.validation.typedPathLength": "Az útvonal túl hosszú ({length}/{maxLength} {unit, select, bytes {{max, plural, one {bájt} other {bájt}}} other {{max, plural, one {karakter} other {karakter}}}})",
+  "@fileOperations.validation.typedPathLength": {
+    "sourceHash": "f953ea2"
   },
-  "fileOperations.validation.pathSegmentTooLong": "Az útvonal egyik mappaneve túl hosszú ({byteCount}/{maxBytes} {max, plural, one {bájt} other {bájt}})",
-  "@fileOperations.validation.pathSegmentTooLong": {
-    "sourceHash": "c0773d3"
+  "fileOperations.validation.typedSegmentLength": "Az útvonal egyik mappaneve túl hosszú ({length}/{maxLength} {unit, select, bytes {{max, plural, one {bájt} other {bájt}}} other {{max, plural, one {karakter} other {karakter}}}})",
+  "@fileOperations.validation.typedSegmentLength": {
+    "sourceHash": "50ce47b"
+  },
+  "fileOperations.transferDialog.namePortability": "{count, plural, one {{alsoLinux, select, yes {{countText} név itt nem fog működni Windowson és Linuxon: „{example}”} other {{countText} név itt nem fog működni Windowson: „{example}”}}} other {{alsoLinux, select, yes {{countText} név itt nem fog működni Windowson és Linuxon, például: „{example}”} other {{countText} név itt nem fog működni Windowson, például: „{example}”}}}}",
+  "@fileOperations.transferDialog.namePortability": {
+    "sourceHash": "e8c7d0f"
   },
   "fileOperations.transferTree.treeLabel": "Fájlok ebben az átvitelben",
   "@fileOperations.transferTree.treeLabel": {

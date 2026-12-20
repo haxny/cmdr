@@ -5,9 +5,9 @@
 //! held mid-enrich while the test does something to the same listing.
 
 use crate::RowSpan;
+use cmdr_fs::app_path::AppPath;
 use std::collections::VecDeque;
 use std::future::Future;
-use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -63,7 +63,7 @@ impl ListingIndex for ScriptedIndex {
         }
     }
 
-    fn verify_directory(&self, _volume_id: &str, _path: &Path) {}
+    fn verify_directory(&self, _volume_id: &str, _path: &AppPath) {}
 }
 
 /// The test's handles on a held call: wait for it, then let it go.
@@ -116,15 +116,15 @@ impl ListingVolumes for OneVolume {
     fn resolve<'a>(
         &'a self,
         volume_id: &'a str,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = ResolvedVolume> + Send + 'a>> {
         Box::pin(async move { self.resolve_local_only(volume_id, path) })
     }
 
-    fn resolve_local_only(&self, _volume_id: &str, path: &Path) -> ResolvedVolume {
+    fn resolve_local_only(&self, _volume_id: &str, path: &AppPath) -> ResolvedVolume {
         ResolvedVolume {
             volume: Some(Arc::clone(&self.volume)),
-            path: path.to_path_buf(),
+            path: path.to_owned(),
             routed: self.routed,
             unconfirmed: None,
         }
@@ -133,7 +133,7 @@ impl ListingVolumes for OneVolume {
     fn unregistered<'a>(
         &'a self,
         _volume_id: &'a str,
-        _path: &'a Path,
+        _path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Unregistered> + Send + 'a>> {
         Box::pin(async { Unregistered::Gone })
     }
@@ -144,11 +144,11 @@ impl ListingVolumes for OneVolume {
 async fn engine_with(index: Arc<ScriptedIndex>, routed: Option<RoutedKind>) -> Listings {
     let volume = InMemoryVolume::new("sized");
     volume
-        .create_directory(Path::new(DIR))
+        .create_directory(crate::testing::app(DIR))
         .await
         .expect("create the listed folder");
     volume
-        .create_directory(Path::new(FOLDER))
+        .create_directory(crate::testing::app(FOLDER))
         .await
         .expect("create the subfolder");
     let engine = Listings::builder(
@@ -165,7 +165,7 @@ async fn engine_with(index: Arc<ScriptedIndex>, routed: Option<RoutedKind>) -> L
     let listing = CachedListing::new(
         &engine.inner,
         "sized".to_string(),
-        PathBuf::from(DIR),
+        crate::testing::app(DIR).to_owned(),
         Prepared::for_test(vec![folder], OverlayRows::Recounted(0)),
         true,
         SortColumn::Name,

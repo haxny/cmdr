@@ -33,7 +33,7 @@
 //! when the archive had a quarantine. Every non-archive source answers `None`
 //! from `Volume::local_backing_file` with no syscall.
 
-use std::path::Path;
+use cmdr_fs::app_path::AppPath;
 use std::pin::Pin;
 use std::sync::Arc;
 
@@ -42,6 +42,7 @@ use cmdr_fs::metadata::{CarriedMetadata, MetadataClasses, Xattr};
 use cmdr_fs::volume::ScanStop;
 
 use super::super::super::state::WriteOperationState;
+use super::listed_name::std_of;
 use cmdr_fs::volume::{StreamLength, Volume, VolumeError, VolumeReadStream};
 
 /// Wraps `stream` so its xattrs carry the archive's quarantine, when
@@ -71,7 +72,7 @@ pub(super) async fn quarantine_created_folder(
     state: &WriteOperationState,
     source_volume: &Arc<dyn Volume>,
     dest_volume: &Arc<dyn Volume>,
-    created: &Path,
+    created: &AppPath,
 ) {
     let Some(value) = archive_quarantine(state, source_volume) else {
         return;
@@ -88,7 +89,7 @@ pub(super) async fn quarantine_created_folder(
         log::debug!(
             target: "copy",
             "extract quarantine: couldn't set it on {}; the folder is there either way",
-            LogPrivate::dir_path(created),
+            LogPrivate::dir_path(&*std_of(created)),
         );
     }
 }
@@ -176,25 +177,28 @@ const QUARANTINE_XATTR: &str = "com.apple.quarantine";
 /// instead of inheriting the first one's answer.
 #[cfg(target_os = "macos")]
 fn archive_quarantine(state: &WriteOperationState, source_volume: &Arc<dyn Volume>) -> Option<Vec<u8>> {
-    let archive = source_volume.local_backing_file()?;
+    // The local `.zip`, crossed to `std::path` once: the xattr read is native.
+    let archive = source_volume.local_backing_file()?.as_std_legacy().into_owned();
     let (read_for, value) = state
         .extract_quarantine
-        .get_or_init(|| (archive.to_path_buf(), read_quarantine(archive)));
-    if read_for == archive {
+        .get_or_init(|| (archive.clone(), read_quarantine(&archive)));
+    if *read_for == archive {
         value.clone()
     } else {
-        read_quarantine(archive)
+        read_quarantine(&archive)
     }
 }
 
-/// Linux has no quarantine to carry.
-#[cfg(any(target_os = "linux", target_family = "wasm"))]
+/// Linux has no quarantine to carry. Windows' twin, Mark of the Web (the
+/// `Zone.Identifier` stream), is windows-port task 37's: until then an extract
+/// there carries none.
+#[cfg(any(target_os = "linux", target_os = "windows", target_family = "wasm"))]
 fn archive_quarantine(_state: &WriteOperationState, _source_volume: &Arc<dyn Volume>) -> Option<Vec<u8>> {
     None
 }
 
 #[cfg(target_os = "macos")]
-fn read_quarantine(archive: &Path) -> Option<Vec<u8>> {
+fn read_quarantine(archive: &std::path::Path) -> Option<Vec<u8>> {
     match crate::local_disk::read_xattr(archive, QUARANTINE_XATTR) {
         Ok(value) => value,
         Err(e) => {

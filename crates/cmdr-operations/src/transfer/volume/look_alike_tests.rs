@@ -14,6 +14,7 @@ use super::*;
 use crate::testing::TestOperations;
 use crate::types::{ConflictResolution, VolumeCopyConfig, WriteOperationError};
 use cmdr_fs::volume::InMemoryVolume;
+use std::path::Path;
 
 const CAFE_NFC: &str = "caf\u{e9}.txt";
 const CAFE_NFD: &str = "cafe\u{301}.txt";
@@ -25,17 +26,23 @@ fn volume(name: &str) -> Arc<InMemoryVolume> {
 }
 
 async fn put(volume: &InMemoryVolume, path: &str, content: &[u8]) {
-    volume.create_file(Path::new(path), content).await.unwrap();
+    volume
+        .create_file(AppPath::from_normalized(path).expect("a canonical path"), content)
+        .await
+        .unwrap();
 }
 
 async fn mkdir(volume: &InMemoryVolume, path: &str) {
-    volume.create_directory(Path::new(path)).await.unwrap();
+    volume
+        .create_directory(AppPath::from_normalized(path).expect("a canonical path"))
+        .await
+        .unwrap();
 }
 
 /// The names `dir` holds, byte for byte, sorted.
 async fn names_in(volume: &InMemoryVolume, dir: &str) -> Vec<String> {
     let mut names: Vec<String> = volume
-        .list_directory(Path::new(dir), None)
+        .list_directory(AppPath::from_normalized(dir).expect("a canonical path"), None)
         .await
         .unwrap_or_else(|e| panic!("list {dir}: {e:?}"))
         .into_iter()
@@ -47,7 +54,7 @@ async fn names_in(volume: &InMemoryVolume, dir: &str) -> Vec<String> {
 
 async fn bytes_at(volume: &InMemoryVolume, path: &str) -> Vec<u8> {
     let mut stream = volume
-        .open_read_stream(Path::new(path))
+        .open_read_stream(AppPath::from_normalized(path).expect("a canonical path"))
         .await
         .unwrap_or_else(|e| panic!("open {path}: {e:?}"));
     let mut out = Vec::new();
@@ -90,9 +97,9 @@ async fn copy(
         "op-look-alike",
         &state,
         Arc::clone(source) as Arc<dyn Volume>,
-        &paths,
+        &crate::testing::app_paths_of(&paths),
         Arc::clone(dest) as Arc<dyn Volume>,
-        Path::new(dest_dir),
+        &crate::testing::app_path_of(Path::new(dest_dir)),
         &config,
     )
     .await;

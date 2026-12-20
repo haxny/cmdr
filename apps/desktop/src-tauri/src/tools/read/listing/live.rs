@@ -22,6 +22,7 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
 
+use cmdr_fs::app_path::AppPath;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::volume::app_paths::{path_is_under, path_under, rebase};
 use cmdr_fs::volume::{Volume, VolumeError};
@@ -103,6 +104,9 @@ pub(crate) enum LiveMiss {
     NeedsDiskAccess(PrivacyGate),
     Unreachable(Stall),
     NotFound,
+    /// The target is there but holds no folder to list: a file, or an archive
+    /// inside an archive (`VolumeError::NestedArchive`).
+    NotAFolder,
     /// The target is a link that leads off this volume: refused, never followed.
     LeadsOffVolume {
         to: Option<OtherVolume>,
@@ -160,6 +164,12 @@ impl LiveMiss {
             LiveMiss::NotFound => (
                 MissToken::NotFound,
                 format!("Nothing is at this path on {volume_name}. List its parent folder to check the spelling."),
+            ),
+            // A file read as a dropped volume sent the model off to tell the user their
+            // boot disk had disconnected.
+            LiveMiss::NotAFolder => (
+                MissToken::NotAFolder,
+                "This path is a file, or an archive inside another archive, so there's no folder to list. Call `inspect_file` to read about it, or list its parent folder.".to_string(),
             ),
             LiveMiss::LeadsOffVolume { to: Some(to), path } => (
                 MissToken::NotFound,
@@ -250,8 +260,12 @@ pub(crate) fn gate_local(target: &LiveTarget, policy: &GatePolicy) -> Result<Str
             Ok(())
         }
     };
-    let root = physical_string(Path::new(&target.root), &check, policy)?;
-    let physical = physical_string(Path::new(&target.path), &check, policy)?;
+    // The resolver walks the text's components itself, a `..` included, the way the OS would
+    // (`app_text::native` refuses a `..`), so the text crosses as sent. It walks from `/`: POSIX
+    // only, as its cells are.
+    use crate::commands::wire_path::as_sent_std_path;
+    let root = physical_string(&as_sent_std_path(&target.root), &check, policy)?;
+    let physical = physical_string(&as_sent_std_path(&target.path), &check, policy)?;
     let ours = depth(&root);
     // A deeper live root holding the target is another volume's ground (a link
     // from the boot disk onto a share, or out of one share into another).
@@ -382,10 +396,15 @@ fn io_miss(error: &std::io::Error, place: &Path, policy: &GatePolicy) -> LiveMis
 }
 
 /// A listing's error as a live miss. Typed on the variant, never its message.
-fn volume_miss(error: &VolumeError, path: &Path, policy: &GatePolicy, local_fs: bool) -> LiveMiss {
+/// `path` is the folder's native path, `None` where it has none (a provider's
+/// URL): only a local folder's denial can be the OS's privacy gate.
+fn volume_miss(error: &VolumeError, path: Option<&Path>, policy: &GatePolicy, local_fs: bool) -> LiveMiss {
     match error {
-        VolumeError::NotFound(_) | VolumeError::NotADirectory(_) => LiveMiss::NotFound,
-        VolumeError::PermissionDenied { .. } if local_fs && (policy.denial_is_privacy)(path) => {
+        VolumeError::NotFound(_) => LiveMiss::NotFound,
+        VolumeError::NotADirectory(_) | VolumeError::NestedArchive(_) => LiveMiss::NotAFolder,
+        VolumeError::PermissionDenied { .. }
+            if local_fs && path.is_some_and(|path| (policy.denial_is_privacy)(path)) =>
+        {
             LiveMiss::NeedsDiskAccess(PrivacyGate::Refused)
         }
         VolumeError::PermissionDenied { .. } => LiveMiss::PermissionDenied,
@@ -513,20 +532,41 @@ pub(crate) async fn read_live(
     if stop.is_cancelled() {
         return Err(LiveMiss::Cancelled);
     }
-    let path = PathBuf::from(path);
-    let error = match cmdr_listing::entries_as_stored(volume.as_ref(), &path, Some(&stop)).await {
+    // The folder as the volume takes it, read typed; text that names no place is
+    // no folder to list.
+    let Ok(folder) = crate::commands::wire_path::read_on_volume(&path) else {
+        return Err(LiveMiss::NotFound);
+    };
+    let error = match cmdr_listing::entries_as_stored(volume.as_ref(), &folder, Some(&stop)).await {
         Ok(entries) => return Ok(entries),
         Err(error) => error,
     };
+    if names_a_file(volume.as_ref(), &folder, &error).await {
+        return Err(LiveMiss::NotAFolder);
+    }
+    // A privacy question is the OS's, asked of a local folder's native path only.
+    let native = local_fs.then(|| folder.to_native().ok()).flatten();
     if !(local_fs && matches!(error, VolumeError::PermissionDenied { .. })) {
-        return Err(volume_miss(&error, &path, &policy, local_fs));
+        return Err(volume_miss(&error, native.as_deref(), &policy, local_fs));
     }
     // Telling a privacy refusal from the folder's own permissions reads the
     // gate's anchor: a blocking call.
-    let miss = tauri::async_runtime::spawn_blocking(move || volume_miss(&error, &path, &policy, true))
+    let miss = tauri::async_runtime::spawn_blocking(move || volume_miss(&error, native.as_deref(), &policy, true))
         .await
         .unwrap_or(LiveMiss::Unreachable(Stall::Failed));
     Err(miss)
+}
+
+/// Whether a listing that failed with `error` failed because `folder` is a file.
+/// Each backend words that its own way (macOS answers `ENOTDIR`, Windows' local
+/// listing a path that isn't there), so a vague answer asks the volume what is
+/// there: one stat, paid only by a failed read. A file read as a folder answered
+/// `unreachable` and sent the model off to say the boot disk had disconnected.
+async fn names_a_file(volume: &dyn Volume, folder: &AppPath, error: &VolumeError) -> bool {
+    if !matches!(error, VolumeError::NotFound(_) | VolumeError::IoError { .. }) {
+        return false;
+    }
+    volume.get_metadata(folder).await.is_ok_and(|entry| !entry.is_directory)
 }
 
 // ── The answer ────────────────────────────────────────────────────────────────

@@ -107,6 +107,16 @@ pub struct ManualServerEntry {
     /// typed host.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub awaiting_first_connect: bool,
+    /// Saved by Cmdr itself because the kernel had one of its shares mounted (Finder,
+    /// `mount_smbfs`, or any mount Cmdr didn't make), so the server stays listed after
+    /// the share unmounts ([`remember_mounted_servers`]). Nobody typed it or opened it,
+    /// so, like a host saved without contact, it stays out of the discovery list and
+    /// nothing lists its shares unasked (#324) until a mount through Cmdr
+    /// ([`note_first_connect`]) or a person's own add of the address makes it ordinary.
+    /// Unnamed: its label is the address, which a Bonjour name and a typed name outrank.
+    /// ❗ Absent reads `false`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub saved_from_mount: bool,
 }
 
 /// What an add or an edit sets on a host besides its address.
@@ -460,7 +470,9 @@ pub fn all<R: Runtime>(app: &AppHandle<R>) -> Vec<ManualServerEntry> {
 /// doesn't read is set aside before anything writes over it, and a server entry
 /// that doesn't read costs that entry only.
 fn read_store_from_path(path: &Path) -> ManualServersStore {
-    let store: ManualServersStore = super::server_list_file::read(path, StateFile::SmbServers);
+    let mut store: ManualServersStore = super::server_list_file::read(path, StateFile::SmbServers);
+    // ❗ The one gate: an entry whose address can't be dialed never reaches a consumer.
+    store.servers = dialable::usable_entries(store.servers, &crate::network::fresh_discovered_hosts());
     names::mirror(path, &store.servers);
     store
 }
@@ -490,7 +502,8 @@ fn read_store<R: Runtime>(app: &AppHandle<R>) -> ManualServersStore {
 ///
 /// ❗ A host already saved as an ordinary one stays ordinary: a contact-free save of it
 /// can't take it out of the discovery list. A checked add of a waiting host (the probe
-/// reached it) makes it ordinary.
+/// reached it) makes it ordinary, and a person's add of a host saved from a mount makes
+/// it theirs.
 fn add_server_entry_to_path(path: &Path, mut entry: ManualServerEntry) {
     let _guard = get_store_lock().lock().unwrap_or_else(|e| e.into_inner());
     let mut store = read_store_from_path(path);
@@ -502,6 +515,7 @@ fn add_server_entry_to_path(path: &Path, mut entry: ManualServerEntry) {
             entry.username = existing.username.clone();
         }
         entry.awaiting_first_connect &= existing.awaiting_first_connect;
+        entry.saved_from_mount &= existing.saved_from_mount;
         *existing = entry;
     } else {
         store.servers.push(entry);
@@ -573,9 +587,10 @@ fn save_parsed_at(
             display_name: details.name.trim().to_string(),
             address: parsed.host.clone(),
             port: parsed.port,
-            added_at: chrono::Utc::now().to_rfc3339(),
+            added_at: crate::timestamps::now_rfc3339(),
             username: username.clone(),
             awaiting_first_connect: contact == Contact::AwaitingFirstConnect,
+            saved_from_mount: false,
         };
         add_server_entry_to_path(path, entry);
     }
@@ -596,7 +611,7 @@ fn save_parsed_at(
         host.id
     );
     // The saved lists changed (the host's account, maybe its name), even where no
-    // volume did: the hub re-reads them on `volumes-changed`.
+    // volume did: the Servers list re-lists them on `volumes-changed`.
     crate::volume_broadcast::emit_volumes_changed();
 
     ManualConnectResult {
@@ -641,9 +656,10 @@ fn name_server_entry_at_path(
             display_name: edit.name.trim().to_string(),
             address: address.to_string(),
             port,
-            added_at: chrono::Utc::now().to_rfc3339(),
+            added_at: crate::timestamps::now_rfc3339(),
             username: typed_account(edit.username.as_deref()),
             awaiting_first_connect: false,
+            saved_from_mount: false,
         };
         store.servers.push(entry.clone());
         entry
@@ -791,6 +807,10 @@ pub use names::typed_name;
 #[cfg(test)]
 pub(crate) use names::{named_for_test, typed_name_among};
 
+#[path = "manual_servers_dialable.rs"]
+mod dialable;
+pub(crate) use dialable::{dialable_name, dialable_server_of};
+
 #[path = "manual_servers_account.rs"]
 mod account;
 pub use account::set_account;
@@ -804,6 +824,10 @@ mod contact;
 use contact::discoverable;
 pub use contact::note_first_connect;
 pub use contact::save_manual_server_without_contact;
+
+#[path = "manual_servers_mounted.rs"]
+mod mounted;
+pub use mounted::remember_mounted_servers;
 
 #[path = "manual_servers_reachability.rs"]
 mod reachability;

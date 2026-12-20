@@ -104,6 +104,8 @@ the app being open, never the person at the keyboard (same caveat as the session
 - `analId` (required): `anal_` + lowercase hyphenated v4 UUID, `^anal_[0-9a-f-]{36}$`.
 - `appVersion` (required): semver from `CARGO_PKG_VERSION`.
 - `osVersion` (required): from `crate::platform::os_version()`, always non-empty.
+- `os`: `"macos"` / `"windows"` / `"linux"` from `crate::platform::os_name()`. Always sent; the dashboard splits active
+  installs by it (`apps/api-server/src/admin/DETAILS.md` § Active installs).
 - `arch` (required): `std::env::consts::ARCH`.
 - `buildMode` (optional): `"release"` / `"debug"`.
 - `config` (optional): the config-shape object, verbatim. It shows EFFECTIVE values (the managed locks over the
@@ -120,7 +122,7 @@ the app being open, never the person at the keyboard (same caveat as the session
 
 `install_channel.rs` probes once per process, on the first beat, in `spawn_blocking` under a 2 s timeout (the app may
 run from a hung network mount), and caches the answer, timeout included. Dev builds and non-macOS report `null` without
-probing. No `.app` bundle around `current_exe()` (`updater::installer::running_bundle`) → `null`. Otherwise
+probing. No `.app` bundle around `current_exe()` (`updater::platform::installer::running_bundle`) → `null`. Otherwise
 `"homebrew"` when `/opt/homebrew/Caskroom/cmdr` or `/usr/local/Caskroom/cmdr` is a dir, else `"direct"`. `cmdr` is the
 token in `vdavid/tap` (`apps/desktop/packaging/homebrew/cmdr.rb`); a tap cask's Caskroom dir carries no tap prefix. The
 dir stays while the cask is installed, self-updates included (the cask has `auto_updates true`), and `brew uninstall`
@@ -265,7 +267,7 @@ Backend events fire at success chokepoints; frontend events ride `track_event`.
 - `viewer_opened` (backend, `file_viewer/analytics.rs`, from `session::open_session_inner`): `content` (`text` /
   `image` / `pdf` / `markdown`, or `unknown` on a failure), `size_bucket` (`<1MB` / `1-10MB` / `10-100MB` / `100MB-1GB` / `1GB+`,
   stepping where the viewer's own backends step), `outcome` (`opened` / `failed`), `failure` (the `ViewerError`
-  variant's token, or `none`), `from_archive` and `forced_text` bools. ❌ NEVER a file name, an extension, or a byte
+  variant's token, or `none`), `from_archive` and `forced_text` bools. ❌ NEVER a filename, an extension, or a byte
   count: an extension list fingerprints a person's work in a population of a few hundred installs. Every open passes
   `open_session_inner` (F3, the "View as text" override, preview-inside-a-zip), and it's wrapped rather than emitted
   inline because the media path is an early return and the text path has a dozen `?`s.
@@ -273,7 +275,8 @@ Backend events fire at success chokepoints; frontend events ride `track_event`.
   `checkForUpdates()`): `trigger` (what set it going: `startup` / `poll` / `auto_check_on` / `command` / `settings`),
   `outcome` (`up_to_date` / `staged` / `already_staged` / `blocked` / `failed`, plus the organization's answers
   `updates_disabled_by_policy` / `held_by_policy` / `automatic_checks_disabled_by_policy` / `blocked_by_policy`, none of
-  which carries the held or ceiling version), `failure` (the
+  which carries the held or ceiling version, and `no_build_for_platform`: a newer release with no build for this
+  platform), `failure` (the
   typed kind, or `none`: `check` / `download` / `install` for a phase that didn't get there, `translocated` /
   `read_only_volume` / `not_writable_admin_user` / `not_writable_standard_user` for a bundle that can't be written), and `staged_version`, the release sitting in the bundle
   waiting for a restart (one of our own release numbers, or `none`). ❌ Never a URL, a bundle path, or the text of a
@@ -282,9 +285,9 @@ Backend events fire at success chokepoints; frontend events ride `track_event`.
   are one number. Without this the update path is invisible between "the install asked" (the `update_checks` row the manifest
   proxy writes) and "the install reports a version", so "everyone is current", "everyone has a build staged they never
   restart into", and "the install fails on every one of them" all read the same. `already_staged` is the one that
-  answers the middle case directly: a rising count of it against a flat `staged` IS the stuck population.
-  `failure: install` never separates from `download` on the fused non-macOS plugin path, which is fine (macOS is what
-  ships). `#lib/updates/DETAILS.md` § What a check reports.
+  answers the middle case directly: a rising count of it against a flat `staged` IS the stuck population. Off macOS
+  `staged` means the verified installer waits for Restart (the install itself runs as Cmdr quits).
+  `#lib/updates/DETAILS.md` § What a check reports.
 - `session_reached` (backend, `analytics/session.rs`): `milestone` (`1m` / `5m` / `15m` / `1h` / `4h` / `12h` / `24h`).
   The session-length signal, and the reason there is no `app_quit`. See below.
 - `ask_cmdr_turn` (backend, `agent/chat/runtime/analytics.rs`, at `run_turn`'s single exit AND on the pre-turn
@@ -305,7 +308,7 @@ Backend events fire at success chokepoints; frontend events ride `track_event`.
   `agent/suggested_ops/analytics.rs`): `verb` (the `ProposalVerb` token, `add_server` / `edit_server` included) +
   `op_count` bucket (`0` for a server group, which has no ops; never a host or name). Acceptance rate is the
   agent's north-star metric, which is why the proposal and both outcomes are all counted; `approved` counts a group
-  whose operation STARTED, not a claim (`agent/suggested_ops/DETAILS.md` § The metric). Never a path, file name,
+  whose operation STARTED, not a claim (`agent/suggested_ops/DETAILS.md` § The metric). Never a path, filename,
   rationale, or selector pattern.
 - `rename_plan_from_cut_listing` (backend, `../tools/propose/rename/cut_listing.rs`, when a rename plan stages):
   fires only when the thread's latest `list_pane_files` result was cut (`returned < total`) and the plan renames files
@@ -367,6 +370,19 @@ Backend events fire at success chokepoints; frontend events ride `track_event`.
   window helper every entry point funnels through, so it counts all dozen of them and covers a new one for free. Why
   `surface` is a required first param and why `section` stays out: `apps/desktop/src/lib/settings/DETAILS.md` § "Every
   open funnels through `openSettingsWindow`".
+- `tell_me_about_used` (frontend, `#lib/about-this/about-analytics.ts`, once per card at its close, from
+  `about-this-state.svelte.ts`): `trigger` (the dispatch road, `DispatchSource`: `contextMenu` for the file context
+  menu's own row, `palette`, `mcp`, `keyboard`, `menu`, …; `menu` is a menu-bar click, and on macOS usually the shortcut
+  too, since its accelerator fires the bar's item before the webview's keydown and the menu event can't say whether a
+  key or a click sent it), `target` (`file` / `folder` / `app` /
+  `package` / `symlink` / `archive_entry`, or `unknown` for a card closed before its plan), `volume_kind`,
+  `unavailable` (the `AboutUnavailable` token, or `none`), `settled` bool, `verdict` (`none` / `shown` / `cached` /
+  `stopped` / `failed` / `closed_early` / `unavailable`), `verdict_why` (the `VerdictUnavailable` kind or the
+  `VerdictProblem` token, `other` for a failed ending with no problem token, or `none`), `verdict_trust` (the
+  `ModelTrust` token of the model that wrote a planned take: `trusted` / `oftenWrong` / `untested`, or `none`), `action` (the `AboutAction` type, `goTo` for a row that took the pane somewhere,
+  or `none`), and `continued` bool. ❌ Never a path, name, URL, app, or the AI take's text. One event at the close,
+  because only then is it known whether the take finished and what the person did next; `verdict_trust` is what says
+  how many takes come from a model Cmdr can't vouch for.
 - `error_encountered` (backend, `apps/desktop/src-tauri/src/listing_host/events.rs`, the `AppHandle` wire's `emit_error`): `category` enum (from the
   ListingError); never the path/message/provider.
 - `first_index_started` / `first_index_home_covered` / `first_index_completed` (backend, `first_index.rs`): no props on
@@ -442,7 +458,7 @@ Backend events fire at success chokepoints; frontend events ride `track_event`.
   palette, one `downloads.goToLatest` command; `global_shortcut`: the system-wide hotkey; `toast`: the download toast's
   own jump, to the file it advertised rather than the latest), `outcome` (`revealed` / `unreachable`, a file no pane
   could show / `empty`, no download found / `no_access`, Downloads can't be watched). `trigger` is
-  `goToLatestDownload`'s required parameter, so a new entry point decides what it reports. Never a file name or path.
+  `goToLatestDownload`'s required parameter, so a new entry point decides what it reports. Never a filename or path.
 
 ## Session length, in detail
 

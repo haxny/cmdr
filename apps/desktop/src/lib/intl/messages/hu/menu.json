@@ -71,9 +71,9 @@
   "@menu.app.cliCommandHomebrew": {
     "sourceHash": "cc4c0fd"
   },
-  "menu.app.settings": "{platform, select, windows {Beállítások} other {Beállítások…}}",
+  "menu.app.settings": "{platform, select, windows {Beállítások} linuxGnome {Beállítások} linuxKde {Cmdr beállítása…} other {Beállítások…}}",
   "@menu.app.settings": {
-    "sourceHash": "7af8e23"
+    "sourceHash": "4b21626"
   },
   "menu.app.services": "Szolgáltatások",
   "@menu.app.services": {
@@ -147,9 +147,9 @@
   "@menu.context.showInFolder": {
     "sourceHash": "da47876"
   },
-  "menu.file.showInFileManager": "{platform, select, macos {Megjelenítés a Finderben} windows {Megjelenítés a Fájlkezelőben} other {Megjelenítés a fájlkezelőben}}",
+  "menu.file.showInFileManager": "{platform, select, macos {Megjelenítés a Finderben} windows {Megjelenítés a Fájlkezelőben} linuxGnome {Megjelenítés a Fájlokban} linuxKde {Megjelenítés a Dolphinban} other {Megjelenítés a fájlkezelőben}}",
   "@menu.file.showInFileManager": {
-    "sourceHash": "21f1ff1"
+    "sourceHash": "3b11d71"
   },
   "menu.file.openTerminalHere": "Terminál megnyitása itt",
   "@menu.file.openTerminalHere": {
@@ -158,6 +158,10 @@
   "menu.file.getInfo": "Infó megjelenítése",
   "@menu.file.getInfo": {
     "sourceHash": "91c64ca"
+  },
+  "menu.file.tellMeAbout": "Mesélj erről",
+  "@menu.file.tellMeAbout": {
+    "sourceHash": "0d5deaf"
   },
   "menu.file.quit": "{platform, select, windows {Kilépés a Cmdrből} other {Kilépés a Cmdrből}}",
   "@menu.file.quit": {
@@ -302,6 +306,10 @@
   "menu.view.fullScreen": "Teljes képernyős mód",
   "@menu.view.fullScreen": {
     "sourceHash": "674fe2a"
+  },
+  "menu.view.showMenuBar": "Menüsor megjelenítése",
+  "@menu.view.showMenuBar": {
+    "sourceHash": "63809e3"
   },
   "menu.view.commandPalette": "Parancspaletta…",
   "@menu.view.commandPalette": {
@@ -587,6 +595,10 @@
   "menu.context.openWithAlwaysSystem": "Use the macOS default",
   "@menu.context.openWithAlwaysSystem": {
     "sourceHash": "6a5833f"
+  },
+  "menu.context.openWithChooseAnother": "Másik alkalmazás választása",
+  "@menu.context.openWithChooseAnother": {
+    "sourceHash": "2d57ca6"
   },
   "menu.context.openWithOther": "Egyéb…",
   "@menu.context.openWithOther": {

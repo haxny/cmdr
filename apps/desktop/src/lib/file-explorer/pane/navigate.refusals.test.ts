@@ -10,11 +10,62 @@
  */
 import { describe, it, expect, beforeEach } from 'vitest'
 import { navigate } from './navigate'
+import { SMB_PATH_REFUSAL, shareListNavigationRefusal } from './navigate-refusals'
 import { makeHarness, type Harness } from './navigate.test-fixtures'
 
 let h: Harness
 beforeEach(() => {
   h = makeHarness()
+})
+
+describe('shareListNavigationRefusal: the narrowed smb:// rule', () => {
+  it('lets the Servers list and a server’s share list through', () => {
+    expect(shareListNavigationRefusal('smb://')).toBeNull()
+    expect(shareListNavigationRefusal('smb://testnas')).toBeNull()
+    expect(shareListNavigationRefusal('smb://testnas:4450')).toBeNull()
+  })
+
+  it('keeps refusing a share, which is mounted, never navigated to', () => {
+    expect(shareListNavigationRefusal('smb://testnas/public')).toBe(SMB_PATH_REFUSAL)
+  })
+
+  it('leaves a path off the smb:// namespace to the other checks', () => {
+    expect(shareListNavigationRefusal('/Users/test_user_1')).toBeNull()
+  })
+
+  it('opens a server’s share list from another volume: `nav_to_path` and go-to-path reach one', () => {
+    h = makeHarness({ left: { path: '/Users/me', volumeId: 'root' } })
+    const result = navigate(
+      { pane: 'left', to: { goTo: { volumeId: 'network', path: 'smb://testnas' } }, source: 'mcp' },
+      h.deps,
+    )
+    expect(result.status).toBe('started')
+    expect(h.tab('left')).toMatchObject({ volumeId: 'network', path: 'smb://testnas' })
+  })
+
+  it('lists a share list in place from the Servers list, and still refuses anything else there', () => {
+    h = makeHarness({ left: { path: 'smb://', volumeId: 'network' } })
+    expect(
+      navigate({ pane: 'left', to: { goTo: { volumeId: 'network', path: 'smb://testnas' } }, source: 'user' }, h.deps)
+        .status,
+    ).toBe('started')
+    expect(
+      navigate(
+        { pane: 'left', to: { goTo: { volumeId: 'network', path: 'smb://testnas/public' } }, source: 'user' },
+        h.deps,
+      ),
+    ).toEqual({ status: 'refused', reason: SMB_PATH_REFUSAL })
+  })
+
+  it('lands the Servers list from a share list by the switch arm', () => {
+    h = makeHarness({ left: { path: 'smb://testnas', volumeId: 'network' } })
+    const result = navigate(
+      { pane: 'left', to: { goTo: { volumeId: 'network', path: 'smb://' } }, source: 'user' },
+      h.deps,
+    )
+    expect(result.status).toBe('started')
+    expect(h.tab('left').path).toBe('smb://')
+  })
 })
 
 describe('refusal strings (L12) — byte-for-byte contract', () => {
@@ -46,7 +97,7 @@ describe('refusal strings (L12) — byte-for-byte contract', () => {
       reason: {
         kind: 'smb-path-unsupported',
         message:
-          "nav_to_path doesn't take smb:// paths. A mounted share is its own volume, so use select_volume with the name from cmdr://state volumes; for a share that isn't mounted, use select_volume Network and open the host.",
+          "nav_to_path doesn't take a share's smb:// path. A mounted share is its own volume, so use select_volume with the name from cmdr://state volumes; for a share that isn't mounted, nav_to_path its server (smb://<server>) and open the share.",
       },
     })
     expect(h.tab('left').volumeId).toBe('root')

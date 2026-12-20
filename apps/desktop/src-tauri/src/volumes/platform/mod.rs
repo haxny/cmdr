@@ -1,17 +1,29 @@
 //! How each OS finds its volumes: the locations it lists, the mount a path sits on, its SMB
 //! mounts, and the watcher that notices a mount come and go. A platform seam
 //! (`docs/guides/platform-seams.md`).
+// Windows: overrides the crate-wide `expect(dead_code)` (`lib.rs`) here, so a seam function no
+// caller reaches warns on every OS. #1481 was a drive watcher nothing started.
+#![warn(dead_code)]
 
 use std::path::Path;
+use std::sync::Arc;
 
-use cmdr_fs::volume::SpaceInfo;
+use cmdr_fs::volume::{MountClass, SpaceInfo, Volume};
 use tauri::AppHandle;
 
 use crate::volumes::{LocationInfo, NetworkMount, SmbMountInfo, VolumeInfo};
 
+#[cfg(unix)]
+mod unix;
+
+/// What a mount, an unmount, and a rename mean to Cmdr: the handlers both the macOS and the
+/// Windows watcher feed. Linux's watcher keeps its own (`linux/watcher.rs`).
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+mod lifecycle;
+
 #[cfg_attr(target_os = "macos", path = "macos/mod.rs")]
 #[cfg_attr(target_os = "linux", path = "linux/mod.rs")]
-#[cfg_attr(target_os = "windows", path = "windows.rs")]
+#[cfg_attr(target_os = "windows", path = "windows/mod.rs")]
 mod imp;
 
 /// `(mount point, fs type, mount source)`.
@@ -37,10 +49,34 @@ const _: fn(&str) -> Option<u64> = mount_identity_at;
 const _: fn(u64) -> Option<bool> = has_mount_identity;
 const _: fn(&Path) -> Option<(String, String)> = mount_type_and_source_for;
 const _: fn(&str) -> Option<SpaceInfo> = live_volume_space;
-const _: fn(&AppHandle) = start_volume_watcher;
-const _: fn() = stop_volume_watcher;
+/// The watcher's start and stop, pinned like the rest but in an `_`-named fn: rustc counts a
+/// `const _: fn(..) = f;` as a use of `f`, which would keep a watcher nobody starts from ever
+/// warning; an `_`-named fn pins the signature without being one (verified with rustc 1.100,
+/// 2026-11-25).
+fn _startup_signatures() {
+    let _: fn(&AppHandle) = start_volume_watcher;
+    let _: fn() = stop_volume_watcher;
+}
+
+const _: fn() -> Arc<dyn Volume> = root_volume;
+const _: fn(&str, &Path, MountClass) -> Arc<dyn Volume> = local_volume_on_mount;
+const _: fn(&dyn Volume) -> bool = is_local_volume;
 const _: &str = NETWORK_FS_TYPE;
 const _: bool = LOCAL_DISK_CASE_SENSITIVE;
+
+/// The host's local volume the registry serves as `DEFAULT_VOLUME_ID` ("root"), the default
+/// pane's volume: the whole filesystem at `/` on macOS and Linux, the system drive on Windows,
+/// where every other drive and share is a volume of its own (plans D1 and D8).
+pub(crate) use imp::root_volume;
+
+/// A volume over a folder on this host's own filesystem at `root`, with the mount class its
+/// registration found. ❗ An SMB kernel mount goes through `network::smb_mount_gate`, ❌ never
+/// here directly with `MountClass::SmbShare`.
+pub(crate) use imp::local_volume_on_mount;
+
+/// Whether `volume` is this host's plain local volume ([`local_volume_on_mount`]'s kind), as
+/// opposed to a gate, a remote backend, or a device.
+pub(crate) use imp::is_local_volume;
 
 /// Every location the switcher lists, deduplicated: favorites, the main volume, attached and
 /// network mounts, and cloud drives. Blocking: run it off the async thread
@@ -121,9 +157,24 @@ pub(crate) use imp::LOCAL_DISK_CASE_SENSITIVE;
 // the readers the eject and SMB paths use beyond the seam.
 #[cfg(target_os = "macos")]
 pub(crate) use imp::{
-    disk_units, get_attached_volumes, get_cloud_drives, is_network_fs_type, is_smb_fs_type, mount_points_with_rows,
-    unmount_approver, watcher,
+    disk_units, get_attached_volumes, get_cloud_drives, mount_points_with_rows, unmount_approver, watcher,
 };
+
+// What only Windows has: what Cmdr's eject does to a drive, the volume-device reads it uses, and
+// the drive watcher's let-go and take-back around it (`file_system/volume/eject/platform/drive_flight.rs`).
+#[cfg(target_os = "windows")]
+pub(crate) use imp::{
+    device_tree::UnitKey,
+    eject_target, storage,
+    watcher::{let_go_for_eject, take_back_after_eject},
+};
+
+/// Whether a row's `fs_type` names an SMB share, and whether it names a network filesystem that
+/// can hang. macOS reads `statfs` type names; Windows tags every mapped share with
+/// [`NETWORK_FS_TYPE`]. ❗ Not on Linux yet (`tools/resources/DETAILS.md` § "`cmdr://state` lists
+/// no real volumes on Linux").
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+pub(crate) use imp::{is_network_fs_type, is_smb_fs_type};
 
 #[cfg(all(test, target_os = "macos"))]
 pub(crate) use imp::location_for_test;

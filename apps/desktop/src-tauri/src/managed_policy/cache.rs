@@ -105,13 +105,12 @@ pub fn init(app: &AppHandle) {
         crate::security_log::on_policy_applied(None, &policy);
     }
     #[cfg(any(debug_assertions, feature = "playwright-e2e", test))]
-    if let Some(path) = std::env::var_os(OVERRIDE_ENV) {
+    if let Some(path) = crate::native_text::env_path(OVERRIDE_ENV) {
         // The file stands in for the whole managed layer, so its own watch is the trigger that
-        // matters; the macOS ones below only re-read the same file.
-        super::override_watch::start(std::path::PathBuf::from(path));
+        // matters; the OS ones below only re-read the same file.
+        super::override_watch::start(path);
     }
-    #[cfg(target_os = "macos")]
-    super::watch::start();
+    super::platform::start_refresh_triggers();
 }
 
 /// Everything a policy change does, in one visible list: log it, note it in the security log,
@@ -147,18 +146,11 @@ fn summary(policy: &ManagedPolicy) -> String {
 
 fn read_configured_source() -> Parsed {
     #[cfg(any(debug_assertions, feature = "playwright-e2e", test))]
-    if let Some(path) = std::env::var_os(OVERRIDE_ENV) {
+    if let Some(path) = crate::native_text::env_path(OVERRIDE_ENV) {
         log::debug!(target: "managed_policy", "Reading the managed policy from {OVERRIDE_ENV}");
-        return keys::parse(&super::source::PlistFileSource::read(std::path::Path::new(&path)));
+        return keys::parse(&super::source::PlistFileSource::read(&path));
     }
-    #[cfg(target_os = "macos")]
-    {
-        keys::parse(&super::source::CfPrefsSource::synchronized(crate::config::BUNDLE_ID))
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        keys::parse(&super::source::NoManagedPrefs)
-    }
+    keys::parse(&*super::platform::system_source())
 }
 
 /// A policy change: the one in force before and the one now.

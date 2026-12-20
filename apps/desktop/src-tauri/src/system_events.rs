@@ -10,16 +10,46 @@
 use serde::{Deserialize, Serialize};
 use tauri_specta::Event;
 
+/// The OS accent color, as `get_accent_color` answers it and `accent-color-changed` carries it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SystemAccent {
+    /// The accent itself as `#rrggbb`, or the brand gold when the OS doesn't say.
+    pub hex: String,
+    /// The shades the OS fills its own controls with, where it names them (Windows), else
+    /// `None` and controls fill with `hex`.
+    pub fill: Option<AccentFill>,
+}
+
+impl SystemAccent {
+    /// An accent with no shades of its own: controls fill with `hex` (macOS, Linux).
+    pub fn plain(hex: String) -> Self {
+        Self { hex, fill: None }
+    }
+}
+
+/// The accent shade a control fills with, per theme: WinUI's `AccentFillColorDefault`, which
+/// is `SystemAccentColorDark1` in the light theme and `SystemAccentColorLight2` in the dark one,
+/// each as `#rrggbb`. Both travel, so the frontend picks per `prefers-color-scheme` and a
+/// light/dark switch needs no round-trip.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AccentFill {
+    pub light: String,
+    pub dark: String,
+}
+
 /// `accent-color-changed`: the OS accent color (or light/dark appearance)
-/// changed. `hex` is the new accent color as a `#rrggbb` string.
+/// changed. `accent` is the fresh answer, exactly what `get_accent_color` returns now.
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type, Event)]
 #[serde(rename_all = "camelCase")]
 pub struct AccentColorChanged {
-    pub hex: String,
+    pub accent: SystemAccent,
 }
 
-/// The macOS Accessibility > Display options the UI mirrors as classes on
-/// `<html>`. All `false` off macOS. Read by `get_display_accessibility`.
+/// The OS display options the UI mirrors as classes on `<html>`: macOS's
+/// Accessibility > Display options, plus Windows' Underline access keys. Each is
+/// `false` where its OS doesn't have it. Read by `get_display_accessibility`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct DisplayAccessibility {
@@ -34,10 +64,14 @@ pub struct DisplayAccessibility {
     pub invert_colors: bool,
     /// Show borders: buttons and controls that draw no edge of their own gain one.
     pub show_borders: bool,
+    /// Windows' Underline access keys (Settings › Accessibility › Keyboard,
+    /// `SPI_GETKEYBOARDCUES`): access-key letters stay underlined all the time,
+    /// not only once the keyboard is in use. `false` on macOS and Linux.
+    pub underline_access_keys: bool,
 }
 
-/// `display-accessibility-changed`: one of the macOS Accessibility > Display
-/// options changed. `options` is the fresh full set, re-read on every change.
+/// `display-accessibility-changed`: one of the display options above changed.
+/// `options` is the fresh full set, re-read on every change.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, specta::Type, Event)]
 #[serde(rename_all = "camelCase")]
 pub struct DisplayAccessibilityChanged {
@@ -96,14 +130,60 @@ pub struct DragImageSize {
 }
 
 /// `drag-modifiers`: the modifier-key state during a drag, emitted on drag
-/// enter and whenever it changes (macOS swizzle in `drag_image_detection.rs`).
-/// Drives copy/move intent without keyboard focus.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type, Event)]
+/// enter and whenever it changes (macOS swizzle in `drag_image_detection.rs`, the
+/// Windows drop target in `commands/file_system/drag/platform/windows/drop_target.rs`).
+/// Drives copy/move intent without keyboard focus. What each key means is the
+/// platform's `dropModifiers` convention, read by the frontend.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, specta::Type, Event)]
 #[serde(rename_all = "camelCase")]
 pub struct DragModifiers {
     pub alt_held: bool,
     pub cmd_held: bool,
+    pub ctrl_held: bool,
     pub shift_held: bool,
+}
+
+/// `native-drag-drop`: a drag over a Windows webview, from Cmdr's own OLE drop target
+/// (`commands/file_system/drag/platform/windows/drop_target.rs`), which stands in for
+/// wry's. The frontend's drop door (`#lib/tauri-commands/native-paths.ts`) reads it where
+/// macOS and Linux read Tauri's own drag-drop event. Its `paths` are already app paths.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type, Event)]
+#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum NativeDragDrop {
+    /// The drag came over the webview, with the files it carries (none for a drag of
+    /// Cmdr's own that offers no files to other apps).
+    Enter {
+        paths: Vec<String>,
+        /// Paths no app path names, left out of `paths`.
+        refused: u32,
+        position: DragPoint,
+    },
+    /// The drag moved, or a key changed.
+    Over { position: DragPoint },
+    /// The drag was dropped on the webview.
+    Drop {
+        paths: Vec<String>,
+        refused: u32,
+        position: DragPoint,
+    },
+    /// The drag left the webview, or was cancelled over it.
+    Leave,
+}
+
+/// `drag-out-ended`: a drag out of Cmdr's main window is over, however it ended (dropped,
+/// cancelled, or never started: the button came up first, an item had no Shell name, or a newer
+/// drag took over is the one case not sent). Windows only
+/// (`commands/file_system/drag/platform/windows/drag_out.rs`); the frontend ends its self-drag
+/// state on it, which a drag that never started would otherwise leave set.
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type, Event)]
+pub struct DragOutEnded {}
+
+/// A point in the webview's client area, in PHYSICAL pixels, as Windows reports it; the
+/// frontend divides by `devicePixelRatio` for CSS pixels.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, specta::Type)]
+pub struct DragPoint {
+    pub x: f64,
+    pub y: f64,
 }
 
 /// `drag-out-session-started`: the FE raises a signs-of-life in-progress toast

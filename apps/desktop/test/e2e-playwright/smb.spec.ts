@@ -21,6 +21,8 @@ import {
   setupSmb,
   teardownSmb,
   guestMountPoint,
+  guestServerIp,
+  unmountGuestShareFrom,
   requireGuestMount,
   requireGuestSuite,
   SMB_E2E_SUITE_DIR,
@@ -50,13 +52,18 @@ import {
   mcpConfirmedCopy,
 } from '../e2e-shared/mcp-client.js'
 import {
+  dismissOverlay,
+  dispatchMenuCommand,
   ensureAppReady,
+  focusPane,
+  pressKey,
   escapeOverlayUntilGone,
   expectAndDismissToast,
   getFixtureRoot,
   pollUntil,
   isStateClean,
 } from './helpers.js'
+import { defaultKey } from './helpers/registry-keys.js'
 import type { CredentialSource, ShareListResult } from '../../src/lib/ipc/bindings.js'
 
 import os from 'os'
@@ -157,48 +164,129 @@ test.afterEach(() => {
 // ── Helper ───────────────────────────────────────────────────────────────────
 
 /**
- * The servers hub's entry for a host in `cmdr://state` (`<name>  protocol=smb  status=…`), or `undefined`.
- *
- * ❗ Read off the state, ❌ not the DOM: the hosts Cmdr only found sit in a group that starts collapsed once a server is
- * saved (which the mounts in this file do), and a collapsed group renders none of them. The state lists them either
- * way, and `move_cursor` onto one opens the group.
+ * The Servers list's entry for a host in `cmdr://state` (`<name>  protocol=smb status=…`), or `undefined`. Read off
+ * the state, ❌ not the DOM: the state names a row's facts as locale-independent tokens.
  */
-async function hostEntryInHub(hostName: string): Promise<string | undefined> {
+async function hostEntryInServersList(hostName: string): Promise<string | undefined> {
   const state = await mcpReadResource('cmdr://state')
   return state.split('\n').find((line) => line.includes(`${hostName}  protocol=`))
 }
 
-/** Checks whether the servers hub lists a host. */
+/** Checks whether the Servers list lists a host. */
 async function hostExistsInPane(hostName: string): Promise<boolean> {
-  return (await hostEntryInHub(hostName)) !== undefined
+  return (await hostEntryInServersList(hostName)) !== undefined
 }
 
 /**
- * Opens a host from the hub, waits for its share list, and comes back to the hub.
+ * One pane as `cmdr://state` publishes it: its volume id, the cursor's row, and each row's text (what follows
+ * `i:<n> <kind> `, with the `[cur]` / `[sel]` markers taken off).
+ *
+ * ❗ The share-list pins read THIS, ❌ never the share list's DOM. A share list is an ordinary file listing on the
+ * `network` volume: its `path` is the server's key (`smb://<key>`, no trailing slash) and its `volume` the Servers list's own
+ * name, ❌ never `Network > <host>`.
+ */
+interface PaneRows {
+  volumeId: string
+  volume: string
+  path: string
+  cursorIndex: number
+  rows: string[]
+}
+
+async function paneRows(side: 'left' | 'right'): Promise<PaneRows> {
+  const state = await mcpReadResource('cmdr://state')
+  const start = state.indexOf(`\n${side}:\n`)
+  if (start === -1) return { volumeId: '', volume: '', path: '', cursorIndex: -1, rows: [] }
+  const body = state.slice(start + side.length + 2)
+  // The pane's block ends at the next top-level key.
+  const end = /\n\S/.exec(body)
+  const section = end ? body.slice(0, end.index) : body
+  const rows = [...section.matchAll(/^ {4}- "i:\d+ [dfl] (.*)"$/gm)].map((m) => m[1].replace(/( \[(cur|sel)\])+$/, ''))
+  return {
+    volumeId: /^ {2}volumeId: (.+)$/m.exec(section)?.[1] ?? '',
+    volume: /^ {2}volume: (.+)$/m.exec(section)?.[1] ?? '',
+    path: /^ {2}path: (.+)$/m.exec(section)?.[1] ?? '',
+    cursorIndex: Number(/^ {2}cursor:\n {4}index: (\d+)$/m.exec(section)?.[1] ?? '-1'),
+    rows,
+  }
+}
+
+/**
+ * The text of the row the cursor is on, found by its `i:<n>` index. ❗ Not `rows[cursorIndex]`: the mirror lists a
+ * window of rows around the visible range, so past the first screen the array position isn't the row's index.
+ */
+async function cursorRowText(side: 'left' | 'right'): Promise<string | null> {
+  const { cursorIndex } = await paneRows(side)
+  const state = await mcpReadResource('cmdr://state')
+  const start = state.indexOf(`\n${side}:\n`)
+  if (start === -1 || cursorIndex < 0) return null
+  const body = state.slice(start + side.length + 2)
+  const end = /\n\S/.exec(body)
+  const section = end ? body.slice(0, end.index) : body
+  const row = new RegExp(`^ {4}- "i:${String(cursorIndex)} [dfl] (.*)"$`, 'm').exec(section)
+  return row ? row[1].replace(/( \[(cur|sel)\])+$/, '') : null
+}
+
+/**
+ * A share list row's share name. The row carries its facts as tokens after two spaces when it has any (the share's
+ * description as `comment="…"`, a saved share's `status=` and `account=`: `src/lib/file-explorer/pane/mcp-row-name.ts`),
+ * so an agent reads both; this accepts either form.
+ */
+function shareNameOf(row: string): string {
+  return row.replace(/ {2}[a-z]+=.*$/, '')
+}
+
+/**
+ * The pane's share names when it shows a server's share list (the `network` volume with `..` as row 0, the Servers
+ * list's rows never start with one), else `null`.
+ */
+async function sharesInPane(side: 'left' | 'right'): Promise<string[] | null> {
+  const pane = await paneRows(side)
+  if (pane.volumeId !== 'network' || pane.rows[0] !== '..') return null
+  return pane.rows.slice(1).map(shareNameOf)
+}
+
+/** Checks whether a share name appears in the pane's share list. */
+async function shareExistsInPane(side: 'left' | 'right', shareName: string): Promise<boolean> {
+  return (await sharesInPane(side))?.includes(shareName) ?? false
+}
+
+/** The Servers list's row the cursor is on, or `null` when the pane isn't on the Servers list. */
+async function serverRowUnderCursor(side: 'left' | 'right'): Promise<string | null> {
+  const pane = await paneRows(side)
+  if (pane.volumeId !== 'network' || pane.rows[0] === '..') return null
+  return pane.rows[pane.cursorIndex] ?? null
+}
+
+/**
+ * Where the guest share is mounted, once the mount table shows it. A worker's `setupSmb` mounts it a moment before
+ * the first test runs, so a bare `requireGuestMount()` there can read the table too early.
+ */
+async function awaitGuestMount(): Promise<string> {
+  await expect.poll(() => guestMountPoint(), { timeout: waitBudget(15000) }).not.toBeNull()
+  return requireGuestMount()
+}
+
+/** Opens a host from the Servers list in `side` and waits for its share list to hold `shareName`. */
+async function openHost(side: 'left' | 'right', hostName: string, shareName: string): Promise<void> {
+  await mcpCall('move_cursor', { pane: side, filename: hostName })
+  await mcpCall('open_under_cursor', {})
+  await expect.poll(async () => shareExistsInPane(side, shareName), { timeout: waitBudget(30000) }).toBeTruthy()
+}
+
+/**
+ * Opens a host from the Servers list, waits for its share list, and comes back to the Servers list.
  *
  * A host Cmdr only found has its shares listed when someone opens it, and at no other time (#324), so this is what
- * puts a `shares=` count on its hub entry.
+ * puts the account it listed as on its Servers row.
  */
-async function openHostAndComeBack(tauriPage: Parameters<typeof pollUntil>[0], hostName: string): Promise<void> {
+async function openHostAndComeBack(hostName: string): Promise<void> {
   await mcpCall('move_cursor', { pane: 'left', filename: hostName })
   await mcpCall('open_under_cursor', {})
   await expect
-    .poll(async () => tauriPage.evaluate<number>(`document.querySelectorAll('.share-row').length`), {
-      timeout: waitBudget(30000),
-    })
+    .poll(async () => (await sharesInPane('left'))?.length ?? 0, { timeout: waitBudget(30000) })
     .toBeGreaterThan(0)
   await mcpSelectVolume('left', 'Servers')
-}
-
-/** Checks whether a share name appears in the share browser's share list. */
-async function shareExistsInPane(tauriPage: Parameters<typeof pollUntil>[0], shareName: string): Promise<boolean> {
-  return tauriPage.evaluate<boolean>(`(function() {
-        var rows = document.querySelectorAll('.share-row .share-name');
-        for (var i = 0; i < rows.length; i++) {
-            if (rows[i].textContent === ${JSON.stringify(shareName)}) return true;
-        }
-        return false;
-    })()`)
 }
 
 /** What a listing signs in with. `username: null` is guest, as it is in the sign-in sheet's answer. */
@@ -267,15 +355,15 @@ describeSmb('SMB host discovery', () => {
     expect(hasAuth).toBe(true)
   })
 
-  test('guest host shows share count once it has been opened', async ({ tauriPage }) => {
+  test('a found host names the account it listed as once it has been opened', async ({ tauriPage }) => {
     await ensureAppReady(tauriPage)
 
     await mcpSelectVolume('left', 'Servers')
     await expect.poll(async () => hostExistsInPane('SMB Test (Guest)'), { timeout: waitBudget(30000) }).toBeTruthy()
 
-    await openHostAndComeBack(tauriPage, 'SMB Test (Guest)')
+    await openHostAndComeBack('SMB Test (Guest)')
     await expect
-      .poll(async () => (await hostEntryInHub('SMB Test (Guest)'))?.includes('shares=1'), {
+      .poll(async () => (await hostEntryInServersList('SMB Test (Guest)'))?.includes('account=guest'), {
         timeout: waitBudget(30000),
       })
       .toBeTruthy()
@@ -287,13 +375,12 @@ describeSmb('Adding an SMB host through the sign-in sheet', () => {
     await ensureAppReady(tauriPage)
     await mcpSelectVolume('left', 'Servers')
     await expect
-      .poll(async () => tauriPage.isVisible('.servers-hub .add-row'), { timeout: waitBudget(30000) })
+      .poll(async () => tauriPage.isVisible('.file-pane [data-trailing-row]'), { timeout: waitBudget(30000) })
       .toBeTruthy()
 
-    // A DOUBLE click: the hub's rows follow the file list, where one click moves
-    // the cursor and two open the thing.
+    // The Servers list's "Add server…" row, by a DOUBLE click: one click moves the cursor and two open the thing.
     await tauriPage.evaluate(`(function () {
-      document.querySelector('.servers-hub .add-row').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      document.querySelector('.file-pane [data-trailing-row]').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
     })()`)
     const sheet = '[data-dialog-id="server-sign-in"]'
     await expect.poll(async () => tauriPage.isVisible(sheet), { timeout: waitBudget(5000) }).toBeTruthy()
@@ -322,46 +409,265 @@ describeSmb('Adding an SMB host through the sign-in sheet', () => {
 })
 
 describeSmb('SMB share browsing', () => {
-  test('opening guest host shows share list with public share', async ({ tauriPage }) => {
+  test('opening guest host shows its share list, with `..` first and the cursor on it', async ({ tauriPage }) => {
     await ensureAppReady(tauriPage)
 
-    // Switch to Network, wait for hosts
     await mcpSelectVolume('left', 'Servers')
     await expect.poll(async () => hostExistsInPane('SMB Test (Guest)'), { timeout: waitBudget(15000) }).toBeTruthy()
 
-    // Move cursor to guest host and open it
-    await mcpCall('move_cursor', { pane: 'left', filename: 'SMB Test (Guest)' })
-    await mcpCall('open_under_cursor', {})
+    await openHost('left', 'SMB Test (Guest)', SMB_GUEST_SHARE)
 
-    // Wait for share browser to load (look for .share-row elements)
-    await expect
-      .poll(async () => shareExistsInPane(tauriPage, SMB_GUEST_SHARE), { timeout: waitBudget(30000) })
-      .toBeTruthy()
-
-    const hasPublic = await shareExistsInPane(tauriPage, SMB_GUEST_SHARE)
-    expect(hasPublic).toBe(true)
+    // The share list lives on the `network` volume, `..` is row 0, and the list opens with the cursor on it, the way a
+    // file list opens on its parent row.
+    const pane = await paneRows('left')
+    expect(pane.volumeId).toBe('network')
+    expect(pane.rows[0]).toBe('..')
+    expect(pane.cursorIndex).toBe(0)
+    // The standard mirror's spelling: the server's stable key, and the Servers list's own volume name.
+    expect(pane.path).toBe('smb://smb test (guest)')
+    expect(pane.volume).not.toContain(' > ')
   })
 
-  test('re-selecting Network from a share list returns the pane to the host list', async ({ tauriPage }) => {
+  test('nav_to_path onto a server opens its share list, and a share’s path still refuses', async ({ tauriPage }) => {
+    await ensureAppReady(tauriPage)
+    await mcpSelectVolume('left', 'Servers')
+    await expect.poll(async () => hostExistsInPane('SMB Test (Guest)'), { timeout: waitBudget(15000) }).toBeTruthy()
+
+    await mcpNavToPath('left', 'smb://smb test (guest)')
+    await expect
+      .poll(async () => shareExistsInPane('left', SMB_GUEST_SHARE), { timeout: waitBudget(30000) })
+      .toBeTruthy()
+  })
+
+  test('a share list refuses F5 and MCP copy with words, and opens no transfer', async ({ tauriPage }) => {
+    await ensureAppReady(tauriPage)
+    await mcpSelectVolume('left', 'Servers')
+    await expect.poll(async () => hostExistsInPane('SMB Test (Guest)'), { timeout: waitBudget(15000) }).toBeTruthy()
+    await openHost('left', 'SMB Test (Guest)', SMB_GUEST_SHARE)
+    await mcpCall('move_cursor', { pane: 'left', filename: SMB_GUEST_SHARE })
+
+    const answer = await mcpCallRaw('copy', { pane: 'left' })
+    expect(answer.error, 'a share list is no copy source').toBeDefined()
+
+    await dispatchMenuCommand(tauriPage, 'file.copy')
+    await expect
+      .poll(async () => tauriPage.evaluate<string>('document.body.textContent || ""'), { timeout: waitBudget(5000) })
+      .toContain('nothing here to copy')
+    expect(await tauriPage.isVisible('[data-dialog-id="transfer"]')).toBe(false)
+    await dismissOverlay(tauriPage)
+  })
+
+  test('a share row’s menu opens by right-click and by the keyboard, with Open and Copy path', async ({
+    tauriPage,
+  }) => {
+    await ensureAppReady(tauriPage)
+    await mcpSelectVolume('left', 'Servers')
+    await expect.poll(async () => hostExistsInPane('SMB Test (Guest)'), { timeout: waitBudget(15000) }).toBeTruthy()
+    await openHost('left', 'SMB Test (Guest)', SMB_GUEST_SHARE)
+    await mcpCall('move_cursor', { pane: 'left', filename: SMB_GUEST_SHARE })
+    const menuRows = async () =>
+      tauriPage.evaluate<string[]>(
+        `[...document.querySelectorAll('[data-menu] [data-menu-row]')].map(function (el) { return el.textContent.trim() })`,
+      )
+
+    // The keyboard's context-menu key, anchored at the cursor row.
+    await pressKey(tauriPage, defaultKey('file.contextMenu'))
+    await expect.poll(menuRows, { timeout: waitBudget(5000) }).toEqual(expect.arrayContaining(['Open', 'Copy path']))
+    await escapeOverlayUntilGone(tauriPage, '[data-menu]')
+
+    // A right-click on the share's row: the same menu, ❌ never the native file menu.
+    await tauriPage.evaluate(`(function () {
+      var row = document.querySelector('[data-filename=${JSON.stringify(SMB_GUEST_SHARE)}]');
+      var box = row.getBoundingClientRect();
+      row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: box.left + 10, clientY: box.top + 5 }));
+    })()`)
+    await expect.poll(menuRows, { timeout: waitBudget(5000) }).toEqual(expect.arrayContaining(['Open', 'Copy path']))
+    await escapeOverlayUntilGone(tauriPage, '[data-menu]')
+  })
+
+  test('`..` on a share list goes back to the Servers list with the cursor on that server', async ({ tauriPage }) => {
+    await ensureAppReady(tauriPage)
+
+    // ❗ A server that isn't the list's first row: a Servers list opening on its first row would pass on the guest server.
+    const server = 'SMB Test (50 Shares)'
+    await mcpSelectVolume('left', 'Servers')
+    await expect.poll(async () => hostExistsInPane(server), { timeout: waitBudget(15000) }).toBeTruthy()
+    await mcpCall('move_cursor', { pane: 'left', filename: server })
+    await mcpCall('open_under_cursor', {})
+    await expect
+      .poll(async () => (await sharesInPane('left'))?.length ?? 0, { timeout: waitBudget(30000) })
+      .toBeGreaterThan(0)
+
+    // `..` by its index: a file list's `move_cursor` finds rows by name in the backend listing, which has no `..`.
+    await mcpCall('move_cursor', { pane: 'left', index: 0 })
+    await mcpCall('open_under_cursor', {})
+
+    await expect
+      .poll(async () => (await serverRowUnderCursor('left'))?.startsWith(`${server}  protocol=smb`), {
+        timeout: waitBudget(15000),
+      })
+      .toBeTruthy()
+    expect((await paneRows('left')).cursorIndex, 'the server is not the first row').toBeGreaterThan(0)
+  })
+
+  test('re-selecting Servers from a share list returns the pane to the Servers list', async ({ tauriPage }) => {
     // Pre-fix the pane kept its open host on a volume re-select, so `select_volume
     // Network` from inside a host was a silent no-op and the tool timed out waiting
     // for the volume name to fall back from "Network > SMB Test (Guest)". With a
     // failed mount on screen that left an agent with no way out at all.
+    // ❗ Also #324's "Servers lands on the Servers list": picking Servers never reopens (and so never re-lists) the last server.
     await ensureAppReady(tauriPage)
 
     await mcpSelectVolume('left', 'Servers')
     await expect.poll(async () => hostExistsInPane('SMB Test (Guest)'), { timeout: waitBudget(15000) }).toBeTruthy()
-    await mcpCall('move_cursor', { pane: 'left', filename: 'SMB Test (Guest)' })
-    await mcpCall('open_under_cursor', {})
-    await expect
-      .poll(async () => shareExistsInPane(tauriPage, SMB_GUEST_SHARE), { timeout: waitBudget(30000) })
-      .toBeTruthy()
+    await openHost('left', 'SMB Test (Guest)', SMB_GUEST_SHARE)
 
     // The tool itself polls for the volume name, so a no-op surfaces as a timeout here.
     await mcpSelectVolume('left', 'Servers')
 
+    await expect.poll(async () => serverRowUnderCursor('left'), { timeout: waitBudget(15000) }).not.toBeNull()
+    const pane = await paneRows('left')
+    expect(pane.volumeId).toBe('network')
+    expect(pane.rows.some((row) => row.startsWith('SMB Test (Guest)  protocol=smb'))).toBe(true)
+    expect(await sharesInPane('left')).toBeNull()
+  })
+
+  test('`..` in a share’s top folder opens its server’s share list on that share (#1238)', async ({ tauriPage }) => {
+    await ensureAppReady(tauriPage)
+    // The explainer shows once per install; put it back so this run sees it every time, retries included.
+    await mcpCall('set_setting', { id: 'behavior.shareParentRowHintSeen', value: false })
+
+    const mount = await awaitGuestMount()
+    // Into the share the way a person gets there: open the server, then the share (already mounted, so it lands).
+    await mcpSelectVolume('left', 'Servers')
     await expect.poll(async () => hostExistsInPane('SMB Test (Guest)'), { timeout: waitBudget(15000) }).toBeTruthy()
-    expect(await shareExistsInPane(tauriPage, SMB_GUEST_SHARE)).toBe(false)
+    await openHost('left', 'SMB Test (Guest)', SMB_GUEST_SHARE)
+    await mcpCall('move_cursor', { pane: 'left', filename: SMB_GUEST_SHARE })
+    await mcpCall('open_under_cursor', {})
+    await mcpAwaitPath('left', mount, 30)
+    // The share's top folder leads out through `..`.
+    await expect
+      .poll(
+        async () => {
+          const pane = await paneRows('left')
+          return pane.volumeId !== 'network' && pane.rows[0] === '..'
+        },
+        { timeout: waitBudget(15000) },
+      )
+      .toBeTruthy()
+
+    await mcpCall('move_cursor', { pane: 'left', index: 0 })
+    await mcpCall('open_under_cursor', {})
+
+    await expect
+      .poll(
+        async () => {
+          const pane = await paneRows('left')
+          return pane.rows[0] === '..' ? shareNameOf(pane.rows[pane.cursorIndex] ?? '') : null
+        },
+        { timeout: waitBudget(30000) },
+      )
+      .toBe(SMB_GUEST_SHARE)
+    expect((await paneRows('left')).volumeId).toBe('network')
+    // The hint names where `..` went, once the cursor is on the share.
+    await expectAndDismissToast(tauriPage, 'took you to', { timeout: waitBudget(10000) })
+  })
+
+  test('a server added by IP: `..` goes up to its share list on the share, and again to its row', async ({
+    tauriPage,
+  }) => {
+    // QA 2026-11-26: a NAS reached by a Tailscale IP went up from a share to "Path not found: smb://<ip>/". The
+    // mounted-only kind (macOS mounted it, Cmdr saved nothing) is pinned in Rust
+    // (`every_kind_of_server_dot_dot_leads_to_is_one_its_share_list_resolves`): GVFS mounts Cmdr didn't make aren't
+    // volumes here. This is the kind a person adds.
+    await ensureAppReady(tauriPage)
+    await mcpCall('set_setting', { id: 'behavior.shareParentRowHintSeen', value: true })
+    const address = guestServerIp()
+    test.skip(address === null, 'needs the guest server’s IP (Linux Docker)')
+    if (address === null) return
+    const name = 'SMB Test by IP'
+    const added = await tauriPage.evaluate<{ host: { id: string } }>(
+      `window.__TAURI_INTERNALS__.invoke('connect_to_server', ${JSON.stringify({
+        address: `smb://${address}`,
+        name,
+        username: null,
+        checkReachability: true,
+      })})`,
+    )
+    try {
+      await mcpSelectVolume('left', 'Servers')
+      await expect.poll(async () => hostExistsInPane(name), { timeout: waitBudget(15000) }).toBeTruthy()
+      await openHost('left', name, SMB_GUEST_SHARE)
+      expect((await paneRows('left')).path).toBe(`smb://${address}`)
+      await mcpCall('move_cursor', { pane: 'left', filename: SMB_GUEST_SHARE })
+      await mcpCall('open_under_cursor', {})
+      await expect
+        .poll(
+          async () => {
+            const pane = await paneRows('left')
+            return pane.volumeId !== 'network' && pane.rows[0] === '..'
+          },
+          { timeout: waitBudget(30000) },
+        )
+        .toBeTruthy()
+
+      // Up out of the share: its server's share list, the cursor on the share.
+      await mcpCall('move_cursor', { pane: 'left', index: 0 })
+      await mcpCall('open_under_cursor', {})
+      await expect
+        .poll(
+          async () => {
+            const pane = await paneRows('left')
+            return pane.volumeId === 'network' && pane.rows[0] === '..'
+              ? shareNameOf(pane.rows[pane.cursorIndex] ?? '')
+              : null
+          },
+          { timeout: waitBudget(30000) },
+        )
+        .toBe(SMB_GUEST_SHARE)
+      expect((await paneRows('left')).path).toBe(`smb://${address}`)
+
+      // Up out of the share list: the Servers list, the cursor on the server.
+      await mcpCall('move_cursor', { pane: 'left', index: 0 })
+      await mcpCall('open_under_cursor', {})
+      await expect
+        .poll(async () => (await serverRowUnderCursor('left'))?.startsWith(`${name}  protocol=smb`), {
+          timeout: waitBudget(15000),
+        })
+        .toBeTruthy()
+    } finally {
+      await mcpSelectVolume('left', LOCAL_VOLUME_NAME)
+      unmountGuestShareFrom(address)
+      // ❗ A HOST's Forget: `forget_server` forgets a saved place and leaves a host saved.
+      await tauriPage.evaluate(
+        `window.__TAURI_INTERNALS__.invoke('forget_saved_smb_host', { id: ${JSON.stringify(added.host.id)} })`,
+      )
+    }
+  })
+
+  test('Copy path between panes with the cursor on a share mounts it in the other pane, once', async ({
+    tauriPage,
+  }) => {
+    await ensureAppReady(tauriPage)
+    const mount = await awaitGuestMount()
+
+    await mcpSelectVolume('left', 'Servers')
+    await expect.poll(async () => hostExistsInPane('SMB Test (Guest)'), { timeout: waitBudget(15000) }).toBeTruthy()
+    await openHost('left', 'SMB Test (Guest)', SMB_GUEST_SHARE)
+    // `move_cursor` also focuses the left pane, which the cursor only refines the copy from.
+    await mcpCall('move_cursor', { pane: 'left', filename: SMB_GUEST_SHARE })
+
+    await dispatchMenuCommand(tauriPage, 'pane.copyPathLeftToRight')
+    // The right pane opens the server's share list and mounts the share the cursor was on.
+    await mcpAwaitPath('right', mount, 30)
+
+    // The queued mount was spent: opening the same server again in the right pane stays on its share list.
+    await mcpSelectVolume('right', 'Servers')
+    await expect.poll(async () => serverRowUnderCursor('right'), { timeout: waitBudget(15000) }).not.toBeNull()
+    await openHost('right', 'SMB Test (Guest)', SMB_GUEST_SHARE)
+    // A round trip that needs the share list, after its listing landed: a second mount would have left it by now.
+    await mcpCall('move_cursor', { pane: 'right', filename: SMB_GUEST_SHARE })
+    expect(await shareExistsInPane('right', SMB_GUEST_SHARE)).toBe(true)
   })
 
   test('nav_to_path says so instead of reporting success from the host list', async ({ tauriPage }) => {
@@ -397,7 +703,7 @@ describeSmb('SMB mounting and file browsing', () => {
     await mcpCall('move_cursor', { pane: 'left', filename: 'SMB Test (Guest)' })
     await mcpCall('open_under_cursor', {})
     await expect
-      .poll(async () => shareExistsInPane(tauriPage, SMB_GUEST_SHARE), { timeout: waitBudget(30000) })
+      .poll(async () => shareExistsInPane('left', SMB_GUEST_SHARE), { timeout: waitBudget(30000) })
       .toBeTruthy()
 
     // Open the share (triggers mount)
@@ -514,24 +820,160 @@ describeSmb('SMB cross-storage copy', () => {
 // which is the command the sign-in sheet's own attempt runs. The sheet itself is
 // covered by the unit tests, which can drive its `attempt` directly; here the
 // fixture's value is the real Samba round-trip.
+//
+// ❗ The first two need `SMB Test (Auth)` signed in to by nobody this app
+// session: a sign-in sticks (the session credential, the account the server is
+// used with, the listing it bought). A spec elsewhere signs in on the auth
+// server added by IP (`authServerIp`) and forgets that host after.
 
 describeSmb('SMB authentication', () => {
-  test('opening the auth host asks for a sign-in, and cancelling returns to the host list', async ({ tauriPage }) => {
+  test('opening the auth host asks for a sign-in, and cancelling stays on its Sign in until ⌘[ goes back', async ({
+    tauriPage,
+  }) => {
     await ensureAppReady(tauriPage)
     const sheet = '[data-dialog-id="server-sign-in"]'
 
     await mcpSelectVolume('left', 'Servers')
     await expect.poll(async () => hostExistsInPane('SMB Test (Auth)'), { timeout: waitBudget(30000) }).toBeTruthy()
-    // Found, and not listed: no share count on its entry until someone opens it.
-    expect(await hostEntryInHub('SMB Test (Auth)')).not.toContain('shares=')
+    // Found, and not listed: no account on its entry until someone opens it and signs in.
+    expect(await hostEntryInServersList('SMB Test (Auth)')).not.toContain('account=')
 
+    // Enter on the Servers row, the key a person presses (not MCP's open), with the pane focused first: a click
+    // there could land the cursor on another row.
+    await focusPane(tauriPage, 0)
+    await mcpCall('move_cursor', { pane: 'left', filename: 'SMB Test (Auth)' })
+    await tauriPage.keyboard.press('Enter')
+    await expect.poll(async () => tauriPage.isVisible(sheet), { timeout: waitBudget(30000) }).toBeTruthy()
+
+    // "Not now" leaves the pane on the in-pane sign-in state, the honest "you're not signed in" place, with
+    // keyboard focus on its Sign in. (A synthetic Enter doesn't press a button, so the test presses it by click.)
+    await escapeOverlayUntilGone(tauriPage, sheet)
+    const focusedSignIn = `(function () {
+      var el = document.activeElement;
+      return !!el && el.tagName === 'BUTTON' && !!el.closest('.error-pane') && el.textContent.trim() === 'Sign in';
+    })()`
+    await expect
+      .poll(async () => tauriPage.evaluate<boolean>(focusedSignIn), { timeout: waitBudget(15000) })
+      .toBeTruthy()
+    // #1519: the sign-in screen mirrors THIS pane in `cmdr://state` (the share list's path, no rows), ❌ never the
+    // Servers rows it came from.
+    await expect
+      .poll(
+        async () => {
+          const pane = await paneRows('left')
+          return { path: pane.path, rows: pane.rows }
+        },
+        { timeout: waitBudget(15000) },
+      )
+      .toEqual({ path: 'smb://smb test (auth)', rows: [] })
+
+    // Sign in asks again; a second "Not now" lands on Sign in again.
+    await tauriPage.evaluate(`document.activeElement.click()`)
+    await expect.poll(async () => tauriPage.isVisible(sheet), { timeout: waitBudget(15000) }).toBeTruthy()
+    await escapeOverlayUntilGone(tauriPage, sheet)
+    await expect
+      .poll(async () => tauriPage.evaluate<boolean>(focusedSignIn), { timeout: waitBudget(15000) })
+      .toBeTruthy()
+
+    // ⌘[ goes back to the Servers list, with the cursor on the server: the error screen gone, the list's action row back.
+    await pressKey(tauriPage, defaultKey('nav.back'))
+    await expect
+      .poll(
+        async () =>
+          tauriPage.evaluate<boolean>(
+            `!document.querySelector('.error-pane') && !!document.querySelector('.file-pane [data-trailing-row]')`,
+          ),
+        { timeout: waitBudget(15000) },
+      )
+      .toBeTruthy()
+    await expect
+      .poll(async () => (await serverRowUnderCursor('left'))?.startsWith('SMB Test (Auth)  protocol=smb'), {
+        timeout: waitBudget(15000),
+      })
+      .toBeTruthy()
+  })
+
+  test('signing in on the sheet lists the server’s shares, and the Servers list names the account', async ({
+    tauriPage,
+  }) => {
+    await ensureAppReady(tauriPage)
+    const sheet = '[data-dialog-id="server-sign-in"]'
+
+    await mcpSelectVolume('left', 'Servers')
+    await expect.poll(async () => hostExistsInPane('SMB Test (Auth)'), { timeout: waitBudget(30000) }).toBeTruthy()
     await mcpCall('move_cursor', { pane: 'left', filename: 'SMB Test (Auth)' })
     await mcpCall('open_under_cursor', {})
     await expect.poll(async () => tauriPage.isVisible(sheet), { timeout: waitBudget(30000) }).toBeTruthy()
 
-    // "Not now" leaves nothing to read on this host, so the pane goes back to the hub.
-    await escapeOverlayUntilGone(tauriPage, sheet)
-    await expect.poll(async () => hostExistsInPane('SMB Test (Auth)'), { timeout: waitBudget(15000) }).toBeTruthy()
+    // Typed, not remembered: nothing reaches the Keychain.
+    await tauriPage.evaluate(`(function () {
+      function type(selector, value) {
+        var input = document.querySelector(selector);
+        input.value = value;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      type('${sheet} #sign-in-username', ${JSON.stringify(SMB_AUTH_USERNAME)});
+      type('${sheet} #sign-in-secret', ${JSON.stringify(SMB_AUTH_PASSWORD)});
+    })()`)
+    await tauriPage.click(`${sheet} .modal-footer button:last-of-type`)
+
+    await expect.poll(async () => !(await tauriPage.isVisible(sheet)), { timeout: waitBudget(30000) }).toBeTruthy()
+    await expect
+      .poll(async () => shareExistsInPane('left', SMB_AUTH_SHARE), { timeout: waitBudget(30000) })
+      .toBeTruthy()
+
+    // Back on the Servers list, the server's row says who it's listed as.
+    await mcpCall('move_cursor', { pane: 'left', index: 0 })
+    await mcpCall('open_under_cursor', {})
+    await expect
+      .poll(async () => serverRowUnderCursor('left'), { timeout: waitBudget(15000) })
+      .toMatch(new RegExp(`^SMB Test \\(Auth\\) {2}protocol=smb .*account=${SMB_AUTH_USERNAME}( |$)`))
+  })
+
+  /**
+   * The Servers row's menu is one of the account's three doors (with the path bar's account and the palette), all running
+   * the one sign-in module. A Sign in as… that lists opens the server's share list, as activating the row does.
+   */
+  test('Sign in as… from a server row’s menu signs in and opens its share list', async ({ tauriPage }) => {
+    await ensureAppReady(tauriPage)
+    const sheet = '[data-dialog-id="server-sign-in"]'
+
+    await mcpSelectVolume('left', 'Servers')
+    await expect.poll(async () => hostExistsInPane('SMB Test (Auth)'), { timeout: waitBudget(30000) }).toBeTruthy()
+    // The keyboard's context-menu key on the cursor row, in the focused pane.
+    await focusPane(tauriPage, 0)
+    await mcpCall('move_cursor', { pane: 'left', filename: 'SMB Test (Auth)' })
+    await expect
+      .poll(async () => (await serverRowUnderCursor('left'))?.startsWith('SMB Test (Auth)  protocol=smb'), {
+        timeout: waitBudget(15000),
+      })
+      .toBeTruthy()
+    await pressKey(tauriPage, defaultKey('file.contextMenu'))
+
+    // The item by its value (`row:<rowId>:account:sign-in-as`), ❌ not its words.
+    const signInRow = `document.querySelector('[data-menu] [data-menu-row$=":account:sign-in-as"]')`
+    await expect
+      .poll(async () => tauriPage.evaluate<boolean>(`${signInRow} !== null`), { timeout: waitBudget(15000) })
+      .toBeTruthy()
+    await tauriPage.evaluate(`${signInRow}.click()`)
+    await expect.poll(async () => tauriPage.isVisible(sheet), { timeout: waitBudget(15000) }).toBeTruthy()
+
+    // Typed, not remembered: nothing reaches the Keychain.
+    await tauriPage.evaluate(`(function () {
+      function type(selector, value) {
+        var input = document.querySelector(selector);
+        input.value = value;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      type('${sheet} #sign-in-username', ${JSON.stringify(SMB_AUTH_USERNAME)});
+      type('${sheet} #sign-in-secret', ${JSON.stringify(SMB_AUTH_PASSWORD)});
+    })()`)
+    await tauriPage.click(`${sheet} .modal-footer button:last-of-type`)
+
+    await expect.poll(async () => !(await tauriPage.isVisible(sheet)), { timeout: waitBudget(30000) }).toBeTruthy()
+    await expect
+      .poll(async () => shareExistsInPane('left', SMB_AUTH_SHARE), { timeout: waitBudget(30000) })
+      .toBeTruthy()
   })
 
   test('listing shares with valid credentials returns private share', async ({ tauriPage }) => {
@@ -570,18 +1012,60 @@ describeSmb('SMB 50-share server', () => {
     expect(result.shares.length).toBeGreaterThanOrEqual(50)
   })
 
-  test('50-share host shows correct share count in Network view', async ({ tauriPage }) => {
+  test('typing a share’s letters on its share list moves the cursor to that share', async ({ tauriPage }) => {
     await ensureAppReady(tauriPage)
+    // Typing filters by default; this pins Jump, through the path the Settings toggle takes.
+    await mcpCall('set_setting', { id: 'fileExplorer.typeToJump.mode', value: 'jump' })
+    try {
+      await mcpSelectVolume('left', 'Servers')
+      await expect
+        .poll(async () => hostExistsInPane('SMB Test (50 Shares)'), { timeout: waitBudget(30000) })
+        .toBeTruthy()
+      await mcpCall('move_cursor', { pane: 'left', filename: 'SMB Test (50 Shares)' })
+      await mcpCall('open_under_cursor', {})
+      await expect
+        .poll(async () => (await sharesInPane('left'))?.length ?? 0, { timeout: waitBudget(30000) })
+        .toBeGreaterThanOrEqual(50)
 
-    await mcpSelectVolume('left', 'Servers')
-    await expect.poll(async () => hostExistsInPane('SMB Test (50 Shares)'), { timeout: waitBudget(30000) }).toBeTruthy()
+      // The fixture's names are smb2's, so pick the target from the list: the last share whose typed letters
+      // (letters and digits; anything else isn't a jump key) match no other share's name, so only it can win.
+      const shares = (await sharesInPane('left')) ?? []
+      const typed = (name: string) =>
+        name
+          .toLowerCase()
+          .match(/[\p{L}\p{N}]/gu)
+          ?.join('') ?? ''
+      const isSubsequence = (needle: string, hay: string) => {
+        let at = 0
+        for (const c of hay) if (c === needle[at]) at++
+        return at === needle.length
+      }
+      const target = [...shares]
+        .reverse()
+        .find(
+          (name) =>
+            typed(name) !== '' &&
+            shares.every((other) => other === name || !isSubsequence(typed(name), other.toLowerCase())),
+        )
+      expect(target, `a share only its own letters match, among ${shares.join(', ')}`).toBeDefined()
+      const targetName = target ?? ''
+      expect(shares.indexOf(targetName), 'a share the cursor has to travel to').toBeGreaterThan(0)
 
-    await openHostAndComeBack(tauriPage, 'SMB Test (50 Shares)')
-    await expect
-      .poll(async () => (await hostEntryInHub('SMB Test (50 Shares)'))?.includes('shares=50'), {
-        timeout: waitBudget(30000),
-      })
-      .toBeTruthy()
+      await focusPane(tauriPage, 0)
+      for (const char of typed(targetName)) await pressKey(tauriPage, char)
+
+      await expect
+        .poll(async () => shareNameOf((await cursorRowText('left')) ?? ''), { timeout: waitBudget(5000) })
+        .toBe(targetName)
+      // Still the share list: the letters jumped, they didn't open or filter anything.
+      const pane = await paneRows('left')
+      expect(pane.volumeId).toBe('network')
+      expect(pane.path).toBe('smb://smb test (50 shares)')
+      // Escape clears the buffer and leaves the share list where it is.
+      await pressKey(tauriPage, 'Escape')
+    } finally {
+      await mcpCall('set_setting', { id: 'fileExplorer.typeToJump.mode', value: 'filter' })
+    }
   })
 })
 
@@ -614,31 +1098,14 @@ describeSmb('SMB unicode server', () => {
     await mcpCall('move_cursor', { pane: 'left', filename: 'SMB Test (Unicode)' })
     await mcpCall('open_under_cursor', {})
 
-    // Wait for share browser to load, should show at least one share
+    // Wait for the share list to load, should show at least one share
     await expect
-      .poll(
-        async () => {
-          return tauriPage.evaluate<boolean>(`(function() {
-          var rows = document.querySelectorAll('.share-row .share-name');
-          return rows.length > 0;
-        })()`)
-        },
-        { timeout: waitBudget(30000) },
-      )
-      .toBeTruthy()
+      .poll(async () => (await sharesInPane('left'))?.length ?? 0, { timeout: waitBudget(30000) })
+      .toBeGreaterThan(0)
 
-    // Verify share names rendered (not empty or garbled)
-    const shareNames = await tauriPage.evaluate<string[]>(`(function() {
-      var rows = document.querySelectorAll('.share-row .share-name');
-      var names = [];
-      for (var i = 0; i < rows.length; i++) {
-        names.push(rows[i].textContent);
-      }
-      return names;
-    })()`)
-
-    expect(shareNames.length).toBeGreaterThan(0)
-    // Names should not be empty strings (garbled rendering)
+    // The names come through whole (not empty or garbled), non-ASCII ones included
+    const shareNames = (await sharesInPane('left')) ?? []
     expect(shareNames.every((n) => n.length > 0)).toBe(true)
+    expect(shareNames.some((n) => n.split('').some((c) => c.charCodeAt(0) > 127))).toBe(true)
   })
 })

@@ -35,9 +35,9 @@
   "@commands.appCommandPalette.label": {
     "sourceHash": "c022b19"
   },
-  "commands.appSettings.label": "Beállítások megnyitása",
+  "commands.appSettings.label": "{platform, select, windows {Beállítások megnyitása} linuxGnome {Beállítások megnyitása} linuxKde {Cmdr beállítása} other {Beállítások megnyitása}}",
   "@commands.appSettings.label": {
-    "sourceHash": "ca381c1"
+    "sourceHash": "a28ffff"
   },
   "commands.appCheckForUpdates.label": "Frissítések keresése…",
   "@commands.appCheckForUpdates.label": {
@@ -247,6 +247,10 @@
   "commands.viewToggleFullScreen.label": "{platform, select, macos {Teljes képernyős mód ki-be} windows {Teljes képernyős mód ki-be} other {Teljes képernyős mód ki-be}}",
   "@commands.viewToggleFullScreen.label": {
     "sourceHash": "76055d3"
+  },
+  "commands.viewToggleMenuBar.label": "Menüsor ki-be",
+  "@commands.viewToggleMenuBar.label": {
+    "sourceHash": "aad33a7"
   },
   "commands.sortByName.label": "Rendezés név szerint",
   "@commands.sortByName.label": {
@@ -932,17 +936,17 @@
   "@commands.fileGoToTrash.label": {
     "sourceHash": "687dada"
   },
-  "commands.fileGoToTrash.description": "{platform, select, windows {Megnyitja annak a meghajtónak a Lomtárát, amelyet éppen böngészel} other {Megnyitja annak a meghajtónak a Kukáját, amelyet éppen böngészel}}",
+  "commands.fileGoToTrash.description": "{platform, select, windows {Megnyitja a Lomtárat a Fájlkezelőben} other {Megnyitja annak a meghajtónak a Kukáját, amelyet éppen böngészel}}",
   "@commands.fileGoToTrash.description": {
-    "sourceHash": "e4789d0"
+    "sourceHash": "c914053"
   },
   "commands.dialogConfirm.label": "Képernyőn megjelenő párbeszédablak megerősítése",
   "@commands.dialogConfirm.label": {
     "sourceHash": "fef0684"
   },
-  "commands.fileShowInFileManager.label": "{platform, select, macos {Megjelenítés a Finderben} windows {Megjelenítés a Fájlkezelőben} other {Megjelenítés a fájlkezelőben}}",
+  "commands.fileShowInFileManager.label": "{platform, select, macos {Megjelenítés a Finderben} windows {Megjelenítés a Fájlkezelőben} linuxGnome {Megjelenítés a Fájlokban} linuxKde {Megjelenítés a Dolphinban} other {Megjelenítés a fájlkezelőben}}",
   "@commands.fileShowInFileManager.label": {
-    "sourceHash": "21f1ff1"
+    "sourceHash": "3b11d71"
   },
   "commands.fileOpenTerminalHere.label": "Terminál megnyitása itt",
   "@commands.fileOpenTerminalHere.label": {
@@ -967,6 +971,18 @@
   "commands.fileGetInfo.label": "{platform, select, macos {Infó megjelenítése} windows {Tulajdonságok} other {Fájl tulajdonságai}}",
   "@commands.fileGetInfo.label": {
     "sourceHash": "da65a65"
+  },
+  "commands.fileTellMeAbout.label": "Mesélj erről",
+  "@commands.fileTellMeAbout.label": {
+    "sourceHash": "0d5deaf"
+  },
+  "commands.fileTellMeAbout.description": "Megmutatja, honnan jött az elem, mi az, és mit jelentene az eltávolítása",
+  "@commands.fileTellMeAbout.description": {
+    "sourceHash": "66f0488"
+  },
+  "commands.aboutThisStopVerdict.label": "Az AI-vélemény leállítása",
+  "@commands.aboutThisStopVerdict.label": {
+    "sourceHash": "0ffd7ae"
   },
   "commands.fileQuickLook.label": "{platform, select, macos {Gyorsnézet} other {Előnézet}}",
   "@commands.fileQuickLook.label": {
@@ -1024,9 +1040,9 @@
   "@commands.resticForgetPassword.label": {
     "sourceHash": "8065fcb"
   },
-  "commands.resticForgetPassword.description": "{platform, select, macos {Eltávolítja a kulcskarikából annak a restic biztonsági mentésnek a mentett jelszavát, amelyben éppen vagy, és újra lezárja a biztonsági mentést} windows {Eltávolítja a Hitelesítőadat-kezelőből annak a restic biztonsági mentésnek a mentett jelszavát, amelyben éppen vagy, és újra lezárja a biztonsági mentést} other {Eltávolítja a kulcstartódból annak a restic biztonsági mentésnek a mentett jelszavát, amelyben éppen vagy, és újra lezárja a biztonsági mentést}}",
+  "commands.resticForgetPassword.description": "{platform, select, macos {Eltávolítja a kulcskarikából annak a restic biztonsági mentésnek a mentett jelszavát, amelyben éppen vagy, és újra lezárja a biztonsági mentést} windows {Eltávolítja a Hitelesítőadat-kezelőből annak a restic biztonsági mentésnek a mentett jelszavát, amelyben éppen vagy, és újra lezárja a biztonsági mentést} linuxKde {Eltávolítja a KDE jelszókezelőből annak a restic biztonsági mentésnek a mentett jelszavát, amelyben éppen vagy, és újra lezárja a biztonsági mentést} other {Eltávolítja a kulcstartódból annak a restic biztonsági mentésnek a mentett jelszavát, amelyben éppen vagy, és újra lezárja a biztonsági mentést}}",
   "@commands.resticForgetPassword.description": {
-    "sourceHash": "0f616ca"
+    "sourceHash": "e7106da"
   },
   "commands.fileCopyShareLink.label": "Megosztási link másolása (hét nap)",
   "@commands.fileCopyShareLink.label": {
@@ -1204,10 +1220,6 @@
   "@commands.selectionMcpSelectByNames.label": {
     "sourceHash": "8cfc75d"
   },
-  "commands.networkSelectHost.label": "Hálózati gép kiválasztása",
-  "@commands.networkSelectHost.label": {
-    "sourceHash": "4a9ede5"
-  },
   "commands.serversShow.label": "Szerverek megjelenítése",
   "@commands.serversShow.label": {
     "sourceHash": "092283a"
@@ -1215,6 +1227,10 @@
   "commands.serversTogglePin.label": "Szerver rögzítése / rögzítés feloldása",
   "@commands.serversTogglePin.label": {
     "sourceHash": "7d800c8"
+  },
+  "commands.serversToggleShareParentRow.label": "„..” megjelenítése vagy elrejtése ennek a megosztásnak a legfelső mappájában",
+  "@commands.serversToggleShareParentRow.label": {
+    "sourceHash": "91b0b2e"
   },
   "commands.serversDisconnect.label": "Szerver leválasztása",
   "@commands.serversDisconnect.label": {
@@ -1224,6 +1240,14 @@
   "@commands.serversForgetSecret.label": {
     "sourceHash": "ed68566"
   },
+  "commands.serversSignInAs.label": "Bejelentkezés a szerverre másként…",
+  "@commands.serversSignInAs.label": {
+    "sourceHash": "ea3b934"
+  },
+  "commands.serversBrowseAsGuest.label": "Szerver böngészése vendégként",
+  "@commands.serversBrowseAsGuest.label": {
+    "sourceHash": "3120e52"
+  },
   "commands.serversEdit.label": "Szerver szerkesztése…",
   "@commands.serversEdit.label": {
     "sourceHash": "a3282a7"
@@ -1232,17 +1256,9 @@
   "@commands.serversConnect.label": {
     "sourceHash": "6188f47"
   },
-  "commands.networkRefresh.label": "Hálózati gépek frissítése",
-  "@commands.networkRefresh.label": {
-    "sourceHash": "73966bd"
-  },
-  "commands.shareBack.label": "Vissza a géplistához",
-  "@commands.shareBack.label": {
-    "sourceHash": "42c44d5"
-  },
-  "commands.shareSelectShare.label": "Kapcsolódás megosztáshoz",
-  "@commands.shareSelectShare.label": {
-    "sourceHash": "6c48c8c"
+  "commands.shareMountBack.label": "Megosztás megnyitásának megszakítása vagy visszalépés",
+  "@commands.shareMountBack.label": {
+    "sourceHash": "ae57399"
   },
   "commands.volumeSelect.label": "Kötet kiválasztása",
   "@commands.volumeSelect.label": {
@@ -1348,29 +1364,33 @@
   "@commands.handler.shareLinkFailed": {
     "sourceHash": "5ff44b7"
   },
-  "commands.handler.openTerminalHere.hint": "Ez a mappa megnyílt a terminálappodban. Szeretnéd, hogy a Cmdr legközelebb másik appot nyisson? Válaszd ki a Beállításokban, a „Navigáció és fájlműveletek” alatt.",
+  "commands.handler.openTerminalHere.hint": "{platform, select, windows {Ez a mappa megnyílt a terminálappodban. Szeretnéd, hogy a Cmdr legközelebb másik appot nyisson? Válaszd ki a Beállításokban, a „Navigáció és fájlműveletek” alatt.} linuxGnome {Ez a mappa megnyílt a terminálappodban. Szeretnéd, hogy a Cmdr legközelebb másik appot nyisson? Válaszd ki a Beállításokban, a „Navigáció és fájlműveletek” alatt.} linuxKde {Ez a mappa megnyílt a terminálappodban. Szeretnéd, hogy a Cmdr legközelebb másik appot nyisson? Válaszd ki a Cmdr beállításaiban, a „Navigáció és fájlműveletek” alatt.} other {Ez a mappa megnyílt a terminálappodban. Szeretnéd, hogy a Cmdr legközelebb másik appot nyisson? Válaszd ki a Beállításokban, a „Navigáció és fájlműveletek” alatt.}}",
   "@commands.handler.openTerminalHere.hint": {
-    "sourceHash": "b29b744"
+    "sourceHash": "5d6063c"
   },
   "commands.handler.openTerminalHere.dismiss": "Elvetés",
   "@commands.handler.openTerminalHere.dismiss": {
     "sourceHash": "48845bf"
   },
-  "commands.handler.openTerminalHere.openSettings": "Beállítások megnyitása",
+  "commands.handler.openTerminalHere.openSettings": "{platform, select, windows {Beállítások megnyitása} linuxGnome {Beállítások megnyitása} linuxKde {Cmdr beállítása} other {Beállítások megnyitása}}",
   "@commands.handler.openTerminalHere.openSettings": {
-    "sourceHash": "ca381c1"
+    "sourceHash": "a28ffff"
   },
-  "commands.handler.openTerminalHere.appMissing": "{app} már nincs telepítve, ezért ez a Terminalban nyílt meg.",
+  "commands.handler.openTerminalHere.appMissing": "{platform, select, windows {{app} már nincs telepítve, ezért a Cmdr egy másik terminálappot választott ehhez a mappához.} other {{app} már nincs telepítve, ezért ez a Terminalban nyílt meg.}}",
   "@commands.handler.openTerminalHere.appMissing": {
-    "sourceHash": "770ded9"
+    "sourceHash": "d0acc66"
   },
-  "commands.handler.openTerminalHere.appMissingUnnamed": "A terminálappod már nincs telepítve, ezért ez a Terminalban nyílt meg.",
+  "commands.handler.openTerminalHere.appMissingUnnamed": "{platform, select, windows {A terminálappod már nincs telepítve, ezért a Cmdr egy másikat választott ehhez a mappához.} other {A terminálappod már nincs telepítve, ezért ez a Terminalban nyílt meg.}}",
   "@commands.handler.openTerminalHere.appMissingUnnamed": {
-    "sourceHash": "8e40ade"
+    "sourceHash": "e836a9d"
   },
   "commands.handler.openTerminalHere.noPath": "Ennek a mappának nincs olyan elérési útja, amit egy terminál meg tudna nyitni.",
   "@commands.handler.openTerminalHere.noPath": {
     "sourceHash": "7851182"
+  },
+  "commands.handler.openTerminalHere.commandPromptNetworkFolder": "A Parancssor nem tud hálózati mappában elindulni. Válaszd a PowerShellt vagy a Windows Terminalt a Beállításokban, a „Navigáció és fájlműveletek” alatt, vagy csatlakoztasd a megosztást hálózati meghajtóként egy meghajtóbetűjellel.",
+  "@commands.handler.openTerminalHere.commandPromptNetworkFolder": {
+    "sourceHash": "5c3fd61"
   },
   "commands.handler.openTerminalHere.launchRefused": "A Cmdr nem tudta elindítani a terminálappodat. Nyisd meg egyszer magad, aztán próbáld újra.",
   "@commands.handler.openTerminalHere.launchRefused": {
@@ -1428,9 +1448,9 @@
   "@commands.helpViewDebugLog.description": {
     "sourceHash": "06f49ab"
   },
-  "commands.handler.viewDebugLog.disabled": "A naplótárolás ki van kapcsolva. Állíts be 0-nál nagyobb lemezterület-korlátot itt: Beállítások > Speciális, majd indítsd újra a Cmdrt a hibakeresési napló megtekintéséhez.",
+  "commands.handler.viewDebugLog.disabled": "{platform, select, windows {A naplótárolás ki van kapcsolva. Állíts be 0-nál nagyobb lemezterület-korlátot itt: Beállítások > Speciális, majd indítsd újra a Cmdrt a hibakeresési napló megtekintéséhez.} linuxGnome {A naplótárolás ki van kapcsolva. Állíts be 0-nál nagyobb lemezterület-korlátot itt: Beállítások > Speciális, majd indítsd újra a Cmdrt a hibakeresési napló megtekintéséhez.} linuxKde {A naplótárolás ki van kapcsolva. Állíts be 0-nál nagyobb lemezterület-korlátot itt: Cmdr beállítása > Speciális, majd indítsd újra a Cmdrt a hibakeresési napló megtekintéséhez.} other {A naplótárolás ki van kapcsolva. Állíts be 0-nál nagyobb lemezterület-korlátot itt: Beállítások > Speciális, majd indítsd újra a Cmdrt a hibakeresési napló megtekintéséhez.}}",
   "@commands.handler.viewDebugLog.disabled": {
-    "sourceHash": "96f16fc"
+    "sourceHash": "1fb0c6a"
   },
   "commands.handler.viewDebugLog.unavailable": "Nem sikerült megnyitni a hibakeresési naplót. Próbáld újra.",
   "@commands.handler.viewDebugLog.unavailable": {

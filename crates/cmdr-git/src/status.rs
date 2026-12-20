@@ -234,7 +234,7 @@ fn run_full_repo_status(repo: &RepoHandle, stop: &Arc<AtomicBool>) -> Result<Vec
 }
 
 /// Maps a `TreeIndex` change (HEAD vs index, staged) to an entry.
-fn tree_index_to_entry(change: &gix::diff::index::Change) -> Option<(String, EntryStatusCode)> {
+pub(crate) fn tree_index_to_entry(change: &gix::diff::index::Change) -> Option<(String, EntryStatusCode)> {
     use gix::bstr::ByteSlice as _;
     use gix::diff::index::ChangeRef;
     let (location, code) = match change {
@@ -256,7 +256,7 @@ fn tree_index_to_entry(change: &gix::diff::index::Change) -> Option<(String, Ent
 /// Maps an `IndexWorktree` item (index vs worktree, i.e., unstaged) to an
 /// `EntryStatus`. Returns `None` for items that don't represent a user-visible
 /// change (for example, stat-refresh-only updates).
-fn index_worktree_to_entry(
+pub(crate) fn index_worktree_to_entry(
     item: &gix::status::index_worktree::Item,
     work_dir: &Path,
 ) -> Option<(String, EntryStatusCode)> {
@@ -449,7 +449,7 @@ mod cache_tests {
         // new mtime may equal the pre-add mtime and the cache stays warm.
         // Instead of sleeping a full second to wait the FS out (the previous
         // shape did `sleep(1100ms)`, ~1.3 s of pure wall-clock per run),
-        // forcibly bump the index mtime via `filetime`. This is the exact
+        // forcibly bump the index mtime via `std::fs::set_times`. This is the exact
         // invariant `list_status`'s cache check keys off, so we're testing the
         // same code path — minus the FS-resolution lottery.
         std::fs::write(dir.join("new.txt"), "x\n").unwrap();
@@ -458,8 +458,7 @@ mod cache_tests {
         let index_path = root.join(".git").join("index");
         let cur_mtime = std::fs::metadata(&index_path).unwrap().modified().unwrap();
         let bumped = cur_mtime + std::time::Duration::from_secs(2);
-        filetime::set_file_mtime(&index_path, filetime::FileTime::from_system_time(bumped))
-            .expect("bump .git/index mtime");
+        std::fs::set_times(&index_path, std::fs::FileTimes::new().set_modified(bumped)).expect("bump .git/index mtime");
 
         let second = list_status(&handle, &dir).unwrap();
         let entries_second: Vec<&str> = second.iter().map(|e| e.relative_path.as_str()).collect();

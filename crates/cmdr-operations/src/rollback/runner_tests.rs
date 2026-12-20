@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::testing::TestOperations;
+use cmdr_fs::app_path;
 
 /// Two rules govern which frames go out, and both matter: the throttle keeps a
 /// million-item reversal from emitting an event per item, and the "landed on
@@ -43,7 +44,6 @@ fn the_throttle_holds_frames_back_but_never_the_one_that_lands_on_the_total() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_same_volume_restore_that_renames_by_copy_goes_back_by_copy() {
     use cmdr_fs::volume::{InMemoryVolume, Volume};
-    use std::path::Path;
 
     let volume: Arc<dyn Volume> = Arc::new(
         InMemoryVolume::new("Bucket")
@@ -51,9 +51,9 @@ async fn a_same_volume_restore_that_renames_by_copy_goes_back_by_copy() {
             .with_renames_by_copy()
             .with_space_info(1_000_000, 1_000_000),
     );
-    volume.create_directory(Path::new("/moved")).await.unwrap();
+    volume.create_directory(app_path!("/moved")).await.unwrap();
     volume
-        .create_file(Path::new("/moved/big.mov"), b"frames")
+        .create_file(app_path!("/moved/big.mov"), b"frames")
         .await
         .unwrap();
     let engine = TestOperations::new();
@@ -63,18 +63,18 @@ async fn a_same_volume_restore_that_renames_by_copy_goes_back_by_copy() {
         .runner()
         .perform(InverseAct::Restore {
             from: &volume,
-            from_path: Path::new("/moved/big.mov"),
+            from_path: app_path!("/moved/big.mov"),
             to: &volume,
-            to_path: Path::new("/home/big.mov"),
+            to_path: app_path!("/home/big.mov"),
             same_volume: true,
             force: false,
         })
         .await
         .expect("the restore lands");
 
-    assert!(volume.exists(Path::new("/home/big.mov")).await, "back where it started");
+    assert!(volume.exists(app_path!("/home/big.mov")).await, "back where it started");
     assert!(
-        !volume.exists(Path::new("/moved/big.mov")).await,
+        !volume.exists(app_path!("/moved/big.mov")).await,
         "and gone from where it was"
     );
 }

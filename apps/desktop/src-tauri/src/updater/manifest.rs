@@ -1,164 +1,67 @@
-//! Parses `latest.json` from the update server and determines whether an update is available.
+//! `latest.json`: the reader lives in `cmdr-update-manifest`, shared with the release gate that
+//! runs it (and every reader that ever shipped) over a manifest before it's published.
+//! `crates/cmdr-update-manifest/CLAUDE.md`.
 
-use serde::Deserialize;
-use std::collections::HashMap;
-
-/// The full `latest.json` manifest served by the update server.
-#[derive(Debug, Deserialize)]
-pub struct UpdateManifest {
-    pub version: String,
-    pub platforms: HashMap<String, PlatformEntry>,
-}
-
-/// Per-platform entry in the manifest: download URL and minisign signature.
-#[derive(Debug, Deserialize)]
-pub struct PlatformEntry {
-    pub url: String,
-    pub signature: String,
-}
-
-/// A newer release for this platform: what a check offers and `download_update` fetches. Stays in
-/// the backend; the frontend only ever sees the version.
-#[derive(Debug, Clone)]
-pub struct UpdateInfo {
-    pub version: semver::Version,
-    pub url: String,
-    pub signature: String,
-}
-
-/// Returns the platform key for this binary's target architecture.
-/// Matches Tauri's built-in updater key format: `darwin-aarch64` or `darwin-x86_64`.
-pub fn platform_key() -> &'static str {
-    if cfg!(target_arch = "aarch64") {
-        "darwin-aarch64"
-    } else {
-        "darwin-x86_64"
-    }
-}
-
-/// Checks whether the remote version is newer than the current app version.
-/// Returns `Some(UpdateInfo)` if an update is available, `None` otherwise.
-///
-/// Three of the four `None` paths mean something is wrong with the manifest rather than "you're up
-/// to date", and the caller can't tell them apart: it gets a bare `None` either way, which the
-/// frontend renders as "Cmdr is up to date". So each one warns. An install that quietly never
-/// updates because the manifest lost its platform entry is otherwise invisible from both ends,
-/// and only the "up to date" path is routine enough to stay at debug.
-pub fn check_manifest(manifest: &UpdateManifest, current_version: &str) -> Option<UpdateInfo> {
-    let current = match semver::Version::parse(current_version) {
-        Ok(v) => v,
-        Err(e) => {
-            log::warn!("Can't compare versions: this build's own version {current_version} isn't semver: {e}");
-            return None;
-        }
-    };
-    let latest = match semver::Version::parse(&manifest.version) {
-        Ok(v) => v,
-        Err(e) => {
-            log::warn!(
-                "Can't compare versions: manifest version {} isn't semver: {e}",
-                manifest.version
-            );
-            return None;
-        }
-    };
-
-    if latest <= current {
-        log::debug!("No update available (current={current}, remote={latest})");
-        return None;
-    }
-
-    let platform = platform_key();
-    let Some(entry) = manifest.platforms.get(platform) else {
-        let mut offered: Vec<&str> = manifest.platforms.keys().map(String::as_str).collect();
-        offered.sort_unstable();
-        log::warn!(
-            "Update {latest} is out but has no {platform} build, so this install stays on {current} (manifest offers: {})",
-            offered.join(", ")
-        );
-        return None;
-    };
-
-    log::info!("Update available: {current} -> {latest} (platform={platform})");
-    Some(UpdateInfo {
-        version: latest,
-        url: entry.url.clone(),
-        signature: entry.signature.clone(),
-    })
-}
+pub use cmdr_update_manifest::{
+    MAX_MANIFEST_BYTES, ManifestAnswer, PlatformEntry, UpdateInfo, UpdateManifest, check_manifest, parse,
+};
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use cmdr_update_manifest::history::{Reader, read};
+    use serde_json::json;
 
-    fn manifest(version: &str, platforms: &[&str]) -> UpdateManifest {
-        UpdateManifest {
-            version: version.to_string(),
-            platforms: platforms
-                .iter()
-                .map(|key| {
-                    (
-                        (*key).to_string(),
-                        PlatformEntry {
-                            url: format!("https://example.invalid/{key}.tar.gz"),
-                            signature: format!("sig-{key}"),
-                        },
-                    )
-                })
-                .collect(),
+    const WRITER_BUILT: &str = include_str!("../../../../../scripts/release-assets/testdata/v0.61.0/latest.built.json");
+
+    /// A named change to a manifest.
+    type Edit = (&'static str, fn(&mut serde_json::Value));
+
+    /// Cmdr 0.7 and earlier read `latest.json` through `tauri-plugin-updater` itself, and the
+    /// release gate runs a copy of that reader (`history::Reader::TauriPlugin`), since the gate
+    /// can't build the plugin. This holds the copy to the real type: on every manifest below,
+    /// both accept or both refuse.
+    #[test]
+    fn the_plugin_reads_what_its_mirror_reads() {
+        let built: serde_json::Value = serde_json::from_str(WRITER_BUILT).expect("JSON");
+        let edits: [Edit; 12] = [
+            ("as built", |_| {}),
+            ("an added member", |b| b["channel"] = json!({ "beta": true })),
+            ("a v-prefixed version", |b| b["version"] = json!("v0.61.0")),
+            ("a non-semver version", |b| b["version"] = json!("latest")),
+            ("a numeric version", |b| b["version"] = json!(61)),
+            ("a date-only pub_date", |b| b["pub_date"] = json!("2026-11-13")),
+            ("an offset pub_date", |b| {
+                b["pub_date"] = json!("2026-11-13T15:59:56+01:00")
+            }),
+            ("numeric notes", |b| b["notes"] = json!(1)),
+            ("null notes", |b| b["notes"] = json!(null)),
+            ("a relative url", |b| {
+                b["platforms"]["darwin-universal"]["url"] = json!("Cmdr.app.tar.gz")
+            }),
+            ("an entry without a signature", |b| {
+                drop(
+                    b["platforms"]["darwin-universal"]
+                        .as_object_mut()
+                        .map(|e| e.remove("signature")),
+                );
+            }),
+            ("no platforms", |b| {
+                drop(b.as_object_mut().map(|o| o.remove("platforms")))
+            }),
+        ];
+        for (name, edit) in edits {
+            let mut body = built.clone();
+            edit(&mut body);
+            let text = body.to_string();
+            let plugin = serde_json::from_str::<tauri_plugin_updater::RemoteRelease>(&text);
+            let mirror = read(Reader::TauriPlugin, text.as_bytes());
+            assert_eq!(
+                plugin.is_ok(),
+                mirror.is_ok(),
+                "{name}: the plugin says {:?}, its mirror {:?}",
+                plugin.err().map(|e| e.to_string()),
+                mirror.err()
+            );
         }
-    }
-
-    #[test]
-    fn newer_version_with_this_platform_is_an_update() {
-        let m = manifest("0.41.0", &["darwin-aarch64", "darwin-x86_64", "darwin-universal"]);
-        let info = check_manifest(&m, "0.40.0").expect("0.41.0 is newer than 0.40.0");
-        assert_eq!(info.version.to_string(), "0.41.0");
-        assert_eq!(info.url, format!("https://example.invalid/{}.tar.gz", platform_key()));
-        assert_eq!(info.signature, format!("sig-{}", platform_key()));
-    }
-
-    #[test]
-    fn same_version_is_not_an_update() {
-        let m = manifest("0.40.0", &["darwin-aarch64", "darwin-x86_64"]);
-        assert!(check_manifest(&m, "0.40.0").is_none());
-    }
-
-    #[test]
-    fn older_remote_version_is_not_an_update() {
-        let m = manifest("0.39.0", &["darwin-aarch64", "darwin-x86_64"]);
-        assert!(check_manifest(&m, "0.40.0").is_none());
-    }
-
-    /// A manifest that lost this build's platform entry reads to the caller exactly like "you're
-    /// up to date", so the install would sit on an old version indefinitely with nothing said.
-    /// The `None` is the contract; the warn beside it is what makes the case diagnosable.
-    #[test]
-    fn a_newer_version_with_no_entry_for_this_platform_is_not_an_update() {
-        let m = manifest("0.41.0", &["darwin-not-a-real-arch"]);
-        assert!(check_manifest(&m, "0.40.0").is_none());
-    }
-
-    #[test]
-    fn a_non_semver_manifest_version_is_not_an_update() {
-        let m = manifest("latest", &["darwin-aarch64", "darwin-x86_64"]);
-        assert!(check_manifest(&m, "0.40.0").is_none());
-    }
-
-    #[test]
-    fn a_prerelease_is_older_than_its_release() {
-        let m = manifest("0.41.0-rc1", &["darwin-aarch64", "darwin-x86_64"]);
-        assert!(
-            check_manifest(&m, "0.41.0").is_none(),
-            "semver orders a prerelease below its release, so 0.41.0 must not downgrade"
-        );
-    }
-
-    #[test]
-    fn platform_key_is_one_of_the_keys_the_manifest_ships() {
-        assert!(
-            ["darwin-aarch64", "darwin-x86_64"].contains(&platform_key()),
-            "platform_key() must match a key `latest.json` actually carries"
-        );
     }
 }

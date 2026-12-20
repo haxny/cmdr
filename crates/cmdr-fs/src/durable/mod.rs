@@ -39,7 +39,9 @@ use platform::NEEDS_DEVICE_BARRIER;
 /// The classes a filesystem answers for a sync it doesn't offer at all, by
 /// class because the numbers differ by platform (Linux's `ENOTSUP` and
 /// `EOPNOTSUPP` are one number, macOS keeps them apart, `ENOSYS` is 78 on macOS
-/// and 38 on Linux). Network and FUSE mounts are the likely ones.
+/// and 38 on Linux). Network and FUSE mounts are the likely ones; a Windows share
+/// answers a folder's flush with `ERROR_INVALID_FUNCTION`, read as `Unsupported`, so a
+/// copy onto one no longer says it couldn't confirm the copies were written.
 pub const SYNC_UNSUPPORTED: [OsErrorClass; 5] = [
     OsErrorClass::Unsupported,
     OsErrorClass::OperationNotSupported,
@@ -88,6 +90,20 @@ pub fn sync_to_drive(file: &File) -> io::Result<()> {
 /// the drive: `fsync(2)` on macOS, `fsync` (std's `sync_all`) elsewhere.
 pub fn sync_dir_to_drive(dir: &File) -> io::Result<()> {
     platform::sync_dir_to_drive(dir)
+}
+
+/// The written file at `path`, opened so [`sync_to_drive`] can take it: a
+/// read-only open on macOS and Linux, a write open on Windows (where
+/// `FlushFileBuffers` refuses a read-only handle).
+pub fn open_to_sync(path: &Path) -> io::Result<File> {
+    platform::open_to_sync(path)
+}
+
+/// The folder at `path`, opened so [`sync_dir_to_drive`] can take it: a plain
+/// open on macOS and Linux, a write open with backup semantics on Windows (where
+/// `File::open` refuses a folder).
+pub fn open_dir_to_sync(path: &Path) -> io::Result<File> {
+    platform::open_dir_to_sync(path)
 }
 
 /// Asks the drive holding `file` to empty its write cache, which makes every
@@ -309,7 +325,7 @@ impl DeviceBarriers {
     /// crash can leave neither version. A failure answers here.
     pub fn hand_over(&self, path: &Path) -> io::Result<()> {
         self.forget(path);
-        self.hand_over_file(&File::open(path)?, path)
+        self.hand_over_file(&platform::open_to_sync(path)?, path)
     }
 
     /// Hands the open `file` (at `path`) to its drive now
@@ -480,7 +496,7 @@ impl DeviceBarriers {
     /// barrier. Best effort: a directory that refuses is logged.
     fn sync_dirs(dirs: Vec<PathBuf>, devices: &mut HashMap<Option<DeviceId>, Holder>) {
         for dir in dirs {
-            match File::open(&dir).and_then(|handle| sync_dir_to_drive(&handle).map(|()| handle)) {
+            match open_dir_to_sync(&dir).and_then(|handle| sync_dir_to_drive(&handle).map(|()| handle)) {
                 Ok(handle) if NEEDS_DEVICE_BARRIER => {
                     let device = handle.metadata().ok().as_ref().and_then(device_of);
                     devices.entry(device).or_insert(Holder {
@@ -525,7 +541,7 @@ impl DeviceBarriers {
     fn sync_written(&self, written: HashMap<PathBuf, Option<DeviceId>>, devices: &HashMap<Option<DeviceId>, Holder>) {
         let mut gone: Vec<(Option<DeviceId>, PathBuf)> = Vec::new();
         for (path, device) in written {
-            match File::open(&path).and_then(|file| self.sync_handle(&file, &path)) {
+            match platform::open_to_sync(&path).and_then(|file| self.sync_handle(&file, &path)) {
                 Ok(()) => {}
                 Err(e) if e.kind() == io::ErrorKind::NotFound => {
                     if !gone.iter().any(|(seen, _)| *seen == device) {

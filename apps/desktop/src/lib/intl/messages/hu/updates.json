@@ -23,9 +23,9 @@
   "@updates.toast.ready": {
     "sourceHash": "622668e"
   },
-  "updates.toast.readyDetail": "Indítsd újra most, vagy megkapod, amikor legközelebb megnyitod a Cmdrt.",
+  "updates.toast.readyDetail": "{platform, select, macos {Indítsd újra most, vagy megkapod, amikor legközelebb megnyitod a Cmdrt.} windows {A Cmdr a telepítéshez bezárul, aztán újra megnyílik.} other {A Cmdr a telepítéshez kilép, aztán újra megnyílik.}}",
   "@updates.toast.readyDetail": {
-    "sourceHash": "42ce099"
+    "sourceHash": "12ced25"
   },
   "updates.toast.securityFix": "Ez a frissítés {count, plural, one {egy biztonsági problémát} other {# biztonsági problémát}} javít ki.",
   "@updates.toast.securityFix": {
@@ -107,6 +107,18 @@
   "updates.status.installing": "Telepítés: v{next} (jelenlegi: v{prev})…",
   "@updates.status.installing": {
     "sourceHash": "214ef12"
+  },
+  "updates.status.noBuildForThisPlatform": "Megjelent a Cmdr újabb verziója, de erre a rendszerre még nem. Nézz vissza később.",
+  "@updates.status.noBuildForThisPlatform": {
+    "sourceHash": "0644008"
+  },
+  "updates.status.updatedByStore": "Ezt a Cmdr-példányt a Microsoft Store tartja naprakészen.",
+  "@updates.status.updatedByStore": {
+    "sourceHash": "1911f15"
+  },
+  "updates.status.sideloadedPackage": "Ez a Cmdr-példány nem frissül magától. A frissítéshez telepíts egy újabb csomagot.",
+  "@updates.status.sideloadedPackage": {
+    "sourceHash": "1f5dc43"
   },
   "updates.status.managedOff": "A Cmdr frissítéseit a szervezeted kezeli.",
   "@updates.status.managedOff": {

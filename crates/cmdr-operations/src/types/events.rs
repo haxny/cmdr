@@ -95,6 +95,12 @@ pub struct WriteProgressEvent {
     /// transferring. `None` for single-step work, including a direct compress.
     #[serde(default)]
     pub step: Option<ProgressStep>,
+    /// The work outgrew the scan's count, so a total was raised to what's done
+    /// (it never sits below it). The UI says it's still counting, and the ETA is
+    /// absent. Never set on a rollback's frames, whose raised total is only where
+    /// its draining bar starts.
+    #[serde(default)]
+    pub outgrew_totals: bool,
 }
 
 /// Step `number` of `total` in a multi-step operation. Rides on
@@ -587,7 +593,7 @@ pub struct CancelRollback {
     pub outcome: CancelRollbackOutcome,
     /// Items undone, counting the ones already in the desired end state.
     pub reversed: u32,
-    /// One group per reason, with the complete count and one example file name.
+    /// One group per reason, with the complete count and one example filename.
     pub skips: Vec<SkipBreakdown>,
     /// Cmdr's own unfinished writes the cleanup couldn't take off the
     /// destination at once, one group per fate. Empty in the ordinary case,
@@ -1021,6 +1027,11 @@ pub struct ScanPreviewCompleteEvent {
     /// confirmation waiting to know whether it's a trash or a delete.
     #[serde(default)]
     pub online_only_found: bool,
+    /// A transfer's names that Windows can't use as they are, counted from the
+    /// walk, for the dialog to warn about before anything is copied. `None`
+    /// for a delete's or a compress's walk.
+    #[serde(default)]
+    pub name_portability: Option<super::NamePortabilityTally>,
 }
 
 /// Error event for scan preview.

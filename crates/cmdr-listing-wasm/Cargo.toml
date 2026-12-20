@@ -5,10 +5,6 @@ edition = "2024"
 license = "LicenseRef-BSL-1.1"
 publish = false
 
-[package.metadata.cmdr]
-# Not on Windows yet; see `docs/tooling/ci.md` § Windows lane.
-platforms = ["linux", "macos"]
-
 # The house lint set lives in the workspace root's `[workspace.lints]`, so this
 # crate can't quietly become a lint-free zone. `unused_crate_dependencies` is the
 # one lint that stays at the crate root instead (it's judged per compilation unit).
@@ -37,13 +33,16 @@ cmdr-operation-log = { path = "../cmdr-operation-log" }
 cmdr-collation = { path = "../cmdr-collation" }
 # The operation log's read connection type (`commands/history.rs`), the version
 # `cmdr-operation-log` links.
-rusqlite = { version = "0.41", features = ["bundled", "collation", "fallible_uint"] }
+rusqlite = { version = "0.43", features = ["bundled", "collation", "fallible_uint"] }
 # The file viewer's core, over the same volume, answering the viewer's commands.
 cmdr-viewer = { path = "../cmdr-viewer" }
 # The drive search's core, over the same volume, answering ⌘F (`src/search.rs`), and the
 # recents-list rules its session list of recent searches follows.
 cmdr-search = { path = "../cmdr-search" }
 cmdr-recents = { path = "../cmdr-recents" }
+# "Tell me about this" (`src/about.rs`): the card's plan, the real-type sniff, and the
+# headline, removal row, and actions, the same rules the desktop's host hands its facts to.
+cmdr-about = { path = "../cmdr-about" }
 # The Multi-Rename Tool's engine (⌃M, `src/multi_rename.rs`), over the same panes and write
 # engine, and the media vocabulary its demo reader answers with (`ReadError::NotSupported`).
 cmdr-multi-rename = { path = "../cmdr-multi-rename" }
@@ -61,6 +60,10 @@ wasm-bindgen = "0.2.130"
 wasm-bindgen-futures = "0.4.80"
 # `JSON.parse` / `JSON.stringify` at the boundary, and the event callback's `Function`.
 js-sys = "0.3.107"
+# The `js` feature makes jiff's `TimeZone::system()` ask the page's `Intl` for its
+# zone, so Multi-Rename's `[Y]…[s]` render the visitor's wall clock; without it,
+# UTC. The host turns it on, as uuid's `js` comes from `cmdr-fs`.
+jiff = { version = "0.2.43", features = ["js"] }
 
 [dev-dependencies]
 # The golden-trace scenarios the native engine blesses, replayed on the demo's

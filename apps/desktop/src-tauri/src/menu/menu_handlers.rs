@@ -13,18 +13,20 @@
 use tauri::Runtime;
 use tauri::{AppHandle, Manager};
 
+use std::sync::atomic::Ordering;
+
 use crate::ignore_poison::IgnorePoison;
 use crate::volume_broadcast::VolumeContextActionKind;
 use crate::window_events::{ViewerEditActionKind, ViewerHistoryDirection};
 
 use cmdr_menu::click::{BarClick, bar_click};
-use cmdr_menu::context::click::{ContextClick, NetworkHostAction, VolumeAction, context_click};
+use cmdr_menu::context::click::{ContextClick, VolumeAction, context_click};
 use cmdr_menu::spec::{Pane, Platform};
 
 use super::{
     CLOSE_TAB_ID, CommandScope, EDIT_COPY_ID, EDIT_CUT_ID, EDIT_PASTE_ID, MediaIndexFolderChoice,
     MediaIndexFolderExclusion, MenuSort, MenuState, SELECT_ALL_ID, SHOW_HIDDEN_FILES_ID, SettingsChanged,
-    VIEW_SET_MODE_COMMAND_ID, VIEW_SHOW_HIDDEN_COMMAND_ID, VIEWER_EDIT_COPY_ID, VIEWER_EDIT_CUT_ID,
+    VIEW_SET_MODE_COMMAND_ID, VIEW_SHOW_HIDDEN_COMMAND_ID, VIEWER_CLOSE_ID, VIEWER_EDIT_COPY_ID, VIEWER_EDIT_CUT_ID,
     VIEWER_EDIT_PASTE_ID, VIEWER_GO_BACK_ID, VIEWER_GO_FORWARD_ID, VIEWER_SELECT_ALL_ID, VIEWER_WORD_WRAP_ID,
     ViewModeChanged, menu_id_to_command,
 };
@@ -135,12 +137,92 @@ pub(crate) fn native_edit_selector_for(menu_id: &str) -> Option<NativeEditSelect
     }
 }
 
-/// Runs menu item `menu_id`'s native text edit (cut, copy, paste, select all) in the focused
-/// window's focused field.
+/// Which windows hold focus, as far as the Edit rows care.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct FocusedWindows {
+    pub main: bool,
+    pub queue: bool,
+}
+
+pub(crate) fn focused_windows(app: &AppHandle<tauri::Wry>) -> FocusedWindows {
+    let focused = |label: &str| {
+        app.get_webview_window(label)
+            .is_some_and(|w| w.is_focused().unwrap_or(false))
+    };
+    FocusedWindows {
+        main: focused("main"),
+        queue: focused("queue"),
+    }
+}
+
+/// Where an Edit row's pick goes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum EditRoad {
+    /// The main window decides between file and text semantics (`execute-command`).
+    MainCommand(&'static str),
+    /// The queue selects its rows, never its text.
+    QueueSelectAll,
+    /// The focused window's focused text field does the edit: on macOS the responder chain
+    /// (`super::focused_field_edit`), elsewhere the page itself (`page_bar::pick` hands it back).
+    FieldEdit(NativeEditSelector),
+}
+
+/// Where Edit row `menu_id`'s pick goes with `focus`, or `None` for a row that isn't one.
 ///
+/// - The viewer bar's Cut and Paste always edit its search box, the only editable thing in that
+///   window (and why they're greyed while it lacks focus). ❗ Never the main bar's rule: that one
+///   asks whether the MAIN window is focused, and a viewer pick would answer no and land in the same
+///   place by accident rather than by rule.
+/// - The main bar's four go through `execute-command` in the main window, so the frontend decides
+///   between file and text semantics. Select all in the queue checks its rows. Anywhere else the
+///   focused field does the text edit: without it, ⌘A would be dead in a Settings field on macOS
+///   (the accelerator fires before the webview sees the key, and the file-scoped guard drops it).
+pub(crate) fn edit_road(menu_id: &str, focus: FocusedWindows) -> Option<EditRoad> {
+    if menu_id == VIEWER_EDIT_CUT_ID || menu_id == VIEWER_EDIT_PASTE_ID {
+        return native_edit_selector_for(menu_id).map(EditRoad::FieldEdit);
+    }
+    let command_id = match menu_id {
+        EDIT_CUT_ID => "edit.cut",
+        EDIT_COPY_ID => "edit.copy",
+        EDIT_PASTE_ID => "edit.paste",
+        SELECT_ALL_ID => "selection.selectAll",
+        _ => return None,
+    };
+    if focus.main {
+        return Some(EditRoad::MainCommand(command_id));
+    }
+    if menu_id == SELECT_ALL_ID && focus.queue {
+        return Some(EditRoad::QueueSelectAll);
+    }
+    native_edit_selector_for(menu_id).map(EditRoad::FieldEdit)
+}
+
+/// Runs an Edit row's `road`.
+fn run_edit_road(app: &AppHandle<tauri::Wry>, road: EditRoad) {
+    use tauri_specta::Event as _;
+    match road {
+        EditRoad::MainCommand(command_id) => {
+            let _ = crate::window_events::ExecuteCommand::relay(command_id).emit_to(app, "main");
+        }
+        // On macOS the queue's own keydown never sees ⌘A (the native accelerator fires first), so
+        // this event is the key's only road there. Off macOS no bar wears the key, and the queue's
+        // keydown runs it (`routes/queue/+page.svelte`); a page bar's pick still lands here.
+        EditRoad::QueueSelectAll => {
+            if let Err(e) = crate::window_events::QueueSelectAll.emit_to(app, "queue") {
+                log::warn!(target: "menu", "failed to emit queue-select-all: {e}");
+            }
+        }
+        // macOS sends the selector down the responder chain, as a Predefined item would. Elsewhere
+        // only a page's pick reaches an Edit row, and `page_bar::pick` hands the edit back to the page
+        // before it gets here; the seam's Windows and Linux arms run nothing.
+        EditRoad::FieldEdit(selector) => super::focused_field_edit::run_in_focused_window(app, selector),
+    }
+}
+
 /// Used when a non-main window is focused: the custom Edit/Select menu items can't use the
 /// native machinery like PredefinedMenuItems do, and the bar took the key before the page saw it,
-/// so this is the key's only road (`super::focused_field_edit`).
+/// so this is the key's only road (`super::focused_field_edit`). The Tags window's clipboard keys
+/// take it too (`commands/tag_editor.rs`).
 pub(crate) fn send_native_edit_action(app: &AppHandle<tauri::Wry>, menu_id: &str) {
     if let Some(selector) = native_edit_selector_for(menu_id) {
         super::focused_field_edit::run_in_focused_window(app, selector);
@@ -225,15 +307,104 @@ fn viewer_history_direction_for(menu_id: &str) -> Option<ViewerHistoryDirection>
 /// the main window; the blocks above it are the exceptions that need direct emits, per-pane
 /// state syncing, focus-routed clipboard handling, or native macOS panels.
 pub fn handle_menu_event(app: &AppHandle<tauri::Wry>, event: tauri::menu::MenuEvent) {
-    let id = event.id().as_ref();
+    handle_menu_pick(app, event.id().as_ref(), PickSource::NATIVE);
+}
 
+/// Where a menu pick came from, which decides how a plain command leaves for the main window and
+/// which window a window-bound row (Edit, Close, the viewer's rows) acts on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct PickSource {
+    /// The road the command takes: `Relay` for a native menu and any key, `BarClick` for a page bar
+    /// row the person clicked.
+    pub road: crate::window_events::CommandRoad,
+    /// The window the pick is about.
+    pub window: PickWindow,
+}
+
+/// The window a pick came from. A page's pick names its own window, which is surer than focus:
+/// focus can lag a window switch, and an X session with no window manager (the Linux E2E lane)
+/// reports it wrong. Regression anchor (review of #1281): a Ctrl+V in the queue window, read
+/// against a stale "main is focused", pasted files into the main window's pane.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum PickWindow {
+    /// A native menu, whose event names no window: the focused one stands in.
+    Focused,
+    /// The page that drew the row (or fired its chord), by window label (`main`, `queue`,
+    /// `viewer-<n>`, ...).
+    Page(String),
+}
+
+impl PickSource {
+    /// A native menu's click or accelerator.
+    pub const NATIVE: Self = Self {
+        road: crate::window_events::CommandRoad::Relay,
+        window: PickWindow::Focused,
+    };
+
+    /// A page's pick in the window labeled `label`, down `road`.
+    pub fn page(road: crate::window_events::CommandRoad, label: &str) -> Self {
+        Self {
+            road,
+            window: PickWindow::Page(label.to_string()),
+        }
+    }
+
+    /// Whether the pick came from the main window. A file-scoped command runs only from there.
+    fn is_from_main_window(&self, app: &AppHandle<tauri::Wry>) -> bool {
+        match &self.window {
+            PickWindow::Page(label) => label == "main",
+            PickWindow::Focused => app
+                .get_webview_window("main")
+                .is_some_and(|w| w.is_focused().unwrap_or(false)),
+        }
+    }
+
+    /// The windows an Edit row asks about (`edit_road`): the page's own, or focus for a native pick.
+    pub fn windows(&self, app: &AppHandle<tauri::Wry>) -> FocusedWindows {
+        match &self.window {
+            PickWindow::Page(label) => windows_of_page(label),
+            PickWindow::Focused => focused_windows(app),
+        }
+    }
+
+    /// The viewer window a viewer row acts on: the page's own, or the focused viewer for a native pick.
+    fn viewer_label(&self, app: &AppHandle<tauri::Wry>) -> Option<String> {
+        match &self.window {
+            PickWindow::Page(label) => label.starts_with("viewer-").then(|| label.clone()),
+            PickWindow::Focused => focused_viewer_label(app),
+        }
+    }
+}
+
+/// What `edit_road` hears for a pick from the page in window `label`.
+pub(crate) fn windows_of_page(label: &str) -> FocusedWindows {
+    FocusedWindows {
+        main: label == "main",
+        queue: label == "queue",
+    }
+}
+
+/// What a pick of menu item `id` does, from a native menu (`handle_menu_event`) or from a page
+/// that draws its menus itself (`page_bar::pick`, `page_context::pick`): one handler, so the two
+/// roads can't drift. A page's pick has already done what a native click does by itself (a check
+/// item's own flip). `source` says how a plain command (the unified dispatch at the bottom) leaves.
+pub(crate) fn handle_menu_pick(app: &AppHandle<tauri::Wry>, id: &str, source: PickSource) {
     // === A context-menu row's own lane: what it asks for comes off its id (`cmdr_menu::context::click`),
     // the same answer the browser demo's context menu gets. A plain command falls through to the
     // unified dispatch at the bottom, with the bar's.
     match context_click(id) {
         Some(ContextClick::Command { .. }) | None => {}
+        // A row only the context menu carries: the main window hears it came from a right-click.
+        Some(ContextClick::RowCommand { command_id, scope }) => {
+            let source = PickSource {
+                road: crate::window_events::CommandRoad::ContextMenu,
+                ..source
+            };
+            emit_command(app, command_id, scope, &source);
+            return;
+        }
         Some(click) => {
-            dispatch_context_click(app, click);
+            dispatch_context_click(app, click, &source);
             return;
         }
     }
@@ -248,12 +419,22 @@ pub fn handle_menu_event(app: &AppHandle<tauri::Wry>, event: tauri::menu::MenuEv
     // A disabled item's accelerator still fires, so the greying alone doesn't cover it.
     if id == SHOW_HIDDEN_FILES_ID {
         let menu_state = app.state::<MenuState<tauri::Wry>>();
-        if let Some(check_item) = super::cloned_handle(&menu_state.show_hidden_files) {
-            let new_state = check_item.is_checked().unwrap_or(true);
-            if menu_state.refuses_over_dialog(VIEW_SHOW_HIDDEN_COMMAND_ID) {
-                let _ = check_item.set_checked(!new_state);
-                return;
-            }
+        let check_item = super::cloned_handle(&menu_state.show_hidden_files);
+        // The click's new state: the native item's own (it toggled itself), or the stored check a
+        // page's pick flipped where no item is built.
+        let new_state = match &check_item {
+            Some(item) => item.is_checked().unwrap_or(true),
+            None => menu_state.show_hidden_checked.load(Ordering::Relaxed),
+        };
+        let refused = menu_state.refuses_over_dialog(VIEW_SHOW_HIDDEN_COMMAND_ID);
+        // A refused click puts the check back.
+        let settled = if refused { !new_state } else { new_state };
+        if refused && let Some(item) = &check_item {
+            let _ = item.set_checked(settled);
+        }
+        menu_state.show_hidden_checked.store(settled, Ordering::Relaxed);
+        super::page_bar::notify_bar_changed(app);
+        if !refused {
             use tauri_specta::Event as _;
             let _ = SettingsChanged {
                 show_hidden_files: new_state,
@@ -281,6 +462,7 @@ pub fn handle_menu_event(app: &AppHandle<tauri::Wry>, event: tauri::menu::MenuEv
             Pane::Right => *menu_state.view_mode_right.lock_ignore_poison() = mode,
         }
         let _ = super::view_mode_items::sync_view_mode_check_states(&menu_state);
+        super::page_bar::notify_bar_changed(app);
         use tauri_specta::Event as _;
         let _ = ViewModeChanged {
             mode: mode.wire().to_string(),
@@ -292,14 +474,17 @@ pub fn handle_menu_event(app: &AppHandle<tauri::Wry>, event: tauri::menu::MenuEv
 
     // === Close-tab exception: close focused non-main window, or emit tab.close ===
     if id == CLOSE_TAB_ID {
-        if let Some(main_window) = app.get_webview_window("main")
-            && main_window.is_focused().unwrap_or(false)
-        {
+        if source.is_from_main_window(app) {
             use tauri_specta::Event as _;
-            let _ = crate::window_events::ExecuteCommand {
-                command_id: "tab.close".to_string(),
+            let _ = crate::window_events::ExecuteCommand::relay("tab.close").emit_to(app, "main");
+        } else if let PickWindow::Page(label) = &source.window {
+            // A bar-less window fired the row's chord (Ctrl+W): that window closes, whatever has focus.
+            if let Some(window) = app.get_webview_window(label)
+                && let Err(e) = window.close()
+            {
+                // allowed-log-private: a window label Cmdr mints (`queue`, `settings`, `viewer-<n>`), no user value
+                log::warn!(target: "menu", "couldn't close the {label} window from its Close key: {e}");
             }
-            .emit_to(app, "main");
         } else {
             for (_label, window) in app.webview_windows() {
                 if window.is_focused().unwrap_or(false) {
@@ -311,9 +496,23 @@ pub fn handle_menu_event(app: &AppHandle<tauri::Wry>, event: tauri::menu::MenuEv
         return;
     }
 
+    // === Viewer File > Close as a page draws it: close the viewer it came from ===
+    // The native bar's Close is the OS's own item and never reaches here.
+    if id == VIEWER_CLOSE_ID {
+        let window = source
+            .viewer_label(app)
+            .and_then(|label| app.get_webview_window(&label));
+        match window.map(|window| window.close()) {
+            Some(Ok(())) => {}
+            Some(Err(e)) => log::warn!(target: "menu", "couldn't close the viewer from its bar: {e}"),
+            None => log::warn!(target: "menu", "Viewer Close picked with no viewer focused, ignoring"),
+        }
+        return;
+    }
+
     // === Viewer word wrap: emit to the focused viewer window ===
     if id == VIEWER_WORD_WRAP_ID {
-        if let Some(label) = focused_viewer_label(app) {
+        if let Some(label) = source.viewer_label(app) {
             use tauri_specta::Event as _;
             let _ = crate::window_events::ViewerWordWrapToggled.emit_to(app, &label);
         }
@@ -324,7 +523,7 @@ pub fn handle_menu_event(app: &AppHandle<tauri::Wry>, event: tauri::menu::MenuEv
     // The viewer runs both itself, over its own offset-based selection; see
     // `window_events::ViewerEditAction` for why these can't be native selectors.
     if let Some(action) = viewer_edit_action_for(id) {
-        let Some(label) = focused_viewer_label(app) else {
+        let Some(label) = source.viewer_label(app) else {
             log::warn!(target: "menu", "Viewer Edit item {id} clicked with no viewer focused, ignoring");
             return;
         };
@@ -335,7 +534,7 @@ pub fn handle_menu_event(app: &AppHandle<tauri::Wry>, event: tauri::menu::MenuEv
 
     // === Viewer Go > Back / Forward: emit to the focused viewer window, which owns its history ===
     if let Some(direction) = viewer_history_direction_for(id) {
-        let Some(label) = focused_viewer_label(app) else {
+        let Some(label) = source.viewer_label(app) else {
             log::warn!(target: "menu", "Viewer Go item {id} clicked with no viewer focused, ignoring");
             return;
         };
@@ -344,13 +543,19 @@ pub fn handle_menu_event(app: &AppHandle<tauri::Wry>, event: tauri::menu::MenuEv
         return;
     }
 
-    // === Viewer Edit > Cut / Paste: forward the native selector to the focused text field ===
-    // The viewer's search box, the only editable thing in that window, which is also why
-    // `apply_menu_item_states` greys these two out while it doesn't have focus. ❗ Never the
-    // main bar's lane below: that one asks whether the MAIN window is focused, and a viewer
-    // click would answer no and land in the same place by accident rather than by rule.
-    if id == VIEWER_EDIT_CUT_ID || id == VIEWER_EDIT_PASTE_ID {
-        send_native_edit_action(app, id);
+    // === A focused Tags window's ⌘A, ⌘⇧A and F-keys (`tag_editor/menu_route.rs`) ===
+    // Ahead of the Edit rows: the Tags window takes those keys itself.
+    if crate::tag_editor::menu_route::route_menu_event(app, id) {
+        return;
+    }
+
+    // === The Edit rows: file semantics in the main window, the focused field's text elsewhere ===
+    // One decision for both bars and every window (`edit_road`), which a page's pick asks too.
+    // Focus is read only for an Edit row: two window lookups per pick otherwise.
+    if native_edit_selector_for(id).is_some()
+        && let Some(road) = edit_road(id, source.windows(app))
+    {
+        run_edit_road(app, road);
         return;
     }
 
@@ -370,107 +575,16 @@ pub fn handle_menu_event(app: &AppHandle<tauri::Wry>, event: tauri::menu::MenuEv
         return;
     }
 
-    // === Select all in the operation queue: its rows, not its text ===
-    // Ahead of the edit-action block below, which would send the native `selectAll:` and
-    // highlight the page's text. The queue's own keydown never sees ⌘A (the accelerator
-    // fires first), so this event is the key's only road there.
-    if id == SELECT_ALL_ID
-        && app
-            .get_webview_window("queue")
-            .is_some_and(|w| w.is_focused().unwrap_or(false))
-    {
-        use tauri_specta::Event as _;
-        if let Err(e) = crate::window_events::QueueSelectAll.emit_to(app, "queue") {
-            log::warn!(target: "menu", "failed to emit queue-select-all: {e}");
-        }
-        return;
-    }
-
-    // === A focused Tags window's ⌘A, ⌘⇧A and F-keys (`tag_editor/menu_route.rs`) ===
-    if crate::tag_editor::menu_route::route_menu_event(app, id) {
-        return;
-    }
-
-    // === Edit-action exception: file semantics in main window, native text semantics elsewhere ===
-    // Custom MenuItems for Cut/Copy/Paste/Select all route through execute-command in the main
-    // window so the frontend can decide between file and text semantics. In non-main windows
-    // (viewer, settings), we send the native action through the responder chain so WKWebView
-    // handles text clipboard / text select-all natively, just like PredefinedMenuItems would.
-    // Without the Select-all branch, ⌘A is dead in settings text fields: the accelerator fires
-    // before the webview ever sees the key, and the FileScoped focus guard would drop it.
-    if id == EDIT_CUT_ID || id == EDIT_COPY_ID || id == EDIT_PASTE_ID || id == SELECT_ALL_ID {
-        let main_focused = app
-            .get_webview_window("main")
-            .is_some_and(|w| w.is_focused().unwrap_or(false));
-        if main_focused {
-            let command_id = match id {
-                EDIT_CUT_ID => "edit.cut",
-                EDIT_COPY_ID => "edit.copy",
-                EDIT_PASTE_ID => "edit.paste",
-                _ => "selection.selectAll",
-            };
-            use tauri_specta::Event as _;
-            let _ = crate::window_events::ExecuteCommand {
-                command_id: command_id.to_string(),
-            }
-            .emit_to(app, "main");
-        } else {
-            // The focused window's focused field does the text edit.
-            send_native_edit_action(app, id);
-        }
-        return;
-    }
-
     // === Open with → Always open .{ext} files with: store the rule, open the rows now ===
     #[cfg(target_os = "macos")]
     if super::open_with::handle_always_click(app, id) {
         return;
     }
 
-    // === Open with submenu: dynamic IDs prefix-routed before unified dispatch ===
-    // Items have IDs like `open-with:com.apple.Xcode`, too dynamic to enumerate
-    // in `menu_id_to_command`. We resolve the bundle ID back to an app path via
-    // `MenuState.context.open_with_apps` and call the launch helper directly.
-    #[cfg(target_os = "macos")]
-    if let Some(bundle_id) = id.strip_prefix(super::open_with::OPEN_WITH_ID_PREFIX) {
-        use std::path::PathBuf;
-
-        let menu_state = app.state::<MenuState<tauri::Wry>>();
-        let ctx = menu_state.context.lock_ignore_poison();
-        let app_path = ctx.open_with_apps.get(bundle_id).cloned();
-        let paths: Vec<PathBuf> = ctx.paths.iter().map(PathBuf::from).collect();
-        let listing_id = ctx.listing_id.clone();
-        drop(ctx);
-
-        if let Some(app_path) = app_path
-            && !paths.is_empty()
-        {
-            super::open_with::launch_with(app, paths, app_path, &listing_id);
-        } else {
-            log::warn!("Open with: missing app or paths for {bundle_id}");
-        }
-        return;
-    }
-
-    // === Open with → Other… : show NSOpenPanel, then launch ===
-    #[cfg(target_os = "macos")]
-    if id == super::open_with::OPEN_WITH_OTHER_ID {
-        use crate::file_system::open_with::pick_app_via_open_panel;
-        use std::path::PathBuf;
-
-        let menu_state = app.state::<MenuState<tauri::Wry>>();
-        let ctx = menu_state.context.lock_ignore_poison();
-        let paths: Vec<PathBuf> = ctx.paths.iter().map(PathBuf::from).collect();
-        let listing_id = ctx.listing_id.clone();
-        drop(ctx);
-
-        // NSOpenPanel must run on the main thread. on_menu_event is invoked on
-        // the main thread by Tauri/muda, so this is safe.
-        if let Some(app_path) = pick_app_via_open_panel()
-            && !paths.is_empty()
-        {
-            super::open_with::launch_with(app, paths, app_path, &listing_id);
-        }
+    // === Open with: a listed app, or Other… / Choose another app (`open_with::handle_pick`) ===
+    // Dynamic ids, too many to enumerate in `menu_id_to_command`, so they're routed first.
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    if super::open_with::handle_pick(app, id) {
         return;
     }
 
@@ -567,46 +681,54 @@ pub fn handle_menu_event(app: &AppHandle<tauri::Wry>, event: tauri::menu::MenuEv
 
     // === Unified dispatch: look up command ID from the mapping ===
     if let Some((command_id, scope)) = menu_id_to_command(id) {
-        if scope == CommandScope::FileScoped {
-            // Focus guard: a file command acts on the main window's pane, so it must not
-            // fire while the user is in Settings or the viewer — an accelerator reaches
-            // this handler whatever has focus, and a greyed-looking item is only a hint.
-            let focused = app
-                .get_webview_window("main")
-                .is_some_and(|w| w.is_focused().unwrap_or(false));
-            if !focused {
-                // ❗ Say so. This refuses a click the user just made and shows them
-                // nothing, so with no line here the symptom is "the menu did nothing"
-                // and the log holds no trace of it at all: the context menu had already
-                // drawn the item as enabled, and the drop happens after that. Cost one
-                // debug line rather than another blind bug report.
-                log::debug!(
-                    target: "menu",
-                    "dropped `{command_id}`: file-scoped, and the main window doesn't have focus"
-                );
-                return;
-            }
-        }
-        use tauri_specta::Event as _;
-        let _ = crate::window_events::ExecuteCommand {
-            command_id: command_id.to_string(),
-        }
-        .emit_to(app, "main");
+        emit_command(app, command_id, scope, &source);
     }
 
     // Unknown menu ID: no-op (all known IDs are handled above)
 }
 
+/// Sends `command_id` to the main window down `source.road`. A file-scoped one runs only from the
+/// main window: the page it came from where that's known, else the window with focus.
+fn emit_command(app: &AppHandle<tauri::Wry>, command_id: &'static str, scope: CommandScope, source: &PickSource) {
+    let road = source.road;
+    if scope == CommandScope::FileScoped {
+        // Focus guard: a file command acts on the main window's pane, so it must not
+        // fire while the user is in Settings or the viewer — a native accelerator reaches
+        // this handler whatever has focus, and a greyed-looking item is only a hint. A page's
+        // pick names its own window, which is surer than focus: an X session with no window
+        // manager (the Linux E2E lane) never reports the main window focused.
+        let focused = source.is_from_main_window(app);
+        if !focused {
+            // ❗ Say so. This refuses a click the user just made and shows them
+            // nothing, so with no line here the symptom is "the menu did nothing"
+            // and the log holds no trace of it at all: the context menu had already
+            // drawn the item as enabled, and the drop happens after that. Cost one
+            // debug line rather than another blind bug report.
+            log::debug!(
+                target: "menu",
+                "dropped `{command_id}`: file-scoped, and the main window doesn't have focus"
+            );
+            return;
+        }
+    }
+    use tauri_specta::Event as _;
+    let _ = crate::window_events::ExecuteCommand {
+        command_id: command_id.to_string(),
+        road,
+    }
+    .emit_to(app, "main");
+}
+
 /// Runs a context-menu row's own lane. Every one acts on what the popup was opened over, which the
 /// `show_*` command stashed in `MenuState` (a path, a volume, a host row), or carries it in the id
 /// (a tab action, a date-sort pane).
-fn dispatch_context_click(app: &AppHandle<tauri::Wry>, click: ContextClick) {
+fn dispatch_context_click(app: &AppHandle<tauri::Wry>, click: ContextClick, source: &PickSource) {
     use tauri_specta::Event as _;
     let menu_state = app.state::<MenuState<tauri::Wry>>();
     let context_path = || menu_state.context.lock_ignore_poison().path.clone();
     match click {
         // Handled by the caller: it shares the bar's unified dispatch.
-        ContextClick::Command { .. } => {}
+        ContextClick::Command { .. } | ContextClick::RowCommand { .. } => {}
         ContextClick::ShowSearchResultInFolder => {
             let path = search_result_reveal_path(&menu_state.context.lock_ignore_poison());
             if let Some(path) = path {
@@ -675,20 +797,10 @@ fn dispatch_context_click(app: &AppHandle<tauri::Wry>, click: ContextClick) {
             }
             .emit_to(app, "main");
         }
-        ContextClick::NetworkHost(action) => {
-            let ctx = menu_state.network_host_context.lock_ignore_poison();
-            let _ = crate::network::NetworkHostContextAction {
-                action: network_host_action_kind(action),
-                row_id: ctx.row_id.clone(),
-                host_id: ctx.host_id.clone(),
-                host_name: ctx.host_name.clone(),
-            }
-            .emit_to(app, "main");
-        }
         // `show_viewer_context_menu` focused the viewer before the popup, so the focused one is
         // the one it was popped over.
         ContextClick::ViewerText(action) => {
-            let Some(label) = focused_viewer_label(app) else {
+            let Some(label) = source.viewer_label(app) else {
                 log::warn!(target: "menu", "Viewer context item {action:?} clicked with no viewer focused, ignoring");
                 return;
             };
@@ -717,17 +829,6 @@ fn volume_action_kind(action: VolumeAction) -> VolumeContextActionKind {
     }
 }
 
-/// The frontend's host action for a servers hub host item.
-fn network_host_action_kind(action: NetworkHostAction) -> crate::network::NetworkHostContextActionKind {
-    use crate::network::NetworkHostContextActionKind as Kind;
-    match action {
-        NetworkHostAction::ForgetServer => Kind::ForgetServer,
-        NetworkHostAction::ForgetSecret => Kind::ForgetSecret,
-        NetworkHostAction::Disconnect => Kind::Disconnect,
-        NetworkHostAction::Edit => Kind::Edit,
-    }
-}
-
 #[cfg(test)]
 mod context_click_wire_tests {
     use super::*;
@@ -739,17 +840,6 @@ mod context_click_wire_tests {
         for action in [VolumeAction::Eject, VolumeAction::EjectAll] {
             assert_eq!(
                 serde_json::to_value(volume_action_kind(action)).expect("serializes"),
-                action.wire()
-            );
-        }
-        for action in [
-            NetworkHostAction::ForgetServer,
-            NetworkHostAction::ForgetSecret,
-            NetworkHostAction::Disconnect,
-            NetworkHostAction::Edit,
-        ] {
-            assert_eq!(
-                serde_json::to_value(network_host_action_kind(action)).expect("serializes"),
                 action.wire()
             );
         }

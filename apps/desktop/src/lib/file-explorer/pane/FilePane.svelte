@@ -12,10 +12,12 @@
         VisibleRangePayload,
     } from '../types'
     import {
+        getHomeFolder,
         refreshListingIndexSizes,
         type ListingIndexSizesChanged,
         type Location,
         type MenuAnchor,
+        type TopFolderParent,
         updateMenuContext,
         updateServicesSelection,
     } from '#lib/tauri-commands/index.js'
@@ -42,6 +44,8 @@
     import { createBreadcrumbFit } from '../navigation/breadcrumb-fit-observer.svelte'
     import { enrichBreadcrumbSegments } from '../navigation/breadcrumb-navigation'
     import RepoChip from '../git/RepoChip.svelte'
+    import ShareListAccountChip from '../network/ShareListAccountChip.svelte'
+    import ServersListRowMenu from '../network/ServersListRowMenu.svelte'
     import { createGitBrowserSync } from './git-browser-sync.svelte'
     import { createListingLoader } from './listing-loader'
     import { createListingPresentation } from './listing-presentation.svelte'
@@ -52,7 +56,6 @@
     import ListingStalledView from './ListingStalledView.svelte'
     import type { ListingPhase, StalledOn } from '#lib/ipc/bindings.js'
     import VolumeUnreachableBanner from './VolumeUnreachableBanner.svelte'
-    import NetworkMountView from './NetworkMountView.svelte'
     import SearchResultsView from './SearchResultsView.svelte'
     import type {
         CancelLoadingPayload,
@@ -63,6 +66,8 @@
         VolumeChangePayload,
     } from './types'
     import { paneFooterVisibility } from './pane-footer'
+    import { listWordsFor, trailingRowFor } from './list-kind-words'
+    import { createTrailingRowPane } from './trailing-row-pane'
     import { getMutationTick, getSnapshot, snapshotIdFromPanePath } from '#lib/search/snapshot-store.svelte.js'
     import RemoteConnectView from './RemoteConnectView.svelte'
     import { createPlaceConnect } from './place-connect.svelte'
@@ -95,7 +100,7 @@
     import { openCommandLine } from '#lib/command-line/command-line-state.svelte.js'
     import { typingFilters } from './type-to-jump-keys'
     import { createSearchPaneKeys } from './search-pane-keys'
-    import { computeHasParent, effectiveVolumeRootFor } from './has-parent'
+    import { computeHasParent, effectiveVolumeRootFor, isRoutedKind } from './has-parent'
     import { overlayRowsToSkip } from './overlay-rows'
     import { firstSelectedIndex } from './first-selected-index'
     import { sameKindIndices, sameKindTargetFor } from './select-same-kind'
@@ -104,7 +109,6 @@
     import { capabilitiesForPane, paneFolderIsPolledForDeletion, paneRowsAreOsVisible } from './volume-capabilities'
     import { createEnterMenu } from './enter-menu.svelte'
     import Menu from '#lib/ui/Menu.svelte'
-    import { homeDir } from '@tauri-apps/api/path'
     import { type CanonicalPath, parentOf, toCanonical } from '#lib/path/canonical.js'
     import { shownSeparator } from '#lib/path/grammar.js'
     import { getVolumes as getStoreVolumes } from '#lib/stores/volume-store.svelte.js'
@@ -135,7 +139,10 @@
     import { resolveInitialPathAction, shouldReloadAfterReachable } from './path-sync'
     import { createHiddenFilesResync } from './hidden-files-resync'
     import { countFolderOnSpace as countFolderOnSpaceAt } from './folder-size-count'
-    import { createNetworkHostState } from './network-host-state.svelte'
+    import { createTopFolderParentPane } from './top-folder-parent-pane.svelte'
+    import { createShareListPane } from './share-list-pane.svelte'
+    import { createServersListPane } from './servers-list-pane.svelte'
+    import { queueLanding, takeLanding } from './restored-landing.svelte'
     import { createMtpDisconnectWatch } from './mtp-disconnect-watch.svelte'
     import { createSnapshotSelectionSync } from './snapshot-selection-sync.svelte'
     import { createHistoryCursorSync } from './history-cursor-sync.svelte'
@@ -182,8 +189,6 @@
         onRequestFocus?: () => void
         /** Tab in this pane's open volume switcher hands the switcher to the other pane. */
         onSwitchVolumeChooserPane?: () => void
-        /** Called when active network host changes (for history tracking) */
-        onNetworkHostChange?: (host: NetworkHost | null) => void
         /** Escape during a load: the parent puts the pane back on what it last showed */
         onCancelLoading?: (cancelled: CancelLoadingPayload) => void
         /** Called when MTP connection fails fatally (device disconnected, timeout) - parent should fall back to previous volume */
@@ -244,7 +249,6 @@
         onSortMenu,
         onRequestFocus,
         onSwitchVolumeChooserPane,
-        onNetworkHostChange,
         onCancelLoading,
         onMtpFatalError,
         onNeedsPassword,
@@ -277,6 +281,8 @@
     // slots are written primarily by the listing loader (`listing-loader.ts`,
     // via injected setters) but read by many non-loader concerns, so they stay here.
     let listingId = $state('')
+    /** The volume `listingId` was listed on: `listing-presentation.svelte.ts` paints no rows from another. */
+    let listingVolumeId = $state('')
     let totalCount = $state(0)
     // Hidden items an empty pane hides, for its empty state; zero whenever it shows rows or hidden files.
     let hiddenCount = $state(0)
@@ -286,6 +292,8 @@
     let loading = $state(true)
     let error = $state<string | null>(null)
     let friendlyError = $state<FriendlyError | null>(null)
+    /** The volume `friendlyError` came from: `live-retry.svelte.ts` retries only that volume's. */
+    let friendlyErrorVolumeId = $state<string | null>(null)
     /** The sign-in the error screen's button is asking about, while its dialog is up. */
     let linkConsentPair = $state<{ server: string; target: string } | null>(null)
 
@@ -300,6 +308,8 @@
             // WHICH rows are selected without changing how many.
             debouncedServicesSelection.call()
         },
+        // A kind's trailing action row is no entry: the cursor reaches it, no gesture selects it.
+        getSelectableEnd: () => trailing.selectableEnd(),
     })
 
     // Operation snapshot: tracks which files were selected when an operation started,
@@ -321,10 +331,6 @@
         getListingId: () => listingId,
         getLoading: () => loading,
         getHasBackendListing: () => caps.hasBackendListing,
-        getInMemoryJump: () =>
-            isNetworkView && getNetworkItemCount() > 0
-                ? (prefix) => networkMountViewRef?.jumpToPrefix(prefix) ?? null
-                : null,
         getIncludeHidden: () => includeHidden,
         getHasParent: () => hasParent,
         setCursorIndex: (index: number) => void setCursorIndex(index),
@@ -394,6 +400,8 @@
             rowState.reset()
             operationSelectedNames = null
             listingId = id
+            // Set as a listing starts or is adopted, both after the pane's volume moved.
+            listingVolumeId = id ? volumeId : ''
         },
         getLoading: () => loading,
         setLoading: (value) => {
@@ -421,6 +429,8 @@
         },
         setFriendlyError: (value) => {
             friendlyError = value
+            // A late error of a superseded load never lands here (the loader drops it), so this is the load's volume.
+            friendlyErrorVolumeId = value ? volumeId : null
         },
         setOpeningFolder: (value) => {
             openingFolder = value
@@ -439,6 +449,9 @@
         },
         setVolumeRootFromEvent: (root) => {
             volumeRootFromEvent = root
+        },
+        noteListingTop: (top) => {
+            topParent.note(top)
         },
         getCursorIndex: () => cursorIndex,
         getCursorName: () => selectionInfo.entry?.name,
@@ -473,7 +486,10 @@
         },
         fetchEntryUnderCursor: () => void selectionInfo.fetchEntry(),
         fetchListingStats: () => void selectionInfo.fetchStats(),
-        onPathChange: (path) => onPathChange?.(path),
+        onPathChange: (path) => {
+            onPathChange?.(path)
+            shareList.landed(path)
+        },
         adoptStoredPath,
         onVolumeChange: (change) => onVolumeChange?.(change),
         onMtpFatalError: (message) => onMtpFatalError?.(message),
@@ -489,8 +505,14 @@
         getTotalCount: () => effectiveTotalCount,
         getHiddenCount: () => hiddenCount,
         getLoading: () => loading,
-        getParentRow: () => ({ hasParent, parentPath: hasParent && canonicalPath ? parentOf(canonicalPath) : '' }),
+        // A `..` out of a server's top folder (a share, a place, a bucket, a share list) is no drop target.
+        getParentRow: () => ({
+            hasParent,
+            parentPath: hasParent && canonicalPath && !topParent.leadsOutHere ? parentOf(canonicalPath) : '',
+        }),
         getEffectiveSortBy: () => effectiveSortBy,
+        getVolumeId: () => volumeId,
+        getListingVolumeId: () => listingVolumeId,
     })
     /** A load past the grace period: the list's rows give way to `LoadingIcon`, its header stays. */
     const showLoadingView = $derived(loading && listingPresentation.showLoading)
@@ -499,16 +521,19 @@
     let volumeRootFromEvent = $state<string | undefined>(undefined)
 
 
-    import type { ListViewAPI, VolumeBreadcrumbAPI, NetworkMountViewAPI, NetworkCursorEntry } from './types'
-    import type { StartRenameOptions } from './types'
+    import type { ErrorPaneAPI, RemoteConnectViewAPI, ListViewAPI, VolumeBreadcrumbAPI, RowMenuHostAPI } from './types'
+    import type { PaneErrorState, StartRenameOptions } from './types'
     import type { BrowseUnlockRequest, CreatePress } from './dialog-props'
     import type { DragAutoScrollFrameResult, DragAutoScrollPointer } from '../drag/drag-auto-scroll'
 
     // Component refs for keyboard navigation
     let fullListRef: ListViewAPI | undefined = $state()
     let briefListRef: ListViewAPI | undefined = $state()
+    // The share list's two in-pane sign-in states, never both on screen: a refused listing's, a refused mount's.
+    let errorPaneRef: ErrorPaneAPI | undefined = $state()
+    let shareMountViewRef: RemoteConnectViewAPI | undefined = $state()
     let volumeBreadcrumbRef: VolumeBreadcrumbAPI | undefined = $state()
-    let networkMountViewRef: NetworkMountViewAPI | undefined = $state()
+    let rowMenuHostRef: RowMenuHostAPI | undefined = $state()
     let searchResultsViewRef: SearchResultsViewAPI | undefined = $state()
     // The pane's root element, so the Enter-behavior popup can anchor at the cursor row.
     let paneEl: HTMLElement | undefined = $state()
@@ -538,18 +563,11 @@
      */
     const caps = $derived(capabilitiesForPane(volumeId, currentPath))
 
-    // Check if we're viewing the network (special virtual volume). Sourced from
-    // the kind, not a `volumeId === 'network'` string compare.
-    const isNetworkView = $derived(caps.kind === 'network')
-
     /**
      * Check if we're viewing a search-results snapshot (the other virtual volume,
-     * `search-results://<id>`). Behaves like the network view: no backend listing,
-     * no file watcher, no git lookups, no pane-state-to-MCP sync. The pane renders
-     * `SearchResultsView` which pulls the snapshot from the in-memory store.
-     * Most code paths that gate on `isNetworkView` also gate on this; the few
-     * exceptions are noted at each call site. Sourced from the kind, not a
-     * `volumeId === 'search-results'` string compare.
+     * `search-results://<id>`): no backend listing, no file watcher, no git lookups.
+     * The pane renders `SearchResultsView`, which pulls the snapshot from the in-memory
+     * store. Sourced from the kind, not a `volumeId === 'search-results'` string compare.
      */
     const isSearchResultsView = $derived(caps.kind === 'search-results')
 
@@ -614,6 +632,8 @@
         getFolderIsPolled: () => paneFolderIsPolledForDeletion(volumeId, currentPath),
         getCurrentPath: () => currentPath,
         getVolumePath: () => volumePath,
+        getVolumeId: () => volumeId,
+        getConnectionState: () => currentVolumeInfo?.connectionState,
         navigateToFallback: loader.navigateToFallback,
     })
 
@@ -694,13 +714,18 @@
      * this in the chain, with byte-identical precedence: a runtime
      * state always wins over the kind view, exactly as the string-compare chain did.
      */
+    // And its last action row, if any ("Add server…"): `trailing-row-pane.ts` answers every question about it.
+    const trailingRow = $derived(trailingRowFor(caps.kind))
+    const trailing = createTrailingRowPane({ getRow: () => trailingRow, getEntryRows: () => effectiveTotalCount,
+        getCursorIndex: () => cursorIndex, runCommand: (commandId) => onCommand?.(commandId) })
     const paneViewKind = $derived<PaneViewKind>(
-        isNetworkView ? 'network' : isSearchResultsView ? 'search-results' : 'normal',
+        isSearchResultsView ? 'search-results' : 'normal',
     )
 
     /** Which pieces of the status footer this pane renders (`pane-footer.ts`). */
     const footer = $derived(
-        paneFooterVisibility({ kind: paneViewKind, hasError: Boolean(friendlyError || error || unreachable) }),
+        paneFooterVisibility({ kind: paneViewKind, volumeKind: caps.kind,
+            hasError: Boolean(friendlyError || error || unreachable) }),
     )
 
     // Look up the live volume info (used for the share name in the reconnecting
@@ -760,7 +785,7 @@
     // A listing that failed lists again the moment its volume is live, by any route (`live-retry.svelte.ts`).
     createLiveRetry({
         getVolumeInfo: () => currentVolumeInfo,
-        hasListingError: () => friendlyError !== null,
+        getListingErrorVolumeId: () => (friendlyError !== null ? friendlyErrorVolumeId : null),
         retry: () => void navigateToPath(currentPath),
     })
 
@@ -798,13 +823,53 @@
     /** What to draw the disk-usage bar with, or `null` when there is no bar to draw. */
     const usageBar = $derived(diskSpace.volumeSpace ? getUsageBar(diskSpace.volumeSpace) : null)
 
-    // The Network host the pane has open (and any share queued to auto-mount on
-    // it), cleared whenever the pane leaves the network volume by ANY route
-    // (`network-host-state.svelte.ts`).
-    const networkHost = createNetworkHostState({
-        getIsNetworkView: () => isNetworkView,
-        onHostChange: (host) => onNetworkHostChange?.(host),
+    // A server's share list: Enter mounts, a door's arrival lands, a sign-in refusal asks (`share-list-pane.svelte.ts`).
+    const shareList = createShareListPane({
+        getPaneId: () => paneId, getVolumeId: () => volumeId, getCurrentPath: () => currentPath,
+        getListingId: () => listingId, getIncludeHidden: () => includeHidden, getFriendlyError: () => friendlyError,
+        getListingFailed: () => Boolean(friendlyError || error),
+        moveCursorTo: (index) => { moveCursorTo(index) }, relist: () => void navigateToPath(currentPath),
+        focusSignIn: () => void (shareMountViewRef ?? errorPaneRef)?.focusSignIn(), onVolumeChange: (change) => onVolumeChange?.(change),
+        syncMcp: () => { debouncedSyncMcp.call() },
     })
+
+    // The Servers list: the mDNS hold while it's on screen, and a just-added server's row selected once listed.
+    const serversList = createServersListPane({ getIsServersList: () => caps.kind === 'network',
+        getTotalCount: () => totalCount, getListingId: () => listingId, getEntriesSnapshot,
+        setCursorIndex: (index) => void setCursorIndex(index) })
+    export function selectServerRowWhenListed(rowId: string): void {
+        serversList.selectRowWhenListed(rowId)
+    }
+
+    // `..` out of a server's top folder: a share list's to the Servers list, a share's to its share
+    // list, a place's to the Servers list, a bucket's to its account (`top-folder-parent-pane.svelte.ts`).
+    const topParent = createTopFolderParentPane({
+        getVolume: () => currentVolumeInfo,
+        getCurrentPath: () => currentPath,
+        getVolumeName: (id) => getStoreVolumes().find((candidate) => candidate.id === id)?.name ?? null,
+        openServer: (host, arrival) => { shareList.openServer(host, arrival) },
+        goTo: (parent) => { goToTopFolderParent(parent) },
+    })
+    // The list's words where the pane's kind has its own (a share list's "Description", "8 shares"),
+    // and `..` named after where it leads out of a server's top folder ("Back to Servers").
+    const listWords = $derived(listWordsFor(caps.kind, topParent.rowName))
+
+    /**
+     * Opens where `..` leads out of a server's top folder, the cursor on the row it came from:
+     * in place on this volume (a share list's Servers list), else on another (a place's Servers
+     * list, a bucket's account), whose first listing takes the landing (`restored-landing.svelte.ts`).
+     */
+    function goToTopFolderParent(parent: TopFolderParent): void {
+        const selectPath = parent.selectPath ?? undefined
+        if (parent.volumeId === volumeId) {
+            currentPath = parent.path
+            void loader.loadDirectory({ path: parent.path, selectPath })
+            return
+        }
+        if (selectPath) queueLanding(paneId, { path: parent.path, selectPath })
+        const volume = getStoreVolumes().find((candidate) => candidate.id === parent.volumeId)
+        onVolumeChange?.({ volumeId: parent.volumeId, volumePath: volume?.path ?? parent.path, targetPath: parent.path, exact: true })
+    }
 
     // noinspection JSUnusedGlobalSymbols -- Used dynamically
     export function toggleVolumeChooser() {
@@ -898,27 +963,8 @@
         return isSearchResultsView ? selectionInfo.entry : selectionInfo.readCursorEntry(options)
     }
 
-    /**
-     * The network browser's cursor target (host or share), or `null` when
-     * this pane is not in the network view or nothing valid is under the cursor.
-     */
-    // noinspection JSUnusedGlobalSymbols -- used by DualPaneExplorer.copyPathBetweenPanes
-    export function getNetworkCursorEntry(): NetworkCursorEntry | null {
-        if (!isNetworkView) return null
-        return networkMountViewRef?.getNetworkCursorEntry() ?? null
-    }
-
-    // noinspection JSUnusedGlobalSymbols -- used by DualPaneExplorer.getFocusedPaneNetworkHost
-    export function getNetworkHost(): NetworkHost | null {
-        return isNetworkView ? networkHost.host : null
-    }
-
     /** Also scrolls to make the cursor visible and syncs state to MCP. */
     export async function setCursorIndex(index: number): Promise<void> {
-        if (isNetworkView) {
-            networkMountViewRef?.setCursorIndex(index)
-            return
-        }
         if (isSearchResultsView) {
             cursorIndex = index
             searchResultsViewRef?.setCursorIndex(index)
@@ -947,6 +993,12 @@
      */
     export function getEffectiveTotalCount(): number {
         return effectiveTotalCount
+    }
+    export function getCursorRowCount(): number {
+        return trailing.cursorRows()
+    }
+    export function trailingRowIndexNamed(name: string): number | null {
+        return trailing.indexNamed(name)
     }
 
     export function autoScrollDuringDrag(
@@ -994,7 +1046,7 @@
 
     // Quick filter delegates (`FilePaneAPI`), driven by `routeTypingKey` and `pane.quickFilter`.
     export function isQuickFilterMode(): boolean {
-        return quickFilterSession.kind !== null || typingFilters(getTypeToJumpMode(), isNetworkView)
+        return quickFilterSession.kind !== null || typingFilters(getTypeToJumpMode())
     }
     export function isQuickFilterActive(): boolean {
         return quickFilterSession.kind !== null || quickFilter.isActive()
@@ -1031,10 +1083,10 @@
     }
 
     // A pattern belongs to its listing; a new one starts unfiltered on the backend, a refresh of the
-    // same one keeps it. A network view has no listing, so its session goes with its host.
+    // same one keeps it. A share list is a listing too, so a new server's shares get a new id and a
+    // fresh filter.
     resetQuickFilterOnNewListing({
         getListingId: () => listingId,
-        getNetworkHost: () => networkHost.host,
         onNewListing: () => {
             quickFilter.reset()
             quickFilterSession.end()
@@ -1050,27 +1102,6 @@
             if (mode !== 'filter') quickFilter.clear()
         })
     })
-
-    /** Find an item by name in network views. Returns index or -1. */
-    export function findNetworkItemIndex(name: string): number {
-        return networkMountViewRef?.findItemIndex(name) ?? -1
-    }
-
-    /** Cursor-addressable rows in the network view (hosts or shares), `0` outside it. */
-    // noinspection JSUnusedGlobalSymbols -- used by DualPaneExplorer.moveCursor's range check
-    export function getNetworkItemCount(): number {
-        if (!isNetworkView) return 0
-        return networkMountViewRef?.getItemCount() ?? 0
-    }
-
-    export function isInNetworkView(): boolean {
-        return isNetworkView
-    }
-
-    /** Refresh network hosts (used by ⌘R shortcut). */
-    export function refreshNetworkHosts(): void {
-        networkMountViewRef?.refreshNetworkHosts()
-    }
 
     export function getSelectedIndices(): number[] {
         return selection.getSelectedIndices()
@@ -1090,11 +1121,12 @@
     export function whenRowStateReady(timeoutMs: number): Promise<boolean> { return rowState.whenReady(timeoutMs) }
     export function getRowState() { return rowState }
     export function applyRowResult(result: ResortResult): () => void {
+        const previousEntryRows = effectiveTotalCount
         totalCount = result.totalCount
         hiddenCount = result.hiddenCount
         effectiveSortBy = result.effectiveSortBy
         if (result.newSelectedIndices !== null) selection.setSelectedIndices(toFrontendIndices(result.newSelectedIndices, hasParent))
-        cursorIndex = result.newCursorIndex === null ? Math.max(0, Math.min(cursorIndex, effectiveTotalCount - 1)) : result.newCursorIndex + (hasParent ? 1 : 0)
+        cursorIndex = result.newCursorIndex === null ? trailing.cursorAcrossRebuild({ cursorIndex, previousEntryRows }) : result.newCursorIndex + (hasParent ? 1 : 0)
         return () => { void setCursorIndex(cursorIndex); refreshView() }
     }
 
@@ -1159,14 +1191,8 @@
      * copy runs a debounce behind, and arrow-down then ⌃⏎ is an ordinary sequence.
      * Measuring the anchor AFTER that round trip is deliberate too: the row may have
      * scrolled during it, and the menu should land where the row is now.
-     *
-     * The network view has no file rows: it opens the servers hub's cursor row menu instead.
      */
     export async function openContextMenuAtCursor(): Promise<void> {
-        if (isNetworkView) {
-            await networkMountViewRef?.openContextMenuAtCursor()
-            return
-        }
         const cursorEntry = await refreshCursorEntry()
         if (!cursorEntry) return
         await handleContextMenu(cursorEntry, cursorRowAnchor(paneEl ?? null))
@@ -1197,7 +1223,7 @@
      */
     export function toggleSelectionAndMoveDownAtCursor(): void {
         selection.toggleAt(cursorIndex, hasParent)
-        if (cursorIndex < effectiveTotalCount - 1) {
+        if (cursorIndex < trailing.cursorRows() - 1) {
             const listRef = viewMode === 'brief' ? briefListRef : fullListRef
             cursorNav.applyNavigation({ newIndex: cursorIndex + 1, listRef, shiftKey: false })
         }
@@ -1258,7 +1284,7 @@
         return cursorIndex
     }
 
-    /** Snapshots the current selection as file names for diff-driven adjustment during operations. */
+    /** Snapshots the current selection as filenames for diff-driven adjustment during operations. */
     export async function snapshotSelectionForOperation(): Promise<void> {
         const token = rowState.capture()
         const endWork = rowState.beginAsyncWork()
@@ -1435,42 +1461,21 @@
         return currentPath
     }
 
-    // noinspection JSUnusedGlobalSymbols -- Used dynamically
-    export function setNetworkHost(host: NetworkHost | null): void {
-        networkHost.setHost(host)
-        networkMountViewRef?.setNetworkHost(host)
-    }
-
-    /**
-     * Queues a share to auto-mount once `NetworkMountView`'s `PlacesBrowser` is ready.
-     * Survives a not-yet-mounted view because the value is held here and re-passed
-     * via the `initialAutoMountShare` prop. Cleared automatically when the pane
-     * leaves the network volume.
-     */
-    // noinspection JSUnusedGlobalSymbols -- used by DualPaneExplorer.copyPathBetweenPanes
-    export function setNetworkAutoMount(shareName: string | undefined): void {
-        networkHost.setAutoMountShare(shareName)
+    // noinspection JSUnusedGlobalSymbols -- used by DualPaneExplorer's pane mirror and SMB hand-off
+    export function openShareList(host: NetworkHost, arrival?: { mount?: string }): void {
+        shareList.openServer(host, arrival)
     }
 
     /**
      * Navigates up and selects the folder we came from. Returns false if already at root.
      *
-     * On the Network volume "up" walks the browser stack, not a directory tree: a
-     * host's share list (and the mount-error pane it turns into on a mount that
-     * didn't go through) steps back to the host list, exactly like the Escape /
-     * Backspace / ⌘↑ the share list binds. Without this the file-list primitive had
-     * nothing to walk, so ⌘↑ and the MCP `nav_to_parent` tool were silent no-ops
-     * there and an agent had no way out of a failed mount.
+     * A server's top folder goes up to where the server was opened (`top-folder-parent-pane.svelte.ts`):
+     * a share to its share list, a share list or a place to the Servers list, a bucket to its account.
+     * Also from the error screen, whose failed listing still said. The Servers list is the volume's
+     * root (nothing above it, so `false`).
      */
     export function navigateToParent(): Promise<boolean> {
-        if (isNetworkView) {
-            if (networkHost.host === null) return Promise.resolve(false)
-            // Clear the view first (it also drops the mount error), then the pane
-            // state, which bubbles the change out for history tracking.
-            networkMountViewRef?.setNetworkHost(null)
-            networkHost.handleHostChange(null)
-            return Promise.resolve(true)
-        }
+        if (topParent.leave()) return Promise.resolve(true)
         return loader.navigateToParent()
     }
 
@@ -1501,6 +1506,7 @@
         // Rows on screen (`..` included; the snapshot's own count on a search pane),
         // against the backend listing count above.
         getRowCount: () => effectiveTotalCount,
+        getTrailingEntry: trailing.mcpEntry,
         // A search-results pane's rows live in the frontend snapshot, not a listing.
         getSnapshotEntries: () => searchSnapshot?.entries ?? null,
         // And so does their ORDER. The tab's own `sortBy` / `sortOrder` belong to
@@ -1509,6 +1515,7 @@
         getSnapshotSort: () => searchSnapshot?.sort ?? null,
         getEffectiveSortBy,
         getHasParent: () => hasParent,
+        getParentLeadsTo: () => topParent.leadsTo,
         getVisibleRangeStart: () => visibleRangeStart,
         getVisibleRangeEnd: () => visibleRangeEnd,
         getCanonicalPath: () => canonicalPath,
@@ -1530,6 +1537,7 @@
         getLastJumpMatchedName: () => jump.lastMatchedName,
         getQuickFilterPattern: () => quickFilter.pattern,
         getListing: () => paneListingOf({ hasError: Boolean(friendlyError || error), loading, stalled: stalled !== null }),
+        getMountError: () => shareList.mount.mountErrorInfo,
     })
     const syncPaneStateToMcp = mcpSync.syncPaneStateToMcp
 
@@ -1596,6 +1604,10 @@
             hasParentRow: caps.hasParentRow,
             currentPath,
             effectiveVolumeRoot,
+            // Rust's "top of the volume", ❌ never a path compare (server roots' spellings drift);
+            // a routed pane's container top has a `..` back out, so its compare stands.
+            atVolumeTop: isRoutedKind(caps.kind) ? undefined : topParent.atVolumeTop,
+            topFolderLeadsOut: topParent.leadsOutHere,
         }),
     )
 
@@ -1644,6 +1656,7 @@
     // Returns a Promise that resolves when the directory listing completes, or rejects on error.
     // noinspection JSUnusedGlobalSymbols -- Used dynamically
     export function navigateToPath(path: string, selectName?: string): Promise<void> {
+        shareList.noteListingStarted(path)
         return loader.navigateToPath({ path, selectName })
     }
 
@@ -1674,7 +1687,12 @@
         navigateToParent: () => void navigateToParent(),
     })
     const handleSelect = pointer.handleSelect
-    const handleContextMenu = pointer.handleContextMenu
+    // A `..` out of an SMB share's top folder is no folder to favorite, so it has no menu; a
+    // share list's rows and the Servers list's get their own menu (the `RowMenuHostAPI` beside the path), ❌ never the file menu.
+    const handleContextMenu: typeof pointer.handleContextMenu = (entry, anchor) => {
+        if (caps.kind === 'share-list' || caps.kind === 'network') { void rowMenuHostRef?.openRowMenu(entry, anchor); return Promise.resolve() }
+        return entry.name === '..' && topParent.leadsOutHere ? Promise.resolve() : pointer.handleContextMenu(entry, anchor)
+    }
 
     // Opening an entry (Enter, ⌘↓, double-click, or a popup choice): the redirect
     // arm, the archive/bundle Enter policy, the browse-in-place arm, the viewer
@@ -1695,7 +1713,11 @@
         },
         onGoToLocation: (location) => onGoToLocation?.(location),
     })
-    const handleNavigate = activation.handleNavigate
+    // `..` out of a server's top folder goes where Go to parent does there; a share on a
+    // server's share list mounts.
+    const handleNavigate = (entry: FileEntry): Promise<void> =>
+        (entry.name === '..' && topParent.leave()) || shareList.openShare(entry)
+            ? Promise.resolve() : activation.handleNavigate(entry)
 
     // The breadcrumb's three interactions (ancestor click, right-click menu with
     // its eject item, volume switch).
@@ -1726,7 +1748,7 @@
         extendSelection: ({ fromIndex, toIndex, overflow, hasParent: parent }) =>
             { selection.handleShiftKeyboardNavigation(fromIndex, toIndex, overflow, parent); },
         getHasParent: () => hasParent,
-        getEffectiveTotalCount: () => effectiveTotalCount,
+        getEffectiveTotalCount: () => trailing.cursorRows(),
         getBriefListRef: () => briefListRef,
         getFullListRef: () => fullListRef,
         openCommandLine,
@@ -1755,16 +1777,11 @@
      */
     // noinspection JSUnusedGlobalSymbols -- Used dynamically by DualPaneExplorer/MCP
     export async function openCursorItem(): Promise<void> {
-        if (isNetworkView) {
-            // Network view: cursor lives in ServersHub/PlacesBrowser, not the file list.
-            // Delegate to NetworkMountView, which forwards to whichever child is active.
-            networkMountViewRef?.openCursorItem()
-            return
-        }
         if (isSearchResultsView) {
             searchResultsViewRef?.openCursorItem()
             return
         }
+        if (trailing.activateUnderCursor()) return
         const entry = getEntryUnderCursor()
         if (!entry) {
             throw new Error('No entry under cursor')
@@ -1776,21 +1793,23 @@
         return isSearchResultsView ? searchResultsViewRef?.getCursorEntry() : getEntryUnderCursor()
     }
 
-    /** What opening the cursor's entry would do. A network view only ever navigates, so it has nothing to say. */
+    /** What opening the cursor's entry would do. */
     export function describeCursorItem(): CursorItemDescription | null {
-        const entry = isNetworkView ? undefined : entryForTool()
+        const entry = entryForTool()
         return entry ? activation.describe(entry) : null
     }
 
     /** `openCursorItem` for a tool, checked against what a person agreed to. */
     export async function openCursorItemForTool(gate: ToolOpenGate): Promise<ToolOpenAnswer> {
-        if (isNetworkView) {
+        if (trailing.isUnderCursor()) {
+            // An action, not a file: a gate a person agreed to names a path it never had.
             if ('expectedPath' in gate) return 'changedWhileAsking'
-            networkMountViewRef?.openCursorItem()
+            trailing.run()
             return 'opened'
         }
         const entry = entryForTool()
         if (!entry) throw new Error('No entry under cursor')
+        if (shareList.openShare(entry)) return 'opened'
         return activation.openForTool(entry, gate)
     }
 
@@ -1815,18 +1834,18 @@
         },
     })
 
-    // Keydown routing for a focused pane: the rename / network / search-results
+    // Keydown routing for a focused pane: the rename / search-results
     // bails, the open + parent keys, the Selection dialog's `+` / `-`, the six
     // selection commands, and the Brief/Full split. All of it in
     // `pane-key-router.ts`; the pane keeps the refs and state it reads.
     const keyRouter = createPaneKeyRouter({
         getRenameActive: () => rename.active,
-        getIsNetworkView: () => isNetworkView,
+        handleShareMountKeyDown: (e) => shareList.mount.handleKeyDown(e),
         getIsSearchResultsView: () => isSearchResultsView,
         getViewMode: () => viewMode,
         getHasParent: () => hasParent,
         getEntryUnderCursor,
-        handleNetworkKeyDown: (e) => networkMountViewRef?.handleKeyDown(e),
+        activateTrailingRow: trailing.activateUnderCursor,
         handleSearchResultsKeyDown: (e) => { searchPaneKeys.handleSearchResultsKeyDown(e); },
         handleBriefModeKeys: (e) => { cursorNav.handleBriefModeKeys(e); },
         handleFullModeKeys: (e) => { cursorNav.handleFullModeKeys(e); },
@@ -1880,17 +1899,13 @@
     }
 
     /**
-     * Reactive: true when this pane is showing a full-pane error state — either
-     * a `FriendlyError` (listing failed for an existing path) or the
-     * `unreachable` banner (volume couldn't be resolved at startup, or SMB
-     * reconnect gave up). Used by Quick Look's error-state hook in
-     * DualPaneExplorer to close the panel when the focused pane goes into a
-     * state where its `getPathUnderCursor()` would no longer return a
-     * meaningful path.
+     * Reactive: the full-pane error this pane shows (`PaneErrorState`), `unreachable` first
+     * as the markup checks it first. Quick Look closes on any (`getPathUnderCursor()` means
+     * nothing there), and ⌘R retries a `listing-failed` one (`pane-commands.ts::refreshPane`).
      */
-    // noinspection JSUnusedGlobalSymbols -- consumed by DualPaneExplorer's Quick Look effect
-    export function isInErrorState(): boolean {
-        return friendlyError !== null || unreachable !== null
+    export function getErrorState(): PaneErrorState | null {
+        if (unreachable !== null) return 'unreachable'
+        return friendlyError !== null ? 'listing-failed' : null
     }
 
     // A listing landed or includeHidden changed: cancel rename, re-sync count + cursor (`hidden-files-resync.ts`).
@@ -1940,7 +1955,6 @@
             initialPath, // Track this
             currentPath: untrack(() => currentPath), // Don't track: user navigation changes this
             isSearchResultsView,
-            isNetworkView,
             deviceIsConnecting: deviceConnect.holdsListing,
         })
 
@@ -1951,7 +1965,8 @@
                     newPath: action.path,
                 })
                 currentPath = action.path
-                void loader.loadDirectory({ path: action.path })
+                // `..` out of a server's top folder onto this volume lands on the row it came from.
+                void loader.loadDirectory({ path: action.path, selectPath: takeLanding(paneId, action.path) })
                 break
             case 'sync-path':
                 currentPath = action.path
@@ -2090,7 +2105,7 @@
         getCursorIndex: () => cursorIndex,
         getShownLocation: () => {
             const settled = isSearchResultsView ? searchSnapshot !== undefined : listingId !== '' && !loading
-            return settled && !isNetworkView ? { volumeId, path: currentPath } : null
+            return settled ? { volumeId, path: currentPath } : null
         },
         getSnapshotRows: () => searchSnapshot?.entries,
         getCurrentPath: () => currentPath,
@@ -2112,18 +2127,21 @@
 
     onMount(() => {
         // Fetch user home dir for breadcrumb display (~ substitution)
-        void homeDir().then((h) => {
-            userHomePath = h.endsWith('/') ? h.slice(0, -1) : h
-        })
+        void getHomeFolder()
+            .then((home) => {
+                userHomePath = home
+            })
+            .catch((error: unknown) => {
+                log.warn('Could not resolve the home folder: {error}', { error })
+            })
 
         // Live disk-space updates from the backend poller (typed event).
         diskSpace.startListening()
 
-        // Skip directory loading for network views (they handle their own data via
-        // ServersHub/PlacesBrowser) and the search-results snapshot.
+        // Skip directory loading for the search-results snapshot.
         log.debug(
-            '[FilePane] onMount: paneId={paneId}, volumeId={volumeId}, currentPath={currentPath}, isNetworkView={isNetworkView}',
-            { paneId, volumeId, currentPath, isNetworkView },
+            '[FilePane] onMount: paneId={paneId}, volumeId={volumeId}, currentPath={currentPath}',
+            { paneId, volumeId, currentPath },
         )
         if (unreachable) {
             log.debug('[FilePane] onMount: SKIPPING loadDirectory for unreachable tab, paneId={paneId}', { paneId })
@@ -2132,15 +2150,15 @@
             // A restored tab on a phone: the dial owns the pane until it answers.
             log.debug('[FilePane] onMount: SKIPPING loadDirectory while the phone opens, paneId={paneId}', { paneId })
             loading = false
-        } else if (!isNetworkView && !isSearchResultsView) {
+        } else if (!isSearchResultsView) {
             log.debug('[FilePane] onMount: triggering loadDirectory for paneId={paneId}', { paneId })
-            void loader.loadDirectory({ path: currentPath })
+            // A restored share-list tab comes back as the Servers list, on that server's row.
+            void loader.loadDirectory({ path: currentPath, selectPath: takeLanding(paneId, currentPath) })
         } else {
             log.debug('[FilePane] onMount: SKIPPING loadDirectory for paneId={paneId}', { paneId })
-            // Clear the initial `loading = true` for virtual-volume panes (network /
-            // search-results) — they don't go through the loadDirectory pipeline that
-            // would otherwise flip it false. Without this clear, the LoadingIcon stays
-            // up forever and the virtual view never renders.
+            // Clear the initial `loading = true` for the search-results pane: it doesn't go through
+            // the loadDirectory pipeline that would otherwise flip it false. Without this clear,
+            // the LoadingIcon stays up forever and the virtual view never renders.
             loading = false
         }
 
@@ -2223,6 +2241,11 @@
                     use:tooltip={tString('fileExplorer.breadcrumb.navigateTooltip', { path: seg.displayPath })}
                     onclick={() => { breadcrumb.handleSegmentClick(seg.target as string); }}
                 >{#if shown === seg.text}{seg.text}{:else}<span aria-hidden="true">{shown}</span><span class="sr-only">{seg.text}</span>{/if}</button>{:else}<span class:git-portal={seg.gitPortal} use:tooltip={shown === seg.text ? '' : seg.text}>{#if shown === seg.text}{seg.text}{:else}<span aria-hidden="true">{shown}</span><span class="sr-only">{seg.text}</span>{/if}</span>{/if}{/each}</span>
+        {#if caps.kind === 'share-list'}
+            <ShareListAccountChip bind:this={rowMenuHostRef} path={currentPath} onListed={() => void navigateToPath(currentPath)} onOpenChange={(change: { open: boolean; close: () => void }) => { volumeBreadcrumbRef?.noteAccountMenu(change) }} onOpenShare={(entry: FileEntry) => void handleNavigate(entry)} />
+        {:else if caps.kind === 'network'}
+            <ServersListRowMenu bind:this={rowMenuHostRef} onOpenChange={(change: { open: boolean; close: () => void }) => { volumeBreadcrumbRef?.noteAccountMenu(change) }} onOpenRow={(entry: FileEntry) => void handleNavigate(entry)} />
+        {/if}
         {#if gitBrowser.showRepoChip && gitBrowser.gitRepoInfo}
             <RepoChip info={gitBrowser.gitRepoInfo} />
         {/if}
@@ -2239,6 +2262,7 @@
                 phase={loadingPhase}
                 {finalizingCount}
                 showCancelHint={true}
+                mountedAfterMs={listingPresentation.loadingShownAfterMs}
             />
         {/snippet}
         <TypeToJumpIndicator
@@ -2282,17 +2306,11 @@
                 gaveUp={true}
                 onDisconnect={smbView.handleSmbReconnectDisconnect}
             />
-        {:else if paneViewKind === 'network'}
-            <NetworkMountView
-                bind:this={networkMountViewRef}
-                {paneId}
-                {isFocused}
-                initialNetworkHost={networkHost.host}
-                initialAutoMountShare={networkHost.autoMountShare}
-                onAutoMountConsumed={() => { networkHost.setAutoMountShare(undefined) }}
-                {onVolumeChange}
-                onNetworkHostChange={networkHost.handleHostChange}
-            />
+        {:else if shareList.mount.view}
+            <!-- A share's mount: keyed on the wait, so a retry's wait starts with the view's own quiet reveal again. -->
+            {#key shareList.mount.view.state.kind === 'connecting'}
+                <RemoteConnectView bind:this={shareMountViewRef} name={shareList.mount.view.name} server={shareList.mount.view.server} address={shareList.mount.view.address} state={shareList.mount.view.state} />
+            {/key}
         {:else if paneViewKind === 'search-results'}
             <SearchResultsView
                 bind:this={searchResultsViewRef}
@@ -2322,11 +2340,15 @@
             />
         {:else if friendlyError && !showLoadingView}
             <ErrorPane
+                bind:this={errorPaneRef}
                 friendly={friendlyError}
                 folderPath={currentPath}
+                folderLabel={shareList.label}
                 onRetry={() => navigateToPath(currentPath)}
                 {canGoBack}
                 onGoBack={() => onGoBack?.()}
+                canGoUp={hasParent}
+                onGoUp={() => void navigateToParent()}
                 onGoHome={() => onOpenHome?.()}
                 onReviewLinkConsent={() => {
                     linkConsentPair = friendlyError?.linkConsent ?? null
@@ -2359,6 +2381,9 @@
                 {volumeId}
                 totalCount={listingPresentation.totalCount}
                 hiddenCount={listingPresentation.hiddenCount}
+                {listWords}
+                {trailingRow}
+                onActivateTrailingRow={trailing.run}
                 {includeHidden}
                 {cacheGeneration}
                 {softRefreshTick}
@@ -2412,6 +2437,9 @@
                 {volumeId}
                 totalCount={listingPresentation.totalCount}
                 hiddenCount={listingPresentation.hiddenCount}
+                {listWords}
+                {trailingRow}
+                onActivateTrailingRow={trailing.run}
                 {includeHidden}
                 {cacheGeneration}
                 {softRefreshTick}
@@ -2467,15 +2495,18 @@
              exists. Storage with no ceiling (`usageBar === null`) shows the used
              figure in `SelectionInfo` below and no bar at all: an empty track
              would read as "0% full", which is a claim nothing supports. A `null`
-             `volumeSpace` is the not-yet-fetched state and keeps the empty track. -->
-        {#if footer.volumeSpace && !isDiskImageVolume && (!diskSpace.volumeSpace || usageBar)}
+             `volumeSpace` is the not-yet-fetched state and keeps the empty track.
+             Where no bar renders, the edge stays as a plain rule (decoration, no
+             role), so every pane's footer is one height (`app.css` `--pane-footer-*`). -->
+        {@const showsUsageBar = footer.volumeSpace && !isDiskImageVolume && (!diskSpace.volumeSpace || usageBar)}
         <div
-            class="disk-usage-bar-wrapper"
+            class="pane-footer-edge"
             data-pane-footer
-            use:tooltip={diskSpace.volumeSpace
+            use:tooltip={showsUsageBar && diskSpace.volumeSpace
                 ? { text: formatBarTooltip(diskSpace.volumeSpace, getFileSizeFormat(), mtpSpaceHint) }
                 : ''}
         >
+            {#if showsUsageBar}
             <div
                 class="disk-usage-bar"
                 role="meter"
@@ -2493,8 +2524,8 @@
                     ></div>
                 {/if}
             </div>
+            {/if}
         </div>
-        {/if}
         <SelectionInfo
             viewMode={isSearchResultsView ? 'full' : viewMode}
             volumeId={searchSnapshot?.volumeId ?? volumeId}
@@ -2507,6 +2538,7 @@
             totalMatches={searchSnapshot?.totalCount}
             showInFolderHint={isSearchResultsView}
             {mtpSpaceHint}
+            countRows={listWords?.countRows}
         />
     {/if}
 </div>
@@ -2576,12 +2608,10 @@
         align-items: center;
     }
 
-    .disk-usage-bar-wrapper {
-        flex-shrink: 0;
-    }
-
+    /* The bar fills the footer's top edge (`.pane-footer-edge`, `app-file-list.css`), its
+       track color over the edge's plain rule. */
     .disk-usage-bar {
-        height: 2px;
+        height: 100%;
         background-color: var(--color-disk-track);
     }
 
@@ -2624,6 +2654,9 @@
         margin: calc(-1 * var(--spacing-sm)) -3px calc(-1 * var(--spacing-xs));
         min-width: 26px;
         cursor: default;
+        /* Every segment positioned, so a later one paints (and takes clicks) over the first
+           segment's floor overlay below, which only claims the separator's dead space. */
+        position: relative;
     }
 
     /* The focus ring sits inside the segment: `.path` clips at the edges the segment's hit area
@@ -2637,9 +2670,21 @@
         box-shadow: inset 0 0 0 4px var(--color-focus-ink);
     }
 
+    /* A flush-left first segment can't center its text in the floor: a short one (`C:`, `~`)
+       would sit indented with a gap before its separator. So its floor is an overlay that grows
+       the hit area rightward, over the separator, and takes no layout room. */
     .path :global(.path-segment:first-child) {
         padding-inline-start: 0;
         margin-inline-start: 0;
+        min-width: 0;
+    }
+
+    .path :global(.path-segment:first-child::after) {
+        content: '';
+        position: absolute;
+        inset-block: 0;
+        inset-inline-start: 0;
+        width: max(100%, 26px);
     }
 
     .path :global(.path-segment:hover) {

@@ -233,10 +233,9 @@ var AllChecks = []CheckDefinition{
 		DisplayName: "Rust module cycles",
 		App:         AppDesktop,
 		Tech:        "🦀 Rust",
-		// CI runs it in `ci.yml`'s macOS `desktop-rust-macos` job, never in an ubuntu lane: the
-		// baseline is a macOS module graph, and a Linux analysis drops the macOS-gated
-		// modules (`drag_image_detection` and `drag_image_swap` are a tangle), so its
-		// numbers would disagree for reasons that have nothing to do with coupling.
+		// CI runs it in the Linux Rust lane's `module-cycles` job (light runs too) and in a
+		// hosted macOS lane (the M1 skips it). The baseline is a macOS module graph, so the check always analyzes for
+		// `aarch64-apple-darwin` (`moduleCyclesTarget`), whatever the host.
 		// ~90 s across the library crates, most of it the app crate, and the
 		// thing it measures moves on the scale of a refactor rather than a commit.
 		IsSlow:    true,
@@ -427,6 +426,23 @@ var AllChecks = []CheckDefinition{
 		Inputs: inputs([]string{"Cargo.lock", "fuzz/Cargo.lock"}),
 		Run:    RunFuzzLockInStep,
 	},
+	// Every fuzz target type-checks on stable, so an API change that breaks one fails
+	// the land instead of the next day's `desktop-rust-fuzz`. ~15 s cold, ~1 s warm.
+	// Its own target dir (`target/fuzz-check`, a separate cargo lock), so no
+	// `Exclusive`. After clippy, so a crate that doesn't compile reports once, there.
+	{
+		ID:          "desktop-rust-fuzz-targets-compile",
+		CpuWeight:   4,
+		Nickname:    "fuzz-compile",
+		DisplayName: "fuzz targets compile",
+		App:         AppDesktop,
+		Tech:        "🦀 Rust",
+		DependsOn:   []string{"desktop-rust-clippy"},
+		// `fuzz/`'s sources and manifests, plus every crate a target links (the
+		// shared Rust set, which carries the toolchain pin and `vendor/`).
+		Inputs: inputs(rustCompileInputs, []string{"fuzz/Cargo.toml", "fuzz/Cargo.lock", "fuzz/fuzz_targets/**"}),
+		Run:    RunFuzzTargetsCompile,
+	},
 	{
 		ID:          "desktop-rust-listing-wasm",
 		CpuWeight:   8,
@@ -479,6 +495,17 @@ var AllChecks = []CheckDefinition{
 		Run:         RunProbeUnwrapJustified,
 	},
 	{
+		ID:          "desktop-rust-app-path-std-bridge",
+		Nickname:    "app-path-std-bridge",
+		DisplayName: "app-path-std-bridge",
+		App:         AppDesktop,
+		Tech:        "🦀 Rust",
+		DependsOn:   nil,
+		IsFast:      true,
+		Inputs:      inputs(rustScanInputs(KindApp, KindTool), runnerDataInputs("app-path-std-bridge-allowlist.json")),
+		Run:         RunAppPathStdBridge,
+	},
+	{
 		ID:          "desktop-rust-lock-poison",
 		Nickname:    "lock-poison",
 		DisplayName: "lock-poison",
@@ -499,6 +526,17 @@ var AllChecks = []CheckDefinition{
 		IsFast:      true,
 		Inputs:      inputs(rustScanInputs(KindApp, KindTool), runnerDataInputs("platform-cfg-placement-allowlist.json")),
 		Run:         RunPlatformCfgPlacement,
+	},
+	{
+		ID:          "desktop-rust-os-test-gate-reason",
+		Nickname:    "os-test-gate-reason",
+		DisplayName: "OS-gated tests say why",
+		App:         AppDesktop,
+		Tech:        "🦀 Rust",
+		DependsOn:   nil,
+		IsFast:      true,
+		Inputs:      inputs(rustScanInputs(KindApp, KindTool), runnerDataInputs("os-test-gate-reason-allowlist.json")),
+		Run:         RunOSTestGateReason,
 	},
 	{
 		ID:          "tools-module-boundary",
@@ -613,8 +651,27 @@ var AllChecks = []CheckDefinition{
 			"apps/desktop/src/lib/intl/messages/**",
 			"apps/desktop/scripts/gen-shipped-locales*.ts",
 			"apps/desktop/src-tauri/src/intl/**",
+			// `native_strings_per_os_test.rs`, under `intl/`, embeds the shared resolution table.
+			"apps/desktop/src/lib/intl/platform-select-cases.json",
 		}),
 		Run: RunDesktopShippedLocalesFresh,
+	},
+	{
+		ID:          "desktop-group-policy-fresh",
+		Nickname:    "group-policy-fresh",
+		DisplayName: "group-policy-fresh",
+		App:         AppDesktop,
+		// Filed under Go because the generator is: what it reads is one JSON file in the app
+		// crate, and what goes stale is the template in `packaging/`.
+		Tech:      "🐹 Go",
+		DependsOn: nil,
+		IsFast:    false, // `go run` compiles the generator
+		Inputs: inputs([]string{
+			"apps/desktop/src-tauri/src/managed_policy/policies.json",
+			"apps/desktop/packaging/group-policy/**",
+			"scripts/group-policy/**",
+		}),
+		Run: RunDesktopGroupPolicyFresh,
 	},
 	{
 		ID:          "desktop-native-strings-fresh",
@@ -629,6 +686,9 @@ var AllChecks = []CheckDefinition{
 		Inputs: inputs([]string{
 			"apps/desktop/src/lib/intl/messages/**",
 			"apps/desktop/scripts/gen-native-strings*.ts",
+			// The generator splits blocks with the runtime's splitter; the per-OS test embeds the shared table.
+			"apps/desktop/src/lib/intl/platform-select.ts",
+			"apps/desktop/src/lib/intl/platform-select-cases.json",
 			"apps/desktop/src-tauri/src/intl/**",
 			"apps/desktop/src-tauri/Info.plist",
 			"apps/desktop/finder-extension/lproj/**",
@@ -927,7 +987,7 @@ var AllChecks = []CheckDefinition{
 		NotInCI:   "warn-only metric; it can never fail, so a CI step would be noise",
 		DependsOn: nil,
 		IsFast:    true,
-		Inputs:    inputs([]string{"apps/desktop/src/lib/intl/messages/**", "apps/desktop/scripts/i18n-*.ts"}),
+		Inputs:    inputs([]string{"apps/desktop/src/lib/intl/messages/**", "apps/desktop/scripts/i18n-*.ts", "apps/desktop/scripts/i18n-quoted-labels-allowlist.json"}),
 		Run:       RunDesktopI18nQuotedLabels,
 	},
 	{
@@ -1020,6 +1080,21 @@ var AllChecks = []CheckDefinition{
 		DependsOn: []string{"desktop-rust-clippy"},
 		Inputs:    inputs(rustCompileInputs, []string{"clippy.toml"}),
 		Run:       RunClippyLinux,
+	},
+	{
+		ID:          "desktop-rust-clippy-windows",
+		CpuWeight:   8,
+		Nickname:    "clippy-windows",
+		DisplayName: "clippy (Windows)",
+		App:         AppDesktop,
+		Tech:        "🦀 Rust",
+		IsSlow:      true,
+		NotInCI:     "CI's Windows lane (windows-lane.yml, gating every land that touches Rust) runs desktop-rust-clippy natively on windows-latest; this check exists to lint the Windows target from a Mac before pushing",
+		// After the host clippy, whose `--fix` may still be rewriting shared sources, and after
+		// the Linux clippy, whose target volume it shares (cargo's build-directory lock).
+		DependsOn: []string{"desktop-rust-clippy", "desktop-rust-clippy-linux"},
+		Inputs:    inputs(rustCompileInputs, []string{"clippy.toml"}),
+		Run:       RunClippyWindows,
 	},
 	{
 		ID:          "desktop-rust-tests-linux",
@@ -1493,8 +1568,19 @@ var AllChecks = []CheckDefinition{
 		App:         AppWebsite,
 		Tech:        "🐳 Docker",
 		DependsOn:   nil,
-		Inputs:      inputs(websiteInputs, websiteDemoInputs),
-		Run:         RunWebsiteDockerBuild,
+		// The install also reads the workspace config and the patch files it names.
+		Inputs: inputs(websiteInputs, websiteDemoInputs, []string{"package.json", "pnpm-workspace.yaml", "patches/**"}),
+		Run:    RunWebsiteDockerBuild,
+	},
+	{
+		ID:          "website-docker-install-context",
+		Nickname:    "docker-install-context",
+		DisplayName: "Docker install context",
+		App:         AppWebsite,
+		Tech:        "🐳 Docker",
+		IsFast:      true, // reads three files
+		Inputs:      websiteDockerInstallContextInputs,
+		Run:         RunWebsiteDockerInstallContext,
 	},
 	{
 		ID:          "website-build",
@@ -1975,7 +2061,11 @@ var AllChecks = []CheckDefinition{
 			// `TestVendoredCreditsCoverOnlyFilesTheNoticesCheckFingerprints` fails on a
 			// credited file outside these globs.
 			runnerDataInputs("third-party-vendored.json"),
-			[]string{"apps/desktop/src-tauri/src/menu/provider_logos/**"},
+			[]string{
+				"apps/desktop/src-tauri/src/menu/provider_logos/**",
+				"apps/desktop/src/lib/ui/icons/BucketIcon.svelte",
+				"apps/desktop/src/lib/ui/icons/MonitorFilledIcon.svelte",
+			},
 		),
 		Run: RunThirdPartyNotices,
 	},

@@ -237,6 +237,10 @@
   "@fileExplorer.errorPane.openSystemSettings": {
     "sourceHash": "f735c5c"
   },
+  "fileExplorer.errorPane.goUp": "Gå till överordnad mapp",
+  "@fileExplorer.errorPane.goUp": {
+    "sourceHash": "7d4c500"
+  },
   "fileExplorer.errorPane.goBack": "Gå bakåt",
   "@fileExplorer.errorPane.goBack": {
     "sourceHash": "6aadac2"
@@ -333,6 +337,22 @@
   "@fileExplorer.open.didNotOpen": {
     "sourceHash": "5df1868"
   },
+  "fileExplorer.open.noPlainPath": "Andra appar kan inte öppna {fileName} via sökvägen. Sökvägen är längre än Windows-appar klarar, eller så slutar ett namn i den med punkt eller mellanslag, eller är ett reserverat namn som CON. Korta sökvägen eller byt namn på filen eller mappen, eller visa filen i Cmdr.",
+  "@fileExplorer.open.noPlainPath": {
+    "sourceHash": "f51a142"
+  },
+  "fileExplorer.reveal.notShown": "{platform, select, macos {Finder kunde inte visa det här objektet. Det kan ha flyttats, eller så är enheten eller servern offline.} windows {Utforskaren kunde inte visa det här objektet. Det kan ha flyttats, eller så är enheten eller den delade mappen offline.} other {Din filhanterare kunde inte visa det här objektet. Det kan ha flyttats, eller så är enheten eller servern offline.}}",
+  "@fileExplorer.reveal.notShown": {
+    "sourceHash": "d44a645"
+  },
+  "fileExplorer.reveal.noPath": "{platform, select, macos {Det här objektet är inte en vanlig fil på din Mac, så Finder kan inte visa det.} windows {Det här objektet är inte en vanlig fil på din dator, så Utforskaren kan inte visa det.} other {Det här objektet är inte en vanlig fil på din dator, så din filhanterare kan inte visa det.}}",
+  "@fileExplorer.reveal.noPath": {
+    "sourceHash": "2931363"
+  },
+  "fileExplorer.reveal.noPlainPath": "Utforskaren kan inte visa det här objektet via sökvägen. Sökvägen är längre än Windows-appar klarar, eller så slutar ett namn i den med punkt eller mellanslag, eller är ett reserverat namn som CON. Korta sökvägen eller byt namn på filen eller mappen, och försök igen.",
+  "@fileExplorer.reveal.noPlainPath": {
+    "sourceHash": "786da65"
+  },
   "fileExplorer.openingToast.noApp": "Öppnar {fileName}…",
   "@fileExplorer.openingToast.noApp": {
     "sourceHash": "45d83ec"
@@ -342,9 +362,9 @@
     "sourceHash": "e0926fd",
     "sameAsSourceJustification": "Swedish uses terminal for the app category and Apple keeps Terminal; matches settings.navigationAndFileOps.card.terminal (terms.json terminal)."
   },
-  "fileExplorer.functionKeyBar.hiddenToast": "{platform, select, windows {Funktionstangentsraden är nu dold. Du kan slå på den igen när som helst under <settingsLink>Inställningar</settingsLink>.} other {Funktionstangentsraden är nu dold. Du kan slå på den igen när som helst under <settingsLink>Inställningar</settingsLink>.}}",
+  "fileExplorer.functionKeyBar.hiddenToast": "{platform, select, windows {Funktionstangentsraden är nu dold. Du kan slå på den igen när som helst under <settingsLink>Inställningar</settingsLink>.} linuxGnome {Funktionstangentsraden är nu dold. Du kan slå på den igen när som helst under <settingsLink>Inställningar</settingsLink>.} linuxKde {Funktionstangentsraden är nu dold. Du kan slå på den igen när som helst under <settingsLink>Anpassa Cmdr</settingsLink>.} other {Funktionstangentsraden är nu dold. Du kan slå på den igen när som helst under <settingsLink>Inställningar</settingsLink>.}}",
   "@fileExplorer.functionKeyBar.hiddenToast": {
-    "sourceHash": "cb00b6d"
+    "sourceHash": "a829741"
   },
   "fileExplorer.typeToJump.prefix": "Hoppa: ",
   "@fileExplorer.typeToJump.prefix": {
@@ -361,22 +381,6 @@
   "fileExplorer.searchResults.unavailableBody": "Resultaten för den här sökningen rensades. Öppna en ny sökning för att börja om.",
   "@fileExplorer.searchResults.unavailableBody": {
     "sourceHash": "3e4cfa2"
-  },
-  "fileExplorer.network.connect": "Anslut",
-  "@fileExplorer.network.connect": {
-    "sourceHash": "1a2303e"
-  },
-  "fileExplorer.network.connecting": "Ansluter…",
-  "@fileExplorer.network.connecting": {
-    "sourceHash": "72021eb"
-  },
-  "fileExplorer.network.back": "Tillbaka",
-  "@fileExplorer.network.back": {
-    "sourceHash": "76900f1"
-  },
-  "fileExplorer.network.retry": "Försök igen",
-  "@fileExplorer.network.retry": {
-    "sourceHash": "942087c"
   },
   "fileExplorer.network.signIn": "Logga in",
   "@fileExplorer.network.signIn": {
@@ -398,94 +402,6 @@
   "@fileExplorer.network.osMountFallback.closeTooltip": {
     "sourceHash": "48845bf"
   },
-  "fileExplorer.network.browser.searching": "Söker…",
-  "@fileExplorer.network.browser.searching": {
-    "sourceHash": "c31723a"
-  },
-  "fileExplorer.network.browser.refresh": "Uppdatera",
-  "@fileExplorer.network.browser.refresh": {
-    "sourceHash": "0e91610"
-  },
-  "fileExplorer.network.browser.refreshHint": "{platform, select, windows {Tryck på <key></key> eller välj här för att uppdatera} other {Tryck på <key></key> eller klicka här för att uppdatera}}",
-  "@fileExplorer.network.browser.refreshHint": {
-    "sourceHash": "3e17581"
-  },
-  "fileExplorer.network.browser.status.resolving": "Slår upp…",
-  "@fileExplorer.network.browser.status.resolving": {
-    "sourceHash": "6d2b99e"
-  },
-  "fileExplorer.network.browser.status.waitingForNetwork": "Väntar på nätverk…",
-  "@fileExplorer.network.browser.status.waitingForNetwork": {
-    "sourceHash": "d1c5574"
-  },
-  "fileExplorer.network.browser.status.notChecked": "Inte kontrollerad",
-  "@fileExplorer.network.browser.status.notChecked": {
-    "sourceHash": "d16948e"
-  },
-  "fileExplorer.network.browser.status.loggedIn": "Inloggad",
-  "@fileExplorer.network.browser.status.loggedIn": {
-    "sourceHash": "55a8cd8"
-  },
-  "fileExplorer.network.browser.status.loginFailed": "Inloggningen gick inte",
-  "@fileExplorer.network.browser.status.loginFailed": {
-    "sourceHash": "5a96e84"
-  },
-  "fileExplorer.network.browser.status.loginNeeded": "Inloggning krävs",
-  "@fileExplorer.network.browser.status.loginNeeded": {
-    "sourceHash": "de0b59e"
-  },
-  "fileExplorer.network.browser.status.timeout": "Tidsgränsen nåddes",
-  "@fileExplorer.network.browser.status.timeout": {
-    "sourceHash": "70594d9"
-  },
-  "fileExplorer.network.browser.status.unreachable": "Kan inte nås",
-  "@fileExplorer.network.browser.status.unreachable": {
-    "sourceHash": "abaa46a"
-  },
-  "fileExplorer.network.browser.status.error": "Problem",
-  "@fileExplorer.network.browser.status.error": {
-    "sourceHash": "54a0e8c"
-  },
-  "fileExplorer.network.browser.status.loggedInOk": "Inloggad",
-  "@fileExplorer.network.browser.status.loggedInOk": {
-    "sourceHash": "55a8cd8"
-  },
-  "fileExplorer.network.browser.status.guest": "Gäst",
-  "@fileExplorer.network.browser.status.guest": {
-    "sourceHash": "5ed8944"
-  },
-  "fileExplorer.network.browser.status.connected": "Ansluten",
-  "@fileExplorer.network.browser.status.connected": {
-    "sourceHash": "2296556"
-  },
-  "fileExplorer.network.browser.tooltip.resolving": "Slår upp värdnamn och IP-adress…",
-  "@fileExplorer.network.browser.tooltip.resolving": {
-    "sourceHash": "cac249d"
-  },
-  "fileExplorer.network.browser.tooltip.waitingForNetwork": "Väntar på namnuppslag i nätverket",
-  "@fileExplorer.network.browser.tooltip.waitingForNetwork": {
-    "sourceHash": "81ac569"
-  },
-  "fileExplorer.network.browser.tooltip.doubleClickToConnect": "Dubbelklicka för att ansluta och visa delade mappar",
-  "@fileExplorer.network.browser.tooltip.doubleClickToConnect": {
-    "sourceHash": "a068f74"
-  },
-  "fileExplorer.network.browser.tooltip.credsStored": "Inloggningsuppgifter sparade. Dubbelklicka för att ansluta.",
-  "@fileExplorer.network.browser.tooltip.credsStored": {
-    "sourceHash": "ff82a32"
-  },
-  "fileExplorer.network.browser.tooltip.credsRejected": "De sparade inloggningsuppgifterna godtogs inte. Logga in med uppdaterade uppgifter.",
-  "@fileExplorer.network.browser.tooltip.credsRejected": {
-    "sourceHash": "a3d55a2"
-  },
-  "fileExplorer.network.browser.tooltip.requiresLogin": "Den här värden kräver inloggning. Dubbelklicka för att ange inloggningsuppgifter.",
-  "@fileExplorer.network.browser.tooltip.requiresLogin": {
-    "sourceHash": "8e64ac0"
-  },
-  "fileExplorer.network.browser.tooltip.authFailed": "Det gick inte att logga in. Kontrollera dina inloggningsuppgifter och försök igen.",
-  "@fileExplorer.network.browser.tooltip.authFailed": {
-    "sourceHash": "b8620ab"
-  },
   "fileExplorer.network.browser.cannotRemoveDiscovered": "Det går inte att ta bort upptäckta värdar",
   "@fileExplorer.network.browser.cannotRemoveDiscovered": {
     "sourceHash": "bde1b3c"
@@ -501,6 +417,18 @@
   "fileExplorer.network.browser.hostRemoveFailed": "Det gick inte att glömma {hostName}",
   "@fileExplorer.network.browser.hostRemoveFailed": {
     "sourceHash": "4411547"
+  },
+  "fileExplorer.network.browser.removeMountedHostConfirm": "{platform, select, windows {Några delade mappar på {hostName} är fortfarande anslutna, så Cmdr skulle lista servern igen direkt. Koppla från dem och glöm {hostName}?} other {Några delade mappar på {hostName} är fortfarande monterade, så Cmdr skulle lista servern igen direkt. Avmontera dem och glöm {hostName}?}}",
+  "@fileExplorer.network.browser.removeMountedHostConfirm": {
+    "sourceHash": "18d3f8c"
+  },
+  "fileExplorer.network.browser.disconnectAndForgetButton": "{platform, select, windows {Koppla från och glöm} other {Avmontera och glöm}}",
+  "@fileExplorer.network.browser.disconnectAndForgetButton": {
+    "sourceHash": "8e17a3c"
+  },
+  "fileExplorer.network.browser.hostStillMounted": "{platform, select, windows {Några delade mappar på {hostName} är fortfarande anslutna, så Cmdr behöll servern. Stäng det som använder dem och försök sedan igen.} other {Några delade mappar på {hostName} är fortfarande monterade, så Cmdr behöll servern. Stäng det som använder dem och försök sedan igen.}}",
+  "@fileExplorer.network.browser.hostStillMounted": {
+    "sourceHash": "cffde55"
   },
   "fileExplorer.network.forgotPassword": "Glömde det sparade lösenordet för {hostName}",
   "@fileExplorer.network.forgotPassword": {
@@ -518,21 +446,13 @@
   "@fileExplorer.network.browser.noMountedShares": {
     "sourceHash": "913c7e6"
   },
-  "fileExplorer.network.browser.disconnectFailed": "Det gick inte att koppla från: {message}",
-  "@fileExplorer.network.browser.disconnectFailed": {
-    "sourceHash": "e394098"
-  },
-  "fileExplorer.network.share.credentialsStoredLocally": "{platform, select, windows {Inloggningsuppgifter sparade lokalt (Autentiseringshanteraren är inte tillgänglig)} other {Inloggningsuppgifter sparade lokalt (ingen systemnyckelring upptäcktes)}}",
+  "fileExplorer.network.share.credentialsStoredLocally": "{platform, select, windows {Inloggningsuppgifter sparade lokalt (Autentiseringshanteraren är inte tillgänglig)} linuxKde {Inloggningsuppgifter sparade lokalt (KDE:s plånbok är inte tillgänglig)} other {Inloggningsuppgifter sparade lokalt (ingen systemnyckelring upptäcktes)}}",
   "@fileExplorer.network.share.credentialsStoredLocally": {
-    "sourceHash": "e14f91d"
+    "sourceHash": "438153a"
   },
   "fileExplorer.network.share.notFound": "Den delade mappen ”{shareName}” hittades inte på {hostName}",
   "@fileExplorer.network.share.notFound": {
     "sourceHash": "afdd472"
-  },
-  "fileExplorer.network.share.connecting": "Ansluter till {hostName}…",
-  "@fileExplorer.network.share.connecting": {
-    "sourceHash": "fe38aec"
   },
   "fileExplorer.network.share.connectFailedTitle": "Det gick inte att ansluta till {hostName}",
   "@fileExplorer.network.share.connectFailedTitle": {
@@ -546,21 +466,13 @@
   "@fileExplorer.network.share.signInMessage": {
     "sourceHash": "a07c053"
   },
-  "fileExplorer.network.share.noSharesTitle": "Inga delade mappar tillgängliga",
-  "@fileExplorer.network.share.noSharesTitle": {
-    "sourceHash": "56890aa"
+  "fileExplorer.network.share.parentRowName": "Tillbaka till servrarna",
+  "@fileExplorer.network.share.parentRowName": {
+    "sourceHash": "745bf49"
   },
-  "fileExplorer.network.share.noSharesMessage": "Den här värden har inga åtkomliga delade mappar, eller så krävs inloggning.",
-  "@fileExplorer.network.share.noSharesMessage": {
-    "sourceHash": "6633416"
-  },
-  "fileExplorer.network.share.backArrow": "Tillbaka",
-  "@fileExplorer.network.share.backArrow": {
-    "sourceHash": "76900f1"
-  },
-  "fileExplorer.network.share.forgetPasswordTooltip": "{platform, select, macos {Ta bort sparat lösenord från nyckelringen} windows {Ta bort sparat lösenord från Autentiseringshanteraren} other {Ta bort sparat lösenord från din nyckelring}}",
-  "@fileExplorer.network.share.forgetPasswordTooltip": {
-    "sourceHash": "4ae6a02"
+  "fileExplorer.network.share.emptyList": "{platform, select, windows {Det finns inga delade mappar att visa här. Logga in för att se fler: välj kontot bredvid sökvägen.} other {Det finns inga delade mappar att visa här. Logga in för att se fler: klicka på kontot bredvid sökvägen.}}",
+  "@fileExplorer.network.share.emptyList": {
+    "sourceHash": "6c74a05"
   },
   "fileExplorer.network.share.useGuest": "Bläddra som gäst",
   "@fileExplorer.network.share.useGuest": {
@@ -570,13 +482,63 @@
   "@fileExplorer.network.share.signInAs": {
     "sourceHash": "6a34e17"
   },
-  "fileExplorer.network.share.forgetPassword": "Glöm sparat lösenord",
-  "@fileExplorer.network.share.forgetPassword": {
-    "sourceHash": "ed68566"
+  "fileExplorer.network.share.accountMenuLabel": "Konto på {hostName}: {account}",
+  "@fileExplorer.network.share.accountMenuLabel": {
+    "sourceHash": "e2b925e"
   },
   "fileExplorer.network.share.shareCount": "{count, plural, one {{countText} delning} other {{countText} delningar}}",
   "@fileExplorer.network.share.shareCount": {
     "sourceHash": "4cc6002"
+  },
+  "fileExplorer.columns.details": "Uppgifter",
+  "@fileExplorer.columns.details": {
+    "sourceHash": "45989de"
+  },
+  "fileExplorer.columns.lastUsed": "Senast använd",
+  "@fileExplorer.columns.lastUsed": {
+    "sourceHash": "830ec7f"
+  },
+  "fileExplorer.network.servers.details": "{protocol} · {address}",
+  "@fileExplorer.network.servers.details": {
+    "sourceHash": "b7648ac",
+    "sameAsSourceJustification": "Placeholder-only value: Swedish lists facts with the same middle dot separator, and the protocol and address stay as they are."
+  },
+  "fileExplorer.network.servers.detailsWithAccount": "{protocol} · {address} · {account}",
+  "@fileExplorer.network.servers.detailsWithAccount": {
+    "sourceHash": "7deea5a",
+    "sameAsSourceJustification": "Placeholder-only value: Swedish lists facts with the same middle dot separator; {account} arrives already worded (servers.hub.shareAccount)."
+  },
+  "fileExplorer.network.servers.serverCount": "{count, plural, one {{countText} server} other {{countText} servrar}}",
+  "@fileExplorer.network.servers.serverCount": {
+    "sourceHash": "7ef87d1"
+  },
+  "fileExplorer.network.servers.serverCountSearching": "{count, plural, one {{countText} server, söker efter fler i närheten…} other {{countText} servrar, söker efter fler i närheten…}}",
+  "@fileExplorer.network.servers.serverCountSearching": {
+    "sourceHash": "5fbcf02"
+  },
+  "fileExplorer.network.servers.serverCountDiscoveryOff": "{count, plural, one {{countText} server, nätverket är avstängt} other {{countText} servrar, nätverket är avstängt}}",
+  "@fileExplorer.network.servers.serverCountDiscoveryOff": {
+    "sourceHash": "cfaccb6"
+  },
+  "fileExplorer.network.servers.emptyList": "Inga servrar än. Tryck på F7 för att lägga till en.",
+  "@fileExplorer.network.servers.emptyList": {
+    "sourceHash": "2036046"
+  },
+  "fileExplorer.network.servers.addServerKey": "Lägg till server",
+  "@fileExplorer.network.servers.addServerKey": {
+    "sourceHash": "1099b2a"
+  },
+  "fileExplorer.network.servers.forgetKey": "Glöm",
+  "@fileExplorer.network.servers.forgetKey": {
+    "sourceHash": "a6bd489"
+  },
+  "fileExplorer.network.servers.accountRootGone": "Inget är sparat under {name} längre, så det finns inget att öppna.",
+  "@fileExplorer.network.servers.accountRootGone": {
+    "sourceHash": "f8cc647"
+  },
+  "fileExplorer.network.servers.notAFile": "{name} är en server. Öppna servern för att se vad som finns där.",
+  "@fileExplorer.network.servers.notAFile": {
+    "sourceHash": "5ed9610"
   },
   "fileExplorer.network.reconnect.once": "en gång",
   "@fileExplorer.network.reconnect.once": {
@@ -602,10 +564,6 @@
   "@fileExplorer.networkMount.mountingSlow": {
     "sourceHash": "8267138"
   },
-  "fileExplorer.networkMount.mountFailedTitle": "Det gick inte att montera den delade mappen",
-  "@fileExplorer.networkMount.mountFailedTitle": {
-    "sourceHash": "d04d142"
-  },
   "fileExplorer.networkMount.signInTitle": "Logga in för att öppna ”{share}”",
   "@fileExplorer.networkMount.signInTitle": {
     "sourceHash": "8e161f1"
@@ -613,14 +571,6 @@
   "fileExplorer.networkMount.signInMessage": "”{server}” öppnar bara den här delade mappen för inloggade konton.",
   "@fileExplorer.networkMount.signInMessage": {
     "sourceHash": "bec2bf7"
-  },
-  "fileExplorer.networkMount.tryAgain": "Försök igen",
-  "@fileExplorer.networkMount.tryAgain": {
-    "sourceHash": "d8b8392"
-  },
-  "fileExplorer.networkMount.back": "Tillbaka",
-  "@fileExplorer.networkMount.back": {
-    "sourceHash": "76900f1"
   },
   "fileExplorer.unreachable.title": "Det gick inte att nå {path}",
   "@fileExplorer.unreachable.title": {
@@ -770,21 +720,21 @@
   "@fileExplorer.edit.notOnThisMacWithoutKey": {
     "sourceHash": "4572115"
   },
-  "fileExplorer.edit.hint": "Filen öppnades i {app}. Vill du ha en annan redigerare nästa gång? Välj den i Inställningar.",
+  "fileExplorer.edit.hint": "{platform, select, windows {Filen öppnades i {app}. Vill du ha en annan redigerare nästa gång? Välj den i Inställningar.} linuxGnome {Filen öppnades i {app}. Vill du ha en annan redigerare nästa gång? Välj den i Inställningar.} linuxKde {Filen öppnades i {app}. Vill du ha en annan redigerare nästa gång? Välj den i ”Anpassa Cmdr”.} other {Filen öppnades i {app}. Vill du ha en annan redigerare nästa gång? Välj den i Inställningar.}}",
   "@fileExplorer.edit.hint": {
-    "sourceHash": "3632f06"
+    "sourceHash": "2640119"
   },
-  "fileExplorer.edit.hintUnnamed": "Filen öppnades i din standardredigerare. Vill du ha en annan nästa gång? Välj den i Inställningar.",
+  "fileExplorer.edit.hintUnnamed": "{platform, select, windows {Filen öppnades i din standardredigerare. Vill du ha en annan nästa gång? Välj den i Inställningar.} linuxGnome {Filen öppnades i din standardredigerare. Vill du ha en annan nästa gång? Välj den i Inställningar.} linuxKde {Filen öppnades i din standardredigerare. Vill du ha en annan nästa gång? Välj den i ”Anpassa Cmdr”.} other {Filen öppnades i din standardredigerare. Vill du ha en annan nästa gång? Välj den i Inställningar.}}",
   "@fileExplorer.edit.hintUnnamed": {
-    "sourceHash": "6216471"
+    "sourceHash": "5b5c767"
   },
   "fileExplorer.edit.dismiss": "Avfärda",
   "@fileExplorer.edit.dismiss": {
     "sourceHash": "48845bf"
   },
-  "fileExplorer.edit.openSettings": "Öppna inställningar",
+  "fileExplorer.edit.openSettings": "{platform, select, windows {Öppna inställningar} linuxGnome {Öppna inställningar} linuxKde {Anpassa Cmdr} other {Öppna inställningar}}",
   "@fileExplorer.edit.openSettings": {
-    "sourceHash": "ca381c1"
+    "sourceHash": "a28ffff"
   },
   "fileExplorer.edit.appMissing": "Cmdr hittar inte redigeraren du valde, så den här filen öppnades i {app}.",
   "@fileExplorer.edit.appMissing": {
@@ -822,6 +772,18 @@
   "@fileExplorer.clipboard.noFilesWithKey": {
     "sourceHash": "1eb6ea9"
   },
+  "fileExplorer.clipboard.noPlainPath": "Andra appar kan inte öppna ”{name}” från urklipp, så inget hamnade i urklipp. Korta sökvägen eller byt namn på objektet, och försök igen.",
+  "@fileExplorer.clipboard.noPlainPath": {
+    "sourceHash": "5cb921d"
+  },
+  "fileExplorer.clipboard.unreadablePath": "Cmdr kan inte avgöra vilken fil ”{path}” i urklipp syftar på, så inget blev inklistrat. Byt namn på den i appen du kopierade den från, och kopiera den sedan igen.",
+  "@fileExplorer.clipboard.unreadablePath": {
+    "sourceHash": "60b3e8c"
+  },
+  "fileExplorer.clipboard.busy": "En annan app håller i urklipp just nu. Försök igen om en stund.",
+  "@fileExplorer.clipboard.busy": {
+    "sourceHash": "c9833a6"
+  },
   "fileExplorer.clipboard.noFiles": "Inga filer i urklipp. Kopiera filer först.",
   "@fileExplorer.clipboard.noFiles": {
     "sourceHash": "295341a"
@@ -838,9 +800,9 @@
   "@fileExplorer.clipboard.pastedAsFile": {
     "sourceHash": "d61d4b5"
   },
-  "fileExplorer.clipboard.pastedAsFileSettings": "Inställningar",
+  "fileExplorer.clipboard.pastedAsFileSettings": "{platform, select, windows {Inställningar} linuxGnome {Inställningar} linuxKde {Anpassa Cmdr} other {Inställningar}}",
   "@fileExplorer.clipboard.pastedAsFileSettings": {
-    "sourceHash": "74a883a"
+    "sourceHash": "6613a01"
   },
   "fileExplorer.clipboard.copiedPath": "Kopierade sökvägen, den finns nu i urklipp:",
   "@fileExplorer.clipboard.copiedPath": {
@@ -926,6 +888,38 @@
   "@fileExplorer.readOnly.resticMessage": {
     "sourceHash": "68f4b46"
   },
+  "fileExplorer.readOnly.shareListTitle": "Öppna en delad mapp först",
+  "@fileExplorer.readOnly.shareListTitle": {
+    "sourceHash": "6346450"
+  },
+  "fileExplorer.readOnly.shareListMessage": "Den här listan visar serverns delade mappar. Öppna en av dem för att skapa, byta namn på eller radera filer i den.",
+  "@fileExplorer.readOnly.shareListMessage": {
+    "sourceHash": "7dca150"
+  },
+  "fileExplorer.readOnly.shareListDestinationMessage": "Den här listan visar serverns delade mappar, så filer kan inte hamna här. Öppna en delad mapp och kopiera eller flytta sedan filer dit.",
+  "@fileExplorer.readOnly.shareListDestinationMessage": {
+    "sourceHash": "969502b"
+  },
+  "fileExplorer.readOnly.shareListSourceMessage": "En delad mapp är en plats på servern, så det finns inget att kopiera här. Öppna den delade mappen för att kopiera filer från den.",
+  "@fileExplorer.readOnly.shareListSourceMessage": {
+    "sourceHash": "0f02fa6"
+  },
+  "fileExplorer.readOnly.serversListTitle": "Öppna en server först",
+  "@fileExplorer.readOnly.serversListTitle": {
+    "sourceHash": "df012ea"
+  },
+  "fileExplorer.readOnly.serversListSourceMessage": "En server är en plats på nätverket, så det finns inget att kopiera här. Öppna servern och sedan en av dess delade mappar för att kopiera filer därifrån.",
+  "@fileExplorer.readOnly.serversListSourceMessage": {
+    "sourceHash": "1135e8c"
+  },
+  "fileExplorer.readOnly.notASourceTitle": "Inget att kopiera här",
+  "@fileExplorer.readOnly.notASourceTitle": {
+    "sourceHash": "666c739"
+  },
+  "fileExplorer.readOnly.notASourceMessage": "Cmdr kan inte läsa filer från den här platsen för att kopiera eller flytta dem.",
+  "@fileExplorer.readOnly.notASourceMessage": {
+    "sourceHash": "0ee4fc8"
+  },
   "fileExplorer.restic.copyOutWithKey": "Om du vill kopiera ut filer ur en säkerhetskopia använder du {copyKey}.",
   "@fileExplorer.restic.copyOutWithKey": {
     "sourceHash": "d49d631"
@@ -950,9 +944,9 @@
   "@fileExplorer.restic.forgetPassword.forgotten": {
     "sourceHash": "bd4ac8e"
   },
-  "fileExplorer.restic.forgetPassword.keychainKeptIt": "{platform, select, macos {Cmdr har låst {name} tills vidare, men det sparade lösenordet finns kvar i nyckelringen. Om du vill ta bort det för gott raderar du det i Nyckelhanterare.} windows {Cmdr har låst {name} tills vidare, men det sparade lösenordet finns kvar i Autentiseringshanteraren. Om du vill ta bort det för gott raderar du det i Autentiseringshanteraren.} other {Cmdr har låst {name} tills vidare, men det sparade lösenordet finns kvar i din nyckelring. Om du vill ta bort det för gott raderar du det i din nyckelringsapp.}}",
+  "fileExplorer.restic.forgetPassword.keychainKeptIt": "{platform, select, macos {Cmdr har låst {name} tills vidare, men det sparade lösenordet finns kvar i nyckelringen. Om du vill ta bort det för gott raderar du det i Nyckelhanterare.} windows {Cmdr har låst {name} tills vidare, men det sparade lösenordet finns kvar i Autentiseringshanteraren. Om du vill ta bort det för gott raderar du det i Autentiseringshanteraren.} linuxGnome {Cmdr har låst {name} tills vidare, men det sparade lösenordet finns kvar i din nyckelring. Om du vill ta bort det för gott raderar du det i Lösenord och nycklar.} linuxKde {Cmdr har låst {name} tills vidare, men det sparade lösenordet finns kvar i KDE:s plånbok. Om du vill ta bort det för gott raderar du det i KWalletManager.} other {Cmdr har låst {name} tills vidare, men det sparade lösenordet finns kvar i din nyckelring. Om du vill ta bort det för gott raderar du det i din nyckelringsapp.}}",
   "@fileExplorer.restic.forgetPassword.keychainKeptIt": {
-    "sourceHash": "20277f3"
+    "sourceHash": "52da364"
   },
   "fileExplorer.restic.forgetPassword.unreachable": "Cmdr kunde inte nå {name} just nu, så lösenordet är fortfarande sparat. Försök igen om en stund.",
   "@fileExplorer.restic.forgetPassword.unreachable": {
@@ -1126,6 +1120,10 @@
   "@fileExplorer.columns.ext": {
     "sourceHash": "8c92eec"
   },
+  "fileExplorer.columns.description": "Beskrivning",
+  "@fileExplorer.columns.description": {
+    "sourceHash": "526e008"
+  },
   "fileExplorer.columns.size": "Storlek",
   "@fileExplorer.columns.size": {
     "sourceHash": "1af8519"
@@ -1195,6 +1193,10 @@
   "fileExplorer.list.parentRowName": "Överordnad mapp",
   "@fileExplorer.list.parentRowName": {
     "sourceHash": "158f5a0"
+  },
+  "fileExplorer.list.parentRowNameBackTo": "Tillbaka till {placeName}",
+  "@fileExplorer.list.parentRowNameBackTo": {
+    "sourceHash": "dfaa8c1"
   },
   "fileExplorer.list.parentRowSize": "den här mappen {size}",
   "@fileExplorer.list.parentRowSize": {
@@ -1837,13 +1839,13 @@
   "@fileExplorer.navigation.favoriteUnreachable.driveUnplugged": {
     "sourceHash": "4b44a30"
   },
-  "fileExplorer.navigation.favoriteUnreachable.mtpOff": "Åtkomst till telefoner och kameror via MTP är avstängd i Inställningar.",
+  "fileExplorer.navigation.favoriteUnreachable.mtpOff": "{platform, select, windows {Åtkomst till telefoner och kameror via MTP är avstängd i Inställningar.} linuxGnome {Åtkomst till telefoner och kameror via MTP är avstängd i Inställningar.} linuxKde {Åtkomst till telefoner och kameror via MTP är avstängd i ”Anpassa Cmdr”.} other {Åtkomst till telefoner och kameror via MTP är avstängd i Inställningar.}}",
   "@fileExplorer.navigation.favoriteUnreachable.mtpOff": {
-    "sourceHash": "53be5f6"
+    "sourceHash": "53f2cbb"
   },
-  "fileExplorer.navigation.favoriteUnreachable.adbOff": "Åtkomst till Android-telefoner är avstängd i Inställningar.",
+  "fileExplorer.navigation.favoriteUnreachable.adbOff": "{platform, select, windows {Åtkomst till Android-telefoner är avstängd i Inställningar.} linuxGnome {Åtkomst till Android-telefoner är avstängd i Inställningar.} linuxKde {Åtkomst till Android-telefoner är avstängd i ”Anpassa Cmdr”.} other {Åtkomst till Android-telefoner är avstängd i Inställningar.}}",
   "@fileExplorer.navigation.favoriteUnreachable.adbOff": {
-    "sourceHash": "4fba610"
+    "sourceHash": "eb9bed4"
   },
   "fileExplorer.navigation.favoriteUnreachable.forgotten": "Cmdr har inte längre något sätt att nå {kind, select, share {den delade mappen ”{place}”} server {servern ”{place}”} phone {telefonen ”{place}”} other {”{place}”}}. Anslut dit igen från Servrar, så fungerar favoriten igen.",
   "@fileExplorer.navigation.favoriteUnreachable.forgotten": {
@@ -1853,9 +1855,9 @@
   "@fileExplorer.navigation.favoriteUnreachable.notFound": {
     "sourceHash": "0fd2e21"
   },
-  "fileExplorer.navigation.favoriteUnreachable.openSettings": "Öppna inställningar",
+  "fileExplorer.navigation.favoriteUnreachable.openSettings": "{platform, select, windows {Öppna inställningar} linuxGnome {Öppna inställningar} linuxKde {Anpassa Cmdr} other {Öppna inställningar}}",
   "@fileExplorer.navigation.favoriteUnreachable.openSettings": {
-    "sourceHash": "ca381c1"
+    "sourceHash": "a28ffff"
   },
   "fileExplorer.navigation.favoriteUnreachable.openServers": "Visa servrar",
   "@fileExplorer.navigation.favoriteUnreachable.openServers": {
@@ -1888,6 +1890,30 @@
   "fileExplorer.navigation.useDirectConnection": "Använd Cmdrs snabba direktanslutning",
   "@fileExplorer.navigation.useDirectConnection": {
     "sourceHash": "68ff111"
+  },
+  "fileExplorer.navigation.showShareParentRow": "Visa ”..” i rotmappen",
+  "@fileExplorer.navigation.showShareParentRow": {
+    "sourceHash": "fe7ac1b"
+  },
+  "fileExplorer.navigation.showShareParentRowTooltip": "I den här delade mappens rotmapp tar ”..” dig till de andra delade mapparna på {server}.",
+  "@fileExplorer.navigation.showShareParentRowTooltip": {
+    "sourceHash": "2282b68"
+  },
+  "fileExplorer.shareParentRow.hint": "”..” tog dig till de delade mapparna på {server}. Om du hellre vill att den delade mappens rotmapp ska se ut som en rotmapp, stäng av det här. Du kan ändra det när som helst i den delade mappens meny i volymväljaren.",
+  "@fileExplorer.shareParentRow.hint": {
+    "sourceHash": "bdafe17"
+  },
+  "fileExplorer.shareParentRow.turnOffForShare": "Stäng av för den här delade mappen",
+  "@fileExplorer.shareParentRow.turnOffForShare": {
+    "sourceHash": "1616e09"
+  },
+  "fileExplorer.shareParentRow.turnOffForAll": "Stäng av för alla delade mappar",
+  "@fileExplorer.shareParentRow.turnOffForAll": {
+    "sourceHash": "b9133dc"
+  },
+  "fileExplorer.shareParentRow.gotIt": "Uppfattat",
+  "@fileExplorer.shareParentRow.gotIt": {
+    "sourceHash": "5ad3dbd"
   },
   "fileExplorer.navigation.connectDirectlyNow": "Anslut direkt nu",
   "@fileExplorer.navigation.connectDirectlyNow": {
@@ -2216,21 +2242,21 @@
   "@fileExplorer.navigation.driveIndex.refusedNotIndexable": {
     "sourceHash": "4ef8487"
   },
-  "fileExplorer.navigation.driveIndex.refusedIndexingOff": "Enhetsindexering är avstängd i Inställningar, så {name} indexeras inte. Slå på den under ”Indexering > Enhetsindexering”.",
+  "fileExplorer.navigation.driveIndex.refusedIndexingOff": "{platform, select, windows {Enhetsindexering är avstängd i Inställningar, så {name} indexeras inte. Slå på den under ”Indexering > Enhetsindexering”.} linuxGnome {Enhetsindexering är avstängd i Inställningar, så {name} indexeras inte. Slå på den under ”Indexering > Enhetsindexering”.} linuxKde {Enhetsindexering är avstängd i ”Anpassa Cmdr”, så {name} indexeras inte. Slå på den under ”Indexering > Enhetsindexering”.} other {Enhetsindexering är avstängd i Inställningar, så {name} indexeras inte. Slå på den under ”Indexering > Enhetsindexering”.}}",
   "@fileExplorer.navigation.driveIndex.refusedIndexingOff": {
-    "sourceHash": "0253edd"
+    "sourceHash": "e91977e"
   },
   "fileExplorer.navigation.driveIndex.driveLeaving": "{name} håller på att kopplas från, så Cmdr lät indexet vara orört. Om enheten förblir ansluten, försök igen om en stund.",
   "@fileExplorer.navigation.driveIndex.driveLeaving": {
     "sourceHash": "99f19f9"
   },
-  "fileExplorer.navigation.driveIndex.tooltipIndexingOff": "Enhetsindexering är avstängd i Inställningar, så ingen enhet indexeras just nu.",
+  "fileExplorer.navigation.driveIndex.tooltipIndexingOff": "{platform, select, windows {Enhetsindexering är avstängd i Inställningar, så ingen enhet indexeras just nu.} linuxGnome {Enhetsindexering är avstängd i Inställningar, så ingen enhet indexeras just nu.} linuxKde {Enhetsindexering är avstängd i ”Anpassa Cmdr”, så ingen enhet indexeras just nu.} other {Enhetsindexering är avstängd i Inställningar, så ingen enhet indexeras just nu.}}",
   "@fileExplorer.navigation.driveIndex.tooltipIndexingOff": {
-    "sourceHash": "6ebf6f4"
+    "sourceHash": "76cf912"
   },
-  "fileExplorer.navigation.driveIndex.menuIndexingOffNote": "Enhetsindexering är avstängd i Inställningar. Slå på den under ”Indexering > Enhetsindexering”, så fortsätter den här enheten där den slutade.",
+  "fileExplorer.navigation.driveIndex.menuIndexingOffNote": "{platform, select, windows {Enhetsindexering är avstängd i Inställningar. Slå på den under ”Indexering > Enhetsindexering”, så fortsätter den här enheten där den slutade.} linuxGnome {Enhetsindexering är avstängd i Inställningar. Slå på den under ”Indexering > Enhetsindexering”, så fortsätter den här enheten där den slutade.} linuxKde {Enhetsindexering är avstängd i ”Anpassa Cmdr”. Slå på den under ”Indexering > Enhetsindexering”, så fortsätter den här enheten där den slutade.} other {Enhetsindexering är avstängd i Inställningar. Slå på den under ”Indexering > Enhetsindexering”, så fortsätter den här enheten där den slutade.}}",
   "@fileExplorer.navigation.driveIndex.menuIndexingOffNote": {
-    "sourceHash": "26e250c"
+    "sourceHash": "90d82ab"
   },
   "fileExplorer.dragOut.failed": "{count, plural, =1 {Det gick inte att kopiera ”{name}”.} one {Det gick inte att kopiera {countText} objekt.} other {Det gick inte att kopiera {countText} objekt.}}",
   "@fileExplorer.dragOut.failed": {
@@ -2239,6 +2265,10 @@
   "fileExplorer.dragOut.partial": "{summary} {count, plural, =1 {Det gick inte att kopiera ”{name}”.} one {Det gick inte att kopiera {countText} objekt.} other {Det gick inte att kopiera {countText} objekt.}}",
   "@fileExplorer.dragOut.partial": {
     "sourceHash": "9215226"
+  },
+  "fileExplorer.drop.uncrossedPaths": "Cmdr kan inte läsa var ett eller flera av de släppta objekten finns, så Cmdr hoppade över allt du släppte. Försök igen utan de objekten.",
+  "@fileExplorer.drop.uncrossedPaths": {
+    "sourceHash": "c4daabf"
   },
   "fileExplorer.dropIn.sourceNameFromAppAndHost": "{name} från {appName} ({host})",
   "@fileExplorer.dropIn.sourceNameFromAppAndHost": {
@@ -2336,17 +2366,17 @@
   "@fileExplorer.quickFilter.intro.escape": {
     "sourceHash": "af749ad"
   },
-  "fileExplorer.quickFilter.intro.jumpNote": "Vill du hellre flytta markören till ett matchande namn utan att gömma något? Byt till ”Hoppa”, här eller i Inställningar.",
+  "fileExplorer.quickFilter.intro.jumpNote": "{platform, select, windows {Vill du hellre flytta markören till ett matchande namn utan att gömma något? Byt till ”Hoppa”, här eller i Inställningar.} linuxGnome {Vill du hellre flytta markören till ett matchande namn utan att gömma något? Byt till ”Hoppa”, här eller i Inställningar.} linuxKde {Vill du hellre flytta markören till ett matchande namn utan att gömma något? Byt till ”Hoppa”, här eller i ”Anpassa Cmdr”.} other {Vill du hellre flytta markören till ett matchande namn utan att gömma något? Byt till ”Hoppa”, här eller i Inställningar.}}",
   "@fileExplorer.quickFilter.intro.jumpNote": {
-    "sourceHash": "ac6d3c8"
+    "sourceHash": "a9cadc8"
   },
   "fileExplorer.quickFilter.intro.switchToJump": "Byt till ”Hoppa”",
   "@fileExplorer.quickFilter.intro.switchToJump": {
     "sourceHash": "38642f9"
   },
-  "fileExplorer.quickFilter.intro.openSettings": "{platform, select, windows {Inställningar} other {Inställningar…}}",
+  "fileExplorer.quickFilter.intro.openSettings": "{platform, select, windows {Inställningar} linuxGnome {Inställningar} linuxKde {Anpassa Cmdr…} other {Inställningar…}}",
   "@fileExplorer.quickFilter.intro.openSettings": {
-    "sourceHash": "7af8e23"
+    "sourceHash": "4b21626"
   },
   "fileExplorer.quickFilter.intro.gotIt": "Uppfattat",
   "@fileExplorer.quickFilter.intro.gotIt": {
@@ -2404,9 +2434,9 @@
   "@fileExplorer.smbLinkConsent.warning": {
     "sourceHash": "295e81e"
   },
-  "fileExplorer.smbLinkConsent.note": "Cmdr kommer ihåg ditt svar för de här två servrarna. Du kan glömma det i Inställningar, under Servrar.",
+  "fileExplorer.smbLinkConsent.note": "{platform, select, windows {Cmdr kommer ihåg ditt svar för de här två servrarna. Du kan glömma det i Inställningar, under Servrar.} linuxGnome {Cmdr kommer ihåg ditt svar för de här två servrarna. Du kan glömma det i Inställningar, under Servrar.} linuxKde {Cmdr kommer ihåg ditt svar för de här två servrarna. Du kan glömma det i ”Anpassa Cmdr”, under Servrar.} other {Cmdr kommer ihåg ditt svar för de här två servrarna. Du kan glömma det i Inställningar, under Servrar.}}",
   "@fileExplorer.smbLinkConsent.note": {
-    "sourceHash": "3f9615a"
+    "sourceHash": "4e49784"
   },
   "fileExplorer.smbLinkConsent.allow": "Tillåt och logga in",
   "@fileExplorer.smbLinkConsent.allow": {

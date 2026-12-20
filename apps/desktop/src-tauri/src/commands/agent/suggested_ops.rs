@@ -19,9 +19,9 @@
 //! Ops are read a PAGE at a time and counted with `COUNT(*)`: a group of 60 000 is legitimate,
 //! so nothing here loads a group to describe it.
 
-use std::path::Path;
 use std::time::Duration;
 
+use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::deadline::{io_budget, timeout_detached_typed};
 use cmdr_fs::log_error::LogError;
 use serde::Serialize;
@@ -32,11 +32,12 @@ use crate::agent::store::proposals::{AcceptanceOutcome, ClaimRefusal, OpSelectio
 use crate::agent::store::proposals::{
     GroupSummary, ProposalGroup, ProposalOp, ProposalSweep, count_ops, get_sweep, list_groups, page_ops,
 };
-use crate::agent::suggested_ops::bridge::{ApprovalOutcome, ApprovalRefusal};
+use crate::agent::suggested_ops::bridge::{ApprovalOutcome, ApprovalRefusal, NothingLeft};
 use crate::agent::suggested_ops::facts::{RunsAs, runs_as};
 use crate::agent::suggested_ops::server::{SavedServers, ServerProposalView, server_card};
 use crate::agent::types::{OpStatus, ProposalStatus, ProposalVerb, Reversibility};
 use crate::file_system::volume::{Volume, VolumeError};
+use crate::tools::agent_path::Landing;
 use cmdr_operations::{RenameStartError, WriteOperationError};
 /// Why a suggested-ops read or answer didn't happen.
 ///
@@ -139,10 +140,18 @@ pub struct SuggestedGroupView {
     pub runs_as: Option<RunsAs>,
     /// Whether that destination is already there, and so whether approving creates it.
     pub destination_state: DestinationState,
+    /// Where a write into `destination` really lands, when a link leads it onto another volume than
+    /// its text names. Checked at every read, since a link can appear under it while the group
+    /// waits; disclosed, ❌ never refused at approval. `None` when it lands where it says.
+    pub destination_lands_on: Option<String>,
     /// Ops in the live set: what would run.
     pub live_op_count: u64,
     /// Every op row the group has, including the ones a previous review deselected.
     pub total_op_count: u64,
+    /// How many of those rows another suggestion took over (`superseded`, `handledElsewhere`).
+    /// They show, labelled, and no selection ever ticks them: an "all but these" counts down
+    /// from `total_op_count - retired_op_count`.
+    pub retired_op_count: u64,
     /// True when a pattern produced this group, so the dialog can show the pattern as the
     /// provenance of a list the user didn't watch being built.
     pub from_selector: bool,
@@ -181,7 +190,9 @@ pub struct SuggestedOpView {
     pub new_name: Option<String>,
     /// `excluded` when an earlier review turned this op off (an approval the engine then refused to
     /// start leaves it so). Seed the tick from it and approve with `fromStored`, so that "no"
-    /// survives without the review naming ops it never loaded.
+    /// survives without the review naming ops it never loaded. `superseded` (a newer suggestion
+    /// names the file) and `handledElsewhere` (another suggestion's run already changed it) are
+    /// shown with their reason and never ticked.
     pub status: OpStatus,
     /// What the index held for this file when the group was frozen. `None` when the index had
     /// nothing, which the row says in words: never a zero, which reads as an empty file.
@@ -223,8 +234,10 @@ pub async fn suggested_ops_list(app: AppHandle) -> Result<Vec<SuggestedSweepView
     // The destination checks touch the filesystem, so they run OUTSIDE the database read, all
     // at once, each under its own deadline: one unresponsive mount costs one row's certainty
     // and the list one budget, never N of them back to back.
-    let states =
-        futures_util::future::join_all(summaries.iter().map(|(summary, _)| destination_state(&summary.group))).await;
+    let checks = futures_util::future::join_all(summaries.iter().map(|(summary, _)| async {
+        futures_util::join!(destination_state(&summary.group), destination_lands_on(&summary.group))
+    }))
+    .await;
     let manager = crate::file_system::volume::manager::get_volume_manager();
     // In memory, ❌ never the network, and only when a server card is there to describe.
     let saved = summaries
@@ -233,9 +246,10 @@ pub async fn suggested_ops_list(app: AppHandle) -> Result<Vec<SuggestedSweepView
         .then(|| SavedServers::now(&app));
     let rows = summaries
         .into_iter()
-        .zip(states)
-        .map(|((summary, sweep), destination_state)| {
-            let facts = read_facts(
+        .zip(checks)
+        .map(|((summary, sweep), (destination_state, landing))| {
+            let (destination_state, lands_on) = with_landing(destination_state, landing);
+            let mut facts = read_facts(
                 &summary.group,
                 VolumeFacts {
                     registered: &|id| manager.get(id),
@@ -243,6 +257,7 @@ pub async fn suggested_ops_list(app: AppHandle) -> Result<Vec<SuggestedSweepView
                 },
                 destination_state,
             );
+            facts.destination_lands_on = lands_on;
             let server = summary
                 .server
                 .as_ref()
@@ -258,6 +273,7 @@ pub async fn suggested_ops_list(app: AppHandle) -> Result<Vec<SuggestedSweepView
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct GroupReadFacts {
     destination_state: DestinationState,
+    destination_lands_on: Option<String>,
     source_volume_name: Option<String>,
     destination_volume_name: Option<String>,
     runs_as: Option<RunsAs>,
@@ -293,6 +309,7 @@ fn read_facts(group: &ProposalGroup, volumes: VolumeFacts<'_>, destination_state
     let source = (volumes.registered)(&group.source_volume_id);
     GroupReadFacts {
         destination_state,
+        destination_lands_on: None,
         source_volume_name: name_of(&group.source_volume_id),
         destination_volume_name: destination_volume_id_of(group).and_then(name_of),
         runs_as: runs_as(group.verb, source.as_deref()),
@@ -437,15 +454,17 @@ fn to_group_view(
         rationale: group.rationale,
         source_volume_id: group.source_volume_id,
         source_volume_name: facts.source_volume_name,
-        destination: group.destination,
+        destination: group.destination.map(AppPathBuf::into_string),
         destination_volume_name: facts.destination_volume_name,
         destination_volume_id,
         source_folder: group.source_folder,
         reversible: group.reversible,
         runs_as: facts.runs_as,
         destination_state: facts.destination_state,
+        destination_lands_on: facts.destination_lands_on,
         live_op_count: summary.live_op_count,
         total_op_count: summary.total_op_count,
+        retired_op_count: summary.retired_op_count,
         from_selector: group.selector.is_some(),
         server,
     }
@@ -521,12 +540,14 @@ async fn destination_state(group: &ProposalGroup) -> DestinationState {
             }
         };
     };
+    // Already the app path the store typed (`typed_place`), its `..`s answered by the MCP
+    // path door when the proposal was made, so it goes to the volume as is.
     let budget = io_budget(volume.connection_state(), DESTINATION_CHECK_TIMEOUT);
     let answer = timeout_detached_typed(
         budget,
         || DestinationGap::TimedOut,
         DestinationGap::Panicked,
-        async move { Ok(volume.get_metadata(Path::new(&destination)).await) },
+        async move { Ok(volume.get_metadata(&destination).await) },
     )
     .await;
     match answer {
@@ -557,6 +578,49 @@ async fn destination_state(group: &ProposalGroup) -> DestinationState {
             );
             DestinationState::Unknown
         }
+    }
+}
+
+/// The place a write into the group's destination really lands, when a link leads it off the
+/// volume its text names (`tools/agent_path.rs::write_lands_off_volume`), for every verb whose
+/// card shows a destination. A rename's parent is where its rows already are, so it's not asked.
+/// Bounded by the registry host's own resolve deadline, its blocking walk off the async threads.
+async fn destination_lands_on(group: &ProposalGroup) -> Landing {
+    if matches!(
+        group.verb,
+        ProposalVerb::Rename | ProposalVerb::Trash | ProposalVerb::Delete
+    ) {
+        return Landing::AsNamed;
+    }
+    let Some(destination) = group.destination.as_ref() else {
+        return Landing::AsNamed;
+    };
+    let landing =
+        crate::tools::agent_path::write_lands_off_volume(destination, &crate::go_to_path::AppHost::registry()).await;
+    match &landing {
+        Landing::AsNamed => {}
+        Landing::OffVolume(_) => log::info!(
+            target: "agent::suggested_ops",
+            "group {}: its destination leads through a link onto another volume",
+            group.id
+        ),
+        Landing::Unchecked => log::debug!(
+            target: "agent::suggested_ops",
+            "group {}: the link walk under its destination didn't finish in time",
+            group.id
+        ),
+    }
+    landing
+}
+
+/// The destination's state and where it really lands, from both checks. A link walk that didn't
+/// finish leaves where the files land unknown, as a destination check past its deadline does:
+/// the card says it couldn't check, ❌ never the drive its text names.
+fn with_landing(destination_state: DestinationState, landing: Landing) -> (DestinationState, Option<String>) {
+    match landing {
+        Landing::AsNamed => (destination_state, None),
+        Landing::OffVolume(physical) => (destination_state, Some(physical.into_string())),
+        Landing::Unchecked => (DestinationState::Unknown, None),
     }
 }
 
@@ -595,9 +659,12 @@ pub enum ApprovalResultView {
     /// or server nobody connected is `source_not_connected`, a drive that left is
     /// `source_no_longer_connected`.
     Refused { error: WriteOperationError },
-    /// Every file was gone or unreadable by the time the user approved, so there was nothing
-    /// to run.
+    /// No file answered its stat by the time the user approved (at least one didn't answer, so
+    /// "gone" would be a guess), so there was nothing to run.
     NothingToRun,
+    /// Every file was gone from its path by the time the user approved: another suggestion or
+    /// app renamed, moved, or deleted it. Nothing ran.
+    SourcesGone,
     /// The selection left nothing to run (an "only these" with no files ticked). Nothing was
     /// recorded or claimed; the group stays `pending` with the last review's selection.
     NothingSelected,
@@ -693,7 +760,9 @@ fn refusal_view(refusal: ApprovalRefusal) -> ApprovalResultView {
         ApprovalRefusal::SourceUnavailable(error)
         | ApprovalRefusal::Engine(error)
         | ApprovalRefusal::Rename(RenameStartError::Engine { error }) => ApprovalResultView::Refused { error },
-        ApprovalRefusal::Rename(RenameStartError::NothingToRename) => ApprovalResultView::NothingToRun,
+        ApprovalRefusal::NothingToRun(NothingLeft::Gone) => ApprovalResultView::SourcesGone,
+        ApprovalRefusal::NothingToRun(NothingLeft::Unreadable)
+        | ApprovalRefusal::Rename(RenameStartError::NothingToRename) => ApprovalResultView::NothingToRun,
         ApprovalRefusal::Rename(RenameStartError::NotInOneFolder) => {
             log::warn!(target: "agent::suggested_ops", "a stored rename group spans folders, so it can't start");
             ApprovalResultView::CouldNotStart

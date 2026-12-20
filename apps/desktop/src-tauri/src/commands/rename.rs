@@ -35,8 +35,8 @@ use cmdr_operations::{
 #[specta::specta]
 pub async fn move_to_trash(path: String, initiator: cmdr_operation_log::types::Initiator) -> Result<(), MutationError> {
     let engine = operations().map_err(refuse_instant_not_installed)?;
-    let expanded = expand_tilde(&path);
-    let path_buf = PathBuf::from(&expanded);
+    // Read at the command edge (`wire_path`): a `..` refuses before anything goes.
+    let path_buf = crate::commands::wire_path::checked(&expand_tilde(&path))?;
 
     // Defensive registration with the downloads watcher's ignore set; no-ops
     // outside ~/Downloads.
@@ -67,8 +67,7 @@ pub async fn move_to_trash(path: String, initiator: cmdr_operation_log::types::I
 #[tauri::command]
 #[specta::specta]
 pub async fn get_trash_dir(path: String) -> Result<Option<String>, MutationError> {
-    let expanded = expand_tilde(&path);
-    let path_buf = PathBuf::from(&expanded);
+    let path_buf = crate::commands::wire_path::checked(&expand_tilde(&path))?;
 
     match tokio::time::timeout(
         Duration::from_secs(2),
@@ -96,11 +95,12 @@ pub async fn check_rename_permission(path: String, volume_id: Option<String>) ->
     let engine = operations().map_err(refuse_instant_not_installed)?;
     let volume_id_str = volume_id.unwrap_or_else(|| crate::volumes::local_volume_id_for_path(&path));
 
-    // Non-local volume paths are volume-relative; never tilde-expand them.
+    // Non-local volume paths are volume-relative; never tilde-expand them. Read at the edge
+    // like every engine start's source: a `..` refuses, the rest goes on as sent.
     let path_buf = if volume_id_str == "root" {
-        PathBuf::from(expand_tilde(&path))
+        crate::commands::wire_path::checked(&expand_tilde(&path))?
     } else {
-        PathBuf::from(&path)
+        crate::commands::wire_path::checked(&path)?
     };
 
     timeout_detached_typed(
@@ -215,12 +215,17 @@ pub(crate) async fn rename_file_replying(
     let engine = operations().map_err(refuse_instant_not_installed)?;
     let volume_id_str = volume_id.unwrap_or_else(|| crate::volumes::local_volume_id_for_path(&from));
 
-    let (from_path, to_path) = if volume_id_str != "root" {
+    let (from, to) = if volume_id_str != "root" {
         // Non-local volume paths are volume-relative; never tilde-expand them.
-        (PathBuf::from(&from), PathBuf::from(&to))
+        (from, to)
     } else {
-        (PathBuf::from(expand_tilde(&from)), PathBuf::from(expand_tilde(&to)))
+        (expand_tilde(&from), expand_tilde(&to))
     };
+    // Read at the edge as app paths, like every start's: a `..` refuses. The target goes
+    // through `RenameTarget::read`, which refuses a new name of `.` or `..` in the rules'
+    // own words before the reading could fold it away (#1229).
+    let from_path = crate::commands::wire_path::start_path(&from)?;
+    let to_path = cmdr_operations::RenameTarget::read(&to, |text| Ok(crate::commands::wire_path::start_path(text)?))?;
 
     // Detached: the deadline bounds the FE's wait, not the rename. On MTP the
     // rename is a PTP `SetObjectPropValue`, and dropping it mid-transaction
@@ -237,6 +242,7 @@ pub(crate) async fn rename_file_replying(
 mod tests {
     use super::*;
     use crate::test_support::TestDir;
+    use cmdr_fs::app_path;
     use std::fs;
 
     fn create_test_dir(name: &str) -> TestDir {
@@ -247,17 +253,12 @@ mod tests {
     /// `volume_id = None` (→ "root") exercises the managed path's local branch,
     /// the same one production hits. Idempotent via `register_if_absent`.
     fn ensure_root_volume() {
-        use crate::file_system::volume::manager::get_volume_manager;
-        use cmdr_local::LocalPosixVolume;
-        use std::sync::Arc;
-        get_volume_manager().register_if_absent(
-            "root",
-            Arc::new(LocalPosixVolume::local_folder(
-                "Test root",
-                "/",
-                crate::volume_host::host(),
-            )),
-        );
+        crate::test_support::ensure_scratch_root_volume();
+    }
+
+    /// A fixture path as the wire text a pane sends: its app path.
+    fn wire(path: &std::path::Path) -> String {
+        crate::test_support::native_app_path(path).as_str().to_string()
     }
 
     // ========================================================================
@@ -400,16 +401,16 @@ mod tests {
         use crate::file_system::volume::manager::get_volume_manager;
         use crate::file_system::volume::{InMemoryVolume, Volume};
         use crate::test_support::SlowVolume;
-        use std::path::Path;
+
         use std::sync::Arc;
 
         let mut inner = InMemoryVolume::new("Slow NAS");
         if let Some(state) = state {
             inner = inner.with_connection_state(state);
         }
-        inner.create_directory(Path::new("/docs")).await.unwrap();
-        inner.create_file(Path::new("/docs/old.txt"), b"old").await.unwrap();
-        inner.create_file(Path::new("/docs/taken.txt"), b"taken").await.unwrap();
+        inner.create_directory(app_path!("/docs")).await.unwrap();
+        inner.create_file(app_path!("/docs/old.txt"), b"old").await.unwrap();
+        inner.create_file(app_path!("/docs/taken.txt"), b"taken").await.unwrap();
         get_volume_manager().register_if_absent(volume_id, Arc::new(SlowVolume::new(inner, delay)));
     }
 
@@ -444,13 +445,13 @@ mod tests {
         use crate::file_system::volume::{ConnectionState, InMemoryVolume, Volume};
         use crate::test_support::SlowVolume;
         use cmdr_operations::testing::MutationSettledOutcome;
-        use std::path::Path;
+
         use std::sync::Arc;
 
         let volume_id = "smb-slow-rename-live-test";
         let inner = InMemoryVolume::new("Slow NAS").with_connection_state(ConnectionState::Direct);
-        inner.create_directory(Path::new("/docs")).await.unwrap();
-        inner.create_file(Path::new("/docs/old.txt"), b"old").await.unwrap();
+        inner.create_directory(app_path!("/docs")).await.unwrap();
+        inner.create_file(app_path!("/docs/old.txt"), b"old").await.unwrap();
         let volume = Arc::new(SlowVolume::renaming_slowly(inner, Duration::from_secs(6)));
         get_volume_manager().register_if_absent(volume_id, volume.clone());
 
@@ -473,7 +474,7 @@ mod tests {
         let settled = rx.await.expect("the rename settles");
         assert_eq!(settled.pending_id, pending_id);
         assert!(matches!(settled.outcome, MutationSettledOutcome::Landed), "{settled:?}");
-        assert!(volume.exists(Path::new("/docs/new.txt")).await);
+        assert!(volume.exists(app_path!("/docs/new.txt")).await);
     }
 
     /// The other side of the bound: a volume with no session of its own (a
@@ -528,8 +529,8 @@ mod tests {
         let new = tmp.join("new.txt");
         fs::write(&old, "content").unwrap();
         let result = rename_file_replying(
-            old.to_string_lossy().to_string(),
-            new.to_string_lossy().to_string(),
+            wire(&old),
+            wire(&new),
             false,
             None,
             cmdr_operation_log::types::Initiator::User,
@@ -551,8 +552,8 @@ mod tests {
         fs::write(&old, "old").unwrap();
         fs::write(&new, "new").unwrap();
         let result = rename_file_replying(
-            old.to_string_lossy().to_string(),
-            new.to_string_lossy().to_string(),
+            wire(&old),
+            wire(&new),
             false,
             None,
             cmdr_operation_log::types::Initiator::User,
@@ -575,8 +576,8 @@ mod tests {
         fs::write(&old, "new content").unwrap();
         fs::write(&new, "old content").unwrap();
         let result = rename_file_replying(
-            old.to_string_lossy().to_string(),
-            new.to_string_lossy().to_string(),
+            wire(&old),
+            wire(&new),
             true,
             None,
             cmdr_operation_log::types::Initiator::User,

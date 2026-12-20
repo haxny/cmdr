@@ -16,6 +16,10 @@
   "@ui.menuBar.label": {
     "sourceHash": "2d9de7e"
   },
+  "ui.mainMenu.label": "Главное меню",
+  "@ui.mainMenu.label": {
+    "sourceHash": "45c892d"
+  },
   "ui.demoDrop.overBudget": "Демо вмещает до {budgetText} ваших файлов за одно посещение, поэтому {count, plural, one {не поместился {countText} объект} few {не поместилось {countText} объекта} many {не поместилось {countText} объектов} other {не поместилось {countText} объекта}}.",
   "@ui.demoDrop.overBudget": {
     "sourceHash": "9a11992"
@@ -23,6 +27,34 @@
   "ui.demoArchive.notBrowsable": "В этом демо нельзя заходить в архивы. В настоящем приложении архивы можно просматривать, редактировать и распаковывать, а еще сжимать файлы.",
   "@ui.demoArchive.notBrowsable": {
     "sourceHash": "760091f"
+  },
+  "ui.demoDesktopOnly.filePicker": "Это демо не может открыть окно выбора файлов на вашем компьютере. В настоящем приложении оно откроется, и вы сможете выбрать файл или папку.",
+  "@ui.demoDesktopOnly.filePicker": {
+    "sourceHash": "8a28292"
+  },
+  "ui.demoDesktopOnly.revealFolder": "Это демо не может открывать папки на вашем компьютере. В настоящем приложении это покажет папку в вашем файловом менеджере.",
+  "@ui.demoDesktopOnly.revealFolder": {
+    "sourceHash": "27ef83e"
+  },
+  "ui.demoDesktopOnly.quit": "Это демо работает во вкладке браузера, поэтому завершить его нельзя. Закройте вкладку, когда закончите.",
+  "@ui.demoDesktopOnly.quit": {
+    "sourceHash": "c971af5"
+  },
+  "ui.demoQuestion.no": "Нет",
+  "@ui.demoQuestion.no": {
+    "sourceHash": "1ea442a"
+  },
+  "ui.demoQuestion.yes": "Да",
+  "@ui.demoQuestion.yes": {
+    "sourceHash": "85a39ab"
+  },
+  "ui.demoWindow.maximize": "Развернуть",
+  "@ui.demoWindow.maximize": {
+    "sourceHash": "fba6c2c"
+  },
+  "ui.demoWindow.restore": "Свернуть в окно",
+  "@ui.demoWindow.restore": {
+    "sourceHash": "a76e13b"
   },
   "ui.popover.defaultAriaLabel": "Параметры",
   "@ui.popover.defaultAriaLabel": {

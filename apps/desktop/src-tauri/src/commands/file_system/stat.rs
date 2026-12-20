@@ -34,9 +34,15 @@ const STAT_PATHS_TIMEOUT: Duration = Duration::from_secs(2);
 pub fn stat_paths_kinds_blocking(paths: &[String]) -> Vec<Option<bool>> {
     paths
         .iter()
-        .map(|p| match std::fs::symlink_metadata(Path::new(p)) {
-            Ok(meta) => Some(meta.is_dir()),
-            Err(_) => None,
+        .map(|p| {
+            // Read at the command edge (`wire_path`): `x/link/` stats the link, and a
+            // `..` is refused (logged as the sender bug it is), so its kind is unknown.
+            // Text that's no app path (an MTP-shaped pasteboard string) stats as sent.
+            let meta = match crate::commands::wire_path::app_path(p).ok()? {
+                Some(path) => std::fs::symlink_metadata(path.to_native().ok()?),
+                None => std::fs::symlink_metadata(Path::new(p)),
+            };
+            meta.ok().map(|meta| meta.is_dir())
         })
         .collect()
 }
@@ -69,11 +75,19 @@ pub async fn stat_paths_kinds(paths: Vec<String>) -> TimedOut<Vec<Option<bool>>>
     // beyond the archive half's extension check.
     if !result.timed_out {
         for (kind, path) in result.data.iter_mut().zip(paths.iter()) {
-            if kind.is_some() || !crate::file_system::volume::manager::path_routes_over_its_parent(Path::new(path)) {
+            // A `..` was refused (and logged) above, and stays unknown.
+            if kind.is_some() || crate::commands::wire_path::has_dot_dot_name(path) {
                 continue;
             }
+            if !crate::commands::wire_path::routes_over_its_parent(path) {
+                continue;
+            }
+            // Text that's no app path has no route to ask (its `symlink_metadata` answered).
+            let Ok(Some(app_path)) = crate::commands::wire_path::app_path(path) else {
+                continue;
+            };
             let resolved = crate::file_system::volume::manager::get_volume_manager()
-                .resolve(crate::file_system::volume::DEFAULT_VOLUME_ID, Path::new(path))
+                .resolve(crate::file_system::volume::DEFAULT_VOLUME_ID, &app_path)
                 .await;
             if let Some(volume) = resolved.volume
                 && let Ok(is_dir) = volume.is_directory(&resolved.path).await
@@ -175,28 +189,31 @@ mod tests {
     /// recovery branch left them with.
     #[tokio::test]
     async fn a_path_in_a_repos_history_recovers_its_kind_from_the_portal() {
-        use crate::file_system::volume::manager::get_volume_manager;
         use cmdr_git::test_fixtures::{Fixture, cleanup, temp_dir};
-        use cmdr_local::LocalPosixVolume;
-        use std::sync::Arc;
-
         let dir = temp_dir("stat_kinds", "snapshot");
         let mut fixture = Fixture::init(dir.clone());
         fixture.commit_file("README.md", b"hello\n", "initial");
         fixture.commit_file("scripts/run.sh", b"#!/bin/sh\n", "a script in a folder");
 
         // `stat` resolves against the default volume, so the repo has to be on it.
-        get_volume_manager().register_if_absent(
-            crate::file_system::volume::DEFAULT_VOLUME_ID,
-            Arc::new(LocalPosixVolume::local_folder("Root", "/", crate::volume_host::host())),
-        );
+        crate::test_support::ensure_scratch_root_volume();
         crate::file_system::git::wiring::set_virtual_portal_enabled(true);
 
-        let canonical = fs::canonicalize(&dir).expect("canonical repo root");
+        // macOS resolves the scratch folder's `/var` link; Windows' canonical form is a verbatim
+        // `\\?\` path no pane shows, and its scratch folder is already spelled long.
+        let canonical = if cfg!(windows) {
+            dir.clone()
+        } else {
+            fs::canonicalize(&dir).expect("canonical repo root")
+        };
         let snapshot = canonical.join(".git/branches/main");
         let result = stat_paths_kinds(vec![
-            snapshot.join("README.md").to_string_lossy().into_owned(),
-            snapshot.join("scripts").to_string_lossy().into_owned(),
+            crate::test_support::native_app_path(snapshot.join("README.md"))
+                .as_str()
+                .to_string(),
+            crate::test_support::native_app_path(snapshot.join("scripts"))
+                .as_str()
+                .to_string(),
         ])
         .await;
 
@@ -208,5 +225,28 @@ mod tests {
         );
 
         cleanup(&dir);
+    }
+
+    /// A wire path a listing never builds, read at the command edge (`wire_path`): a
+    /// trailing `/` is dropped, so `x/link/` stats the LINK (a non-folder), ❌ never
+    /// the target `symlink_metadata` followed it to; and `x/link/../y` is refused
+    /// (unknown), ❌ never `real/y`, the link TARGET's sibling the OS's `..` reached.
+    /// Was the OS's answer for both until the edge took `from_wire`. #1225.
+    #[cfg(unix)] // POSIX symlinks and the OS's own `..` through one.
+    #[test]
+    fn a_trailing_slash_names_the_link_and_a_dot_dot_is_refused() {
+        let tmp = test_dir("wire_shapes");
+        fs::create_dir_all(tmp.join("real/inner")).unwrap();
+        fs::write(tmp.join("real/y"), b"real").unwrap();
+        fs::create_dir_all(tmp.join("x/y")).unwrap();
+        std::os::unix::fs::symlink("../real/inner", tmp.join("x/link")).unwrap();
+        let wire = |rel: &str| format!("{}/{rel}", tmp.to_string_lossy());
+
+        let kinds = stat_paths_kinds_blocking(&[wire("x/link"), wire("x/link/"), wire("x/link/../y"), wire("x/y")]);
+        assert_eq!(
+            kinds,
+            vec![Some(false), Some(false), None, Some(true)],
+            "the link, the link again with its slash dropped, the `..` refused, and the folder `x/y`"
+        );
     }
 }

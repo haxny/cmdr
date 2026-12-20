@@ -123,14 +123,12 @@ pub(crate) fn volume_kind(volume_id: &str) -> Option<IndexVolumeKind> {
 /// Matches by the volume id's device-id half (robust `rsplit` via
 /// `cmdr_fs::volume::mtp_ids`, so a `:` in a serial device id doesn't mis-key), NOT a raw
 /// prefix — `mtp-AA` must not match `mtp-AAB:1`.
-#[cfg(any(target_os = "macos", target_os = "linux"))]
 pub(crate) fn registered_mtp_volume_ids_for_device(device_id: &str) -> Vec<String> {
     mtp_volume_ids_on(&INDEX_REGISTRY, device_id)
 }
 
 /// [`registered_mtp_volume_ids_for_device`] against a registry passed in, so a
 /// test can drive it through a poisoned lock of its own.
-#[cfg(any(target_os = "macos", target_os = "linux"))]
 pub(super) fn mtp_volume_ids_on(reg: &Registry, device_id: &str) -> Vec<String> {
     reg.lock_ignore_poison()
         .keys()
@@ -253,6 +251,29 @@ pub(crate) fn is_being_torn_down(volume_id: &str) -> bool {
         )
         | None => false,
     }
+}
+
+/// Whether `volume_id` is paused for disk space and the host still says the disk is
+/// low: then only its waiter (`space_pause.rs`) may restart it (cmdr-reports#118).
+/// Any other start (a launch's auto-start, a user's enable, a search walk standing a
+/// writer up) would take the slot over, hit the same low disk on its first write,
+/// and pause again, each one also doubling the waiter's backoff. Once the host says
+/// there's room, an ordinary start goes ahead at once, so a user who frees space or
+/// lowers the threshold doesn't wait out the backoff.
+///
+/// Asks the registry first, so the host's reading (a local `statfs` at worst) is
+/// taken only for a paused volume, and never under the lock.
+///
+/// ⚠️ Lives here, ❌ not in `space_pause.rs`: re-exporting from there gives `state`
+/// an edge into `space_pause`, which reaches `resources::memory_watchdog`, which
+/// reaches back into `state`, and that pulled the watchdog into the accepted
+/// lifecycle tangle (`module-cycles`).
+pub(in crate::indexing::lifecycle) fn stays_paused_for_space(volume_id: &str) -> bool {
+    let paused = matches!(
+        INDEX_REGISTRY.lock_ignore_poison().get(volume_id).map(|i| &i.phase),
+        Some(IndexPhase::Paused { .. })
+    );
+    paused && crate::indexing::host::policy::current().index_storage_low()
 }
 
 /// Whether a volume's index is in the `Failed` phase (its DB died with a fatal

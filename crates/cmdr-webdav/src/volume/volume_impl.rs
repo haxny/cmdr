@@ -2,9 +2,10 @@
 //! the modules that do the work. Every answer here is deliberate: a default this
 //! backend accepts silently is a promise it may not be able to keep.
 
+use cmdr_fs::app_path::AppPath;
+use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::volume::Presence;
 use std::ops::ControlFlow;
-use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
@@ -65,8 +66,10 @@ impl Volume for WebdavVolume {
         &self.name
     }
 
-    fn root(&self) -> &Path {
-        self.root.app_root()
+    /// The root in the exact text every row and saved tab already carries, which is
+    /// `RemoteRoot::app_root`'s (its typed twin `app` is canonical and could differ).
+    fn root(&self) -> &AppPath {
+        self.root.app_root().app()
     }
 
     fn as_any(&self) -> &dyn std::any::Any {
@@ -91,34 +94,34 @@ impl Volume for WebdavVolume {
 
     fn list_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
-        Box::pin(self.noting(self.list_directory_impl(path, on_progress, None)))
+        Box::pin(async move { self.noting(self.list_directory_impl(path, on_progress, None)).await })
     }
 
     fn list_directory_with_cancel<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
         cancel: Option<&'a CancellationToken>,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
-        Box::pin(self.noting(self.list_directory_impl(path, on_progress, cancel)))
+        Box::pin(async move { self.noting(self.list_directory_impl(path, on_progress, cancel)).await })
     }
 
     fn get_metadata<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
-        Box::pin(self.noting(self.get_metadata_impl(path)))
+        Box::pin(async move { self.noting(self.get_metadata_impl(path)).await })
     }
 
     /// Kept rather than taken from the trait default: the default routes through
     /// `Volume::get_metadata`, which is `noting`-wrapped, so a bare existence
     /// probe on a dropped link would report a connection transition and drive a
     /// reconnect. An existence question stays a question.
-    fn presence<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = Presence> + Send + 'a>> {
-        Box::pin(self.presence_impl(path))
+    fn presence<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = Presence> + Send + 'a>> {
+        Box::pin(async move { self.presence_impl(path).await })
     }
 
     // ── The byte path ────────────────────────────────────────────────
@@ -156,7 +159,7 @@ impl Volume for WebdavVolume {
     /// WebDAV has no added date.
     fn supported_dates<'a>(
         &'a self,
-        _path: &'a Path,
+        _path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = cmdr_fs::volume::SupportedDates> + Send + 'a>> {
         Box::pin(async { cmdr_fs::volume::SupportedDates::CREATED })
     }
@@ -167,7 +170,7 @@ impl Volume for WebdavVolume {
     /// change nothing).
     fn apply_metadata<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         carried: &'a CarriedMetadata,
         modified: Option<std::time::SystemTime>,
     ) -> Pin<Box<dyn Future<Output = MetadataReport> + Send + 'a>> {
@@ -181,14 +184,14 @@ impl Volume for WebdavVolume {
                 Ok(false) => {
                     log::warn!(
                         "WebdavVolume::apply_metadata: the server refused the dates of {}",
-                        LogPrivate::path(path)
+                        LogPrivate::path(path.as_str())
                     );
                     ClassOutcome::Refused
                 }
                 Err(e) => {
                     log::warn!(
                         "WebdavVolume::apply_metadata: {} keeps the server's dates, not the source's: {e}",
-                        LogPrivate::path(path),
+                        LogPrivate::path(path.as_str()),
                         e = LogError(&e)
                     );
                     ClassOutcome::Refused
@@ -210,7 +213,7 @@ impl Volume for WebdavVolume {
     )]
     fn open_read_stream<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
         Box::pin(self.noting(async move {
             let stream = self.open_read_stream_impl(path, 0).await?;
@@ -227,7 +230,7 @@ impl Volume for WebdavVolume {
     )]
     fn open_read_stream_with_hint<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         size_hint: Option<u64>,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
         Box::pin(self.noting(async move {
@@ -242,7 +245,7 @@ impl Volume for WebdavVolume {
     )]
     fn open_read_stream_at_offset<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         offset: u64,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
         Box::pin(self.noting(async move {
@@ -257,11 +260,11 @@ impl Volume for WebdavVolume {
     )]
     fn read_range<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         offset: u64,
         len: usize,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<u8>, VolumeError>> + Send + 'a>> {
-        Box::pin(self.noting(self.read_range_impl(path, offset, len)))
+        Box::pin(async move { self.noting(self.read_range_impl(path, offset, len)).await })
     }
 
     // ── The write path ───────────────────────────────────────────────
@@ -273,25 +276,25 @@ impl Volume for WebdavVolume {
     /// ❗ The refusal is `If-None-Match: *`'s, not a check of ours.
     fn create_file<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         content: &'a [u8],
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
-        Box::pin(self.noting(self.create_file_impl(path, content)))
+        Box::pin(async move { self.noting(self.create_file_impl(path, content)).await })
     }
 
     fn create_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
-        Box::pin(self.noting(self.create_directory_impl(path)))
+        Box::pin(async move { self.noting(self.create_directory_impl(path)).await })
     }
 
     /// ❗ Overridden: the trait default spends one `exists()` per ancestor.
     fn create_directory_all<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<DirectoryCreation, VolumeError>> + Send + 'a>> {
-        Box::pin(self.noting(self.create_directory_all_impl(path)))
+        Box::pin(async move { self.noting(self.create_directory_all_impl(path)).await })
     }
 
     /// MKCOL refuses an occupied name with 405 (RFC 4918 § 9.3.1), so the
@@ -307,17 +310,17 @@ impl Volume for WebdavVolume {
         true
     }
 
-    fn delete<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
-        Box::pin(self.noting(self.delete_impl(path)))
+    fn delete<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
+        Box::pin(async move { self.noting(self.delete_impl(path)).await })
     }
 
     fn rename<'a>(
         &'a self,
-        from: &'a Path,
-        to: &'a Path,
+        from: &'a AppPath,
+        to: &'a AppPath,
         force: bool,
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
-        Box::pin(self.noting(self.rename_impl(from, to, force)))
+        Box::pin(async move { self.noting(self.rename_impl(from, to, force)).await })
     }
 
     /// ❗ `write_is_single_shot` keeps its `false` default, so the transfer
@@ -326,7 +329,7 @@ impl Volume for WebdavVolume {
     /// plain `PUT` (`writes.rs`).
     fn write_from_stream<'a>(
         &'a self,
-        dest: &'a Path,
+        dest: &'a AppPath,
         mode: WriteMode,
         length: StreamLength,
         stream: Box<dyn VolumeReadStream>,
@@ -348,46 +351,49 @@ impl Volume for WebdavVolume {
     fn notify_mutation<'a>(
         &'a self,
         _volume_id: &'a str,
-        parent_path: &'a Path,
+        parent_path: &'a AppPath,
         mutation: MutationEvent,
     ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
-        Box::pin(patching::patch_mutation(self, parent_path, mutation))
+        Box::pin(async move { patching::patch_mutation_at(self, parent_path, mutation).await })
     }
 
     // ── Scanning, before a copy runs ─────────────────────────────────
 
     fn scan_for_copy<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<CopyScanResult, VolumeError>> + Send + 'a>> {
-        Box::pin(self.noting(scan_walk::scan_one(self, path)))
+        Box::pin(async move { self.noting(scan_walk::scan_one_at(self, path)).await })
     }
 
     fn scan_for_copy_batch_with_boundary<'a>(
         &'a self,
-        paths: &'a [PathBuf],
+        paths: &'a [AppPathBuf],
         boundary: &'a ScanBoundary<'a>,
     ) -> Pin<Box<dyn Future<Output = Result<BatchScanResult, VolumeError>> + Send + 'a>> {
-        Box::pin(self.noting(scan_walk::scan_trees(self, paths, boundary)))
+        Box::pin(async move { self.noting(scan_walk::scan_trees_at(self, paths, boundary)).await })
     }
 
     fn scan_for_conflicts<'a>(
         &'a self,
         source_items: &'a [SourceItemInfo],
-        dest_path: &'a Path,
+        dest_path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<ScanConflict>, VolumeError>> + Send + 'a>> {
-        Box::pin(self.noting(scan_walk::scan_conflicts(self, source_items, dest_path)))
+        Box::pin(async move {
+            self.noting(scan_walk::scan_conflicts_at(self, source_items, dest_path))
+                .await
+        })
     }
 
     /// The server copies for itself (COPY), so duplicating a file inside one
     /// server sends no bytes over the link.
     fn copy_within<'a>(
         &'a self,
-        from: &'a Path,
-        to: &'a Path,
+        from: &'a AppPath,
+        to: &'a AppPath,
         on_progress: &'a (dyn Fn(u64, u64) -> ControlFlow<()> + Sync),
     ) -> Pin<Box<dyn Future<Output = Result<u64, VolumeError>> + Send + 'a>> {
-        Box::pin(self.noting(self.copy_within_impl(from, to, on_progress)))
+        Box::pin(async move { self.noting(self.copy_within_impl(from, to, on_progress)).await })
     }
 
     fn supports_copy_within(&self) -> bool {
@@ -462,7 +468,7 @@ impl Volume for WebdavVolume {
         false
     }
 
-    fn local_path(&self) -> Option<PathBuf> {
+    fn local_path(&self) -> Option<AppPathBuf> {
         None
     }
 
@@ -475,7 +481,7 @@ impl Volume for WebdavVolume {
         false
     }
 
-    fn listing_watch_coverage(&self, _path: &Path) -> WatchCoverage {
+    fn listing_watch_coverage(&self, _path: &AppPath) -> WatchCoverage {
         WatchCoverage::None
     }
 

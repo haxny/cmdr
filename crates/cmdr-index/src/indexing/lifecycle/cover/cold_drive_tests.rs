@@ -7,6 +7,7 @@
 //! ever ran). `tests.rs` next door drives the same walk over an index that already
 //! exists.
 
+use crate::indexing::paths::app_text::native_text;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -102,7 +103,7 @@ impl ColdDrive {
         volumes.register(
             volume_id,
             Arc::new(describe(
-                cmdr_fs::volume::InMemoryVolume::new("Cold").with_root(tree.path()),
+                cmdr_fs::volume::InMemoryVolume::new("Cold").with_root(native_text(tree.path()).into_owned()),
             )),
         );
         let events = Arc::new(crate::indexing::events::RecordingSink::new());
@@ -130,7 +131,7 @@ impl ColdDrive {
     }
 
     fn path(&self, relative: &str) -> String {
-        self.tree.path().join(relative).to_string_lossy().to_string()
+        native_text(&self.tree.path().join(relative)).to_string()
     }
 
     /// This drive's index database, whether or not anything has created it yet.
@@ -227,7 +228,7 @@ impl ColdDrive {
 }
 
 /// Create files named `{stem}-{n}.txt` in `dir` until `landed` says one of them
-/// (by file name) reached the index through the watcher, and return its name.
+/// (by filename) reached the index through the watcher, and return its name.
 ///
 /// ⚠️ **Why redo rather than wait longer**: a stream that was JUST started drops a
 /// change landing in its arming window outright, and a saturated `fseventsd` can

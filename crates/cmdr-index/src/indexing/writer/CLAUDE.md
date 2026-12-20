@@ -6,8 +6,8 @@ search-generation bump. Other areas point here.
 
 `mod.rs` the `WriteMessage` protocol + `IndexWriter` handle + `writer_loop`; `batch.rs` the implicit transaction;
 `entries.rs`, `delta.rs`, `aggregation.rs`, `repair/` (+ `deferred.rs` queue), `pending_rollups.rs`,
-`abandoned_retry.rs`, `maintenance.rs`, `space_guard.rs`, `probe_stats.rs`, `wait_probe.rs`, `flush_wait.rs`, one job
-each.
+`abandoned_retry.rs`, `maintenance.rs`, `vacuum.rs`, `space_guard.rs`, `probe_stats.rs`, `wait_probe.rs`,
+`flush_wait.rs`, one job each.
 
 ## Must-knows (all hold PER volume id)
 
@@ -29,8 +29,9 @@ each.
   Marks (`MarkDirsListed`) land BEFORE the aggregate. ❌ Never write `listed_epoch = 0` for a dir we listed but skipped.
 - **`Abandoned` is the one `unreadable_cause` Cmdr RETRIES** (`abandoned_retry.rs`, a persisted per-volume backoff armed
   by the mark). ❌ Never a flat retry, ❌ never clear `Denied`/`Declined`.
-- **Full-aggregate source is sender-declared (`source: Maps|Sql`), ❌ never sniffed.** `Maps` comes ONLY from a fresh
-  full scan; every other flow sends `Sql`. ❌ The subtree handler must not clear the accumulator.
+- **Full-aggregate source is sender-declared (`source: Maps|Sql`), ❌ never sniffed.** ONLY a fresh full scan sends
+  `Maps` or feeds the maps (`InsertEntriesV2`); other walks send `InsertSubtreeEntries` and `Sql`. ❌ The subtree
+  handler must not clear the accumulator.
 - **Partial aggregation borrows the maps READ-ONLY** and no-ops on empty maps with NO SQL fallback (load-bearing: a late
   pass must no-op); ❌ it never bumps the generation.
 - **`WRITER_GENERATION` bumps only for the search-feeding (root) writer** (`MutationTracker`), so an SMB/MTP write never
@@ -43,9 +44,7 @@ each.
   on an empty queue. Every new `WriteMessage` needs a `BatchRole`; a reply, emit, or pragma must be `Barrier`.
 - **`flush_blocking` ≠ settled**: it replies from inside the handler, before the end-of-iteration hourglass clear and
   `settle_the_ledger`. A test reading `dir_stats` back needs `tests::settle_the_writer`; ❌ never move the reply.
-- **The subtree handler QUEUES its ancestor roll-up** (`pending_rollups.rs`), drained at the caught-up point, because
-  repairing per message made a wide directory `O(width²)`. Safe: a repair recomputes from committed children. A quit
-  drains it; a crash mid-burst is a rescan we accept.
+- **The subtree handler QUEUES its ancestor roll-up** (`pending_rollups.rs`), drained when caught up, deepest first,
+  each dir ONCE, yielding to a waiting message. ❌ Never walk each chain alone: a shared wide ancestor goes `O(width²)`.
 
-Everything above in depth, plus the caught-up point, the heal, and maintenance: `DETAILS.md`. Read it before any
-non-trivial work here.
+Depth, the caught-up point, the heal, and maintenance: `DETAILS.md`; read it before non-trivial work here.

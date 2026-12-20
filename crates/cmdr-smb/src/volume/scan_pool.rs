@@ -42,6 +42,7 @@
 //! error (permission, not-found) is the same on any connection, so it's surfaced
 //! immediately, never retried.
 
+use cmdr_fs::app_path::AppPath;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Duration;
 
@@ -62,7 +63,6 @@ use cmdr_fs::volume::{Volume, VolumeError, VolumeReadStream};
 use smb2::client::tree::Tree;
 use smb2::types::SessionId;
 use smb2::{DirectoryReader, SmbClient};
-use std::path::Path;
 use std::sync::Arc;
 
 /// How many EXTRA sessions a scan opens. Four is the benchmarked sweet spot: the
@@ -495,7 +495,7 @@ impl SmbVolume {
     /// sibling member; surfaces a genuine per-directory error unchanged.
     pub(super) async fn list_directory_for_scan_impl(
         &self,
-        path: &Path,
+        path: &AppPath,
         cancel: Option<&tokio_util::sync::CancellationToken>,
     ) -> Result<Vec<FileEntry>, VolumeError> {
         let pool = { self.inner.scan_pool.read().await.clone() };
@@ -530,7 +530,7 @@ impl SmbVolume {
                     Err(e) => Err(ListingStop::Smb(e)),
                 };
                 match listed {
-                    Ok(entries) => return Ok(entries),
+                    Ok(listing) => return Ok(listing.into_entries()),
                     Err(ListingStop::Cancelled) => {
                         return Err(VolumeError::Cancelled("Listing cancelled".into()));
                     }
@@ -574,7 +574,7 @@ impl SmbVolume {
     /// machinery and connection-state signaling) owns streaming.
     pub(super) async fn open_read_stream_for_scan_impl(
         &self,
-        path: &Path,
+        path: &AppPath,
         size_hint: Option<u64>,
     ) -> Result<Box<dyn VolumeReadStream>, VolumeError> {
         if let Some(size) = size_hint

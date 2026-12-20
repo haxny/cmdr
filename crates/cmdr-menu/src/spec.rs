@@ -317,6 +317,10 @@ pub enum CheckRole {
     /// A View > Sort by column or order, checked while the focused pane asks for it. Kept in no
     /// field: `sort_checks::sync_sort_check_states` finds each one by id in `MenuState.sort_submenu`.
     Sort(SortCheck),
+    /// View > Show menu bar (Windows and Linux), checked while the page draws the bar. Kept in
+    /// `MenuState.show_menu_bar_checked`; its pick is a plain command (`view.toggleMenuBar`), since
+    /// no native item exists to toggle itself.
+    ShowMenuBar,
 }
 
 /// What one View > Sort by check item stands for. Its predicate, [`SortCheck::is_on`], lives with
@@ -406,6 +410,13 @@ pub const EVERY_PLATFORM: Platforms = PerPlatform {
 pub const MACOS_ONLY: Platforms = PerPlatform {
     macos: true,
     windows: false,
+    linux: false,
+};
+
+/// On macOS and Windows, for a feature Linux has no backend for yet ("Open terminal here").
+pub const MACOS_AND_WINDOWS: Platforms = PerPlatform {
+    macos: true,
+    windows: true,
     linux: false,
 };
 
@@ -553,6 +564,15 @@ pub const fn submenu(
 pub const fn macos_only(entry: Entry) -> Entry {
     Entry {
         on: MACOS_ONLY,
+        kind: entry.kind,
+    }
+}
+
+/// This row on macOS and Windows alone: a feature with no Linux backend yet, so Linux builds no
+/// row for it (the app's `menu/capability_rows_test.rs` keeps it in step with the capability).
+pub const fn macos_and_windows(entry: Entry) -> Entry {
+    Entry {
+        on: MACOS_AND_WINDOWS,
         kind: entry.kind,
     }
 }

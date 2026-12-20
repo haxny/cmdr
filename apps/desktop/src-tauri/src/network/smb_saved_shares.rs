@@ -59,8 +59,8 @@ pub struct MountedShare<'a> {
 /// Records a share Cmdr just mounted, with the volume id the mount itself has.
 ///
 /// A mount that doesn't say which volume it is (not an SMB mount, or one whose
-/// `statfs` didn't answer in time) is still recorded, without a place: the hub
-/// can list it, and the next mount fills the id in.
+/// `statfs` didn't answer in time) is still recorded, without a place: its share
+/// list can show it, and the next mount fills the id in.
 ///
 /// ❗ The first mount of a share whose server MOVED completes the move: its id is the
 /// one favorites and tabs re-key to (`server_move::smb::complete`). It is also the
@@ -71,7 +71,7 @@ pub async fn remember_mount(mounted: MountedShare<'_>) -> Option<String> {
         server_name: mounted.host_name.to_string(),
         share_name: mounted.share.to_string(),
         protocol: "smb".to_string(),
-        last_connected_at: chrono::Utc::now().to_rfc3339(),
+        last_connected_at: crate::timestamps::now_rfc3339(),
         last_connection_mode: if mounted.username.is_some() {
             ConnectionMode::Credentials
         } else {
@@ -124,11 +124,11 @@ pub async fn remember_mount_since(mounted: MountedShare<'_>, set_out: DialTicket
 }
 
 /// Records a share an ADD named (`smb://test_user_6@host/Container`), before anything
-/// mounted it: a row in the hub with no place yet.
+/// mounted it: a saved share with no place yet.
 ///
-/// ❗ Republishes the lists: the hub re-reads the saved stores on `volumes-changed`,
+/// ❗ Republishes the lists: the Servers list and share lists re-list on `volumes-changed`,
 /// and an Add that changed only a share's account changed no volume, so the row
-/// kept its old account until the pane left the hub.
+/// kept its old account until the pane re-listed.
 ///
 /// ❗ Contacts nothing: no mount went through, so the GUID probe skips the row
 /// (`smb_server_guid::rows_to_probe`) until one does. So it claims no connection
@@ -161,7 +161,7 @@ pub fn remember_named_share(host_name: &str, share: &str, username: Option<&str>
 /// is left exactly as it is. The server goes by the address the mount dialed, spelled the way a
 /// manual server is in the discovery list (`manual_servers::discovery_name`, so `localhost:11481`
 /// off 445), since nothing here knows a nicer name for it. ❗ That's the name a Cmdr mount of the
-/// same server files its shares under; a port-less one would list as a second server in the hub. The account's password lives in Finder's Keychain item, not Cmdr's,
+/// same server files its shares under; a port-less one would list as a second server in the Servers list. The account's password lives in Finder's Keychain item, not Cmdr's,
 /// so the first offline pick asks once through the sign-in sheet.
 ///
 /// Reads the mount table for `mount_path`, which the add gate just resolved as live. Runs inside
@@ -209,7 +209,7 @@ fn favorited_share_row(
         server_name: crate::network::manual_servers::discovery_name(server, port),
         share_name: share.to_string(),
         protocol: "smb".to_string(),
-        last_connected_at: chrono::Utc::now().to_rfc3339(),
+        last_connected_at: crate::timestamps::now_rfc3339(),
         last_connection_mode: if username.is_some() {
             ConnectionMode::Credentials
         } else {
@@ -330,12 +330,16 @@ pub async fn connect_saved_share(
     }
 }
 
-/// The password the Keychain holds for `username` on the host, or `None` when it
-/// holds none, holds another account's, or didn't answer in time.
+/// The password this session knows for `username` on the host, or `None` when it
+/// knows none, knows another account's, or the store didn't answer in time.
+///
+/// ❗ Through `keychain::read_server_credentials_once`, the memo the share list and a
+/// bare mount share: an account a sheet proved this session answers first, and the
+/// store itself is read at most once per server per session, hit or miss.
 async fn stored_password(host_name: &str, username: &str) -> Option<String> {
     let host = host_name.to_string();
     let stored = cmdr_fs::deadline::blocking_with_timeout(SECRET_STORE_LIMIT, None, move || {
-        keychain::get_credentials(&host, None).ok()
+        keychain::read_server_credentials_once(&host)
     })
     .await?;
     (stored.username == username).then_some(stored.password)

@@ -7,7 +7,7 @@
         WriteOperationError,
         ConflictResolution,
     } from '#lib/file-explorer/types.js'
-    import type { MacOnlyFiles, OpKind, RollbackSupport, SpaceShortfall } from '#lib/ipc/bindings.js'
+    import type { OsJunkFiles, OpKind, RollbackSupport, SpaceShortfall } from '#lib/ipc/bindings.js'
     import type { CompletionView, TransferCompletePayload } from '#lib/file-explorer/pane/dialog-props.js'
     import { getSetting } from '#lib/settings/index.js'
     import { isOperationLogRecording } from '#lib/operation-log/recording.js'
@@ -22,6 +22,7 @@
     import { createTransferProgressState } from './transfer-progress-state.svelte'
     import ModalDialog from '#lib/ui/ModalDialog.svelte'
     import Button from '#lib/ui/Button.svelte'
+    import { enterPressesFocusedButton } from '#lib/ui/dialog-keys.js'
     import { tooltip } from '#lib/tooltip/tooltip.js'
     import { useShortenMiddle } from '#lib/utils/shorten-middle-action.js'
     import Icon from '#lib/ui/Icon.svelte'
@@ -88,8 +89,8 @@
         /** Source filenames known to conflict at dest (from TransferDialog's pre-flight scan).
          *  Forwarded to the BE so it can bulk-skip them upfront under `Skip all`. */
         preKnownConflicts?: string[]
-        /** Copy, move, compress: the setup dialog's "Skip Mac-only hidden files" answer. */
-        macOnlyFiles?: MacOnlyFiles
+        /** Copy, move, compress: the setup dialog's "skip system clutter files" answer. */
+        osJunkFiles?: OsJunkFiles
         /** Copy only: `proceed` when the person chose "Copy anyway" after a space shortfall. */
         spaceShortfall?: SpaceShortfall
         /** Per-item sizes for trash progress (from scan or drive index, optional) */
@@ -140,7 +141,7 @@
         destVolumeId,
         conflictResolution,
         preKnownConflicts,
-        macOnlyFiles,
+        osJunkFiles,
         spaceShortfall,
         itemSizes,
         fileCount,
@@ -238,7 +239,7 @@
         destVolumeId,
         conflictResolution,
         preKnownConflicts,
-        macOnlyFiles,
+        osJunkFiles,
         spaceShortfall,
         itemSizes,
         fileCount,
@@ -514,7 +515,8 @@
 {#snippet actions()}
     {#if done !== null}
         <!-- The finished operation's buttons: Undo where the journal admits one,
-             and Close, which holds focus so Enter closes. An Undo that can't work
+             and Close, the default button, so Return closes (it also holds focus
+             where Return presses the focused button). An Undo that can't work
              yet (the journal row lands at `write-settled`) or at all is
              `aria-disabled` with the reason, ❌ never `disabled`, which would take
              the reason out of the tab order. -->
@@ -526,7 +528,7 @@
                 onclick={doneUndo.request}>{tString('fileOperations.transferProgress.undo')}</Button
             >
         {/if}
-        <Button variant="primary" autoFocus onclick={progress.closeDone}
+        <Button variant="primary" isDefault autoFocus={enterPressesFocusedButton()} onclick={progress.closeDone}
             >{tString('fileOperations.transferProgress.close')}</Button
         >
     {:else}
@@ -632,7 +634,8 @@
                 countText: formatInteger(filesTotal),
             })}
         {:else if isRollingBack}
-            {tString('fileOperations.transferProgress.titleRollingBack')}
+            <!-- What the cleanup does to the files: removes a copy's, carries a move's back. -->
+            {tString(reversalTitleKey(rollback.variant))}
         {:else if isCancelling || cancelEventReceived}
             {#if settleSlow}
                 {tString('fileOperations.transferProgress.titleCancellingSlow')}
@@ -781,6 +784,7 @@
                     etaSeconds={etaSecondsDisplay}
                     {stall}
                     {waitLine}
+                    outgrewTotals={progress.outgrewTotals}
                     countKind={progressCountKind(opKind, phase)}
                 />
             </div>

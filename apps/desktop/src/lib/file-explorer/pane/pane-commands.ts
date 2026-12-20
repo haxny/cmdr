@@ -11,7 +11,7 @@ import type { McpSelectMode, ConfirmDialogType } from '#lib/commands/index.js'
 import type { CursorItemDescription, ToolOpenAnswer, ToolOpenGate } from './entry-activation'
 import { routeTypingKey } from './type-to-jump-keys'
 import { readPressedRows } from './pressed-rows'
-import { capabilitiesFor } from './volume-capabilities'
+import { capabilitiesForPane } from './volume-capabilities'
 import { readSelectedPathsForCopy as readSelectedPathsForCopyFrom, type SelectedPathsRead } from './selected-paths-read'
 import {
   readSelectionAttachments as readSelectionAttachmentsFrom,
@@ -119,10 +119,15 @@ export function createPaneCommands(access: PaneAccess, dialogs: DialogState) {
    * the row the cursor just left. The entry's own `path` is the answer on every pane,
    * including search results, whose `currentPath` is an opaque `search-results://` URL.
    */
-  async function getFileAndPathUnderCursor(): Promise<{ path: string; filename: string } | null> {
+  async function getFileAndPathUnderCursor(): Promise<{
+    path: string
+    filename: string
+    iconId: string
+    isDirectory: boolean
+  } | null> {
     const entry = await access.getPaneRef(access.getFocusedPane())?.refreshCursorEntry()
     if (!entry || entry.name === '..') return null
-    return { path: entry.path, filename: entry.name }
+    return { path: entry.path, filename: entry.name, iconId: entry.iconId, isDirectory: entry.isDirectory }
   }
 
   /**
@@ -369,9 +374,7 @@ export function createPaneCommands(access: PaneAccess, dialogs: DialogState) {
    * ("Matching what is shown in the list…"). A snapshot pane is one whose kind
    * has no backend listing (`!caps.hasBackendListing`), read from the capability
    * defaults rather than a `volumeId === 'search-results'` string compare.
-   * The network kind is also `!hasBackendListing`, but its pane never opens the
-   * Selection dialog (NetworkMountView has no file list), so this stays a
-   * snapshot-only flag in practice.
+   * Only the search-results snapshot is `!hasBackendListing`.
    */
   async function getFocusedPaneEntries(): Promise<{
     entries: FileEntry[]
@@ -387,7 +390,8 @@ export function createPaneCommands(access: PaneAccess, dialogs: DialogState) {
     return {
       entries,
       cursorIndex,
-      isSnapshotPane: !capabilitiesFor(pane.getVolumeId()).hasBackendListing,
+      isSnapshotPane: !capabilitiesForPane(pane.getVolumeId(), access.getPanePath(access.getFocusedPane()))
+        .hasBackendListing,
     }
   }
 
@@ -403,7 +407,11 @@ export function createPaneCommands(access: PaneAccess, dialogs: DialogState) {
    */
   function resolveMultiRenameTarget(): MultiRenameSelection | null {
     const pane = access.getPaneRef(access.getFocusedPane())
-    if (!pane || !capabilitiesFor(pane.getVolumeId()).hasBackendListing) return null
+    if (
+      !pane ||
+      !capabilitiesForPane(pane.getVolumeId(), access.getPanePath(access.getFocusedPane())).hasBackendListing
+    )
+      return null
     const listingId = pane.getListingId()
     if (listingId === '') return null
     if (!pane.isRowStateReady()) {
@@ -462,12 +470,10 @@ export function createPaneCommands(access: PaneAccess, dialogs: DialogState) {
 
   /** Returns true when the cursor landed on the named item, false when it wasn't found. */
   async function moveCursorByName(paneRef: FilePaneAPI, name: string): Promise<boolean> {
-    const inNetwork: boolean = paneRef.isInNetworkView()
-    if (inNetwork) {
-      // Network views handle name lookup locally
-      const idx: number = paneRef.findNetworkItemIndex(name)
-      if (idx < 0) return false
-      await paneRef.setCursorIndex(idx)
+    // A kind's trailing action row ("Add server…") is no listing entry: the pane knows its index.
+    const trailingIndex = paneRef.trailingRowIndexNamed(name)
+    if (trailingIndex !== null) {
+      await paneRef.setCursorIndex(trailingIndex)
       return true
     }
     return moveCursorByNameInFileListing(paneRef, name)
@@ -518,8 +524,8 @@ export function createPaneCommands(access: PaneAccess, dialogs: DialogState) {
    * Behind ⌘R (`pane.refresh`) and the MCP refresh tool (a round-trip — throws on
    * failure so the adapter reports the real outcome).
    *
-   * The network browser has no listing to re-read, so there the refresh is a host
-   * re-scan instead. Everywhere else the re-read is the point: the whole reason a
+   * A failed listing has no listing to re-read, so there the refresh is a retry.
+   * Everywhere else the re-read is the point: the whole reason a
    * caller refreshes is "I think the cache is stale", and a bare `refreshView()`
    * only re-renders the same stale cache. Hence `force: true`, which also bypasses
    * the backend's watcher short-circuit — see `refresh_listing` in
@@ -529,8 +535,11 @@ export function createPaneCommands(access: PaneAccess, dialogs: DialogState) {
   async function refreshPane(): Promise<void> {
     const paneRef = access.getPaneRef(access.getFocusedPane())
     if (!paneRef) throw new Error('The focused pane is unavailable')
-    if (paneRef.isInNetworkView()) {
-      paneRef.refreshNetworkHosts()
+    // A failed listing holds no listing id (`listing-loader.ts::resetLoadingState`), so there's
+    // nothing to re-read: ⌘R does what the screen's Try again does. That covers any kind, a
+    // share list's sign-in and refusal screens included.
+    if (paneRef.getErrorState() === 'listing-failed') {
+      await paneRef.navigateToPath(paneRef.getCurrentPath())
       return
     }
     const listingId = paneRef.getListingId()
@@ -560,12 +569,6 @@ export function createPaneCommands(access: PaneAccess, dialogs: DialogState) {
     if (pane === 'both' || pane === 'right') {
       void access.getPaneRef('right')?.navigateToPath(access.getPanePath('right'))
     }
-  }
-
-  /** Refresh network hosts in the focused pane (used by ⌘R shortcut). */
-  function refreshNetworkHosts() {
-    const paneRef = access.getPaneRef(access.getFocusedPane())
-    paneRef?.refreshNetworkHosts()
   }
 
   /**
@@ -697,7 +700,6 @@ export function createPaneCommands(access: PaneAccess, dialogs: DialogState) {
     refreshPane,
     injectError,
     resetError,
-    refreshNetworkHosts,
     handleMcpSelect,
     handleMcpSelectNames,
   }

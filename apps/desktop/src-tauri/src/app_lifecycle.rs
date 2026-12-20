@@ -50,16 +50,12 @@ pub fn on_window_event(window: &Window, event: &tauri::WindowEvent) {
     // Main-window focus re-checks the FDA gate so the Downloads
     // watcher starts/stops on transitions. Covers the "user
     // toggled FDA in System Settings, came back to Cmdr" path
-    // without polling. Idempotent when nothing changed.
+    // without polling. Idempotent when nothing changed, and instant: the
+    // watcher arms on its own thread (#1538).
     if let tauri::WindowEvent::Focused(true) = event
         && window.label() == "main"
     {
-        if let Err(err) = downloads::refresh_runtime(window.app_handle()) {
-            log::warn!(
-                target: "downloads::watcher",
-                "Focus-driven gate re-check failed: {err}",
-            );
-        }
+        downloads::refresh_runtime(window.app_handle());
         // Re-evaluate the global-shortcut registration too: if FDA
         // flipped between blur and focus, register/unregister to
         // match. Idempotent when nothing changed.
@@ -189,6 +185,10 @@ pub fn on_run_event(app: &AppHandle<Wry>, event: tauri::RunEvent) {
             // no longer exists is work nobody asked for.
             search::cancel_all_live_runs();
 
+            // Stop every "Tell me about this" card's gathering. Its pool threads are
+            // detached; this keeps a queued job from starting a read nobody will see.
+            crate::about::cancel_all();
+
             // Restore ptpcamerad before exit so we don't leave the system
             // with the daemon disabled after Cmdr closes
             #[cfg(target_os = "macos")]
@@ -197,6 +197,9 @@ pub fn on_run_event(app: &AppHandle<Wry>, event: tauri::RunEvent) {
             }
 
             stop_background_services();
+
+            // An update hand-off `on_exit` runs below notes itself while the log still writes.
+            quit::relaunch::before_flush(app);
 
             // Ends the open rejection episodes so their counts land, then waits briefly for the
             // file. After a wipe the writer writes nothing.
@@ -207,7 +210,8 @@ pub fn on_run_event(app: &AppHandle<Wry>, event: tauri::RunEvent) {
             data_wipe::on_exit();
 
             // After every flush: a Restart's waiter opens the app again once this process is
-            // gone. A no-op unless `quit::relaunch::relaunch` armed it.
+            // gone, or (off macOS, with an update staged) the installer runs and reopens it. A
+            // no-op unless `quit::relaunch::relaunch` armed it.
             quit::relaunch::on_exit(app);
         }
         _ => {}

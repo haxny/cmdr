@@ -10,14 +10,15 @@ use super::apple_double::Sidecars;
 use super::dfs_links::{link_bare_stat, link_stat};
 use super::links::stat_through_link;
 use super::mapping::{directory_entry_to_file_entry, file_info_to_file_entry, fs_info_to_space_info, stat_presence};
+use super::paths::smb_file_name;
 use super::session::SessionLease;
 use super::{SmbVolume, slow_calls};
+use cmdr_fs::app_path::AppPath;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::{EntryKind, ListingProgress, Presence, SpaceInfo, VolumeError};
 use log::{debug, trace};
-use smb2::DirectoryReader;
-use std::path::Path;
+use smb2::{DirectoryReader, ListOptions};
 use std::time::Duration;
 use tokio::runtime::Handle;
 use tokio_util::sync::CancellationToken;
@@ -42,6 +43,22 @@ pub(super) enum ListingStop {
     Cancelled,
 }
 
+/// A folder's rows, each with the node id (index number) the server gave it, and
+/// the folder's own id from its `.` row. The ids are `None` unless the listing
+/// asked for them (`ListOptions::index_numbers`) and the server sent them; a
+/// walk's loop guard reads them (`cmdr_fs::volume::descent`).
+#[derive(Default)]
+pub(super) struct NodeListing {
+    pub(super) own_node: Option<u64>,
+    pub(super) rows: Vec<(FileEntry, Option<u64>)>,
+}
+
+impl NodeListing {
+    pub(super) fn into_entries(self) -> Vec<FileEntry> {
+        self.rows.into_iter().map(|(entry, _)| entry).collect()
+    }
+}
+
 /// Reads an open listing one server batch at a time (smb2's `DirectoryReader`),
 /// so a big folder reports `on_progress` as each batch lands and a `cancel`
 /// stops it between batches. Entries are mapped as they arrive, so the raw smb2
@@ -58,8 +75,8 @@ pub(super) async fn read_listing(
     on_progress: Option<&(dyn Fn(ListingProgress) + Sync)>,
     cancel: Option<&CancellationToken>,
     runtime: &Handle,
-) -> Result<Vec<FileEntry>, ListingStop> {
-    let mut entries = Vec::new();
+) -> Result<NodeListing, ListingStop> {
+    let mut listing = NodeListing::default();
     let mut tally = ListingProgress::default();
     loop {
         let batch = match cancel {
@@ -78,9 +95,16 @@ pub(super) async fn read_listing(
             None => reader.next_batch().await,
         };
         let Some(batch) = batch.map_err(ListingStop::Smb)? else {
-            return Ok(entries);
+            return Ok(listing);
         };
-        for raw in batch.iter().filter(|e| e.name != "." && e.name != "..") {
+        for raw in batch.iter() {
+            if raw.name == "." {
+                listing.own_node = raw.index_number;
+                continue;
+            }
+            if raw.name == ".." {
+                continue;
+            }
             sidecars.note_name(&raw.name);
             let entry = directory_entry_to_file_entry(raw, display_path);
             if entry.is_directory {
@@ -89,7 +113,7 @@ pub(super) async fn read_listing(
                 tally.files += 1;
                 tally.bytes += entry.size.unwrap_or(0);
             }
-            entries.push(entry);
+            listing.rows.push((entry, raw.index_number));
         }
         if let Some(on_progress) = on_progress {
             on_progress(tally);
@@ -100,7 +124,7 @@ pub(super) async fn read_listing(
 impl SmbVolume {
     /// Shared async implementation of list_directory used by both the trait method
     /// and internal helpers (which need to call it without going through the trait).
-    pub(super) async fn list_directory_impl(&self, path: &Path) -> Result<Vec<FileEntry>, VolumeError> {
+    pub(super) async fn list_directory_impl(&self, path: &AppPath) -> Result<Vec<FileEntry>, VolumeError> {
         self.list_directory_with_cancel_impl(path, None, None).await
     }
 
@@ -109,22 +133,52 @@ impl SmbVolume {
     /// `VolumeError::Cancelled`.
     pub(super) async fn list_directory_with_cancel_impl(
         &self,
-        path: &Path,
+        path: &AppPath,
         on_progress: Option<&(dyn Fn(ListingProgress) + Sync)>,
         cancel: Option<&CancellationToken>,
     ) -> Result<Vec<FileEntry>, VolumeError> {
         let smb_path = self.to_smb_path(path)?;
-        let display_path = self.to_display_path(&smb_path);
+        self.list_smb_directory(&smb_path, on_progress, cancel).await
+    }
+
+    /// [`Self::list_directory_with_cancel_impl`] for a share-relative path this
+    /// volume already converted (a walk's next level).
+    pub(super) async fn list_smb_directory(
+        &self,
+        smb_path: &str,
+        on_progress: Option<&(dyn Fn(ListingProgress) + Sync)>,
+        cancel: Option<&CancellationToken>,
+    ) -> Result<Vec<FileEntry>, VolumeError> {
+        self.list_smb_listing(smb_path, on_progress, cancel, ListOptions::new())
+            .await
+            .map(NodeListing::into_entries)
+    }
+
+    /// [`Self::list_smb_directory`] keeping the node id the server gives each row
+    /// and the folder itself, for a walk's loop guard. Same round trips, 10 bytes
+    /// more per row.
+    pub(super) async fn list_smb_directory_with_nodes(&self, smb_path: &str) -> Result<NodeListing, VolumeError> {
+        self.list_smb_listing(smb_path, None, None, ListOptions::new().index_numbers(true))
+            .await
+    }
+
+    async fn list_smb_listing(
+        &self,
+        smb_path: &str,
+        on_progress: Option<&(dyn Fn(ListingProgress) + Sync)>,
+        cancel: Option<&CancellationToken>,
+        options: ListOptions,
+    ) -> Result<NodeListing, VolumeError> {
+        let display_path = self.to_display_path(smb_path);
 
         // TRACE, not DEBUG: this fires per listing for both the live pane and the index
         // scan, and was ~9% of normal file-log volume. The scan's own progress signal is
         // the throttled `network_scanner: scanning…` DEBUG heartbeat. Bump back with
         // `RUST_LOG=cmdr_smb::volume=trace` when chasing a listing bug.
         trace!(
-            "SmbVolume::list_directory: share={:?}, input={:?}, smb_path={:?}",
+            "SmbVolume::list_directory: share={:?}, smb_path={:?}",
             LogPrivate::volume(&self.inner.share_name),
-            LogPrivate::dir_path(path),
-            LogPrivate::dir_path(&smb_path)
+            LogPrivate::dir_path(smb_path)
         );
 
         let start = std::time::Instant::now();
@@ -133,9 +187,9 @@ impl SmbVolume {
         let opened = self
             .or_through_link(
                 generation,
-                &smb_path,
-                tree.open_directory_reader(conn, &smb_path),
-                |client, tree, path| Box::pin(client.open_directory_reader(tree, path)),
+                smb_path,
+                tree.open_directory_reader_with(conn, smb_path, options),
+                move |client, tree, path| Box::pin(client.open_directory_reader_with(tree, path, options)),
             )
             .await;
         let listed = match opened {
@@ -154,33 +208,37 @@ impl SmbVolume {
             Err(e) => Err(ListingStop::Smb(e)),
         };
         slow_calls::note(&self.inner.share_name, "list_directory", start.elapsed());
-        let entries = match listed {
-            Ok(entries) => entries,
+        let listing = match listed {
+            Ok(listing) => listing,
             Err(ListingStop::Cancelled) => {
                 return Err(VolumeError::Cancelled("Listing cancelled".into()));
             }
-            Err(ListingStop::Smb(e)) => return self.handle_smb_result("list_directory", &smb_path, generation, Err(e)),
+            Err(ListingStop::Smb(e)) => return self.handle_smb_result("list_directory", smb_path, generation, Err(e)),
         };
 
         trace!(
             "SmbVolume::list_directory: completed in {:?}, {} entries",
             start.elapsed(),
-            entries.len()
+            listing.rows.len()
         );
 
-        Ok(entries)
+        Ok(listing)
     }
 
     /// One `stat` round trip, mapped to a `FileEntry`. The share root is
     /// synthesized rather than asked for: it has no parent directory to list it
     /// out of.
-    pub(super) async fn get_metadata_impl(&self, path: &Path) -> Result<FileEntry, VolumeError> {
+    pub(super) async fn get_metadata_impl(&self, path: &AppPath) -> Result<FileEntry, VolumeError> {
         let smb_path = self.to_smb_path(path)?;
 
-        debug!(
+        // Trace, not debug: every stat passes here (each watcher event, each
+        // copy probe), and at debug one NAS copy wrote 19,665 of these (10 MB) in
+        // six minutes (ERR-BGEKC). This line only echoes the call's input; what
+        // the call answered logs on its own terms.
+        trace!(
             "SmbVolume::get_metadata: share={:?}, input={:?}, smb_path={:?}",
             LogPrivate::volume(&self.inner.share_name),
-            LogPrivate::path(path),
+            LogPrivate::path(path.as_str()),
             LogPrivate::path(&smb_path)
         );
 
@@ -231,10 +289,7 @@ impl SmbVolume {
             break self.handle_smb_result("get_metadata", &smb_path, generation, r)?;
         };
 
-        let name = Path::new(&smb_path)
-            .file_name()
-            .map(|n| n.to_string_lossy().to_string())
-            .unwrap_or_else(|| smb_path.clone());
+        let name = smb_file_name(&smb_path).map_or_else(|| smb_path.clone(), str::to_string);
         let display_path = self.to_display_path(&smb_path);
         self.inner.sidecars.note_name(&name);
 
@@ -244,7 +299,7 @@ impl SmbVolume {
     /// Whether `path` is there, from one bare `stat`. A path off this share is
     /// `Absent` (nothing is there ON THIS VOLUME, the question asked); a session
     /// that won't clone, or a refusal, is `Unknown` (`mapping::stat_presence`).
-    pub(super) async fn presence_impl(&self, path: &Path) -> Presence {
+    pub(super) async fn presence_impl(&self, path: &AppPath) -> Presence {
         let Ok(smb_path) = self.to_smb_path(path) else {
             return Presence::Absent;
         };
@@ -270,7 +325,7 @@ impl SmbVolume {
     }
 
     /// One `stat` round trip, reduced to the directory bit.
-    pub(super) async fn is_directory_impl(&self, path: &Path) -> Result<bool, VolumeError> {
+    pub(super) async fn is_directory_impl(&self, path: &AppPath) -> Result<bool, VolumeError> {
         let smb_path = self.to_smb_path(path)?;
         if smb_path.is_empty() {
             return Ok(true); // Root is always a directory
@@ -303,7 +358,7 @@ impl SmbVolume {
     /// answer here, and following one costs two more round trips. The delete
     /// walk asks this of every folder before it descends, since Samba's listings
     /// never mark a link (`DETAILS.md` § "Junctions and symlinks").
-    pub(super) async fn entry_kind_impl(&self, path: &Path) -> Result<EntryKind, VolumeError> {
+    pub(super) async fn entry_kind_impl(&self, path: &AppPath) -> Result<EntryKind, VolumeError> {
         let smb_path = self.to_smb_path(path)?;
         if smb_path.is_empty() {
             return Ok(EntryKind::Directory);
@@ -328,6 +383,27 @@ impl SmbVolume {
         } else {
             EntryKind::File
         })
+    }
+
+    /// The node a walk reaches at `path`: the share's volume serial and the
+    /// file's index number (`FileInternalInformation`), off one stat compound.
+    /// The server resolves a Unix symlink on its side, so a link answers with
+    /// the folder it reaches, which is what a copy walk compares against the
+    /// folders it's inside (Samba lists such a link as a plain folder). `None`
+    /// when the stat fails or the server won't name the node: the walk's
+    /// depth backstop covers that.
+    pub(super) async fn reached_node_impl(&self, path: &AppPath) -> Option<cmdr_fs::file_identity::FileId> {
+        let smb_path = self.to_smb_path(path).ok()?;
+        let SessionLease { tree, mut conn, .. } = self.clone_session().await.ok()?;
+        let start = std::time::Instant::now();
+        let stat = tree.stat_with_identity(&mut conn, &smb_path).await;
+        slow_calls::note(&self.inner.share_name, "reached_node", start.elapsed());
+        let (_, identity) = stat.ok()?;
+        let identity = identity?;
+        Some(cmdr_fs::file_identity::FileId::from_stored(
+            u64::from(identity.volume_serial),
+            u128::from(identity.index_number),
+        ))
     }
 
     /// The share's own free/total, polled by whichever pane is showing it.
@@ -360,8 +436,10 @@ impl SmbVolume {
                 generation,
             } = self.clone_session().await?;
             let r = tree.fs_info(&mut conn).await;
+            // A share that refuses this refuses every 5 s poll: one WARN, then DEBUG.
+            let level = self.inner.space_refusals.level_for(&r);
             // The share root: the question is about the share, not any one file.
-            self.handle_smb_result("get_space_info", "", generation, r)?
+            self.handle_smb_result_logging_at(level, "get_space_info", "", generation, r)?
         };
 
         Ok(fs_info_to_space_info(&info))

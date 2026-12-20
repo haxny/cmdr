@@ -1,6 +1,7 @@
 //! Tauri commands for directory listing and virtual-scroll API.
 
 use crate::listing_host::listings;
+use cmdr_fs::app_path::AppPath;
 use cmdr_fs::entry::FileEntry;
 use cmdr_listing::{
     CompareDirectoriesError, CompareDirectoriesMode, CompareDirectoriesResult, DirectorySortMode, FuzzyJumpError,
@@ -113,10 +114,15 @@ pub async fn list_directory_start_streaming(
     } else {
         path.clone()
     };
+    // The pane's path, read at the edge (`wire_path`): a trailing `/` goes, a
+    // POSIX `/x` reads as the volume-relative path it is on a phone or a share, and
+    // a `..` (no pane stands on one) is refused as the sender bug it is.
+    let path = crate::commands::wire_path::on_volume(&expanded_path)
+        .map_err(|refused| format!("{}: {}", refused.path, refused.why))?;
     listings().start(ListingRequest {
         id: ListingId::new(listing_id.clone()),
         volume_id,
-        path: PathBuf::from(&expanded_path),
+        path,
         include_hidden,
         sort_by,
         sort_order,
@@ -278,6 +284,38 @@ pub async fn find_file_index(
     include_hidden: bool,
 ) -> Result<Option<usize>, ListingLookupError> {
     listings().find_file_index(&ListingId::new(listing_id), &name, include_hidden)
+}
+
+/// The row whose entry's path is exactly `path`, where the cursor lands when a pane comes
+/// back to a list whose row names aren't the key it left by: the Servers list (`smb://`),
+/// whose rows read as a server's friendly name while the share list the pane left is
+/// `smb://<key>`. A plain walk of the visible rows: such a list is a handful of rows, and
+/// `with_rows` is the engine's one read over them.
+///
+/// ❗ When no row has that path, the row that stands for the server the share list lists
+/// (`share_list_volume::servers_row_path`, by identity): a share list opened at a Bonjour
+/// twin's path belongs to the row of the server saved by its IP, which lists under the IP's
+/// path, so a lookup by path alone left the cursor on the first row.
+#[tauri::command]
+#[specta::specta]
+pub async fn find_path_index(
+    listing_id: String,
+    path: String,
+    include_hidden: bool,
+) -> Result<Option<usize>, ListingLookupError> {
+    let id = ListingId::new(listing_id);
+    let position = |path: &str| {
+        listings().with_rows(&id, include_hidden, |rows| {
+            rows.iter().position(|entry| entry.path == path)
+        })
+    };
+    match position(&path)? {
+        Some(found) => Ok(Some(found)),
+        None => match crate::network::share_list_volume::servers_row_path(&path) {
+            Some(row_path) if row_path != path => position(&row_path),
+            _ => Ok(None),
+        },
+    }
 }
 
 #[tauri::command]
@@ -452,9 +490,14 @@ pub async fn set_listing_name_filter(
 /// cache entry, or a watcher that admits it misses writes.
 async fn watcher_backed_listing_path(listing_id: &str) -> Option<PathBuf> {
     let (volume_id, path) = listings().location(&ListingId::new(listing_id))?;
-    let volume = get_volume_manager().resolve(&volume_id, &path).await.volume?;
+    // The engine hands a listing's location as a `PathBuf` (`Listings::location`):
+    // crossed once, for the route and the watch question both.
+    let resolved = get_volume_manager()
+        .resolve(&volume_id, &AppPath::legacy_unchecked(&path))
+        .await;
+    let volume = resolved.volume?;
     let watcher_sees_every_writer =
-        volume.local_path().is_none() && volume.listing_watch_coverage(&path) == WatchCoverage::EveryWriter;
+        volume.local_path().is_none() && volume.listing_watch_coverage(&resolved.path) == WatchCoverage::EveryWriter;
     watcher_sees_every_writer.then_some(path)
 }
 

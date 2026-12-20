@@ -20,7 +20,7 @@ Must-knows: `CLAUDE.md`.
   routed file".
 - `markdown_image_fetch.rs`: `VolumeImage` and `RemoteImage`, how a rendered document's pictures are reached.
 - `open_with_extract.rs`, `open_with_copies.rs`: "Open with" on a routed file. § "Open with on a routed file".
-- `analytics.rs`: `viewer_opened`, ❌ never a file name or extension.
+- `analytics.rs`: `viewer_opened`, ❌ never a filename or extension.
 - Tests here need the app (its volume manager, routes, log markers, scheme): `snapshot_open_test.rs`,
   `smb_open_test.rs`, `log_view_test.rs`, `markdown_session_test.rs`, `media_volume_test.rs`, and the rest beside
   their files.
@@ -146,7 +146,7 @@ the reasons; the shape:
 - **A changed copy goes to the Trash, ❌ never away** (`open_with_copies.rs`). Gotcha/Why: `0o444` guards the file,
   not its folder, so an atomic save (vim `:w!`, BBEdit's safe save) replaces the copy and "Save a copy" lands beside it;
   the reaper used to remove those with the rest, content that existed nowhere else. Each pull writes a
-  `.cmdr-open-with-pull.json` record (file name, size, mtime, inode) after `make_read_only` (a mode change moves ctime
+  `.cmdr-open-with-pull.json` record (filename, size, mtime, inode) after `make_read_only` (a mode change moves ctime
   only). The inode catches a save that keeps the size and restores the mtime. At startup, a folder holding exactly that
   file and record, with all three unchanged, is removed; any other
   folder (an edit, a second file, no record) has every entry but the record moved to the Trash under its own name
@@ -162,7 +162,7 @@ the reasons; the shape:
   reverse.
 - **The cap is `OPEN_WITH_CAP_BYTES` (2 GiB)**, refused from the declared size before a byte is written, like the
   viewer's 256 MiB preview cap: what people open in a real app (a video, a big PDF) runs bigger than what they preview.
-- **The launch path.** `../menu/open_with.rs::launch_with` keeps an ordinary launch synchronous on the main thread. When
+- **The launch path.** `../menu/open_with/mod.rs::launch_with` keeps an ordinary launch synchronous on the main thread. When
   any row routes, it pulls on the blocking pool and hops back to the main thread for `open_paths_with`. The volume
   under the path is `mount_id_for_path` (else the default volume), since the menu carries paths only and a route rides
   on its parent drive's volume.
@@ -276,8 +276,7 @@ paths by `materialize_test.rs`, and the git half by
   `{ status: "running" | "done" | "cancelled" | "idle" | "invalidQuery", message?: string }`.
 - `viewer_search_cancel(session_id)` → cancels running search
 - `viewer_close(session_id)` → frees resources (also signals every in-flight read to cancel)
-- `viewer_setup_menu(label)`: builds viewer menu with word wrap item
-- `viewer_set_word_wrap(label, checked)`: syncs menu state
+- `viewer_set_word_wrap(label, checked)`: syncs macOS's shared viewer bar (elsewhere the viewer page draws its own bar)
 - `viewer_forward_edit_action_to_page(action)` (in `commands/menu.rs`): sends Edit > Copy or Select all to the first responder as the native
   `copy:` / `selectAll:`, for the PDF view, whose selection only the responder chain reaches. macOS only;
   `apps/desktop/src/routes/viewer/DETAILS.md` § "Media rendering (image / PDF)"

@@ -71,9 +71,9 @@
   "@menu.app.cliCommandHomebrew": {
     "sourceHash": "cc4c0fd"
   },
-  "menu.app.settings": "{platform, select, windows {Ajustes} other {Ajustes…}}",
+  "menu.app.settings": "{platform, select, windows {Configurações} linuxGnome {Preferências} linuxKde {Configurar Cmdr…} other {Ajustes…}}",
   "@menu.app.settings": {
-    "sourceHash": "7af8e23"
+    "sourceHash": "4b21626"
   },
   "menu.app.services": "Serviços",
   "@menu.app.services": {
@@ -147,9 +147,9 @@
   "@menu.context.showInFolder": {
     "sourceHash": "da47876"
   },
-  "menu.file.showInFileManager": "{platform, select, macos {Mostrar no Finder} windows {Mostrar no Explorador de Arquivos} other {Mostrar no gerenciador de arquivos}}",
+  "menu.file.showInFileManager": "{platform, select, macos {Mostrar no Finder} windows {Mostrar no Explorador de Arquivos} linuxGnome {Mostrar em Arquivos} linuxKde {Mostrar no Dolphin} other {Mostrar no gerenciador de arquivos}}",
   "@menu.file.showInFileManager": {
-    "sourceHash": "21f1ff1"
+    "sourceHash": "3b11d71"
   },
   "menu.file.openTerminalHere": "Abrir terminal aqui",
   "@menu.file.openTerminalHere": {
@@ -158,6 +158,10 @@
   "menu.file.getInfo": "Obter informações",
   "@menu.file.getInfo": {
     "sourceHash": "91c64ca"
+  },
+  "menu.file.tellMeAbout": "Fale sobre isto",
+  "@menu.file.tellMeAbout": {
+    "sourceHash": "0d5deaf"
   },
   "menu.file.quit": "{platform, select, windows {Sair do Cmdr} other {Encerrar Cmdr}}",
   "@menu.file.quit": {
@@ -303,6 +307,10 @@
   "menu.view.fullScreen": "Tela cheia",
   "@menu.view.fullScreen": {
     "sourceHash": "674fe2a"
+  },
+  "menu.view.showMenuBar": "Mostrar barra de menus",
+  "@menu.view.showMenuBar": {
+    "sourceHash": "63809e3"
   },
   "menu.view.commandPalette": "Paleta de comandos…",
   "@menu.view.commandPalette": {
@@ -589,6 +597,10 @@
   "menu.context.openWithAlwaysSystem": "Use the macOS default",
   "@menu.context.openWithAlwaysSystem": {
     "sourceHash": "6a5833f"
+  },
+  "menu.context.openWithChooseAnother": "Escolher outro aplicativo",
+  "@menu.context.openWithChooseAnother": {
+    "sourceHash": "2d57ca6"
   },
   "menu.context.openWithOther": "Outro…",
   "@menu.context.openWithOther": {

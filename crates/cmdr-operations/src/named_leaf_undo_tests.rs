@@ -8,6 +8,8 @@
 //! destination, so an undo that read the original name instead of the landed
 //! one would touch the wrong file.
 
+use cmdr_fs::app_path;
+use cmdr_fs::app_path::AppPath;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -21,7 +23,6 @@ use crate::host::testing::FakeVolumes;
 use crate::rollback::Reversal;
 use crate::testing::{TestOperationLog, TestOperations};
 use cmdr_fs::volume::{InMemoryVolume, Volume};
-use cmdr_local::LocalPosixVolume;
 use cmdr_operation_log::rollback::{RollbackReport, execute_rollback, rollback_operation};
 use cmdr_operation_log::types::{ExecutionStatus, Initiator, OpKind};
 
@@ -65,7 +66,7 @@ fn in_memory(name: &str) -> Arc<InMemoryVolume> {
 
 async fn read(volume: &InMemoryVolume, path: &str) -> Vec<u8> {
     let mut reader = volume
-        .open_read_stream(Path::new(path))
+        .open_read_stream(AppPath::from_normalized(path).expect("a canonical path"))
         .await
         .unwrap_or_else(|e| panic!("open {path}: {e:?}"));
     reader
@@ -79,14 +80,7 @@ async fn read(volume: &InMemoryVolume, path: &str) -> Vec<u8> {
 async fn undoing_a_named_local_copy_deletes_exactly_the_named_copy() {
     for folder in [false, true] {
         let rig = UndoRig::new();
-        rig.vm.register(
-            "root",
-            Arc::new(LocalPosixVolume::local_folder(
-                "Test root",
-                "/",
-                crate::host::testing::pane_order_host(),
-            )) as Arc<dyn Volume>,
-        );
+        rig.vm.register("root", crate::host::testing::scratch_disk_root());
         let work = tempfile::tempdir().expect("work dir");
         let source = work.path().join("src/original");
         let landed = work.path().join("dst/backup");
@@ -142,14 +136,7 @@ async fn undoing_a_named_local_copy_deletes_exactly_the_named_copy() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn undoing_a_copy_naming_each_item_deletes_exactly_its_copies() {
     let rig = UndoRig::new();
-    rig.vm.register(
-        "root",
-        Arc::new(LocalPosixVolume::local_folder(
-            "Test root",
-            "/",
-            crate::host::testing::pane_order_host(),
-        )) as Arc<dyn Volume>,
-    );
+    rig.vm.register("root", crate::host::testing::scratch_disk_root());
     let work = tempfile::tempdir().expect("work dir");
     let (src, dst) = (work.path().join("src"), work.path().join("dst"));
     std::fs::create_dir_all(src.join("scans/empty")).expect("source folder");
@@ -208,10 +195,10 @@ async fn undoing_a_named_volume_copy_deletes_exactly_the_named_copy() {
     rig.vm.register("smb-src", Arc::clone(&source) as Arc<dyn Volume>);
     rig.vm.register("smb-dst", Arc::clone(&dest) as Arc<dyn Volume>);
     source
-        .create_file(Path::new("/original.txt"), b"payload")
+        .create_file(app_path!("/original.txt"), b"payload")
         .await
         .expect("source");
-    dest.create_file(Path::new("/original.txt"), b"payload")
+    dest.create_file(app_path!("/original.txt"), b"payload")
         .await
         .expect("bystander");
 
@@ -235,9 +222,9 @@ async fn undoing_a_named_volume_copy_deletes_exactly_the_named_copy() {
         op_id,
         &state,
         Arc::clone(&source) as Arc<dyn Volume>,
-        &[PathBuf::from("/original.txt")],
+        &crate::testing::app_paths_of(&[PathBuf::from("/original.txt")]),
         Arc::clone(&dest) as Arc<dyn Volume>,
-        Path::new("/"),
+        &crate::testing::app_path_of(Path::new("/")),
         &VolumeCopyConfig {
             leaves: crate::types::TransferLeaves::single("backup.txt"),
             progress_interval_ms: 0,
@@ -252,11 +239,11 @@ async fn undoing_a_named_volume_copy_deletes_exactly_the_named_copy() {
     let report = rig.undo(op_id).await;
     assert_eq!(report.skipped, 0, "nothing skipped, got {report:?}");
     assert!(
-        !dest.exists(Path::new("/backup.txt")).await,
+        !dest.exists(app_path!("/backup.txt")).await,
         "undo removed the named copy"
     );
     assert_eq!(read(&dest, "/original.txt").await, b"payload", "the bystander stays");
-    assert!(source.exists(Path::new("/original.txt")).await);
+    assert!(source.exists(app_path!("/original.txt")).await);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -277,11 +264,11 @@ async fn undoing_a_named_volume_move_restores_the_original_name() {
         rig.vm.register(source_id, Arc::clone(&source) as Arc<dyn Volume>);
         rig.vm.register(dest_id, Arc::clone(&dest) as Arc<dyn Volume>);
         source
-            .create_file(Path::new("/original.txt"), b"payload")
+            .create_file(app_path!("/original.txt"), b"payload")
             .await
             .expect("source");
-        dest.create_directory(Path::new("/dest")).await.expect("dest folder");
-        dest.create_file(Path::new("/dest/original.txt"), b"bystander")
+        dest.create_directory(app_path!("/dest")).await.expect("dest folder");
+        dest.create_file(app_path!("/dest/original.txt"), b"bystander")
             .await
             .expect("bystander");
 
@@ -329,9 +316,9 @@ async fn undoing_a_named_volume_move_restores_the_original_name() {
                 op_id,
                 &state,
                 Arc::clone(&source) as Arc<dyn Volume>,
-                &sources,
+                &crate::testing::app_paths_of(&sources),
                 Arc::clone(&dest) as Arc<dyn Volume>,
-                Path::new("/dest"),
+                &crate::testing::app_path_of(Path::new("/dest")),
                 &config,
             )
             .await
@@ -339,7 +326,7 @@ async fn undoing_a_named_volume_move_restores_the_original_name() {
         }
         journal::finalize_op(state.scope(), OpKind::Move, ExecutionStatus::Done);
         assert_eq!(read(&dest, "/dest/renamed.txt").await, b"payload");
-        assert!(!source.exists(Path::new("/original.txt")).await);
+        assert!(!source.exists(app_path!("/original.txt")).await);
 
         let report = rig.undo(op_id).await;
         assert_eq!(report.skipped, 0, "nothing skipped, got {report:?}");
@@ -349,7 +336,7 @@ async fn undoing_a_named_volume_move_restores_the_original_name() {
             "the original name is back"
         );
         assert!(
-            !dest.exists(Path::new("/dest/renamed.txt")).await,
+            !dest.exists(app_path!("/dest/renamed.txt")).await,
             "the named leaf is gone"
         );
         assert_eq!(

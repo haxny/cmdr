@@ -5,6 +5,8 @@
 
 use super::test_support::*;
 use crate::WriteOperationPhase;
+use cmdr_fs::app_path;
+use cmdr_fs::app_path::{AppName, AppPath, PathArithmetic};
 use cmdr_fs::volume::InMemoryVolume;
 use cmdr_operation_log::types::OperationId;
 use uuid::Uuid;
@@ -14,7 +16,11 @@ use uuid::Uuid;
 /// siblings (`create_directory_errors_on_existing_dir() == false`), so the swap
 /// takes MTP's delete-then-rename path instead of SMB's atomic rename-replace.
 /// Registered on `engine`.
-async fn register_remote_parent(engine: &TestOperations, dir: &Path, mtp_style: bool) -> (String, Arc<InMemoryVolume>) {
+async fn register_remote_parent(
+    engine: &TestOperations,
+    dir: &AppPath,
+    mtp_style: bool,
+) -> (String, Arc<InMemoryVolume>) {
     let id = format!("remote-parent-{}", Uuid::new_v4());
     let mut vol = InMemoryVolume::new("Remote").with_lane_key(id.clone());
     if mtp_style {
@@ -29,12 +35,12 @@ async fn register_remote_parent(engine: &TestOperations, dir: &Path, mtp_style: 
 /// A local source volume over a temp dir holding `files` at its root. The common
 /// case: compress LOCAL files onto a remote share.
 fn local_source_with(files: &[(&str, &[u8])]) -> (tempfile::TempDir, Arc<dyn Volume>) {
-    use cmdr_local::LocalPosixVolume;
+    use cmdr_local::LocalVolume;
     let tmp = tempfile::tempdir().expect("tempdir");
     for (name, bytes) in files {
         std::fs::write(tmp.path().join(name), bytes).expect("write source file");
     }
-    let vol: Arc<dyn Volume> = Arc::new(LocalPosixVolume::local_folder(
+    let vol: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
         "src",
         tmp.path().to_path_buf(),
         crate::host::testing::pane_order_host(),
@@ -47,7 +53,7 @@ fn local_source_with(files: &[(&str, &[u8])]) -> (tempfile::TempDir, Arc<dyn Vol
 async fn sibling_names(parent: &dyn Volume, archive_path: &Path) -> Vec<String> {
     let dir = archive_path.parent().expect("archive has a parent dir");
     parent
-        .list_directory(dir, None)
+        .list_directory(&AppPath::legacy_unchecked(dir), None)
         .await
         .expect("list parent dir")
         .into_iter()
@@ -61,7 +67,7 @@ async fn compress_onto_a_remote_parent_spools_then_packs_local_files() {
     let payload = vec![b'z'; 128 * 1024];
     let (_src_tmp, source_volume) = local_source_with(&[("one.txt", &payload), ("two.txt", b"second")]);
     let archive_path = PathBuf::from("/share/bundle.zip");
-    let (parent_id, parent) = register_remote_parent(&engine, Path::new("/share"), false).await;
+    let (parent_id, parent) = register_remote_parent(&engine, app_path!("/share"), false).await;
 
     let events = PhaseGateSink::new(WriteOperationPhase::FinishingTransfer);
     let start = engine
@@ -182,7 +188,7 @@ async fn cancel_during_remote_close_does_not_publish_or_complete() {
     let engine = TestOperations::new();
     let (_src_tmp, source_volume) = local_source_with(&[("one.txt", &[b'x'; 4096])]);
     let archive_path = PathBuf::from("/share/cancelled.zip");
-    let (parent_id, parent) = register_remote_parent(&engine, Path::new("/share"), false).await;
+    let (parent_id, parent) = register_remote_parent(&engine, app_path!("/share"), false).await;
 
     // The first finishing event replaces the final 100% transfer tick; the
     // second starts after `write_from_stream` has closed successfully.
@@ -352,7 +358,7 @@ async fn compress_onto_an_mtp_style_remote_parent_spools_and_packs() {
     // target must tolerate there being no original to displace.
     let (_src_tmp, source_volume) = local_source_with(&[("photo.raw", b"pixels")]);
     let archive_path = PathBuf::from("/device/DCIM/album.zip");
-    let (parent_id, parent) = register_remote_parent(&engine, Path::new("/device/DCIM"), true).await;
+    let (parent_id, parent) = register_remote_parent(&engine, app_path!("/device/DCIM"), true).await;
 
     let events = Arc::new(CollectorEventSink::new());
     engine
@@ -440,9 +446,9 @@ async fn same_device_mtp_source_finishes_spooling_before_the_upload_path() {
             .with_sibling_duplicates_allowed()
             .with_lane_key(id.clone()),
     );
-    volume.create_directory(Path::new("/DCIM")).await.expect("create DCIM");
+    volume.create_directory(app_path!("/DCIM")).await.expect("create DCIM");
     volume
-        .create_file(Path::new("/DCIM/photo.raw"), &[b'p'; 192 * 1024])
+        .create_file(app_path!("/DCIM/photo.raw"), &[b'p'; 192 * 1024])
         .await
         .expect("create source");
     engine.volumes().register(&id, Arc::clone(&volume) as Arc<dyn Volume>);
@@ -491,17 +497,28 @@ async fn register_share(engine: &TestOperations, existing: Option<&str>) -> (Str
     let vol = InMemoryVolume::new("Share")
         .with_lane_key(id.clone())
         .with_composed_new_names();
-    vol.create_directory(Path::new("/share"))
+    vol.create_directory(app_path!("/share"))
         .await
         .expect("seed parent dir");
     if let Some(name) = existing {
-        vol.create_file(&Path::new("/share").join(name), &zip_bytes(&[("stale.txt", b"old")]))
-            .await
-            .expect("seed existing zip");
+        vol.create_file(
+            &app_path!("/share")
+                .join(AppName::from_app_spelling(name).expect("a plain name"))
+                .expect("a path in the share"),
+            &zip_bytes(&[("stale.txt", b"old")]),
+        )
+        .await
+        .expect("seed existing zip");
     }
     let vol = Arc::new(vol);
     engine.volumes().register(&id, Arc::clone(&vol) as Arc<dyn Volume>);
     (id, vol)
+}
+
+/// `/share/<name>`, formatted as app text: `Path::join` puts a `\` between them
+/// on Windows, naming ONE file `share\<name>` in `/` on the share.
+fn in_share(name: &str) -> PathBuf {
+    PathBuf::from(format!("/share/{name}"))
 }
 
 /// Starts a compress of one local `new.txt` into `/share/<name>` and, when it
@@ -514,7 +531,7 @@ async fn compress_to_share(engine: &TestOperations, parent_id: &str, name: &str)
             Arc::clone(&events) as Arc<dyn OperationEventSink>,
             source_volume,
             vec![PathBuf::from("new.txt")],
-            Path::new("/share").join(name),
+            in_share(name),
             parent_id.to_string(),
             ConflictResolution::Overwrite,
             0,
@@ -551,7 +568,7 @@ async fn a_new_archive_on_a_share_is_named_composed() {
         .expect("start compress");
 
     assert_eq!(names_in_share(parent.as_ref()).await, vec![CAFE_ZIP_NFC.to_string()]);
-    let archive = Path::new("/share").join(CAFE_ZIP_NFC);
+    let archive = in_share(CAFE_ZIP_NFC);
     assert_eq!(
         read_remote_entry(parent.as_ref(), &archive, "new.txt").await.as_deref(),
         Some(b"brand new".as_slice())
@@ -571,7 +588,7 @@ async fn a_compress_onto_a_look_alike_of_an_existing_archive_replaces_it_in_plac
         .expect("start compress");
 
     assert_eq!(names_in_share(parent.as_ref()).await, vec![CAFE_ZIP_NFD.to_string()]);
-    let archive = Path::new("/share").join(CAFE_ZIP_NFD);
+    let archive = in_share(CAFE_ZIP_NFD);
     assert_eq!(
         read_remote_entry(parent.as_ref(), &archive, "new.txt").await.as_deref(),
         Some(b"brand new".as_slice())
@@ -595,10 +612,52 @@ async fn a_compress_whose_composed_name_the_share_holds_replaces_that_archive() 
         .expect("start compress");
 
     assert_eq!(names_in_share(parent.as_ref()).await, vec![CAFE_ZIP_NFC.to_string()]);
-    let archive = Path::new("/share").join(CAFE_ZIP_NFC);
+    let archive = in_share(CAFE_ZIP_NFC);
     assert_eq!(
         read_remote_entry(parent.as_ref(), &archive, "new.txt").await.as_deref(),
         Some(b"brand new".as_slice())
+    );
+}
+
+/// A POSIX server's `sub\café.zip` is one name in `/share` on every host: on Windows
+/// `Path` read it as `café.zip` in `/share/sub`, so a look-alike there was the archive the
+/// compress replaced. The decoy in `/share/sub` keeps its bytes.
+#[tokio::test]
+async fn a_compress_to_a_backslash_name_lands_in_its_own_folder() {
+    let engine = TestOperations::new();
+    let (parent_id, parent) = register_share(&engine, None).await;
+    parent
+        .create_directory(app_path!("/share/sub"))
+        .await
+        .expect("the decoy folder");
+    let decoy = PathBuf::from(format!("/share/sub/{CAFE_ZIP_NFD}"));
+    parent
+        .create_file(
+            &app_path!("/share/sub")
+                .join(AppName::from_app_spelling(CAFE_ZIP_NFD).expect("a plain name"))
+                .expect("a path in the decoy folder"),
+            &zip_bytes(&[("stale.txt", b"old")]),
+        )
+        .await
+        .expect("seed the decoy archive");
+
+    compress_to_share(&engine, &parent_id, &format!("sub\\{CAFE_ZIP_NFC}"))
+        .await
+        .expect("start compress");
+
+    let mut expected = vec!["sub".to_string(), format!("sub\\{CAFE_ZIP_NFC}")];
+    expected.sort();
+    assert_eq!(names_in_share(parent.as_ref()).await, expected);
+    assert_eq!(
+        read_remote_entry(parent.as_ref(), &in_share(&format!("sub\\{CAFE_ZIP_NFC}")), "new.txt")
+            .await
+            .as_deref(),
+        Some(b"brand new".as_slice())
+    );
+    assert_eq!(
+        read_remote_entry(parent.as_ref(), &decoy, "stale.txt").await.as_deref(),
+        Some(b"old".as_slice()),
+        "the decoy keeps its bytes"
     );
 }
 
@@ -612,7 +671,9 @@ async fn a_compress_two_stored_archives_fit_is_refused_and_leaves_both_alone() {
     let (parent_id, parent) = register_share(&engine, Some(composed)).await;
     parent
         .create_file(
-            &Path::new("/share").join(decomposed),
+            &app_path!("/share")
+                .join(AppName::from_app_spelling(decomposed).expect("a plain name"))
+                .expect("a path in the share"),
             &zip_bytes(&[("stale.txt", b"old")]),
         )
         .await
@@ -629,7 +690,7 @@ async fn a_compress_two_stored_archives_fit_is_refused_and_leaves_both_alone() {
     assert_eq!(names_in_share(parent.as_ref()).await, expected);
     for name in [composed, decomposed] {
         assert_eq!(
-            read_remote_entry(parent.as_ref(), &Path::new("/share").join(name), "stale.txt")
+            read_remote_entry(parent.as_ref(), &in_share(name), "stale.txt")
                 .await
                 .as_deref(),
             Some(b"old".as_slice()),
@@ -650,7 +711,7 @@ async fn a_compress_onto_the_exact_stored_spelling_still_replaces_it_in_place() 
         .expect("start compress");
 
     assert_eq!(names_in_share(parent.as_ref()).await, vec![CAFE_ZIP_NFD.to_string()]);
-    let archive = Path::new("/share").join(CAFE_ZIP_NFD);
+    let archive = in_share(CAFE_ZIP_NFD);
     assert_eq!(
         read_remote_entry(parent.as_ref(), &archive, "new.txt").await.as_deref(),
         Some(b"brand new".as_slice())

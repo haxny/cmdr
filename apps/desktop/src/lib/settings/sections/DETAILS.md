@@ -15,15 +15,18 @@ sections compose).
 - **`AppearanceSection.svelte`**: `Appearance > Colors and formats`: language, theme mode, app color, size/date
   palettes, date/time format, striped rows. The language row passes `onPicked` so a hand pick reports `language_changed`
   (`src-tauri/src/analytics/DETAILS.md`); the onboarding wizard's picker is the other caller
-- **`AppearanceZoomSection.svelte`**: `Appearance > Zoom and density`: text size slider and UI density
+- **`AppearanceZoomSection.svelte`**: `Appearance > Zoom and density`: text size slider, UI density, and the function
+  key bar (it spends a row of the window's height)
 - **`AppearanceSizesSection.svelte`**: `Appearance > File and folder sizes`: size display, size unit (binary/SI drives
   `kB`↔`KiB`, `MB`↔`MiB`, `GB`↔`GiB` label overrides), file size format, size mismatch warning
-- **`ListingSection.svelte`**: `Appearance > Listing`: document icons, directory sort, brief column width. The width row
-  is one control, not two: the `listing.briefColumnWidthMode` radio group carries the `briefColumnWidthMaxPx` number
-  field on its "Limit to" option's own line (`SettingRadioGroup`'s `itemTrailing`), greyed out while the other option is
-  picked, so the row reads as the sentence the option label was written for ("Limit to [400 px]")
+- **`ListingSection.svelte`**: `Appearance > Listing`: a Names and icons card (hidden files, extensions, tags, app
+  icons), a Sorting card (folders first, how folders sort), and Brief mode's column width. The width row is one control,
+  not two: the `listing.briefColumnWidthMode` radio group carries the `briefColumnWidthMaxPx` number field on its "Limit
+  to" option's own line (`SettingRadioGroup`'s `itemTrailing`), greyed out while the other option is picked, so the row
+  reads as the sentence the option label was written for ("Limit to [400 px]")
 - **`NavigationAndFileOpsSection.svelte`**: `Behavior > Navigation & file ops`: labeled `SectionCard`s — Navigation (the
-  `behavior.doubleClickPaneNavigatesToParent` switch), File operations (the extension-change confirmation row
+  `behavior.doubleClickPaneNavigatesToParent` switch, the `fileExplorer.typeToJump.mode` jump-or-filter toggle, and the
+  `listing.spaceCalculatesFolderSize` switch), File operations (the extension-change confirmation row
   `allowFileExtensionChanges` + the `pasteClipboardAsFile` toggle group + the `skipConfirmation` switch + the
   `defaultConflictPolicy` select, the copy dialog's starting "files already exist" choice, which the dialog's "Remember
   this choice" box also sets: `lib/file-operations/transfer/DETAILS.md` § "The remembered conflict policy"), Text editor
@@ -66,26 +69,28 @@ sections compose).
 - **`DriveIndexingSection.svelte`**: `Indexing > Drive indexing`: one unlabeled `SectionCard` (the section title already
   reads "Drive indexing") — the `indexing.enabled` toggle + clear-index action, the per-drive first-connect prompt
   toggle (`askForEachDrive`) with its "re-enable notifications" button, and the stale-drive notification toggle
-  (`staleNotify`). Stays interactive regardless of the FDA gate (indexing operates on whatever paths it can read; the
-  gate is for the downloads watcher). The card frame is gated via `anyVisible(shouldShow, ...memberIds)` (the card-group
-  pattern), and the two rows that aren't settings — index size, re-enable notifications — take part in that guard
-  through the ids in `DriveIndexingSection.rows.ts` (§ Searchable rows below), which is what keeps "index size" a hit
-  and the pane non-blank. See `lib/settings/components/CLAUDE.md` § card groups. `indexing.enabled` is the MASTER
-  switch, a hard gate in the backend (`crates/cmdr-index/src/indexing/lifecycle/DETAILS.md` § The two indexing
-  switches), so while it's off this section renders the rows it overrides as overridden: both sub-toggles get
-  `disabled` + the "Off with drive indexing" badge, the hand-rendered re-enable row dims with them
-  (`.reenable-row.disabled`, the same class `SettingRow` uses for its own disabled opacity), and one `.master-off-note`
-  line says what stopped and that each drive keeps its own choice. Clear index stays live on purpose: reclaiming the
-  disk is exactly what someone who turned indexing off may want next, and there IS something to reclaim there: a search
-  walks whatever folder it's pointed at whichever way the switch is set, and leaves an index behind. So the size and the
-  button read the whole index's FOOTPRINT off disk (`get_index_disk_usage`, every `index-*.db` plus sidecars, `root`
-  included) instead of the live `root` instance's `db_file_size`, which answers `None` on exactly the machine that most
-  needs the number. Clearing goes just as wide (`clear_drive_index` → `Index::forget_all_volumes`): a walk's disk can
-  belong to a share nobody ever enabled, and per-drive clearing has its own action in the drive's badge menu. ❌ **Don't
-  "fix" `settings.indexing.masterOffNote` without asking David.** It says no drive is indexed and folder sizes stay
-  hidden, which stops being strictly true the moment a search writes coverage for a branch it walked; he read it against
-  that and chose to leave it, since it describes what the switch does rather than what a search may have left behind. It
-  is accepted difference 11 in `apps/desktop/src-tauri/src/search/DETAILS.md`.
+  (`staleNotify`). While the boot disk has paused indexing for space, a note under the master switch says so and links
+  to the Advanced pause threshold (`lib/indexing/DETAILS.md` § Honest size rendering). Stays interactive regardless of
+  the FDA gate (indexing operates on whatever paths it can read; the gate is for the downloads watcher). The card frame
+  is gated via `anyVisible(shouldShow, ...memberIds)` (the card-group pattern), and the two rows that aren't settings —
+  index size, re-enable notifications — take part in that guard through the ids in `DriveIndexingSection.rows.ts` (§
+  Searchable rows below), which is what keeps "index size" a hit and the pane non-blank. See
+  `lib/settings/components/CLAUDE.md` § card groups. `indexing.enabled` is the MASTER switch, a hard gate in the backend
+  (`crates/cmdr-index/src/indexing/lifecycle/DETAILS.md` § The two indexing switches), so while it's off this section
+  renders the rows it overrides as overridden: both sub-toggles get `disabled` + the "Off with drive indexing" badge,
+  the hand-rendered re-enable row dims with them (`.reenable-row.disabled`, the same class `SettingRow` uses for its own
+  disabled opacity), and one `.master-off-note` line says what stopped and that each drive keeps its own choice. Clear
+  index stays live on purpose: reclaiming the disk is exactly what someone who turned indexing off may want next, and
+  there IS something to reclaim there: a search walks whatever folder it's pointed at whichever way the switch is set,
+  and leaves an index behind. So the size and the button read the whole index's FOOTPRINT off disk
+  (`get_index_disk_usage`, every `index-*.db` plus sidecars, `root` included) instead of the live `root` instance's
+  `db_file_size`, which answers `None` on exactly the machine that most needs the number. Clearing goes just as wide
+  (`clear_drive_index` → `Index::forget_all_volumes`): a walk's disk can belong to a share nobody ever enabled, and
+  per-drive clearing has its own action in the drive's badge menu. ❌ **Don't "fix" `settings.indexing.masterOffNote`
+  without asking David.** It says no drive is indexed and folder sizes stay hidden, which stops being strictly true the
+  moment a search writes coverage for a branch it walked; he read it against that and chose to leave it, since it
+  describes what the switch does rather than what a search may have left behind. It is accepted difference 11 in
+  `apps/desktop/src-tauri/src/search/DETAILS.md`.
 - **`NotificationsSection.svelte`**: `Behavior > Notifications`: three `SectionCard` card groups — On-screen
   notifications (the "Keep notifications until I close them" `SettingSwitch`, which `ToastContainer` reads), Downloads
   (BOTH Downloads-folder features in one card: the 4-option `downloadsNotifications` ToggleGroup, plus the on/off
@@ -179,10 +184,12 @@ sections compose).
   narrowing deletes nothing): `crates/cmdr-index/src/media_index/DETAILS.md` § The indexing scope.
 - **`MediaIndexChosenFolders.svelte`**: the add/remove list bound to `mediaIndex.alwaysIndexFolders`, via
   `#lib/media-index/always-index-folders.ts` (persist + IPC together, like the other media-index prefs). Adding uses the
-  native folder picker (`@tauri-apps/plugin-dialog`'s `open({ directory: true })`, which needs `dialog:allow-open` in
-  the settings window's capability) — an absolute path is the only thing the backend matches on, so there's no free-text
-  field. Deliberately shows NO per-folder progress: there's no cheap per-folder count backend-side (it would mean a
-  `media.db` prefix scan per folder per poll), so progress stays a per-drive line rather than a faked per-row one.
+  native folder picker through `pickOneAsAppPath` (`@tauri-apps/plugin-dialog`'s `open({ directory: true })`, which
+  needs `dialog:allow-open` in the settings window's capability) — an absolute path is the only thing the backend
+  matches on, so there's no free-text field. The pick is an APP path (`C:/Users/…` on Windows, #1311), like the folders
+  a pane adds: the OS's native `C:\Users\…` would never match the index. Deliberately shows NO per-folder progress:
+  there's no cheap per-folder count backend-side (it would mean a `media.db` prefix scan per folder per poll), so
+  progress stays a per-drive line rather than a faked per-row one.
 - **`MediaIndexImportanceSlider.svelte`** / **`MediaIndexReclaim.svelte`** / **`MediaIndexNetworkVolumes.svelte`**: the
   three self-contained image-indexing controls `ImageIndexingSection` composes — the importance-threshold slider with
   its live coverage preview and honest wait lines (`waitingForDriveIndex` off `qualifyingCount === null` AND
@@ -194,32 +201,35 @@ sections compose).
   poll long. (The slider hosts the reclaim line.) Then the reclaim-space line + prune confirm, and the
   per-network-volume opt-in list. Each owns its own state and IPC; the section only renders and gates them on the live
   `mediaIndex.enabled` toggle.
-- **`NetworkSection.svelte`**: `File systems > SMB/Network shares`: two `SectionCard` card groups — Connection
-  (`network.enabled` master switch + the inline Local Network access info block + `network.directSmbConnection`) and
-  Performance and timeouts (`shareCacheDuration` select, `timeoutMode` radio with its inline custom-timeout number).
+- **`NetworkSection.svelte`**: `File systems > SMB/Network shares`: three `SectionCard` card groups — Connection
+  (`network.enabled` master switch + the inline Local Network access info block + `network.directSmbConnection`),
+  Behavior (`network.showShareParentRow`, the default for `..` in a share's top folder), and Performance and timeouts
+  (`shareCacheDuration` select, `network.timeout` stepper in seconds, with the recommended 15 and 45 behind its ⓘ).
   `network.smbConcurrency` lives ONLY in Advanced now (`section: ['Advanced']`), not on this page. The info block's own
   heading is `<h4>` (the card's `<h3>` is the group heading). Card frames are gated via `anyVisible(shouldShow, ...)`
   (same pattern as FSW above).
-- **`ServersSection.svelte`**: `File systems > Servers (SFTP, WebDAV)`: a "Trusted host keys" `SectionCard` listing
+- **`ServersSection.svelte`**: `File systems > Servers (SFTP, WebDAV, NFS, S3)`: a Behavior card with its one setting
+  (`network.showServerParentRow`, `..` in a server's top folder), then a "Trusted host keys" `SectionCard` listing
   `listTrustedSftpHostKeys()`, a row per key (host with port, algorithm, fingerprint, the date it was trusted) with a
   confirmed Forget, and a "Trusted certificates" card the same shape over `listTrustedWebdavCertificates()`, and an "SMB
   link sign-ins" card over `listSmbLinkConsents()` (`crates/cmdr-smb/DETAILS.md` § "Signing in through a link") (a
-  certificate pin per host and port, the SHA-256). ❗ The page has NO setting: saved servers live in the hub, so its
-  sidebar row and each card's `shouldShow` gate come from the rows in `ServersSection.rows.ts` (`../DETAILS.md` §
-  Searchable rows). The list is `null` until the read answers, so the empty sentence can't flash in front of someone who
-  has keys; a read that throws lands on the same sentence rather than an eternal blank.
+  certificate pin per host and port, the SHA-256). Saved servers live in the Servers list, not here; the list cards'
+  `shouldShow` gates come from the rows in `ServersSection.rows.ts` (`../DETAILS.md` § Searchable rows), and its one
+  setting puts the page in the sidebar. The list is `null` until the read answers, so the empty sentence can't flash in
+  front of someone who has keys; a read that throws lands on the same sentence rather than an eternal blank.
 - **`MtpSection.svelte`**: `File systems > MTP (Android/Kindle/cameras)`: one unlabeled `SectionCard`, gated via
   `anyVisible(shouldShow, ...)`
 - **`AdbSection.svelte`**: `File systems > Android (ADB)`: one unlabeled `SectionCard` holding the
   `fileOperations.adbEnabled` switch, a Status row (`getAdbInstallStatus`, "Found at {path}" or "Not found", plus a
   quiet line saying whether phones are being watched for), a Re-check button, the `fileOperations.adbBinaryPath` field
-  with a Browse button (`@tauri-apps/plugin-dialog`'s `open`, permitted by `capabilities/settings.json`), and, only
-  while `adb` is missing, a `CopyBox` carrying `brew install android-platform-tools`. ❗ `recheckAdbInstall` runs ONE
-  call per click and is re-entrancy guarded, ❌ never on mount and ❌ never polled: it is the only path allowed to retry
-  `adb start-server`. Mount reads `getAdbInstallStatus`, which looks nothing up. A Browse pick re-checks too, ❌ not
-  reads: the path only takes effect once the tracker restarts under it, so a status read there would answer about the
-  OLD binary, and choosing a file is exactly the human action the re-check budget is per. Both settings live-apply
-  together through `#lib/adb/adb-settings.ts`; this section only writes them.
+  with a Browse button (`@tauri-apps/plugin-dialog`'s `open`, permitted by `capabilities/settings.json`; the pick stays
+  NATIVE text, `C:\…\adb.exe` on Windows, since only the OS runs it, #1311), and, only while `adb` is missing, a
+  `CopyBox` carrying `brew install android-platform-tools`. ❗ `recheckAdbInstall` runs ONE call per click and is
+  re-entrancy guarded, ❌ never on mount and ❌ never polled: it is the only path allowed to retry `adb start-server`.
+  Mount reads `getAdbInstallStatus`, which looks nothing up. A Browse pick re-checks too, ❌ not reads: the path only
+  takes effect once the tracker restarts under it, so a status read there would answer about the OLD binary, and
+  choosing a file is exactly the human action the re-check budget is per. Both settings live-apply together through
+  `#lib/adb/adb-settings.ts`; this section only writes them.
 - **`GitSection.svelte`**: `File systems > Git`: one unlabeled `SectionCard`, gated via `anyVisible(shouldShow, ...)`
 - **`ViewerSection.svelte`**: `Viewer`: one unlabeled `SectionCard`, gated via `anyVisible(shouldShow, ...)`
 - **`KeyboardShortcutsSection.svelte`**: `Keyboard shortcuts`: special (non-registry) section, renders the shortcut
@@ -272,7 +282,11 @@ sections compose).
   block + action buttons live in one unlabeled `SectionCard`; the personal / commercial / expired / loading states are
   presentational variants of that one block, all inside the one card (no `anyVisible` gate — it's not registry
   search-driven). `.license-info` dropped its own background / border / radius so the wrapping card is the only frame
-  (no card-in-card)
+  (no card-in-card). Unlicensed, the card adds a "What's included" list for Personal and one line on when work needs a
+  commercial license, right above the mini Enter key / Get a license buttons, so they read as the next step; a licensed
+  install sees only its facts and "Manage license key". ⚠️ That copy restates `docs/business/pricing.md` § The live
+  tiers and `licensing.md` § Additional Use Grants (the 14-day evaluation): change them together, keep the AI line's
+  "free during the beta", and never quote a price here (`pricing.md` lists every place one is hardcoded)
 - **`AdvancedSection.svelte`**: `Advanced`: auto-generated rows for every `section: ['Advanced']` registry entry (via
   `getAdvancedSettings()`), grouped into `SectionCard`s by `cardKey` via the pure `advanced-grouping.ts`
   (`groupAdvancedByCard`). No custom UI per row. Row visibility rides the SAME global `shouldShow`/`anyVisible` pipeline
@@ -312,21 +326,20 @@ sections compose).
 - **`keyboard-shortcuts-grouping.ts`**: Pure scope→group logic for `KeyboardShortcutsSection` (one titled group per
   `CommandScope`, fixed order). Tested by the set-equality regression guard
 - **`keyboard-shortcuts-banner.ts`**: Pure conflict-banner classification for `KeyboardShortcutsSection`
-  (`classifyConflict` → native vs fixed vs normal, `classifyMenuBarMnemonic` → Linux's soft "opens the File menu"
-  warning for a bar title's `Alt+<letter>` on a command outside a modal surface, read per language from
-  `getMenuBarTitleMnemonics` as each edit starts, `classifySystemShortcut` → soft "usually taken by the OS" warning with
-  "Use anyway"; `reservedByMacOsMessage` / `fixedKeyMessage` / `menuBarMnemonicMessage` / `systemShortcutMessage` /
-  `typingConflictMessage`). Native beats fixed beats normal in mixed sets; the mnemonic and system warnings are checked
-  only when no in-app conflict, mnemonic first; a combo typing takes first is refused before any of them
-  (`lib/shortcuts/DETAILS.md` § Combos typing takes first). Unit-tested
+  (`classifyConflict` → native vs fixed vs normal, `classifySystemShortcut` → soft "usually taken by the OS" warning
+  with "Use anyway"; `reservedByMacOsMessage` / `fixedKeyMessage` / `systemShortcutMessage` / `typingConflictMessage`).
+  Native beats fixed beats normal in mixed sets; the system warning is checked only when no in-app conflict; no
+  bar-title warning: a recorded `Alt+<letter>` moves the in-page bar's title letter instead (`#lib/ui/access-keys.ts`
+  `reservedAccessKeys`); a combo typing takes first is refused before any of them (`lib/shortcuts/DETAILS.md` § Combos
+  typing takes first). Unit-tested
 - **`system-reserved-keys.ts`**: What each OS takes before Cmdr sees it, one table per platform, keyed by canonical
-  combos: macOS features, Windows features, and on Linux every listed desktop (GNOME, KDE Plasma, Xfce, Cinnamon,
-  Ubuntu) that binds the combo, since Cmdr can't ask which desktop runs until task 59 (then `systemReservation` narrows
-  the list, same shape). Only entries `docs/notes/windows-port/keymap-decisions.md` verified from each OS's source. Each
-  owner gets its own banner sentence (`shortcuts.conflict.systemShortcut` / `takenByWindows` / `takenByLinuxDesktops`),
-  picked by the reservation's `os`, and the desktop names go through `formatConjunctionList`. The keymap invariants test
-  reads it too: no Windows default is a key Windows takes, and a Linux command holding a desktop's key also holds one no
-  desktop takes
+  combos: macOS features, Windows features, and on Linux the listed desktops (GNOME, KDE Plasma, Xfce, Cinnamon, Ubuntu)
+  that bind the combo, narrowed to the running one (`linuxDesktop()`: GNOME names GNOME and Ubuntu, which can't be told
+  apart, KDE names KDE Plasma, `other` names Xfce and Cinnamon, and an unknown desktop every one). Only entries
+  `docs/notes/windows-port/keymap-decisions.md` verified from each OS's source. Each owner gets its own banner sentence
+  (`shortcuts.conflict.systemShortcut` / `takenByWindows` / `takenByLinuxDesktops`), picked by the reservation's `os`,
+  and the desktop names go through `formatConjunctionList`. The keymap invariants test reads it too: no Windows default
+  is a key Windows takes, and a Linux command holding a desktop's key also holds one no desktop takes
 
 Every section is axe-audited (tier-3) from one of the four directory-level `*.a11y.test.ts` files here, because
 `svelte-tests` charges per test FILE (`docs/testing.md` § "What a test actually costs"). `McpServerSection`,
@@ -618,17 +631,18 @@ offer "System default (TextEdit)" and "Choose an app…". A timed-out answer (th
 disabled at "Checking…": a short list would claim this Mac has fewer apps than it does, while staying disabled claims
 nothing.
 
-**The picker is the plugin's, not a new IPC.** "Choose an app…" opens `@tauri-apps/plugin-dialog`'s `open()` filtered to
-`app`, defaulting to `/Applications`, the same shape `MediaIndexChosenFolders` uses for its folder picker. Under the
-hood that's the same `NSOpenPanel` with the same `setAllowedFileTypes(["app"])` as the native "Open with > Other…" path,
-so `.app` bundles select as files. The settings window already grants `dialog:allow-open`. Cancelling returns `null` and
+**The picker is the plugin's, not a new IPC.** "Choose an app…" opens `@tauri-apps/plugin-dialog`'s `open()` filtered by
+the platform's `appFile` convention (`appPickerShape` in `app-choice-options.ts`): `app` from `/Applications` on macOS,
+`exe` on Windows, no filter on Linux. Same shape `MediaIndexChosenFolders` uses for its folder picker. Under the hood
+that's the same `NSOpenPanel` with the same `setAllowedFileTypes(["app"])` as the native "Open with > Other…" path, so
+`.app` bundles select as files. The settings window already grants `dialog:allow-open`. Cancelling returns `null` and
 the setting is left alone. A row's `resolvePick` turns the picked path into the value to store; without one, or when it
 throws, the path itself is stored, which Rust launches with `open -a`.
 
 **A missing app displays its fallback, without a write.** Both backends report `chosenId: null` when the stored app is
-gone, and each row's selected-value function shows what the action itself falls back to (the system default, or
-Terminal.app). Rewriting the setting belongs to the moment the action actually falls back, so browsing Settings never
-changes a choice.
+gone, and each row's selected-value function shows what the action itself falls back to (the system default, or the
+terminal list's `defaultId`). Rewriting the setting belongs to the moment the action actually falls back, so browsing
+Settings never changes a choice.
 
 **Only the newest answer lands.** A pick refreshes once itself and its write's change event refreshes again; an older
 answer arriving last would show a stale list, so the shell drops it. A just-picked row shows at once until the next
@@ -665,14 +679,17 @@ Text editor); `text-editor-options.ts` only presents that answer.
 
 ### "Open terminal here uses": a row whose options are read off the machine
 
-macOS has no system-wide default terminal, so Cmdr keeps its own list. The Rust side owns it
-(`src-tauri/src/file_system/terminal.rs`: which apps it knows, how each one takes a folder, and which are installed
-right now); this row only renders the answer, in the order the backend listed it.
+Neither macOS nor Windows has a default terminal an app can launch at a folder, so Cmdr keeps its own list per OS. The
+Rust side owns it (`src-tauri/src/file_system/terminal/mod.rs`: which apps it knows, how each one takes a folder, which
+are installed right now, and which one the default launches, `defaultId`); this row only renders the answer, in the
+order the backend listed it, and shows `defaultId` when the stored app is gone.
 
-**The stored value carries both kinds of choice.** `behavior.openTerminalHereApp` is one string: a bundle id for a known
-terminal, an absolute `.app` path for a "Choose an app…" pick. Rust's `parse_choice` tells them apart structurally (a
-choice is a path exactly when it's absolute), which is why the frontend never has to tag or wrap the value, and why this
-row passes no `resolvePick`.
+**The stored value carries both kinds of choice.** `behavior.openTerminalHereApp` is one string: a table id for a known
+terminal (a bundle id on macOS, `windows-terminal` / `pwsh` / `windows-powershell` / `cmd` on Windows), an absolute app
+path for a "Choose an app…" pick (`.app` on macOS, `.exe` on Windows). The registry default `com.apple.Terminal` reads
+as "the default" on Windows, never as a missing app. Rust's `parse_choice` tells them apart structurally (a choice is a
+path exactly when it's absolute), which is why the frontend never has to tag or wrap the value, and why this row passes
+no `resolvePick`.
 
 **Deep-linking here** uses the standard row anchor:
 `openSettingsWindow(surface, ['Behavior', 'Navigation & file ops'], settingAnchorId('behavior.openTerminalHereApp'))`.
@@ -720,10 +737,24 @@ entries all live at `section: ['AI', 'Ask Cmdr']`. Its parts:
   data flow. Consent to send anything to a cloud service is the Allow cloud AI switch in `AI › Provider`; this section
   only reads it (`cloudAiBlocked`) to show a "cloud AI is off" hint with an "Open AI settings" button when Ask Cmdr is
   on over Cloud without it. Mechanics of the switch: `lib/ask-cmdr/DETAILS.md` § Gates, cost, and settings.
-- **The interactive slot is a MODEL-only setting.** `askCmdr.interactiveModel` (a hand-rolled text row — the registry
-  has no generic text-input primitive) overrides the model; the provider, keys, and base URL come from the shared `ai/`
-  config (Settings › AI). The section shows the current `ai.provider` as a hint. Backend resolution:
-  `commands/agent/chat.rs::resolve_agent_llm` + `settings::load_ask_cmdr_interactive_model`.
+- **The interactive slot is a MODEL-only setting.** `askCmdr.interactiveModel` overrides the model; the provider, keys,
+  and base URL come from the shared `ai/` config (Settings › AI). The line under the group title names the provider (the
+  cloud preset's name, or Local LLM) with a `LinkButton` to `AI › Provider` (surface `ask-cmdr-settings-provider`), or
+  says to turn one on. Backend resolution: `commands/agent/chat.rs::resolve_agent_llm` +
+  `settings::load_ask_cmdr_interactive_model`.
+  - **It's a hand-rendered `ui/Select` with a live menu**, ❌ not `SettingSelect` (that one only knows registry
+    options): "Same as Cmdr's AI (<model>)" first (stored `''`, carried as the `SAME_AS_CMDR_AI` sentinel because Ark
+    reads an empty value as no pick), then a stored id the list lacks (typed before this was a dropdown), then the
+    provider's models. Pure ordering: `ask-cmdr-model-items.ts`. The shared model is read the way the controller reads
+    it (saved per-provider pick, else the preset default).
+  - **The list comes from a second `ProviderSetupController`**, read-only (no key or config writes go through it), so
+    the session model cache and the connection check stay single-sourced in `#lib/ai-provider-setup/`. It's pointed at
+    the provider only while the picker is usable, since pointing it may start a check.
+  - **Usable only on Cloud, with consent, not managed off, and with the slot ready** (`providerGap` over the backend's
+    slot status; not-known-yet counts as ready, so no disabled flash). Why Cloud only: the backend applies the override
+    on Cloud alone (`ai::manager::resolve_backend_with_model`). On Local the row says so with a `disabledNote`.
+  - Known gap: the controller re-points only on a provider change, so a Custom endpoint edited in the same session keeps
+    the old endpoint's list until Settings reopens.
 - **Chat memory size** (`askCmdr.chatMemorySize`, a `SettingSelect`): "Automatic (recommended)" or one of five presets
   (16,000 / 32,000 / 60,000 / 128,000 / 200,000). Presets rather than a number field, so there is no bound to misstate,
   no below-minimum case, and no numeric validation copy. Automatic spends the WHOLE window the backend knows the model
@@ -741,9 +772,9 @@ entries all live at `section: ['AI', 'Ask Cmdr']`. Its parts:
   `askCmdr.wakeDelay` (how soon it looks at a folder that just changed), and `askCmdr.wakeToast` (whether a staged
   suggestion raises a corner message). The cadence and the notice are disabled while the gate is off, so the group reads
   as one decision with two refinements.
-  - ⚠️ **All three DO need a `settings-applier` case**, unlike the two rows above. Those are read fresh per send; these
-    drive a timer parked on the wake loop's own thread (`agent::wake`), which never re-reads on its own. Each pushes
-    `askCmdrWakeSettingsChanged()`, and the loop re-reads and re-prices what is already waiting.
+  - ⚠️ **The gate and the cadence drive a timer parked on the wake loop's own thread** (`agent::wake`), which never
+    re-reads on its own. The backend follows both itself once the store holds a change (`settings::store_watch`), and
+    the loop re-reads and re-prices what is already waiting. The notice is the frontend's gate alone.
   - **The cadence slider is index-mapped** (`constraints.stopsAreDiscrete`), because its stops run 5 seconds to 2 hours.
     Mechanics and the three a11y traps: `../components/DETAILS.md` § Index-mapped stops.
   - **Its description names both waits the setting produces**, which `descriptionKey` can't do (it resolves to a static

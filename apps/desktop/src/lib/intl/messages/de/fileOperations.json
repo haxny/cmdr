@@ -128,13 +128,13 @@
   "@fileOperations.delete.foldersPart": {
     "sourceHash": "9bd56b2"
   },
-  "fileOperations.delete.symlinkNoticeSingle": "Dieses Objekt ist ein Symlink. Nur die Verknüpfung wird gelöscht, nicht ihr Ziel.",
+  "fileOperations.delete.symlinkNoticeSingle": "{platform, select, windows {Dieses Objekt ist eine Verknüpfung. Nur die Verknüpfung wird gelöscht, nicht das, worauf sie verweist.} other {Dieses Objekt ist ein Symlink. Nur die Verknüpfung wird gelöscht, nicht ihr Ziel.}}",
   "@fileOperations.delete.symlinkNoticeSingle": {
-    "sourceHash": "c5a4259"
+    "sourceHash": "85fb1a0"
   },
-  "fileOperations.delete.symlinkNoticeMany": "Deine Auswahl enthält {countText} {count, plural, one {Symlink} other {Symlinks}}. Nur die Verknüpfungen selbst werden gelöscht, nicht ihre Ziele.",
+  "fileOperations.delete.symlinkNoticeMany": "{platform, select, windows {Deine Auswahl enthält {countText} {count, plural, one {Verknüpfung} other {Verknüpfungen}}. Nur die Verknüpfungen selbst werden gelöscht, nicht das, worauf sie verweisen.} other {Deine Auswahl enthält {countText} {count, plural, one {Symlink} other {Symlinks}}. Nur die Verknüpfungen selbst werden gelöscht, nicht ihre Ziele.}}",
   "@fileOperations.delete.symlinkNoticeMany": {
-    "sourceHash": "56b3f52"
+    "sourceHash": "9831d2f"
   },
   "fileOperations.mkfile.notCreatedToast": "Cmdr konnte die Datei „{name}“ nicht erstellen. {reason}",
   "@fileOperations.mkfile.notCreatedToast": {
@@ -154,7 +154,7 @@
   },
   "fileOperations.mkfile.nameAria": "Dateiname",
   "@fileOperations.mkfile.nameAria": {
-    "sourceHash": "3efed3d"
+    "sourceHash": "971b974"
   },
   "fileOperations.mkfile.placeholder": "Beispiel: notizen.txt",
   "@fileOperations.mkfile.placeholder": {
@@ -405,20 +405,20 @@
   "@fileOperations.transferDialog.rememberedOverwriteNote": {
     "sourceHash": "7456023"
   },
-  "fileOperations.transferDialog.macOnlyFiles.toggle": "Mac-spezifische verborgene Dateien überspringen (.DS_Store, ._*)",
-  "@fileOperations.transferDialog.macOnlyFiles.toggle": {
-    "sourceHash": "0f28753"
+  "fileOperations.transferDialog.osJunkFiles.toggle": "Unnütze Dateien von Betriebssystemen überspringen (.DS_Store, Thumbs.db und mehr)",
+  "@fileOperations.transferDialog.osJunkFiles.toggle": {
+    "sourceHash": "03843fd"
   },
-  "fileOperations.transferDialog.macOnlyFiles.dontAskAgain": "Nicht mehr fragen",
-  "@fileOperations.transferDialog.macOnlyFiles.dontAskAgain": {
+  "fileOperations.transferDialog.osJunkFiles.dontAskAgain": "Nicht mehr fragen",
+  "@fileOperations.transferDialog.osJunkFiles.dontAskAgain": {
     "sourceHash": "3f6e4da"
   },
-  "fileOperations.transferDialog.macOnlyFiles.includingByDefault": "Werden standardmäßig einbezogen",
-  "@fileOperations.transferDialog.macOnlyFiles.includingByDefault": {
+  "fileOperations.transferDialog.osJunkFiles.includingByDefault": "Werden standardmäßig einbezogen",
+  "@fileOperations.transferDialog.osJunkFiles.includingByDefault": {
     "sourceHash": "23a2743"
   },
-  "fileOperations.transferDialog.macOnlyFiles.skippingByDefault": "Werden standardmäßig übersprungen",
-  "@fileOperations.transferDialog.macOnlyFiles.skippingByDefault": {
+  "fileOperations.transferDialog.osJunkFiles.skippingByDefault": "Werden standardmäßig übersprungen",
+  "@fileOperations.transferDialog.osJunkFiles.skippingByDefault": {
     "sourceHash": "1837ebb"
   },
   "fileOperations.transferDialog.rememberChoice": "Diese Auswahl merken",
@@ -429,9 +429,9 @@
   "@fileOperations.transferDialog.rememberChoiceInfoLabel": {
     "sourceHash": "30496d1"
   },
-  "fileOperations.transferDialog.rememberChoiceHelp": "Cmdr wählt diese Option beim nächsten Mal vor, und du kannst sie in den Einstellungen ändern. Überschreibt die Option Dateien, siehst du vorher eine Warnung.",
+  "fileOperations.transferDialog.rememberChoiceHelp": "{platform, select, windows {Cmdr wählt diese Option beim nächsten Mal vor, und du kannst sie in den Einstellungen ändern. Überschreibt die Option Dateien, siehst du vorher eine Warnung.} linuxGnome {Cmdr wählt diese Option beim nächsten Mal vor, und du kannst sie in den Einstellungen ändern. Überschreibt die Option Dateien, siehst du vorher eine Warnung.} linuxKde {Cmdr wählt diese Option beim nächsten Mal vor, und du kannst sie unter „Cmdr einrichten“ ändern. Überschreibt die Option Dateien, siehst du vorher eine Warnung.} other {Cmdr wählt diese Option beim nächsten Mal vor, und du kannst sie in den Einstellungen ändern. Überschreibt die Option Dateien, siehst du vorher eine Warnung.}}",
   "@fileOperations.transferDialog.rememberChoiceHelp": {
-    "sourceHash": "c26d762"
+    "sourceHash": "b23a78a"
   },
   "fileOperations.transferDialog.typeMismatchWarning": "Bei manchen Konflikten treffen eine Datei und ein Ordner mit demselben Namen aufeinander. Überschreiben ersetzt Objekte eines anderen Typs, einschließlich des gesamten Inhalts eines Ordners.",
   "@fileOperations.transferDialog.typeMismatchWarning": {
@@ -529,6 +529,14 @@
   "@fileOperations.transferProgress.rollbackUnavailableOtherTooltip": {
     "sourceHash": "e9f64aa"
   },
+  "fileOperations.transferProgress.titleRollingBackCopy": "Kopiertes wird entfernt …",
+  "@fileOperations.transferProgress.titleRollingBackCopy": {
+    "sourceHash": "ac027fd"
+  },
+  "fileOperations.transferProgress.titleRollingBackMove": "Dateien werden zurückbewegt …",
+  "@fileOperations.transferProgress.titleRollingBackMove": {
+    "sourceHash": "8ccf626"
+  },
   "fileOperations.transferProgress.titleRollingBack": "Rollback läuft …",
   "@fileOperations.transferProgress.titleRollingBack": {
     "sourceHash": "f89ef2e"
@@ -580,6 +588,10 @@
   "fileOperations.transferProgress.waitingForVolume": "Cmdr wartet, bis {volume} wieder erreichbar ist …",
   "@fileOperations.transferProgress.waitingForVolume": {
     "sourceHash": "41d20d0"
+  },
+  "fileOperations.transferProgress.outgrewCount": "Mehr gefunden als zuerst gezählt",
+  "@fileOperations.transferProgress.outgrewCount": {
+    "sourceHash": "e731adb"
   },
   "fileOperations.transferProgress.stallNotice": "Kein Fortschritt seit {duration}",
   "@fileOperations.transferProgress.stallNotice": {
@@ -878,13 +890,13 @@
   "@fileOperations.alreadyGone.neverShowAgain": {
     "sourceHash": "c9e19cb"
   },
-  "fileOperations.lockedSources.title": "Geschützte Objekte bewegen?",
+  "fileOperations.lockedSources.title": "{platform, select, windows {Schreibgeschützte Objekte bewegen?} other {Geschützte Objekte bewegen?}}",
   "@fileOperations.lockedSources.title": {
-    "sourceHash": "69c0785"
+    "sourceHash": "28b2287"
   },
-  "fileOperations.lockedSources.message": "{count, plural, one {{countText} Objekt, das du bewegst, ist geschützt. Cmdr kann den Schutz nur für das Bewegen aufheben und das Objekt am neuen Ort wieder schützen.} other {{countText} Objekte, die du bewegst, sind geschützt. Cmdr kann den Schutz nur für das Bewegen aufheben und die Objekte am neuen Ort wieder schützen.}}",
+  "fileOperations.lockedSources.message": "{platform, select, windows {{count, plural, one {{countText} Objekt, das du bewegst, ist schreibgeschützt. Cmdr kann den Schreibschutz nur für das Bewegen aufheben und ihn am neuen Ort wieder aktivieren.} other {{countText} Objekte, die du bewegst, sind schreibgeschützt. Cmdr kann den Schreibschutz nur für das Bewegen aufheben und ihn am neuen Ort wieder aktivieren.}}} other {{count, plural, one {{countText} Objekt, das du bewegst, ist geschützt. Cmdr kann den Schutz nur für das Bewegen aufheben und das Objekt am neuen Ort wieder schützen.} other {{countText} Objekte, die du bewegst, sind geschützt. Cmdr kann den Schutz nur für das Bewegen aufheben und die Objekte am neuen Ort wieder schützen.}}}}",
   "@fileOperations.lockedSources.message": {
-    "sourceHash": "a82868b"
+    "sourceHash": "ee469fc"
   },
   "fileOperations.lockedSources.moreItems": "und {countText} {count, plural, one {weiteres Objekt} other {weitere Objekte}}",
   "@fileOperations.lockedSources.moreItems": {
@@ -894,13 +906,13 @@
   "@fileOperations.lockedSources.moveAnyway": {
     "sourceHash": "c3d9351"
   },
-  "fileOperations.lockedSources.skip": "Geschützte Objekte überspringen",
+  "fileOperations.lockedSources.skip": "{platform, select, windows {Schreibgeschützte Objekte überspringen} other {Geschützte Objekte überspringen}}",
   "@fileOperations.lockedSources.skip": {
-    "sourceHash": "e70b85a"
+    "sourceHash": "2fd312f"
   },
-  "fileOperations.lockedSources.heldToast": "Beim Bewegen ist eine Frage zu geschützten Objekten aufgekommen. Du siehst die Frage, sobald der offene Dialog geschlossen ist.",
+  "fileOperations.lockedSources.heldToast": "{platform, select, windows {Beim Bewegen ist eine Frage zu schreibgeschützten Objekten aufgekommen. Du siehst die Frage, sobald der offene Dialog geschlossen ist.} other {Beim Bewegen ist eine Frage zu geschützten Objekten aufgekommen. Du siehst die Frage, sobald der offene Dialog geschlossen ist.}}",
   "@fileOperations.lockedSources.heldToast": {
-    "sourceHash": "c76d27a"
+    "sourceHash": "4764e05"
   },
   "fileOperations.transferProgress.progressBytes": "Bytes",
   "@fileOperations.transferProgress.progressBytes": {
@@ -1308,9 +1320,9 @@
   "@fileOperations.resticPassword.inputAria": {
     "sourceHash": "3e39703"
   },
-  "fileOperations.resticPassword.remember": "{platform, select, macos {Im Schlüsselbund merken} windows {Passwort merken} other {Im Schlüsselbund merken}}",
+  "fileOperations.resticPassword.remember": "{platform, select, macos {Im Schlüsselbund merken} windows {Passwort merken} linuxKde {Im KDE-Passwortspeicher merken} other {Im Schlüsselbund merken}}",
   "@fileOperations.resticPassword.remember": {
-    "sourceHash": "42237e1"
+    "sourceHash": "62783bd"
   },
   "fileOperations.resticPassword.checking": "Passwort wird geprüft …",
   "@fileOperations.resticPassword.checking": {
@@ -1320,21 +1332,45 @@
   "@fileOperations.resticPassword.unreachable": {
     "sourceHash": "cc4542d"
   },
-  "fileOperations.validation.disallowedChars": "{kind, select, folder {Der Ordnername darf kein „/“ und keine Nullzeichen enthalten} other {Der Dateiname darf kein „/“ und keine Nullzeichen enthalten}}",
-  "@fileOperations.validation.disallowedChars": {
-    "sourceHash": "1a3c594"
+  "fileOperations.validation.disallowedCharacter": "{kind, select, folder {Ordnernamen dürfen hier das Zeichen „{character}“ nicht enthalten} other {Dateinamen dürfen hier das Zeichen „{character}“ nicht enthalten}}",
+  "@fileOperations.validation.disallowedCharacter": {
+    "sourceHash": "7bae6c0"
+  },
+  "fileOperations.validation.reservedName": "{kind, select, folder {„{name}“ ist von Windows reserviert und kann hier kein Ordnername sein} other {„{name}“ ist von Windows reserviert und kann hier kein Dateiname sein}}",
+  "@fileOperations.validation.reservedName": {
+    "sourceHash": "72cfc4d"
+  },
+  "fileOperations.validation.endsWithSpaceOrPeriod": "{kind, select, folder {Ordnernamen dürfen hier nicht mit einem Leerzeichen oder Punkt enden} other {Dateinamen dürfen hier nicht mit einem Leerzeichen oder Punkt enden}}",
+  "@fileOperations.validation.endsWithSpaceOrPeriod": {
+    "sourceHash": "da6de8e"
   },
   "fileOperations.validation.empty": "{kind, select, folder {Der Ordnername darf nicht leer sein} other {Der Dateiname darf nicht leer sein}}",
   "@fileOperations.validation.empty": {
     "sourceHash": "2a25343"
   },
-  "fileOperations.validation.nameTooLong": "{kind, select, folder {Der Ordnername ist zu lang ({byteCount}/{maxBytes} {max, plural, one {Byte} other {Bytes}})} other {Der Dateiname ist zu lang ({byteCount}/{maxBytes} {max, plural, one {Byte} other {Bytes}})}}",
-  "@fileOperations.validation.nameTooLong": {
-    "sourceHash": "4978a6f"
+  "fileOperations.validation.dotName": "{kind, select, folder {Ordnernamen dürfen nicht „.“ oder „..“ sein} other {Dateinamen dürfen nicht „.“ oder „..“ sein}}",
+  "@fileOperations.validation.dotName": {
+    "sourceHash": "bfa0ccb"
   },
-  "fileOperations.validation.pathTooLong": "Der vollständige Pfad ist zu lang ({byteCount}/{maxBytes} {max, plural, one {Byte} other {Bytes}})",
-  "@fileOperations.validation.pathTooLong": {
-    "sourceHash": "9aa3b43"
+  "fileOperations.validation.nameLength": "{kind, select, folder {Der Ordnername ist zu lang ({length}/{maxLength} {unit, select, bytes {{max, plural, one {Byte} other {Bytes}}} other {{max, plural, one {Zeichen} other {Zeichen}}}})} other {Der Dateiname ist zu lang ({length}/{maxLength} {unit, select, bytes {{max, plural, one {Byte} other {Bytes}}} other {{max, plural, one {Zeichen} other {Zeichen}}}})}}",
+  "@fileOperations.validation.nameLength": {
+    "sourceHash": "acef623"
+  },
+  "fileOperations.validation.pathLength": "Der vollständige Pfad ist zu lang ({length}/{maxLength} {unit, select, bytes {{max, plural, one {Byte} other {Bytes}}} other {{max, plural, one {Zeichen} other {Zeichen}}}})",
+  "@fileOperations.validation.pathLength": {
+    "sourceHash": "1791bc2"
+  },
+  "fileOperations.validation.notPortable.windowsCharacter": "{format, select, smbShare {Namen mit „{character}“ funktionieren unter Windows nicht} other {Namen mit „{character}“ funktionieren weder unter Windows noch unter Linux}}",
+  "@fileOperations.validation.notPortable.windowsCharacter": {
+    "sourceHash": "66201fa"
+  },
+  "fileOperations.validation.notPortable.reservedName": "{format, select, smbShare {„{name}“ ist von Windows reserviert, deshalb funktioniert dieser Name unter Windows nicht, und die Freigabe zeigt ihn womöglich unter einem anderen Namen an} other {„{name}“ ist von Windows reserviert, deshalb funktioniert dieser Name unter Windows nicht}}",
+  "@fileOperations.validation.notPortable.reservedName": {
+    "sourceHash": "b46ff0c"
+  },
+  "fileOperations.validation.notPortable.endsWithSpaceOrPeriod": "{format, select, smbShare {Namen, die auf ein Leerzeichen oder einen Punkt enden, funktionieren unter Windows nicht} other {Namen, die auf ein Leerzeichen oder einen Punkt enden, funktionieren weder unter Windows noch unter Linux}}",
+  "@fileOperations.validation.notPortable.endsWithSpaceOrPeriod": {
+    "sourceHash": "86ce7a7"
   },
   "fileOperations.validation.extensionChangeBlocked": "Das Ändern der Dateiendung ist nicht erlaubt (war „{oldExt}“)",
   "@fileOperations.validation.extensionChangeBlocked": {
@@ -1364,13 +1400,17 @@
   "@fileOperations.validation.pathNullChar": {
     "sourceHash": "271149f"
   },
-  "fileOperations.validation.pathTotalTooLong": "Der Pfad ist zu lang ({byteCount}/{maxBytes} {max, plural, one {Byte} other {Bytes}})",
-  "@fileOperations.validation.pathTotalTooLong": {
-    "sourceHash": "dd75780"
+  "fileOperations.validation.typedPathLength": "Der Pfad ist zu lang ({length}/{maxLength} {unit, select, bytes {{max, plural, one {Byte} other {Bytes}}} other {{max, plural, one {Zeichen} other {Zeichen}}}})",
+  "@fileOperations.validation.typedPathLength": {
+    "sourceHash": "f953ea2"
   },
-  "fileOperations.validation.pathSegmentTooLong": "Ein Ordnername im Pfad ist zu lang ({byteCount}/{maxBytes} {max, plural, one {Byte} other {Bytes}})",
-  "@fileOperations.validation.pathSegmentTooLong": {
-    "sourceHash": "c0773d3"
+  "fileOperations.validation.typedSegmentLength": "Ein Ordnername im Pfad ist zu lang ({length}/{maxLength} {unit, select, bytes {{max, plural, one {Byte} other {Bytes}}} other {{max, plural, one {Zeichen} other {Zeichen}}}})",
+  "@fileOperations.validation.typedSegmentLength": {
+    "sourceHash": "50ce47b"
+  },
+  "fileOperations.transferDialog.namePortability": "{count, plural, one {{alsoLinux, select, yes {{countText} Name am Ziel funktioniert weder unter Windows noch unter Linux: „{example}“} other {{countText} Name am Ziel funktioniert unter Windows nicht: „{example}“}}} other {{alsoLinux, select, yes {{countText} Namen am Ziel funktionieren weder unter Windows noch unter Linux, etwa „{example}“} other {{countText} Namen am Ziel funktionieren unter Windows nicht, etwa „{example}“}}}}",
+  "@fileOperations.transferDialog.namePortability": {
+    "sourceHash": "e8c7d0f"
   },
   "fileOperations.transferTree.treeLabel": "Dateien in dieser Übertragung",
   "@fileOperations.transferTree.treeLabel": {

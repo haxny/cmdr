@@ -68,15 +68,19 @@ out), so answers are exactly what Tauri's `invoke` resolves with.
   dropped in from the computer). Both reject with an `ImportError`
   (`{ kind: "badPath" | "unknownItem" | "sizeChanged" | "volume", ... }`).
 - `DemoListing.setLogLevel(level)`: the engine's `log` lines on the console, `"warn"` by default.
-- `new DemoMenuBar()`: the menu bar (`menu.rs`). `DemoMenuBar.handles(command)` and `menu.invoke(command, args)` take
-  the desktop's menu-state pushes by their Tauri names (`activate_window_menu`, `set_commands_refused_over_dialog`,
-  `update_menu_accelerator`, `update_sort_menu`, `update_view_mode_menu`, and the rest of `MENU_COMMANDS`) and store
-  them, as `commands/menu_state.rs` stores them in `MenuState`. `menu.bar()` answers the macOS bar as it stands:
-  `[{ id, title, rows }]`, each row `item` / `check` / `submenu` / `system` / `separator` with its label (a catalog key
-  plus tokens, or the app menu's literal `Cmdr`), its shortcut in a Mac's glyphs, and its enabled and checked state, all
-  from `cmdr-menu`. `menu.click(id)` answers what the click sends: `{ kind: "emit", event, payload, to }`
-  (`execute-command`, `settings-changed`, `view-mode-changed`, `menu-sort`, the payloads `handle_menu_event` emits, `to`
-  the target window's label), `nativeEdit`, `closeFocusedWindow`, or `nothing` for a greyed or OS row.
+- `new DemoMenuBar(platform)`: the menu bar (`menu.rs`) and right-click menus of `platform` (`"macos"`, `"windows"`, or
+  `"linux"`: the visitor's own OS, which the page reads off the user agent; any other name throws).
+  `DemoMenuBar.handles(command)` and `menu.invoke(command, args)` take the desktop's menu-state pushes by their Tauri
+  names (`activate_window_menu`, `set_commands_refused_over_dialog`, `update_menu_accelerator`, `update_sort_menu`,
+  `update_view_mode_menu`, and the rest of `MENU_COMMANDS`) and store them, as `commands/menu_state.rs` stores them in
+  `MenuState`. `menu.bar()` answers that OS's bar as it stands: `[{ id, title, rows }]`, each row `item` / `check` /
+  `submenu` / `system` / `separator` with its label (a catalog key plus tokens, or the Mac app menu's literal `Cmdr`),
+  its shortcut in that OS's spelling (a Mac's glyphs, `Ctrl+T` elsewhere) (plus `ariaKeyshortcuts`), and its enabled and
+  checked state (plus `checkKind`), all drawn by `cmdr_menu::page` (`crates/cmdr-menu/DETAILS.md` § "The menus as a page
+  draws them"), the same function the desktop's in-page bar draws through. `menu.click(id)` answers what the click
+  sends: `{ kind: "emit", event, payload, to }` (`execute-command`, `settings-changed`, `view-mode-changed`,
+  `menu-sort`, the payloads `handle_menu_event` emits, `to` the target window's label), `nativeEdit`,
+  `closeFocusedWindow`, or `nothing` for a greyed or OS row.
 - The right-click menus are the same object (`context_menu.rs`). `DemoMenuBar.opensPopup(command)` claims the
   `show_*_context_menu` commands (`POPUP_COMMANDS`), and `menu.popup(command, args, windowLabel)` stashes what the menu
   went up over (the row's path, the eject target, the host row, the window), as `commands/menu.rs` stashes it in
@@ -85,7 +89,7 @@ out), so answers are exactly what Tauri's `invoke` resolves with.
   `cmdr_menu::context::click::context_click`: an `emit` to `main`, `queue`, or the viewer the menu went up over, an
   `invoke` (`add_favorite`, as `handle_menu_event` calls it directly), or `nothing` for a row the last popup didn't
   offer live. What the demo has no OS for: no slot, no image-search group, a breadcrumb volume never busy and always
-  "Eject", a servers hub host with nothing mounted.
+  "Eject", a server on the Servers list with nothing mounted.
 
 The volume is built `with_held_folders_only()`, so a folder the tree doesn't hold ends in the typed `notFound`
 `listing-error` a disk's missing folder does (and a file, `NotADirectory`). The tree: dates are JS milliseconds and
@@ -126,6 +130,15 @@ tree lists as a folder (as on disk).
     raw, nothing gzipped (61 bytes the other way), and 9 KB Brotli'd. Why: the demo's reader never calls
     `read_media_from`, so fat LTO drops the parsers. The bar was 50 KB gzipped; a feature would be a second build shape
     of the crate to keep compiling for that.
+- **jiff's `js` feature** (a wasm-only dependency here, `use jiff as _` in `lib.rs`): Multi-Rename turns a modified time
+  into the visitor's wall clock through `TimeZone::system()`, which in the browser knows the page's zone only by asking
+  `Intl`; without `js` it answers UTC. `smoke.mjs` runs in `Asia/Kathmandu` (UTC+05:45, no DST) and
+  `smoke-multi-rename.mjs` pins a rendered date there, so a build without the feature fails the smoke. Cost, with the
+  same three measures (rustc 1.99.1, binaryen 133, 2026-11-17): 10,149,691 / 3,800,436 / 2,737,663 on chrono (whose
+  default `wasmbind` read JS `Date`), 10,174,215 / 3,817,957 / 2,752,616 on jiff without `js`, 10,426,305 / 3,908,170 /
+  2,806,025 with it. The 252 KB raw (90 KB gzipped) `js` adds is the bundled tzdb (`jiff-tzdb-platform`, a default
+  feature on wasm) and the `Intl` glue: without a zone name nothing reaches the tzdb, so fat LTO drops it (inferred from
+  the two builds' sizes, not measured symbol by symbol).
 - **`wasm-opt -O1 --duplicate-function-elimination`** runs on the bindgen output in place (binaryen pinned in
   `.mise.toml`; `wasmOptArgs` in `main.go`, with rustc's default wasm32 feature set so it validates what rustc emits).
   ❌ Don't switch it to `-Oz` or `-Os`: they shrink the raw file most but compress worse, and the page downloads the
@@ -254,6 +267,27 @@ store (`InMemoryVolume::subtree_totals`, counting the way `cmdr-index`'s aggrega
     fix is the demo's alone. A test waiting on a pane's row after a write waits for the event, not the settle
     (`folder_sizes_test.rs`'s `heard_size`).
 - **Physical size** is each file's `physical_size`, or its logical size where the store models none.
+- **"Calculate folder sizes"** (`folder_count.rs`, `count_folder_sizes`): the fold stands in for an enabled index, so
+  the desktop's plan over an index-covered volume (`listing_index_sizes::count::plan`: folder rows, no links, with no
+  size yet) picks nothing, and the count answers `counted: 0` at once, as a Mac with a full index does. A row the fold
+  had missed would get its size through the listing's `refresh_index_sizes`. No walk runs past the call, so
+  `cancel_folder_size_count` answers `false`.
+
+## Go to path
+
+`go_to.rs`'s `DemoGoTo` answers the go-to dialog (⌘G / Ctrl+G) by the desktop's rules, shared: `cmdr_fs::go_to_path`
+(`resolve_with`, the classification both hosts call; the desktop's `go_to_path::resolve` runs it over the local disk).
+
+- **Two passes**: the classifier asks what's at a path synchronously and the volume answers asynchronously, so a first
+  pass with nothing found collects every path it could ask (the target and each ancestor), those are read (links
+  followed, as `metadata` follows them: `InMemoryVolume::canonicalize`, then `get_metadata`), and the second pass
+  classifies over the answers.
+- `~` is the tree's `home`; spelling is POSIX. No archive branch: the demo browses no archives.
+- **Recent paths** (`get_recent_paths`, `add_recent_path`, `remove_recent_path`, `clear_recent_paths`) last the session,
+  by `cmdr-recents`' rules over the resolved path, capped at 10 (the desktop's `MAX_RECENTS`).
+- **The Selection dialog's recent selections** (`selection_recents.rs`) likewise: in memory for the visit, by
+  `cmdr-recents`' rules over the desktop's four-segment key, built from the same `cmdr_search::history` parts. The entry
+  is a wire mirror of the app's `SelectionHistoryEntry` (its keys pinned against `bindings.ts`).
 
 ## Search
 
@@ -302,6 +336,32 @@ pinned against `bindings.ts` by `multi_rename_test.rs`): `cmdr-multi-rename`'s `
   `directory-diff`, roll back, history, a media mask ending `unreadable` with one final `done` event, Results' refusal,
   presets, last settings); `smoke-multi-rename.mjs` runs the same on the real `.wasm`, plus the 1,200-photo probe.
 
+## Tell me about this
+
+`about.rs`'s `DemoAbout` answers `about_start`, `about_cancel`, and `about_stop_verdict` (`ABOUT_COMMANDS`) the way the
+desktop's host does (`apps/desktop/src-tauri/src/about/CLAUDE.md`): `cmdr_about::card::plan`, then the facts through
+`AboutCard`, with `headline`, `consequences`, and `actions` recomputed on every landing.
+
+- **What it answers**: identity (the volume's metadata, the desktop's `through::identity_of`) and, for a file, the real
+  type (`sniff::real_type` over the first 64 KB and, past those, the last 512 bytes, read with `read_range`).
+  `VolumeCaps` is `identity_only` plus `content`, `OsCaps` all off, and `retain_kinds` keeps those two rows, so the card
+  notes "Cmdr can see only some of this". The demo's generated filler bytes match no format, so their Kind row says
+  "can't tell", never a mismatch. Actions: removal only (`Delete`: the volume has no Trash), no file manager, no Ask
+  Cmdr.
+- **Order**: `unavailable` alone (a path the volume doesn't hold), or `planned`, `verdictUnavailable` with `aiOff` (no
+  AI, as on a desktop with AI off), one `fact` per row, and `factsSettled`; then the channel's end. Everything runs
+  inside the `about_start` call (in-memory reads), which answers `null` as the desktop's does.
+- **The channel**: the request's `onEvent` arrives as the webview's tagged `__CHANNEL__:<label>:<id>` string, and each
+  message goes out as a `demo://channel` notice (`CHANNEL_EVENT`: `{ channel, message }`, then
+  `{ channel, end: true }`), which the page hands to that frame's `Channel` (`apps/desktop/src/lib/demo/DETAILS.md` §
+  Channels).
+- **Cancel**: `about_cancel` marks the id; every send checks it, so a card closed mid-gather sends nothing more, and a
+  cancel that lands before its start (a tombstone, as the desktop's registry keeps) leaves that start silent but for the
+  end. A card's end clears its id.
+- The wire structs mirror `about/event.rs` (the app crate can't build for the browser); `about_test.rs` pins the
+  message, update, and `Derived` keys and the tags against `bindings.ts`, plus the order for a file, a folder, a missing
+  path, and an early cancel.
+
 ## Files dropped in from the computer
 
 `imports.rs`'s `DemoImports` lands a visitor's dropped files on the page's volume through `InMemoryVolume`'s import door
@@ -313,8 +373,8 @@ from the computer. Nothing leaves the page.
   `/`-separated paths, folders before their contents, kinds, sizes, `modifiedMs`; no bytes), accepts the longest prefix
   the budget covers, creates its folders, and reserves its files' bytes. `file(batch, index, bytes)` lands one accepted
   file; bytes of another size (`SizeChanged`) or a volume refusal give the reservation back. A path with an empty, `.`,
-  or `..` name, or a leading `/`, is `BadPath`, checked by hand: `Path::components` drops a `.`, and `Path::is_absolute`
-  is always `false` in the browser.
+  or `..` name, or a leading `/`, is `BadPath`: it's read as a `RelativeAppPath` and joined under the staging folder by
+  the app path's own join (`Path::join` put a `\` there on Windows).
 - **Staging**: each drop gets a fresh `/.drops/<n>/` (hidden like a dotfile), so a drop never collides with itself or an
   earlier one; the page hands the staged top-level paths to the app as an OS drop, and the transfer dialog settles
   collisions with the destination.
@@ -341,6 +401,28 @@ from the computer. Nothing leaves the page.
   and counting in folder sizes like any other, and the sweep: a dismissed drop, an empty hand-off, the next drop, a
   move, a move that skipped its clash, a copy).
 
+## App paths
+
+The demo's one volume is POSIX on every host (its keys are `/`-separated app text), and a browser has no OS, so nothing
+here crosses at `to_native`.
+
+- **Text in**: a path arg, a write start's sources and destination (`operations_host/commands/mod.rs`' `wire_path`), or
+  a `FileEntry.path` becomes an app path through `invoke.rs`'s `demo_path`, which parses as POSIX even where the native
+  tests run on Windows (`from_wire` reads only drives there). It normalizes as `Path`'s own compare read the text (`//`,
+  `.`, a trailing `/`), and refuses relative text and a `..` name, which the bridge rooted at `/` or climbed by text:
+  such a question finds nothing (pinned by `operations_host/commands_test.rs`'
+  `the_path_questions_find_nothing_at_text_that_names_no_app_path`). No pane spells either.
+- **Into the store's own helpers** (`import_folder`, `import_file`): `imports.rs`' `on_store`, the app text as the
+  `std::path` key the store takes.
+- **Asked through `cmdr-fs`**: the archive split (`archive_boundary_candidate_at`), the root echo (`root_echo_at`), the
+  box's anchoring (`anchor_at_root`, the desktop's `resolve_dest_path` with no `~`), and go-to's link walk
+  (`InMemoryVolume::canonical_app_path`).
+- **What still speaks `std::path`**: the engines' host seams (`ListingIndex`, `OperationIndex`, `OperationVolumes`,
+  `GoToHost`, the listing engine's `open_listing_paths` and `directory_changed`), so `folder_sizes.rs`, `search.rs`, and
+  `backend_listings.rs` still do `std::path` arithmetic over the values they hand in; they type with those seams (the
+  app-path plan's 10a and 10c). `DemoVolumes::find_by_root` keeps the one bridge call: the seam takes a `&Path` its only
+  caller makes with `as_std_legacy`.
+
 ## Where the demo differs from the app
 
 - **No `listing-progress`**: `InMemoryVolume` ignores its progress callback; an in-memory read is instant anyway.
@@ -358,8 +440,13 @@ from the computer. Nothing leaves the page.
   guards a write-locked cache, which a page's one thread can't be waiting on.
 - **Owners show as empty, permissions are fixed**, and nothing reads tags, packages, or git status. Folder sizes come
   from a fold, never an index (§ Folder sizes).
-- **The menu bar is the macOS one** whatever the visitor's OS, and its OS rows (Services, Hide, Quit, Undo, Minimize)
-  are drawn greyed: a page has no OS to hand them to.
+- **The menu bar is the visitor's own OS's** (D5: the macOS bar for a Mac visitor, the in-window bar elsewhere), and a
+  Mac bar's OS rows (Services, Hide, Quit, Undo, Minimize) are drawn greyed: a page has no OS to hand them to. Windows'
+  and Linux's File > Quit (Exit) draws greyed the same way (`menu.rs`'s `PAGE_CANT_DO`, a `System` row, and its click
+  does nothing): a page can't quit its tab, so every visitor's Quit reads the same. Their View > Show menu bar greys
+  through the same list (a disabled check whose state still follows the push): the demo's strip draws its own bar and
+  ignores `appearance.menuBar`, so a live row would only flip its check (review of #1281), until task 63 step 11's
+  remainder moves the demo onto the app's own bar.
 - **No local disk**: `move_files` (the desktop's same-`root` move) runs as a volume move on `root`, the dialog's
   `previewId` carried in its config; `trash_files` and `move_to_trash` refuse typed (`trash_not_supported`), as a volume
   without a Trash does, and F8 takes the app's permanent-delete confirm. `trash_routing_for_paths` answers the plain
@@ -370,10 +457,15 @@ from the computer. Nothing leaves the page.
   `InMemoryVolume::canonicalize` (the tree's `symlinkTarget`s, stored by `tree.rs`) where the desktop calls `realpath`,
   with exact-case names, so a scope spelled in another case through a link stays the literal (still matched
   case-insensitively, but as the link, a leaf); no AI (`getAiStatus` answers unavailable, so the dialog's AI mode stays
-  off as on a Mac with AI off); no importance weights, so ties rank by name and id alone.
+  off as on a Mac with AI off); no importance weights, so ties rank by name and id alone. A live run ends inside
+  `search_files_streaming`, so `is_search_run_live` answers `false` by the time anyone asks (`cmdr_search`'s registry).
+- **Settings' operation-log toggle** (`set_operation_log_enabled`) is live on the engine's log (`set_recording`), as on
+  the desktop.
 - **Multi-Rename** (`multi_rename.rs`, § Multi-Rename): no media reads (every media field reads as couldn't-read), no
   Results, presets and history in memory, and every call runs inline with none of the desktop's IPC deadlines or preview
   budget.
+- **Tell me about this** (`about.rs`, § Tell me about this): identity and real type only (no OS records, index, repo, or
+  Cmdr history row), no verdict, and the whole card inside the `about_start` call.
 - **The viewer** (`viewer.rs`): every call runs inline, with none of the app's 2 s timeouts or stall watches (an
   in-memory read can't hang). No LineIndex upgrade, so a big file keeps its estimated row count; a search scans in 8 ms
   slices on the page's event loop instead of a thread; no watcher, so tail mode never sees a change.

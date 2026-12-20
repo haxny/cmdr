@@ -70,6 +70,7 @@ function deps(overrides: Partial<PaneMcpSyncDeps> = {}): PaneMcpSyncDeps {
     getSnapshotEntries: () => null,
     getSnapshotSort: () => null,
     getHasParent: () => false,
+    getParentLeadsTo: () => null,
     getVisibleRangeStart: () => TOTAL_COUNT - 100,
     getVisibleRangeEnd: () => TOTAL_COUNT,
     getCanonicalPath: () => '/big' as CanonicalPath,
@@ -130,6 +131,24 @@ describe('buildMcpFileList', () => {
     expect(getFileRange).toHaveBeenCalledWith('listing-1', 0, 9, true)
   })
 
+  it('names where `..` leads out of a server’s top folder: a share list’s Servers list', async () => {
+    const sync = createPaneMcpSync(
+      deps({
+        getHasParent: () => true,
+        getParentLeadsTo: () => 'smb://',
+        getVisibleRangeStart: () => 0,
+        getVisibleRangeEnd: () => 3,
+        getVolumeId: () => 'network',
+        getCurrentPath: () => 'smb://testnas',
+        getCanonicalPath: () => 'smb://testnas' as CanonicalPath,
+      }),
+    )
+
+    const files = await sync.buildMcpFileList()
+
+    expect(files[0]).toMatchObject({ name: '..', path: 'smb://' })
+  })
+
   it('stops at the last row the backend actually has', async () => {
     // The listing shrank while a `directory-diff` was in flight, so the range
     // comes back short of what the cached `totalCount` promised.
@@ -139,6 +158,92 @@ describe('buildMcpFileList', () => {
     const files = await sync.buildMcpFileList()
 
     expect(files).toHaveLength(2)
+  })
+
+  it("lists a kind's trailing action row last, at its screen index, once the window reaches it", async () => {
+    const trailing = {
+      name: '+ Add server…',
+      path: '',
+      isDirectory: false,
+      size: null,
+      recursiveSize: null,
+      modified: null,
+      recursiveSizeUpdating: null,
+      action: 'servers.connect',
+    }
+    const getTrailingEntry = vi.fn((visibleEnd: number) => (visibleEnd > 3 ? trailing : null))
+    const sync = createPaneMcpSync(
+      deps({
+        getTotalCount: () => 3,
+        getRowCount: () => 3,
+        getVisibleRangeStart: () => 0,
+        getVisibleRangeEnd: () => 4,
+        getTrailingEntry,
+      }),
+    )
+
+    const files = await sync.buildMcpFileList()
+
+    expect(files.map((file) => file.name)).toEqual(['file-0.bin', 'file-1.bin', 'file-2.bin', '+ Add server…'])
+    expect(getTrailingEntry).toHaveBeenCalledWith(4)
+  })
+
+  /** `loadedEnd` spans what's mirrored, so the trailing row's index is inside the loaded range. */
+  it('counts a mirrored trailing row in the loaded range, never in totalFiles', async () => {
+    const trailing = { name: '+ Add server…', path: '', isDirectory: false, size: null, recursiveSize: null }
+    const sync = createPaneMcpSync(
+      deps({
+        getTotalCount: () => 3,
+        getRowCount: () => 3,
+        getVisibleRangeStart: () => 0,
+        getVisibleRangeEnd: () => 4,
+        getTrailingEntry: () => ({
+          ...trailing,
+          modified: null,
+          recursiveSizeUpdating: null,
+          action: 'servers.connect',
+        }),
+      }),
+    )
+    updateLeftPaneState.mockClear()
+
+    await sync.syncPaneStateToMcp()
+
+    expect(updateLeftPaneState).toHaveBeenCalledWith(
+      expect.objectContaining({ totalFiles: 3, loadedStart: 0, loadedEnd: 4 }),
+    )
+  })
+
+  it('leaves it out while the window stops short of the last entry, and lists it alone on an empty list', async () => {
+    const trailing = {
+      name: '+ Add server…',
+      path: '',
+      isDirectory: false,
+      size: null,
+      recursiveSize: null,
+      modified: null,
+      recursiveSizeUpdating: null,
+      action: 'servers.connect',
+    }
+    const getTrailingEntry = () => trailing
+    const partial = createPaneMcpSync(
+      deps({ getTotalCount: () => 300, getVisibleRangeStart: () => 0, getVisibleRangeEnd: () => 50, getTrailingEntry }),
+    )
+    expect((await partial.buildMcpFileList()).at(-1)?.name).toBe('file-49.bin')
+
+    // A filter matching nothing: no entries, the trailing row at index 0.
+    getFileRange.mockClear()
+    const empty = createPaneMcpSync(
+      deps({
+        getTotalCount: () => 0,
+        getRowCount: () => 0,
+        getVisibleRangeStart: () => 0,
+        getVisibleRangeEnd: () => 1,
+        getTrailingEntry,
+      }),
+    )
+    expect(await empty.buildMcpFileList()).toEqual([trailing])
+    expect(getFileRange).not.toHaveBeenCalled()
   })
 
   it('asks the backend nothing for a pane that does not mirror to MCP', async () => {

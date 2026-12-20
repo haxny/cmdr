@@ -3,6 +3,8 @@
 //! "server" or "drive" when the mount proves it. `DETAILS.md` § "Stalled listings".
 
 use std::path::{Path, PathBuf};
+
+use cmdr_fs::app_path::AppPath;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -28,11 +30,17 @@ pub(crate) async fn stalled_on(
     runtime: &Runtime,
     mounts: Arc<dyn MountTable>,
     volume: &Arc<dyn Volume>,
-    path: &Path,
+    path: &AppPath,
 ) -> StalledOn {
     if let Some(answer) = stalled_on_backend(volume.backend_kind()) {
         return answer;
     }
+    // Past the backend split, the path is a filesystem one: the mount table is
+    // the OS's, so it reads the native spelling. A path with none can't be named.
+    let Some(native) = path.native_if_any() else {
+        return StalledOn::Unknown;
+    };
+    let path = native.as_path();
     let lexical = stalled_on_mount_of(mounts.as_ref(), path);
     if lexical != StalledOn::Drive {
         return lexical;
@@ -51,9 +59,12 @@ pub(crate) async fn stalled_on(
 /// Exhaustive on purpose: a new backend doesn't compile until it answers.
 fn stalled_on_backend(backend: BackendKind) -> Option<StalledOn> {
     match backend {
-        BackendKind::Smb | BackendKind::Sftp | BackendKind::Webdav | BackendKind::S3 | BackendKind::Nfs => {
-            Some(StalledOn::Server)
-        }
+        BackendKind::Smb
+        | BackendKind::Sftp
+        | BackendKind::Webdav
+        | BackendKind::S3
+        | BackendKind::Nfs
+        | BackendKind::ShareList => Some(StalledOn::Server),
         // MTP is a USB cable and ADB is a cable or Wi-Fi: neither word fits both.
         BackendKind::Mtp | BackendKind::Adb => Some(StalledOn::Unknown),
         // A real filesystem, or a view inside a file on one: the mount knows.
@@ -208,6 +219,10 @@ mod tests {
 
     #[test]
     fn resolves_a_symlink_into_its_target() {
+        // A link needs Developer Mode or elevation on Windows.
+        if cmdr_fs::testing::skip_without_symlinks() {
+            return;
+        }
         let dir = tempfile::tempdir().unwrap();
         let target = dir.path().join("target");
         std::fs::create_dir(&target).unwrap();

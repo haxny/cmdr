@@ -40,8 +40,9 @@ import {
   type CompressedSizeEstimate,
   type ScanPreviewPurpose,
   type ScanPreviewRefusal,
-  type MacOnlyFiles,
+  type OsJunkFiles,
 } from '#lib/tauri-commands/index.js'
+import type { NamePortabilityTally } from '#lib/ipc/bindings.js'
 import { getSetting } from '#lib/settings/index.js'
 
 export interface TransferScanStateDeps {
@@ -69,9 +70,9 @@ export interface TransferScanStateDeps {
   /**
    * What the transfer will leave out (#314), read at scan start so the walk leaves the same
    * files out and the tallies match what the operation writes. Reactive: a flip restarts the
-   * preview (the mac-only `$effect` below).
+   * preview (the OS-junk `$effect` below).
    */
-  getMacOnlyFiles: () => MacOnlyFiles
+  getOsJunkFiles: () => OsJunkFiles
 }
 
 export function createTransferScanState(deps: TransferScanStateDeps) {
@@ -90,6 +91,10 @@ export function createTransferScanState(deps: TransferScanStateDeps) {
   // level-6 subtotals so the dialog re-scales to the chosen level with no
   // re-scan. Set from the complete event (and the recovery path).
   let estimatedBytes = $state<CompressedSizeEstimate | null>(null)
+  // The names Windows can't use as they are, counted by a transfer's walk (`name_tally.rs`),
+  // destination-blind: the dialog asks the destination which classes it warns about. `null`
+  // while scanning and for a compress's or delete's walk.
+  let namePortability = $state<NamePortabilityTally | null>(null)
   let isScanning = $state(false)
   let scanComplete = $state(false)
   // Why the scan stopped without an answer, or `null` while all is well. A scan
@@ -155,7 +160,7 @@ export function createTransferScanState(deps: TransferScanStateDeps) {
     const sourcePaths = deps.getSourcePaths()
     const sourceVolumeId = deps.getSourceVolumeId()
     const purpose = deps.getScanPurpose()
-    const macOnlyFiles = deps.getMacOnlyFiles()
+    const osJunkFiles = deps.getOsJunkFiles()
     // Subscribe to events BEFORE starting scan (avoid missing fast completions)
     keepListener(
       await onScanPreviewProgress((event) => {
@@ -173,6 +178,7 @@ export function createTransferScanState(deps: TransferScanStateDeps) {
         bytesFound = event.bytesTotal
         dedupBytesFound = event.dedupBytesTotal
         estimatedBytes = event.estimatedCompressedBytes ?? null
+        namePortability = event.namePortability ?? null
         isScanning = false
         scanComplete = true
       }),
@@ -201,7 +207,7 @@ export function createTransferScanState(deps: TransferScanStateDeps) {
     scanFailure = null
     sourceRefusal = null
     const progressIntervalMs = getSetting('fileOperations.progressUpdateInterval')
-    const result = await startScanPreview(sourcePaths, purpose, progressIntervalMs, sourceVolumeId, macOnlyFiles)
+    const result = await startScanPreview(sourcePaths, purpose, progressIntervalMs, sourceVolumeId, osJunkFiles)
     if ('refusal' in result) {
       // Nothing started, so there's nothing to free and no event to wait for.
       if (!isOvertaken()) {
@@ -232,6 +238,7 @@ export function createTransferScanState(deps: TransferScanStateDeps) {
         bytesFound = totals.bytesTotal
         dedupBytesFound = totals.dedupBytesTotal
         estimatedBytes = totals.estimatedCompressedBytes ?? null
+        namePortability = totals.namePortability ?? null
         isScanning = false
         scanComplete = true
       }
@@ -256,6 +263,7 @@ export function createTransferScanState(deps: TransferScanStateDeps) {
     bytesFound = 0
     dedupBytesFound = 0
     estimatedBytes = null
+    namePortability = null
     scanFailure = null
     sourceRefusal = null
     scanStarted = Promise.resolve()
@@ -318,15 +326,15 @@ export function createTransferScanState(deps: TransferScanStateDeps) {
     }
   })
 
-  // The "Skip Mac-only hidden files" toggle: the walk leaves out what the transfer will, so a
+  // The "skip system clutter files" toggle: the walk leaves out what the transfer will, so a
   // flip walks again with the new choice (the old preview is freed, its tallies reset). Like
   // the toggle effect above, created in the factory body (L3) and skipping its first run,
   // which `start()` owns. A same-volume move has no preview to redo.
-  let macOnlyEffectInitialized = false
+  let osJunkEffectInitialized = false
   $effect(() => {
-    deps.getMacOnlyFiles()
-    if (!macOnlyEffectInitialized) {
-      macOnlyEffectInitialized = true
+    deps.getOsJunkFiles()
+    if (!osJunkEffectInitialized) {
+      osJunkEffectInitialized = true
       return
     }
     // Untracked: only the toggle reruns this. The same-volume flip is the effect above's.
@@ -367,6 +375,10 @@ export function createTransferScanState(deps: TransferScanStateDeps) {
     /** Compressed-size estimate (Compress + local only), or `null`. */
     get estimatedBytes() {
       return estimatedBytes
+    },
+    /** The walk's names Windows can't use as they are, or `null`. */
+    get namePortability() {
+      return namePortability
     },
     get isScanning() {
       return isScanning

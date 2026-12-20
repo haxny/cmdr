@@ -52,6 +52,10 @@ export function renderListingError(error: ListingError): FriendlyError {
       error.reason.reason === 'linkNeedsConsent'
         ? { server: error.reason.server, target: error.reason.target }
         : undefined,
+    shareListRefusal:
+      error.reason.reason === 'shareListSignIn' || error.reason.reason === 'shareListUnavailable'
+        ? error.reason.refusal
+        : undefined,
   }
 }
 
@@ -72,6 +76,10 @@ const REFUSALS: ReadonlySet<ListingErrorReason['reason']> = new Set([
   // couldn't agree on: the server's answer, not a bug in Cmdr (#1000).
   'smbNegotiationInvalid',
   'smbEncryptionUnavailable',
+  // A server's share list wants an account: a normal step, the pane's sign-in.
+  'shareListSignIn',
+  // Not a refusal but a known limit (getcmdr/cmdr#1549): a report would only say what the screen does.
+  'nestedArchive',
 ])
 
 /** Whether the error screen offers "Send error report…". An untyped failure does: it may be a bug. */

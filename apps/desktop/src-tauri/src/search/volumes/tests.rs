@@ -135,10 +135,11 @@ fn make_index_db_without_volume_path(data_dir: &Path, volume_id: &str) {
 /// from the live `VolumeManager` while the volume is mounted (the live-QA bug: real
 /// SMB DBs have no `volume_path`, so the loader returned `None` and scope stripping
 /// failed → 0 results). Regression: mount root resolves via the registry fallback.
+#[cfg(unix)] // POSIX mount roots under `/Volumes`; a Windows share is a drive or UNC root (task 34).
 #[test]
 fn mount_root_falls_back_to_the_volume_registry() {
     use crate::file_system::volume::manager::get_volume_manager;
-    use cmdr_local::LocalPosixVolume;
+    use cmdr_local::LocalVolume;
     use std::sync::Arc;
 
     let dir = tempfile::tempdir().expect("temp dir");
@@ -149,11 +150,7 @@ fn mount_root_falls_back_to_the_volume_registry() {
     let manager = get_volume_manager();
     manager.register(
         vid,
-        Arc::new(LocalPosixVolume::local_folder(
-            "Fallback",
-            root,
-            crate::volume_host::host(),
-        )),
+        Arc::new(LocalVolume::local_folder("Fallback", root, crate::volume_host::host())),
     );
 
     let cancel = AtomicBool::new(false);
@@ -176,10 +173,11 @@ fn mount_root_falls_back_to_the_volume_registry() {
 /// `/Volumes/testshare` in the meta. Its root is the one root function's answer, live
 /// first, so search strips and prefixes the same root `list_dir` checks against;
 /// the meta's would make every scope under the live mount match nothing.
+#[cfg(unix)] // POSIX mount roots under `/Volumes`; a Windows share is a drive or UNC root (task 34).
 #[test]
 fn a_live_volumes_root_beats_the_root_its_last_scan_recorded() {
     use crate::file_system::volume::manager::get_volume_manager;
-    use cmdr_local::LocalPosixVolume;
+    use cmdr_local::LocalVolume;
     use std::sync::Arc;
 
     let dir = tempfile::tempdir().expect("temp dir");
@@ -190,7 +188,7 @@ fn a_live_volumes_root_beats_the_root_its_last_scan_recorded() {
     let manager = get_volume_manager();
     manager.register(
         vid,
-        Arc::new(LocalPosixVolume::local_folder(
+        Arc::new(LocalVolume::local_folder(
             "Remounted",
             live_root,
             crate::volume_host::host(),

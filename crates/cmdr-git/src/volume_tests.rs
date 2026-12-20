@@ -4,13 +4,14 @@
 
 #![cfg(test)]
 
+use cmdr_fs::app_path::AppPathBuf;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use cmdr_fs::volume::conformance;
 
 use crate::portal::GitPortal;
-use crate::test_fixtures::{EntryKind, Fixture, cleanup, git_cli_capture, temp_dir};
+use crate::test_fixtures::{EntryKind, Fixture, cleanup, git_cli_capture, portal_path, temp_dir};
 use crate::volume::GitPortalVolume;
 use cmdr_fs::volume::WriteMode;
 use cmdr_fs::volume::host::VolumeHost;
@@ -61,7 +62,9 @@ async fn space_at_a_path_is_the_parents_answer_for_the_repos_filesystem() {
     ));
     let volume = GitPortalVolume::new(portal, repo.clone(), Arc::new(parent));
 
-    let space = volume.get_space_info_at(&virtual_path(&repo, "branches/main")).await;
+    let space = volume
+        .get_space_info_at(cmdr_fs::app_path!("/sdcard-ext/code/app/.git/branches/main"))
+        .await;
     assert_eq!(space.unwrap(), SpaceInfo::bounded(500, 100));
 }
 
@@ -106,7 +109,7 @@ async fn listing_dates_honor_the_shared_claim_contract() {
         conformance::assert_listing_dates_are_claimed(&volume, &virtual_path(&dir, listed)).await;
     }
     assert_eq!(
-        volume.supported_dates(&virtual_path(&dir, "commits")).await,
+        volume.supported_dates(&portal_path(&dir, "commits")).await,
         cmdr_fs::volume::SupportedDates::NONE
     );
 
@@ -115,7 +118,7 @@ async fn listing_dates_honor_the_shared_claim_contract() {
 
 /// The shared `NotFound` payload: a name that isn't in the snapshot reports the
 /// path the caller asked for, which is what the transfer layer renders as the
-/// user's own file name.
+/// user's own filename.
 #[tokio::test]
 async fn not_found_honors_the_shared_path_payload_contract() {
     let (dir, volume) = portal_over_a_repo("not_found");
@@ -158,9 +161,12 @@ async fn a_batch_scan_asks_the_boundary_inside_the_walk() {
 async fn the_root_listing_is_the_six_categories_and_no_real_entries() {
     let (dir, volume) = portal_over_a_repo("root_listing");
 
-    assert_eq!(volume.root(), dir.join(".git"));
+    assert_eq!(
+        volume.root(),
+        &*AppPathBuf::from_native_unicode(&dir.join(".git")).expect("a scratch repo is an app path")
+    );
     let names: Vec<String> = volume
-        .list_directory(&dir.join(".git"), None)
+        .list_directory(&portal_path(&dir, ""), None)
         .await
         .expect("the portal lists its own root")
         .into_iter()
@@ -184,7 +190,7 @@ async fn a_real_dot_git_entry_is_not_the_portals_to_serve() {
 
     for real in ["config", "HEAD"] {
         assert!(dir.join(".git").join(real).exists(), "{real} is on disk");
-        let path = virtual_path(&dir, real);
+        let path = portal_path(&dir, real);
         assert!(!volume.exists(&path).await, "{real} is not the portal's");
         assert!(
             matches!(volume.get_metadata(&path).await, Err(VolumeError::NotFound(_))),
@@ -211,7 +217,7 @@ async fn a_dot_git_that_is_not_a_repository_answers_not_found() {
     ));
     let volume = GitPortalVolume::new(portal, dir.clone(), parent);
 
-    let branches = virtual_path(&dir, "branches");
+    let branches = portal_path(&dir, "branches");
     assert!(matches!(
         volume.list_directory(&branches, None).await,
         Err(VolumeError::NotFound(_))
@@ -229,7 +235,7 @@ async fn a_branch_lists_its_snapshot_with_modes_intact() {
     let (dir, volume) = portal_over_a_repo("branch_tree");
 
     let branches: Vec<String> = volume
-        .list_directory(&virtual_path(&dir, "branches"), None)
+        .list_directory(&portal_path(&dir, "branches"), None)
         .await
         .expect("list branches")
         .into_iter()
@@ -239,14 +245,14 @@ async fn a_branch_lists_its_snapshot_with_modes_intact() {
     assert!(branches.contains(&"feature/foo".to_string()), "{branches:?}");
 
     let run_sh = volume
-        .get_metadata(&virtual_path(&dir, "branches/main/scripts/run.sh"))
+        .get_metadata(&portal_path(&dir, "branches/main/scripts/run.sh"))
         .await
         .expect("stat a blob inside the snapshot");
     assert_eq!(run_sh.permissions & 0o111, 0o111, "the executable bit survives");
     assert!(!run_sh.is_directory);
     assert!(
         volume
-            .is_directory(&virtual_path(&dir, "branches/main/scripts"))
+            .is_directory(&portal_path(&dir, "branches/main/scripts"))
             .await
             .expect("stat the tree"),
     );
@@ -261,7 +267,7 @@ async fn a_snapshot_subtree_scans_for_a_copy() {
     let (dir, volume) = portal_over_a_repo("copy_scan");
 
     let scanned = volume
-        .scan_for_copy(&virtual_path(&dir, "branches/main"))
+        .scan_for_copy(&portal_path(&dir, "branches/main"))
         .await
         .expect("scan a branch tree");
 
@@ -279,8 +285,8 @@ async fn a_snapshot_subtree_scans_for_a_copy() {
 #[tokio::test]
 async fn every_mutation_is_unsupported() {
     let (dir, volume) = portal_over_a_repo("mutations");
-    let existing = virtual_path(&dir, "branches");
-    let blob = virtual_path(&dir, "branches/main/README.md");
+    let existing = portal_path(&dir, "branches");
+    let blob = portal_path(&dir, "branches/main/README.md");
 
     assert!(matches!(
         volume.create_file(&blob, b"x").await,
@@ -301,7 +307,7 @@ async fn every_mutation_is_unsupported() {
     assert!(matches!(volume.delete(&blob).await, Err(VolumeError::NotSupported)));
     assert!(matches!(
         volume
-            .rename(&blob, &virtual_path(&dir, "branches/main/other.md"), false)
+            .rename(&blob, &portal_path(&dir, "branches/main/other.md"), false)
             .await,
         Err(VolumeError::NotSupported)
     ));
@@ -323,11 +329,11 @@ async fn a_copy_out_of_a_snapshot_carries_the_bytes_and_the_executable_bit() {
     // engine moves bytes between two `Volume`s and neither end is special.
     let dst = InMemoryVolume::new("dst");
 
-    let src_path = virtual_path(&dir, "branches/main/scripts/run.sh");
+    let src_path = portal_path(&dir, "branches/main/scripts/run.sh");
     let stream = src.open_read_stream(&src_path).await.expect("open virtual blob");
     let total = stream.total_size();
 
-    let dest_rel = Path::new("run.sh");
+    let dest_rel = cmdr_fs::app_path!("/run.sh");
     let counter = AtomicU64::new(0);
     let on_progress = |progress: StreamWriteProgress| -> ControlFlow<()> {
         counter.store(progress.bytes_written, Ordering::SeqCst);
@@ -382,7 +388,7 @@ async fn a_path_missing_from_a_snapshot_reads_as_not_found() {
         "branches/no-such-branch",
         "tags/no-such-tag/README.md",
     ] {
-        let path = virtual_path(&dir, missing);
+        let path = portal_path(&dir, missing);
         let answered = volume.get_metadata(&path).await;
         assert!(
             matches!(answered, Err(VolumeError::NotFound(ref carried)) if carried.contains("no-such")),
@@ -392,13 +398,13 @@ async fn a_path_missing_from_a_snapshot_reads_as_not_found() {
 
     // Listing one is the same answer.
     let listed = volume
-        .list_directory(&virtual_path(&dir, "branches/main/no-such-dir"), None)
+        .list_directory(&portal_path(&dir, "branches/main/no-such-dir"), None)
         .await;
     assert!(matches!(listed, Err(VolumeError::NotFound(_))), "{listed:?}");
 
     // And so is opening one for read.
     let opened = volume
-        .open_read_stream(&virtual_path(&dir, "branches/main/no-such-file.txt"))
+        .open_read_stream(&portal_path(&dir, "branches/main/no-such-file.txt"))
         .await;
     assert!(
         matches!(opened, Err(VolumeError::NotFound(_))),
@@ -419,7 +425,7 @@ async fn the_capability_answers_match_a_routed_read_only_volume() {
 
     assert!(!volume.can_watch_listings());
     assert_eq!(
-        volume.listing_watch_coverage(&virtual_path(&dir, "branches")),
+        volume.listing_watch_coverage(&portal_path(&dir, "branches")),
         cmdr_fs::volume::WatchCoverage::None
     );
     assert!(!volume.supports_local_fs_access());
@@ -458,7 +464,7 @@ async fn the_commit_listing_reports_every_commit_as_progress() {
     let on_progress = |p: cmdr_fs::volume::ListingProgress| seen.lock().unwrap().push(p.dirs);
 
     let entries = volume
-        .list_directory(&virtual_path(&dir, "commits"), Some(&on_progress))
+        .list_directory(&portal_path(&dir, "commits"), Some(&on_progress))
         .await
         .unwrap();
 
@@ -475,7 +481,7 @@ async fn the_commit_listing_reports_every_commit_as_progress() {
 async fn the_portal_fills_in_counts_for_commit_rows_only() {
     let (dir, portal, volume) = portal_over_history("commit_fill", 2);
     let commits = volume
-        .list_directory(&virtual_path(&dir, "commits"), None)
+        .list_directory(&portal_path(&dir, "commits"), None)
         .await
         .unwrap();
     let mut paths: Vec<PathBuf> = commits.iter().map(|e| PathBuf::from(&e.path)).collect();

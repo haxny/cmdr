@@ -6,6 +6,8 @@
 //! and `max_concurrent_ops`) are the difference between a stale pane and a
 //! serialized transfer.
 
+use cmdr_fs::app_path::AppPath;
+use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::metadata::{CarriedMetadata, ClassOutcome, MetadataReport};
 use cmdr_fs::volume::Presence;
@@ -98,8 +100,8 @@ impl Volume for SftpVolume {
         &self.name
     }
 
-    fn root(&self) -> &Path {
-        self.root.app_root()
+    fn root(&self) -> &AppPath {
+        self.root.app_root().app()
     }
 
     fn as_any(&self) -> &dyn std::any::Any {
@@ -125,48 +127,55 @@ impl Volume for SftpVolume {
 
     fn list_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
-        Box::pin(self.noting(self.list_directory_impl(path, on_progress, None)))
+        Box::pin(async move { self.noting(self.list_directory_impl(path, on_progress, None)).await })
     }
 
     fn list_directory_with_cancel<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
         cancel: Option<&'a CancellationToken>,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
-        Box::pin(self.noting(self.list_directory_impl(path, on_progress, cancel)))
+        Box::pin(async move { self.noting(self.list_directory_impl(path, on_progress, cancel)).await })
     }
 
     fn get_metadata<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
-        Box::pin(self.noting(self.get_metadata_impl(path)))
+        Box::pin(async move { self.noting(self.get_metadata_impl(path)).await })
     }
 
     /// Kept rather than taken from the trait default: the default routes through
     /// `Volume::get_metadata`, which is `noting`-wrapped, so a bare existence
     /// probe on a dropped link would report a connection transition and drive a
     /// reconnect. An existence question stays a question.
-    fn presence<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = Presence> + Send + 'a>> {
-        Box::pin(self.presence_impl(path))
+    fn presence<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = Presence> + Send + 'a>> {
+        Box::pin(async move { self.presence_impl(path).await })
     }
 
     fn entry_kind<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<EntryKind, VolumeError>> + Send + 'a>> {
-        Box::pin(self.noting(self.entry_kind_impl(path)))
+        Box::pin(async move { self.noting(self.entry_kind_impl(path)).await })
     }
 
     fn read_link_target<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<Option<PathBuf>, VolumeError>> + Send + 'a>> {
-        Box::pin(self.noting(self.read_link_target_impl(path)))
+        Box::pin(async move { self.noting(self.read_link_target_impl(path)).await })
+    }
+
+    fn parent_for_dot_dot<'a>(
+        &'a self,
+        path: &'a AppPath,
+    ) -> Pin<Box<dyn Future<Output = Result<AppPathBuf, VolumeError>> + Send + 'a>> {
+        Box::pin(async move { self.noting(self.parent_for_dot_dot_impl(path)).await })
     }
 
     fn can_hold_links(&self) -> bool {
@@ -175,10 +184,10 @@ impl Volume for SftpVolume {
 
     fn create_symlink<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         target: &'a Path,
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
-        Box::pin(self.noting(self.create_symlink_impl(path, target)))
+        Box::pin(async move { self.noting(self.create_symlink_impl(path, target)).await })
     }
 
     // ── The byte path ────────────────────────────────────────────────
@@ -214,7 +223,7 @@ impl Volume for SftpVolume {
     )]
     fn open_read_stream<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
         Box::pin(self.noting(async move {
             let stream = self.open_read_stream_impl(path, READ_WINDOW_DEPTH).await?;
@@ -230,7 +239,7 @@ impl Volume for SftpVolume {
     )]
     fn resume_read_stream<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         version: &'a cmdr_fs::volume::SourceVersion,
         offset: u64,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
@@ -249,7 +258,7 @@ impl Volume for SftpVolume {
     )]
     fn open_read_stream_for_scan<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         _size_hint: Option<u64>,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
         Box::pin(self.noting(async move {
@@ -265,11 +274,11 @@ impl Volume for SftpVolume {
     )]
     fn read_range<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         offset: u64,
         len: usize,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<u8>, VolumeError>> + Send + 'a>> {
-        Box::pin(self.noting(self.read_range_impl(path, offset, len)))
+        Box::pin(async move { self.noting(self.read_range_impl(path, offset, len)).await })
     }
 
     // ── The write path ───────────────────────────────────────────────
@@ -284,17 +293,17 @@ impl Volume for SftpVolume {
     /// says what a stat-then-write would cost.
     fn create_file<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         content: &'a [u8],
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
-        Box::pin(self.noting(self.create_file_impl(path, content)))
+        Box::pin(async move { self.noting(self.create_file_impl(path, content)).await })
     }
 
     fn create_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
-        Box::pin(self.noting(self.create_directory_impl(path)))
+        Box::pin(async move { self.noting(self.create_directory_impl(path)).await })
     }
 
     /// ❗ Overridden. The trait default spends one `exists()` round trip per
@@ -302,9 +311,9 @@ impl Volume for SftpVolume {
     /// cost of a deep destination.
     fn create_directory_all<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<DirectoryCreation, VolumeError>> + Send + 'a>> {
-        Box::pin(self.noting(self.create_directory_all_impl(path)))
+        Box::pin(async move { self.noting(self.create_directory_all_impl(path)).await })
     }
 
     /// `SSH_FXP_MKDIR` refuses an occupied name on every server, so the
@@ -328,7 +337,7 @@ impl Volume for SftpVolume {
     /// mode isn't carried yet (`DETAILS.md`). The rest is `NotApplicable`.
     fn apply_metadata<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         carried: &'a CarriedMetadata,
         modified: Option<std::time::SystemTime>,
     ) -> Pin<Box<dyn Future<Output = MetadataReport> + Send + 'a>> {
@@ -340,7 +349,7 @@ impl Volume for SftpVolume {
                     Err(e) => {
                         log::warn!(
                             "SftpVolume::apply_metadata: {} keeps the server's date, not the source's: {e}",
-                            cmdr_fs::log_private::LogPrivate::path(path),
+                            cmdr_fs::log_private::LogPrivate::path(path.as_str()),
                             e = LogError(&e)
                         );
                         ClassOutcome::Refused
@@ -351,19 +360,19 @@ impl Volume for SftpVolume {
         })
     }
 
-    fn delete<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
-        Box::pin(self.noting(self.delete_impl(path)))
+    fn delete<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
+        Box::pin(async move { self.noting(self.delete_impl(path)).await })
     }
 
     /// ❗ `force = false` never reaches for `posix-rename@openssh.com`, which is
     /// DEFINED to replace the destination. `mutation.rs` § the two renames.
     fn rename<'a>(
         &'a self,
-        from: &'a Path,
-        to: &'a Path,
+        from: &'a AppPath,
+        to: &'a AppPath,
         force: bool,
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
-        Box::pin(self.noting(self.rename_impl(from, to, force)))
+        Box::pin(async move { self.noting(self.rename_impl(from, to, force)).await })
     }
 
     /// The window an upload runs through. ❗ `write_is_single_shot` keeps its
@@ -371,7 +380,7 @@ impl Volume for SftpVolume {
     /// and a partial never wears the user's filename.
     fn write_from_stream<'a>(
         &'a self,
-        dest: &'a Path,
+        dest: &'a AppPath,
         mode: WriteMode,
         length: StreamLength,
         stream: Box<dyn VolumeReadStream>,
@@ -392,10 +401,10 @@ impl Volume for SftpVolume {
     fn notify_mutation<'a>(
         &'a self,
         _volume_id: &'a str,
-        parent_path: &'a Path,
+        parent_path: &'a AppPath,
         mutation: MutationEvent,
     ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
-        Box::pin(patching::patch_mutation(self, parent_path, mutation))
+        Box::pin(async move { patching::patch_mutation_at(self, parent_path, mutation).await })
     }
 
     // ── Scanning, before a copy runs ─────────────────────────────────
@@ -405,9 +414,9 @@ impl Volume for SftpVolume {
     /// listing cache is off limits here.
     fn scan_for_copy<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<CopyScanResult, VolumeError>> + Send + 'a>> {
-        Box::pin(self.noting(scan_walk::scan_one(self, path)))
+        Box::pin(async move { self.noting(scan_walk::scan_one_at(self, path)).await })
     }
 
     /// ❗ Overridden for the progress alone. The trait default reports only
@@ -415,19 +424,22 @@ impl Volume for SftpVolume {
     /// the scan watchdog unable to tell a slow walk from a stopped server.
     fn scan_for_copy_batch_with_boundary<'a>(
         &'a self,
-        paths: &'a [PathBuf],
+        paths: &'a [AppPathBuf],
         boundary: &'a ScanBoundary<'a>,
     ) -> Pin<Box<dyn Future<Output = Result<BatchScanResult, VolumeError>> + Send + 'a>> {
-        Box::pin(self.noting(scan_walk::scan_trees(self, paths, boundary)))
+        Box::pin(async move { self.noting(scan_walk::scan_trees_at(self, paths, boundary)).await })
     }
 
     /// One listing of the destination, ❗ never one `exists()` per source item.
     fn scan_for_conflicts<'a>(
         &'a self,
         source_items: &'a [SourceItemInfo],
-        dest_path: &'a Path,
+        dest_path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<ScanConflict>, VolumeError>> + Send + 'a>> {
-        Box::pin(self.noting(scan_walk::scan_conflicts(self, source_items, dest_path)))
+        Box::pin(async move {
+            self.noting(scan_walk::scan_conflicts_at(self, source_items, dest_path))
+                .await
+        })
     }
 
     /// The server copies for itself where it can, so duplicating a file inside
@@ -437,11 +449,11 @@ impl Volume for SftpVolume {
     /// which is the caller's signal to stream it the ordinary way.
     fn copy_within<'a>(
         &'a self,
-        from: &'a Path,
-        to: &'a Path,
+        from: &'a AppPath,
+        to: &'a AppPath,
         on_progress: &'a (dyn Fn(u64, u64) -> ControlFlow<()> + Sync),
     ) -> Pin<Box<dyn Future<Output = Result<u64, VolumeError>> + Send + 'a>> {
-        Box::pin(self.noting(self.copy_within_impl(from, to, on_progress)))
+        Box::pin(async move { self.noting(self.copy_within_impl(from, to, on_progress)).await })
     }
 
     /// Whether the server has `copy-data` is only known per session, so this
@@ -567,7 +579,7 @@ impl Volume for SftpVolume {
         false
     }
 
-    fn local_path(&self) -> Option<PathBuf> {
+    fn local_path(&self) -> Option<AppPathBuf> {
         None
     }
 
@@ -585,23 +597,23 @@ impl Volume for SftpVolume {
         false
     }
 
-    fn listing_watch_coverage(&self, _path: &Path) -> WatchCoverage {
+    fn listing_watch_coverage(&self, _path: &AppPath) -> WatchCoverage {
         WatchCoverage::None
     }
 
     /// The volume root's filesystem, or `NotSupported` from a server without
     /// `statvfs@openssh.com` (`DETAILS.md` § "The `Volume` answers").
     fn get_space_info<'a>(&'a self) -> Pin<Box<dyn Future<Output = Result<SpaceInfo, VolumeError>> + Send + 'a>> {
-        Box::pin(self.noting(self.space_info_impl(Path::new("/"))))
+        Box::pin(self.noting(self.space_info_impl(self.root())))
     }
 
     /// The filesystem the destination folder is on, which on a server with
     /// several mounts isn't the root's.
     fn get_space_info_at<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<SpaceInfo, VolumeError>> + Send + 'a>> {
-        Box::pin(self.noting(self.space_info_impl(path)))
+        Box::pin(async move { self.noting(self.space_info_impl(path)).await })
     }
 
     /// One small round trip per poll, the same cadence as SMB.

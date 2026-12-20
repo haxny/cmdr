@@ -26,7 +26,7 @@ fn add_appends_new_path_with_derived_name() {
     assert_eq!(store.favorites[0].path, "/Users/x/Projects");
     assert_eq!(
         store.favorites[0].name, "Projects",
-        "name defaults to the path's file name"
+        "name defaults to the path's filename"
     );
 }
 
@@ -295,6 +295,7 @@ fn schema_version_mismatch_quarantines_and_starts_fresh() {
 /// `None`: `None` means "first launch" and would re-seed the four defaults OVER the user's real
 /// list. It reads as an empty store, and it's set aside first, so the next edit's write can't land
 /// over the real list.
+#[cfg(unix)] // A POSIX 0000 mode makes the file unreadable; Windows needs an ACL for that.
 #[test]
 fn an_unreadable_file_reads_as_some_empty_and_survives_the_next_edit() {
     use std::os::unix::fs::PermissionsExt;
@@ -674,4 +675,104 @@ fn a_claim_is_not_an_analytics_event() {
         StoreChange::Gesture(FavoriteAction::Added).analytics_action(),
         Some(FavoriteAction::Added)
     );
+}
+
+// -- the stored path forms --
+
+/// A favorite's `path` is kept as the person or the app wrote it, trailing `/`
+/// included: a read gives back every spelling byte for byte, and writing that read
+/// back reproduces the file. No migration touches them; the app-path type
+/// normalizes at use time. #1225.
+#[test]
+fn stored_paths_keep_their_bytes_through_a_read_and_a_write() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let path = dir.path().join(FAVORITES_FILE_NAME);
+    let spellings = [
+        "/Users/test_user_1/a/",
+        "/Users/test_user_1/a b/c-d",
+        "/srv/a\\b/c:d",
+        "/Users/test_user_1/cafe\u{0301}",
+        "sftp://test_user_1@testnas.local:22/",
+        "smb://testnas.local/share/x",
+        "~/Documents",
+    ];
+    let store = store_with(&spellings.map(|p| (p, "label")));
+    write_store_to_path(&path, &store).expect("write");
+    let first = fs::read(&path).expect("bytes");
+
+    let loaded = read_store_from_path(&path).expect("present");
+    let paths: Vec<&str> = loaded.favorites.iter().map(|f| f.path.as_str()).collect();
+    assert_eq!(paths, spellings);
+    write_store_to_path(&path, &loaded).expect("write again");
+    assert_eq!(
+        fs::read(&path).expect("bytes"),
+        first,
+        "a read then a write is the identity"
+    );
+}
+
+/// A stored `/a/` opens what `/a` opens: the pane hands the favorite's path to its
+/// volume as is, and the local listing of the slashed spelling is the same rows,
+/// with the same paths, as the plain one. Today's answer, which the app-path type's
+/// `from_wire` keeps by dropping the slash. #1225.
+#[cfg(unix)] // POSIX-only: `LocalPosixVolume` reads a native temp dir as its app path.
+#[tokio::test]
+async fn a_stored_favorite_with_a_trailing_slash_lists_like_the_plain_path() {
+    use cmdr_fs::volume::Volume;
+
+    let dir = crate::test_support::TestDir::new("favorite_trailing_slash");
+    fs::create_dir_all(dir.join("a/sub")).expect("dirs");
+    fs::write(dir.join("a/file.txt"), b"x").expect("file");
+    let volume = cmdr_local::LocalVolume::local_folder("Test", dir.to_path_buf(), crate::volume_host::host());
+    let plain = dir.join("a").to_string_lossy().into_owned();
+
+    let mut stored = store_with(&[(&format!("{plain}/"), "a")]);
+    let favorite = stored.favorites.remove(0);
+    let list = |path: String| {
+        let volume = &volume;
+        async move {
+            // As the pane hands it over: read at the IPC edge, the trailing `/` dropped.
+            let at = crate::app_text::parse(&path).expect("an app path");
+            let mut rows: Vec<String> = volume
+                .list_directory(&at, None)
+                .await
+                .expect("lists")
+                .into_iter()
+                .map(|e| e.path)
+                .collect();
+            rows.sort();
+            rows
+        }
+    };
+    let opened = list(favorite.path.clone()).await;
+    assert_eq!(opened, list(plain.clone()).await);
+    assert_eq!(opened, [format!("{plain}/file.txt"), format!("{plain}/sub")]);
+}
+
+/// A local favorite reaches the OS in the PLAIN form, so the priority walker dedupes it against
+/// the plain home and tab spellings: on Windows a verbatim `\\?\C:\…` never `starts_with` `C:\…`.
+/// A trailing `/` goes, and a server's favorite has no native folder.
+#[test]
+fn a_local_favorite_crosses_to_its_plain_native_folder() {
+    let dir = crate::test_support::AppTestDir::new("favorite_native_plain");
+    let plain = dir
+        .app_path()
+        .to_native_plain()
+        .expect("a scratch folder has a plain form");
+    let favorite = |path: String| Favorite {
+        id: "abc".to_string(),
+        path,
+        name: "fav".to_string(),
+        shortcut: None,
+        volume: None,
+    };
+    assert_eq!(
+        favorite(dir.app_path().as_str().to_owned()).native_path(),
+        Some(plain.clone())
+    );
+    assert_eq!(
+        favorite(format!("{}/", dir.app_path().as_str())).native_path(),
+        Some(plain)
+    );
+    assert_eq!(favorite("sftp://testnas.local:22/docs".to_string()).native_path(), None);
 }

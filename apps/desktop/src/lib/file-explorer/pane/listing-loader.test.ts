@@ -40,6 +40,7 @@ const h = vi.hoisted(() => ({
   untrackLiveListing: vi.fn(),
   resolveValidPath: vi.fn(),
   getSetting: vi.fn(),
+  noteShareParent: vi.fn(),
 }))
 
 function register(bucket: ((p: unknown) => void)[]) {
@@ -63,6 +64,8 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
   findFileIndex: h.findFileIndex,
   pathExistsChecked: h.pathExistsChecked,
   resolvePathVolume: h.resolvePathVolume,
+  // The wire-to-frontend conversion has its own test (`networking.test.ts`); here it passes through.
+  shareParentFromWire: (parent: unknown) => parent,
   trackEvent: h.trackEvent,
 }))
 vi.mock('./listing-liveness', () => ({
@@ -71,6 +74,7 @@ vi.mock('./listing-liveness', () => ({
 }))
 vi.mock('./tag-sweep', () => ({ sweepListingTags: vi.fn() }))
 vi.mock('../navigation/path-resolution', () => ({ resolveValidPath: h.resolveValidPath }))
+vi.mock('../network/share-parent-row.svelte', () => ({ noteShareParent: h.noteShareParent }))
 vi.mock('#lib/error-messages/listing-error.js', () => ({ renderListingError: (e: unknown) => ({ rendered: e }) }))
 vi.mock('#lib/icon-cache.js', () => ({ evictPerPathIconsForDir: vi.fn() }))
 vi.mock('../rename/rename-activation', () => ({ cancelClickToRename: vi.fn() }))
@@ -96,6 +100,7 @@ beforeEach(() => {
       Promise.resolve({ listingId, status: { kind: 'ok' } }),
   )
   h.findFileIndex.mockResolvedValue(0)
+  h.noteShareParent.mockReset()
   h.pathExistsChecked.mockResolvedValue({ data: true, timedOut: false })
   // Default: the fallback target's owner is unresolvable, so the loader keeps the
   // pane's own volume. Tests that cross a volume boundary override this.
@@ -116,6 +121,42 @@ describe('createListingLoader — generation / drop-foreign token model', () => 
     })
     expect(state.loading).toBe(false)
     expect(spies.onPathChange).toHaveBeenCalledWith('/a')
+  })
+
+  /** Regression anchor (#1238): each top-folder listing refreshes where a share's `..` leads. */
+  it('hands the share parent a complete event carries to the share cache', async () => {
+    const { loader, state } = makeHarness({ volumeId: 'smb-testnas-media', volumePath: '/Volumes/media' })
+    await loader.loadDirectory({ path: '/Volumes/media' })
+    const shareParent = { host: {}, serverLabel: 'Testnas', shareName: 'media', showParentRow: null }
+
+    completeCb(0)({ listingId: state.listingId, totalCount: 1, volumeRoot: '/Volumes/media', shareParent })
+    await vi.waitFor(() => {
+      expect(h.noteShareParent).toHaveBeenCalledWith('smb-testnas-media', shareParent)
+    })
+  })
+
+  /**
+   * The `..` row is part of the first frame: the share's answer lands BEFORE the count, the
+   * cursor, and the end of loading, so the rows never paint without the row and then shift
+   * by one, and a cursor landing on a folder by name counts the row (the parent offset).
+   */
+  it('takes the share parent before the rows, so `..` is in their first frame', async () => {
+    const { loader, state } = makeHarness({ volumeId: 'smb-testnas-media', volumePath: '/Volumes/media' })
+    let seenAtNote: { totalCount: number; loading: boolean } | undefined
+    h.noteShareParent.mockImplementation(() => {
+      seenAtNote = { totalCount: state.totalCount, loading: state.loading }
+      state.hasParent = true // what the pane derives from the cache
+    })
+    h.findFileIndex.mockResolvedValue(2)
+    await loader.loadDirectory({ path: '/Volumes/media', selectName: 'photos' })
+    const shareParent = { host: {}, serverLabel: 'Testnas', shareName: 'media', showParentRow: null }
+
+    completeCb(0)({ listingId: state.listingId, totalCount: 5, volumeRoot: '/Volumes/media', shareParent })
+    await vi.waitFor(() => {
+      expect(state.loading).toBe(false)
+    })
+    expect(seenAtNote).toEqual({ totalCount: 0, loading: true })
+    expect(state.cursorIndex).toBe(3) // `photos` is backend row 2, so row 3 under `..`
   })
 
   it('takes the hidden count a complete event reports, and a new load clears it', async () => {

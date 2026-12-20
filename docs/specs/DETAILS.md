@@ -14,6 +14,10 @@ Read this before adding, wiping, or reorganizing a spec.
 
 ## The specs
 
+- `app-path-plan.md`: **App paths travel through Rust as `std::path::Path`, so on Windows every remote and virtual path
+  gains `\` and no local copy lands.** A typed `AppPath`/`AppPathBuf` the `Volume` trait takes, with native paths only
+  at named crossings: pins first, a neutral `LocalVolume`, one trait flip, then crate-by-crate conversions in parallel.
+  Issues: [#1225](https://github.com/getcmdr/cmdr/issues/1225), [#1232](https://github.com/getcmdr/cmdr/issues/1232).
 - `oplog-tree-plan.md`: **The Operation log shows a flat, capped list and can only undo a whole operation.** A
   master–detail dialog over a backend-owned, windowed item tree with checkboxes, partial rollback through the real
   engine, full keyboard, and a writer-maintained summary so two 2M-item operations stay fast. Issue:
@@ -59,10 +63,11 @@ Read this before adding, wiping, or reorganizing a spec.
 - `linux-builds-plan.md`: **A Linux release build (AppImage + .deb) and a website that offers it.** Three known Linux
   gaps gate the download button. Issues: [#151](https://github.com/getcmdr/cmdr/issues/151),
   [#284](https://github.com/getcmdr/cmdr/issues/284)–[#287](https://github.com/getcmdr/cmdr/issues/287).
-- `windows-port-plan.md`: **Cmdr has no Windows code, and platform code is scattered across ad hoc `cfg` patterns.**
+- `windows-port-plan.md`: **Cmdr on Windows, starting from platform code scattered across ad hoc `cfg` patterns.**
   Platform seams, typed OS errors, file identity, backend-reported capabilities, and an N-platform release, each a win
-  on its own, then the Windows arms behind them. 58 sized tasks; evidence in `docs/notes/windows-port/`. Issue:
-  [#942](https://github.com/getcmdr/cmdr/issues/942).
+  on its own, then the Windows arms behind them, then native feel. 66 sized tasks, phases 0–5 mostly done; which crates
+  compile for Windows, the honest stubs, and the open decisions for David are in the plan. Evidence and the build log in
+  `docs/notes/windows-port/`. Issue: [#942](https://github.com/getcmdr/cmdr/issues/942).
 - `dropbox-sync-status-linux.md`: **Cloud badges on Linux, which today are simply absent.** Holds the Dropbox socket
   protocol research and what a Linux arm needs. Issue: [#288](https://github.com/getcmdr/cmdr/issues/288).
 - `transfer-outages-and-cleanup-plan.md`: **Copies to a network share fail after a successful reconnect, and a failed

@@ -15,25 +15,9 @@
   "@servers.pinHint.gotIt": {
     "sourceHash": "5ad3dbd"
   },
-  "servers.hub.colName": "Název",
-  "@servers.hub.colName": {
-    "sourceHash": "dcd1d52"
-  },
   "servers.hub.colType": "Typ",
   "@servers.hub.colType": {
     "sourceHash": "baaddf7"
-  },
-  "servers.hub.colAddress": "Adresa",
-  "@servers.hub.colAddress": {
-    "sourceHash": "56ef8f2"
-  },
-  "servers.hub.colStatus": "Stav",
-  "@servers.hub.colStatus": {
-    "sourceHash": "920e413"
-  },
-  "servers.hub.colLastUsed": "Naposledy použito",
-  "@servers.hub.colLastUsed": {
-    "sourceHash": "830ec7f"
   },
   "servers.hub.addServer": "Přidat server…",
   "@servers.hub.addServer": {
@@ -46,6 +30,10 @@
   "servers.hub.status.saved": "Uloženo",
   "@servers.hub.status.saved": {
     "sourceHash": "b5c120b"
+  },
+  "servers.hub.status.notConnected": "Nepřipojeno",
+  "@servers.hub.status.notConnected": {
+    "sourceHash": "0303e18"
   },
   "servers.hub.status.notConnectedYet": "Zatím nepřipojeno",
   "@servers.hub.status.notConnectedYet": {
@@ -87,13 +75,13 @@
   "@servers.hub.editNearbyHint": {
     "sourceHash": "64653de"
   },
-  "servers.hub.s3AllBuckets": "Všechny buckety",
-  "@servers.hub.s3AllBuckets": {
-    "sourceHash": "2a5828a"
-  },
   "servers.hub.openAccountHint": "Účet {name} se otevřít nedá. Otevři některý z bucketů pod ním.",
   "@servers.hub.openAccountHint": {
     "sourceHash": "c52ee6f"
+  },
+  "servers.hub.browseAsGuestUnavailable": "Server {name} nepustil dovnitř žádného hosta, takže není možné přejít zpět k procházení jako host.",
+  "@servers.hub.browseAsGuestUnavailable": {
+    "sourceHash": "e2571cd"
   },
   "servers.hub.forgetAccountConfirm": "Zapomenout účet {name} a všechny buckety uložené pod ním? Cmdr ukončí jejich připojení a přestane je vypisovat. Tvoje soubory v bucketech zůstanou.",
   "@servers.hub.forgetAccountConfirm": {
@@ -115,37 +103,13 @@
   "@servers.hub.forgetShareConfirm": {
     "sourceHash": "8c14aaa"
   },
-  "servers.hub.nearbyGroup": "{count, plural, one {{countText} server nalezený v okolí} few {{countText} servery nalezené v okolí} many {{countText} serveru nalezeného v okolí} other {{countText} serverů nalezených v okolí}}",
-  "@servers.hub.nearbyGroup": {
-    "sourceHash": "cd7a44d"
-  },
-  "servers.hub.discoveryOff": "Vyhledávání v místní síti je vypnuté.",
-  "@servers.hub.discoveryOff": {
-    "sourceHash": "cadcceb"
-  },
   "servers.hub.discoveryOffLink": "Zapni ho v Nastavení",
   "@servers.hub.discoveryOffLink": {
     "sourceHash": "818571b"
   },
-  "servers.hub.nfsHint": "Servery NFS se v síti neohlašují, takže se tu nezobrazí.",
-  "@servers.hub.nfsHint": {
-    "sourceHash": "40b516d"
-  },
-  "servers.hub.nfsHintLink": "Přidat server NFS podle adresy",
-  "@servers.hub.nfsHintLink": {
-    "sourceHash": "0324564"
-  },
-  "servers.hub.emptyTitle": "Zatím žádné servery",
-  "@servers.hub.emptyTitle": {
-    "sourceHash": "7846930"
-  },
   "servers.hub.emptyMessage": "{platform, select, macos {Přidej server níže, nebo ve své síti zapni Mac či NAS a Cmdr ho najde.} windows {Přidej server níže, nebo ve své síti zapni počítač či NAS a Cmdr ho najde.} other {Přidej server níže, nebo ve své síti zapni počítač či NAS a Cmdr ho najde.}}",
   "@servers.hub.emptyMessage": {
     "sourceHash": "04bdc26"
-  },
-  "servers.hub.rowCount": "{count, plural, one {{countText} server} few {{countText} servery} many {{countText} serveru} other {{countText} serverů}}",
-  "@servers.hub.rowCount": {
-    "sourceHash": "7ef87d1"
   },
   "servers.paneState.connecting": "Připojování k serveru {name}…",
   "@servers.paneState.connecting": {
@@ -418,6 +382,10 @@
   "servers.sheet.connecting": "Připojování…",
   "@servers.sheet.connecting": {
     "sourceHash": "72021eb"
+  },
+  "servers.sheet.useMacosSavedPassword": "Použít heslo uložené v macOS",
+  "@servers.sheet.useMacosSavedPassword": {
+    "sourceHash": "ef94b27"
   },
   "servers.sheet.protocolLegend": "Protokol",
   "@servers.sheet.protocolLegend": {

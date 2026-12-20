@@ -6,9 +6,10 @@
 //! Multipart cells cut 5 MiB parts (`S3Volume::set_part_floor`), so a copy of
 //! a few tens of megabytes runs in several parts.
 
+use cmdr_fs::app_path;
+use cmdr_fs::app_path::AppPathBuf;
 use std::future::Future;
 use std::ops::ControlFlow;
-use std::path::Path;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -61,8 +62,8 @@ impl ServerCopyProgress for Watch {
     }
 }
 
-fn at(volume: &S3Volume, key: &str) -> std::path::PathBuf {
-    volume.root().join(key)
+fn at(volume: &S3Volume, key: &str) -> AppPathBuf {
+    super::test_support::at(volume, key)
 }
 
 async fn copy(
@@ -573,8 +574,8 @@ async fn a_copy_from_another_backend_is_not_this_servers_to_make() {
     let outcome = volume
         .copy_on_server(
             &other,
-            Path::new("/a.bin"),
-            Path::new("/photos/a.bin"),
+            app_path!("/a.bin"),
+            app_path!("/photos/a.bin"),
             WriteMode::CreateNew,
             &Watch::default(),
         )

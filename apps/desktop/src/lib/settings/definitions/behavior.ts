@@ -30,7 +30,46 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     cardKey: 'settings.navigationAndFileOps.card.navigation',
     labelKey: 'settings.behavior.doubleClickPaneNavigatesToParent.label',
     descriptionKey: 'settings.behavior.doubleClickPaneNavigatesToParent.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.behavior.doubleClickPaneNavigatesToParent.keywords',
+    type: 'boolean',
+    default: true,
+    component: 'switch',
+  },
+  {
+    // What typing a letter in a pane does. `filter` is Total Commander's quick
+    // filter (`file-explorer/pane/quick-filter-controller.svelte.ts`).
+    id: 'fileExplorer.typeToJump.mode',
+    section: ['Behavior', 'Navigation & file ops'],
+    cardKey: 'settings.navigationAndFileOps.card.navigation',
+    labelKey: 'settings.fileExplorer.typeToJump.mode.label',
+    descriptionKey: 'settings.fileExplorer.typeToJump.mode.description',
+    descriptionInTip: true,
+    keywordsKey: 'settings.fileExplorer.typeToJump.mode.keywords',
+    terms: ['total commander'],
+    type: 'enum',
+    // Filter, Total Commander's habit; the first filtered pane explains it once
+    // and offers Jump (`file-explorer/pane/quick-filter-intro.ts`).
+    default: 'filter',
+    component: 'toggle-group',
+    constraints: {
+      options: [
+        { value: 'jump', labelKey: 'settings.fileExplorer.typeToJump.mode.opt.jump' },
+        { value: 'filter', labelKey: 'settings.fileExplorer.typeToJump.mode.opt.filter' },
+      ],
+    },
+  },
+  {
+    // Total Commander's "Calculate space occupied by subdirectories when selecting
+    // with the space bar". `file-explorer/pane/folder-size-count.ts` owns it.
+    id: 'listing.spaceCalculatesFolderSize',
+    section: ['Behavior', 'Navigation & file ops'],
+    cardKey: 'settings.navigationAndFileOps.card.navigation',
+    labelKey: 'settings.listing.spaceCalculatesFolderSize.label',
+    descriptionKey: 'settings.listing.spaceCalculatesFolderSize.description',
+    descriptionInTip: true,
+    keywordsKey: 'settings.listing.spaceCalculatesFolderSize.keywords',
+    terms: ['total commander'],
     type: 'boolean',
     default: true,
     component: 'switch',
@@ -40,6 +79,7 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     // last left open. Driven entirely by the section's own row; ONE value for
     // both panes, so the two switchers never disagree about it.
     id: 'behavior.switcherFavoritesExpanded',
+    kind: 'state',
     section: ['Behavior', 'Navigation & file ops'],
     labelKey: 'settings.behavior.switcherFavoritesExpanded.label',
     descriptionKey: 'settings.behavior.switcherFavoritesExpanded.description',
@@ -55,6 +95,7 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     // it also feeds the shared nudge cooldown (`#lib/nudges/CLAUDE.md`). No UI
     // row: a cooldown stamp, unlike the once-ever hint flags in Advanced.
     id: 'behavior.dockPinNudgeOfferedAt',
+    kind: 'state',
     section: ['Behavior', 'Navigation & file ops'],
     labelKey: 'settings.behavior.dockPinNudgeOfferedAt.label',
     descriptionKey: 'settings.behavior.dockPinNudgeOfferedAt.description',
@@ -71,6 +112,7 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     // was made, as an ISO 8601 instant. Same shape and the same cooldown as the
     // Dock stamp above.
     id: 'behavior.revealNudgeOfferedAt',
+    kind: 'state',
     section: ['Behavior', 'Navigation & file ops'],
     labelKey: 'settings.behavior.revealNudgeOfferedAt.label',
     descriptionKey: 'settings.behavior.revealNudgeOfferedAt.description',
@@ -84,6 +126,7 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     // Internal (FE-owned): when the once-ever offer of the Finder extension was made.
     // Same shape and the same cooldown as the two stamps above.
     id: 'behavior.finderExtensionNudgeOfferedAt',
+    kind: 'state',
     section: ['Behavior', 'Navigation & file ops'],
     labelKey: 'settings.behavior.finderExtensionNudgeOfferedAt.label',
     descriptionKey: 'settings.behavior.finderExtensionNudgeOfferedAt.description',
@@ -99,6 +142,7 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     cardKey: 'settings.navigationAndFileOps.card.fileOperations',
     labelKey: 'settings.fileOperations.allowFileExtensionChanges.label',
     descriptionKey: 'settings.fileOperations.allowFileExtensionChanges.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.fileOperations.allowFileExtensionChanges.keywords',
     type: 'enum',
     default: 'ask',
@@ -117,6 +161,7 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     cardKey: 'settings.navigationAndFileOps.card.fileOperations',
     labelKey: 'settings.fileOperations.pasteClipboardAsFile.label',
     descriptionKey: 'settings.fileOperations.pasteClipboardAsFile.descriptionWithoutKey',
+    descriptionInTip: true,
     descriptionWithKey: {
       key: 'settings.fileOperations.pasteClipboardAsFile.descriptionWithKey',
       commandId: 'edit.paste',
@@ -138,24 +183,25 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     },
   },
   {
-    // FE-owned: the copy, move, and compress dialog's "Skip Mac-only hidden files"
+    // FE-owned: the copy, move, and compress dialog's "skip system clutter files"
     // toggle starts from it, and a confirm the dialog never showed dispatches it
-    // (`file-operations/transfer/mac-only-files.ts`). The backend matches the names.
-    id: 'fileOperations.macOnlyFiles',
+    // (`file-operations/transfer/os-junk-files.ts`). The backend matches the names.
+    id: 'fileOperations.osJunkFiles',
     section: ['Behavior', 'Navigation & file ops'],
     cardKey: 'settings.navigationAndFileOps.card.fileOperations',
-    labelKey: 'settings.fileOperations.macOnlyFiles.label',
-    descriptionKey: 'settings.fileOperations.macOnlyFiles.description',
-    keywordsKey: 'settings.fileOperations.macOnlyFiles.keywords',
-    terms: ['DS_Store', 'AppleDouble', 'Finder', 'macOS', 'NAS', 'zip'],
+    labelKey: 'settings.fileOperations.osJunkFiles.label',
+    descriptionKey: 'settings.fileOperations.osJunkFiles.description',
+    descriptionInTip: true,
+    keywordsKey: 'settings.fileOperations.osJunkFiles.keywords',
+    terms: ['DS_Store', 'AppleDouble', 'Finder', 'macOS', 'Thumbs.db', 'ehthumbs', 'NFS', 'FUSE', 'NAS', 'zip'],
     type: 'enum',
     default: 'ask',
     component: 'toggle-group',
     constraints: {
       options: [
-        { value: 'include', labelKey: 'settings.fileOperations.macOnlyFiles.opt.include' },
-        { value: 'skip', labelKey: 'settings.fileOperations.macOnlyFiles.opt.skip' },
-        { value: 'ask', labelKey: 'settings.fileOperations.macOnlyFiles.opt.ask' },
+        { value: 'include', labelKey: 'settings.fileOperations.osJunkFiles.opt.include' },
+        { value: 'skip', labelKey: 'settings.fileOperations.osJunkFiles.opt.skip' },
+        { value: 'ask', labelKey: 'settings.fileOperations.osJunkFiles.opt.ask' },
       ],
     },
   },
@@ -168,6 +214,7 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     cardKey: 'settings.navigationAndFileOps.card.fileOperations',
     labelKey: 'settings.fileOperations.skipConfirmation.label',
     descriptionKey: 'settings.fileOperations.skipConfirmation.explanation',
+    descriptionInTip: { summaryKey: 'settings.fileOperations.skipConfirmation.summary' },
     keywordsKey: 'settings.fileOperations.skipConfirmation.keywords',
     terms: ['F5', 'F6', 'F8'],
     type: 'boolean',
@@ -210,6 +257,7 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     cardKey: 'settings.navigationAndFileOps.card.fileOperations',
     labelKey: 'settings.fileOperations.keepProgressOpenWhenDone.label',
     descriptionKey: 'settings.fileOperations.keepProgressOpenWhenDone.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.fileOperations.keepProgressOpenWhenDone.keywords',
     type: 'boolean',
     default: false,
@@ -234,11 +282,12 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     cardKey: 'settings.navigationAndFileOps.card.textEditor',
     labelKey: 'settings.behavior.textEditorApp.label',
     descriptionKey: 'settings.behavior.textEditorApp.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.behavior.textEditorApp.keywords',
     terms: ['F4', 'Sublime Text', 'VS Code', 'BBEdit', 'TextEdit'],
     type: 'string',
     // Mirrors `SYSTEM_DEFAULT_EDITOR_CHOICE` in `#lib/text-editor/text-editor-choice.ts`
-    // and `SYSTEM_DEFAULT_CHOICE` in `src-tauri/src/file_system/text_editor.rs`.
+    // and `SYSTEM_DEFAULT_CHOICE` in `src-tauri/src/file_system/text_editor/`.
     default: 'system',
     // The options are whatever macOS lists right now, so they can't be registry
     // constants.
@@ -278,12 +327,15 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     cardKey: 'settings.navigationAndFileOps.card.terminal',
     labelKey: 'settings.behavior.openTerminalHereApp.label',
     descriptionKey: 'settings.behavior.openTerminalHereApp.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.behavior.openTerminalHereApp.keywords',
-    terms: ['iTerm', 'Warp', 'Ghostty', 'kitty', 'Alacritty', 'WezTerm', 'Hyper'],
+    terms: ['iTerm', 'Warp', 'Ghostty', 'kitty', 'Alacritty', 'WezTerm', 'Hyper', 'PowerShell', 'Windows Terminal'],
     type: 'string',
     // Terminal.app, always present on macOS, so a user with no other terminal
-    // never has to touch this row. Mirrors `TERMINAL_APP_BUNDLE_ID` in
-    // `src-tauri/src/file_system/terminal.rs`.
+    // never has to touch this row. On Windows the backend reads it as "the
+    // default" (the first installed of Windows Terminal, PowerShell, Command
+    // Prompt), so one registry default serves both. Mirrors `TERMINAL_APP_BUNDLE_ID` in
+    // `src-tauri/src/file_system/terminal/platform/macos.rs`.
     default: 'com.apple.Terminal',
     // Rendered by `TerminalAppSelect.svelte`, not `SettingSelect`: the options
     // are whatever is installed right now, so they can't be registry constants.
@@ -315,6 +367,7 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     cardKey: 'settings.navigationAndFileOps.card.operationLog',
     labelKey: 'settings.operationLog.enabled.label',
     descriptionKey: 'settings.operationLog.enabled.description',
+    descriptionInTip: { summaryKey: 'settings.operationLog.enabled.summary' },
     keywordsKey: 'settings.operationLog.enabled.keywords',
     type: 'boolean',
     default: true,
@@ -327,7 +380,6 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     section: ['Behavior', 'Navigation & file ops'],
     cardKey: 'settings.navigationAndFileOps.card.operationLog',
     labelKey: 'settings.operationLog.maxAge.label',
-    descriptionKey: 'settings.operationLog.maxAge.description',
     keywordsKey: 'settings.operationLog.maxAge.keywords',
     type: 'duration',
     default: 0, // 0 ms = the "Forever" sentinel (never prune by age)
@@ -351,6 +403,7 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     cardKey: 'settings.navigationAndFileOps.card.operationLog',
     labelKey: 'settings.operationLog.maxSize.label',
     descriptionKey: 'settings.operationLog.maxSize.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.operationLog.maxSize.keywords',
     type: 'number',
     default: 3221225472, // 3 GiB, the default retention budget
@@ -443,6 +496,7 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     cardKey: 'settings.archives.card.archives',
     labelKey: 'settings.archives.compressionLevel.label',
     descriptionKey: 'settings.archives.compressionLevel.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.behavior.archiveCompressionLevel.keywords',
     terms: ['zip', 'deflate'],
     type: 'number',
@@ -476,6 +530,7 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     section: ['Behavior', 'Notifications'],
     labelKey: 'settings.behavior.fileSystemWatching.downloadsNotifications.label',
     descriptionKey: 'settings.behavior.fileSystemWatching.downloadsNotifications.description',
+    descriptionInTip: true,
     cardKey: 'settings.fileSystemWatching.cardDownloads',
     keywordsKey: 'settings.behavior.fileSystemWatching.downloadsNotifications.keywords',
     terms: ['macos'],
@@ -530,6 +585,7 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     // collapsed the "new download" toast, so a new toast opens in the same
     // state. Driven entirely by the toast's collapse/expand button.
     id: 'behavior.fileSystemWatching.downloadsToastCollapsed',
+    kind: 'state',
     section: ['Behavior', 'Notifications'],
     labelKey: 'settings.behavior.fileSystemWatching.downloadsToastCollapsed.label',
     descriptionKey: 'settings.behavior.fileSystemWatching.downloadsToastCollapsed.description',
@@ -542,7 +598,6 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     id: 'behavior.fileSystemWatching.lowDiskSpaceNotifications',
     section: ['Behavior', 'Notifications'],
     labelKey: 'settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.label',
-    descriptionKey: 'settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.description',
     cardKey: 'settings.fileSystemWatching.cardLowDiskSpace',
     keywordsKey: 'settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.keywords',
     type: 'enum',
@@ -561,6 +616,7 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     section: ['Behavior', 'Notifications'],
     labelKey: 'settings.behavior.fileSystemWatching.lowDiskSpaceThresholdPercent.label',
     descriptionKey: 'settings.behavior.fileSystemWatching.lowDiskSpaceThresholdPercent.description',
+    descriptionInTip: true,
     cardKey: 'settings.fileSystemWatching.cardLowDiskSpace',
     keywordsKey: 'settings.behavior.fileSystemWatching.lowDiskSpaceThresholdPercent.keywords',
     type: 'number',
@@ -581,6 +637,7 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     section: ['Behavior', 'Search'],
     labelKey: 'settings.search.autoApply.label',
     descriptionKey: 'settings.search.autoApply.description',
+    descriptionInTip: { summaryKey: 'settings.search.autoApply.summary' },
     keywordsKey: 'settings.search.autoApply.keywords',
     terms: ['regex'],
     type: 'boolean',

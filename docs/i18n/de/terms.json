@@ -15,7 +15,8 @@
     "chosen": "Zugriff",
     "confidence": "high",
     "exceptions": {
-      "errors.write.permissionDenied.title": "Couldn’t access this location → Dieser Ort ließ sich nicht öffnen, the settled title pattern"
+      "errors.write.permissionDenied.title": "Couldn’t access this location → Dieser Ort ließ sich nicht öffnen, the settled title pattern",
+      "settings.network.enabled.description": "Local Network access names the macOS permission; the catalog quotes it as die Berechtigung „Lokales Netzwerk“ (onboarding.stepOptional.networking.summary), and the ruling avoids Zugriff auf das lokale Netzwerk."
     },
     "forms": "exclusive access → exklusiver Zugriff; file access in prose → Zugriff auf Dateien, as a switch label → Dateizugriff (settings.fileOperations.adbEnabled.label)",
     "sources": "macOS TCC ( … möchte Zugriff auf Dateien auf einem Wechselmedium); MS terminology"
@@ -131,7 +132,9 @@
     "chosen": "Werkzeug",
     "confidence": "tentative",
     "exceptions": {
-      "ai.cloudConsent.askCmdr.protectedContents": "cloud and tool credentials means developer tooling (the concept’s own carve-out), so the generic Tools."
+      "ai.cloudConsent.askCmdr.protectedContents": "cloud and tool credentials means developer tooling (the concept’s own carve-out), so the generic Tools.",
+      "settings.developer.mcpPort.description": "another tool means an outside program that connects to the MCP server, not an AI tool, so the generic Programm.",
+      "settings.fileOperations.adbEnabled.summary": "the adb tool is a developer command (the concept’s own carve-out), named as der Befehl „adb“ like settings.adb.pickerTitle."
     },
     "decision": "Ask Cmdr (`askCmdr.*`, `settings.askCmdr.*`, `settings.advanced.logLlmCalls.*`, `commands.askCmdrToggle.*`)",
     "forms": "tool-call status lines: doing → passive present ({Objekt} wird/werden {Partizip}), done → the same minus wird/werden; the subject stays nominative so the pair stays parallel (Ein Ordner wird aufgelistet / Ein Ordner aufgelistet)",
@@ -904,7 +907,11 @@
     "chosen": "Link",
     "confidence": "high",
     "forms": "web link → Weblink; compounds Freigabelink, Google-Drive-Link",
-    "sources": "catalog (share-link and Google Drive link commands, viewer.markdown.link.*); MS terminology; macOS „Als Link kopieren“"
+    "sources": "catalog (share-link and Google Drive link commands, viewer.markdown.link.*); MS terminology; macOS „Als Link kopieren“",
+    "exceptions": {
+      "fileOperations.delete.symlinkNoticeSingle": "The windows branch names a filesystem link (a symlink or a junction), not a web link: Windows says «Verknüpfung» for these (MS TBX symbolic link → symbolische Verknüpfung, junction point → Verknüpfungspunkt).",
+      "fileOperations.delete.symlinkNoticeMany": "The windows branch names a filesystem link (a symlink or a junction), not a web link: Windows says «Verknüpfung» for these (MS TBX symbolic link → symbolische Verknüpfung, junction point → Verknüpfungspunkt)."
+    }
   },
   "mcp-server": {
     "chosen": "MCP-Server",
@@ -1167,7 +1174,7 @@
     ],
     "chosen": "trennen",
     "confidence": "high",
-    "decision": "Der Server-Hub: Verbindungszustände, Trennen und Vergessen",
+    "decision": "Die Serverliste: Verbindungszustände, Trennen und Vergessen",
     "forms": "button Trennen; Disconnected from X → Verbindung zu X getrennt; Disconnect server / Disconnect {name} → Verbindung zum Server trennen / Verbindung zu {name} trennen (the connection is cut, not the server); in progress → wird gerade getrennt; Can't disconnect while … → Trennen nicht möglich, während …",
     "sources": "macOS Finder (Disconnect → Trennen; TL_HELP_EJCT … von Servern trennen); FileProvider (Verbindung zu „%@“ konnte nicht getrennt werden.)"
   },
@@ -1314,7 +1321,7 @@
     "sources": "MS terminology (Codierung)"
   },
   "encrypted": {
-    "accept": ["Verschlüsselung"],
+    "accept": ["Verschlüsselung", "verschlüssel"],
     "chosen": "verschlüsselt",
     "confidence": "high",
     "sources": "macOS, MS terminology"
@@ -1539,7 +1546,7 @@
     "chosen": "vergessen",
     "confidence": "high",
     "forms": "Forget server → Server vergessen; Forget saved password → Gespeichertes Passwort vergessen; dialog titles byte-identical to the menu items",
-    "sources": "catalog (fileExplorer.network.share.forgetPassword, menu.network.forgetServer)"
+    "sources": "catalog (menu.network.forgetSavedPassword, menu.network.forgetServer)"
   },
   "format": {
     "accept": ["formatiert", "Formate"],
@@ -1843,7 +1850,10 @@
     "chosen": "verborgen",
     "confidence": "high",
     "forms": "hidden files → verborgene Dateien; Show hidden files → Verborgene Dateien einblenden",
-    "sources": "standard German; catalog (settings.listing.showHiddenFiles.description)"
+    "sources": "standard German; catalog (settings.listing.showHiddenFiles.description)",
+    "exceptions": {
+      "errors.write.folderHoldsUnlistedItems.title": "hidden here means objects Cmdr leaves out of every listing (unaddressable names), not the hidden-file flag, so the taken-out-of-view ausgeblendet (the hide concept)"
+    }
   },
   "hide": {
     "accept": ["ausgeblendet", "Ausblenden", "blendet"],
@@ -1856,7 +1866,9 @@
     "chosen": "ausblenden",
     "confidence": "high",
     "exceptions": {
-      "errors.listing.emptyRootICloud.explanation": "macOS hides contents FROM apps → verbirgt … vor Apps, not taken out of view"
+      "errors.listing.emptyRootICloud.explanation": "macOS hides contents FROM apps → verbirgt … vor Apps, not taken out of view",
+      "aboutThis.identity.nameHidReordering": "a name conceals a character inside itself → verbirgt, not taken out of view",
+      "ai.cloudConsent.aboutThis.item.identity": "a name conceals a character inside itself → verbirgt, not taken out of view"
     },
     "forms": "Hide Others → Andere ausblenden; stay hidden → bleiben ausgeblendet; show/hide a panel → einblenden/ausblenden",
     "sources": "macOS Finder MenuBar (300729.title Andere ausblenden); MS terminology (hidden → ausgeblendet)"
@@ -1896,7 +1908,7 @@
     ],
     "chosen": "Hostschlüssel",
     "confidence": "high",
-    "decision": "Der Server-Hub: Verbindungszustände, Trennen und Vergessen",
+    "decision": "Die Serverliste: Verbindungszustände, Trennen und Vergessen",
     "forms": "labels and Settings → Hostschlüssel (Vertrauenswürdige Hostschlüssel); running prose → plain der Schlüssel, with von {host} instead of a genitive",
     "sources": "ActionKit (Der Fingerabdruck des Hostschlüssels ist %@.)"
   },
@@ -2061,7 +2073,7 @@
     "chosen": "Schlüsselbund",
     "confidence": "high",
     "forms": "the store → Schlüsselbund; the Keychain Access app → Schlüsselbundverwaltung; the generic OS keyring fallback → System-Schlüsselbund; checkbox Im Schlüsselbund merken",
-    "note": "A localized Apple feature name, like Quick Look, so it isn't a verbatim brand.",
+    "note": "A localized Apple feature name, like Quick Look, so it isn't a verbatim brand. Linux desktop branches: KDE's password store KDE Wallet → der KDE-Passwortspeicher (kwalletd6.po de: KDE Wallet Service → KDE-Dienst für Passwortspeicher, Use the KDE wallet … → den Passwortspeicher von KDE, KWallet → KWallet-Passwortspeicher; kwalletmanager.po: Wallet → Passwortspeicher), so Im KDE-Passwortspeicher merken; KDE keeps KWalletManager as the app's name (Entsperre deinen Passwortspeicher in KWalletManager); GNOME's Passwords and Keys (Seahorse) app → „Passwörter und Verschlüsselung“, its keyring → Schlüsselbund (seahorse.po: Password keyring → Passwort-Schlüsselbund). Verified read-only on l10n.gnome.org seahorse.main de.po and websvn.kde.org trunk/l10n-kf6 de (kwallet/kwalletd6.po, kwalletmanager.po), 2026-11-18.",
     "sources": "macOS de; Keychain Access.app InfoPlist.loctable CFBundleDisplayName (macOS 26.6.2, 2026-09-06); NetAuthAgent 600268.title"
   },
   "kind": {
@@ -2444,7 +2456,8 @@
       "feedback.dialog.description": "the feedback dialog calls the user’s text a Nachricht, consistently across its surface",
       "feedback.dialog.invalid": "the feedback dialog calls the user’s text a Nachricht, consistently across its surface",
       "feedback.sentToast": "the feedback dialog calls the user’s text a Nachricht, consistently across its surface",
-      "feedback.sentWithoutLogsToast": "the feedback dialog calls the user’s text a Nachricht, consistently across its surface"
+      "feedback.sentWithoutLogsToast": "the feedback dialog calls the user’s text a Nachricht, consistently across its surface",
+      "settings.securityLog.enabled.description": "English notes is the verb (the record writes something down), so festhalten; Notiz is the user-written noun."
     },
     "sources": "MS terminology (note → Notiz); catalog (errorReporter.dialog.noteLabel)"
   },
@@ -2510,7 +2523,6 @@
       "errors.write.cancelled.message.trash": "The nominalized verb (Das Kopieren wurde abgebrochen.) is the natural German for the copy operation.",
       "settings.advanced.card.fileOperations": "a Settings card TITLE keeps the Dateioperationen heritage",
       "settings.navigationAndFileOps.card.fileOperations": "a Settings card TITLE keeps the Dateioperationen heritage",
-      "settings.network.customTimeout.description": "the protocol-level request on the wire: Netzwerkoperationen",
       "settings.network.smbConcurrency.label": "the protocol-level request on the wire: Operationen pro SMB-Verbindung"
     },
     "forms": "masculine: diesen Vorgang, er/ihn; queue-row aria Diesen Vorgang anhalten / fortsetzen / abbrechen / auswählen / ausblenden; compounds Vorgangswarteschlange, Vorgangsprotokoll",
@@ -2809,7 +2821,7 @@
     "chosen": "zurücklegen",
     "confidence": "high",
     "decision": "Papierkorb-Toast: Widerrufen und Zurücklegen",
-    "forms": "trashed items to their old place → zurücklegen (ORTE); old file names back → zurücksetzen (NAMEN), the rename-undo verb",
+    "forms": "trashed items to their old place → zurücklegen (ORTE); old filenames back → zurücksetzen (NAMEN), the rename-undo verb",
     "note": "The English shares one phrase for two reversals; German keeps them apart.",
     "sources": "macOS Finder (N153.1 Put Back → Zurücklegen)"
   },
@@ -3120,7 +3132,7 @@
     "sources": "MS terminology keeps Rollback; catalog (settings.operationLog.intro Aktionen rückgängig machen)"
   },
   "root-folder": {
-    "accept": ["Startordner", "oberste Ordner", "obersten Ordner"],
+    "accept": ["Startordner", "oberste Ordner", "obersten Ordner", "oberster Ordner"],
     "avoid": [
       {
         "form": "Stammverzeichnis",
@@ -3138,7 +3150,10 @@
     "chosen": "Zeile",
     "confidence": "high",
     "forms": "file row → Dateizeile",
-    "sources": "MS terminology (row → Zeile); Double Commander (eins pro Zeile)"
+    "sources": "MS terminology (row → Zeile); Double Commander (eins pro Zeile)",
+    "exceptions": {
+      "settings.appearance.menuBar.description": "the strip of tabs is the Tab-Leiste, like the Menüleiste it sits beside; Zeile would read as a line of text"
+    }
   },
   "running": {
     "accept": ["läuft", "laufen", "aktiv"],
@@ -3291,7 +3306,12 @@
     "confidence": "high",
     "decision": "Einstellungsabschnitte",
     "forms": "a Settings path → Einstellungen › Updates & Datenschutz (separator mirrors the English)",
-    "sources": "macOS Systemeinstellungen, MS"
+    "sources": "macOS Systemeinstellungen, MS",
+    "windows": {
+      "chosen": "Einstellungen",
+      "accept": ["Einstellung"],
+      "note": "Microsoft names an app's settings Einstellungen too (de/microsoft-terminology/GERMAN.tbx: Settings → Einstellungen, 'the feature in an app that allows users to change its properties'), so every windows branch naming Cmdr's window (settings.window.title, commands.appSettings.label, each in den Einstellungen / Einstellungen > KI pointer) reads like macOS."
+    }
   },
   "share-menu": {
     "avoid": [
@@ -3627,7 +3647,12 @@
     ],
     "chosen": "Miniatur",
     "confidence": "high",
-    "sources": "Preview (Thumbnails → Miniaturen); Photos (Miniaturen einblenden)"
+    "sources": "Preview (Thumbnails → Miniaturen); Photos (Miniaturen einblenden)",
+    "windows": {
+      "chosen": "Miniaturansicht",
+      "accept": ["Miniaturansicht", "Miniatur"],
+      "note": "Windows branch: Microsoft's word (GERMAN.tbx thumbnail → Miniaturansicht), as in settings.fileOperations.osJunkFiles.label."
+    }
   },
   "time-ago": {
     "accept": ["gerade eben"],
@@ -3757,7 +3782,8 @@
       "note": "German Windows names an on-screen button Schaltfläche (MS TBX button → Schaltfläche), with Windows' select verb: Wähle … die Schaltfläche … aus."
     },
     "exceptions": {
-      "fileOperations.delete.cloudOnlineOnlyHandedBack": "TODO: windows branch should say Schaltfläche and wähle … aus; outside this batch, flagged for the next de per-OS pass."
+      "fileOperations.delete.cloudOnlineOnlyHandedBack": "TODO: windows branch should say Schaltfläche and wähle … aus; outside this batch, flagged for the next de per-OS pass.",
+      "settings.appearance.menuBar.description": "Shows only on Windows and Linux (needs the hideableMenuBar capability), so this plain value takes the Windows form Schaltfläche."
     }
   },
   "undo": {
@@ -4219,13 +4245,13 @@
     "accept": ["Hostnamen"],
     "chosen": "Hostname",
     "confidence": "high",
-    "sources": "MS terminology (hostname → Hostname); catalog (servers.sheet.addressHelpSftp, fileExplorer.network.browser.tooltip.resolving)"
+    "sources": "MS terminology (hostname → Hostname); catalog (servers.sheet.addressHelpSftp)"
   },
   "ip-address": {
     "accept": ["IP-Adressen"],
     "chosen": "IP-Adresse",
     "confidence": "high",
-    "sources": "MS terminology (IP address → IP-Adresse); catalog (fileExplorer.network.browser.tooltip.resolving)"
+    "sources": "MS terminology (IP address → IP-Adresse)"
   },
   "list": {
     "accept": ["Listen", "Serverliste"],
@@ -4233,7 +4259,10 @@
     "confidence": "high",
     "forms": "the Servers list in prose → die Liste „Server“ (like a menu, never Server-Liste)",
     "decision": "Server fixieren und lösen, die vertrauten Hostschlüssel und die ADB-Seite",
-    "sources": "macOS AppKit (Liste „Farbauswahl“); catalog (servers.pinHint.body, settings.servers.trustedHostKeys.description)"
+    "sources": "macOS AppKit (Liste „Farbauswahl“); catalog (servers.pinHint.body, settings.servers.trustedHostKeys.description)",
+    "exceptions": {
+      "fileOperations.validation.notPortable.reservedName": "\"list\" is the verb here (a share lists the item under another name): anzeigen, not the noun Liste."
+    }
   },
   "byte": {
     "accept": ["Bytes"],
@@ -4325,7 +4354,7 @@
         "why": "the style guide bans Fehler as a bare label; Problem is the calm noun"
       }
     ],
-    "sources": "catalog (fileExplorer.network.browser.status.error Problem, errors.listing.diskReadProblem.title); style.md voice rule",
+    "sources": "catalog (errors.listing.diskReadProblem.title); style.md voice rule",
     "exceptions": {
       "fileExplorer.navigation.driveIndex.tooltipFailed": "pre-existing: „because of a problem saving“ is rendered as the plain cause (… nicht gespeichert werden konnte), which drops the noun without losing meaning"
     }
@@ -4511,7 +4540,7 @@
     "chosen": "Dateimanager",
     "confidence": "high",
     "forms": "your file manager → dein Dateimanager, in deinem Dateimanager",
-    "note": "Thunar and Dolphin title themselves Dateiverwaltung, but the catalog already ships Dateimanager (menu.file.showInFileManager, onboarding.stepFda.firstAsk.explain), and the catalog outranks the pile.",
+    "note": "Thunar and Dolphin title themselves Dateiverwaltung, but the catalog already ships Dateimanager (menu.file.showInFileManager, onboarding.stepFda.firstAsk.explain), and the catalog outranks the pile. Desktop branches name the app: GNOME Files → „Dateien“ (de/gnome-nautilus/nautilus.po Files → Dateien, quoted as nautilus.po itself quotes »Dateien«): In „Dateien“ anzeigen; KDE → In Dolphin anzeigen.",
     "sources": "catalog (Im Dateimanager anzeigen, 6 hits); pile: Thunar and Dolphin Dateiverwaltung, MS TBX Datei-Manager"
   },
   "properties": {
@@ -4621,5 +4650,40 @@
       "settings.appearance.themeColorSwatchAria": "accent color is the system color (Akzentfarbe), not a diacritic",
       "settings.appearance.appColorHintPrefix": "accent color is the system color (Akzentfarbe), not a diacritic"
     }
+  },
+  "preferences": {
+    "chosen": "Einstellungen",
+    "confidence": "high",
+    "sources": "macOS AppKit MenuCommands Preferences → Einstellungen; de/gnome-nautilus/nautilus.po _Preferences → _Einstellungen; de/xfce-thunar/thunar.po Pr_eferences... → _Einstellungen …",
+    "note": "Cmdr's settings window per desktop: GNOME titles it Einstellungen (de/gnome-nautilus/nautilus.po _Preferences → _Einstellungen), so the linuxGnome branches read like macOS and Windows, and the app-menu row (menu.app.settings) has no ellipsis. KDE titles it Einrichten – Cmdr (de/kde-dolphin/dolphin.po @title:window Configure → Einrichten); its menu row Configure Cmdr… is Cmdr einrichten … (kconfigwidgets6.po de &Configure %1… → %1 ein&richten …, websvn.kde.org trunk/l10n-kf6, 2026-11-18), and a pointer quotes it: unter „Cmdr einrichten“ > KI, unter „Cmdr einrichten“ ändern; the button is Cmdr einrichten.",
+    "accept": ["Einstellung"]
+  },
+  "bug": {
+    "chosen": "Fehler",
+    "confidence": "high",
+    "forms": "fix bugs → Fehler beheben (a compound or object, never a failure label); keywords may add Bug",
+    "sources": "MS TBX bug (coding error) → Fehler; MS File a bug → Fehler melden; git.po Fehler wurde behoben; catalog settings.updates.errorReports.description (old) Fehler schneller zu beheben"
+  },
+  "help-menu": {
+    "chosen": "Hilfe",
+    "confidence": "high",
+    "forms": "the menu bar title → Hilfe (menu.bar.help); named in prose → das Menü „Hilfe“ (über das Menü „Hilfe“, im Menü „Hilfe“), never das Hilfe-Menü",
+    "sources": "macOS de Finder BN43 (im Menü „Ablage“ die Option „Informationen“); catalog menu.bar.help Hilfe"
+  },
+  "usb-preferences": {
+    "chosen": "USB-Einstellungen",
+    "confidence": "tentative",
+    "sources": "catalog (settings.fileOperations.mtpEnabled.description: Einstellungen > USB-Einstellungen); no pile source carries Android's strings",
+    "note": "Quote the label German Android shows on the phone; the path's first step is Android's Einstellungen app."
+  },
+  "mac-os-extended": {
+    "chosen": "Mac OS Extended",
+    "confidence": "high",
+    "sources": "Disk Utility format menu: StorageKit Localizable.loctable, key HFS Not Journaled (verified on macOS 27.0.1 (26A434), plutil, 2026-11-19)"
+  },
+  "main-menu": {
+    "chosen": "Hauptmenü",
+    "confidence": "high",
+    "sources": "GNOME Nautilus and gnome-control-center (Main Menu)"
   }
 }

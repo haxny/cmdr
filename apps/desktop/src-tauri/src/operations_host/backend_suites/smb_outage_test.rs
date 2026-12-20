@@ -25,6 +25,7 @@
 
 use super::outage_proxy_test_support::OutageProxy;
 use super::smb_test_support::*;
+use cmdr_fs::app_path::AppPath;
 
 use crate::test_support::{wait_until_async, wait_until_async_while_moving};
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -208,15 +209,21 @@ async fn copy_through_a_cut(conflict_resolution: ConflictResolution) {
     let base = test_dir_name();
     ensure_clean(&direct, &base).await;
     direct
-        .create_directory(Path::new(&base))
+        .create_directory(&cmdr_operations::testing::app_path_of(Path::new(&base)))
         .await
         .expect("the scratch dir");
     if conflict_resolution == ConflictResolution::Overwrite {
         let seeded = PathBuf::from(&base).join("batch");
-        direct.create_directory(&seeded).await.expect("the seeded folder");
+        direct
+            .create_directory(&cmdr_operations::testing::app_path_of(&seeded))
+            .await
+            .expect("the seeded folder");
         for index in 0..FILE_COUNT {
             direct
-                .create_file(&seeded.join(format!("f-{index:02}.bin")), &original(index))
+                .create_file(
+                    &cmdr_operations::testing::app_path_of(&seeded.join(format!("f-{index:02}.bin"))),
+                    &original(index),
+                )
                 .await
                 .expect("an original on the share");
         }
@@ -232,7 +239,7 @@ async fn copy_through_a_cut(conflict_resolution: ConflictResolution) {
     for index in 0..FILE_COUNT {
         std::fs::write(folder.join(format!("f-{index:02}.bin")), content(index)).expect("a source file");
     }
-    let source: Arc<dyn Volume> = Arc::new(cmdr_local::LocalPosixVolume::local_folder(
+    let source: Arc<dyn Volume> = Arc::new(cmdr_local::LocalVolume::local_folder(
         "src",
         local.path().to_path_buf(),
         crate::volume_host::host(),
@@ -275,9 +282,9 @@ async fn copy_through_a_cut(conflict_resolution: ConflictResolution) {
             op_id.as_str(),
             &copy_state,
             source,
-            &[PathBuf::from("batch")],
+            &cmdr_operations::testing::app_paths_of(&[PathBuf::from("batch")]),
             through_proxy,
-            &dest_path,
+            &cmdr_operations::testing::app_path_of(&dest_path),
             &VolumeCopyConfig {
                 conflict_resolution,
                 progress_interval_ms: 0,
@@ -327,7 +334,10 @@ async fn copy_through_a_cut(conflict_resolution: ConflictResolution) {
         );
     }
     let leftovers: Vec<String> = direct
-        .list_directory(&PathBuf::from(&base).join("batch"), None)
+        .list_directory(
+            &cmdr_operations::testing::app_path_of(&PathBuf::from(&base).join("batch")),
+            None,
+        )
         .await
         .expect("the destination folder")
         .into_iter()
@@ -368,7 +378,7 @@ async fn smb_integration_a_cancel_while_the_share_is_out_reports_at_once_and_rem
     let base = test_dir_name();
     ensure_clean(&direct, &base).await;
     direct
-        .create_directory(Path::new(&base))
+        .create_directory(&cmdr_operations::testing::app_path_of(Path::new(&base)))
         .await
         .expect("the scratch dir");
 
@@ -379,7 +389,7 @@ async fn smb_integration_a_cancel_while_the_share_is_out_reports_at_once_and_rem
     let local = tempfile::TempDir::new().expect("a local source dir");
     let big = content(0).into_iter().cycle().take(BIG_FILE_BYTES).collect::<Vec<u8>>();
     std::fs::write(local.path().join("big.bin"), &big).expect("the source file");
-    let source: Arc<dyn Volume> = Arc::new(cmdr_local::LocalPosixVolume::local_folder(
+    let source: Arc<dyn Volume> = Arc::new(cmdr_local::LocalVolume::local_folder(
         "src",
         local.path().to_path_buf(),
         crate::volume_host::host(),
@@ -425,9 +435,9 @@ async fn smb_integration_a_cancel_while_the_share_is_out_reports_at_once_and_rem
             op_id.as_str(),
             &copy_state,
             source,
-            &[PathBuf::from("big.bin")],
+            &cmdr_operations::testing::app_paths_of(&[PathBuf::from("big.bin")]),
             dest,
-            &dest_path,
+            &cmdr_operations::testing::app_path_of(&dest_path),
             &VolumeCopyConfig {
                 progress_interval_ms: 0,
                 ..VolumeCopyConfig::default()
@@ -605,7 +615,10 @@ impl FlakyShare {
         if !share.connection_state().is_some_and(ConnectionState::is_live) && share.attempt_reconnect().await.is_err() {
             return false;
         }
-        share.get_metadata(Path::new("sample.txt")).await.is_ok()
+        share
+            .get_metadata(&AppPath::legacy_unchecked(Path::new("sample.txt")))
+            .await
+            .is_ok()
     }
 
     fn is_up(&self) -> bool {
@@ -733,7 +746,10 @@ async fn smb_integration_an_overwrite_copy_rides_out_a_share_that_keeps_going_aw
         (batch.as_path(), "the seeded folder"),
     ] {
         in_an_up_half(&share, what, move || async move {
-            match direct.create_directory(dir).await {
+            match direct
+                .create_directory(&cmdr_operations::testing::app_path_of(dir))
+                .await
+            {
                 // A create whose answer the drop cut can have landed.
                 Err(VolumeError::AlreadyExists(_)) => Ok(()),
                 other => other,
@@ -744,11 +760,16 @@ async fn smb_integration_an_overwrite_copy_rides_out_a_share_that_keeps_going_aw
     for index in (0..SOAK_FILES).filter(|index| seeded(*index)) {
         let (path, bytes) = (&batch.join(format!("f-{index:02}.bin")), &original(index));
         in_an_up_half(&share, "an original on the share", move || async move {
-            match direct.create_file(path, bytes).await {
+            match direct
+                .create_file(&cmdr_operations::testing::app_path_of(path), bytes)
+                .await
+            {
                 // A create the drop cut can have landed, or landed short.
                 Err(VolumeError::AlreadyExists(_)) => {
-                    direct.delete(path).await?;
-                    direct.create_file(path, bytes).await
+                    direct.delete(&cmdr_operations::testing::app_path_of(path)).await?;
+                    direct
+                        .create_file(&cmdr_operations::testing::app_path_of(path), bytes)
+                        .await
                 }
                 other => other,
             }
@@ -771,7 +792,7 @@ async fn smb_integration_an_overwrite_copy_rides_out_a_share_that_keeps_going_aw
     for index in 0..SOAK_FILES {
         std::fs::write(folder.join(format!("f-{index:02}.bin")), content(index)).expect("a source file");
     }
-    let source: Arc<dyn Volume> = Arc::new(cmdr_local::LocalPosixVolume::local_folder(
+    let source: Arc<dyn Volume> = Arc::new(cmdr_local::LocalVolume::local_folder(
         "src",
         local.path().to_path_buf(),
         crate::volume_host::host(),
@@ -818,9 +839,9 @@ async fn smb_integration_an_overwrite_copy_rides_out_a_share_that_keeps_going_aw
             op_id.as_str(),
             &copy_state,
             source,
-            &[PathBuf::from("batch")],
+            &cmdr_operations::testing::app_paths_of(&[PathBuf::from("batch")]),
             dest,
-            &dest_path,
+            &cmdr_operations::testing::app_path_of(&dest_path),
             &VolumeCopyConfig {
                 conflict_resolution: ConflictResolution::Overwrite,
                 progress_interval_ms: 0,
@@ -899,14 +920,18 @@ async fn smb_integration_an_overwrite_copy_rides_out_a_share_that_keeps_going_aw
 /// Every soak file's hash in index order, and every name in the folder.
 async fn read_back(share: &SmbVolume, batch: &Path) -> Result<(Vec<[u8; 32]>, Vec<String>), VolumeError> {
     let names = share
-        .list_directory(batch, None)
+        .list_directory(&cmdr_operations::testing::app_path_of(batch), None)
         .await?
         .into_iter()
         .map(|entry| entry.name)
         .collect();
     let mut hashes = Vec::with_capacity(SOAK_FILES);
     for index in 0..SOAK_FILES {
-        let mut stream = share.open_read_stream(&batch.join(format!("f-{index:02}.bin"))).await?;
+        let mut stream = share
+            .open_read_stream(&cmdr_operations::testing::app_path_of(
+                &batch.join(format!("f-{index:02}.bin")),
+            ))
+            .await?;
         let mut hasher = blake3::Hasher::new();
         while let Some(chunk) = stream.next_chunk().await {
             hasher.update(&chunk?);
@@ -919,7 +944,7 @@ async fn read_back(share: &SmbVolume, batch: &Path) -> Result<(Vec<[u8; 32]>, Ve
 /// The `.cmdr-tmp-*` names in `dir` on the share, read through `volume`.
 async fn temps_in(volume: &SmbVolume, dir: &str) -> Vec<String> {
     volume
-        .list_directory(Path::new(dir), None)
+        .list_directory(&cmdr_operations::testing::app_path_of(Path::new(dir)), None)
         .await
         .expect("the destination folder")
         .into_iter()
@@ -944,17 +969,20 @@ async fn smb_integration_a_download_carries_on_after_a_long_outage_instead_of_st
     let base = test_dir_name();
     ensure_clean(&direct, &base).await;
     direct
-        .create_directory(Path::new(&base))
+        .create_directory(&cmdr_operations::testing::app_path_of(Path::new(&base)))
         .await
         .expect("the scratch dir");
     let data = content(1).into_iter().cycle().take(DOWNLOAD_BYTES).collect::<Vec<u8>>();
     let remote = PathBuf::from(&base).join("big.bin");
-    direct.create_file(&remote, &data).await.expect("the file on the share");
+    direct
+        .create_file(&cmdr_operations::testing::app_path_of(&remote), &data)
+        .await
+        .expect("the file on the share");
 
     let proxy = Arc::new(OutageProxy::start(guest_port()).await);
     let share: Arc<dyn Volume> = Arc::new(make_docker_volume_through(proxy.port(), crate::volume_host::host()).await);
     let local = tempfile::TempDir::new().expect("a local destination dir");
-    let disk: Arc<dyn Volume> = Arc::new(cmdr_local::LocalPosixVolume::local_folder(
+    let disk: Arc<dyn Volume> = Arc::new(cmdr_local::LocalVolume::local_folder(
         "dest",
         local.path().to_path_buf(),
         crate::volume_host::host(),
@@ -994,9 +1022,9 @@ async fn smb_integration_a_download_carries_on_after_a_long_outage_instead_of_st
             op_id.as_str(),
             &copy_state,
             share,
-            &[source],
+            &cmdr_operations::testing::app_paths_of(&[source]),
             disk,
-            Path::new(""),
+            &cmdr_operations::testing::app_path_of(Path::new("")),
             &VolumeCopyConfig {
                 progress_interval_ms: 0,
                 ..VolumeCopyConfig::default()
@@ -1053,13 +1081,13 @@ async fn smb_integration_an_upload_carries_on_after_a_long_outage_instead_of_sta
     let base = test_dir_name();
     ensure_clean(&direct, &base).await;
     direct
-        .create_directory(Path::new(&base))
+        .create_directory(&cmdr_operations::testing::app_path_of(Path::new(&base)))
         .await
         .expect("the scratch dir");
     let data = content(2).into_iter().cycle().take(UPLOAD_BYTES).collect::<Vec<u8>>();
     let local = tempfile::TempDir::new().expect("a local source dir");
     std::fs::write(local.path().join("big.bin"), &data).expect("the file on the local disk");
-    let disk: Arc<dyn Volume> = Arc::new(cmdr_local::LocalPosixVolume::local_folder(
+    let disk: Arc<dyn Volume> = Arc::new(cmdr_local::LocalVolume::local_folder(
         "source",
         local.path().to_path_buf(),
         crate::volume_host::host(),
@@ -1105,9 +1133,9 @@ async fn smb_integration_an_upload_carries_on_after_a_long_outage_instead_of_sta
             op_id.as_str(),
             &copy_state,
             disk,
-            &[PathBuf::from("big.bin")],
+            &cmdr_operations::testing::app_paths_of(&[PathBuf::from("big.bin")]),
             share,
-            &dest,
+            &cmdr_operations::testing::app_path_of(&dest),
             &VolumeCopyConfig {
                 progress_interval_ms: 0,
                 ..VolumeCopyConfig::default()

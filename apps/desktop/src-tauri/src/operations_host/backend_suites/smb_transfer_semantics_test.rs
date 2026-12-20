@@ -168,15 +168,20 @@ async fn smb_integration_move_into_a_subfolder_addressed_the_way_the_dialog_addr
     let dest_vol: Arc<dyn Volume> = smb_vol.clone();
 
     // The destination subfolder exists already, as `test_photos/…` did.
-    smb_vol.create_directory(Path::new(&base)).await.unwrap();
     smb_vol
-        .create_directory(Path::new(&format!("{base}/photos")))
+        .create_directory(&cmdr_operations::testing::app_path_of(Path::new(&base)))
+        .await
+        .unwrap();
+    smb_vol
+        .create_directory(&cmdr_operations::testing::app_path_of(Path::new(&format!(
+            "{base}/photos"
+        ))))
         .await
         .unwrap();
 
     let local_dir = tempfile::TempDir::new().expect("create TempDir");
     std::fs::write(local_dir.path().join("clip.mp4"), b"footage").unwrap();
-    let source_vol: Arc<dyn Volume> = Arc::new(cmdr_local::LocalPosixVolume::local_folder(
+    let source_vol: Arc<dyn Volume> = Arc::new(cmdr_local::LocalVolume::local_folder(
         "src",
         local_dir.path().to_path_buf(),
         crate::volume_host::host(),
@@ -184,7 +189,7 @@ async fn smb_integration_move_into_a_subfolder_addressed_the_way_the_dialog_addr
 
     // What the dialog puts on the wire, and what the boundary makes of it.
     let dialog_dest = format!("/{base}/photos");
-    let dest_path = cmdr_fs::volume::root_anchored(smb_vol.root(), Path::new(&dialog_dest));
+    let dest_path = cmdr_fs::volume::root_anchored(&smb_vol.root().as_std_legacy(), Path::new(&dialog_dest));
     assert_eq!(
         dest_path,
         Path::new(&share_path(&format!("{base}/photos"))),
@@ -198,9 +203,9 @@ async fn smb_integration_move_into_a_subfolder_addressed_the_way_the_dialog_addr
         "test-op-smb-dialog-dest",
         &state,
         Arc::clone(&source_vol),
-        &[PathBuf::from("clip.mp4")],
+        &cmdr_operations::testing::app_paths_of(&[PathBuf::from("clip.mp4")]),
         Arc::clone(&dest_vol),
-        &dest_path,
+        &cmdr_operations::testing::app_path_of(&dest_path),
         &VolumeCopyConfig::default(),
     )
     .await;
@@ -212,7 +217,9 @@ async fn smb_integration_move_into_a_subfolder_addressed_the_way_the_dialog_addr
     // The file is on the share, under the subfolder the dialog named, and the
     // move took the source with it.
     let mut stream = dest_vol
-        .open_read_stream(Path::new(&format!("{base}/photos/clip.mp4")))
+        .open_read_stream(&cmdr_operations::testing::app_path_of(Path::new(&format!(
+            "{base}/photos/clip.mp4"
+        ))))
         .await
         .expect("the moved file is readable at the destination");
     let mut landed = Vec::new();
@@ -260,7 +267,10 @@ async fn smb_integration_a_running_copy_survives_the_volume_being_replaced() {
     let volume_id = smb_vol.volume_id().to_string();
     let base = test_dir_name();
     ensure_clean(&smb_vol, &base).await;
-    smb_vol.create_directory(Path::new(&base)).await.unwrap();
+    smb_vol
+        .create_directory(&cmdr_operations::testing::app_path_of(Path::new(&base)))
+        .await
+        .unwrap();
 
     // Enough files that the replace lands in the middle rather than before or
     // after: each one is a separate round trip to the server.
@@ -272,7 +282,7 @@ async fn smb_integration_a_running_copy_survives_the_volume_being_replaced() {
         std::fs::write(local_dir.path().join(&name), vec![i as u8; FILE_BYTES]).unwrap();
         names.push(PathBuf::from(&name));
     }
-    let source_vol: Arc<dyn Volume> = Arc::new(cmdr_local::LocalPosixVolume::local_folder(
+    let source_vol: Arc<dyn Volume> = Arc::new(cmdr_local::LocalVolume::local_folder(
         "src",
         local_dir.path().to_path_buf(),
         crate::volume_host::host(),
@@ -298,9 +308,9 @@ async fn smb_integration_a_running_copy_survives_the_volume_being_replaced() {
                 "test-op-smb-replace-mid-copy",
                 &state,
                 source_vol,
-                &names,
+                &cmdr_operations::testing::app_paths_of(&names),
                 dest_vol,
-                Path::new(&dest),
+                &cmdr_operations::testing::app_path_of(Path::new(&dest)),
                 &config,
             )
             .await
@@ -319,7 +329,10 @@ async fn smb_integration_a_running_copy_survives_the_volume_being_replaced() {
         let landed = Arc::clone(&landed);
         async move {
             loop {
-                if let Ok(entries) = vol.list_directory(Path::new(&dest), None).await {
+                if let Ok(entries) = vol
+                    .list_directory(&cmdr_operations::testing::app_path_of(Path::new(&dest)), None)
+                    .await
+                {
                     landed.store(entries.len(), Ordering::Relaxed);
                 }
                 // allowed-test-sleep: the probe's own polling interval; the test's
@@ -361,11 +374,17 @@ async fn smb_integration_a_running_copy_survives_the_volume_being_replaced() {
 
     // Every file landed, whole and correct. A dropped session mid-copy would
     // leave the tail missing or truncated.
-    let entries = smb_vol.list_directory(Path::new(&base), None).await.unwrap();
+    let entries = smb_vol
+        .list_directory(&cmdr_operations::testing::app_path_of(Path::new(&base)), None)
+        .await
+        .unwrap();
     assert_eq!(entries.len(), FILE_COUNT, "every file must have landed");
     for i in [0usize, FILE_COUNT / 2, FILE_COUNT - 1] {
         let path = format!("{base}/file-{i:03}.bin");
-        let mut stream = dest_vol.open_read_stream(Path::new(&path)).await.unwrap();
+        let mut stream = dest_vol
+            .open_read_stream(&cmdr_operations::testing::app_path_of(Path::new(&path)))
+            .await
+            .unwrap();
         let mut out = Vec::new();
         while let Some(Ok(chunk)) = stream.next_chunk().await {
             out.extend_from_slice(&chunk);

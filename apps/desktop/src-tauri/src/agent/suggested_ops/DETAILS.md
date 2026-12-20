@@ -108,6 +108,10 @@ Converting the first into the second cannot work: whole seconds turn into a `mod
 
 A source that cannot be read at preflight simply gets no entry, and the binding drops what it does not name, so it is skipped and reported rather than acted on.
 
+**Gone and unreadable are two answers.** The capture reads through `SourceFingerprint::read_local` / `read_remote`, which say why a source gave no fingerprint (`SourceUnread`: `Gone` for `ENOENT` or a backend's `NotFound`, else `Unreadable`), and `Preflight` counts each. When the rename batch then has no row (`NothingToRename`), the bridge turns it into `ApprovalRefusal::NothingToRun(NothingLeft)`: `Gone` only when every miss was gone, since one stat that didn't answer makes "gone" a guess. The view words them apart (`sourcesGone`: "aren't where this suggestion expected them"; `nothingToRun`: "couldn't read"). Other verbs start with an empty set and skip, as a clicked one would.
+
+**One spelling per op** (`stored_spellings`): the preflight stat, the binding's keys, the rename rows (their parent too), and the transfer names all read it, so they can't disagree. It's each op's start path, read from the stored text through the door the review's live facts read it through (`wire_path::read_on_volume`), crossed as the engine's starts cross it (`AppPath::as_std_legacy`, the file's one `app-path-std-bridge` call, David's OK): ❌ never the stored text as a `PathBuf`, which keeps a trailing `/` the app path drops (a file's stat refuses it) and, once escapes go live, escapes only the crossing decodes. So approval stats the file the review showed, in either mode (`bridge/tests.rs::preflight_stats_the_path_the_live_facts_stat`).
+
 **Decision: the operation log records `Initiator::Agent`, even though behaviour is identical either way.**
 **Why**: the guiding principle is about BEHAVIOUR, not about erasing provenance. An approved op runs exactly as a
 clicked one does, and the audit trail is the one place the difference is worth keeping: recording plain `User` would
@@ -130,8 +134,8 @@ Either change makes the binding load-bearing for this verb, and the cheapest hon
 ## Approving a server
 
 `server/` is a server card's approval: `approve_server` claims the card, checks it again against what's saved NOW, runs
-one save through a `ServerSaver`, and ends the group by what the save wrote. `HubSaver` (`server/hub.rs`) is the real
-saver, one arm per servers-hub core; tests hand in fakes. The command is `../../commands/agent/suggested_ops_server.rs`, a
+one save through a `ServerSaver`, and ends the group by what the save wrote. `AppSaver` (`server/app_saver.rs`) is the real
+saver, one arm per server-sheet save core; tests hand in fakes. The command is `../../commands/agent/suggested_ops_server.rs`, a
 pass-through that words the answer (`ServerApprovalResultView`) and emits `volumes-changed` on a save, as
 `update_saved_server` does.
 
@@ -245,16 +249,17 @@ ran.
 What the follow-up turn itself does, and why it is coalesced per sweep: `../wake/DETAILS.md` § The turn a rejection
 earns.
 
-## Two live groups naming the same file: safe, but unexplained
+## Two groups naming the same file
 
-Nothing stops the agent proposing the same path in two pending groups. Approving both is data-SAFE: the second run's
-preflight fingerprint no longer matches what the first run did to the file, so those sources are skipped and reported
-rather than acted on.
+Settled at the proposal boundary, ❌ never on the execution path (#1524): a newer suggestion takes the file over from an
+older pending op (`superseded`), and a settled run that moved a file away marks every other pending op on it
+`handled_elsewhere`; a group left with nothing to offer is `retired`. The rules, and why `retired` teaches nothing and
+counts nowhere: `../store/proposals/DETAILS.md` § Two groups naming one file. The service half is `retire_handled`,
+which the decorator calls at settle, after the per-op outcomes it reads, and which announces
+`SuggestionChange::HandledElsewhere`. The agent's `list_suggestions` reports a group's `takenOverOpCount`.
 
-What is missing is the explanation. Nothing invalidates the loser at approval time, and the skip surfaces as a bare
-per-op outcome rather than "another group already moved this". David's call, recorded so nobody re-derives the risk:
-**okay for now.** If it gets fixed, the fix belongs at the proposal boundary (invalidate or flag the overlap when the
-winner claims), never as an extra check on the execution path.
+Approving an overlap is still data-SAFE without any of this: the later run's preflight fingerprint no longer matches, so
+those sources are skipped. What the rule adds is the explanation, before the click.
 
 ## Saying that the pending set moved
 
@@ -271,7 +276,7 @@ winner claims), never as an extra check on the execution path.
 **Decision: an amend announces but does not emit analytics.**
 **Why**: two different questions. The acceptance-rate metric counts DECISIONS, and counting a re-propose as a second proposal would inflate its denominator and make an agent that revises its own suggestions look worse than one that doesn't. The event refreshes a VIEW, and a view that missed an amend would show the user stale rows.
 
-❌ No path, file name, rationale, or selector pattern rides on the event. It crosses to every window, and `main.db` is a map of the user's life that stays local.
+❌ No path, filename, rationale, or selector pattern rides on the event. It crosses to every window, and `main.db` is a map of the user's life that stays local.
 
 The emitter is wired once at startup (`init_suggestions_event_emitter`, beside the operation manager's). Before wiring — every unit test — emitting is a silent no-op, and a count that can't be read is logged and dropped rather than propagated: failing an approval that already succeeded because a badge couldn't refresh would be the tail wagging the dog.
 

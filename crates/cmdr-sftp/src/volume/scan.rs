@@ -9,19 +9,18 @@
 //! borrowing that shortcut here is how a pre-flight conflict scan misses a file
 //! and a copy overwrites it.
 
-use std::path::Path;
-
+use cmdr_fs::app_path::AppPath;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::volume::scan_walk::{ScanSource, Walking};
 
 use super::SftpVolume;
 
 impl ScanSource for SftpVolume {
-    fn scan_stat<'a>(&'a self, path: &'a Path) -> Walking<'a, FileEntry> {
-        Box::pin(self.get_metadata_impl(path))
+    fn scan_stat<'a>(&'a self, path: &'a AppPath) -> Walking<'a, FileEntry> {
+        Box::pin(async move { self.get_metadata_impl(path).await })
     }
 
-    fn scan_list<'a>(&'a self, path: &'a Path) -> Walking<'a, Vec<FileEntry>> {
-        Box::pin(self.list_directory_impl(path, None, None))
+    fn scan_list<'a>(&'a self, path: &'a AppPath) -> Walking<'a, Vec<FileEntry>> {
+        Box::pin(async move { self.list_directory_impl(path, None, None).await })
     }
 }

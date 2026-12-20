@@ -5,21 +5,25 @@
   },
   "onboarding.fdaBadge.tooltip": "You don’t have to grant this, but Cmdr works much better with it: searching your whole drive, reading cloud folders, and changing files macOS keeps to itself. Click to look at the choice again.",
   "@onboarding.fdaBadge.tooltip": {
-    "description": "Hover tooltip on the \"No full disk access\" title-bar badge. Deliberately low-pressure: granting the permission is optional, so the tone offers rather than nags. Lists what improves, then says what clicking does. \"files macOS keeps to itself\" means files behind the operating system's own privacy protection; keep it plain and non-technical rather than naming a macOS feature."
+    "description": "Hover tooltip on the \"No full disk access\" title-bar badge. Deliberately low-pressure: granting the permission is optional, so the tone offers rather than nags. Lists what improves, then says what clicking does. \"files macOS keeps to itself\" means files behind the operating system's own privacy protection; keep it plain and non-technical rather than naming a macOS feature.",
+    "visibility": "tooltip"
   },
   "onboarding.fdaBadge.ariaLabel": "No full disk access. Open the full disk access step of onboarding.",
   "@onboarding.fdaBadge.ariaLabel": {
-    "description": "Screen-reader label for the title-bar badge button. States the condition, then what activating the button does."
+    "description": "Screen-reader label for the title-bar badge button. States the condition, then what activating the button does.",
+    "visibility": "screenReader"
   },
   "onboarding.wizard.title": "Cmdr onboarding",
   "@onboarding.wizard.title": {
     "description": "Screen-reader-only heading for the whole first-launch onboarding sheet. Not shown visually; announced to assistive tech as the dialog's name. \"Cmdr\" is the product name and stays untranslated.",
-    "screenshot": "onboarding-fda.png"
+    "screenshot": "onboarding-fda.png",
+    "visibility": "screenReader"
   },
   "onboarding.wizard.progressLabel": "Onboarding progress",
   "@onboarding.wizard.progressLabel": {
     "description": "Screen-reader label for the row of step dots at the top of the onboarding sheet. Names what the dots represent (which step the user is on).",
-    "screenshot": "onboarding-fda.png"
+    "screenshot": "onboarding-fda.png",
+    "visibility": "screenReader"
   },
   "onboarding.wizard.stepProgress": "Step {step} of {total}{isOptional, select, true { (optional)} other {}}",
   "@onboarding.wizard.stepProgress": {
@@ -29,7 +33,7 @@
       "total": "the total number of onboarding steps (for example 4)",
       "isOptional": "whether this step is the optional one: the string \"true\" adds the \" (optional)\" suffix, anything else adds nothing"
     },
-    "screenshot": "onboarding-fda.png"
+    "screenshot": "onboarding-beta.png"
   },
   "onboarding.moreAbout": "More about {topic}",
   "@onboarding.moreAbout": {
@@ -37,7 +41,8 @@
     "placeholders": {
       "topic": "the label the glyph sits beside, already translated (for example \"Drive indexing\")"
     },
-    "screenshot": "onboarding-ai.png"
+    "screenshot": "onboarding-ai.png",
+    "visibility": "screenReader"
   },
   "onboarding.wizard.stepTooltip": "Step {step} of {mandatory}+1{note, select, remaining {, one optional step remains} last {, this is the last, optional step} other {}}",
   "@onboarding.wizard.stepTooltip": {
@@ -47,17 +52,19 @@
       "mandatory": "how many steps are required, the optional one excluded (for example 3)",
       "note": "which tail to add: \"remaining\" for the step before the optional one, \"last\" on the optional step itself, anything else for no tail"
     },
-    "screenshot": "onboarding-fda.png"
+    "screenshot": "onboarding-beta.png"
   },
   "onboarding.wizard.back": "Back",
   "@onboarding.wizard.back": {
     "description": "Tooltip on the back arrow button in the onboarding sheet footer. Goes to the previous step. Very short.",
-    "screenshot": "onboarding-ai.png"
+    "screenshot": "onboarding-ai.png",
+    "visibility": "tooltip"
   },
   "onboarding.wizard.backAria": "Go to previous step",
   "@onboarding.wizard.backAria": {
     "description": "Accessible label (read by screen readers) for the back arrow button in the onboarding sheet footer.",
-    "screenshot": "onboarding-ai.png"
+    "screenshot": "onboarding-ai.png",
+    "visibility": "screenReader"
   },
   "onboarding.wizard.next": "Next",
   "@onboarding.wizard.next": {
@@ -67,7 +74,8 @@
   "onboarding.wizard.finish": "Finish",
   "@onboarding.wizard.finish": {
     "description": "Primary button on the last onboarding step that completes onboarding. Short control label.",
-    "screenshot": "onboarding-step-4-optional.png"
+    "screenshot": "onboarding-step-4-optional.png",
+    "screenshotNote": "Your string isn’t visible in this screenshot. It shows up in another state of this screen, like an open menu or tooltip, a running step, or further down a list. Use the description for the meaning and this image for the context."
   },
   "onboarding.wizard.restart": "Restart Cmdr",
   "@onboarding.wizard.restart": {
@@ -293,7 +301,8 @@
   "onboarding.stepAi.table.colFeature": "Feature",
   "@onboarding.stepAi.table.colFeature": {
     "description": "Column header in the with-AI / without-AI comparison table, naming the task being compared. Keep short to fit a narrow column.",
-    "screenshot": "onboarding-ai.png"
+    "screenshot": "onboarding-ai.png",
+    "screenshotNote": "The AI step of the onboarding wizard, pictured here."
   },
   "onboarding.stepAi.table.colWithout": "Without AI",
   "@onboarding.stepAi.table.colWithout": {
@@ -365,7 +374,8 @@
   "onboarding.stepAi.choiceGroupAria": "AI choice",
   "@onboarding.stepAi.choiceGroupAria": {
     "description": "Accessible group label for the set of AI radio options (cloud / local / off).",
-    "screenshot": "onboarding-ai.png"
+    "screenshot": "onboarding-ai.png",
+    "visibility": "screenReader"
   },
   "onboarding.stepAi.cloud.label": "Yes, I want AI",
   "@onboarding.stepAi.cloud.label": {
@@ -396,7 +406,8 @@
   "onboarding.stepAi.local.tooltip": "The local model is significantly dumber than cloud models, and it takes up about 2 GB of space and some RAM and CPU at every use.\nIn return, no data leaves your machine.\nCmdr tries to ship updates so you can use the best small model that’s available. But if you want privacy <em>and</em> a decent model, running your own ollama server and setting it up with option <strong>Yes, I want AI</strong> below is your best choice.",
   "@onboarding.stepAi.local.tooltip": {
     "description": "The local-AI option's full explanation, in the tooltip behind the info glyph beside it: a weaker on-device model that keeps everything local, and the better route for someone who wants both privacy and quality. Honest, plain tone (\"dumber\" is deliberate). <em> emphasizes \"and\"; <strong> wraps the name of the cloud option below, so keep that wording matching onboarding.stepAi.cloud.label. \"Cmdr\" is the product name; \"RAM\" and \"CPU\" are the memory and the processor; \"ollama\" is a product name; all stay untranslated. \"2 GB\" is a rough decimal disk-size figure: write the unit as your common.sizeUnit.gigabyte. Each sentence sits on its own line (the newlines are real line breaks in the tooltip); keep one line per sentence in your translation.",
-    "screenshot": "onboarding-ai.png"
+    "screenshot": "onboarding-ai.png",
+    "visibility": "tooltip"
   },
   "onboarding.stepAi.local.note": "Started downloading the local model in the background. You can finish onboarding now; the toast in the corner will keep you posted.",
   "@onboarding.stepAi.local.note": {
@@ -408,7 +419,8 @@
   "@onboarding.stepAi.localTooltip": {
     "description": "Tooltip on the disabled local-AI option, explaining it needs a Mac with Apple silicon running macOS 14 or later, while cloud AI works on any Mac. \"LLM\" is the AI model type (large language model) and stays untranslated. \"Apple silicon\" is Apple’s name for its own M-series Mac chips: use the form your language’s termbase settles, since Apple frames it in its own words in some languages.",
     "screenshot": "onboarding-ai.png",
-    "screenshotNote": "The AI step of the onboarding wizard, pictured here."
+    "screenshotNote": "The AI step of the onboarding wizard, pictured here.",
+    "visibility": "tooltip"
   },
   "onboarding.stepAi.missingKeyWarning": "{platform, select, windows {You’ve turned on AI but haven’t entered an API key. AI won’t work and you’ll see a warning. Please fix this above.\n\n<strong>Select “{nextLabel}” again to ignore this and go on.</strong>} other {You’ve enabled AI but haven’t entered an API key. AI won’t work and you’ll see a warning. Please fix this above.\n\n<strong>Click “{nextLabel}” again to ignore this and go on.</strong>}}",
   "@onboarding.stepAi.missingKeyWarning": {
@@ -416,34 +428,48 @@
     "placeholders": {
       "nextLabel": "the forward button's label, already translated (for example \"Next\") (always that one button label, never anything else)"
     },
-    "screenshot": "onboarding-ai.png"
+    "screenshot": "onboarding-ai.png",
+    "screenshotNote": "The AI step of the onboarding wizard, pictured here."
   },
-  "onboarding.stepAi.cloudConsentOffNote": "Cloud AI stays off until you allow it. You can do that later in Settings > AI.",
+  "onboarding.stepAi.cloudConsentOffNote": "{platform, select, windows {Cloud AI stays off until you allow it. You can do that later in Settings > AI.} linuxGnome {Cloud AI stays off until you allow it. You can do that later in Preferences > AI.} linuxKde {Cloud AI stays off until you allow it. You can do that later in Configure Cmdr > AI.} other {Cloud AI stays off until you allow it. You can do that later in Settings > AI.}}",
   "@onboarding.stepAi.cloudConsentOffNote": {
-    "description": "Footer note in the onboarding AI step, shown on the first press of the forward button when Cloud AI is picked and the Allow cloud AI switch is off. A second press continues. Settings > AI is a navigation path, keep it as shown.",
-    "screenshot": "onboarding-ai.png"
+    "description": "Footer note in the onboarding AI step, shown on the first press of the forward button when Cloud AI is picked and the Allow cloud AI switch is off. A second press continues. Settings > AI is a navigation path, keep it as shown. The `linuxGnome` and `linuxKde` branches name Cmdr’s settings window the way that desktop titles it (settings.window.title): “Preferences” on GNOME, “Configure Cmdr” on KDE. The `windows` branch repeats the English on purpose: give it the word Windows uses for an app’s settings in your language (Microsoft’s, which can differ from Apple’s), the same word settings.window.title’s `windows` branch uses.",
+    "identicalBranches": {
+      "windows": "Microsoft’s word for an app’s settings can differ from Apple’s in a translation (French Paramètres, Réglages), so Windows needs its own branch to translate."
+    },
+    "screenshot": "onboarding-ai.png",
+    "screenshotNote": "The AI step of the onboarding wizard, pictured here."
   },
   "onboarding.stepAi.off.label": "Thanks but no thanks, no AI for me",
   "@onboarding.stepAi.off.label": {
     "description": "Label for the radio option that turns AI off entirely. Casual, no-pressure declining tone.",
     "screenshot": "onboarding-ai.png"
   },
-  "onboarding.stepAi.off.help": "Cmdr works fully without AI. You can turn it on later in Settings.",
+  "onboarding.stepAi.off.help": "{platform, select, windows {Cmdr works fully without AI. You can turn it on later in Settings.} linuxGnome {Cmdr works fully without AI. You can turn it on later in Preferences.} linuxKde {Cmdr works fully without AI. You can turn it on later in Configure Cmdr.} other {Cmdr works fully without AI. You can turn it on later in Settings.}}",
   "@onboarding.stepAi.off.help": {
-    "description": "Helper text under the no-AI radio option, reassuring the user the app is fully usable without AI and AI can be enabled later. \"Cmdr\" is the product name; \"Settings\" is the app's settings screen.",
+    "description": "Helper text under the no-AI radio option, reassuring the user the app is fully usable without AI and AI can be enabled later. \"Cmdr\" is the product name; \"Settings\" is the app's settings screen. The `linuxGnome` and `linuxKde` branches name Cmdr’s settings window the way that desktop titles it (settings.window.title): “Preferences” on GNOME, “Configure Cmdr” on KDE. The `windows` branch repeats the English on purpose: give it the word Windows uses for an app’s settings in your language (Microsoft’s, which can differ from Apple’s), the same word settings.window.title’s `windows` branch uses.",
+    "identicalBranches": {
+      "windows": "Microsoft’s word for an app’s settings can differ from Apple’s in a translation (French Paramètres, Réglages), so Windows needs its own branch to translate."
+    },
     "screenshot": "onboarding-ai.png"
   },
   "onboarding.localDownloadFailed.title": "The local AI model didn’t finish downloading",
   "@onboarding.localDownloadFailed.title": {
     "description": "Bold first line of a warning toast shown in the main window right after the user finishes onboarding, when they picked the private on-device AI model and its background download stopped before it completed (for example, the network dropped or the disk filled up). It corrects the impression that the local model is ready. A statement, not a question."
   },
-  "onboarding.localDownloadFailed.body": "Start it again from Settings › AI.",
+  "onboarding.localDownloadFailed.body": "{platform, select, windows {Start it again from Settings › AI.} linuxGnome {Start it again from Preferences › AI.} linuxKde {Start it again from Configure Cmdr › AI.} other {Start it again from Settings › AI.}}",
   "@onboarding.localDownloadFailed.body": {
-    "description": "Second line of the same toast, under \"The local AI model didn’t finish downloading\". Tells the user where to restart the download. \"Settings › AI\" is the app's own settings screen and its AI section: use the same names your translation uses for that window and section, keeping the › separator."
+    "description": "Second line of the same toast, under \"The local AI model didn’t finish downloading\". Tells the user where to restart the download. \"Settings › AI\" is the app's own settings screen and its AI section: use the same names your translation uses for that window and section, keeping the › separator. The `linuxGnome` and `linuxKde` branches name Cmdr’s settings window the way that desktop titles it (settings.window.title): “Preferences” on GNOME, “Configure Cmdr” on KDE. The `windows` branch repeats the English on purpose: give it the word Windows uses for an app’s settings in your language (Microsoft’s, which can differ from Apple’s), the same word settings.window.title’s `windows` branch uses.",
+    "identicalBranches": {
+      "windows": "Microsoft’s word for an app’s settings can differ from Apple’s in a translation (French Paramètres, Réglages), so Windows needs its own branch to translate."
+    }
   },
-  "onboarding.localDownloadFailed.openSettings": "Open Settings",
+  "onboarding.localDownloadFailed.openSettings": "{platform, select, windows {Open Settings} linuxGnome {Open Preferences} linuxKde {Configure Cmdr} other {Open Settings}}",
   "@onboarding.localDownloadFailed.openSettings": {
-    "description": "Button on the same toast that opens the app's Settings window at the AI section, where the user can restart the local model download. A short verb phrase."
+    "description": "Button on the same toast that opens the app's Settings window at the AI section, where the user can restart the local model download. A short verb phrase. The `linuxGnome` and `linuxKde` branches name Cmdr’s settings window the way that desktop titles it (settings.window.title): “Preferences” on GNOME, “Configure Cmdr” on KDE. The `windows` branch repeats the English on purpose: give it the word Windows uses for an app’s settings in your language (Microsoft’s, which can differ from Apple’s), the same word settings.window.title’s `windows` branch uses.",
+    "identicalBranches": {
+      "windows": "Microsoft’s word for an app’s settings can differ from Apple’s in a translation (French Paramètres, Réglages), so Windows needs its own branch to translate."
+    }
   },
   "onboarding.stepBeta.footer.start": "Start using Cmdr!",
   "@onboarding.stepBeta.footer.start": {
@@ -508,40 +534,48 @@
   "onboarding.stepBeta.checklist.emailMark": "Email address saved",
   "@onboarding.stepBeta.checklist.emailMark": {
     "description": "Screen-reader name for the tick beside the email row of the checklist. It's a progress mark, not a control: it ticks itself once the mailing list has accepted the address. Not shown visually.",
-    "screenshot": "onboarding-beta.png"
+    "screenshot": "onboarding-beta.png",
+    "visibility": "screenReader"
   },
   "onboarding.stepBeta.analyticsLede": "To learn what’s working and what isn’t, during the open beta Cmdr sends usage stats: which features get used and how often, never anything from your files.\nThey’re tied to a random id, not to your name or email.\nIt’s on now, and you can turn it off anytime.",
   "@onboarding.stepBeta.analyticsLede": {
     "description": "Discloses that the app sends usage statistics during the beta, says what they're tied to, and promises it never reads file contents. Transparent, reassuring tone. \"random id\" = a randomly generated identifier stored on the user's computer, not linked to their identity; keep it plain rather than reaching for a technical term like \"pseudonymous\". \"Cmdr\" is the product name; \"open beta\" is the release stage.",
-    "screenshot": "onboarding-beta.png"
+    "screenshot": "onboarding-beta.png",
+    "screenshotNote": "Your string isn’t visible in this screenshot. It shows up in another state of this screen, like an open menu or tooltip, a running step, or further down a list. Use the description for the meaning and this image for the context."
   },
   "onboarding.stepBeta.analyticsTitle": "Send usage stats",
   "@onboarding.stepBeta.analyticsTitle": {
     "description": "Title next to the toggle switch that controls usage statistics. The switch defaults on.",
     "screenshot": "onboarding-beta.png"
   },
-  "onboarding.stepBeta.analyticsCaption": "Note that it’s ON by default to encourage people to send me data during the Beta.\nYou can change this any time in Settings.",
+  "onboarding.stepBeta.analyticsCaption": "{platform, select, windows {Note that it’s ON by default to encourage people to send me data during the Beta.\nYou can change this any time in Settings.} linuxGnome {Note that it’s ON by default to encourage people to send me data during the Beta.\nYou can change this any time in Preferences.} linuxKde {Note that it’s ON by default to encourage people to send me data during the Beta.\nYou can change this any time in Configure Cmdr.} other {Note that it’s ON by default to encourage people to send me data during the Beta.\nYou can change this any time in Settings.}}",
   "@onboarding.stepBeta.analyticsCaption": {
-    "description": "Small caption beside the analytics toggle explaining it defaults on during the beta. First-person (David). Keep \"ON\" emphasized in feel (it's the switch state). \"Beta\" is the release stage; \"Settings\" is the app's settings screen.",
-    "screenshot": "onboarding-beta.png"
+    "description": "Small caption beside the analytics toggle explaining it defaults on during the beta. First-person (David). Keep \"ON\" emphasized in feel (it's the switch state). \"Beta\" is the release stage; \"Settings\" is the app's settings screen. The `linuxGnome` and `linuxKde` branches name Cmdr’s settings window the way that desktop titles it (settings.window.title): “Preferences” on GNOME, “Configure Cmdr” on KDE. The `windows` branch repeats the English on purpose: give it the word Windows uses for an app’s settings in your language (Microsoft’s, which can differ from Apple’s), the same word settings.window.title’s `windows` branch uses.",
+    "identicalBranches": {
+      "windows": "Microsoft’s word for an app’s settings can differ from Apple’s in a translation (French Paramètres, Réglages), so Windows needs its own branch to translate."
+    },
+    "screenshot": "onboarding-beta.png",
+    "screenshotNote": "Your string isn’t visible in this screenshot. It shows up in another state of this screen, like an open menu or tooltip, a running step, or further down a list. Use the description for the meaning and this image for the context."
   },
-  "onboarding.stepBeta.crashReportsNote": "{platform, select, macos {Crash reports are on too: if Cmdr goes down, it sends the app version, your macOS version, and where the code stopped.\nNever your files.\nYou can turn both of these off in Settings whenever you like.} windows {Crash reports are on too: if Cmdr goes down, it sends the app version, your Windows version, and where the code stopped.\nNever your files.\nYou can turn both of these off in Settings whenever you like.} other {Crash reports are on too: if Cmdr goes down, it sends the app version, your Linux distribution and version, and where the code stopped.\nNever your files.\nYou can turn both of these off in Settings whenever you like.}}",
+  "onboarding.stepBeta.crashReportsNote": "{platform, select, macos {Crash reports are on too: if Cmdr goes down, it sends the app version, your macOS version, and where the code stopped.\nNever your files.\nYou can turn both of these off in Settings whenever you like.} windows {Crash reports are on too: if Cmdr goes down, it sends the app version, your Windows version, and where the code stopped.\nNever your files.\nYou can turn both of these off in Settings whenever you like.} linuxGnome {Crash reports are on too: if Cmdr goes down, it sends the app version, your Linux distribution and version, and where the code stopped.\nNever your files.\nYou can turn both of these off in Preferences whenever you like.} linuxKde {Crash reports are on too: if Cmdr goes down, it sends the app version, your Linux distribution and version, and where the code stopped.\nNever your files.\nYou can turn both of these off in Configure Cmdr whenever you like.} other {Crash reports are on too: if Cmdr goes down, it sends the app version, your Linux distribution and version, and where the code stopped.\nNever your files.\nYou can turn both of these off in Settings whenever you like.}}",
   "@onboarding.stepBeta.crashReportsNote": {
-    "description": "Caption on the open-beta onboarding step, right after the usage-stats disclosure, telling a new user that crash reports are also on by default and what one carries. Transparent and calm. \"Cmdr\" is the product name; \"macOS\" and \"Windows\" are OS names, and the Linux branch names the distribution and its version; \"Settings\" is the app's settings screen. The screenshot shows the macOS wording.",
-    "screenshot": "onboarding-beta.png"
+    "description": "Caption on the open-beta onboarding step, right after the usage-stats disclosure, telling a new user that crash reports are also on by default and what one carries. Transparent and calm. \"Cmdr\" is the product name; \"macOS\" and \"Windows\" are OS names, and the Linux branch names the distribution and its version; \"Settings\" is the app's settings screen. The screenshot shows the macOS wording. The `linuxGnome` and `linuxKde` branches name Cmdr’s settings window the way that desktop titles it (settings.window.title): “Preferences” on GNOME, “Configure Cmdr” on KDE.",
+    "screenshot": "onboarding-beta.png",
+    "screenshotNote": "Your string isn’t visible in this screenshot. It shows up in another state of this screen, like an open menu or tooltip, a running step, or further down a list. Use the description for the meaning and this image for the context."
   },
   "onboarding.stepBeta.analyticsManaged": "Your organization turned off usage stats.",
   "@onboarding.stepBeta.analyticsManaged": {
     "description": "Shown on the open-beta onboarding step in place of the 'Send usage stats' checkbox, when the person's organization (their employer's or school's IT team, through a device management profile) turned usage statistics off, so there's nothing to choose. Calm, one short sentence."
   },
-  "onboarding.stepBeta.crashReportsNoteAlone": "{platform, select, macos {Crash reports are on: if Cmdr goes down, it sends the app version, your macOS version, and where the code stopped.\nNever your files.\nYou can turn them off in Settings whenever you like.} windows {Crash reports are on: if Cmdr goes down, it sends the app version, your Windows version, and where the code stopped.\nNever your files.\nYou can turn them off in Settings whenever you like.} other {Crash reports are on: if Cmdr goes down, it sends the app version, your Linux distribution and version, and where the code stopped.\nNever your files.\nYou can turn them off in Settings whenever you like.}}",
+  "onboarding.stepBeta.crashReportsNoteAlone": "{platform, select, macos {Crash reports are on: if Cmdr goes down, it sends the app version, your macOS version, and where the code stopped.\nNever your files.\nYou can turn them off in Settings whenever you like.} windows {Crash reports are on: if Cmdr goes down, it sends the app version, your Windows version, and where the code stopped.\nNever your files.\nYou can turn them off in Settings whenever you like.} linuxGnome {Crash reports are on: if Cmdr goes down, it sends the app version, your Linux distribution and version, and where the code stopped.\nNever your files.\nYou can turn them off in Preferences whenever you like.} linuxKde {Crash reports are on: if Cmdr goes down, it sends the app version, your Linux distribution and version, and where the code stopped.\nNever your files.\nYou can turn them off in Configure Cmdr whenever you like.} other {Crash reports are on: if Cmdr goes down, it sends the app version, your Linux distribution and version, and where the code stopped.\nNever your files.\nYou can turn them off in Settings whenever you like.}}",
   "@onboarding.stepBeta.crashReportsNoteAlone": {
-    "description": "Info tip on the open-beta onboarding step, beside the line saying the person's organization turned off usage stats: crash reports are still on by default, and this says what one carries. The same facts as the usual crash-reports caption, without referring back to usage stats. Transparent and calm. \"Cmdr\" is the product name; \"macOS\" and \"Windows\" are OS names, and the Linux branch names the distribution and its version; \"Settings\" is the app's settings screen."
+    "description": "Info tip on the open-beta onboarding step, beside the line saying the person's organization turned off usage stats: crash reports are still on by default, and this says what one carries. The same facts as the usual crash-reports caption, without referring back to usage stats. Transparent and calm. \"Cmdr\" is the product name; \"macOS\" and \"Windows\" are OS names, and the Linux branch names the distribution and its version; \"Settings\" is the app's settings screen. The `linuxGnome` and `linuxKde` branches name Cmdr’s settings window the way that desktop titles it (settings.window.title): “Preferences” on GNOME, “Configure Cmdr” on KDE."
   },
   "onboarding.stepBeta.emailTitle": "Stay in touch (optional)",
   "@onboarding.stepBeta.emailTitle": {
     "description": "Heading above the optional email field, and also the field's accessible label. Makes clear giving an email is optional.",
-    "screenshot": "onboarding-beta.png"
+    "screenshot": "onboarding-beta.png",
+    "visibility": "screenReader"
   },
   "onboarding.stepBeta.emailPlaceholder": "you@example.com",
   "@onboarding.stepBeta.emailPlaceholder": {
@@ -560,14 +594,15 @@
   "@onboarding.stepBeta.signup.rejected": {
     "description": "Shown when the mailing list itself turned the address down, which almost always means a typo. Says what happened and exactly what to do. \"Save\" names the button beside the field, so match onboarding.stepBeta.checklist.emailSave. Soft, non-alarming tone (avoid the words \"error\" or \"failed\")."
   },
-  "onboarding.stepBeta.signup.unreachable": "{platform, select, macos {Couldn’t reach the signup server just now, so you’re not on the list yet. Your address is saved on this Mac: hit Save again in a minute, or any time from Settings › Updates & privacy.} windows {Couldn’t reach the signup server just now, so you’re not on the list yet. Your address is saved on this PC: hit Save again in a minute, or any time from Settings › Updates & privacy.} other {Couldn’t reach the signup server just now, so you’re not on the list yet. Your address is saved on this computer: hit Save again in a minute, or any time from Settings › Updates & privacy.}}",
+  "onboarding.stepBeta.signup.unreachable": "{platform, select, macos {Couldn’t reach the signup server just now, so you’re not on the list yet. Your address is saved on this Mac: hit Save again in a minute, or any time from Settings › Updates & privacy.} windows {Couldn’t reach the signup server just now, so you’re not on the list yet. Your address is saved on this PC: hit Save again in a minute, or any time from Settings › Updates & privacy.} linuxGnome {Couldn’t reach the signup server just now, so you’re not on the list yet. Your address is saved on this computer: hit Save again in a minute, or any time from Preferences › Updates & privacy.} linuxKde {Couldn’t reach the signup server just now, so you’re not on the list yet. Your address is saved on this computer: hit Save again in a minute, or any time from Configure Cmdr › Updates & privacy.} other {Couldn’t reach the signup server just now, so you’re not on the list yet. Your address is saved on this computer: hit Save again in a minute, or any time from Settings › Updates & privacy.}}",
   "@onboarding.stepBeta.signup.unreachable": {
-    "description": "Shown when the signup request never got through (offline, server down). Transparent about what did and didn't happen, and offers two ways on. \"Save\" names the button beside the field, so match onboarding.stepBeta.checklist.emailSave. \"Settings › Updates & privacy\" is a path through the app's own Settings window; translate both names to match how they appear there. Soft, non-alarming tone (avoid the words \"error\" or \"failed\")."
+    "description": "Shown when the signup request never got through (offline, server down). Transparent about what did and didn't happen, and offers two ways on. \"Save\" names the button beside the field, so match onboarding.stepBeta.checklist.emailSave. \"Settings › Updates & privacy\" is a path through the app's own Settings window; translate both names to match how they appear there. Soft, non-alarming tone (avoid the words \"error\" or \"failed\"). The `linuxGnome` and `linuxKde` branches name Cmdr’s settings window the way that desktop titles it (settings.window.title): “Preferences” on GNOME, “Configure Cmdr” on KDE."
   },
   "onboarding.stepBeta.emailNote": "{platform, select, macos {Drop your email and I’ll reach out with the occasional question or update.\nThe email address you enter here is stored only on your Mac and it’s never connected to your usage stats, the two are intentionally two separate subsystems.} windows {Drop your email and I’ll reach out with the occasional question or update.\nThe email address you enter here is stored only on your PC and it’s never connected to your usage stats, the two are intentionally two separate subsystems.} other {Drop your email and I’ll reach out with the occasional question or update.\nThe email address you enter here is stored only on your computer and it’s never connected to your usage stats, the two are intentionally two separate subsystems.}}",
   "@onboarding.stepBeta.emailNote": {
     "description": "Privacy note under the optional email field: David may reach out, and the email is stored locally and never linked to usage stats. First-person, reassuring. Each branch names the machine as its OS does: \"Mac\" (kept untranslated) on macOS, \"PC\" on Windows, \"computer\" on Linux. The screenshot shows the macOS wording.",
-    "screenshot": "onboarding-beta.png"
+    "screenshot": "onboarding-beta.png",
+    "screenshotNote": "Your string isn’t visible in this screenshot. It shows up in another state of this screen, like an open menu or tooltip, a running step, or further down a list. Use the description for the meaning and this image for the context."
   },
   "onboarding.stepBeta.terms.title": "Oh, and this too please",
   "@onboarding.stepBeta.terms.title": {
@@ -587,7 +622,8 @@
   "onboarding.stepBeta.terms.blockedTooltip": "Accept the terms and conditions to continue.",
   "@onboarding.stepBeta.terms.blockedTooltip": {
     "description": "Tooltip on the two footer buttons while the terms checkbox is unticked, explaining why they don't move the user forward. Matter-of-fact, not scolding.",
-    "screenshot": "onboarding-beta.png"
+    "screenshot": "onboarding-beta.png",
+    "visibility": "tooltip"
   },
   "onboarding.stepOptional.footer.start": "Start using Cmdr",
   "@onboarding.stepOptional.footer.start": {
@@ -609,10 +645,14 @@
     "description": "Short verdict sitting immediately left of each optional toggle's switch, so it reads as the switch's own label. \"on\" refers to the toggle being enabled. Keep it to two or three words: it shares one line with the switch and doesn't wrap.",
     "screenshot": "onboarding-optional.png"
   },
-  "onboarding.stepOptional.changeAnytime": "You can change this any time in Settings.",
+  "onboarding.stepOptional.changeAnytime": "{platform, select, windows {You can change this any time in Settings.} linuxGnome {You can change this any time in Preferences.} linuxKde {You can change this any time in Configure Cmdr.} other {You can change this any time in Settings.}}",
   "@onboarding.stepOptional.changeAnytime": {
-    "description": "Closing line of each optional toggle's info tooltip, reassuring the user the choice isn't final. \"Settings\" is the app's settings screen.",
-    "screenshot": "onboarding-optional.png"
+    "description": "Closing line of each optional toggle's info tooltip, reassuring the user the choice isn't final. \"Settings\" is the app's settings screen. The `linuxGnome` and `linuxKde` branches name Cmdr’s settings window the way that desktop titles it (settings.window.title): “Preferences” on GNOME, “Configure Cmdr” on KDE. The `windows` branch repeats the English on purpose: give it the word Windows uses for an app’s settings in your language (Microsoft’s, which can differ from Apple’s), the same word settings.window.title’s `windows` branch uses.",
+    "identicalBranches": {
+      "windows": "Microsoft’s word for an app’s settings can differ from Apple’s in a translation (French Paramètres, Réglages), so Windows needs its own branch to translate."
+    },
+    "screenshot": "onboarding-optional.png",
+    "visibility": "tooltip"
   },
   "onboarding.stepOptional.networking.title": "Networking",
   "@onboarding.stepOptional.networking.title": {
@@ -622,12 +662,14 @@
   "onboarding.stepOptional.networking.summary": "{platform, select, macos {Needs accepting “Local Network” once} windows {Windows may ask to let Cmdr through its firewall} other {No permission needed}}",
   "@onboarding.stepOptional.networking.summary": {
     "description": "Half-line summary under the networking toggle's title, naming its one cost. The full explanation sits behind the info glyph beside the title. In the macOS branch, “Local Network” is the name of the row in macOS's Privacy & Security settings, so use Apple's own label for your locale verbatim (the `LOCAL_NETWORK` key in SecurityPrivacyExtension.appex), not a paraphrase: it's what the user has to go find. The Windows branch names the Windows firewall prompt instead, and the Linux branch says no permission is needed. Keep it to one short line. The screenshot shows the macOS wording.",
-    "screenshot": "onboarding-optional.png"
+    "screenshot": "onboarding-optional.png",
+    "screenshotNote": "Your string isn’t visible in this screenshot. It shows up in another state of this screen, like an open menu or tooltip, a running step, or further down a list. Use the description for the meaning and this image for the context."
   },
   "onboarding.stepOptional.networking.desc": "{platform, select, macos {Having this <em>on</em> means you can connect to SMB servers like company network shares, a home NAS, and the like.\nThe only cost is a macOS permission dialog that pops up and asks you to allow “Local Network”, and one for “Accepting incoming connections”.\nBoth dialogs are harmless, but if you don’t know what these are, they might be scary or annoying.} windows {Having this <em>on</em> means you can connect to SMB servers like company network shares, a home NAS, and the like.\nWindows may ask once whether to let Cmdr through its firewall.} other {Having this <em>on</em> means you can connect to SMB servers like company network shares, a home NAS, and the like.}}",
   "@onboarding.stepOptional.networking.desc": {
     "description": "Long explanation of the networking toggle, shown in the tooltip behind its info glyph: enables SMB shares at a cost that differs per OS (two permission prompts in the macOS branch, a possible firewall question in the Windows branch, and none in the Linux branch). <em> emphasizes \"on\". \"SMB\" is the file-sharing protocol; \"NAS\" is a network storage device; \"macOS\" is the operating system; all stay untranslated. In the macOS branch, “Local Network” is the name of the row in macOS's Privacy & Security settings, so use Apple's own label for your locale verbatim (the `LOCAL_NETWORK` key in SecurityPrivacyExtension.appex), not a paraphrase; it must match onboarding.stepOptional.networking.summary. “Accepting incoming connections” describes the firewall prompt rather than quoting a label, so translate it as prose. Each sentence sits on its own line (the newlines are real line breaks in the tooltip); keep one line per sentence in your translation. The screenshot shows the macOS wording.",
-    "screenshot": "onboarding-optional.png"
+    "screenshot": "onboarding-optional.png",
+    "visibility": "tooltip"
   },
   "onboarding.stepOptional.indexing.title": "Drive indexing",
   "@onboarding.stepOptional.indexing.title": {
@@ -637,22 +679,26 @@
   "onboarding.stepOptional.indexing.summary": "Takes 1 GB space, speeds up searches, shows folder sizes",
   "@onboarding.stepOptional.indexing.summary": {
     "description": "Half-line summary under the drive-indexing toggle's title: one cost and two benefits. The full explanation sits behind the info glyph beside the title. \"1 GB\" is the approximate index size, a rough decimal figure: write the unit as your common.sizeUnit.gigabyte. Keep it to one short line.",
-    "screenshot": "onboarding-optional.png"
+    "screenshot": "onboarding-optional.png",
+    "screenshotNote": "Your string isn’t visible in this screenshot. It shows up in another state of this screen, like an open menu or tooltip, a running step, or further down a list. Use the description for the meaning and this image for the context."
   },
   "onboarding.stepOptional.indexing.descIntro": "Drive indexing is totally cool! Gives you two main things:",
   "@onboarding.stepOptional.indexing.descIntro": {
     "description": "Enthusiastic lead-in to the two benefits of drive indexing, followed by a numbered list.",
-    "screenshot": "onboarding-optional.png"
+    "screenshot": "onboarding-optional.png",
+    "screenshotNote": "Your string isn’t visible in this screenshot. It shows up in another state of this screen, like an open menu or tooltip, a running step, or further down a list. Use the description for the meaning and this image for the context."
   },
   "onboarding.stepOptional.indexing.benefit1": "{platform, select, macos {Instant search of your whole drive. Think Spotlight, but even faster.} windows {Instant search of your whole drive. Think Windows Search, but much faster.} other {Instant search of your whole drive.}}",
   "@onboarding.stepOptional.indexing.benefit1": {
     "description": "First benefit of drive indexing: instant full-drive search. In the macOS branch, \"Spotlight\" is the macOS built-in search feature, a brand name that stays untranslated. The Windows branch compares with Windows Search instead (use Microsoft's name for it in your language), and the Linux branch makes no comparison. The screenshot shows the macOS wording.",
-    "screenshot": "onboarding-optional.png"
+    "screenshot": "onboarding-optional.png",
+    "screenshotNote": "Your string isn’t visible in this screenshot. It shows up in another state of this screen, like an open menu or tooltip, a running step, or further down a list. Use the description for the meaning and this image for the context."
   },
   "onboarding.stepOptional.indexing.benefit2": "Real-time folder sizes for your whole drive. You always know how much stuff you have in each folder.",
   "@onboarding.stepOptional.indexing.benefit2": {
     "description": "Second benefit of drive indexing: live folder-size totals across the whole drive.",
-    "screenshot": "onboarding-optional.png"
+    "screenshot": "onboarding-optional.png",
+    "screenshotNote": "Your string isn’t visible in this screenshot. It shows up in another state of this screen, like an open menu or tooltip, a running step, or further down a list. Use the description for the meaning and this image for the context."
   },
   "onboarding.stepOptional.indexing.descCost": "If you turn this off, you only get <code>{dirPlaceholder}</code> for the sizes.\nThe cost is around 1 GB of index on your drive for a few million files, but no extra CPU or memory use after the first 2–3 minutes of you first starting the app, or starting it after a long time.\nIt’s a cheap feature considering the benefits.",
   "@onboarding.stepOptional.indexing.descCost": {
@@ -660,7 +706,8 @@
     "placeholders": {
       "dirPlaceholder": "the literal text the Size column shows for a folder whose size isn't computed yet, taken from fileExplorer.dirSize.dirPlaceholder (for example \"<dir>\")"
     },
-    "screenshot": "onboarding-optional.png"
+    "screenshot": "onboarding-optional.png",
+    "screenshotNote": "Your string isn’t visible in this screenshot. It shows up in another state of this screen, like an open menu or tooltip, a running step, or further down a list. Use the description for the meaning and this image for the context."
   },
   "onboarding.stepOptional.updates.title": "Automatic updates",
   "@onboarding.stepOptional.updates.title": {
@@ -675,7 +722,8 @@
   "onboarding.stepOptional.updates.desc": "{platform, select, windows {If you turn this on, Cmdr makes a tiny network request to a central license server at each app start plus once every 24 hours, and you always get the latest updates.\nIf you turn it off, you keep your current version, and Cmdr makes zero automated network requests (except for periodic license checks, if you have a commercial license).} other {If you enable this, Cmdr makes a tiny network request to a central license server at each app start plus once every 24 hours, and you always get the latest updates.\nIf you disable it, you keep your current version, and Cmdr makes zero automated network requests (except for periodic license checks, if you have a commercial license).}}",
   "@onboarding.stepOptional.updates.desc": {
     "description": "The long automatic-updates explanation, shown in the tooltip behind the info glyph: the network requests it makes and the trade-off of disabling it. \"Cmdr\" is the product name. \"24 hours\" and \"commercial license\" are factual details. Each sentence sits on its own line (the newlines are real line breaks in the tooltip); keep one line per sentence in your translation. The screenshot shows the macOS wording.",
-    "screenshot": "onboarding-optional.png"
+    "screenshot": "onboarding-optional.png",
+    "visibility": "tooltip"
   },
   "onboarding.stepOptional.mtp.title": "MTP (Android phones, Kindles, cameras)",
   "@onboarding.stepOptional.mtp.title": {
@@ -685,16 +733,19 @@
   "onboarding.stepOptional.mtp.summary": "{platform, select, macos {Lets you connect Android phones and the such, suppresses macOS native handler} other {Lets you connect Android phones and similar devices}}",
   "@onboarding.stepOptional.mtp.summary": {
     "description": "Half-line summary under the MTP toggle's title, naming what it enables and what it costs. The full explanation sits behind the info glyph beside the title. The macOS branch also names its cost, suppressing the macOS native handler; the other branch (Windows and Linux) has none to name. \"Android\" and \"macOS\" stay untranslated. \"and the such\" is a deliberately casual \"and similar devices\". Keep it to one short line. The screenshot shows the macOS wording.",
-    "screenshot": "onboarding-optional.png"
+    "screenshot": "onboarding-optional.png",
+    "screenshotNote": "Your string isn’t visible in this screenshot. It shows up in another state of this screen, like an open menu or tooltip, a running step, or further down a list. Use the description for the meaning and this image for the context."
   },
   "onboarding.stepOptional.mtp.desc": "{platform, select, macos {If you enable this, Cmdr can <strong>connect to Android phones, Kindles, cameras</strong>, some music players, and any other device that supports the protocols called MTP or PTP.\nThe cost is that macOS <em>also</em> wants to connect to these (and it usually fails, which is why you can’t just use Finder to copy photos from Android phones), so Cmdr has to suppress that macOS process while it’s running.\nWhen you quit Cmdr, this is politely restored.} windows {If you turn this on, Cmdr can <strong>connect to Android phones, Kindles, cameras</strong>, some music players, and any other device that supports the protocols called MTP or PTP.} other {If you enable this, Cmdr can <strong>connect to Android phones, Kindles, cameras</strong>, some music players, and any other device that supports the protocols called MTP or PTP.\nYour desktop may also try to open these devices; if a device seems busy, unmount it in your file manager first.}}",
   "@onboarding.stepOptional.mtp.desc": {
     "description": "The long MTP explanation, shown in the tooltip behind the info glyph: it lets the app talk to phones, e-readers, and cameras, at a cost that differs per OS. The macOS branch temporarily suppresses a conflicting macOS process, which is put back on quit; the Linux branch warns that the desktop may open the device first and says to unmount it in the file manager; the Windows branch names no cost. <strong> bolds the device list; <em> emphasizes \"also\". \"Cmdr\" is the product name; \"macOS\" is the operating system; \"Finder\" (macOS branch) is the macOS file manager; \"Android\", \"Kindles\", \"MTP\", and \"PTP\" are device/protocol names; all stay untranslated. Each sentence sits on its own line (the newlines are real line breaks in the tooltip); keep one line per sentence in your translation. The screenshot shows the macOS wording.",
-    "screenshot": "onboarding-optional.png"
+    "screenshot": "onboarding-optional.png",
+    "visibility": "tooltip"
   },
   "onboarding.cloudPicker.listAria": "Cloud AI providers",
   "@onboarding.cloudPicker.listAria": {
-    "description": "Accessible label for the scrollable list of cloud AI providers in the AI step. \"provider\" is a company offering AI models."
+    "description": "Accessible label for the scrollable list of cloud AI providers in the AI step. \"provider\" is a company offering AI models.",
+    "visibility": "screenReader"
   },
   "onboarding.cloudSetup.title": "Set up {provider}",
   "@onboarding.cloudSetup.title": {
@@ -775,7 +826,8 @@
   "@onboarding.cloudSetup.apiKeyAria": {
     "description": "Accessible label for the API-key password input on the provider setup. \"API key\" is a technical credential term.",
     "screenshot": "onboarding-ai.png",
-    "screenshotNote": "Cloud-AI setup copy in the onboarding wizard. This shows the onboarding AI step where these strings render."
+    "screenshotNote": "Cloud-AI setup copy in the onboarding wizard. This shows the onboarding AI step where these strings render.",
+    "visibility": "screenReader"
   },
   "onboarding.cloudSetup.removeKey": "Remove key",
   "@onboarding.cloudSetup.removeKey": {
@@ -858,6 +910,18 @@
     "screenshot": "onboarding-ai.png",
     "screenshotNote": "Cloud-AI setup copy in the onboarding wizard. This shows the onboarding AI step where these strings render."
   },
+  "onboarding.cloudSetup.status.notAnAiApi.webPage": "This address answers with a web page, not an AI service. Check the endpoint URL: an OpenAI-compatible one usually ends in /v1.",
+  "@onboarding.cloudSetup.status.notAnAiApi.webPage": {
+    "description": "Status when the key check reached the endpoint address the user typed for a custom AI service, but a website answered (a sign-in page or a home page), so it isn't the service's programming interface. A smaller technical line like \"HTTP 200, text/html\" shows underneath. Keep \"URL\", \"OpenAI\", and \"/v1\" verbatim. Avoid the words \"error\" or \"failed\".",
+    "screenshot": "onboarding-ai.png",
+    "screenshotNote": "Cloud-AI setup copy in the onboarding wizard. This shows the onboarding AI step where these strings render."
+  },
+  "onboarding.cloudSetup.status.notAnAiApi.other": "This address doesn’t answer like an AI service. Check the endpoint URL: an OpenAI-compatible one usually ends in /v1.",
+  "@onboarding.cloudSetup.status.notAnAiApi.other": {
+    "description": "Status when the key check reached the endpoint address the user typed for a custom AI service, but what answered isn't an AI service's programming interface (nothing at that path, plain text, or some other service). A smaller technical line like \"HTTP 404, application/json\" shows underneath. Keep \"URL\", \"OpenAI\", and \"/v1\" verbatim. Avoid the words \"error\" or \"failed\".",
+    "screenshot": "onboarding-ai.png",
+    "screenshotNote": "Cloud-AI setup copy in the onboarding wizard. This shows the onboarding AI step where these strings render."
+  },
   "onboarding.cloudSetup.status.connected": "Connected!",
   "@onboarding.cloudSetup.status.connected": {
     "description": "Status shown when the API key works and the app connected to the provider. Upbeat, with the exclamation mark.",
@@ -874,7 +938,8 @@
   "@onboarding.cloudSetup.modelAria": {
     "description": "Accessible label for the model picker combo box. \"Model\" means an AI model.",
     "screenshot": "onboarding-ai.png",
-    "screenshotNote": "Cloud-AI setup copy in the onboarding wizard. This shows the onboarding AI step where these strings render."
+    "screenshotNote": "Cloud-AI setup copy in the onboarding wizard. This shows the onboarding AI step where these strings render.",
+    "visibility": "screenReader"
   },
   "onboarding.cloudSetup.modelPlaceholderExample": "Example: {model}",
   "@onboarding.cloudSetup.modelPlaceholderExample": {

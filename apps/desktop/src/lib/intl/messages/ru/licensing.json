@@ -364,6 +364,10 @@
   "@licensing.error.server": {
     "sourceHash": "89870f9"
   },
+  "licensing.error.serverBusy": "Сервер лицензий сейчас занят, поэтому не смог проверить ваш код.",
+  "@licensing.error.serverBusy": {
+    "sourceHash": "947a6e2"
+  },
   "licensing.error.serverHint": "Попробуйте позже.",
   "@licensing.error.serverHint": {
     "sourceHash": "386b914"
@@ -411,6 +415,30 @@
   "licensing.section.getLicense": "Получить лицензию",
   "@licensing.section.getLicense": {
     "sourceHash": "fab19d3"
+  },
+  "licensing.section.includedTitle": "Что входит",
+  "@licensing.section.includedTitle": {
+    "sourceHash": "a441e05"
+  },
+  "licensing.section.includedFeatures": "Все возможности файлового менеджера",
+  "@licensing.section.includedFeatures": {
+    "sourceHash": "0a54a41"
+  },
+  "licensing.section.includedMacs": "{platform, select, macos {Все ваши Mac для личного использования} windows {Все ваши компьютеры для личного использования} other {Все ваши компьютеры для личного использования}}",
+  "@licensing.section.includedMacs": {
+    "sourceHash": "109bfe5"
+  },
+  "licensing.section.includedUpdates": "Автоматические обновления",
+  "@licensing.section.includedUpdates": {
+    "sourceHash": "147b1b6"
+  },
+  "licensing.section.includedAi": "Cmdr AI: бесплатно на время бета-тестирования, с вашим API-ключом или на устройстве",
+  "@licensing.section.includedAi": {
+    "sourceHash": "1fec548"
+  },
+  "licensing.section.commercialNeeded": "Чтобы использовать Cmdr для работы, в том числе по найму, по договору или в своем бизнесе, нужна коммерческая лицензия. Сначала его можно до 14 дней попробовать на работе.",
+  "@licensing.section.commercialNeeded": {
+    "sourceHash": "a3d7314"
   },
   "licensing.section.typePersonal": "Личная (бесплатная)",
   "@licensing.section.typePersonal": {

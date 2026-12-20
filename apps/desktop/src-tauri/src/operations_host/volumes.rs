@@ -5,13 +5,13 @@
 //! construction: the registry is the one place volumes come and go, and a host
 //! built before it would answer from nothing forever.
 
-use std::path::Path;
 use std::sync::Arc;
 
+use cmdr_fs::app_path::AppPath;
 use cmdr_fs::volume::{ResolvedVolume, Volume};
 use cmdr_operation_log::rollback::VolumeLookup;
 
-use crate::file_system::volume::manager::{get_volume_manager, path_routes_over_its_parent};
+use crate::file_system::volume::manager::{app_path_routes_over_its_parent, get_volume_manager};
 use crate::unregistered_volumes::{Unregistered, why_unregistered};
 use cmdr_operations::host::{OperationVolumes, UnregisteredVolume, VolumeAnswer};
 
@@ -23,30 +23,40 @@ impl VolumeLookup for AppOperationVolumes {
     fn get(&self, volume_id: &str) -> Option<Arc<dyn Volume>> {
         get_volume_manager().get(volume_id)
     }
+
+    /// The saved-roots rebase (`location::last_roots`): an undo follows the disk to its
+    /// root now, as a restored tab does, for an id that is provably one disk.
+    fn root_move(&self, volume_id: &str) -> Option<cmdr_fs::volume::app_paths::RootMove> {
+        crate::location::last_roots::root_move(volume_id)
+    }
 }
 
 impl OperationVolumes for AppOperationVolumes {
-    fn resolve<'a>(&'a self, volume_id: &'a str, path: &'a Path) -> VolumeAnswer<'a, ResolvedVolume> {
-        Box::pin(get_volume_manager().resolve(volume_id, path))
+    fn resolve<'a>(&'a self, volume_id: &'a str, path: &'a AppPath) -> VolumeAnswer<'a, ResolvedVolume> {
+        Box::pin(async move { get_volume_manager().resolve(volume_id, path).await })
     }
 
-    fn routes_over_its_parent(&self, path: &Path) -> bool {
-        path_routes_over_its_parent(path)
+    fn routes_over_its_parent(&self, path: &AppPath) -> bool {
+        app_path_routes_over_its_parent(path)
     }
 
-    fn path_is_inside_archive<'a>(&'a self, volume_id: &'a str, path: &'a Path) -> VolumeAnswer<'a, bool> {
-        Box::pin(get_volume_manager().path_is_inside_archive(volume_id, path))
+    fn path_is_inside_archive<'a>(&'a self, volume_id: &'a str, path: &'a AppPath) -> VolumeAnswer<'a, bool> {
+        Box::pin(async move { get_volume_manager().path_is_inside_archive(volume_id, path).await })
     }
 
-    fn path_crosses_archive_boundary<'a>(&'a self, volume_id: &'a str, path: &'a Path) -> VolumeAnswer<'a, bool> {
-        Box::pin(get_volume_manager().path_crosses_archive_boundary(volume_id, path))
+    fn path_crosses_archive_boundary<'a>(&'a self, volume_id: &'a str, path: &'a AppPath) -> VolumeAnswer<'a, bool> {
+        Box::pin(async move {
+            get_volume_manager()
+                .path_crosses_archive_boundary(volume_id, path)
+                .await
+        })
     }
 
-    fn find_by_root(&self, root: &Path) -> Option<(String, Arc<dyn Volume>)> {
-        get_volume_manager().find_by_root(root)
+    fn find_by_root(&self, root: &AppPath) -> Option<(String, Arc<dyn Volume>)> {
+        get_volume_manager().find_by_app_root(root)
     }
 
-    fn forget_archive_index(&self, archive_path: &Path) {
+    fn forget_archive_index(&self, archive_path: &AppPath) {
         get_volume_manager().forget_archive_index(archive_path);
     }
 
@@ -62,11 +72,21 @@ impl OperationVolumes for AppOperationVolumes {
             }
         })
     }
+
+    /// Cmdr's own eject in flight (the ejecting set, every adopted sibling and a timeout's hold
+    /// included).
+    fn is_ejecting(&self, volume_id: &str) -> bool {
+        crate::file_system::volume::eject::is_ejecting(volume_id)
+    }
+
+    fn on_eject_ended(&self, listener: Box<dyn Fn() + Send + Sync>) {
+        crate::file_system::volume::eject::on_eject_ended(listener);
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
+    use cmdr_fs::app_path;
 
     use super::*;
     use crate::file_system::volume::InMemoryVolume;
@@ -86,12 +106,16 @@ mod tests {
 
         let by_id = VolumeLookup::get(&volumes, volume_id).expect("registered after the adapter was built");
         assert!(Arc::ptr_eq(&by_id, &volume));
-        let path = PathBuf::from("/a/plain/file.txt");
-        let resolved = volumes.resolve(volume_id, &path).await;
+        let path = app_path!("/a/plain/file.txt");
+        let resolved = volumes.resolve(volume_id, path).await;
         assert!(resolved.volume.as_ref().is_some_and(|v| Arc::ptr_eq(v, &volume)));
-        assert_eq!(resolved.path, path);
+        assert_eq!(
+            resolved.path.as_str(),
+            "/a/plain/file.txt",
+            "the path comes back as sent"
+        );
         assert!(!resolved.is_routed());
-        assert!(!volumes.routes_over_its_parent(&path));
+        assert!(!volumes.routes_over_its_parent(path));
 
         assert_eq!(
             volumes.unregistered("test://operations-host/volumes/nobody").await,

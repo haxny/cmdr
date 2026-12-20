@@ -18,16 +18,14 @@ pub mod backends;
 // The per-volume gate every app-side index stop of a removable drive and every
 // non-root index start goes through.
 pub(crate) mod drive_release;
-// Volume teardown (USB/SD/DMG/SMB/MTP), used only by the macOS+Linux eject
-// command. The macOS-vs-Linux difference (diskutil vs umount, NSURL vs
-// `/sys/block`) lives inside via per-fn `#[cfg]`.
-#[cfg(any(target_os = "macos", target_os = "linux"))]
+// Volume teardown (USB/SD/DMG/SMB/MTP/ADB/SFTP/WebDAV) on every OS. What differs
+// per OS (the unmount tool, ejectability, an SMB mount's disconnect) asks
+// `eject/platform/`; the per-disk flight is macOS-only inside.
 pub mod eject;
 pub(crate) mod manager;
 // The one way a mount becomes a registered volume, shared by the startup sweep,
-// the mount watcher, and the listing's last-chance adoption. macOS and Linux
-// only: both reach their platform mount table through it.
-#[cfg(any(target_os = "macos", target_os = "linux"))]
+// the mount watcher, and the listing's last-chance adoption, on every OS: each
+// reaches its mount table through `volumes::platform`.
 pub(crate) mod mount_registration;
 pub mod reconnect_error;
 
@@ -60,14 +58,14 @@ pub fn note_root_failure(volume_id: &str, error: &VolumeError) {
     let Some(volume) = registry.get(volume_id) else {
         return;
     };
-    let failed_root = volume.root().to_path_buf();
+    let failed_root = volume.root();
 
-    if let manager::StaleRootOutcome::Promoted { new_root } = registry.mark_root_stale(volume_id, &failed_root) {
+    if let manager::StaleRootOutcome::Promoted { new_root } = registry.mark_root_stale(volume_id, failed_root) {
         log::info!(
             target: "cmdr_lib::file_system::volume",
             "Volume {volume_id}'s mount at {} is gone (errno {errno}); promoted it to {}, which is still live.",
-            cmdr_fs::log_private::LogPrivate::dir_path(&failed_root),
-            cmdr_fs::log_private::LogPrivate::dir_path(&new_root),
+            cmdr_fs::log_private::LogPrivate::dir_path(failed_root.as_str()),
+            cmdr_fs::log_private::LogPrivate::dir_path(new_root.as_str()),
         );
         // The switcher and every pane still point at the old root, so tell them.
         crate::volume_broadcast::emit_volumes_changed();
@@ -85,14 +83,14 @@ pub fn io_budget_for_volume(volume_id: &str, local: std::time::Duration) -> std:
 
 #[cfg(test)]
 mod inmemory_test;
-#[cfg(all(test, any(target_os = "macos", target_os = "linux")))]
+#[cfg(test)]
 mod mtp_scan_oracle_tests;
-#[cfg(all(test, any(target_os = "macos", target_os = "linux")))]
+#[cfg(test)]
 mod smb_index_scan_test;
 // The media index's byte fetcher over a real `cmdr-smb` session, next to the
 // index-scan cell above: both prove the app's own backend works with the index
 // crate, which is a question only this side can build both halves of.
 #[cfg(all(test, any(target_os = "macos", target_os = "linux")))]
 mod smb_media_fetch_integration_test;
-#[cfg(all(test, any(target_os = "macos", target_os = "linux")))]
+#[cfg(test)]
 mod smb_scan_oracle_tests;

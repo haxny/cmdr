@@ -2,7 +2,7 @@
     import { compareDirectories as runCompareDirectories } from './compare-directories'
     import type { CompareDirectoriesMode, MenuAnchor } from '#lib/tauri-commands/index.js'
     import { countFoldersInPane } from './folder-size-count'
-    import { onMount, onDestroy, untrack } from 'svelte'
+    import { onMount, onDestroy, untrack, type Snippet } from 'svelte'
     import FilePane from './FilePane.svelte'
     import PaneBoundary from './PaneBoundary.svelte'
     import type {
@@ -29,10 +29,11 @@
         onVolumeContextAction,
         onVolumeUnmounted,
     } from '#lib/tauri-commands/index.js'
-    import type { SortColumn, NetworkHost, WriteOperationError, FriendlyError, FileEntry } from '../types'
+    import type { SortColumn, WriteOperationError, FriendlyError, FileEntry } from '../types'
     import { ensureFontMetricsLoaded } from '#lib/font-metrics/index.js'
     import { determineNavigationPath } from '../navigation/path-navigation'
     import { createVolumeRootFollow } from './volume-root-follow'
+    import { listedOsVolumeHolding } from './volume-holding'
     import { createMountScope } from '#lib/utils/mount-scope.js'
 
     import { canGoBack, getCurrentEntry } from '../navigation/navigation-history'
@@ -44,7 +45,6 @@
     import {
         getActiveTab,
         getAllTabs,
-        pushHistoryEntry,
         trimClosedStack,
         MAX_TABS_PER_PANE,
         type MoveTabResult,
@@ -72,7 +72,7 @@
         type TabMoveRequest,
     } from './tab-operations'
     import { initNetworkDiscovery, cleanupNetworkDiscovery } from '../network/network-store.svelte'
-    import type { HubRow } from '../network/servers-hub-rows'
+    import { serverRowUnderCursor, type ServerRow } from '../network/server-row-of-entry'
     import { initVolumeStore, getVolumes as getStoreVolumes, cleanupVolumeStore } from '#lib/stores/volume-store.svelte.js'
     import { initVolumeBusyStore, cleanupVolumeBusyStore } from '#lib/stores/volume-busy-store.svelte.js'
     import { initRestrictedPathsStore } from '#lib/stores/restricted-paths-store.svelte.js'
@@ -132,7 +132,7 @@
         type NavigateResult,
     } from './navigate'
     import type { ReturnPoint } from './return-point'
-    import { capabilitiesFor } from './volume-capabilities'
+    import { capabilitiesForPane } from './volume-capabilities'
     import { createDragDropController } from './drag-drop-controller.svelte'
     import { createPaneAccessors } from './pane-accessors.svelte'
     import { moveCursorToTarget } from './move-cursor'
@@ -167,9 +167,14 @@
          * Used by the Selection dialog's bare `+` / `-` shortcuts.
          */
         onCommand?: (commandId: CommandId) => void
+        /**
+         * Drawn at the end of the tab row (the right pane's tab bar): the main-menu button where
+         * the window has no menu bar showing (`#lib/ui/command-menu/menu-layout.ts`).
+         */
+        tabRowEnd?: Snippet
     }
 
-    const { onCommand }: Props = $props()
+    const { onCommand, tabRowEnd }: Props = $props()
 
     // Focus and the layout split live in the explorer store. These `$derived`
     // aliases read them reactively; writes go through the store's named mutators
@@ -352,8 +357,6 @@
         getPaneRef,
         getPaneVolumeId,
         getPanePath,
-        getPaneHistory,
-        setPaneHistory,
         getFocusedPane: () => focusedPane,
         setFocusedPane: (pane) => {
             explorerState.setFocusedPane(pane)
@@ -375,9 +378,8 @@
 
     // The store-backed `NavigateDeps`, built the same way `paneAccess` is — the
     // component owns the construction; `navigate()` owns the transaction logic.
-    // The ONLY callers of `setPaneVolumeId` / `setPanePath` / `setPaneHistory` are
-    // `navigate()`'s internal `commit` and the two orthogonal network-host pushes
-    // (`handleNetworkHostChange`, `mirrorNetworkStateToPane`).
+    // The ONLY caller of `setPaneVolumeId` / `setPanePath` / `setPaneHistory` is
+    // `navigate()`'s internal `commit`.
     const navigateDeps: NavigateDeps = {
         getTabMgr,
         getPaneVolumeId,
@@ -394,6 +396,7 @@
         },
         getPaneRef,
         getVolumePathById: (volumeId) => volumes.find((v) => v.id === volumeId)?.path,
+        getVolumeIdHolding: (path) => listedOsVolumeHolding(path, volumes)?.id,
         getVolumeLandingById: (volumeId) => volumes.find((v) => v.id === volumeId)?.landingPath,
         getVolumeConnectionStateById: (volumeId) => volumes.find((v) => v.id === volumeId)?.connectionState,
         determineNavigationPath: (args) => determineNavigationPath(args),
@@ -412,7 +415,7 @@
         tokens: navTokens,
         correctionGen: navCorrectionGen,
         returnPoints: navReturnPoints,
-        volumeHasListing: (volumeId) => capabilitiesFor(volumeId).hasBackendListing,
+        locationHasListing: ({ volumeId, path }) => capabilitiesForPane(volumeId, path).hasBackendListing,
     }
 
     // The single nav-state persistence subscriber (A5). Created synchronously
@@ -504,17 +507,6 @@
         const paneRef = getPaneRef(pane)
         if (!paneRef) return
         await paneCommands.moveCursorByNameInFileListing(paneRef, filename)
-    }
-
-    function handleNetworkHostChange(pane: 'left' | 'right', host: NetworkHost | null) {
-        setPaneHistory(
-            pane,
-            pushHistoryEntry(getPaneHistory(pane), {
-                volumeId: 'network',
-                path: 'smb://',
-                networkHost: host ?? undefined,
-            }),
-        )
     }
 
     // Re-sort both panes when directorySortMode setting changes
@@ -865,11 +857,11 @@
         await fileOps.openDeleteDialog(args)
     }
 
-    // Focus the container after initialization so keyboard events work
+    // Focus the pane once, after initialization, so keyboard events work. Untracked: a `.focus()`
+    // runs focus handlers synchronously, and whatever `$state` they read (the menu bar's `active`)
+    // would re-run this later and pull focus out of a text field (#1464).
     $effect(() => {
-        if (initialized) {
-            focusActivePane()
-        }
+        if (initialized) untrack(focusActivePane)
     })
 
     /** Programmatically confirms an already-open dialog (for MCP). */
@@ -1005,7 +997,12 @@
         return goToRootFolder(deps, pane ?? focusedPane)
     }
 
-    export function getFileAndPathUnderCursor(): Promise<{ path: string; filename: string } | null> {
+    export function getFileAndPathUnderCursor(): Promise<{
+        path: string
+        filename: string
+        iconId: string
+        isDirectory: boolean
+    } | null> {
         return paneCommands.getFileAndPathUnderCursor()
     }
 
@@ -1248,17 +1245,12 @@
         void dragDrop.handleFileDrop(paths, targetPane, targetFolderPath, operation, identity)
     }
 
-    /** Refresh network hosts in the focused pane (used by ⌘R shortcut). */
-    export function refreshNetworkHosts() {
-        paneCommands.refreshNetworkHosts()
-    }
-
     /**
-     * Takes the focused pane to the servers hub.
+     * Takes the focused pane to the Servers list.
      *
      * Through the same `selectVolume` intent a switcher click raises, so the
-     * pinned-tab fork, focus, and history push all apply. `smb://` is the hub
-     * volume's sentinel path, not a mount.
+     * pinned-tab fork, focus, and history push all apply. `smb://` is the
+     * Servers list's path on the `network` volume, not a mount.
      */
     export function showServersInFocusedPane(): void {
         const pane = explorerState.getFocusedPane()
@@ -1267,40 +1259,34 @@
 
     /**
      * An SMB add's hand-off, in the focused pane: the host it saved, opened as its
-     * share list, mounting the share the address named. ❗ The ONE place an add that
-     * wasn't raised from the hub lands (Go to path, ⌘K): the hub's own Add does the
-     * same thing to its own pane (`NetworkMountView.openAddServer`). A bare Servers
+     * share list, mounting the share the address named. ❗ The ONE place every Add server
+     * door lands (F7 and "Add server…" on the Servers list, Go to path, ⌘K). A bare Servers
      * list there showed no mount, no share list, and no selection.
      */
     export function openSmbHandOffInFocusedPane(handOff: SmbHandOff): void {
-        paneMirror.showNetworkState(explorerState.getFocusedPane(), handOff.host, handOff.sharePath ?? undefined)
+        paneMirror.openShareList(explorerState.getFocusedPane(), handOff.host, handOff.sharePath ?? undefined)
     }
 
     /**
-     * The hub row under the focused pane's cursor, or `null` when that pane isn't
-     * on the hub (or the cursor is on "Add server…").
-     *
-     * ❗ What the servers commands aim at. The hub IS a pane, so a command that
-     * read "the focused pane's volume" would act on the synthetic hub row rather
-     * than the server the user is looking at.
+     * A server the Add sheet saved without opening ("Add"): its row, selected in the focused
+     * pane once a re-list lists it, when that pane shows the Servers list. Answers whether it
+     * does, so the caller can say where the server went otherwise.
      */
-    export function getFocusedPaneServerRow(): HubRow | null {
-        const entry = getPaneRef(explorerState.getFocusedPane())?.getNetworkCursorEntry() ?? null
-        return entry?.kind === 'server' ? entry.row : null
+    export function selectAddedServerInFocusedPane(serverId: string): boolean {
+        const pane = explorerState.getFocusedPane()
+        if (capabilitiesForPane(getPaneVolumeId(pane), getPanePath(pane)).kind !== 'network') return false
+        getPaneRef(pane)?.selectServerRowWhenListed(serverId)
+        return true
     }
 
     /**
-     * ANY hub row under the focused pane's cursor, an SMB host's included, or `null`
-     * off the hub (and on "Add server…"). What Edit and Rename act on there.
+     * The Servers row under the focused pane's cursor (`serverRowUnderCursor`), or `null` off
+     * the Servers list (and on "Add server…"). What the servers commands aim at (the list IS a
+     * pane, so "the focused pane's volume" would answer the switcher's synthetic Servers row), and what Edit,
+     * Rename, and F8 act on there.
      */
-    export function getFocusedPaneHubRow(): HubRow | null {
-        const entry = getPaneRef(explorerState.getFocusedPane())?.getNetworkCursorEntry() ?? null
-        return entry?.kind === 'server' || entry?.kind === 'host' ? entry.row : null
-    }
-
-    /** The host whose share list the focused pane shows, or `null`. Edit and Rename there edit that server. */
-    export function getFocusedPaneNetworkHost(): NetworkHost | null {
-        return getPaneRef(explorerState.getFocusedPane())?.getNetworkHost() ?? null
+    export function getFocusedPaneServerRow(): Promise<ServerRow | null> {
+        return serverRowUnderCursor(getPaneRef(explorerState.getFocusedPane()))
     }
 
     export async function handleMcpSelect(
@@ -1474,6 +1460,7 @@
             onPaneFocus={() => {
                 handleFocus(paneId)
             }}
+            trailing={paneId === 'right' ? tabRowEnd : undefined}
         />
         <!-- Above the `{#key}`, so a pane that throws while tearing down still finds it alive. -->
         <PaneBoundary {paneId} resetKey={getActiveTab(tabMgr).id}>
@@ -1531,9 +1518,6 @@
                     }}
                     onSortChange={(column: SortColumn) => sortOps.handleSortChange(paneId, column)}
                     onSortMenu={(anchor: MenuAnchor | null) => sortOps.openDateSortMenu(paneId, anchor)}
-                    onNetworkHostChange={(host: NetworkHost | null) => {
-                        handleNetworkHostChange(paneId, host)
-                    }}
                     onCancelLoading={(cancelled: CancelLoadingPayload) => {
                         edgeFlow.handleCancelLoading(paneId, cancelled)
                     }}

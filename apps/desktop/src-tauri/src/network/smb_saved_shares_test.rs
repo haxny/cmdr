@@ -75,9 +75,9 @@ async fn a_share_that_never_mounted_has_nothing_to_dial() {
     assert!(matches!(answer, ServerConnectOutcome::Unreachable), "got {answer:?}");
 }
 
-/// ❗ **An Add's share row republishes the lists.** The Servers hub re-reads the
+/// ❗ **An Add's share row republishes the lists.** The lists re-read the
 /// saved stores on `volumes-changed`, and an Add that only changed a share's
-/// account changed no volume: the hub kept "private as otheruser" until the pane
+/// account changed no volume: the list kept "private as otheruser" until the pane
 /// left and came back (QA round 7).
 #[test]
 fn an_added_share_row_tells_the_lists_to_redraw() {
@@ -119,7 +119,7 @@ fn a_favorited_share_row_is_an_unpinned_place_the_mount_described() {
 }
 
 /// A share Cmdr mounts on a port off 445 is filed under the manual server's discovery name
-/// (`localhost:11481`), so a favorited one must be too, or the hub lists a second, port-less
+/// (`localhost:11481`), so a favorited one must be too, or the Servers list lists a second, port-less
 /// "localhost" that doesn't group with it.
 #[test]
 fn a_favorited_share_off_445_files_under_the_same_server_name_a_cmdr_mount_uses() {
@@ -133,5 +133,27 @@ fn a_favorited_share_off_445_files_under_the_same_server_name_a_cmdr_mount_uses(
         row.address.as_deref(),
         Some("localhost"),
         "the address stays what the mount dialed"
+    );
+}
+
+/// ❗ **A saved share's mount reads the Keychain at most once per server per session,
+/// sharing the share list's memo** (`keychain::read_server_credentials_once`): a miss
+/// stays spent, so a second dial (Try again, the next Enter) never raises another
+/// system prompt, even once a password sits in the store behind the cache.
+#[tokio::test]
+async fn a_saved_share_reads_the_store_once_hit_or_miss() {
+    let _secrets = crate::test_support::isolate_secrets();
+    let host = "saved-share-once.local";
+
+    assert_eq!(stored_password(host, "test_user_1").await, None, "nothing stored yet");
+    let account = format!("smb://{}", crate::network::server_identity::credential_key(host));
+    crate::secrets::store()
+        .set(&account, b"test_user_1\x0012345678")
+        .expect("stored behind the cache");
+
+    assert_eq!(
+        stored_password(host, "test_user_1").await,
+        None,
+        "the one read was spent on the miss"
     );
 }

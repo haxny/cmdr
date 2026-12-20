@@ -33,31 +33,36 @@
 //! land, a remote parent supplies bytes by implementing [`ArchiveByteSource`]
 //! over its ranged reads, with no change to the index/reader layer.
 
+use cmdr_fs::app_path::{AppPath, AppPathBuf, NativeRefusal, PathArithmetic};
 use cmdr_fs::volume::Presence;
 use std::future::Future;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 
-use tokio::task::spawn_blocking;
 use zeroize::Zeroizing;
 
 use super::{
     ArchiveByteSource, ArchiveError, ArchiveFormat, ArchiveIndex, ArchiveIndexCache, ArchiveNode,
-    DEFAULT_TAIL_CACHE_LEN, LocalFileSource, TailCachedSource,
+    DEFAULT_TAIL_CACHE_LEN, TailCachedSource,
 };
+use cmdr_fs::archive_format::has_supported_archive_extension;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::metadata::{CarriedMetadata, MetadataClasses};
+use cmdr_fs::rt::Runtime;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::{
     BatchScanResult, CopyScanResult, DirectoryCreation, LaneKey, ListingProgress, LockedContainer, PasswordLocked,
     ScanBoundary, SequentialExtract, SpaceInfo, UnlockOutcome, Volume, VolumeError, VolumeReadStream, WatchCoverage,
 };
+use paths::{entry_path, root_row_text};
 use streams::{ArchiveSequentialExtract, ArchiveVolumeReadStream, VolumeByteSource};
 
+#[path = "volume_paths.rs"]
+mod paths;
 #[path = "volume_scan.rs"]
 mod scan;
 #[path = "volume_streams.rs"]
@@ -84,7 +89,13 @@ pub struct ArchiveVolume {
     parent: Arc<dyn Volume>,
     /// Absolute path of the `.zip` on the parent volume. This is `root()`, and
     /// every inner entry's path joins under it.
-    archive_path: PathBuf,
+    archive_path: AppPathBuf,
+    /// The `.zip`'s native spelling, for a LOCAL parent's fast path (the `std::fs`
+    /// stat, the `pread` source, the content watch): the local backing file
+    /// crosses to the OS here, once. A refusal (a scheme path, a Windows name the
+    /// OS can't hold) is kept and answered at the first local read, ❌ never a
+    /// fallback to the app text.
+    native: Result<PathBuf, NativeRefusal>,
     /// Which archive format (zip / tar+codec / 7z) — decided from the path at
     /// resolve time and threaded into every parse. Also drives the sequential
     /// access class ([`ArchiveFormat::is_sequential`]).
@@ -127,14 +138,41 @@ impl ArchiveVolume {
     /// (extension + magic) and picks the `format` before constructing one. A
     /// caller that only reads bytes (a test, a bench, a tool) passes
     /// [`VolumeHost::detached`], which answers everything with a no-op.
+    ///
+    /// `archive_path` is the `std::path` spelling today's callers hold: it stays
+    /// the native path the local fast path opens, exactly as given, and its app
+    /// spelling is the bridge's, so `root()` keeps its text. [`Self::new_at`] is
+    /// the typed form.
     pub fn new(parent: Arc<dyn Volume>, archive_path: PathBuf, format: ArchiveFormat, host: VolumeHost) -> Self {
         let name = archive_path
             .file_name()
             .map(|s| s.to_string_lossy().into_owned())
             .unwrap_or_default();
+        let app = AppPath::legacy_unchecked(&archive_path).into_owned();
+        Self::assemble(parent, app, Ok(archive_path), name, format, host)
+    }
+
+    /// [`Self::new`] for an app path: the archive at `archive_path` on `parent`.
+    /// A local parent's backing file crosses to the OS at
+    /// [`AppPath::to_native`].
+    pub fn new_at(parent: Arc<dyn Volume>, archive_path: AppPathBuf, format: ArchiveFormat, host: VolumeHost) -> Self {
+        let name = archive_path.file_name().unwrap_or_default().to_owned();
+        let native = crate::boundary::native_of(&archive_path);
+        Self::assemble(parent, archive_path, native, name, format, host)
+    }
+
+    fn assemble(
+        parent: Arc<dyn Volume>,
+        archive_path: AppPathBuf,
+        native: Result<PathBuf, NativeRefusal>,
+        name: String,
+        format: ArchiveFormat,
+        host: VolumeHost,
+    ) -> Self {
         Self {
             parent,
             archive_path,
+            native,
             format,
             name,
             cache: Arc::new(ArchiveIndexCache::new()),
@@ -204,8 +242,12 @@ impl ArchiveVolume {
         if watch.is_some() {
             return;
         }
+        let Ok(native) = self.native.clone() else {
+            return;
+        };
         *watch = super::watch::start_watch(
-            self.archive_path.clone(),
+            native,
+            std_view(&self.archive_path).into_owned(),
             parent_volume_id.to_string(),
             Arc::clone(&self.cache),
             self.host.clone(),
@@ -227,17 +269,43 @@ impl ArchiveVolume {
     /// Maps a path from the volume's namespace to the archive-inner path the
     /// index keys on (`/`-separated, no surrounding slashes, root is `""`).
     ///
-    /// Accepts the archive root itself (empty / `.`), an absolute path carrying
-    /// the archive-path prefix (`/path/to/foo.zip/dir` → `dir`), or an
-    /// already-inner relative path. The index re-trims slashes, so a rough
-    /// result is fine.
-    fn inner_path(&self, path: &Path) -> String {
-        if path.as_os_str().is_empty() || path == Path::new(".") {
-            return String::new();
+    /// The rule, and the spellings it accepts: `volume_paths.rs`.
+    fn inner_path(&self, path: &AppPath) -> String {
+        paths::inner_path(&self.archive_path, path)
+    }
+
+    /// The `.zip`'s native path, for the local fast path.
+    fn native_backing(&self) -> Result<PathBuf, VolumeError> {
+        self.native.clone().map_err(|why| VolumeError::IoError {
+            message: why.to_string().into(),
+            raw_os_error: None,
+        })
+    }
+
+    /// `NotFound` for the inner path `inner`, named under the archive.
+    fn not_found(&self, inner: &str) -> VolumeError {
+        VolumeError::NotFound(entry_path(&self.archive_path, inner).row_text())
+    }
+
+    /// Why `inner` didn't list: `NestedArchive` when it is, or goes through, an
+    /// archive-named FILE in this archive (its row reads as an archive, so Enter
+    /// lists it, and nested archives aren't browsable yet: getcmdr/cmdr#1549),
+    /// else `NotFound`. Named by the same predicate that marks a row `is_archive`.
+    fn unlistable(&self, index: &ArchiveIndex, inner: &str) -> VolumeError {
+        let mut prefix_end = 0;
+        for part in inner.split('/') {
+            prefix_end += part.len();
+            let prefix = &inner[..prefix_end];
+            prefix_end += 1;
+            match index.get(prefix) {
+                Some(node) if node.is_dir => {}
+                Some(node) if has_supported_archive_extension(&node.name) => {
+                    return VolumeError::NestedArchive(entry_path(&self.archive_path, prefix).row_text());
+                }
+                _ => break,
+            }
         }
-        let relative = path.strip_prefix(&self.archive_path).unwrap_or(path);
-        let slashed = relative.to_string_lossy().replace('\\', "/");
-        slashed.trim_matches('/').to_string()
+        self.not_found(inner)
     }
 
     /// Whether the parent stores the `.zip` on the local filesystem — a plain
@@ -263,13 +331,17 @@ impl ArchiveVolume {
         // key. Second granularity is enough to catch an external edit (size also
         // guards), and it round-trips the same way on every browse.
         let mtime_nanos = meta.modified_at.map(|s| i128::from(s) * 1_000_000_000);
-        if let Some(set) = streams::remote_set_source(&self.parent, &self.archive_path, size, self.format).await? {
+        let runtime = self.host.runtime();
+        if let Some(set) =
+            streams::remote_set_source(&self.parent, &self.archive_path, size, self.format, &runtime).await?
+        {
             return Ok((size, mtime_nanos, set));
         }
         let raw: Arc<dyn ArchiveByteSource> = Arc::new(VolumeByteSource::new(
             Arc::clone(&self.parent),
             self.archive_path.clone(),
             size,
+            runtime,
         ));
         // Cache the file's tail so the central-directory parse costs one ranged
         // read of the backend, not many small ones (entry reads mid-file fall
@@ -300,16 +372,18 @@ impl ArchiveVolume {
         // encrypted 7z fails the parse with `Encrypted` → `NeedsPassword`, the
         // browse-time prompt.
         let password = self.password_snapshot();
+        let runtime = self.host.runtime();
         if self.parent_is_local() {
-            parse_blocking(move || {
+            let native = self.native_backing()?;
+            parse_blocking(&runtime, move || {
                 cache
-                    .index_for_local(&archive_path, format, password.as_deref().map(String::as_str))
+                    .index_for_local(&native, format, password.as_deref().map(String::as_str))
                     .map_err(to_volume_error)
             })
             .await
         } else {
             let (size, mtime_nanos, source) = self.open_remote_source().await?;
-            parse_blocking(move || {
+            parse_blocking(&runtime, move || {
                 cache
                     .index_for_source(
                         &archive_path,
@@ -334,14 +408,17 @@ impl ArchiveVolume {
         let archive_path = self.archive_path.clone();
         let format = self.format;
         let password = self.password_snapshot();
+        let runtime = self.host.runtime();
         if self.parent_is_local() {
+            let native = self.native_backing()?;
             parse_blocking(
+                &runtime,
                 move || -> Result<(Arc<ArchiveIndex>, Arc<dyn ArchiveByteSource>), VolumeError> {
                     let index = cache
-                        .index_for_local(&archive_path, format, password.as_deref().map(String::as_str))
+                        .index_for_local(&native, format, password.as_deref().map(String::as_str))
                         .map_err(to_volume_error)?;
-                    let source = crate::read::open_local_source(&archive_path, format)
-                        .map_err(|e| VolumeError::from_io_at(&e, &archive_path))?;
+                    let source = crate::read::open_local_source(&native, format)
+                        .map_err(|e| VolumeError::from_io_at(&e, &native))?;
                     Ok((index, source))
                 },
             )
@@ -350,7 +427,7 @@ impl ArchiveVolume {
             let (size, mtime_nanos, source) = self.open_remote_source().await?;
             let parse_source = Arc::clone(&source);
             let path_for_parse = archive_path.clone();
-            let index = parse_blocking(move || {
+            let index = parse_blocking(&runtime, move || {
                 cache
                     .index_for_source(
                         &path_for_parse,
@@ -376,7 +453,7 @@ impl ArchiveVolume {
     )]
     fn open_stream<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         offset: u64,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
         let inner = self.inner_path(path);
@@ -387,14 +464,17 @@ impl ArchiveVolume {
             // The entry's xattrs ride its stream (`VolumeReadStream::metadata`),
             // so a zip sidecar is read here, before the first byte: one more
             // entry read, and only for an entry that HAS a sidecar.
-            let xattrs = index.item_xattrs(&inner, Arc::clone(&source), password).await;
+            let runtime = self.host.runtime();
+            let xattrs = index.item_xattrs(&inner, Arc::clone(&source), password, &runtime).await;
             // `open_read` only looks the entry up and spawns the decompress
-            // producer (which itself uses `spawn_blocking`), so it's cheap here.
+            // producer (on the host runtime's blocking pool), so it's cheap here.
             // With no password an encrypted entry fails fast here (`Encrypted` →
             // `NeedsPassword`); a WRONG password surfaces later, during streaming
             // (the decrypt/verify runs inside the producer), as the same typed
             // signal — the frontend retries after `unlock_container`.
-            let reader = index.open_read(&inner, source, password).map_err(to_volume_error)?;
+            let reader = index
+                .open_read(&inner, source, password, &runtime)
+                .map_err(to_volume_error)?;
             Ok(Box::new(ArchiveVolumeReadStream {
                 reader,
                 skip_remaining: offset,
@@ -437,7 +517,12 @@ impl Volume for ArchiveVolume {
         cmdr_fs::volume::BackendKind::Archive
     }
 
-    fn root(&self) -> &Path {
+    /// The format's own: a 7z names entries in UTF-16, a zip or tar in bytes.
+    fn namer(&self) -> cmdr_fs::app_path::Namer {
+        self.format.namer()
+    }
+
+    fn root(&self) -> &AppPath {
         &self.archive_path
     }
 
@@ -454,20 +539,17 @@ impl Volume for ArchiveVolume {
 
     fn list_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
         let inner = self.inner_path(path);
-        let archive_path = self.archive_path.clone();
         let volume_name = self.name.clone();
         Box::pin(async move {
             let index = self.index().await?;
-            let nodes = index
-                .list(&inner)
-                .ok_or_else(|| VolumeError::NotFound(archive_path.join(&inner).display().to_string()))?;
+            let nodes = index.list(&inner).ok_or_else(|| self.unlistable(&index, &inner))?;
             let entries: Vec<FileEntry> = nodes
                 .iter()
-                .map(|node| node_to_entry(&archive_path, &volume_name, node))
+                .map(|node| node_to_entry(&self.archive_path, &volume_name, node))
                 .collect();
 
             // One cumulative progress tick, as the trait asks (backends call
@@ -482,21 +564,18 @@ impl Volume for ArchiveVolume {
 
     fn get_metadata<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
         let inner = self.inner_path(path);
-        let archive_path = self.archive_path.clone();
         let volume_name = self.name.clone();
         Box::pin(async move {
             let index = self.index().await?;
-            let node = index
-                .get(&inner)
-                .ok_or_else(|| VolumeError::NotFound(archive_path.join(&inner).display().to_string()))?;
-            Ok(node_to_entry(&archive_path, &volume_name, &node))
+            let node = index.get(&inner).ok_or_else(|| self.not_found(&inner))?;
+            Ok(node_to_entry(&self.archive_path, &volume_name, &node))
         })
     }
 
-    fn presence<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = Presence> + Send + 'a>> {
+    fn presence<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = Presence> + Send + 'a>> {
         let inner = self.inner_path(path);
         Box::pin(async move {
             // An archive that won't open (it needs a password, it doesn't parse,
@@ -513,15 +592,12 @@ impl Volume for ArchiveVolume {
 
     fn is_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<bool, VolumeError>> + Send + 'a>> {
         let inner = self.inner_path(path);
-        let archive_path = self.archive_path.clone();
         Box::pin(async move {
             let index = self.index().await?;
-            index
-                .is_directory(&inner)
-                .ok_or_else(|| VolumeError::NotFound(archive_path.join(&inner).display().to_string()))
+            index.is_directory(&inner).ok_or_else(|| self.not_found(&inner))
         })
     }
 
@@ -543,7 +619,7 @@ impl Volume for ArchiveVolume {
     // `volume_test.rs::every_mutation_is_unsupported`.
     fn create_directory_all<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<DirectoryCreation, VolumeError>> + Send + 'a>> {
         let _ = path;
         Box::pin(async { Err(VolumeError::NotSupported) })
@@ -579,37 +655,40 @@ impl Volume for ArchiveVolume {
     /// A compressed tar or 7z is sequential-access (see
     /// [`Volume::extraction_is_sequential`] and [`ArchiveFormat::is_sequential`]);
     /// a plain `.tar` and a zip are random-access.
-    fn extraction_is_sequential(&self, _path: &Path) -> bool {
+    fn extraction_is_sequential(&self, _path: &AppPath) -> bool {
         self.format.is_sequential()
     }
 
     fn scan_for_copy<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<CopyScanResult, VolumeError>> + Send + 'a>> {
-        Box::pin(self.scan_subtree(path, cmdr_fs::mac_only_files::MacOnlyFiles::Include))
+        Box::pin(async move {
+            self.scan_subtree(path, cmdr_fs::os_junk_files::OsJunkFiles::Include)
+                .await
+        })
     }
 
     /// Overridden so a transfer's tree gets every entry, not one opaque row per
     /// source (`volume_scan.rs`).
     fn scan_for_copy_batch_with_boundary<'a>(
         &'a self,
-        paths: &'a [PathBuf],
+        paths: &'a [AppPathBuf],
         boundary: &'a ScanBoundary<'a>,
     ) -> Pin<Box<dyn Future<Output = Result<BatchScanResult, VolumeError>> + Send + 'a>> {
-        Box::pin(self.scan_batch(paths, boundary))
+        Box::pin(async move { self.scan_batch(paths, boundary).await })
     }
 
     fn open_read_stream<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
         self.open_stream(path, 0)
     }
 
     fn open_read_stream_at_offset<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         offset: u64,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
         self.open_stream(path, offset)
@@ -622,7 +701,7 @@ impl Volume for ArchiveVolume {
     /// [`ArchiveSequentialExtract`] yields the subtree's files in archive order.
     fn open_sequential_extract<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn SequentialExtract>, VolumeError>> + Send + 'a>> {
         let inner = self.inner_path(path);
         let archive_path = self.archive_path.clone();
@@ -632,7 +711,12 @@ impl Volume for ArchiveVolume {
             // access zip never routes here). A content-encrypted 7z is decryptable,
             // so the per-archive password is threaded; a plaintext tar ignores it.
             let password = self.password_snapshot();
-            let reader = index.open_subtree_extract(&inner, source, password.as_deref().map(String::as_str));
+            let reader = index.open_subtree_extract(
+                &inner,
+                source,
+                password.as_deref().map(String::as_str),
+                &self.host.runtime(),
+            );
             Ok(Box::new(ArchiveSequentialExtract::new(reader, archive_path)) as Box<dyn SequentialExtract>)
         })
     }
@@ -642,7 +726,7 @@ impl Volume for ArchiveVolume {
     /// costs no byte source and no read.
     fn folder_metadata<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         wanted: MetadataClasses,
     ) -> Pin<Box<dyn Future<Output = CarriedMetadata> + Send + 'a>> {
         let inner = self.inner_path(path);
@@ -669,7 +753,12 @@ impl Volume for ArchiveVolume {
             let password = self.password_snapshot();
             CarriedMetadata {
                 xattrs: index
-                    .item_xattrs(&inner, source, password.as_deref().map(String::as_str))
+                    .item_xattrs(
+                        &inner,
+                        source,
+                        password.as_deref().map(String::as_str),
+                        &self.host.runtime(),
+                    )
                     .await,
                 ..CarriedMetadata::default()
             }
@@ -690,14 +779,14 @@ impl Volume for ArchiveVolume {
         Some(self)
     }
 
-    fn local_path(&self) -> Option<PathBuf> {
+    fn local_path(&self) -> Option<AppPathBuf> {
         None
     }
 
     /// The archive file itself, when the parent stores it locally (the same test
     /// that picks the `LocalFileSource` fast path, [`Self::parent_is_local`]).
-    fn local_backing_file(&self) -> Option<&Path> {
-        self.parent_is_local().then_some(self.archive_path.as_path())
+    fn local_backing_file(&self) -> Option<&AppPath> {
+        self.parent_is_local().then_some(&self.archive_path)
     }
 
     /// `false`: inner paths can't be stat'd or read via `std::fs` (they live
@@ -725,7 +814,7 @@ impl Volume for ArchiveVolume {
     /// be an SD card the parent's volume-wide figure doesn't describe.
     fn get_space_info_at<'a>(
         &'a self,
-        _path: &'a Path,
+        _path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<SpaceInfo, VolumeError>> + Send + 'a>> {
         Box::pin(async move { self.parent.get_space_info_at(&self.archive_path).await })
     }
@@ -742,7 +831,7 @@ impl Volume for ArchiveVolume {
     /// other clients on the share) while one on local disk answers
     /// `EveryWriter`. A remote-BACKED archive never arms a watch at all, so it
     /// stays `None` by construction (`volume_test.rs`).
-    fn listing_watch_coverage(&self, _path: &Path) -> WatchCoverage {
+    fn listing_watch_coverage(&self, _path: &AppPath) -> WatchCoverage {
         self.watch
             .lock_ignore_poison()
             .as_ref()
@@ -750,9 +839,26 @@ impl Volume for ArchiveVolume {
     }
 }
 
-/// Runs a blocking archive-parse closure, mapping a `JoinError` — a PANIC inside
-/// the closure — to a typed [`VolumeError`] instead of `expect`-aborting the
-/// whole process.
+/// `path`'s `std::path` spelling, for what still speaks it: the shapes the typed
+/// arithmetic doesn't take (`volume_paths.rs`), the transfer engine's
+/// `ScanRecorder`, and the listing seam the content watch refreshes. The
+/// transition bridge, one crossing for the whole volume; it goes once callers
+/// hand typed, canonical paths, escapes join as themselves, and those seams take
+/// app paths.
+fn std_view(path: &AppPath) -> std::borrow::Cow<'_, std::path::Path> {
+    path.as_std_legacy()
+}
+
+/// [`std_view`]'s way back: an entry path spelled by `Path::join`, as the app
+/// path a transfer keys on (what the listing row reads as). Goes with it.
+fn from_std_view(path: &std::path::Path) -> AppPathBuf {
+    AppPath::legacy_unchecked(path).into_owned()
+}
+
+/// Runs a blocking archive-parse closure on `runtime`'s blocking pool (the
+/// host's, never an ambient one), mapping a `JoinError` — a PANIC inside the
+/// closure — to a typed [`VolumeError`] instead of `expect`-aborting the whole
+/// process.
 ///
 /// This DELIBERATELY differs from the repo's usual expect-on-join idiom
 /// (`spawn_blocking(...).await.expect("…the task is uncancelable")`): every path
@@ -760,12 +866,12 @@ impl Volume for ArchiveVolume {
 /// zip decoder. That must surface as a handled error on the one path being read,
 /// never take the app down. The closure is uncancelable, so the only `JoinError`
 /// is a panic.
-async fn parse_blocking<T, F>(closure: F) -> Result<T, VolumeError>
+async fn parse_blocking<T, F>(runtime: &Runtime, closure: F) -> Result<T, VolumeError>
 where
     F: FnOnce() -> Result<T, VolumeError> + Send + 'static,
     T: Send + 'static,
 {
-    match spawn_blocking(closure).await {
+    match runtime.spawn_blocking(closure).await {
         Ok(result) => result,
         Err(join_err) => Err(VolumeError::IoError {
             message: join_err.to_string().into(),
@@ -778,11 +884,11 @@ where
 /// path under the archive path, so it renders transparently as
 /// `/path/to/foo.zip/inner`. The archive root (`""`) carries the archive's own
 /// name and path.
-fn node_to_entry(archive_path: &Path, volume_name: &str, node: &ArchiveNode) -> FileEntry {
+fn node_to_entry(archive_path: &AppPath, volume_name: &str, node: &ArchiveNode) -> FileEntry {
     let (name, full_path) = if node.path.is_empty() {
-        (volume_name.to_string(), archive_path.to_path_buf())
+        (volume_name.to_string(), root_row_text(archive_path))
     } else {
-        (node.name.clone(), archive_path.join(&node.path))
+        (node.name.clone(), entry_path(archive_path, &node.path).row_text())
     };
     FileEntry {
         size: node.size,
@@ -796,12 +902,7 @@ fn node_to_entry(archive_path: &Path, volume_name: &str, node: &ArchiveNode) -> 
         // umask on the word of an archive that said nothing.
         permissions: node.mode.unwrap_or(0),
         // The archive listing is complete in one pass — no deferred metadata.
-        ..FileEntry::new(
-            name,
-            full_path.to_string_lossy().into_owned(),
-            node.is_dir,
-            node.is_symlink,
-        )
+        ..FileEntry::new(name, full_path, node.is_dir, node.is_symlink)
     }
 }
 
@@ -878,3 +979,7 @@ mod volume_zfo_test;
 #[cfg(test)]
 #[path = "volume_datovka_test.rs"]
 mod volume_datovka_test;
+
+#[cfg(test)]
+#[path = "volume_runtime_test.rs"]
+mod volume_runtime_test;

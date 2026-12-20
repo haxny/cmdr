@@ -412,8 +412,8 @@ export const fileListCommands: CommandSource[] = [
     whileDialogOpen: BLOCKED_BY_DIALOGS,
   },
   {
-    // Behind `openTerminalHere`: the known-terminals table and its launch recipes are a macOS
-    // vocabulary, and there's no Linux module behind the command yet.
+    // Behind `openTerminalHere`: macOS and Windows each carry a known-terminals table, and
+    // there's no Linux module behind the command yet.
     // F9 first: it's the F-key bar's slot, so the bar chip, the palette, and the
     // menu all show it. ⌘⌥T stays as a second binding, written Command-then-Option
     // because that's the order `formatKeyCombo` emits.
@@ -425,7 +425,7 @@ export const fileListCommands: CommandSource[] = [
     shortcuts: { macos: ['F9', '⌘⌥T'], windows: ['F9'], linux: ['F9'] },
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     descriptionKey: 'commands.fileOpenTerminalHere.description',
-    keywords: ['terminal', 'shell', 'console', 'cd', 'iterm', 'ghostty', 'warp'],
+    keywords: ['terminal', 'shell', 'console', 'cd', 'iterm', 'ghostty', 'warp', 'powershell'],
   },
   {
     id: 'file.copyPath',
@@ -496,6 +496,22 @@ export const fileListCommands: CommandSource[] = [
     whileDialogOpen: BLOCKED_BY_DIALOGS,
   },
   {
+    id: 'file.tellMeAbout',
+    nameKey: 'commands.fileTellMeAbout.label',
+    descriptionKey: 'commands.fileTellMeAbout.description',
+    scope: 'Main window/File list',
+    // No `needsCapability`: unlike Get info, the card answers on every volume, saying
+    // what a volume can't tell.
+    showInPalette: true,
+    keywords: ['info', 'details', 'where from', 'downloaded', 'what is this', 'owner'],
+    status: getBadgeStatus('ai-tell-me'),
+    // Beside Get info's `⌘I` / `Alt+Enter`. Off macOS `Ctrl+Shift+I` is the web inspector's chord
+    // (WebKitGTK and WebView2, `global-keydown.ts`), so the card takes `Ctrl+Shift+Enter` there, next
+    // to Get info's `Alt+Enter` and the context menu's `Ctrl+Enter`.
+    shortcuts: { macos: ['⌘⇧I'], windows: ['Ctrl+Shift+Enter'], linux: ['Ctrl+Shift+Enter'] },
+    whileDialogOpen: BLOCKED_BY_DIALOGS,
+  },
+  {
     id: 'file.quickLook',
     nameKey: 'commands.fileQuickLook.label',
     scope: 'Main window/File list',
@@ -514,8 +530,15 @@ export const fileListCommands: CommandSource[] = [
     showInPalette: true,
     // Finder's own combo for the same thing. `⌃` is nearly unused here (only
     // `⌃Tab` / `⌃⇧Tab`), and `#lib/context-menu-ownership.ts` listens for the DOM
-    // `contextmenu` event rather than a keydown, so nothing else wants it.
-    shortcuts: { macos: ['⌃Enter'], windows: ['Shift+F10', 'Ctrl+Enter'], linux: ['Shift+F10', 'Ctrl+Enter'] },
+    // `contextmenu` event rather than a keydown, so nothing else wants it. Off macOS,
+    // Windows' and the Linux desktops' own two keys come first: Shift+F10 and the Menu key
+    // (`ContextMenu`). Its keydown, claimed here, opens the cursor row's menu at the row; left
+    // alone, the engine would raise a `contextmenu` on the focused list, which no row hears.
+    shortcuts: {
+      macos: ['⌃Enter'],
+      windows: ['Shift+F10', 'ContextMenu', 'Ctrl+Enter'],
+      linux: ['Shift+F10', 'ContextMenu', 'Ctrl+Enter'],
+    },
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     descriptionKey: 'commands.fileContextMenu.description',
   },

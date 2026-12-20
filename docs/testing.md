@@ -132,8 +132,9 @@ vitest's 5 s timeout under load (`shortcuts-store.test.ts`).
 - **A scratch directory in a Rust test**: `crate::test_support::TestDir` (`cmdr_fs::testing::TestDir` from another
   crate), see § "Scratch directories (Rust)". **Never** `std::env::temp_dir().join("cmdr_something")`
 - **A symlink, a root check, or a FIFO in a Rust test**: `cmdr_fs::testing::{symlink, is_root, make_fifo}`, and
-  `can_create_symlinks()` to skip where links need a privilege (Windows). **Never** `std::os::unix::fs::symlink` or
-  `libc::geteuid` in a test
+  `if skip_without_symlinks() { return; }` to skip where links need a privilege (Windows): it prints the skip marker the
+  Windows baseline tool counts, since an early return reads as a pass. **Never** a bare `can_create_symlinks()` skip,
+  `std::os::unix::fs::symlink`, or `libc::geteuid` in a test
 - **Wait for background work in a Rust test**: `crate::test_support::wait_until` (sync) / `wait_until_async`
   (`#[tokio::test]`), see § "Waiting for background work (Rust)". **Never** a hand-rolled poll loop or a fixed sleep
 - **A Rust test that stores a credential or an API key**: open it with `crate::test_support::isolate_secrets()`, see §
@@ -141,9 +142,9 @@ vitest's 5 s timeout under load (`shortcuts-store.test.ts`).
 - **`#[tauri::command]` boundary**: vitest IPC contract test using `installIpcMock()` from
   `apps/desktop/src/lib/ipc/test-helpers.ts`
 - **Frontend component logic**: vitest + svelte-testing-library in `*.test.ts`
-- **A component that sizes itself from its container** (either file-list view, `PlacesBrowser`, `ServersHub`):
-  `installLayoutMock()` from `#lib/test-layout`, and for `FullList` the ready-made `mountFullList()`. **Never** assert
-  on rows without one — see § "A component that measures itself, rendering nothing"
+- **A component that sizes itself from its container** (either file-list view, the tab bar): `installLayoutMock()` from
+  `#lib/test-layout`, and for `FullList` the ready-made `mountFullList()`. **Never** assert on rows without one — see §
+  "A component that measures itself, rendering nothing"
 - **Wait for what lands a frame late in a frontend test** (active descendant, live announcer): `eventually()` or
   `pastPendingFrames()` from `#lib/test-frames`, see `tooling/testing.md`. **Never** a sleep past the 100 ms fallback
 - **Component-level a11y (ARIA, labels, focus order)**: tier-3 a11y test in `*.a11y.test.ts`
@@ -160,6 +161,24 @@ vitest's 5 s timeout under load (`shortcuts-store.test.ts`).
   feature, the Docker SMB, SFTP, and WebDAV stacks)
 - **A network volume's server going away (refused, or silent)**: a `cmdr_fs::testing::tcp_proxy::TcpProxy` the test
   owns, between the client and the fixture. ❌ Never pause or stop a shared fixture container
+
+## A test runs on every OS (Rust)
+
+A Rust test is OS-neutral by default: it runs on macOS, Linux, and Windows, and CI runs it on all three (Windows against
+a known-failures list that only shrinks: `docs/tooling/ci.md` § Windows lane). Cmdr ships for more than one OS, so a
+cell that only runs where it was written leaves the others untested.
+
+- **What makes a neutral cell cheap**: `AppTestDir` (§ "Scratch directories" below) for a directory an app-path API
+  takes, `TestDir::new_in` / `AppTestDir::new_in` for one under a parent you pick, `app_path!` (`cmdr_fs::app_path`) for
+  an app path literal, and the `Volume` conformance suite (`cmdr_fs::volume::conformance`) for a backend's safety
+  promises. A path assertion compares app paths, never a native path's text.
+- **An OS-only test says why**, in one line on the gate or right above it: `#![cfg(unix)] // POSIX modes` on a file, the
+  same on a `#[cfg(…)] mod foo_test;`. Good reasons name what the other OSes lack (POSIX modes, `/proc`, FSEvents, a
+  Windows drive). "Fails on Windows" isn't one: that's a known failure, and it belongs on the CI list with a fix
+  planned. Enforced for test files and test modules by `desktop-rust-os-test-gate-reason`, whose allowlist holds the
+  older gates and only shrinks.
+- **A cell that needs a capability some machines lack** (the symlink privilege) skips itself through
+  `cmdr_fs::testing::skip_without_symlinks`, never a silent early return (§ "Decision table" above).
 
 ## Test scaffolding a crate shares (Rust)
 
@@ -231,6 +250,12 @@ let volume = LocalPosixVolume::new("Test", &dir);
   thread id to it; the random suffix already covers uniqueness, and a hand-rolled one only makes the name longer.
 - It derefs to `Path` **and** implements `AsRef<Path>`, so `dir.join(…)`, `dir.to_string_lossy()`, and a generic
   `impl AsRef<Path>` parameter all work. Both impls are load-bearing; the type's doc comment says why.
+- **Handing the directory to a volume, an index, or any API that takes an app path?** Use `AppTestDir` (same module,
+  also re-exported by `crate::test_support`): `app_path()` is the app spelling (`C:/Users/…` on Windows, where the
+  native `C:\Users\…` is refused), `native()` the path for the test's own `std::fs` setup.
+- **On Windows every scratch path is spelled long** (`cmdr_fs::testing::scratch_root`): `TestDir` creates under `TEMP`
+  with its 8.3 short names expanded, and a load-time hook points a bare `tempfile::tempdir()` there too, so a fixture
+  path matches what a Windows volume answers. A cell pinning how the product reads a short name types one on purpose.
 
 ❌ **Never build a fixture path from a compile-time constant** (`std::env::temp_dir().join("cmdr_list_test")`). That
 path is shared by every process on the machine, and it costs three ways:
@@ -251,7 +276,7 @@ helper module, or the body of a `#[cfg(test)] mod` inside a production file. Opt
 anything is reported as orphaned, so the opt-outs can't quietly outlive their reason.
 
 Two exceptions stay on a raw OS-temp path deliberately, and both name their reason in a comment:
-`updater/installer.rs`'s `staging_dir_sits_under_temp_dir` asserts on the path itself, and `cmdr-git`'s
+`updater/platform/macos/installer.rs`'s `staging_dir_sits_under_temp_dir` asserts on the path itself, and `cmdr-git`'s
 `test_fixtures::temp_dir` is already process-and-run unique (PID plus a nanosecond stamp) and keeps its directory on
 panic on purpose, for post-mortem inspection. Production code that stages into the OS temp dir (the updater, the icon
 sample files, the Linux `smbclient` share-list's auth file, `crates/cmdr-operations/src/scratch_dir.rs`) is correct
@@ -291,6 +316,14 @@ wait_until_async(Duration::from_secs(5), "recovery to reopen the device", || {
   `wait_until_async_while_moving`: it fails when the work's own progress stops changing for `quiet`, or at `ceiling`, so
   a slow healthy run passes and a stall still fails fast. Better still, shrink the work (`S3Volume::set_part_floor` cuts
   multipart parts at 5 MiB).
+- **A sweep pays its fixture's flushes once per iteration, so build only what the iteration reads.** A fresh SQLite
+  database (an operation log, an index store) or a durable file costs a disk flush or several, and a flush's price is
+  the disk's: 6 ms on a fast one, 70–190 ms on the hosted Windows runner's C: (`docs/tooling/ci.md` § Windows lane). A
+  sweep of 21 refusals that each built a journal it never wrote spent its whole 8 s cap there (#1427). The patterns: a
+  rig that only refuses journals nothing (`named_leaves_volume_tests.rs`, `Rig::refusing`); a sweep shares one database
+  and gives each case rows of its own (`subtree_deletes.rs`, `lifecycle_tests.rs`'s simultaneous dispatches); a cell
+  copies only as many durable files as its claim needs (`scan_pause_tests.rs`, `COPIED_TREE_FILES`). ❌ Don't answer
+  such a timeout with a longer cap.
 - **A `wait_until` longer than the test's nextest cap is dead code.** The global cap is 8 s (`.config/nextest.toml`),
   and nextest SIGKILLs at it, so a 30 s in-test wait under the default cap can never fail with its own message: the test
   just dies saying nothing. Writing a generous wait means also giving the test an override whose period exceeds that
@@ -298,6 +331,10 @@ wait_until_async(Duration::from_secs(5), "recovery to reopen the device", || {
 - ❌ Don't call the sync one from an async test: `std::thread::sleep` blocks the runtime worker and deadlocks a
   current-thread scheduler. `wait_until_async` measures on tokio's clock, so a `start_paused` runtime auto-advances
   through the wait.
+- **A `start_paused` test whose subject spawns onto a runtime of its own** (an engine's `Runtime`, the host's fallback):
+  hand it the test's runtime (`Handle::current()`; `cmdr-listing`'s `TestEngine::builder().runtime(...)`). Otherwise the
+  paused clock auto-advances past a deadline before the other runtime has polled the task racing it
+  (`reread_patch_race_test.rs`).
 - ❌ Don't hand-roll a poll loop, and ❌ don't sleep a fixed span hoping the work landed. A test that genuinely needs a
   fixed wall-clock wait (fake latency in a stub, a negative assertion over a window, a test whose subject IS a debounce)
   carries an `// allowed-test-sleep: <reason>` comment on the line directly above (or trailing) the sleep. The
@@ -930,10 +967,21 @@ E2E test hooks split along two axes:
   (`search-walk-handoff.spec.ts`). Background scans are never throttled. Read in
   `crates/cmdr-index/src/indexing/scanner/mod.rs` (`cover_walk_throttle`) rather than `crate::test_mode`, because the
   index crate can't reach the app; it's cached in a `LazyLock`, so an unset var costs one deref per walk.
+- **`CMDR_E2E_ABOUT_VERDICT_PACE`** (`<ms>[,<hold ms>|held]`, read only by the "Tell me about this" AI take's fake,
+  which itself needs `CMDR_E2E_ASK_CMDR_FAKE`): a wait before each delta and a hold before the last, so a take holds
+  still mid-stream. `held` holds until the `playwright-e2e` command `hold_about_verdict({ held: false })` releases it.
+  Both E2E lanes set `0,held`, so `about-this-verdict.spec.ts` presses Stop on a take that's still writing and lets one
+  finish by releasing it (a fixed hold made that test outwait 4 s); every other spec keeps `ai.provider` off, so nothing
+  else asks the fake. Read per call. Mechanism: `apps/desktop/src-tauri/src/about/DETAILS.md` § The E2E fake.
 - **`CMDR_MANAGED_PREFS_FILE`** (debug and `playwright-e2e` builds only, never a plain release): a plist that replaces
   the organization's managed preferences (MDM policy). The macOS lane points every shard at `managed-prefs.plist` in its
   data dir, which doesn't exist (no policy) until `managed-policy.spec.ts` writes it; the app watches the file and
   re-reads it on change. `apps/desktop/src-tauri/src/managed_policy/DETAILS.md` § Testing.
+- **`CMDR_ABOUT_FIXTURE_HOME`** (debug and `playwright-e2e` builds only, never a plain release): the folder the "Tell me
+  about this" card reads as home, so the QA fixture folder's fake `Library/Application Support/…` reads like the
+  person's real one with no write into `~/Library` (the QA fixture script,
+  `apps/desktop/test/e2e-shared/about-fixtures.ts`). It moves only the card's owner row and its app-folder action;
+  `test_mode::about_fixture_home`.
 - **`CMDR_PLAYWRIGHT_SOCKET`**: Override the plugin's Unix socket path (one socket per shard).
 - **`CMDR_SHOTS_PID` / `CMDR_SHOTS_OUT_DIR` / `CMDR_SHOTS_BROWSE_ROOT`**: read by the marketing capture's spec, never by
   the app, so they stay out of `crate::test_mode`. The orchestrator passes its own app pid (nothing exposes it over the

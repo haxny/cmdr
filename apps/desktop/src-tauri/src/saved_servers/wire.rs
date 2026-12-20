@@ -6,26 +6,13 @@ use serde::{Deserialize, Serialize};
 use crate::network::s3_known_places::S3ProviderChoice;
 use crate::network::saved_server_fields;
 
-/// Which protocol an account speaks.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "snake_case")]
-pub enum ServerProtocol {
-    /// An SMB host. ❗ The host row is never pinned; its saved shares are, see [`SavedServer`].
-    Smb,
-    /// An SFTP server, one account per entry.
-    Sftp,
-    /// A WebDAV server, one account per entry.
-    Webdav,
-    /// An S3 account (an endpoint plus an access key id), whose places are its
-    /// saved buckets and, when saved, its root.
-    S3,
-    /// An NFS server, whose places are its saved exports.
-    Nfs,
-}
+/// Which protocol an account speaks: `cmdr_fs`'s, since a Servers row's facts
+/// (`cmdr_fs::server_meta::ServerMeta`) carry it too.
+pub use cmdr_fs::server_meta::ServerProtocol;
 
 /// Whether a person NAMED this server, or the label is a stand-in.
 ///
-/// ❗ The hub's Name column ranks three names (a name a person chose, the Bonjour
+/// ❗ The Servers list's Name column ranks three names (a name a person chose, the Bonjour
 /// name mDNS found, a stand-in nobody chose), and the top rank is a FACT this
 /// enum publishes, ❌ never a guess at the string's shape. Only the store that
 /// wrote the label knows where it came from.
@@ -93,7 +80,7 @@ pub struct SavedPlace {
     pub auto_reconnect: Option<bool>,
 }
 
-/// An endpoint plus an identity, as the hub lists it.
+/// An endpoint plus an identity, as the Servers list reads it.
 ///
 /// ❗ **An SMB host's places are its SAVED shares** (`known_shares.rs` share rows,
 /// `docs/specs/saved-smb-shares.md`): each carries the volume id its last mount
@@ -105,14 +92,14 @@ pub struct SavedServer {
     /// Stable across launches. For a one-place protocol it IS the place's volume
     /// id; for an SMB host it is the manual-server id shape.
     pub id: String,
-    /// Which protocol, so the hub can show a Type column without parsing an
+    /// Which protocol, so the Servers list can show it without parsing an
     /// address.
     pub protocol: ServerProtocol,
-    /// What the hub calls it: a name a person chose, or a stand-in when nobody
+    /// What the Servers list calls it: a name a person chose, or a stand-in when nobody
     /// did (an account's `username@host`, an SMB host's address). `name_source`
     /// says which, so the frontend never re-derives one.
     pub display_name: String,
-    /// Whether a person named it, which is what lets the hub prefer a Bonjour
+    /// Whether a person named it, which is what lets the Servers list prefer a Bonjour
     /// name over a stand-in nobody chose.
     pub name_source: ServerNameSource,
     /// What the user typed, near enough to paste back: `host:port` for SFTP, the
@@ -124,7 +111,7 @@ pub struct SavedServer {
     /// Whether this account's place belongs in the switcher. Always `false` for an
     /// SMB host: its SHARES carry their own pins.
     pub pinned: bool,
-    /// ISO 8601, so a hub can sort by recency. `None` when nothing recorded one.
+    /// ISO 8601, so the Servers list can sort by recency. `None` when nothing recorded one.
     pub last_connected_at: Option<String>,
     /// The "Reconnect automatically" switch: redial on its own when a session
     /// DROPS (never a connect at startup). `None` for SMB, which has no such
@@ -138,11 +125,18 @@ pub struct SavedServer {
     pub places: Vec<SavedPlace>,
     /// An SMB host saved without contact ("Add anyway", an approved Ask Cmdr card)
     /// that no mount has gone through since: nothing lists its shares until the user
-    /// connects, and the hub says "Not connected yet". Always `false` for the other
+    /// connects, and the Servers list says "Not connected yet". Always `false` for the other
     /// protocols, whose unconnected save contacts nothing anyway. ❗ Absent reads
     /// `false`, like the store field it mirrors.
     #[serde(default)]
     pub awaiting_first_connect: bool,
+    /// An SMB host Cmdr saved because one of its shares was mounted outside Cmdr
+    /// (Finder, `mount_smbfs`), and no mount through Cmdr has gone through since: it
+    /// stays listed after the share unmounts, but nothing lists its shares unasked
+    /// (#324). Always `false` for the other protocols. ❗ Absent reads `false`, like
+    /// the store field it mirrors (`manual_servers::ManualServerEntry`).
+    #[serde(default)]
+    pub saved_from_mount: bool,
 }
 
 /// Which server to dial, in add mode.

@@ -9,6 +9,8 @@ import {
   type FolderSizeCountOutcome,
   type Initiator,
   type NameFilterResult,
+  type NameRules,
+  type PathLimits,
   type RowBeside,
 } from '#lib/ipc/bindings.js'
 import type {
@@ -31,6 +33,8 @@ import type {
   ListingReadCompleteEvent,
   ListingRespelledEvent,
   ListingStalledEvent,
+  ParentRowSwitch,
+  TopFolderParent,
 } from '#lib/ipc/bindings.js'
 import type { TimedOut } from './ipc-types'
 import { throwIpcError } from './ipc-types'
@@ -47,6 +51,8 @@ export type {
   ListingErrorEvent,
   ListingCancelledEvent,
   ListingRespelledEvent,
+  ParentRowSwitch,
+  TopFolderParent,
 }
 
 /**
@@ -199,11 +205,21 @@ export async function cancelFolderSizeCount(listingId: string): Promise<boolean>
 /**
  * Finds the index of a file by name in a cached listing.
  * @param listingId - The listing ID from listDirectoryStart.
- * @param name - File name to find.
+ * @param name - Filename to find.
  * @param includeHidden - Whether to include hidden files when calculating index.
  */
 export async function findFileIndex(listingId: string, name: string, includeHidden: boolean): Promise<number | null> {
   const res = await commands.findFileIndex(listingId, name, includeHidden)
+  if (res.status === 'error') throwListingLookupError(res.error)
+  return res.data
+}
+
+/**
+ * Finds the row whose entry's path is exactly `path` in a cached listing: where the cursor
+ * lands on a list whose row names aren't the key a pane left by (the Servers list).
+ */
+export async function findPathIndex(listingId: string, path: string, includeHidden: boolean): Promise<number | null> {
+  const res = await commands.findPathIndex(listingId, path, includeHidden)
   if (res.status === 'error') throwListingLookupError(res.error)
   return res.data
 }
@@ -456,23 +472,27 @@ export async function clearSelfDragOverlay(): Promise<void> {
 }
 
 /**
- * Pushes the frontend's resolved drop operation down to the native swizzle so the
- * OS-rendered "+" copy badge tracks reality (Copy → +, Move → no badge). Without this,
- * wry's `draggingEntered:`/`draggingUpdated:` returns `Copy` unconditionally and the
- * badge always shows "+" even on Move. No-op on non-macOS.
+ * Pushes the frontend's resolved drop operation (`none` where nothing can be dropped) down to
+ * the native side so the OS-drawn feedback tracks reality. macOS: a self-drag's "+" copy badge
+ * (Copy → +, Move → no badge; wry's `draggingEntered:` would answer `Copy` unconditionally).
+ * Windows: Cmdr's drop target's cursor, for every drag. No-op on Linux.
  */
-export async function setSelfDragResolvedOperation(operation: 'move' | 'copy'): Promise<void> {
+export async function setSelfDragResolvedOperation(operation: 'move' | 'copy' | 'none'): Promise<void> {
   await commands.setSelfDragResolvedOp(operation)
 }
 
-export interface PathLimits {
-  maxNameBytes: number
-  maxPathBytes: number
-}
-
-/** Returns platform-specific filesystem path limits from the backend. */
+/** The host's own name and path limits, each in its unit, for a path typed before any destination answers. */
 export async function getPathLimits(): Promise<PathLimits> {
   return commands.getPathLimits()
+}
+
+/**
+ * Which names the filesystem holding `dir` on `volumeId` takes, for a name field's keystroke
+ * check. Asked once per editor; the backend answers `posix` when it can't tell in time, and the
+ * create or rename itself checks again.
+ */
+export async function getNameRules(volumeId: string | null, dir: string): Promise<NameRules> {
+  return commands.getNameRules(volumeId, dir)
 }
 
 /**
@@ -554,7 +574,7 @@ export async function createDirectory(
 /**
  * Creates a new empty file. Same waiting as `createDirectory`.
  * @param parentPath - The parent directory path.
- * @param name - The file name to create.
+ * @param name - The filename to create.
  * @param volumeId - Optional volume ID. Defaults to "root" for local filesystem.
  */
 export async function createFile(

@@ -3,12 +3,23 @@
 use super::*;
 use std::collections::HashSet;
 
-/// Asks the gate about a process running from `in_app_bundle` whose environment holds exactly
-/// `vars` and nothing else.
+/// Asks the gate about a process running from a macOS bundle (`in_app_bundle`) or a dev binary,
+/// whose environment holds exactly `vars` and nothing else.
 fn skip(in_app_bundle: bool, vars: &[&str]) -> Option<SkipReason> {
-    let set: HashSet<&str> = vars.iter().copied().collect();
-    skip_reason_for(in_app_bundle, &|name| set.contains(name))
+    let install = if in_app_bundle {
+        Ok(InstallKind::MacAppBundle)
+    } else {
+        Err(NotUpdatable::NotAnAppBundle)
+    };
+    skip_with(install, vars)
 }
+
+fn skip_with(install: Result<InstallKind, NotUpdatable>, vars: &[&str]) -> Option<SkipReason> {
+    let set: HashSet<&str> = vars.iter().copied().collect();
+    skip_reason_for(install, &|name| set.contains(name))
+}
+
+const NOT_A_BUNDLE: SkipReason = SkipReason::NotUpdatable(NotUpdatable::NotAnAppBundle);
 
 #[test]
 fn a_bundled_release_with_clean_env_may_check() {
@@ -17,7 +28,36 @@ fn a_bundled_release_with_clean_env_may_check() {
 
 #[test]
 fn an_unbundled_build_never_checks() {
-    assert_eq!(skip(false, &[]), Some(SkipReason::NotAnAppBundle));
+    assert_eq!(skip(false, &[]), Some(NOT_A_BUNDLE));
+}
+
+/// Windows and Linux share the gate: an installed NSIS build or AppImage checks, a dev binary or
+/// a package-manager install never does, and every tooling env var still suppresses.
+#[test]
+fn windows_and_linux_installs_pass_the_same_gate() {
+    for kind in [InstallKind::WindowsNsis, InstallKind::LinuxAppImage] {
+        assert_eq!(skip_with(Ok(kind), &[]), None, "{kind:?}");
+        assert_eq!(
+            skip_with(Ok(kind), &["CMDR_E2E_MODE"]),
+            Some(SkipReason::NonProdEnv("CMDR_E2E_MODE"))
+        );
+    }
+    for reason in [NotUpdatable::NotAnInstalledBuild, NotUpdatable::PackageManagerInstall] {
+        assert_eq!(skip_with(Err(reason), &[]), Some(SkipReason::NotUpdatable(reason)));
+    }
+}
+
+/// The URL every macOS install has always sent; the dashboard's arch split depends on it.
+#[test]
+fn the_check_url_keeps_its_macos_shape_and_names_other_oses() {
+    assert_eq!(
+        update_check_url("0.51.0", InstallKind::MacAppBundle, Arch::Aarch64),
+        "https://api.getcmdr.com/update-check/0.51.0?arch=aarch64"
+    );
+    assert_eq!(
+        update_check_url("0.51.0", InstallKind::WindowsNsis, Arch::X86_64),
+        "https://api.getcmdr.com/update-check/0.51.0?arch=windows-x86_64"
+    );
 }
 
 /// Every non-prod signal suppresses on its own, even from a properly bundled app. A bundled
@@ -63,13 +103,13 @@ fn every_tooling_launcher_is_suppressed_even_when_bundled() {
 /// rather than one that merely makes it unwanted.
 #[test]
 fn the_bundle_condition_is_reported_first() {
-    assert_eq!(skip(false, &["CMDR_E2E_MODE"]), Some(SkipReason::NotAnAppBundle));
+    assert_eq!(skip(false, &["CMDR_E2E_MODE"]), Some(NOT_A_BUNDLE));
 }
 
 /// The log has to name the condition, or the next pollution incident is undiagnosable.
 #[test]
 fn reasons_name_the_condition() {
-    assert_eq!(SkipReason::NotAnAppBundle.to_string(), "not running from a .app bundle");
+    assert_eq!(NOT_A_BUNDLE.to_string(), "not running from a .app bundle");
     assert_eq!(
         SkipReason::ForkBuild.to_string(),
         "this is a fork build with its own identity"
@@ -86,19 +126,43 @@ use crate::managed_policy::testing::{
 use std::cell::Cell;
 
 const RUNNING: &str = "0.51.0";
+const TEST_KEY: &str = "darwin-aarch64";
+
+fn test_keys() -> Vec<String> {
+    vec![TEST_KEY.to_string()]
+}
 
 fn manifest_offering(version: &str) -> manifest::UpdateManifest {
-    manifest::UpdateManifest {
-        version: version.to_string(),
-        platforms: [(
-            manifest::platform_key().to_string(),
-            manifest::PlatformEntry {
-                url: "https://example.invalid/Cmdr.app.tar.gz".to_string(),
-                signature: "sig".to_string(),
-            },
-        )]
-        .into(),
-    }
+    let body = serde_json::json!({
+        "version": version,
+        "platforms": { TEST_KEY: { "url": "https://example.invalid/Cmdr.app.tar.gz", "signature": "sig" } },
+    });
+    manifest::parse(body.to_string().as_bytes()).expect("a well-formed manifest")
+}
+
+/// A manifest whose entry for this install doesn't read is the server's answer gone wrong, never
+/// "you're up to date": the release meant to offer this install something.
+#[tokio::test]
+async fn a_broken_entry_for_this_install_is_a_bad_response() {
+    let state = UpdateState::new();
+    let body = serde_json::json!({
+        "version": "0.53.0",
+        "platforms": { TEST_KEY: { "url": "Cmdr.app.tar.gz", "signature": "sig" } },
+    });
+    let outcome = run_check(
+        UpdateCheckTrigger::Poll,
+        &state,
+        None,
+        RUNNING,
+        &test_keys(),
+        || async { Ok(manifest::parse(body.to_string().as_bytes()).expect("parses: the entry is read per platform")) },
+    )
+    .await;
+    assert!(
+        matches!(outcome, Err(ServerRequestError::BadResponse { .. })),
+        "{outcome:?}"
+    );
+    assert!(state.slots().offered.is_none());
 }
 
 fn ceiling(text: &str) -> crate::managed_policy::ManagedPolicy {
@@ -109,7 +173,7 @@ fn ceiling(text: &str) -> crate::managed_policy::ManagedPolicy {
 /// times the check reached for the network.
 async fn check(trigger: UpdateCheckTrigger, state: &UpdateState, offered: &str) -> (UpdateCheckOutcome, usize) {
     let fetches = Cell::new(0);
-    let outcome = run_check(trigger, state, None, RUNNING, || async {
+    let outcome = run_check(trigger, state, None, RUNNING, &test_keys(), || async {
         fetches.set(fetches.get() + 1);
         Ok(manifest_offering(offered))
     })
@@ -141,6 +205,29 @@ async fn no_policy_offers_a_newer_release_and_remembers_it() {
     assert_eq!(offer.version, semver::Version::new(0, 53, 0));
 }
 
+/// A newer release without a build for this install's platform is its own answer: this build can't update for
+/// now, which "up to date" would hide. Nothing is offered, so a download can't fetch it.
+#[tokio::test]
+async fn a_newer_release_without_this_platforms_build_says_so_and_offers_nothing() {
+    let state = UpdateState::new();
+    let other_platform = vec!["linux-x86_64-appimage".to_string(), "linux-x86_64".to_string()];
+    let outcome = run_check(
+        UpdateCheckTrigger::Command,
+        &state,
+        None,
+        RUNNING,
+        &other_platform,
+        || async { Ok(manifest_offering("0.53.0")) },
+    )
+    .await
+    .expect("an injected manifest always lands");
+    assert_eq!(outcome, UpdateCheckOutcome::NoBuildForThisPlatform);
+    assert_eq!(
+        offer_to_download(&state).await.expect_err("nothing offered"),
+        UpdateDownloadError::NothingOffered
+    );
+}
+
 #[tokio::test]
 async fn the_same_version_is_up_to_date_and_offers_nothing() {
     let state = UpdateState::new();
@@ -159,7 +246,13 @@ async fn updates_off_never_reaches_the_network() {
     for trigger in EVERY_TRIGGER {
         let state = UpdateState::new();
         let (outcome, fetches) = check(trigger, &state, "0.53.0").await;
-        assert_eq!(outcome, UpdateCheckOutcome::UpdatesDisabledByPolicy, "{trigger:?}");
+        assert_eq!(
+            outcome,
+            UpdateCheckOutcome::UpdatesDisabledByPolicy {
+                staged_withdrawn: false
+            },
+            "{trigger:?}"
+        );
         assert_eq!(fetches, 0, "{trigger:?} must not fetch");
     }
 }
@@ -197,7 +290,8 @@ async fn a_release_past_the_ceiling_is_held_and_not_offered() {
         outcome,
         UpdateCheckOutcome::HeldByPolicy {
             available: "0.53.0".into(),
-            ceiling: "0.52".into()
+            ceiling: "0.52".into(),
+            staged_withdrawn: false,
         }
     );
     assert_eq!(
@@ -258,8 +352,9 @@ async fn a_dev_build_answers_the_policy_and_otherwise_never_fetches() {
     let outcome = run_check(
         UpdateCheckTrigger::Poll,
         &state,
-        Some(SkipReason::NotAnAppBundle),
+        Some(NOT_A_BUNDLE),
         RUNNING,
+        &[],
         fetch,
     )
     .await
@@ -270,13 +365,69 @@ async fn a_dev_build_answers_the_policy_and_otherwise_never_fetches() {
     let outcome = run_check(
         UpdateCheckTrigger::Poll,
         &state,
-        Some(SkipReason::NotAnAppBundle),
+        Some(NOT_A_BUNDLE),
         RUNNING,
+        &[],
         fetch,
     )
     .await
     .expect("no fetch, no failure");
-    assert_eq!(outcome, UpdateCheckOutcome::UpdatesDisabledByPolicy);
+    assert_eq!(
+        outcome,
+        UpdateCheckOutcome::UpdatesDisabledByPolicy {
+            staged_withdrawn: false
+        }
+    );
+    assert!(!fetched.get());
+}
+
+/// The Store's package says the Store updates it, from every entry point and under any policy, and
+/// never reaches the network: the organization's update keys can't hold a Store install back.
+#[tokio::test]
+async fn a_store_package_is_updated_by_the_store_and_never_fetches() {
+    const STORE: SkipReason = SkipReason::NotUpdatable(NotUpdatable::StorePackage);
+    assert_eq!(skip_with(Err(NotUpdatable::StorePackage), &[]), Some(STORE));
+    let state = UpdateState::new();
+    let fetched = Cell::new(false);
+    for policy in [None, Some(forcing(&[DISABLE_UPDATES])), Some(ceiling("0.52"))] {
+        let _policy = policy.map(override_for_test);
+        for trigger in EVERY_TRIGGER {
+            let outcome = run_check(trigger, &state, Some(STORE), RUNNING, &[], || async {
+                fetched.set(true);
+                Ok(manifest_offering("0.53.0"))
+            })
+            .await
+            .expect("no fetch, no failure");
+            assert_eq!(outcome, UpdateCheckOutcome::UpdatedByStore, "{trigger:?}");
+        }
+    }
+    assert!(!fetched.get());
+    assert_eq!(
+        offer_to_download(&state).await.expect_err("nothing offered"),
+        UpdateDownloadError::NothingOffered
+    );
+}
+
+/// A package from outside the Store says it doesn't update itself, never the Store wording, and
+/// never reaches the network either.
+#[tokio::test]
+async fn a_sideloaded_package_never_fetches_and_never_claims_the_store() {
+    const SIDELOADED: SkipReason = SkipReason::NotUpdatable(NotUpdatable::SideloadedPackage);
+    assert_eq!(skip_with(Err(NotUpdatable::SideloadedPackage), &[]), Some(SIDELOADED));
+    let state = UpdateState::new();
+    let fetched = Cell::new(false);
+    for policy in [None, Some(forcing(&[DISABLE_UPDATES]))] {
+        let _policy = policy.map(override_for_test);
+        for trigger in EVERY_TRIGGER {
+            let outcome = run_check(trigger, &state, Some(SIDELOADED), RUNNING, &[], || async {
+                fetched.set(true);
+                Ok(manifest_offering("0.53.0"))
+            })
+            .await
+            .expect("no fetch, no failure");
+            assert_eq!(outcome, UpdateCheckOutcome::SideloadedPackage, "{trigger:?}");
+        }
+    }
     assert!(!fetched.get());
 }
 
@@ -294,10 +445,21 @@ async fn a_policy_that_arrives_after_the_check_blocks_the_download() {
     }
 }
 
+fn test_offer(version: &str, url: &str) -> UpdateInfo {
+    UpdateInfo {
+        version: semver::Version::parse(version).expect("a valid test version"),
+        platform_key: TEST_KEY.to_string(),
+        url: url.to_string(),
+        signature: "not-a-signature".to_string(),
+        security_advisories: None,
+    }
+}
+
 fn staged(state: &UpdateState, version: &str) {
     state.slots().downloaded = Some(DownloadedUpdate {
-        version: semver::Version::parse(version).expect("a valid test version"),
-        tarball: PathBuf::from("/nonexistent/Cmdr.app.tar.gz"),
+        offer: test_offer(version, "https://example.invalid/Cmdr.app.tar.gz"),
+        file: PathBuf::from("/nonexistent/Cmdr.app.tar.gz"),
+        pubkey: "key",
     });
 }
 
@@ -336,7 +498,7 @@ async fn a_staged_version_the_policy_allows_installs() {
     let state = UpdateState::new();
     staged(&state, "0.53.0");
     let (update, _) = staged_to_install(&state).await.expect("allowed");
-    assert_eq!(update.version, semver::Version::new(0, 53, 0));
+    assert_eq!(update.offer.version, semver::Version::new(0, 53, 0));
 }
 
 use crate::server_request::ServerRequestError;
@@ -361,7 +523,43 @@ async fn a_manifest_the_server_serves_parses() {
     })))
     .await;
     let manifest = fetch_manifest(&url).await.expect("a well-formed manifest parses");
-    assert_eq!(manifest.version, "0.45.1");
+    assert_eq!(manifest.version.to_string(), "0.45.1");
+}
+
+/// What the server can send with a 200 that isn't a manifest: each is the server's answer gone
+/// wrong (`BadResponse`, which the frontend words calmly and logs at error), never a hang, a
+/// panic, or "up to date". The pure cases live in `cmdr-update-manifest`'s tests; these prove
+/// the fetch hands the bytes over bounded.
+#[tokio::test]
+async fn a_200_that_isnt_a_manifest_is_a_bad_response() {
+    let oversized = vec![b' '; manifest::MAX_MANIFEST_BYTES + 1];
+    let cases = [
+        (
+            "an HTML page",
+            ResponseTemplate::new(200).set_body_string("<!doctype html><title>Sign in to Wi-Fi</title>"),
+        ),
+        (
+            "a truncated body",
+            ResponseTemplate::new(200).set_body_string(r#"{"version":"0.45.1","platfo"#),
+        ),
+        (
+            "a body that isn't UTF-8",
+            ResponseTemplate::new(200).set_body_bytes(b"{\"version\":\"\xff\"}".to_vec()),
+        ),
+        (
+            "a non-semver version",
+            ResponseTemplate::new(200).set_body_json(json!({ "version": "latest", "platforms": {} })),
+        ),
+        (
+            "an oversized body",
+            ResponseTemplate::new(200).set_body_bytes(oversized),
+        ),
+    ];
+    for (name, response) in cases {
+        let (_server, url) = manifest_at(response).await;
+        let err = fetch_manifest(&url).await.expect_err(name);
+        assert!(matches!(err, ServerRequestError::BadResponse { .. }), "{name}: {err:?}");
+    }
 }
 
 /// The shape behind the old "Couldn't parse update manifest" lines: a 2xx that isn't a manifest
@@ -384,7 +582,7 @@ async fn a_2xx_that_isnt_a_manifest_is_a_bad_response() {
 #[tokio::test]
 async fn a_tarball_host_answering_503_is_a_request_failure_not_a_bad_signature() {
     let (_server, url) = manifest_at(ResponseTemplate::new(503).set_body_string("<html>maintenance</html>")).await;
-    let err = fetch_verified_tarball(&url, "sig")
+    let err = fetch_verified(&url, "sig", None)
         .await
         .expect_err("a 503 brings no tarball");
     assert!(
@@ -402,7 +600,7 @@ async fn a_tarball_host_answering_503_is_a_request_failure_not_a_bad_signature()
 #[tokio::test]
 async fn a_tarball_that_fails_its_signature_is_a_signature_mismatch() {
     let (_server, url) = manifest_at(ResponseTemplate::new(200).set_body_bytes(b"not the real tarball".to_vec())).await;
-    let err = fetch_verified_tarball(&url, "not-a-signature")
+    let err = fetch_verified(&url, "not-a-signature", None)
         .await
         .expect_err("garbage doesn't verify");
     assert!(
@@ -414,7 +612,7 @@ async fn a_tarball_that_fails_its_signature_is_a_signature_mismatch() {
 #[tokio::test]
 async fn an_unreachable_tarball_host_is_a_request_failure() {
     // Port 9 (discard) on loopback refuses the connection.
-    let err = fetch_verified_tarball("http://127.0.0.1:9/Cmdr.app.tar.gz", "sig")
+    let err = fetch_verified("http://127.0.0.1:9/Cmdr.app.tar.gz", "sig", None)
         .await
         .expect_err("nothing listens there");
     assert!(
@@ -440,11 +638,7 @@ async fn a_5xx_maintenance_page_is_refused_not_malformed() {
 }
 
 fn offer(state: &UpdateState, version: &str, url: &str) {
-    state.slots().offered = Some(UpdateInfo {
-        version: semver::Version::parse(version).expect("a valid test version"),
-        url: url.to_string(),
-        signature: "not-a-signature".to_string(),
-    });
+    state.slots().offered = Some(test_offer(version, url));
 }
 
 /// An offered version that didn't carry Cmdr's signature is fetched once a session: the
@@ -463,7 +657,9 @@ async fn a_version_that_failed_its_signature_is_not_fetched_again_this_session()
     let capture = crate::security_log::testing::capture_events();
 
     offer(&state, "0.53.0", &url);
-    let first = download_verified(&state).await.expect_err("garbage doesn't verify");
+    let first = download_verified(&state, InstallKind::MacAppBundle)
+        .await
+        .expect_err("garbage doesn't verify");
     assert!(
         matches!(first, UpdateDownloadError::SignatureMismatch { .. }),
         "{first:?}"
@@ -471,7 +667,9 @@ async fn a_version_that_failed_its_signature_is_not_fetched_again_this_session()
 
     offer(&state, "0.53.0", &url);
     assert_eq!(
-        download_verified(&state).await.expect_err("refused before fetching"),
+        download_verified(&state, InstallKind::MacAppBundle)
+            .await
+            .expect_err("refused before fetching"),
         UpdateDownloadError::NotGenuineEarlier
     );
     assert_eq!(
@@ -519,4 +717,117 @@ async fn a_version_refused_for_its_code_signature_is_not_fetched_again_this_sess
         offer_to_download(&state).await.is_ok(),
         "a broken install isn't a fake one"
     );
+}
+
+fn verified_for(signed_version: Option<&str>) -> signature::VerifiedSignature {
+    signature::VerifiedSignature {
+        pubkey: "key",
+        signed_version: signed_version.map(str::to_string),
+    }
+}
+
+/// Windows and Linux: the signature has to name the offered version, since nothing else signed
+/// does. Hostile: an unsigned manifest offering "0.54.0" in front of a genuine 0.52.0 installer is
+/// a rollback, and a signature with no version can't vouch for anything.
+#[test]
+fn a_signature_for_another_version_or_none_is_refused_off_macos() {
+    let offered = semver::Version::new(0, 54, 0);
+    assert_eq!(bind_signed_version(&verified_for(Some("0.54.0")), &offered), Ok(()));
+    assert_eq!(bind_signed_version(&verified_for(Some("v0.54.0")), &offered), Ok(()));
+    for signed in [Some("0.52.0"), Some("0.54.0-rc.1"), Some("not-a-version"), None] {
+        assert!(
+            bind_signed_version(&verified_for(signed), &offered).is_err(),
+            "{signed:?} must not vouch for 0.54.0"
+        );
+    }
+}
+
+/// Hostile: a tampered Windows installer is refused like a tampered macOS tarball, and its version
+/// isn't fetched again this session.
+#[tokio::test]
+async fn a_tampered_installer_is_refused_and_not_fetched_again() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .respond_with(ResponseTemplate::new(200).set_body_bytes(b"not the real installer".to_vec()))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let url = format!("{}/Cmdr_0.53.0_x64-setup.exe", server.uri());
+    let state = UpdateState::new();
+    offer(&state, "0.53.0", &url);
+    let err = download_verified(&state, InstallKind::WindowsNsis)
+        .await
+        .expect_err("garbage doesn't verify");
+    assert!(matches!(err, UpdateDownloadError::SignatureMismatch { .. }), "{err:?}");
+    offer(&state, "0.53.0", &url);
+    assert_eq!(
+        offer_to_download(&state).await.expect_err("remembered"),
+        UpdateDownloadError::NotGenuineEarlier
+    );
+}
+
+/// Off macOS a staged installer waits for Restart, so a policy that arrives meanwhile drops it,
+/// file and all, and the check's answer says so (the frontend then takes the restart prompt down).
+#[tokio::test]
+async fn a_check_under_a_policy_that_refuses_the_staged_installer_withdraws_it() {
+    fn stage_installer(state: &UpdateState, dir: &std::path::Path, version: &str) -> PathBuf {
+        let file = dir.join(format!("Cmdr-{version}-setup.exe"));
+        std::fs::write(&file, b"installer").expect("write the test installer");
+        state.slots().staged_installer = Some(handoff::StagedInstaller {
+            offer: test_offer(version, "https://example.invalid/setup.exe"),
+            file: file.clone(),
+            pubkey: "key",
+        });
+        file
+    }
+    let dir = crate::test_support::TestDir::new("withdraw");
+
+    let state = UpdateState::new();
+    let file = stage_installer(&state, &dir, "0.53.0");
+    {
+        let _policy = override_for_test(forcing(&[DISABLE_UPDATES]));
+        let (outcome, _) = check(UpdateCheckTrigger::Poll, &state, "0.53.0").await;
+        assert_eq!(
+            outcome,
+            UpdateCheckOutcome::UpdatesDisabledByPolicy { staged_withdrawn: true }
+        );
+    }
+    assert!(state.slots().staged_installer.is_none());
+    assert!(!file.exists(), "a withdrawn installer leaves no file behind");
+
+    // A ceiling below the staged version withdraws it; one that still allows it keeps it.
+    let state = UpdateState::new();
+    stage_installer(&state, &dir, "0.53.0");
+    {
+        let _policy = override_for_test(ceiling("0.52"));
+        let (outcome, _) = check(UpdateCheckTrigger::Poll, &state, "0.54.0").await;
+        assert!(
+            matches!(
+                outcome,
+                UpdateCheckOutcome::HeldByPolicy {
+                    staged_withdrawn: true,
+                    ..
+                }
+            ),
+            "{outcome:?}"
+        );
+    }
+    let state = UpdateState::new();
+    let kept = stage_installer(&state, &dir, "0.53.0");
+    {
+        let _policy = override_for_test(ceiling("0.53"));
+        let (outcome, _) = check(UpdateCheckTrigger::Poll, &state, "0.54.0").await;
+        assert!(
+            matches!(
+                outcome,
+                UpdateCheckOutcome::HeldByPolicy {
+                    staged_withdrawn: false,
+                    ..
+                }
+            ),
+            "{outcome:?}"
+        );
+    }
+    assert!(state.slots().staged_installer.is_some());
+    assert!(kept.exists());
 }

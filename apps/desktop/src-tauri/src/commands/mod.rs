@@ -12,7 +12,6 @@ pub mod data_wipe;
 #[cfg(target_os = "macos")]
 pub mod dock;
 pub mod e2e;
-#[cfg(any(target_os = "macos", target_os = "linux"))]
 pub mod eject;
 pub mod error_reporter;
 pub mod favorites;
@@ -32,9 +31,12 @@ pub mod media_index;
 #[cfg(target_os = "macos")]
 pub mod memory_diagnostics;
 pub mod menu;
+pub mod menu_in_page;
 pub mod menu_state;
 pub mod mtp;
 pub mod multi_rename;
+// The frontend's one door from native path text (drops, pickers) to app text.
+pub mod native_paths;
 pub mod network;
 pub mod sync;
 pub mod tag_editor;
@@ -69,6 +71,8 @@ pub mod volumes;
 pub mod webdav;
 pub mod whats_new;
 pub mod window_ordering;
+// The command edge's door for a path the frontend sends (`from_wire`).
+pub(crate) mod wire_path;
 
 #[cfg(test)]
 mod wire_shape_tests;

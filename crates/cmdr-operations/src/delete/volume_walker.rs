@@ -1,7 +1,8 @@
-//! The volume-aware delete (MTP, SMB, a `LocalPosixVolume` folder, anything
+//! The volume-aware delete (MTP, SMB, a `LocalVolume` folder, anything
 //! behind a `Volume`): an oracle-aware recursive listing, then `Volume::delete`
 //! per file or `delete_files` per batch. The local-FS twin is `walker.rs`.
 
+use cmdr_fs::app_path::AppPath;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -108,7 +109,14 @@ async fn delete_batch(
 ) -> Vec<Result<Removed, EntryStop>> {
     let paths: Vec<PathBuf> = batch.iter().map(|entry| entry.path.clone()).collect();
     let started_on = StartedOn::now(&[volume]);
-    let answers = volume.delete_files(&paths).await;
+    let answers = volume
+        .delete_files(
+            &paths
+                .iter()
+                .map(|p| AppPath::legacy_unchecked(p).into_owned())
+                .collect::<Vec<_>>(),
+        )
+        .await;
     let mut results = Vec::with_capacity(batch.len());
     let mut stopped = false;
     for (entry, answer) in batch.iter().zip(answers) {
@@ -130,6 +138,29 @@ async fn delete_batch(
         results.push(result);
     }
     results
+}
+
+/// The first file of `batch` wearing a lock the OS would otherwise delete through
+/// (`local_disk::locked_against_removal`), on a volume backed by the local filesystem.
+/// `None` straight away where no lock needs asking (macOS, Linux, a backend's paths).
+async fn first_locked_file(
+    volume: &Arc<dyn Volume>,
+    state: &Arc<WriteOperationState>,
+    batch: &[&VolumeDeleteEntry],
+) -> Option<PathBuf> {
+    if !crate::local_disk::ASKS_ABOUT_LOCKS || volume.local_path().is_none() {
+        return None;
+    }
+    let paths: Vec<PathBuf> = batch.iter().map(|entry| entry.path.clone()).collect();
+    // On the worker pool: a `stat`, which a dead share can hold for a long time.
+    state
+        .scope()
+        .host()
+        .runtime()
+        .spawn_blocking(move || paths.into_iter().find(|p| crate::local_disk::locked_against_removal(p)))
+        .await
+        .ok()
+        .flatten()
 }
 
 /// Journals a deleted leaf under the REAL volume id so "when did I delete
@@ -510,6 +541,14 @@ pub(super) async fn delete_volume_files_with_progress_probed(
         // generic per-step throttle). Zero-cost outside E2E.
         if let Some(pause) = state.scope().host().pacing().copy_throttle() {
             crate::rt::time::sleep(pause).await;
+        }
+
+        // A lock the OS would delete through (Windows' read-only file) stops the delete
+        // here, as Locked, on every drive the way the local walker stops it on the boot one.
+        if let Some(locked) = first_locked_file(&volume, state, batch).await {
+            return Err(WriteOperationError::FileLocked {
+                path: locked.display().to_string(),
+            });
         }
 
         let results = match batch_size {

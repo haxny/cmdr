@@ -35,9 +35,9 @@
   "@commands.appCommandPalette.label": {
     "sourceHash": "c022b19"
   },
-  "commands.appSettings.label": "Abrir ajustes",
+  "commands.appSettings.label": "{platform, select, windows {Abrir configurações} linuxGnome {Abrir preferências} linuxKde {Configurar Cmdr} other {Abrir ajustes}}",
   "@commands.appSettings.label": {
-    "sourceHash": "ca381c1"
+    "sourceHash": "a28ffff"
   },
   "commands.appCheckForUpdates.label": "Verificar atualizações…",
   "@commands.appCheckForUpdates.label": {
@@ -247,6 +247,10 @@
   "commands.viewToggleFullScreen.label": "{platform, select, macos {Alternar tela cheia} windows {Alternar tela cheia} other {Alternar modo de tela cheia}}",
   "@commands.viewToggleFullScreen.label": {
     "sourceHash": "76055d3"
+  },
+  "commands.viewToggleMenuBar.label": "Alternar barra de menus",
+  "@commands.viewToggleMenuBar.label": {
+    "sourceHash": "aad33a7"
   },
   "commands.sortByName.label": "Ordenar por nome",
   "@commands.sortByName.label": {
@@ -932,17 +936,17 @@
   "@commands.fileGoToTrash.label": {
     "sourceHash": "687dada"
   },
-  "commands.fileGoToTrash.description": "{platform, select, windows {Abre a Lixeira da unidade em que você está navegando} other {Abre o Lixo do disco em que você está navegando}}",
+  "commands.fileGoToTrash.description": "{platform, select, windows {Abre a Lixeira no Explorador de Arquivos} other {Abre o Lixo do disco em que você está navegando}}",
   "@commands.fileGoToTrash.description": {
-    "sourceHash": "e4789d0"
+    "sourceHash": "c914053"
   },
   "commands.dialogConfirm.label": "Confirmar caixa de diálogo na tela",
   "@commands.dialogConfirm.label": {
     "sourceHash": "fef0684"
   },
-  "commands.fileShowInFileManager.label": "{platform, select, macos {Mostrar no Finder} windows {Mostrar no Explorador de Arquivos} other {Mostrar no gerenciador de arquivos}}",
+  "commands.fileShowInFileManager.label": "{platform, select, macos {Mostrar no Finder} windows {Mostrar no Explorador de Arquivos} linuxGnome {Mostrar em Arquivos} linuxKde {Mostrar no Dolphin} other {Mostrar no gerenciador de arquivos}}",
   "@commands.fileShowInFileManager.label": {
-    "sourceHash": "21f1ff1"
+    "sourceHash": "3b11d71"
   },
   "commands.fileOpenTerminalHere.label": "Abrir terminal aqui",
   "@commands.fileOpenTerminalHere.label": {
@@ -967,6 +971,18 @@
   "commands.fileGetInfo.label": "{platform, select, macos {Obter informações} windows {Propriedades} other {Propriedades do arquivo}}",
   "@commands.fileGetInfo.label": {
     "sourceHash": "da65a65"
+  },
+  "commands.fileTellMeAbout.label": "Fale sobre isto",
+  "@commands.fileTellMeAbout.label": {
+    "sourceHash": "0d5deaf"
+  },
+  "commands.fileTellMeAbout.description": "Mostra de onde o item veio, o que ele é e o que significaria apagá-lo",
+  "@commands.fileTellMeAbout.description": {
+    "sourceHash": "66f0488"
+  },
+  "commands.aboutThisStopVerdict.label": "Parar o comentário da IA",
+  "@commands.aboutThisStopVerdict.label": {
+    "sourceHash": "0ffd7ae"
   },
   "commands.fileQuickLook.label": "{platform, select, macos {Visualização rápida} other {Pré-visualizar}}",
   "@commands.fileQuickLook.label": {
@@ -1024,9 +1040,9 @@
   "@commands.resticForgetPassword.label": {
     "sourceHash": "8065fcb"
   },
-  "commands.resticForgetPassword.description": "{platform, select, macos {Remove do Acesso às Chaves a senha salva do backup do restic em que você está e bloqueia o backup de novo} windows {Remove do Gerenciador de Credenciais a senha salva do backup do restic em que você está e bloqueia o backup de novo} other {Remove do seu chaveiro a senha salva do backup do restic em que você está e bloqueia o backup de novo}}",
+  "commands.resticForgetPassword.description": "{platform, select, macos {Remove do Acesso às Chaves a senha salva do backup do restic em que você está e bloqueia o backup de novo} windows {Remove do Gerenciador de Credenciais a senha salva do backup do restic em que você está e bloqueia o backup de novo} linuxKde {Remove da Carteira do KDE a senha salva do backup do restic em que você está e bloqueia o backup de novo} other {Remove do seu chaveiro a senha salva do backup do restic em que você está e bloqueia o backup de novo}}",
   "@commands.resticForgetPassword.description": {
-    "sourceHash": "0f616ca"
+    "sourceHash": "e7106da"
   },
   "commands.fileCopyShareLink.label": "Copiar link de compartilhamento (sete dias)",
   "@commands.fileCopyShareLink.label": {
@@ -1204,10 +1220,6 @@
   "@commands.selectionMcpSelectByNames.label": {
     "sourceHash": "8cfc75d"
   },
-  "commands.networkSelectHost.label": "Selecionar host de rede",
-  "@commands.networkSelectHost.label": {
-    "sourceHash": "4a9ede5"
-  },
   "commands.serversShow.label": "Mostrar servidores",
   "@commands.serversShow.label": {
     "sourceHash": "092283a"
@@ -1215,6 +1227,10 @@
   "commands.serversTogglePin.label": "Fixar/desafixar servidor",
   "@commands.serversTogglePin.label": {
     "sourceHash": "7d800c8"
+  },
+  "commands.serversToggleShareParentRow.label": "Mostrar ou ocultar “..” na pasta raiz deste compartilhamento",
+  "@commands.serversToggleShareParentRow.label": {
+    "sourceHash": "91b0b2e"
   },
   "commands.serversDisconnect.label": "Desconectar servidor",
   "@commands.serversDisconnect.label": {
@@ -1224,6 +1240,14 @@
   "@commands.serversForgetSecret.label": {
     "sourceHash": "ed68566"
   },
+  "commands.serversSignInAs.label": "Iniciar sessão no servidor como…",
+  "@commands.serversSignInAs.label": {
+    "sourceHash": "ea3b934"
+  },
+  "commands.serversBrowseAsGuest.label": "Navegar no servidor como convidado",
+  "@commands.serversBrowseAsGuest.label": {
+    "sourceHash": "3120e52"
+  },
   "commands.serversEdit.label": "Editar servidor…",
   "@commands.serversEdit.label": {
     "sourceHash": "a3282a7"
@@ -1232,17 +1256,9 @@
   "@commands.serversConnect.label": {
     "sourceHash": "6188f47"
   },
-  "commands.networkRefresh.label": "Atualizar hosts de rede",
-  "@commands.networkRefresh.label": {
-    "sourceHash": "73966bd"
-  },
-  "commands.shareBack.label": "Voltar à lista de hosts",
-  "@commands.shareBack.label": {
-    "sourceHash": "42c44d5"
-  },
-  "commands.shareSelectShare.label": "Conectar ao compartilhamento",
-  "@commands.shareSelectShare.label": {
-    "sourceHash": "6c48c8c"
+  "commands.shareMountBack.label": "Cancelar a abertura de um compartilhamento ou voltar",
+  "@commands.shareMountBack.label": {
+    "sourceHash": "ae57399"
   },
   "commands.volumeSelect.label": "Selecionar volume",
   "@commands.volumeSelect.label": {
@@ -1348,29 +1364,33 @@
   "@commands.handler.shareLinkFailed": {
     "sourceHash": "5ff44b7"
   },
-  "commands.handler.openTerminalHere.hint": "Pasta aberta no seu app de terminal. Quer que o Cmdr abra outro app da próxima vez? Escolha um em Ajustes, em “Navegação e operações de arquivo”.",
+  "commands.handler.openTerminalHere.hint": "{platform, select, windows {Pasta aberta no seu app de terminal. Quer que o Cmdr abra outro app da próxima vez? Escolha um em Configurações, em “Navegação e operações de arquivo”.} linuxGnome {Pasta aberta no seu app de terminal. Quer que o Cmdr abra outro app da próxima vez? Escolha um em Preferências, em “Navegação e operações de arquivo”.} linuxKde {Pasta aberta no seu app de terminal. Quer que o Cmdr abra outro app da próxima vez? Escolha um em Configurar Cmdr, em “Navegação e operações de arquivo”.} other {Pasta aberta no seu app de terminal. Quer que o Cmdr abra outro app da próxima vez? Escolha um em Ajustes, em “Navegação e operações de arquivo”.}}",
   "@commands.handler.openTerminalHere.hint": {
-    "sourceHash": "b29b744"
+    "sourceHash": "5d6063c"
   },
   "commands.handler.openTerminalHere.dismiss": "Dispensar",
   "@commands.handler.openTerminalHere.dismiss": {
     "sourceHash": "48845bf"
   },
-  "commands.handler.openTerminalHere.openSettings": "Abrir ajustes",
+  "commands.handler.openTerminalHere.openSettings": "{platform, select, windows {Abrir configurações} linuxGnome {Abrir preferências} linuxKde {Configurar Cmdr} other {Abrir ajustes}}",
   "@commands.handler.openTerminalHere.openSettings": {
-    "sourceHash": "ca381c1"
+    "sourceHash": "a28ffff"
   },
-  "commands.handler.openTerminalHere.appMissing": "{app} não está mais instalado, então isto abriu no Terminal.",
+  "commands.handler.openTerminalHere.appMissing": "{platform, select, windows {{app} não está mais instalado, então o Cmdr escolheu outro app de terminal para esta pasta.} other {{app} não está mais instalado, então isto abriu no Terminal.}}",
   "@commands.handler.openTerminalHere.appMissing": {
-    "sourceHash": "770ded9"
+    "sourceHash": "d0acc66"
   },
-  "commands.handler.openTerminalHere.appMissingUnnamed": "Seu app de terminal não está mais instalado, então isto abriu no Terminal.",
+  "commands.handler.openTerminalHere.appMissingUnnamed": "{platform, select, windows {Seu app de terminal não está mais instalado, então o Cmdr escolheu outro para esta pasta.} other {Seu app de terminal não está mais instalado, então isto abriu no Terminal.}}",
   "@commands.handler.openTerminalHere.appMissingUnnamed": {
-    "sourceHash": "8e40ade"
+    "sourceHash": "e836a9d"
   },
   "commands.handler.openTerminalHere.noPath": "Esta pasta não tem um caminho que um terminal possa abrir.",
   "@commands.handler.openTerminalHere.noPath": {
     "sourceHash": "7851182"
+  },
+  "commands.handler.openTerminalHere.commandPromptNetworkFolder": "O Prompt de Comando não consegue iniciar em uma pasta de rede. Escolha PowerShell ou Windows Terminal em Configurações, em “Navegação e operações de arquivo”, ou mapeie o compartilhamento como unidade de rede com uma letra de unidade.",
+  "@commands.handler.openTerminalHere.commandPromptNetworkFolder": {
+    "sourceHash": "5c3fd61"
   },
   "commands.handler.openTerminalHere.launchRefused": "O Cmdr não conseguiu iniciar seu app de terminal. Abra o app uma vez e tente de novo.",
   "@commands.handler.openTerminalHere.launchRefused": {
@@ -1428,9 +1448,9 @@
   "@commands.helpViewDebugLog.description": {
     "sourceHash": "06f49ab"
   },
-  "commands.handler.viewDebugLog.disabled": "O armazenamento de registros está desativado. Defina um limite de espaço em disco maior que 0 em Ajustes > Avançado e reinicie o Cmdr para visualizar o registro de depuração.",
+  "commands.handler.viewDebugLog.disabled": "{platform, select, windows {O armazenamento de registros está desativado. Defina um limite de espaço em disco maior que 0 em Configurações > Avançado e reinicie o Cmdr para visualizar o registro de depuração.} linuxGnome {O armazenamento de registros está desativado. Defina um limite de espaço em disco maior que 0 em Preferências > Avançado e reinicie o Cmdr para visualizar o registro de depuração.} linuxKde {O armazenamento de registros está desativado. Defina um limite de espaço em disco maior que 0 em Configurar Cmdr > Avançado e reinicie o Cmdr para visualizar o registro de depuração.} other {O armazenamento de registros está desativado. Defina um limite de espaço em disco maior que 0 em Ajustes > Avançado e reinicie o Cmdr para visualizar o registro de depuração.}}",
   "@commands.handler.viewDebugLog.disabled": {
-    "sourceHash": "96f16fc"
+    "sourceHash": "1fb0c6a"
   },
   "commands.handler.viewDebugLog.unavailable": "Não foi possível abrir o registro de depuração. Tente de novo.",
   "@commands.handler.viewDebugLog.unavailable": {

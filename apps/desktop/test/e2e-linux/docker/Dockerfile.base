@@ -8,7 +8,7 @@
 # (`e2e-linux.sh`'s E2E_BASE_REGISTRY). The fast-changing part (entrypoint.sh)
 # lives in `Dockerfile`, which builds FROM this image in ~1 s.
 
-FROM ubuntu:26.04@sha256:c098726dd9b9733f3e885f8de0ef375206a311b0a317eadc40d347b1115fb944
+FROM ubuntu:26.04@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db
 
 # Avoid prompts during package installation
 ENV DEBIAN_FRONTEND=noninteractive
@@ -55,23 +55,6 @@ RUN apt-get update && apt-get install -y \
     libcairo2 \
     libatk1.0-0 \
     libgdk-pixbuf-2.0-0 \
-    # Chromium runtime libs for Playwright's headless_shell. The tauri-playwright
-    # fixture launches a real headless chromium even though no spec drives a
-    # browser directly, so the binary needs these to start. We install them here
-    # (plain apt on 26.04) instead of via `playwright install --with-deps`, which
-    # fails on 26.04 because Playwright 1.59 only knows ubuntu <=24.04. Keep this
-    # list in sync with Playwright's chromium deps when bumping the version (see
-    # node_modules/playwright-core/.../registry/nativeDeps.js, ubuntu24.04-x64).
-    libnss3 \
-    libnspr4 \
-    libgbm1 \
-    libdrm2 \
-    libcups2t64 \
-    libxkbcommon0 \
-    libatspi2.0-0 \
-    libatk-bridge2.0-0 \
-    libasound2t64 \
-    libxcb1 \
     # Go (needed by beforeBuildCommand for llama-server placeholder). Deliberately
     # whatever apt ships rather than the `.mise.toml` toolchain: the placeholder
     # generator is not version-sensitive, and matching mise here would mean a
@@ -102,8 +85,9 @@ RUN apt-get update && apt-get install -y \
     # `dump_app_stacks`), so an intermittent hang names its blocked call in one run
     # (GitHub issue #564). Needs `--cap-add SYS_PTRACE` on the test container.
     gdb \
-    # Real X key events for what GTK takes before the webview (the menu bar's mnemonics):
-    # `e2e-playwright/helpers/x11-keys.ts`, used by `menu-mnemonic-mask.spec.ts`.
+    # Real X key and pointer events, which a synthetic DOM event can't stand in for (a lone Alt,
+    # F10, Ctrl+W in a child window): `e2e-playwright/helpers/x11-keys.ts`, used by
+    # `menu-bar.spec.ts` and `menu-bar-windows.spec.ts`.
     xdotool \
     # Useful utilities
     ca-certificates \
@@ -114,8 +98,8 @@ RUN apt-get update && apt-get install -y \
 # digest, so the toolchain is exactly what Renovate last reviewed rather than whatever a
 # `curl | sh` installer served today. Node's binaries are built against an old glibc and run
 # unchanged on Ubuntu.
-COPY --from=node:26-trixie-slim@sha256:e4db4c914bf8ad241bd24804fc25d272d89bad97e68cdc8a1414862790a02c39 /usr/local/bin/node /usr/local/bin/node
-COPY --from=node:26-trixie-slim@sha256:e4db4c914bf8ad241bd24804fc25d272d89bad97e68cdc8a1414862790a02c39 /usr/local/lib/node_modules /usr/local/lib/node_modules
+COPY --from=node:26-trixie-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df8ef8d1856b8820bc /usr/local/bin/node /usr/local/bin/node
+COPY --from=node:26-trixie-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df8ef8d1856b8820bc /usr/local/lib/node_modules /usr/local/lib/node_modules
 RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
     && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
 
@@ -136,23 +120,15 @@ RUN mkdir /usr/local/lib/node_modules/corepack \
 # Rust (needed to compile the Tauri binary with --features playwright-e2e). The bind-mounted
 # registry cache in `e2e-linux.sh` lives under /root/.cargo, so the toolchain moves there too.
 # The image's version must match `rust-toolchain.toml`'s pin (`e2e-rust-image-pin` enforces it).
-COPY --from=rust:1.99.1-slim-trixie@sha256:aab42391a986424e22d6a3ec14f37bc6dd3dacff4d457ca7cccd781e02297cc6 /usr/local/cargo /root/.cargo
-COPY --from=rust:1.99.1-slim-trixie@sha256:aab42391a986424e22d6a3ec14f37bc6dd3dacff4d457ca7cccd781e02297cc6 /usr/local/rustup /root/.rustup
+COPY --from=rust:1.100.0-slim-trixie@sha256:e9d95b74296f7126a83ae3d041aeaba1ff4c478f13abc5cc034fcf7c131c3d4a /usr/local/cargo /root/.cargo
+COPY --from=rust:1.100.0-slim-trixie@sha256:e9d95b74296f7126a83ae3d041aeaba1ff4c478f13abc5cc034fcf7c131c3d4a /usr/local/rustup /root/.rustup
 ENV CARGO_HOME=/root/.cargo RUSTUP_HOME=/root/.rustup
 # Use the image's toolchain as is. Left to `rust-toolchain.toml`, rustup would add the components
 # and macOS targets it lists (clippy, rustfmt, rust-analyzer, two darwin std libs) in every fresh
 # container, and the E2E build needs none of them. The `e2e-rust-image-pin` check keeps this and
 # the image tag above on the pinned version.
-ENV RUSTUP_TOOLCHAIN=1.99.1
+ENV RUSTUP_TOOLCHAIN=1.100.0
 ENV PATH="/root/.cargo/bin:${PATH}"
 
 # Set up display for Xvfb
 ENV DISPLAY=:99
-
-# Playwright doesn't publish chromium binaries for ubuntu26.04 yet, but the
-# ubuntu24.04 build runs fine on 26.04 (libc-compatible). Without an override,
-# `npx playwright install chromium` errors with "Playwright does not support
-# chromium on ubuntu26.04[-arm64]". The override has to be arch-aware (arm64
-# locally on macOS, x64 in CI on GitHub-hosted Linux runners) — set it in
-# entrypoint.sh based on `dpkg --print-architecture`, not as a static ENV here.
-# Drop this once Playwright adds 26.04 to its supported list.

@@ -5,7 +5,9 @@ import { admin } from './admin/admin'
 import { funnel } from './admin/funnel'
 import { funnelCountries } from './admin/funnel-countries'
 import { featureUsage } from './admin/feature-usage'
+import { activeInstalls } from './admin/active-installs'
 import { telemetry } from './telemetry/telemetry'
+import { download } from './telemetry/download'
 import { heartbeat } from './telemetry/heartbeat'
 import { errorReport } from './telemetry/error-report'
 import { errorReportAmend } from './telemetry/error-report-amend'
@@ -34,6 +36,7 @@ import { EVERY_TICK_ALERT_AFTER, clearCronStreak, recordCronFailure } from './cr
 import { fileCrashCards, fileErrorReportCards, fileFeedbackCards, postAmendmentsToBoard } from './report-outbox'
 import { handleReportDigest } from './report-digest'
 import { applyCardRatings } from './report-ratings'
+import { syncFeedbackReplies } from './report-replies'
 import { MORNING_CRON, handleMorningBrief, isMorningBriefTick } from './morning-brief'
 import { handleCiHealth } from './ci-health'
 
@@ -50,7 +53,9 @@ app.route('/', admin)
 app.route('/', funnel)
 app.route('/', funnelCountries)
 app.route('/', featureUsage)
+app.route('/', activeInstalls)
 app.route('/', telemetry)
+app.route('/', download)
 app.route('/', heartbeat)
 app.route('/', likes)
 app.route('/', errorReport)
@@ -107,7 +112,7 @@ async function runCronJob(
 
 export default {
   fetch: app.fetch.bind(app),
-  async scheduled(event: ScheduledEvent, env: Bindings) {
+  async scheduled(event: ScheduledController, env: Bindings) {
     const when = new Date(event.scheduledTime).toISOString()
     const failedJobs: string[] = []
     const heldBack: string[] = []
@@ -141,6 +146,8 @@ export default {
     await runEveryTick('Amendments on the board', () => postAmendmentsToBoard(env))
     // Before the digest, so a rating that failed on this tick is in it.
     await runEveryTick('Card ratings', () => applyCardRatings(env))
+    // After the amendments, which can put `needs-reply` back on a feedback card.
+    await runEveryTick('Feedback replies', () => syncFeedbackReplies(env))
     // Also before the digest, so a CI change seen on this tick is in it. Never throws on GitHub.
     await runEveryTick('CI health', () => handleCiHealth(env))
     await runEveryTick('Report digest', () => handleReportDigest(env, new Date(event.scheduledTime)))

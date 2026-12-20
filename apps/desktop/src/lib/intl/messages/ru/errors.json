@@ -755,6 +755,18 @@
   "@errors.listing.archiveUnreadable.suggestion": {
     "sourceHash": "67b7e70"
   },
+  "errors.listing.nestedArchive.title": "Cmdr пока не умеет открывать архивы внутри архивов",
+  "@errors.listing.nestedArchive.title": {
+    "sourceHash": "7ede157"
+  },
+  "errors.listing.nestedArchive.explanation": "Этот файл упакован в другой архив. Cmdr открывает архивы, которые лежат на диске или сервере, а открытие архивов внутри других архивов пока только в планах.",
+  "@errors.listing.nestedArchive.explanation": {
+    "sourceHash": "e838896"
+  },
+  "errors.listing.nestedArchive.suggestion": "Скопируйте его из этого архива в папку, а затем откройте копию.",
+  "@errors.listing.nestedArchive.suggestion": {
+    "sourceHash": "11d55a6"
+  },
   "errors.listing.archiveNeedsPassword.title": "Для архива нужен пароль",
   "@errors.listing.archiveNeedsPassword.title": {
     "sourceHash": "d6d0ad4"
@@ -1551,7 +1563,7 @@
   },
   "errors.write.nameTooLong.message": "Имя файла слишком длинное для целевого места.",
   "@errors.write.nameTooLong.message": {
-    "sourceHash": "03258f0"
+    "sourceHash": "91a01a0"
   },
   "errors.write.nameTooLong.suggestion": "Дайте файлу более короткое имя.",
   "@errors.write.nameTooLong.suggestion": {
@@ -1631,7 +1643,7 @@
   },
   "errors.write.invalidName.title": "Недопустимое имя файла",
   "@errors.write.invalidName.title": {
-    "sourceHash": "1fb1e45"
+    "sourceHash": "0af3e69"
   },
   "errors.write.invalidName.message": "Имя объекта {path} невозможно сохранить в целевом месте.",
   "@errors.write.invalidName.message": {
@@ -1669,6 +1681,10 @@
   "@errors.write.trashRefused.message.noTrashForVolume": {
     "sourceHash": "07e7834"
   },
+  "errors.write.trashRefused.message.inUse": "Выделенные объекты открыты в другом приложении, поэтому они остались на месте (объектов: {count}).",
+  "@errors.write.trashRefused.message.inUse": {
+    "sourceHash": "133593e"
+  },
   "errors.write.trashRefused.message.other": "{platform, select, macos {macOS не переместила выделенные объекты в Корзину (объектов: {count}).} windows {Windows не переместила выделенные объекты в Корзину (объектов: {count}).} other {Cmdr не удалось переместить выделенные объекты в Корзину (объектов: {count}).}}",
   "@errors.write.trashRefused.message.other": {
     "sourceHash": "cdd735e"
@@ -1689,13 +1705,13 @@
   "@errors.write.trashRefused.suggestion.ownedByAnotherUser": {
     "sourceHash": "b2708c6"
   },
-  "errors.write.trashRefused.suggestion.trashNotWritableWithKey": "{platform, select, macos {Так бывает, когда меняются права доступа к папке Корзины, например после переезда на новый Mac. Объекты все равно можно удалить безвозвратно, нажав {deletePermanentlyKey}.} windows {Так бывает, когда меняются права доступа к Корзине, например после переезда на новый компьютер. Объекты все равно можно удалить безвозвратно, нажав {deletePermanentlyKey}.} other {Так бывает, когда меняются права доступа к папке Корзины, например после переезда на новый компьютер. Объекты все равно можно удалить безвозвратно, нажав {deletePermanentlyKey}.}}",
+  "errors.write.trashRefused.suggestion.trashNotWritableWithKey": "{platform, select, macos {Так бывает, когда меняются права доступа к папке Корзины, например после переезда на новый Mac. Чтобы это исправить, снова сделайте свою учетную запись пользователя владельцем папки Корзины с доступом на чтение и запись. На основном диске Mac это скрытая папка .Trash в папке пользователя. Объекты все равно можно удалить безвозвратно, нажав {deletePermanentlyKey}.} windows {Так бывает, когда меняются права доступа к Корзине, например после переезда на новый компьютер. Объекты все равно можно удалить безвозвратно, нажав {deletePermanentlyKey}.} other {Так бывает, когда меняются права доступа к папке Корзины, например после переезда на новый компьютер. Чтобы это исправить, снова сделайте свою учетную запись пользователя владельцем папки Корзины с доступом на чтение и запись. Объекты все равно можно удалить безвозвратно, нажав {deletePermanentlyKey}.}}",
   "@errors.write.trashRefused.suggestion.trashNotWritableWithKey": {
-    "sourceHash": "0025847"
+    "sourceHash": "d7766ac"
   },
-  "errors.write.trashRefused.suggestion.trashNotWritableWithoutKey": "{platform, select, macos {Так бывает, когда меняются права доступа к папке Корзины, например после переезда на новый Mac. Объекты все равно можно удалить командой «Удалить безвозвратно».} windows {Так бывает, когда меняются права доступа к Корзине, например после переезда на новый компьютер. Объекты все равно можно удалить командой «Удалить безвозвратно».} other {Так бывает, когда меняются права доступа к папке Корзины, например после переезда на новый компьютер. Объекты все равно можно удалить командой «Удалить безвозвратно».}}",
+  "errors.write.trashRefused.suggestion.trashNotWritableWithoutKey": "{platform, select, macos {Так бывает, когда меняются права доступа к папке Корзины, например после переезда на новый Mac. Чтобы это исправить, снова сделайте свою учетную запись пользователя владельцем папки Корзины с доступом на чтение и запись. На основном диске Mac это скрытая папка .Trash в папке пользователя. Объекты все равно можно удалить командой «Удалить безвозвратно».} windows {Так бывает, когда меняются права доступа к Корзине, например после переезда на новый компьютер. Объекты все равно можно удалить командой «Удалить безвозвратно».} other {Так бывает, когда меняются права доступа к папке Корзины, например после переезда на новый компьютер. Чтобы это исправить, снова сделайте свою учетную запись пользователя владельцем папки Корзины с доступом на чтение и запись. Объекты все равно можно удалить командой «Удалить безвозвратно».}}",
   "@errors.write.trashRefused.suggestion.trashNotWritableWithoutKey": {
-    "sourceHash": "e92ef8a"
+    "sourceHash": "5425b4b"
   },
   "errors.write.trashRefused.suggestion.noTrashForVolumeWithKey": "{platform, select, windows {В некоторых местах нет своей Корзины, в том числе в облачных папках и на большинстве сетевых дисков. Объекты все равно можно удалить безвозвратно, нажав {deletePermanentlyKey}.} other {В некоторых местах нет своей Корзины, в том числе в облачных папках и на большинстве сетевых дисков. Объекты все равно можно удалить безвозвратно, нажав {deletePermanentlyKey}.}}",
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithKey": {
@@ -1704,6 +1720,10 @@
   "errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": "{platform, select, windows {В некоторых местах нет своей Корзины, в том числе в облачных папках и на большинстве сетевых дисков. Объекты все равно можно удалить командой «Удалить безвозвратно».} other {В некоторых местах нет своей Корзины, в том числе в облачных папках и на большинстве сетевых дисков. Объекты все равно можно удалить командой «Удалить безвозвратно».}}",
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": {
     "sourceHash": "d582f73"
+  },
+  "errors.write.trashRefused.suggestion.inUse": "Закройте их в этом приложении и повторите попытку.",
+  "@errors.write.trashRefused.suggestion.inUse": {
+    "sourceHash": "5254176"
   },
   "errors.write.trashRefused.suggestion.other": "{platform, select, macos {Посмотрите, что сообщила macOS, в разделе «Технические подробности» ниже.} windows {Посмотрите, что сообщила Windows, в разделе «Технические подробности» ниже.} other {Проверьте точную причину в разделе «Технические подробности» ниже.}}",
   "@errors.write.trashRefused.suggestion.other": {
@@ -1764,6 +1784,10 @@
   "errors.write.permissionDenied.message.delete": "У вас нет разрешения удалять здесь файлы.",
   "@errors.write.permissionDenied.message.delete": {
     "sourceHash": "0c03fc4"
+  },
+  "errors.write.permissionDenied.deletedSoFar": "До остановки Cmdr успел удалить часть файлов (удалено: {done} из {total}).",
+  "@errors.write.permissionDenied.deletedSoFar": {
+    "sourceHash": "4bee284"
   },
   "errors.write.permissionDenied.message.trash": "{platform, select, windows {У вас нет разрешения перемещать здесь файлы в Корзину.} other {У вас нет разрешения перемещать здесь файлы в Корзину.}}",
   "@errors.write.permissionDenied.message.trash": {
@@ -1957,6 +1981,30 @@
   "@errors.write.sourceInColdStorage.suggestion": {
     "sourceHash": "f279603"
   },
+  "errors.write.folderHoldsUnlistedItems.title": "В этой папке еще есть скрытые объекты",
+  "@errors.write.folderHoldsUnlistedItems.title": {
+    "sourceHash": "11b4b1f"
+  },
+  "errors.write.folderHoldsUnlistedItems.message": "Папка {path} выглядит пустой, но в хранилище в ней лежат объекты с именами, которые Cmdr не может показать, поэтому папка остается на месте.",
+  "@errors.write.folderHoldsUnlistedItems.message": {
+    "sourceHash": "2b301e3"
+  },
+  "errors.write.folderHoldsUnlistedItems.suggestion": "Удалите эти объекты в консоли поставщика хранилища или в другом инструменте для S3 и попробуйте еще раз.",
+  "@errors.write.folderHoldsUnlistedItems.suggestion": {
+    "sourceHash": "b3e259b"
+  },
+  "errors.write.cantTellIfSameFile.title": "Возможно, это тот же файл, который вы копируете",
+  "@errors.write.cantTellIfSameFile.title": {
+    "sourceHash": "80f2303"
+  },
+  "errors.write.cantTellIfSameFile.message": "Этот диск не сообщает, тот же ли это файл, что вы копируете, только доступный другим путем: {path}. Замена могла уничтожить ваш оригинал, поэтому Cmdr остановил копирование здесь и не тронул этот файл.",
+  "@errors.write.cantTellIfSameFile.message": {
+    "sourceHash": "358ef5a"
+  },
+  "errors.write.cantTellIfSameFile.suggestion": "Если вы точно знаете, что это два разных файла, удалите файл в месте назначения и скопируйте снова. Или скопируйте в другую папку либо сохраните оба файла под разными именами.",
+  "@errors.write.cantTellIfSameFile.suggestion": {
+    "sourceHash": "c5c76a7"
+  },
   "errors.write.mountedVolumeInside.title": "Мешает подключенный диск",
   "@errors.write.mountedVolumeInside.title": {
     "sourceHash": "eedcbbc"
@@ -2072,6 +2120,18 @@
   "errors.write.landingNotRecorded.suggestion": "{platform, select, macos {Попробуйте еще раз. Если это повторяется, проверьте, есть ли свободное место на диске Mac, а затем перезапустите Cmdr.} windows {Попробуйте еще раз. Если это повторяется, проверьте, есть ли свободное место на компьютере, а затем перезапустите Cmdr.} other {Попробуйте еще раз. Если это повторяется, проверьте, есть ли свободное место на диске компьютера, а затем перезапустите Cmdr.}}",
   "@errors.write.landingNotRecorded.suggestion": {
     "sourceHash": "98864f9"
+  },
+  "errors.write.linksNotSupported.title": "Этот диск не может хранить ссылки",
+  "@errors.write.linksNotSupported.title": {
+    "sourceHash": "d084f5e"
+  },
+  "errors.write.linksNotSupported.message": "Файловая система места назначения не может хранить символические ссылки, поэтому Cmdr не стал копировать ссылку по пути {path}. Там ничего не изменилось.",
+  "@errors.write.linksNotSupported.message": {
+    "sourceHash": "bb2d53a"
+  },
+  "errors.write.linksNotSupported.suggestion": "{platform, select, macos {Скопируйте на диск в формате APFS или Mac OS Extended либо исключите ссылку из копирования.} windows {В Windows Cmdr пока не умеет создавать ссылки. Исключите ссылку из копирования или скопируйте объект, на который она указывает.} other {Скопируйте на диск с файловой системой Linux, например ext4, либо исключите ссылку из копирования.}}",
+  "@errors.write.linksNotSupported.suggestion": {
+    "sourceHash": "8e0a0f7"
   },
   "errors.write.newDataKeptAt.title": "Новый файл сохранен под другим именем",
   "@errors.write.newDataKeptAt.title": {
@@ -2277,6 +2337,10 @@
   "@errors.volume.isADirectory": {
     "sourceHash": "224ae5e"
   },
+  "errors.volume.nestedArchive": "«{path}» — архив внутри другого архива, а такие архивы Cmdr пока не умеет открывать.",
+  "@errors.volume.nestedArchive": {
+    "sourceHash": "d648960"
+  },
   "errors.volume.notADirectory": "По пути «{path}», где нужна папка, находится файл.",
   "@errors.volume.notADirectory": {
     "sourceHash": "2f66bc8"
@@ -2300,6 +2364,10 @@
   "errors.volume.coldStorage": "«{path}» находится в архивном хранилище. Сначала восстановите файл в консоли поставщика хранилища.",
   "@errors.volume.coldStorage": {
     "sourceHash": "c742f7c"
+  },
+  "errors.volume.holdsUnlistedItems": "Папка «{path}» выглядит пустой, но в хранилище в ней лежат объекты с именами, которые Cmdr не может показать. Сначала удалите их в другом инструменте для S3.",
+  "@errors.volume.holdsUnlistedItems": {
+    "sourceHash": "8cfaa58"
   },
   "errors.volume.sourceChanged": "Файл «{path}» изменился во время копирования, поэтому Cmdr ничего не сохранил. Повторите попытку, чтобы скопировать новую версию.",
   "@errors.volume.sourceChanged": {
@@ -2436,6 +2504,10 @@
   "errors.eject.unmountRefusedByCmdr": "Сам Cmdr еще что-то там использует. Подождите немного и повторите попытку, а если это повторяется, отправьте отчет.",
   "@errors.eject.unmountRefusedByCmdr": {
     "sourceHash": "1f682f4"
+  },
+  "errors.eject.needsAdministrator": "Для этого нужны права администратора. Попросите администратора извлечь диск или войдите как администратор и повторите попытку.",
+  "@errors.eject.needsAdministrator": {
+    "sourceHash": "0a3d436"
   },
   "errors.eject.timedOut": "Диск еще не ответил, поэтому извлечение все еще может завершиться само.",
   "@errors.eject.timedOut": {
@@ -2645,9 +2717,9 @@
   "@errors.listing.smbEncryptionRequired.explanation": {
     "sourceHash": "5eeef51"
   },
-  "errors.listing.smbEncryptionRequired.suggestion": "Что можно сделать:\n- Войдите с учетной записью: гостевые подключения зашифровать нельзя\n- Включите шифрование SMB на сервере\n- Если параметр «Всегда требовать шифрование SMB» вам не нужен, выключите его в настройках",
+  "errors.listing.smbEncryptionRequired.suggestion": "{platform, select, windows {Что можно сделать:\n- Войдите с учетной записью: гостевые подключения зашифровать нельзя\n- Включите шифрование SMB на сервере\n- Если настройка «Всегда требовать шифрование SMB» вам не нужна, выключите ее в параметрах} linuxGnome {Что можно сделать:\n- Войдите с учетной записью: гостевые подключения зашифровать нельзя\n- Включите шифрование SMB на сервере\n- Если параметр «Всегда требовать шифрование SMB» вам не нужен, выключите его в параметрах} linuxKde {Что можно сделать:\n- Войдите с учетной записью: гостевые подключения зашифровать нельзя\n- Включите шифрование SMB на сервере\n- Если параметр «Всегда требовать шифрование SMB» вам не нужен, выключите его в окне «Настроить Cmdr»} other {Что можно сделать:\n- Войдите с учетной записью: гостевые подключения зашифровать нельзя\n- Включите шифрование SMB на сервере\n- Если параметр «Всегда требовать шифрование SMB» вам не нужен, выключите его в настройках}}",
   "@errors.listing.smbEncryptionRequired.suggestion": {
-    "sourceHash": "f16274b"
+    "sourceHash": "c91f084"
   },
   "errors.volume.encryptionRequired": "Подключение к этой общей папке нельзя зашифровать, а в Cmdr включен параметр «Всегда требовать шифрование SMB».",
   "@errors.volume.encryptionRequired": {
@@ -2669,9 +2741,9 @@
   "@errors.write.smbEncryptionRequired.message": {
     "sourceHash": "ec53744"
   },
-  "errors.write.smbEncryptionRequired.suggestion": "Войдите с учетной записью, а не как гость, или включите шифрование SMB на сервере. Параметр «Всегда требовать шифрование SMB» также можно выключить в настройках.",
+  "errors.write.smbEncryptionRequired.suggestion": "{platform, select, windows {Войдите с учетной записью, а не как гость, или включите шифрование SMB на сервере. Настройку «Всегда требовать шифрование SMB» также можно выключить в параметрах.} linuxGnome {Войдите с учетной записью, а не как гость, или включите шифрование SMB на сервере. Параметр «Всегда требовать шифрование SMB» также можно выключить в параметрах.} linuxKde {Войдите с учетной записью, а не как гость, или включите шифрование SMB на сервере. Параметр «Всегда требовать шифрование SMB» также можно выключить в окне «Настроить Cmdr».} other {Войдите с учетной записью, а не как гость, или включите шифрование SMB на сервере. Параметр «Всегда требовать шифрование SMB» также можно выключить в настройках.}}",
   "@errors.write.smbEncryptionRequired.suggestion": {
-    "sourceHash": "20a90d4"
+    "sourceHash": "a7fe1d2"
   },
   "errors.listing.smbNegotiationInvalid.title": "Сервер не подтвердил это соединение",
   "@errors.listing.smbNegotiationInvalid.title": {

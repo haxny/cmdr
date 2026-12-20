@@ -47,7 +47,7 @@ The must-know rules; the rest of this file elaborates them.
     never `位置` (file-system only).
   - archive (zip) → `压缩文件`; a chat's archive → `存档`; guest → `客人`; native (macOS's own) → `内建`.
 - **Typography** (`mechanics.json`): quotes `“…”`, nested `‘…’` (macOS zh-CN quotes with `“…”` only; `「…」` is
-  Traditional); no apostrophe. Quote UI names, file names, and runtime names in prose with `“…”`, hugging the Han text.
+  Traditional); no apostrophe. Quote UI names, filenames, and runtime names in prose with `“…”`, hugging the Han text.
   Full-width `，。：；？！（）` in Chinese text, never the ASCII ones; one ellipsis form, `…` (U+2026); paired verbs hug
   their slash (`固定/取消固定服务器`), while a spaced `/` is only for numeric fractions. A settings path in a sentence
   is quoted whole, separator mirroring the English: `在“设置 > 更新与隐私”中重新开启`. A menu in prose: `“帮助”菜单`.
@@ -154,10 +154,10 @@ to a pan-Traditional consensus that serves Taiwan, Hong Kong, and Macau from one
 
 ### Gender and inclusive language: inherently neutral
 
-- Chinese has no grammatical gender on nouns or verbs, and no verb agreement. The written third-person
-  pronouns 他/她/它 (he/she/it) differ only in writing and sound identical; UI rarely needs them because Cmdr addresses
-  the user in second person (`你`/`您`, ungendered) and refers to files/items as things. `high`. No special handling
-  needed; keep strings second-person or item-referring and gender never arises.
+- Chinese has no grammatical gender on nouns or verbs, and no verb agreement. The written third-person pronouns 他/她/它
+  (he/she/it) differ only in writing and sound identical; UI rarely needs them because Cmdr addresses the user in second
+  person (`你`/`您`, ungendered) and refers to files/items as things. `high`. No special handling needed; keep strings
+  second-person or item-referring and gender never arises.
 
 ### Numerals, punctuation, and spacing
 
@@ -217,8 +217,8 @@ inflection.
 
 ## Notes and decisions
 
-- **原生菜单跟随 Finder 的用词，而不是目录里的旧用词。**
-  macOS 有对应项时以它为准（`显示`、`上层文件夹`、`个人`、`显示简介`）。唯一有意保留的分歧是 Apple 的「访达」，Cmdr 仍写
+- **原生菜单跟随 Finder 的用词，而不是目录里的旧用词。** macOS
+  有对应项时以它为准（`显示`、`上层文件夹`、`个人`、`显示简介`）。唯一有意保留的分歧是 Apple 的「访达」，Cmdr 仍写
   `Finder`。证据与例外：`decisions.md` § Native menus.
 - **Click is `点按`, not `点击`.** macOS `zh-CN` uses `点按` exclusively (0 occurrences of `点击` across Finder, AppKit,
   and SystemSettings, verified against the reference pile, 2026-08-21), and onboarding writes
@@ -263,8 +263,8 @@ inflection.
   shows `开发者选项 > USB 调试`, so `USB debugging` is `USB 调试` and `platform tools` is `平台工具`, while the tool and
   command names (`ADB`, `adb`, `Android SDK`, `Homebrew`) stay Latin, matching Google's own zh-CN docs. Same rule as
   Apple feature names: what the user's own device shows wins. Sources: `terms.json` `usb-debugging` and `phone`.
-- **A settings text field that may be left blank opens with `留空则…`.** Settled in
-  `settings.askCmdr.interactiveModel.description`, reused for `settings.fileOperations.adbBinaryPath.description`.
+- **A settings text field that may be left blank opens with `留空则…`.** Settled in `servers.sheet.namePlaceholder`,
+  reused for `settings.fileOperations.adbBinaryPath.summary`.
 - **A grayed-out menu item's “busy” form is the base label plus `（占用中）`.** Settled in `menu.volume.ejectBusy`
   (`推出（{name}）（占用中）`) and reused verbatim by `menu.volume.disconnectBusy`,
   `menu.volume.forgetSavedPasswordBusy`, and `menu.volume.forgetServerBusy`. Keep the base wording byte-identical to the
@@ -272,7 +272,7 @@ inflection.
   marker with full-width parens and no space, and never invent a second marker: the two states have to read as one item.
 - **A table column heading that holds a date or time carries the time noun.** Apple's Chinese column headings are
   `上次打开日期`, `上次使用时间`, `修改日期`, so "Last used" over a date column is `上次使用时间`, not the bare
-  `上次使用` (which Apple uses mid-sentence). Evidence: `decisions.md` § Servers hub.
+  `上次使用` (which Apple uses mid-sentence). Evidence: `decisions.md` § Servers list.
 - **Status labels are `已…` adjectives, unless the user didn't cause the state.** `已连接` / `已保存` / `已退出登录`
   read as one set in a Status column. A state the app merely observed takes a plain verb phrase instead (`在附近发现`),
   because `已…` would make it sound like an action that just finished.

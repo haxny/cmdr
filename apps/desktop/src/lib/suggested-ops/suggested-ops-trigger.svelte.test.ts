@@ -1,62 +1,42 @@
 /**
  * The AI suggestions state slice: what the dialog reads, what it holds while the user decides,
  * and the behaviours the design leans on — every group's list showing at once, each paging a
- * window at a time, deselection surviving a scroll, live facts read only for drawn rows, and a
- * group the agent changed being ANNOUNCED rather than swapped under the reader.
+ * window at a time, deselection surviving a scroll, and a group the agent changed being
+ * ANNOUNCED rather than swapped under the reader. What the disk says about the drawn rows:
+ * `suggested-ops-live-facts.svelte.test.ts`. Fakes and fixtures: `test-suggested-ops-harness.ts`.
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import type {
-  ServerApprovalResultView,
-  SuggestedOpPage,
-  SuggestedSweepView,
-  SuggestionsChanged,
-} from '#lib/tauri-commands/index.js'
+import type { ServerApprovalResultView, SuggestedOpPage, SuggestionsChanged } from '#lib/tauri-commands/index.js'
+import {
+  BIG,
+  approveMock,
+  approveServerMock,
+  excluded,
+  factsMock,
+  group,
+  listMock,
+  listeners,
+  ops,
+  pageMock,
+  pending,
+  rejectMock,
+  resetHarness,
+  runsAsMock,
+  sweep,
+} from './test-suggested-ops-harness'
 
-const listMock = vi.fn<() => Promise<SuggestedSweepView[]>>()
-const pageMock = vi.fn<(payload: { groupId: number; offset: number; limit: number }) => Promise<SuggestedOpPage>>()
-const rejectMock = vi.fn<(g: number) => Promise<{ kind: string }>>()
-const approveMock =
-  vi.fn<
-    (payload: { groupId: number; revision: number; selection: Record<string, unknown> }) => Promise<{ kind: string }>
-  >()
-const runsAsMock = vi.fn<(runsAs: string | null) => void>()
-const factsMock = vi.fn<(payload: { groupId: number; offset: number; limit: number }) => Promise<unknown>>()
-const approveServerMock = vi.fn<(payload: { groupId: number; revision: number }) => Promise<ServerApprovalResultView>>()
-
-/** The subscriber the store installs while the dialog is open. */
-let emit: ((payload: SuggestionsChanged) => void) | null = null
-
-vi.mock('#lib/tauri-commands/index.js', () => ({
-  listSuggestedOps: () => listMock(),
-  pageSuggestedOps: (g: number, o: number, l: number) => pageMock({ groupId: g, offset: o, limit: l }),
-  rejectSuggestedGroup: (g: number) => rejectMock(g),
-  approveSuggestedGroup: (g: number, revision: number, selection: Record<string, unknown>, runsAs: string | null) => {
-    runsAsMock(runsAs)
-    return approveMock({ groupId: g, revision, selection })
-  },
-  approveSuggestedServer: (g: number, revision: number) => approveServerMock({ groupId: g, revision }),
-  liveSuggestedOpFacts: (g: number, o: number, l: number) => factsMock({ groupId: g, offset: o, limit: l }),
-  onSuggestionsChanged: (cb: (p: SuggestionsChanged) => void) => {
-    emit = cb
-    return Promise.resolve(() => {
-      emit = null
-    })
-  },
-}))
-vi.mock('#lib/logging/logger.js', () => ({
-  getAppLogger: () => ({ warn: vi.fn(), info: vi.fn(), debug: vi.fn(), error: vi.fn() }),
-}))
+vi.mock('#lib/tauri-commands/index.js', async () => (await import('./test-suggested-ops-harness')).tauriCommandsMock())
+vi.mock('#lib/logging/logger.js', async () => (await import('./test-suggested-ops-harness')).loggerMock())
 
 import { SuggestedOpsFailure } from './suggested-ops-failure'
+import { isRetiredOp } from './suggested-ops-selection.svelte'
 import {
   INITIAL_ROWS,
   SHOW_MORE_STEP,
   approvableCount,
   canApprove,
   approveGroup,
-  isNewNameTaken,
-  isOpMissing,
   isOpSelected,
   selectionState,
   toggleAllOps,
@@ -76,83 +56,11 @@ import {
   toggleOp,
 } from './suggested-ops-trigger.svelte'
 
-/** An op row as the toggles see it: an id, and whether an earlier review turned it off. */
-function pending(opId: number) {
-  return {
-    opId,
-    sourcePath: `/x/${String(opId)}`,
-    newName: null,
-    status: 'pending',
-    snapshotSize: null,
-    snapshotModified: null,
-  } as const
-}
-function excluded(opId: number) {
-  return { ...pending(opId), status: 'excluded' } as const
-}
-
-function group(groupId: number, liveOpCount: number, overrides: Record<string, unknown> = {}) {
-  return {
-    groupId,
-    sweepId: 1,
-    verb: 'move',
-    status: 'pending',
-    displayName: 'five invoices',
-    rationale: 'They all look like invoices.',
-    sourceVolumeId: 'root',
-    sourceFolder: '/Users/someone/Downloads',
-    destination: '/Users/someone/Documents/Invoices',
-    destinationVolumeName: 'Macintosh HD',
-    reversible: 'restoreMove',
-    destinationState: 'willBeCreated',
-    liveOpCount,
-    totalOpCount: liveOpCount,
-    fromSelector: false,
-    server: null,
-    revision: 1,
-    ...overrides,
-  } as unknown as SuggestedSweepView['groups'][number]
-}
-
-function sweep(groups: SuggestedSweepView['groups']): SuggestedSweepView {
-  return { sweepId: 1, createdAt: 100, rationale: 'Ten new files in Downloads.', groups }
-}
-
-function ops(from: number, count: number) {
-  return Array.from({ length: count }, (_, i) => ({
-    opId: from + i,
-    sourcePath: `/Users/someone/Downloads/file-${String(from + i)}.dmg`,
-    newName: null,
-    status: 'pending',
-    snapshotSize: 1024,
-    snapshotModified: 1_780_000_000,
-  }))
-}
-
-/** The group the default sweep holds: 60,000 ops, which is the size nothing may load whole. */
-const BIG = 7
-
 beforeEach(() => {
-  vi.clearAllMocks()
+  resetHarness()
   closeSuggestedOps()
   suggestedOpsState.sweeps = []
   suggestedOpsState.loadError = false
-  listMock.mockResolvedValue([sweep([group(BIG, 60_000)])])
-  pageMock.mockImplementation(({ offset }) =>
-    Promise.resolve({ ops: ops(offset, 200), offset, total: 60_000 } as unknown as SuggestedOpPage),
-  )
-  factsMock.mockImplementation(({ offset, limit }) =>
-    Promise.resolve({
-      kind: 'facts',
-      facts: Array.from({ length: limit }, (_, i) => ({
-        opId: offset + i,
-        state: { kind: 'present', size: 2048, modified: 1_790_000_000 },
-      })),
-    }),
-  )
-  rejectMock.mockResolvedValue({ kind: 'rejected' })
-  approveMock.mockResolvedValue({ kind: 'started' })
-  approveServerMock.mockResolvedValue({ kind: 'saved', volumeId: null })
 })
 
 describe('opening and reading', () => {
@@ -318,71 +226,6 @@ describe('how many rows a list shows', () => {
     showAllRows(BIG)
 
     expect(pageMock).not.toHaveBeenCalled()
-  })
-})
-
-describe('live facts', () => {
-  it('checks only the rows the list drew, once each', async () => {
-    await openSuggestedOps()
-
-    expect(factsMock).toHaveBeenCalledTimes(1)
-    expect(factsMock).toHaveBeenCalledWith({ groupId: BIG, offset: 0, limit: INITIAL_ROWS })
-
-    factsMock.mockClear()
-    await showRange(BIG, 0, INITIAL_ROWS)
-
-    expect(factsMock).not.toHaveBeenCalled()
-  })
-
-  it('checks newly drawn rows as the list scrolls', async () => {
-    await openSuggestedOps()
-    factsMock.mockClear()
-
-    await showRange(BIG, 5, 15)
-
-    expect(factsMock).toHaveBeenCalledWith({ groupId: BIG, offset: 10, limit: 5 })
-    expect(reviewOf(BIG)?.liveFacts.get(12)).toEqual({ kind: 'present', size: 2048, modified: 1_790_000_000 })
-  })
-
-  it('stops asking a source that isn’t connected, and says so once for the group', async () => {
-    factsMock.mockResolvedValueOnce({ kind: 'refused', reason: { type: 'sourceNotConnected' } })
-    await openSuggestedOps()
-    factsMock.mockClear()
-
-    await showRange(BIG, 5, 25)
-
-    expect(reviewOf(BIG)?.sourceUnreachable).toBe('notConnected')
-    expect(factsMock).not.toHaveBeenCalled()
-  })
-
-  it('asks again after a reload, in case the source came back', async () => {
-    factsMock.mockResolvedValueOnce({ kind: 'refused', reason: { type: 'sourceGone' } })
-    await openSuggestedOps()
-
-    await reloadGroup(BIG)
-
-    expect(reviewOf(BIG)?.sourceUnreachable).toBeNull()
-    expect(reviewOf(BIG)?.liveFacts.size).toBe(INITIAL_ROWS)
-  })
-
-  it('asks again on the next scroll when the store refused', async () => {
-    factsMock.mockResolvedValueOnce({ kind: 'refused', reason: { type: 'store', detail: 'database is locked' } })
-    await openSuggestedOps()
-    expect(reviewOf(BIG)?.liveFacts.size).toBe(0)
-
-    await showRange(BIG, 0, INITIAL_ROWS)
-
-    expect(reviewOf(BIG)?.liveFacts.size).toBe(INITIAL_ROWS)
-  })
-
-  it('asks again on the next scroll when a check threw', async () => {
-    factsMock.mockRejectedValueOnce(new Error('share went away'))
-    await openSuggestedOps()
-    expect(reviewOf(BIG)?.liveFacts.size).toBe(0)
-
-    await showRange(BIG, 0, INITIAL_ROWS)
-
-    expect(reviewOf(BIG)?.liveFacts.size).toBe(INITIAL_ROWS)
   })
 })
 
@@ -568,7 +411,7 @@ describe('approving', () => {
 
   it('runs nothing for a group the agent changed until the user reads the new version', async () => {
     await openSuggestedOps()
-    emit?.({ reason: 'amended', groupId: BIG } as SuggestionsChanged)
+    listeners.emit?.({ reason: 'amended', groupId: BIG } as SuggestionsChanged)
 
     expect(canApprove(BIG)).toBe(false)
     await approveGroup(BIG)
@@ -634,7 +477,12 @@ describe('an approval that refuses to start', () => {
   })
 
   it('gives every refusal to start a reason, not only a volume one', async () => {
-    for (const result of [{ kind: 'nothingToRun' }, { kind: 'nothingSelected' }, { kind: 'couldNotStart' }]) {
+    for (const result of [
+      { kind: 'nothingToRun' },
+      { kind: 'sourcesGone' },
+      { kind: 'nothingSelected' },
+      { kind: 'couldNotStart' },
+    ]) {
       approveMock.mockResolvedValueOnce(result)
       await openSuggestedOps()
 
@@ -757,6 +605,39 @@ describe('selection', () => {
     expect(selectionState(BIG)).toBe('all')
     expect(isOpSelected(BIG, pending(1))).toBe(true)
   })
+
+  // #1524: a row another suggestion took over shows why, never ticks, and counts for nothing.
+  describe('a row another suggestion took over', () => {
+    const superseded = { ...pending(2), status: 'superseded' } as const
+    const handled = { ...pending(3), status: 'handledElsewhere' } as const
+
+    it('is never ticked, and a click doesn’t tick it', async () => {
+      listMock.mockResolvedValue([sweep([group(BIG, 8, { totalOpCount: 10, retiredOpCount: 2 })])])
+      await openSuggestedOps()
+
+      toggleOp(BIG, superseded)
+      toggleAllOps(BIG)
+      toggleAllOps(BIG)
+
+      expect(isOpSelected(BIG, superseded)).toBe(false)
+      expect(isOpSelected(BIG, handled)).toBe(false)
+      expect(isRetiredOp(superseded)).toBe(true)
+      expect(isRetiredOp(pending(4))).toBe(false)
+    })
+
+    it('reads "all" when every row still offered is ticked, and counts only those', async () => {
+      listMock.mockResolvedValue([sweep([group(BIG, 8, { totalOpCount: 10, retiredOpCount: 2 })])])
+      await openSuggestedOps()
+      expect(selectionState(BIG)).toBe('all')
+
+      toggleAllOps(BIG)
+      toggleAllOps(BIG)
+
+      expect(reviewOf(BIG)?.selection).toMatchObject({ mode: 'allExcept' })
+      expect(approvableCount(BIG)).toBe(8)
+      expect(selectionState(BIG)).toBe('all')
+    })
+  })
 })
 
 describe('being told a group changed', () => {
@@ -769,7 +650,7 @@ describe('being told a group changed', () => {
   it('raises the notice for an amendment to a group on screen', async () => {
     await openSuggestedOps()
 
-    emit?.({ pendingGroupCount: 1, pendingOpCount: 3, groupId: BIG, reason: 'amended' })
+    listeners.emit?.({ pendingGroupCount: 1, pendingOpCount: 3, groupId: BIG, reason: 'amended' })
 
     expect(reviewOf(BIG)?.changedUnderReview).toBe(true)
   })
@@ -777,7 +658,7 @@ describe('being told a group changed', () => {
   it("stays quiet on the user's own approval of the group", async () => {
     await openSuggestedOps()
 
-    emit?.({ pendingGroupCount: 0, pendingOpCount: 0, groupId: BIG, reason: 'approved' })
+    listeners.emit?.({ pendingGroupCount: 0, pendingOpCount: 0, groupId: BIG, reason: 'approved' })
 
     expect(reviewOf(BIG)?.changedUnderReview).toBe(false)
   })
@@ -786,7 +667,7 @@ describe('being told a group changed', () => {
     listMock.mockResolvedValue([sweep([group(7, 3), group(8, 3)])])
     await openSuggestedOps()
 
-    emit?.({ pendingGroupCount: 2, pendingOpCount: 9, groupId: 8, reason: 'amended' })
+    listeners.emit?.({ pendingGroupCount: 2, pendingOpCount: 9, groupId: 8, reason: 'amended' })
 
     expect(reviewOf(7)?.changedUnderReview).toBe(false)
     expect(reviewOf(8)?.changedUnderReview).toBe(true)
@@ -795,7 +676,7 @@ describe('being told a group changed', () => {
   it('stays quiet for a whole sweep landing, which names no group', async () => {
     await openSuggestedOps()
 
-    emit?.({ pendingGroupCount: 3, pendingOpCount: 20, groupId: null, reason: 'proposed' })
+    listeners.emit?.({ pendingGroupCount: 3, pendingOpCount: 20, groupId: null, reason: 'proposed' })
 
     expect(reviewOf(BIG)?.changedUnderReview).toBe(false)
   })
@@ -804,7 +685,7 @@ describe('being told a group changed', () => {
     await openSuggestedOps()
     closeSuggestedOps()
 
-    expect(emit).toBeNull()
+    expect(listeners.emit).toBeNull()
   })
 })
 
@@ -852,7 +733,7 @@ describe('a group that changed under the review', () => {
   it('reloads on request, and keeps what the user turned off', async () => {
     await openSuggestedOps()
     toggleOp(BIG, pending(2))
-    emit?.({ pendingGroupCount: 1, pendingOpCount: 3, groupId: BIG, reason: 'amended' })
+    listeners.emit?.({ pendingGroupCount: 1, pendingOpCount: 3, groupId: BIG, reason: 'amended' })
     pageMock.mockClear()
 
     await reloadGroup(BIG)
@@ -993,81 +874,6 @@ describe('closing', () => {
     await openSuggestedOps()
 
     expect(isOpSelected(BIG, pending(1))).toBe(true)
-  })
-})
-
-describe('a file that’s gone', () => {
-  /** Live facts that say op 3 is gone and op 5's new name is taken, the rest present and free. */
-  function factsSaying() {
-    factsMock.mockImplementation(({ offset, limit }) =>
-      Promise.resolve({
-        kind: 'facts',
-        facts: Array.from({ length: limit }, (_, i) => {
-          const opId = offset + i
-          return {
-            opId,
-            state: opId === 3 ? { kind: 'missing' } : { kind: 'present', size: 2048, modified: 1_790_000_000 },
-            newName: opId === 5 ? 'taken' : null,
-          }
-        }),
-      }),
-    )
-  }
-
-  it('reads unticked, can’t be ticked back on, and counts for nothing', async () => {
-    factsSaying()
-    await openSuggestedOps()
-    const gone = opAt(BIG, 3)
-    if (!gone) throw new Error('row 3 is held')
-
-    expect(isOpMissing(BIG, gone)).toBe(true)
-    expect(isOpSelected(BIG, gone)).toBe(false)
-    expect(approvableCount(BIG)).toBe(60_000 - 1)
-    toggleOp(BIG, gone)
-    expect(isOpSelected(BIG, gone)).toBe(false)
-    expect(approvableCount(BIG)).toBe(60_000 - 1)
-  })
-
-  it('goes out turned off, as a flip over the stored ticks', async () => {
-    factsSaying()
-    await openSuggestedOps()
-
-    await approveGroup(BIG)
-
-    expect(approveMock).toHaveBeenCalledWith({
-      groupId: BIG,
-      revision: 1,
-      selection: { mode: 'fromStored', excludeOpIds: [3], includeOpIds: [] },
-    })
-  })
-
-  it('stays out after select all, and isn’t double-counted after select none', async () => {
-    factsSaying()
-    await openSuggestedOps()
-    toggleAllOps(BIG) // all → none
-    expect(approvableCount(BIG)).toBe(0)
-    toggleAllOps(BIG) // none → all
-    expect(approvableCount(BIG)).toBe(60_000 - 1)
-    expect(selectionState(BIG)).toBe('all')
-
-    await approveGroup(BIG)
-
-    expect(approveMock).toHaveBeenCalledWith({
-      groupId: BIG,
-      revision: 1,
-      selection: { mode: 'allExcept', opIds: [3] },
-    })
-  })
-
-  it('marks a row whose new name is already taken where it lands (#774)', async () => {
-    factsSaying()
-    await openSuggestedOps()
-    const taken = opAt(BIG, 5)
-    const free = opAt(BIG, 4)
-    if (!taken || !free) throw new Error('rows are held')
-
-    expect(isNewNameTaken(BIG, taken)).toBe(true)
-    expect(isNewNameTaken(BIG, free)).toBe(false)
   })
 })
 

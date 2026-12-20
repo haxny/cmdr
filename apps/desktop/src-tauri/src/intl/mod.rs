@@ -5,11 +5,11 @@
 //! can read US English and live in Sweden, and System Settings keeps those apart
 //! on purpose.
 //!
-//! The language half is this file: macOS hands us an ORDERED list of languages
-//! the user reads (`system_strings::apple_languages`, macOS-only), and given the
-//! catalogs we actually ship, one of them is the answer. The region half is
-//! `format_locale.rs`, which composes the tag the webview can't work out for
-//! itself. [`get_os_locales`] hands both over at once.
+//! The language half is this file: macOS and Windows hand us an ORDERED list of
+//! languages the user reads (`platform/`), and given the catalogs we actually
+//! ship, one of them is the answer. The region half is `format_locale.rs`, which
+//! composes the tag the webview can't work out for itself from what `platform/`
+//! reads. [`get_os_locales`] hands both over at once.
 //!
 //! The answers live in Rust rather than in the frontend because two of the
 //! language half's three consumers run before the webview exists: the native
@@ -45,6 +45,7 @@ mod macos_fallback_test;
 pub(crate) mod native_strings;
 #[cfg(not(test))]
 mod native_strings;
+mod settings_window_name;
 
 pub use live_locale::observe_os_locale_changes;
 /// The catalog the native surfaces open while the user hasn't pinned a language. Distinct from
@@ -54,6 +55,7 @@ pub(crate) use platform::os_ui_locale;
 // `live_locale.rs`, one module down, and re-exporting it would leave a dead
 // public name on every platform that has no live-locale observer.
 pub use native_strings::{active_locale, menu_t, menu_t_with, set_language_preference};
+pub(crate) use settings_window_name::settings_window_name_en;
 
 /// One catalog we ship, plus the CLDR facts the resolver needs.
 ///
@@ -135,12 +137,9 @@ pub fn get_os_locales() -> OsLocales {
 /// visible. Where the OS has no preference list and no region override (Linux), both are `None`,
 /// so the webview's own default stands: WebKit reads the same session environment the desktop
 /// does.
-///
-/// The format half goes through `format_locale` rather than being answered here, so that module
-/// keeps ONE answer per platform.
 pub(crate) fn resolved_os_locales() -> OsLocales {
     OsLocales {
         ui: platform::webview_ui_locale(),
-        format: format_locale::resolved_format_locale(),
+        format: platform::format_locale(),
     }
 }

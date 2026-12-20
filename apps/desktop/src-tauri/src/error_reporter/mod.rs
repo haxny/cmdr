@@ -1,6 +1,6 @@
 //! Error reporter: builds a privacy-redacted zip bundle of recent logs + manifest and
-//! (optionally) uploads it to the ingestion server. Used by the user-initiated flow in
-//! Phase 4 and, later, by the auto-send flow in Phase 5.
+//! (optionally) uploads it to the ingestion server. Used by the user-initiated flow
+//! (Flow A) and the auto-send flow (Flow B).
 //!
 //! The bundle layout is:
 //!
@@ -36,7 +36,7 @@
 use crate::config;
 use crate::logging;
 use crate::server_request::ServerRequestError;
-use chrono::Utc;
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use std::sync::OnceLock;
 use std::time::Duration;
@@ -135,7 +135,7 @@ pub fn report_error(target: &str, message: &str, backtrace: &dyn std::fmt::Displ
 /// live in [`crate::short_id`] so the crash reporter can reuse them.
 const SHORT_ID_PREFIX: &str = "ERR";
 
-/// Flavor of the bundle, kept separate so Phase 5's auto-sender can share the same builder.
+/// Flavor of the bundle, kept separate so Flow B's auto-sender shares the same builder.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "lowercase")]
 pub enum BundleKind {
@@ -183,7 +183,7 @@ impl BuildMode {
 #[derive(Debug, Clone, Copy)]
 pub enum BundleScope {
     Recent { window: Duration },
-    Window { first_error_at: chrono::DateTime<Utc> },
+    Window { first_error_at: Timestamp },
 }
 
 impl BundleScope {
@@ -343,6 +343,10 @@ pub struct BundleManifest {
     pub build_mode: BuildMode,
     pub app_version: String,
     pub os_version: String,
+    /// `macos` / `windows` / `linux` ([`crate::platform::os_name`]). A manifest from before this
+    /// field reads as this machine's OS.
+    #[serde(default = "crate::platform::os_name")]
+    pub os: String,
     pub arch: String,
     pub active_settings: ResolvedSettings,
     /// The hand-picked settings that change what Cmdr does (type-to-jump mode, conflict policy,
@@ -627,10 +631,20 @@ pub fn save_bundle_to_disk<R: tauri::Runtime>(
     bundle: &BuiltBundle,
 ) -> Result<std::path::PathBuf, String> {
     let dir = config::resolved_app_data_dir(app)?;
-    let timestamp = Utc::now().format("%Y%m%dT%H%M%SZ");
-    let path = dir.join(format!("error-report-{timestamp}.zip"));
-    std::fs::write(&path, &bundle.zip_bytes).map_err(|e| format!("write report bundle: {e}"))?;
+    write_saved_bundle(&dir, Timestamp::now(), &bundle.zip_bytes).map_err(|e| format!("write report bundle: {e}"))
+}
+
+/// Writes `zip_bytes` to `<dir>/error-report-<timestamp>.zip`, owner-only like the preview of the
+/// same bundle (`cmdr_fs::private_file`).
+fn write_saved_bundle(dir: &std::path::Path, at: Timestamp, zip_bytes: &[u8]) -> std::io::Result<std::path::PathBuf> {
+    let path = dir.join(report_file_name(at));
+    cmdr_fs::private_file::write_atomically(&path, zip_bytes)?;
     Ok(path)
+}
+
+/// `error-report-<UTC, to the second>.zip`, for example `error-report-20270115T080000Z.zip`.
+fn report_file_name(at: Timestamp) -> String {
+    format!("error-report-{}.zip", at.strftime("%Y%m%dT%H%M%SZ"))
 }
 
 // --- Helpers shared between bundle_builder and the manifest assembly ---

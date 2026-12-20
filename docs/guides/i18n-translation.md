@@ -83,13 +83,16 @@ branch takes its own OS's term. The rule and the branch-to-OS map are canonical 
    `../i18n/translation-learnings.md` § "Quoting a macOS UI label".
 2. **Each branch takes its own OS's term; a plain value takes the macOS one where the OSes split.** Per branch:
    - `macos` mines `<tag>/macOS/`, and the Finder term wins: pt-BR delete = "Apagar" (Finder), German move = "Bewegen"
-     (Finder). This branch is already translated almost everywhere: leave it as it is.
+     (Finder). This branch is already translated almost everywhere: leave it as it is unless it's wrong
+     (translator-instructions, Per-OS values).
    - `windows` mines `<tag>/microsoft-terminology/` and `<tag>/microsoft-style-guides/`, and the Microsoft term wins:
      pt-BR "Excluir" is right THERE. Mirror the English branch's register (Trash: "Delete" as a label, "the Recycle Bin"
      in a sentence; Quit: "Exit" as an action, "close" in narration; `docs/style-guide.md` § "Platform vocabulary").
-   - `other` (Linux) mines `<tag>/gnome-nautilus/`, `<tag>/kde-dolphin/`, and `<tag>/xfce-thunar/` and picks the word
-     they share, or the desktop-neutral one where they split. Desktop-specific words (GNOME's, KDE's) wait for the
-     per-desktop value (Windows port plan task 59).
+   - `linuxGnome` (Linux on GNOME) mines `<tag>/gnome-nautilus/` and `linuxKde` (Linux on KDE Plasma)
+     `<tag>/kde-dolphin/`, each taking that desktop's own word: the English branch names the desktop's app (Files,
+     Dolphin, Passwords and Keys, KDE Wallet), so translate it the way that desktop's catalog does.
+   - `other` (every other Linux desktop) mines `<tag>/gnome-nautilus/`, `<tag>/kde-dolphin/`, and `<tag>/xfce-thunar/`
+     and picks the word they share, or the desktop-neutral one where they split.
    - A plain value shows on every OS: the word the OSes share, else the macOS Finder term, with the key logged in
      `docs/i18n/source-queue.md` as needing a per-OS value. The Microsoft entry is then a tiebreak below macOS. (Same
      shape as the formality trap in `../i18n/reference-pile/how-to-mine.md` § "Source-quality traps", trap 5.)
@@ -211,6 +214,22 @@ the `note` of the term's `terms.json` entry, naming both keys.
 `desktop-i18n-aria-label` (`pnpm check i18n-aria`) enforces it. A pair counts only when English's own `fooAria` already
 contains `foo`, so there's nothing to allowlist: if it fires, the translation genuinely broke it. It's warn-only while
 `de`, `es`, `pt`, and `zh` still carry known breaks.
+
+## A quote must copy the label it names, unless it names another app's
+
+Text that quotes a button or setting ("Click “Don’t show again”") must carry that label exactly as your catalog writes
+it, or the reader hunts for a control that doesn't exist. `desktop-i18n-quoted-labels` (`pnpm check i18n-quoted-labels`,
+warn-only) pairs the quote with every key whose whole English value is the quoted text, and checks each OS branch.
+
+That pairing has one false positive: a quote naming ANOTHER app's own control on one OS, whose English happens to match
+a Cmdr key. The `windows` branch of `errors.write.fileLocked.suggestion` quotes File Explorer's “Read-only” checkbox, so
+Czech writes Microsoft's „Jen pro čtení“, while Cmdr's own `errors.listing.readOnly.title` is Apple's `Jen ke čtení`.
+Copying Cmdr's label there would send the reader after a checkbox Windows doesn't have. Record such a quote in
+`apps/desktop/scripts/i18n-quoted-labels-allowlist.json`, under `otherAppLabels.<tag>`, as one entry naming the `key`,
+the `platform` branch (`macos`, `windows`, `linuxGnome`, `linuxKde`, or `linux`), the quoted English `label`, and a
+`reason` citing where the other app's word comes from. A blank reason doesn't count, and an entry that silences nothing
+is itself a finding ("stale exemption … drop it"), so delete it when the quote changes. A quote of a Cmdr label never
+qualifies: fix the quote instead.
 
 ## Deliberately-identical strings (the `sameAsSourceJustification` field)
 
@@ -371,12 +390,12 @@ The routine maintenance loop, run for every change that adds or edits user-facin
 one branch's English leaves every branch translated but the key stale; the brief's word diff against the previous
 English shows which branch moved, and only that one is redone. Work it branch by branch under
 `docs/i18n/translator-instructions.md` (Per-OS values): translate only the English branches, each in its own OS's words,
-and leave the `macos` branch alone (`macos-copy-unchanged.test.ts` holds it; a WRONG macOS text has one reviewed way
-out, an accepted change `pnpm i18n:apply` records from a `macosChangeReason`, under that same Per-OS values rule). The
-stale hash is whole-value, so a key is stamped only once EVERY branch is in the language; a half-translated key stays on
-the worklist (`pnpm i18n:apply` writes it and leaves the stamp, naming the branches still English). A collapsed
-`.mac`/`.other` pair is the same: its survivor key's `macos` branch is the old `.mac` translation. The brief's per-key
-"Per-OS value" note names each branch's OS and pile folders.
+and leave the `macos` branch alone unless it's wrong (no test holds it; a fix there is an ordinary translation edit with
+the reason in the commit message, under that same Per-OS values rule). The stale hash is whole-value, so a key is
+stamped only once EVERY branch is in the language; a half-translated key stays on the worklist (`pnpm i18n:apply` writes
+it and leaves the stamp, naming the branches still English). A collapsed `.mac`/`.other` pair is the same: its survivor
+key's `macos` branch is the old `.mac` translation. The brief's per-key "Per-OS value" note names each branch's OS and
+pile folders.
 
 ### Write placeholder strings to be restructurable
 
@@ -446,17 +465,21 @@ grammar, native typography, escalating source problems). Those live in `docs/i18
 `style.md`. Flags, sections, and the blind-run mode: `docs/i18n/termbase.md` § Tooling.
 
 **Closing the loop.** Every translator report ends with a Source feedback section (weak descriptions, missing
-screenshots, ambiguous English, proposed cross-language rules), and each item also lands in `docs/i18n/source-queue.md`.
-The lead resolves the queue with David (fixing the English, the description, or the shared docs) and deletes each entry
-once it's resolved. A locale's own files never carry a workaround for an English problem. The report's second section,
-Process feedback, lists every script the translator wrote and every workaround it needed, and lands under that heading
-in the same queue: the lead reads it after each wave, since two translators writing the same script is a missing tool
-(`docs/guides/multi-agent-refactors.md` § Fan-out sweeps).
+screenshots, a screenshot that doesn't show its string, ambiguous English, proposed cross-language rules), and each item
+also lands in `docs/i18n/source-queue.md`. The lead resolves the queue with David (fixing the English, the description,
+or the shared docs) and deletes each entry once it's resolved. A locale's own files never carry a workaround for an
+English problem. The report's second section, Process feedback, lists every script the translator wrote and every
+workaround it needed, and lands under that heading in the same queue: the lead reads it after each wave, since two
+translators writing the same script is a missing tool (`docs/guides/multi-agent-refactors.md` § Fan-out sweeps).
 
 **The tools a translator runs** (in `apps/desktop`; flags in `docs/i18n/termbase.md` § Tooling): `pnpm i18n:brief`
 (read), `pnpm i18n:apply` (write values, stamped and validated), `pnpm i18n:apply-terms` (write the termbase),
-`pnpm i18n:term` (a word's senses and rulings), `pnpm i18n:pile` (the reference pile), and `pnpm i18n:check-locale`
-(check). The instructions forbid homemade catalog- or termbase-writing scripts.
+`pnpm i18n:term` (a word's senses and rulings), `pnpm i18n:pile` (the reference pile),
+`pnpm i18n:values --lang <tag> --keys <keys>` (read-only: those keys' current values, branch by branch beside the
+English, stale ones marked; `--stale` picks every stale key; the small view to read before or instead of a big per-OS
+brief), and `pnpm i18n:check-locale` (check). The instructions forbid homemade catalog- or termbase-writing scripts. The
+lead runs `pnpm i18n:pile-fetch` once per pile refresh: it puts the GNOME and KDE desktop catalogs (Seahorse, GNOME
+Settings, KDE Wallet, KStandardAction, System Settings and its KCMs) into the pile for all 13 languages.
 
 **Translators run on Opus** (`model: 'opus'` on each translator agent), whatever model the lead runs on: a fan-out is
 dozens of runs reading 100k-token briefs, and the top-tier model costs far more there for no better translation (David,

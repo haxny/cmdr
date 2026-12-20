@@ -1,6 +1,6 @@
-use super::test_support::FakeIndex;
 use super::*;
 use crate::file_system::volume::drive_release::IndexDoor;
+use crate::file_system::volume::eject::fake_index::FakeIndex;
 use std::time::Instant;
 
 /// Well past `RESUME_SETTLE`, so a resume batch's quiet period is over.
@@ -11,7 +11,7 @@ fn mounted(path: &str, whole_unit: u32) -> MountedVolume {
         bsd_name: format!("disk{whole_unit}s1"),
         whole_unit,
         volume_uuid: None,
-        path: PathBuf::from(path),
+        path: crate::volumes::os_mount_path(path).to_path_buf(),
     }
 }
 

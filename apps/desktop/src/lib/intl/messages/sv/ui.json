@@ -16,6 +16,10 @@
   "@ui.menuBar.label": {
     "sourceHash": "2d9de7e"
   },
+  "ui.mainMenu.label": "Huvudmeny",
+  "@ui.mainMenu.label": {
+    "sourceHash": "45c892d"
+  },
   "ui.demoDrop.overBudget": "Demoversionen tar emot upp till {budgetText} av dina filer per besök, så {countText} {count, plural, one {objekt} other {objekt}} kom inte med.",
   "@ui.demoDrop.overBudget": {
     "sourceHash": "9a11992"
@@ -23,6 +27,34 @@
   "ui.demoArchive.notBrowsable": "Du kan inte gå in i arkiv i den här demoversionen. I den riktiga appen kan du bläddra i, redigera och extrahera arkiv samt komprimera filer.",
   "@ui.demoArchive.notBrowsable": {
     "sourceHash": "760091f"
+  },
+  "ui.demoDesktopOnly.filePicker": "Den här demoversionen kan inte öppna datorns filväljare. I den riktiga appen öppnas en, så att du kan välja en fil eller mapp.",
+  "@ui.demoDesktopOnly.filePicker": {
+    "sourceHash": "8a28292"
+  },
+  "ui.demoDesktopOnly.revealFolder": "Den här demoversionen kan inte öppna mappar på din dator. I den riktiga appen visas mappen i din filhanterare.",
+  "@ui.demoDesktopOnly.revealFolder": {
+    "sourceHash": "27ef83e"
+  },
+  "ui.demoDesktopOnly.quit": "Den här demoversionen körs i en webbläsarflik, så den kan inte avslutas. Stäng fliken när du är klar.",
+  "@ui.demoDesktopOnly.quit": {
+    "sourceHash": "c971af5"
+  },
+  "ui.demoQuestion.no": "Nej",
+  "@ui.demoQuestion.no": {
+    "sourceHash": "1ea442a"
+  },
+  "ui.demoQuestion.yes": "Ja",
+  "@ui.demoQuestion.yes": {
+    "sourceHash": "85a39ab"
+  },
+  "ui.demoWindow.maximize": "Maximera",
+  "@ui.demoWindow.maximize": {
+    "sourceHash": "fba6c2c"
+  },
+  "ui.demoWindow.restore": "Återställ",
+  "@ui.demoWindow.restore": {
+    "sourceHash": "a76e13b"
   },
   "ui.popover.defaultAriaLabel": "Alternativ",
   "@ui.popover.defaultAriaLabel": {

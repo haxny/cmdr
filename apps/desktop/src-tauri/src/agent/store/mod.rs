@@ -42,17 +42,17 @@ pub use inbox::{StoredInboxRow, clear_inbox, load_inbox, load_inbox_row, replace
 pub use migrations::{MIGRATIONS, Migration, run_migrations};
 pub use query::{
     ConversationCost, ConversationDetail, ConversationRow, CostDay, CostRecord, CostSummary, StoredContent,
-    StoredMessage, append_message, archive_conversation, conversation_context_usage, conversation_cost,
-    conversation_last_chat_memory, conversation_last_model, cost_summary, create_conversation, delete_conversation,
-    discard_conversation_keeping_cost, get_conversation, last_seq, list_conversations, list_messages,
-    proactive_tokens_for_day, quiet_wakes_conversation, record_cost, rename_conversation,
+    StoredMessage, about_this_conversation, append_message, archive_conversation, conversation_context_usage,
+    conversation_cost, conversation_last_chat_memory, conversation_last_model, cost_summary, create_conversation,
+    delete_conversation, discard_conversation_keeping_cost, get_conversation, last_seq, list_conversations,
+    list_messages, proactive_tokens_for_day, quiet_wakes_conversation, record_cost, rename_conversation,
     set_conversation_context_usage, set_conversation_last_chat_memory, set_conversation_last_model,
 };
 pub use search::{ConversationSearchHit, SnippetPart, sanitize_fts_query, search_conversations};
 pub use turns::{TurnContext, row_and_rest_of_turn, turn_context, turn_opener_at};
 pub use wake_place::WakePlace;
 
-/// The durable store's file name in the app data dir. Peer to `operation-log.db`.
+/// The durable store's filename in the app data dir. Peer to `operation-log.db`.
 pub const MAIN_DB_FILE: &str = "main.db";
 
 /// Resolve the `main.db` path inside `data_dir`.
@@ -192,12 +192,12 @@ impl AgentStore {
         if db_path.exists()
             && crate::state_recovery::set_aside(db_path, crate::state_recovery::StateFile::ChatHistory).is_none()
         {
-            std::fs::remove_file(db_path)?;
+            // Through `sqlite_util`, which closes any cached read connection first:
+            // Windows refuses to delete an open file (#1226).
+            cmdr_fs::sqlite_util::delete_database(db_path)?;
         }
-        for sidecar in [db_path.with_extension("db-wal"), db_path.with_extension("db-shm")] {
-            if sidecar.exists() {
-                let _ = std::fs::remove_file(&sidecar);
-            }
+        if let Err(e) = cmdr_fs::sqlite_util::delete_sidecars(db_path) {
+            log::warn!(target: "agent_store", "a sidecar of the set-aside main.db stayed: {e}");
         }
         Self::try_open(db_path)
     }

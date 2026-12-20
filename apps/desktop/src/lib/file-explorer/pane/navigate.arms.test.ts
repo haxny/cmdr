@@ -67,6 +67,29 @@ describe('pinned-tab fork (L7 — unified, both arms)', () => {
     expect(active.path).toBe('/Volumes/Ext')
   })
 
+  it('opening a server from the Servers list on a pinned tab opens its share list in a NEW unpinned tab', () => {
+    // Pinned means pinned: a share list is a new path like any folder, so the Servers list stays put.
+    h = makeHarness({ left: { path: 'smb://', volumeId: 'network' } })
+    getActiveTab(h.mgr('left')).pinned = true
+    const pinnedId = getActiveTab(h.mgr('left')).id
+
+    navigate(
+      {
+        pane: 'left',
+        to: { selectVolume: { volumeId: 'network', path: 'smb://testnas' } },
+        source: 'user',
+        exact: true,
+      },
+      h.deps,
+    )
+
+    expect(h.mgr('left').tabs.find((t) => t.id === pinnedId)?.path).toBe('smb://')
+    const active = getActiveTab(h.mgr('left'))
+    expect(active.id).not.toBe(pinnedId)
+    expect(active.pinned).toBe(false)
+    expect(active).toMatchObject({ volumeId: 'network', path: 'smb://testnas' })
+  })
+
   it('at MAX_TABS_PER_PANE a pinned path landing commits in-place and toasts "Tab limit reached"', () => {
     const mgr = h.mgr('left')
     getActiveTab(mgr).pinned = true
@@ -268,12 +291,11 @@ describe('history walk ({ history } arm)', () => {
     if (result.status === 'started') await result.settled
   })
 
-  it('back across volumes switches the pane volume and restores a network host', () => {
+  it('back across volumes lands on the share list the entry names', () => {
     const mgr = h.mgr('left')
-    const host = { id: 'srv', name: 'srv', hostname: 'srv.local', port: 445 }
     getActiveTab(mgr).history = {
       stack: [
-        { volumeId: 'network', path: 'smb://', networkHost: host },
+        { volumeId: 'network', path: 'smb://srv' },
         { volumeId: 'root', path: '/Users/me/deep' },
       ],
       currentIndex: 1,
@@ -284,10 +306,12 @@ describe('history walk ({ history } arm)', () => {
     navigate({ pane: 'left', to: { history: 'back' }, source: 'user' }, h.deps)
 
     expect(h.tab('left').volumeId).toBe('network')
-    expect(h.tab('left').path).toBe('smb://')
-    expect(h.paneState.left.paneRef?.setNetworkHost).toHaveBeenCalledWith(host)
-    // The servers hub has no rows of its own to put a cursor on.
-    expect(h.paneState.left.paneRef?.restoreHistoryCursor).not.toHaveBeenCalled()
+    expect(h.tab('left').path).toBe('smb://srv')
+    // The `network` volume lists like any other, so its history entry restores the cursor too.
+    expect(h.paneState.left.paneRef?.restoreHistoryCursor).toHaveBeenCalledWith({
+      path: 'smb://srv',
+      cursor: undefined,
+    })
   })
 })
 
@@ -332,6 +356,37 @@ describe('{ location } arm — self-routing by volume', () => {
     expect(h.lastUsedRecords).toContainEqual({ volumeId: 'root', path: '/Users/me/sub' })
   })
 
+  // #1385: a resolver can name a volume for a path below a root its row doesn't show (a
+  // share's second mount, `/Volumes/Ext-1`). In place, the listing landed and was dropped
+  // as foreign, so the pane showed one folder while its tab held another; committed as
+  // `(ext, /Volumes/Ext-1/…)`, every operation read the path against `/Volumes/Ext` and a
+  // copy aimed at the wrong folder. The path goes on the listed volume that holds it.
+  it('a path off its volume row goes on the listed volume holding it, never split from it', () => {
+    h = makeHarness({ left: { path: '/Volumes/Ext/docs', volumeId: 'ext' } })
+    const result = navigate(
+      { pane: 'left', to: { goTo: { volumeId: 'ext', path: '/Volumes/Ext-1/docs/sub' } }, source: 'user' },
+      h.deps,
+    )
+    expect(result.status).toBe('started')
+    expect(h.tab('left')).toMatchObject({ volumeId: 'root', path: '/Volumes/Ext-1/docs/sub' })
+  })
+
+  it('a pane already on the holding volume takes such a path in place', () => {
+    h = makeHarness({ left: { path: '/Users/me', volumeId: 'root' } })
+    navigate({ pane: 'left', to: { goTo: { volumeId: 'ext', path: '/Volumes/Ext-1/docs' } }, source: 'user' }, h.deps)
+    expect(h.paneState.left.paneRef?.navigateToPath).toHaveBeenCalledWith('/Volumes/Ext-1/docs', undefined)
+    expect(h.tab('left').volumeId).toBe('root')
+  })
+
+  it('keeps a volume no row names as asked (a share nobody mapped)', () => {
+    h = makeHarness({ left: { path: '/Users/me', volumeId: 'root' } })
+    navigate(
+      { pane: 'left', to: { goTo: { volumeId: 'smb-unlisted', path: '/Volumes/unlisted/x' } }, source: 'user' },
+      h.deps,
+    )
+    expect(h.tab('left')).toMatchObject({ volumeId: 'smb-unlisted', path: '/Volumes/unlisted/x' })
+  })
+
   it('a pinned tab forks a new unpinned tab on the { location } cross-volume switch', () => {
     h = makeHarness({ left: { path: '/testshare/share', volumeId: 'testshare' } })
     getActiveTab(h.mgr('left')).pinned = true
@@ -372,22 +427,26 @@ describe('{ volumeId, path } volume-(re)select — ALWAYS the switch arm (guards
     expect(h.paneState.left.paneRef?.navigateToPath).not.toHaveBeenCalled()
   })
 
-  it('re-selecting Network from inside a host clears the host, so the pane lands on the host list', () => {
-    h = makeHarness({ left: { path: 'smb://', volumeId: 'network' } })
+  it('selecting Servers from a share list lands on the Servers list, never on a better path (#324)', async () => {
+    // The other pane on a share list would be a "valid other-pane path" to the correction,
+    // which would then probe it (a dial) and move this pane onto that server's listing.
+    h = makeHarness({
+      left: { path: 'smb://testnas', volumeId: 'network' },
+      right: { path: 'smb://attic', volumeId: 'network' },
+    })
 
-    navigate({ pane: 'left', to: { selectVolume: { volumeId: 'network', path: 'smb://' } }, source: 'user' }, h.deps)
+    // As the real correction answers: the other pane's path on the same volume, unless `exact`.
+    h.determineNavigationPath.mockImplementation((args: { exact?: boolean; targetPath: string }) =>
+      Promise.resolve(args.exact ? args.targetPath : 'smb://attic'),
+    )
+    const result = navigate(
+      { pane: 'left', to: { selectVolume: { volumeId: 'network', path: 'smb://' } }, source: 'user' },
+      h.deps,
+    )
+    if (result.status === 'started') await result.corrected
 
-    // Pre-fix the pane kept its open host, so `select_volume Network` was a silent
-    // no-op: the share list (or a mount-error pane) stayed up and the MCP tool
-    // timed out waiting for the volume name to drop back to plain "Network".
-    expect(h.paneState.left.paneRef?.setNetworkHost).toHaveBeenCalledWith(null)
-  })
-
-  it('switching to a non-network volume leaves the network host alone (the pane clears it itself)', () => {
-    h = makeHarness({ left: { path: 'smb://', volumeId: 'network' } })
-
-    navigate({ pane: 'left', to: { selectVolume: { volumeId: 'ext', path: '/Volumes/Ext' } }, source: 'user' }, h.deps)
-
-    expect(h.paneState.left.paneRef?.setNetworkHost).not.toHaveBeenCalled()
+    expect(h.tab('left').path).toBe('smb://')
+    // Asked as `exact`, so it answers the Servers list itself and probes nothing.
+    for (const [args] of h.determineNavigationPath.mock.calls) expect(args).toMatchObject({ exact: true })
   })
 })

@@ -18,6 +18,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, ListedFolder, PathArithmetic};
 use cmdr_fs::ignore_poison::IgnorePoison;
 
 use super::host::EngineHost;
@@ -176,8 +177,10 @@ impl<'a> NameCandidates<'a> {
 
     /// The candidate to try right now.
     pub(super) fn current(&self) -> PathBuf {
-        self.parent
-            .join(numbered_name(&self.base, self.extension.as_deref(), self.counter))
+        sibling_in(
+            self.parent,
+            &numbered_name(&self.base, self.extension.as_deref(), self.counter),
+        )
     }
 
     /// Moves past a candidate the caller found taken.
@@ -188,6 +191,72 @@ impl<'a> NameCandidates<'a> {
     /// How many candidates this search has already rejected.
     pub(super) fn attempts(&self) -> u32 {
         self.counter.saturating_sub(self.start)
+    }
+}
+
+/// [`NameCandidates`] over an app path (the volume namer's): the same base,
+/// extension, and counter, split and joined by the app path's own arithmetic, so a
+/// POSIX server's `a\b.txt` numbers as `a\b (1).txt` beside it on every host, where
+/// Windows' `Path` split it into `b (1).txt` inside `a` (#1470). The stem and
+/// extension read as the lossy text `Path` read them (`caf\u{FFFD}` for a Linux name
+/// that isn't UTF-8, #1316), so every other name numbers byte for byte as before.
+pub(super) struct AppNameCandidates<'a> {
+    parent: &'a AppPath,
+    base: String,
+    extension: Option<String>,
+    counter: u32,
+    start: u32,
+}
+
+impl<'a> AppNameCandidates<'a> {
+    /// Candidates for a FILE, as [`NameCandidates::for_file`].
+    pub(super) fn for_file(path: &'a AppPath) -> Self {
+        let stem = path.file_stem().map(lossy).unwrap_or_default();
+        let extension = path.extension().map(lossy);
+        Self::from_parts(path, stem, extension)
+    }
+
+    /// Candidates for a DIRECTORY, as [`NameCandidates::for_directory`].
+    pub(super) fn for_directory(path: &'a AppPath) -> Self {
+        let name = path.file_name().map(lossy).unwrap_or_default();
+        Self::from_parts(path, name, None)
+    }
+
+    fn from_parts(path: &'a AppPath, stem: String, extension: Option<String>) -> Self {
+        let (base, counter) = split_sequence(&stem);
+        Self {
+            parent: path.parent().unwrap_or(path),
+            base: base.to_string(),
+            extension,
+            counter,
+            start: counter,
+        }
+    }
+
+    /// The candidate to try right now; `None` when the folder can't hold it (a
+    /// drive folder and a name holding `\`), which no other candidate fixes.
+    pub(super) fn current(&self) -> Option<AppPathBuf> {
+        let name = numbered_name(&self.base, self.extension.as_deref(), self.counter);
+        let name = AppName::from_listed_text(&name).ok()?;
+        ListedFolder::new(self.parent).join(&name).ok()
+    }
+
+    /// Moves past a candidate the caller found taken.
+    pub(super) fn advance(&mut self) {
+        self.counter = self.counter.saturating_add(1);
+    }
+
+    /// How many candidates this search has already rejected.
+    pub(super) fn attempts(&self) -> u32 {
+        self.counter.saturating_sub(self.start)
+    }
+}
+
+/// An app-spelled name part as the lossy text `Path`'s `to_string_lossy` gave it.
+fn lossy(part: &str) -> String {
+    match cmdr_fs::app_path::unescape_bytes(part) {
+        Ok(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
+        Err(_) => part.to_owned(),
     }
 }
 
@@ -283,18 +352,63 @@ pub(super) const RESCUE_NAME_ATTEMPTS: u32 = 8;
 /// displaced-original rescue (`overwrite::DisplacedEntry::keep_as_recovered_sibling`)
 /// both start here, so a person meets one convention rather than two. When it's
 /// taken, both continue the house ` (N)` series off it through
-/// [`NameCandidates`].
+/// [`NameCandidates`]. The volume rescue takes [`recovered_sibling_app`].
 pub(super) fn recovered_sibling(orig: &Path) -> PathBuf {
     let parent = orig.parent().unwrap_or(Path::new(""));
     let stem = orig.file_stem().map(|s| s.to_string_lossy().to_string());
     let name = match (stem, orig.extension()) {
         (Some(stem), Some(ext)) => format!("{stem}{RECOVERED_SUFFIX}.{}", ext.to_string_lossy()),
         (Some(stem), None) => format!("{stem}{RECOVERED_SUFFIX}"),
-        // A path with no file name at all can't be helped; the caller's rename
+        // A path with no filename at all can't be helped; the caller's rename
         // will fail and report where the data actually is.
         (None, _) => format!("cmdr{RECOVERED_SUFFIX}"),
     };
-    parent.join(name)
+    sibling_in(parent, &name)
+}
+
+/// [`recovered_sibling`] for a path on a volume, split and joined by the app path's own
+/// arithmetic, so a POSIX server's `/dir/a\b.txt` rescues as `/dir/a\b (recovered).txt`
+/// on every host, where Windows' `Path` split it into `/dir/a/b (recovered).txt`, another
+/// folder. The stem and extension read as the lossy text `Path` read them, so every other
+/// name rescues byte for byte as before. `None` when the folder can't hold the name (a
+/// drive folder and a name holding `\`), which no ` (N)` fixes.
+pub(super) fn recovered_sibling_app(orig: &AppPath) -> Option<AppPathBuf> {
+    let parent = orig.parent().unwrap_or(orig);
+    let name = match (orig.file_stem().map(lossy), orig.extension()) {
+        (Some(stem), Some(ext)) => format!("{stem}{RECOVERED_SUFFIX}.{}", lossy(ext)),
+        (Some(stem), None) => format!("{stem}{RECOVERED_SUFFIX}"),
+        (None, _) => format!("cmdr{RECOVERED_SUFFIX}"),
+    };
+    ListedFolder::new(parent)
+        .join(&AppName::from_listed_text(&name).ok()?)
+        .ok()
+}
+
+/// `name` in `parent`, joined with the separator `parent` is spelled with. A
+/// remote or in-memory volume's `/dest` is `/`-separated on every host, and on
+/// Windows `Path::join` put a `\` into it (`/dest\notes (recovered).txt`, one name
+/// no such volume holds, so the rescue landed beside the folder's view of it); a
+/// native `C:\x` keeps its `\`. On macOS and Linux this is `Path::join` exactly,
+/// for the one plain name every caller passes (a `/`-led name would replace the
+/// folder under `Path::join`).
+///
+/// The infallible join for a name the engine already holds as plain (a listed
+/// look-alike, a compress landing, a bulk rename's hop temp); a NEW name the user
+/// typed joins through `wire_paths::seam_child`, which refuses what isn't one name.
+/// ❌ Never `Path::join` for either.
+pub(crate) fn sibling_in(parent: &Path, name: &str) -> PathBuf {
+    match parent.to_str() {
+        Some(text) if !text.is_empty() && !text.contains('\\') => {
+            let mut joined = String::with_capacity(text.len() + 1 + name.len());
+            joined.push_str(text);
+            if !text.ends_with('/') {
+                joined.push('/');
+            }
+            joined.push_str(name);
+            PathBuf::from(joined)
+        }
+        _ => parent.join(name),
+    }
 }
 
 /// Claims the next free ` (N)` name as a DIRECTORY, creating it. The `create_dir`

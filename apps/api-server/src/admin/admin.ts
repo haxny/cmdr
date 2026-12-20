@@ -124,22 +124,24 @@ admin.get('/admin/downloads', async (c) => {
   // retention-proof union as `/admin/update-activity`, one grouping so a distinct count is never
   // summed across groups.
   const { results } = await c.env.TELEMETRY_DB.prepare(
-    `SELECT live.date, live.version, live.arch, live.country, live.source, live.count,
+    `SELECT live.date, live.version, live.os, live.arch, live.country, live.source, live.count,
                 COALESCE(rollup.unique_downloaders, live.uniqueCount) AS uniqueCount
          FROM (
-             SELECT date(created_at) AS date, app_version AS version, arch, country,
+             SELECT date(created_at) AS date, app_version AS version, os, arch, country,
                     COALESCE(source, 'other') AS source,
                     COUNT(*) AS count, COUNT(DISTINCT hashed_ip) AS uniqueCount
              FROM downloads ${whereClause}
-             GROUP BY date, version, arch, country, source
+             GROUP BY date, version, os, arch, country, source
          ) AS live
          LEFT JOIN downloads_daily_unique AS rollup
-             ON rollup.date = live.date AND rollup.app_version = live.version
+             ON rollup.date = live.date AND rollup.app_version = live.version AND rollup.os = live.os
              AND rollup.arch = live.arch AND rollup.country = live.country AND rollup.source = live.source
          ORDER BY live.date ASC`,
   ).all<{
     date: string
     version: string
+    /** The file's OS (`macos`, `windows`, `linux`); every row before migration 0033 is `macos`. */
+    os: string
     arch: string
     country: string
     source: string
@@ -236,19 +238,25 @@ admin.get('/admin/crashes', async (c) => {
 })
 
 /**
+ * The app runtime one heartbeat row accounts for, in seconds: the one app-hours expression, shared by
+ * `/admin/heartbeat-dau` and `/admin/active-installs`. A beat carries its runtime (`uptime_seconds`); a
+ * beat from a client older than that field carries NULL and stands for one hour, because those clients
+ * beat hourly. So old and new rows add up in one unit, and the number doesn't move when the beat
+ * cadence does, which a row count would.
+ */
+const beatSecondsSql = 'COALESCE(uptime_seconds, 3600)'
+
+/**
  * Per-day DAU and engagement from the raw heartbeat table, for `/admin/heartbeat-dau`. `whereClause`
  * is the range filter (or empty for all time). Exported so `heartbeat-dau-sql.test.ts` can run it
  * against a real SQLite.
  *
  * - `dau`: distinct install ids that beat that day.
- * - `appHours`: how long the app ran that day, summed over installs. A beat carries the runtime it
- *   accounts for (`uptime_seconds`); a beat from a client older than that field carries NULL and
- *   stands for one hour, because those clients beat hourly. So old and new rows add up in one unit,
- *   and the number doesn't move when the beat cadence does, which a row count would.
+ * - `appHours`: how long the app ran that day, summed over installs (`beatSecondsSql`).
  */
 function heartbeatDauSql(whereClause: string): string {
   return `SELECT date(created_at) AS date, COUNT(DISTINCT anal_id) AS dau,
-                SUM(COALESCE(uptime_seconds, 3600)) / 3600.0 AS appHours
+                SUM(${beatSecondsSql}) / 3600.0 AS appHours
          FROM heartbeat ${whereClause}
          GROUP BY date
          ORDER BY date ASC`
@@ -332,7 +340,8 @@ admin.get('/admin/config-shape', async (c) => {
 // Admin feedback: in-app "Send feedback" messages from D1, newest first. The dashboard is private
 // (Cloudflare Access), so the full message text and any reply-to email are returned for triage.
 // No install id is stored alongside feedback, so there's nothing to join it to. `errorReportId` is
-// the `ERR-XXXXX` of the logs the sender chose to include, or null when they sent none.
+// the `ERR-XXXXX` of the logs the sender chose to include, or null when they sent none. `answeredAt`
+// is the cron's copy of the board (`../report-replies.ts`): null while the card still owes a reply.
 admin.get('/admin/feedback', async (c) => {
   const authError = await verifyAdminAuth(c)
   if (authError) return authError
@@ -367,35 +376,6 @@ admin.get('/admin/feedback', async (c) => {
   return c.json(results)
 })
 
-// Admin feedback toggle: mark one message answered (`{ answered: true }`) or back to awaiting a reply
-// (`false`). David replies from his own mailbox, which this Worker never sees, so this is how the
-// dashboard's "Awaiting reply" count learns a reply went out. Marking twice keeps the first time.
-admin.put('/admin/feedback/:id/answered', async (c) => {
-  const authError = await verifyAdminAuth(c)
-  if (authError) return authError
-
-  const id = Number(c.req.param('id'))
-  if (!Number.isSafeInteger(id) || id <= 0) {
-    return c.json({ error: 'Invalid feedback id' }, 400)
-  }
-  const body: { answered?: unknown } = await c.req.json<{ answered?: unknown }>().catch(() => ({}))
-  if (typeof body.answered !== 'boolean') {
-    return c.json({ error: 'Body must be { "answered": true | false }' }, 400)
-  }
-
-  const row = await c.env.TELEMETRY_DB.prepare(
-    `UPDATE feedback
-         SET answered_at = CASE WHEN ?1 THEN COALESCE(answered_at, datetime('now')) ELSE NULL END
-         WHERE id = ?2
-         RETURNING id, answered_at AS answeredAt`,
-  )
-    .bind(body.answered ? 1 : 0, id)
-    .first<{ id: number; answeredAt: string | null }>()
-
-  if (!row) return c.json({ error: 'No feedback has that id' }, 404)
-  return c.json(row)
-})
-
 // Admin error reports: per-bundle metadata for real-user error reports, newest first. Lists the R2
 // prod prefix (with custom metadata) rather than indexing into D1: the bundles live in R2 with a
 // 90-day lifecycle, and `bucket.list` returns the id/kind/version metadata we need for aggregation
@@ -416,4 +396,4 @@ admin.get('/admin/error-reports', async (c) => {
   return c.json(rows)
 })
 
-export { admin, heartbeatDauSql }
+export { admin, beatSecondsSql, heartbeatDauSql }

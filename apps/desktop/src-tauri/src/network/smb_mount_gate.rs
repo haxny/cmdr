@@ -8,7 +8,7 @@
 //! So under the requirement every SMB kernel mount registers as an
 //! [`UnverifiedSmbMount`], which refuses with `VolumeError::EncryptionRequired` until
 //! the mount proves encrypted (`smbutil statshares`), at which point the plain
-//! `LocalPosixVolume` takes its place. The direct, encrypted session replacing it
+//! local volume (`volumes::local_volume_on_mount`) takes its place. The direct, encrypted session replacing it
 //! (the usual way out) goes through `smb_upgrade` as for any kernel mount.
 //!
 //! Why refuse instead of browsing through the mount with a warning: the setting's
@@ -19,6 +19,7 @@
 //! can't answer (no `smbutil`, a hung mount, Linux, a changed output) must not open
 //! the share in the clear.
 
+use cmdr_fs::app_path::AppPath;
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
@@ -27,7 +28,6 @@ use std::sync::Arc;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::MountClass;
-use cmdr_local::LocalPosixVolume;
 use tokio::sync::OnceCell;
 
 use crate::file_system::volume::{ListingProgress, Volume, VolumeError};
@@ -55,9 +55,9 @@ pub(crate) enum MountEncryption {
 /// mount watcher, and `smb_upgrade::return_to_os_mount`), or the requirement has a
 /// hole the size of that site.
 pub(crate) fn os_mount_volume(name: &str, root: &Path) -> Arc<dyn Volume> {
-    let mount = LocalPosixVolume::on_mount(name, root, MountClass::SmbShare, crate::volume_host::host());
+    let mount = crate::volumes::local_volume_on_mount(name, root, MountClass::SmbShare);
     if !cmdr_smb::SmbEncryption::is_required() {
-        return Arc::new(mount);
+        return mount;
     }
     let gate = Arc::new(UnverifiedSmbMount::new(mount));
     // Verify in the background, and hand the share to the plain mount once it proves
@@ -73,12 +73,7 @@ pub(crate) fn os_mount_volume(name: &str, root: &Path) -> Arc<dyn Volume> {
 pub(crate) fn mount_volume(name: &str, root: &Path, mount: MountClass) -> Arc<dyn Volume> {
     match mount {
         MountClass::SmbShare => os_mount_volume(name, root),
-        MountClass::LocalDisk | MountClass::OtherNetwork => Arc::new(LocalPosixVolume::on_mount(
-            name,
-            root,
-            mount,
-            crate::volume_host::host(),
-        )),
+        MountClass::LocalDisk | MountClass::OtherNetwork => crate::volumes::local_volume_on_mount(name, root, mount),
     }
 }
 
@@ -95,14 +90,15 @@ pub(crate) async fn follow_requirement() {
     for (volume_id, volume) in manager.list_volumes_with_handles() {
         let is_gate = volume.as_any().is::<UnverifiedSmbMount>();
         let is_plain_smb_mount =
-            volume.as_any().is::<LocalPosixVolume>() && volume.mount_class() == Some(MountClass::SmbShare);
+            crate::volumes::is_local_volume(volume.as_ref()) && volume.mount_class() == Some(MountClass::SmbShare);
         if (required && is_plain_smb_mount) || (!required && is_gate) {
+            let mount_root = volume.root().as_std_legacy();
             log::debug!(
                 target: "network::smb_encryption",
                 "Re-registering the SMB mount at {} for the encryption requirement",
-                LogPrivate::dir_path(volume.root())
+                LogPrivate::dir_path(&*mount_root)
             );
-            let replacement = os_mount_volume(volume.name(), volume.root());
+            let replacement = os_mount_volume(volume.name(), &mount_root);
             crate::network::smb_upgrade::register_replacing_predecessor(&volume_id, replacement).await;
         }
     }
@@ -132,7 +128,11 @@ pub(crate) async fn refuses(volume_id: &str) -> bool {
 /// requirement both hand calls to it, which is what lets a pane opened in the
 /// probe's few milliseconds, or after the switch went off, list normally.
 pub(crate) struct UnverifiedSmbMount {
-    mount: LocalPosixVolume,
+    /// The plain local volume over the mount (`volumes::local_volume_on_mount`).
+    mount: Arc<dyn Volume>,
+    /// The mount's root as the OS spells it, crossed once: what the probe, the log,
+    /// the refusal, and the plain mount that takes over read.
+    native_root: PathBuf,
     verdict: Arc<OnceCell<MountEncryption>>,
 }
 
@@ -142,8 +142,9 @@ pub(crate) struct UnverifiedSmbMount {
 const STATSHARES_LIMIT: std::time::Duration = std::time::Duration::from_secs(5);
 
 impl UnverifiedSmbMount {
-    fn new(mount: LocalPosixVolume) -> Self {
+    fn new(mount: Arc<dyn Volume>) -> Self {
         Self {
+            native_root: mount.root().as_std_legacy().into_owned(),
             mount,
             verdict: Arc::new(OnceCell::new()),
         }
@@ -155,8 +156,7 @@ impl UnverifiedSmbMount {
         if !cmdr_smb::SmbEncryption::is_required() {
             return true;
         }
-        let root = self.mount.root().to_path_buf();
-        *self.verdict.get_or_init(|| probe(root)).await == MountEncryption::Encrypted
+        *self.verdict.get_or_init(|| probe(self.native_root.clone())).await == MountEncryption::Encrypted
     }
 
     /// Hands the share to the plain mount once the probe says encrypted, if the
@@ -166,12 +166,12 @@ impl UnverifiedSmbMount {
             log::info!(
                 target: "network::smb_encryption",
                 "Not browsing the SMB mount at {} through macOS: its connection isn't encrypted, and SMB encryption is required",
-                LogPrivate::dir_path(self.mount.root())
+                LogPrivate::dir_path(&self.native_root)
             );
             return;
         }
         let manager = crate::file_system::volume::manager::get_volume_manager();
-        let Some((volume_id, current)) = manager.find_by_root(self.mount.root()) else {
+        let Some((volume_id, current)) = manager.find_by_app_root(self.mount.root()) else {
             return;
         };
         let still_this_gate = current
@@ -179,18 +179,14 @@ impl UnverifiedSmbMount {
             .downcast_ref::<Self>()
             .is_some_and(|gate| std::ptr::eq(gate, self.as_ref()));
         if still_this_gate {
-            let plain: Arc<dyn Volume> = Arc::new(LocalPosixVolume::on_mount(
-                self.mount.name(),
-                self.mount.root(),
-                MountClass::SmbShare,
-                crate::volume_host::host(),
-            ));
+            let plain =
+                crate::volumes::local_volume_on_mount(self.mount.name(), &self.native_root, MountClass::SmbShare);
             crate::network::smb_upgrade::register_replacing_predecessor(&volume_id, plain).await;
         }
     }
 
     fn refusal(&self) -> VolumeError {
-        VolumeError::EncryptionRequired(self.mount.root().to_string_lossy().into_owned())
+        VolumeError::EncryptionRequired(self.native_root.to_string_lossy().into_owned())
     }
 }
 
@@ -201,12 +197,14 @@ impl Volume for UnverifiedSmbMount {
         self.mount.name()
     }
 
-    fn root(&self) -> &Path {
+    fn root(&self) -> &AppPath {
         self.mount.root()
     }
 
     /// The same share at another of its roots: a new gate, probing that mount.
-    fn rerooted(&self, new_root: &Path) -> Option<Arc<dyn Volume>> {
+    fn rerooted(&self, new_root: &AppPath) -> Option<Arc<dyn Volume>> {
+        let new_root_std = new_root.as_std_legacy();
+        let new_root: &Path = &new_root_std;
         Some(os_mount_volume(self.mount.name(), new_root))
     }
 
@@ -220,7 +218,7 @@ impl Volume for UnverifiedSmbMount {
 
     fn list_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
     ) -> Fut<'a, Result<Vec<FileEntry>, VolumeError>> {
         Box::pin(async move {
@@ -232,7 +230,7 @@ impl Volume for UnverifiedSmbMount {
         })
     }
 
-    fn get_metadata<'a>(&'a self, path: &'a Path) -> Fut<'a, Result<FileEntry, VolumeError>> {
+    fn get_metadata<'a>(&'a self, path: &'a AppPath) -> Fut<'a, Result<FileEntry, VolumeError>> {
         Box::pin(async move {
             if self.admitted().await {
                 self.mount.get_metadata(path).await
@@ -242,25 +240,25 @@ impl Volume for UnverifiedSmbMount {
         })
     }
 
-    fn create_file<'a>(&'a self, _path: &'a Path, _content: &'a [u8]) -> Fut<'a, Result<(), VolumeError>> {
+    fn create_file<'a>(&'a self, _path: &'a AppPath, _content: &'a [u8]) -> Fut<'a, Result<(), VolumeError>> {
         Box::pin(async move { Err(self.refusal()) })
     }
 
-    fn create_directory<'a>(&'a self, _path: &'a Path) -> Fut<'a, Result<(), VolumeError>> {
+    fn create_directory<'a>(&'a self, _path: &'a AppPath) -> Fut<'a, Result<(), VolumeError>> {
         Box::pin(async move { Err(self.refusal()) })
     }
 
-    fn delete<'a>(&'a self, _path: &'a Path) -> Fut<'a, Result<(), VolumeError>> {
+    fn delete<'a>(&'a self, _path: &'a AppPath) -> Fut<'a, Result<(), VolumeError>> {
         Box::pin(async move { Err(self.refusal()) })
     }
 
-    fn rename<'a>(&'a self, _from: &'a Path, _to: &'a Path, _force: bool) -> Fut<'a, Result<(), VolumeError>> {
+    fn rename<'a>(&'a self, _from: &'a AppPath, _to: &'a AppPath, _force: bool) -> Fut<'a, Result<(), VolumeError>> {
         Box::pin(async move { Err(self.refusal()) })
     }
 
     fn open_read_stream<'a>(
         &'a self,
-        _path: &'a Path,
+        _path: &'a AppPath,
     ) -> Fut<'a, Result<Box<dyn cmdr_fs::volume::VolumeReadStream>, VolumeError>> {
         Box::pin(async move { Err(self.refusal()) })
     }
@@ -295,8 +293,9 @@ async fn probe(root: PathBuf) -> MountEncryption {
 }
 
 /// GVFS doesn't say whether its SMB session is encrypted, so a Linux kernel mount
-/// never proves it, and the requirement keeps it refused.
-#[cfg(target_os = "linux")]
+/// never proves it, and the requirement keeps it refused. Windows has no probe yet
+/// (task 21), so a mapped drive is refused the same way.
+#[cfg(any(target_os = "linux", target_os = "windows"))]
 async fn probe(_root: PathBuf) -> MountEncryption {
     MountEncryption::Unknown
 }

@@ -15,10 +15,11 @@
 //! trash runs exactly as it always did. The binding is an input a caller may supply,
 //! ❌ never a policy the engine applies to some callers and not others.
 
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use cmdr_fs::file_identity::FileId;
+use cmdr_fs::file_identity::{FileId, Follow};
 
 use super::event_sinks::OperationEventSink;
 use super::queued_sources::{kept_after_queue_local, kept_after_queue_on, local_source_is_gone};
@@ -95,6 +96,18 @@ pub enum RemoteContent {
 /// the journal's unit.
 const NANOS_PER_SECOND: u128 = 1_000_000_000;
 
+/// Why a source gave no fingerprint, for a caller that tells the person which:
+/// "isn't there any more" and "couldn't be read" want different words.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SourceUnread {
+    /// Nothing is at the path: it was moved, renamed, or deleted (`ENOENT`, or a
+    /// parent that's no longer a folder; a backend's `NotFound`).
+    Gone,
+    /// Something may be there, but the stat didn't answer: refused, timed out, or
+    /// a backend that couldn't say.
+    Unreadable,
+}
+
 impl SourceFingerprint {
     /// Reads a local source's identity now. `None` when the path can't be
     /// stat'd at all, which every caller treats as a mismatch: an unreadable
@@ -103,7 +116,20 @@ impl SourceFingerprint {
     /// Symlinks are never followed (`symlink_metadata`), matching every other
     /// walker in this module: the link IS the source item.
     pub fn capture_local(path: &Path) -> Option<Self> {
-        let metadata = std::fs::symlink_metadata(path).ok()?;
+        Self::read_local(path).ok()
+    }
+
+    /// [`Self::capture_local`], saying why a source gave no fingerprint.
+    ///
+    /// # Errors
+    ///
+    /// [`SourceUnread::Gone`] when nothing is at the path, else
+    /// [`SourceUnread::Unreadable`]. Typed by the errno's kind, ❌ never its text.
+    pub fn read_local(path: &Path) -> Result<Self, SourceUnread> {
+        let metadata = std::fs::symlink_metadata(path).map_err(|e| match e.kind() {
+            std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory => SourceUnread::Gone,
+            _ => SourceUnread::Unreadable,
+        })?;
         let content = if metadata.file_type().is_dir() {
             LocalContent::Directory
         } else {
@@ -116,8 +142,10 @@ impl SourceFingerprint {
                     .map(|time| time.as_nanos()),
             }
         };
-        Some(Self::Local {
-            id: FileId::of(&metadata),
+        Ok(Self::Local {
+            // From the stat above where it carries the id (Unix: no second read, so id and
+            // content describe one node), else by path, the one reader Windows answers.
+            id: FileId::of(&metadata).or_else(|| FileId::at(path, Follow::NotLinks)),
             content,
         })
     }
@@ -125,7 +153,20 @@ impl SourceFingerprint {
     /// Reads a remote source's identity now, through the volume that owns it.
     /// `None` when the backend can't stat it.
     pub async fn capture_remote(volume: &dyn Volume, path: &Path) -> Option<Self> {
-        let metadata = volume.get_metadata(path).await.ok()?;
+        Self::read_remote(volume, path).await.ok()
+    }
+
+    /// [`Self::capture_remote`], saying why a source gave no fingerprint.
+    ///
+    /// # Errors
+    ///
+    /// [`SourceUnread::Gone`] for the backend's typed `NotFound`, else
+    /// [`SourceUnread::Unreadable`].
+    pub async fn read_remote(volume: &dyn Volume, path: &Path) -> Result<Self, SourceUnread> {
+        let metadata = volume.get_metadata(&on_volume(path)).await.map_err(|e| match e {
+            cmdr_fs::volume::VolumeError::NotFound(_) => SourceUnread::Gone,
+            _ => SourceUnread::Unreadable,
+        })?;
         let content = if metadata.is_directory {
             RemoteContent::Directory
         } else {
@@ -134,7 +175,7 @@ impl SourceFingerprint {
                 modified: metadata.modified_at.map(|value| value as i64),
             }
         };
-        Some(Self::Remote {
+        Ok(Self::Remote {
             normalized_path: normalized_path(path),
             content,
         })
@@ -307,7 +348,7 @@ impl ExpectedSources {
                 // One extra round trip, and only for a source that already
                 // mismatched: the difference between "changed" and "gone" is what
                 // decides whether every stale search snapshot may drop its row.
-                let gone = !volume.exists(source).await;
+                let gone = !volume.exists(&on_volume(source)).await;
                 announce_skip(events, operation_id, source, gone);
             }
         }
@@ -361,6 +402,31 @@ pub(crate) async fn retain_bound_sources_on(
     };
     let kept = expected.kept_positions_on(volume, events, operation_id, &sources).await;
     finish_or_keep(events, operation_id, operation_type, sources, kept)
+}
+
+/// [`retain_bound_sources_on`] for a start that holds its sources as app paths (the
+/// cross-volume copy and move): asked in the `std::path` spelling the bindings key
+/// (`wire_paths::engine_path`), and the typed sources kept by position.
+pub(crate) async fn retain_bound_app_sources_on(
+    volume: &dyn Volume,
+    events: &dyn OperationEventSink,
+    operation_id: &str,
+    operation_type: WriteOperationType,
+    state: &WriteOperationState,
+    expected: Option<&ExpectedSources>,
+    sources: Vec<AppPathBuf>,
+) -> Option<Vec<AppPathBuf>> {
+    let natives = crate::wire_paths::engine_paths(&sources);
+    let Some(expected) = expected else {
+        let kept = kept_after_queue_on(volume, events, operation_id, operation_type, state, &natives).await?;
+        return Some(select(&sources, &kept));
+    };
+    let kept = expected.kept_positions_on(volume, events, operation_id, &natives).await;
+    if kept.is_empty() {
+        announce_empty_batch(events, operation_id, operation_type, sources.len());
+        return None;
+    }
+    Some(select(&sources, &kept))
 }
 
 /// [`retain_bound_sources`] for a verb that carries a second list indexed against
@@ -440,6 +506,12 @@ fn announce_empty_batch(
         "operation {operation_id} has nothing left to do: all {skipped} source(s) were skipped"
     );
     events.emit_complete(WriteCompleteEvent::all_skipped(operation_id, operation_type, skipped));
+}
+
+/// A source the binding holds as a `std::path` value (the routed starts take `PathBuf`s) as
+/// the app path its volume takes, losslessly: the one crossing here.
+fn on_volume(path: &Path) -> std::borrow::Cow<'_, AppPath> {
+    AppPath::legacy_unchecked(path)
 }
 
 #[cfg(test)]

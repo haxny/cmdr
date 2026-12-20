@@ -8,6 +8,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use super::*;
+use crate::app_path::PathArithmetic;
 use crate::ignore_poison::IgnorePoison;
 use crate::volume::{ListingProgress, ScanOutages, ScanReadJudge, ScanReadNext, ScanStop, ScanStopSignal};
 
@@ -90,14 +91,11 @@ impl FakeTree {
 }
 
 impl ScanSource for FakeTree {
-    fn scan_stat<'a>(&'a self, path: &'a Path) -> Walking<'a, FileEntry> {
+    fn scan_stat<'a>(&'a self, path: &'a AppPath) -> Walking<'a, FileEntry> {
         Box::pin(async move {
-            let key = path.to_string_lossy().into_owned();
+            let key = path.as_str().to_string();
             self.drop_if_armed(&key)?;
-            let name = path
-                .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_default();
+            let name = path.file_name().map(str::to_string).unwrap_or_default();
             if self.dirs.contains_key(&key) {
                 return Ok(FileEntry::new(name, key, true, false));
             }
@@ -113,9 +111,9 @@ impl ScanSource for FakeTree {
         })
     }
 
-    fn scan_list<'a>(&'a self, path: &'a Path) -> Walking<'a, Vec<FileEntry>> {
+    fn scan_list<'a>(&'a self, path: &'a AppPath) -> Walking<'a, Vec<FileEntry>> {
         Box::pin(async move {
-            let key = path.to_string_lossy().into_owned();
+            let key = path.as_str().to_string();
             self.asked.lock_ignore_poison().push(key.clone());
             self.drop_if_armed(&key)?;
             self.dirs.get(&key).cloned().ok_or(VolumeError::NotFound(key))
@@ -129,6 +127,37 @@ impl ScanSource for FakeTree {
 
 /// Every fake file's date is this plus its size, so a cell can tell them apart.
 const DATED_FROM: u64 = 1_700_000_000;
+
+/// A tree thousands of levels deep scans on a small stack: the walk keeps the
+/// folders it's inside on the heap, so depth costs it no stack (#1541). A walk
+/// that nests a future per level aborts this test binary instead.
+#[test]
+fn a_tree_thousands_of_levels_deep_scans_on_a_small_stack() {
+    const DEPTH: usize = 2_000;
+    let mut tree = FakeTree::new();
+    let mut level = String::from("/top");
+    for _ in 0..DEPTH {
+        tree = tree.with_dir(&level, &[("d", true, 0)]);
+        level.push_str("/d");
+    }
+    tree = tree.with_dir(&level, &[("bottom.txt", false, 7)]);
+
+    let scanned = std::thread::Builder::new()
+        .stack_size(256 * 1024)
+        .spawn(move || {
+            let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
+            runtime.block_on(async { scan_tree(&tree, Path::new("/top"), &ScanBoundary::silent()).await })
+        })
+        .unwrap()
+        .join()
+        .expect("the scan ends without overflowing its stack")
+        .expect("the scan");
+
+    assert_eq!(
+        (scanned.file_count, scanned.dir_count, scanned.total_bytes),
+        (1, DEPTH + 1, 7)
+    );
+}
 
 #[tokio::test]
 async fn a_backend_that_keeps_files_gets_every_files_size_and_date() {
@@ -192,48 +221,47 @@ async fn the_walk_records_every_entry_under_the_callers_paths() {
     );
 }
 
-/// A transfer that skips Mac-only files counts and records none of them, at any
-/// depth, while a FOLDER of such a name and a selected one still count (#314).
+/// A transfer that skips OS junk files counts and records none of
+/// them, at any depth, while a FOLDER of such a name and a selected one still
+/// count (#314, #1305).
 #[tokio::test]
-async fn a_walk_leaving_out_mac_only_files_neither_counts_nor_records_them() {
-    use crate::mac_only_files::MacOnlyFiles;
+async fn a_walk_leaving_out_os_junk_files_neither_counts_nor_records_them() {
+    use crate::os_junk_files::{OsJunkFiles, SAMPLE_JUNK_NAMES};
     use crate::testing::scan_recording::{Recorded, ScanRecording};
 
+    let [junk, other_junk, ..] = SAMPLE_JUNK_NAMES;
+    let junk_folder = format!("/top/{other_junk}");
+    let picked = format!("/picked/{junk}");
     let tree = FakeTree::new()
         .with_dir(
             "/top",
-            &[(".DS_Store", false, 6_148), ("a.txt", false, 10), ("._folder", true, 0)],
+            &[(junk, false, 6_148), ("a.txt", false, 10), (other_junk, true, 0)],
         )
-        .with_dir("/top/._folder", &[("._a.txt", false, 4_096), ("b.txt", false, 5)])
-        .with_dir("/picked", &[(".DS_Store", false, 3)]);
+        .with_dir(&junk_folder, &[(junk, false, 4_096), ("b.txt", false, 5)])
+        .with_dir("/picked", &[(junk, false, 3)]);
     let recording = Arc::new(ScanRecording::default());
     let boundary = ScanBoundary::silent()
         .recording_to(Arc::clone(&recording) as Arc<dyn crate::volume::ScanRecorder>)
-        .leaving_out(MacOnlyFiles::Skip);
+        .leaving_out(OsJunkFiles::Skip);
 
-    let batch = scan_trees(
-        &tree,
-        &[PathBuf::from("/top"), PathBuf::from("/picked/.DS_Store")],
-        &boundary,
-    )
-    .await
-    .expect("the batch");
+    let batch = scan_trees(&tree, &[PathBuf::from("/top"), PathBuf::from(&picked)], &boundary)
+        .await
+        .expect("the batch");
 
     assert_eq!(
         batch.aggregate.file_count, 3,
-        "a.txt, b.txt, and the selected .DS_Store"
+        "a.txt, b.txt, and the selected junk file"
     );
     assert_eq!(batch.aggregate.total_bytes, 18);
-    assert_eq!(
-        recording.sorted(),
-        vec![
-            Recorded::Dir("/top".into()),
-            Recorded::Dir("/top/._folder".into()),
-            Recorded::File("/picked/.DS_Store".into(), 3),
-            Recorded::File("/top/._folder/b.txt".into(), 5),
-            Recorded::File("/top/a.txt".into(), 10),
-        ]
-    );
+    let mut want = vec![
+        Recorded::Dir("/top".into()),
+        Recorded::Dir(junk_folder.clone().into()),
+        Recorded::File(picked.into(), 3),
+        Recorded::File(format!("{junk_folder}/b.txt").into(), 5),
+        Recorded::File("/top/a.txt".into(), 10),
+    ];
+    want.sort();
+    assert_eq!(recording.sorted(), want);
 }
 
 #[tokio::test]
@@ -786,18 +814,11 @@ struct StuckListings {
 }
 
 impl ScanSource for StuckListings {
-    fn scan_stat<'a>(&'a self, path: &'a Path) -> Walking<'a, FileEntry> {
-        Box::pin(async move {
-            Ok(FileEntry::new(
-                "top".to_string(),
-                path.display().to_string(),
-                true,
-                false,
-            ))
-        })
+    fn scan_stat<'a>(&'a self, path: &'a AppPath) -> Walking<'a, FileEntry> {
+        Box::pin(async move { Ok(FileEntry::new("top".to_string(), path.to_string(), true, false)) })
     }
 
-    fn scan_list<'a>(&'a self, _path: &'a Path) -> Walking<'a, Vec<FileEntry>> {
+    fn scan_list<'a>(&'a self, _path: &'a AppPath) -> Walking<'a, Vec<FileEntry>> {
         Box::pin(async move {
             self.signal.stop();
             std::future::pending().await
@@ -850,4 +871,107 @@ async fn a_walk_that_may_not_abandon_a_listing_waits_it_out() {
     .await;
 
     assert!(outcome.is_err(), "the listing was left to answer: {outcome:?}");
+}
+
+/// ❗ A listed name that isn't one plain name fails the walk as the typed `InvalidName`,
+/// where a join would have climbed (`..`) or walked into another folder (`a/b`). A `\` is
+/// a name character under a POSIX or scheme folder on every host.
+#[tokio::test]
+async fn a_listed_name_that_is_no_plain_name_fails_the_walk_typed() {
+    for hostile in ["..", "a/b", "."] {
+        let tree = FakeTree::new().with_dir("/top", &[(hostile, true, 0)]);
+        let outcome = scan_tree(&tree, Path::new("/top"), &ScanBoundary::silent()).await;
+        assert!(
+            matches!(outcome, Err(VolumeError::InvalidName(_))),
+            "{hostile:?}: {outcome:?}"
+        );
+    }
+    let tree = FakeTree::new()
+        .with_dir("sftp://test_user_1@nas:22/srv", &[("a\\b", false, 7)])
+        .with_dir("/top", &[("c:d", false, 5)]);
+    let boundary = ScanBoundary::silent();
+    let remote = scan_tree_at(&tree, crate::app_path!("sftp://test_user_1@nas:22/srv"), &boundary).await;
+    assert_eq!(remote.map(|scan| scan.total_bytes).ok(), Some(7));
+    let local = scan_tree_at(&tree, crate::app_path!("/top"), &boundary).await;
+    assert_eq!(local.map(|scan| scan.total_bytes).ok(), Some(5));
+}
+
+/// A relative top (a local engine hands its backend `src/album`) has no app-path twin to
+/// join under, so its children join as `Path::join` joined them, ❌ never a refusal.
+#[tokio::test]
+#[cfg(unix)]
+async fn a_relative_top_walks_its_children_as_before() {
+    let tree = FakeTree::new()
+        .with_dir("src/album", &[("inner", true, 0), ("a.txt", false, 3)])
+        .with_dir("src/album/inner", &[]);
+
+    let scan = scan_tree(&tree, Path::new("src/album"), &ScanBoundary::silent())
+        .await
+        .expect("the walk");
+
+    assert_eq!((scan.file_count, scan.dir_count, scan.total_bytes), (1, 2, 3));
+    assert_eq!(tree.listings_of("src/album/inner"), 1);
+}
+
+/// A refused name says which folder listed it, deep in the tree: the technical details name
+/// the name AND the folder, and a log line marks both.
+#[tokio::test]
+async fn a_refused_listed_name_names_the_folder_that_listed_it() {
+    use crate::log_error::LogError;
+    use crate::log_private::{LogPrivate, RESERVED};
+
+    let tree = FakeTree::new()
+        .with_dir("/top", &[("deep", true, 0)])
+        .with_dir("/top/deep", &[("ok.txt", false, 1), ("a/b", false, 1)]);
+
+    let outcome = scan_tree(&tree, Path::new("/top"), &ScanBoundary::silent()).await;
+
+    let Err(error @ VolumeError::InvalidName(_)) = outcome else {
+        panic!("a refusal: {outcome:?}");
+    };
+    assert_eq!(
+        error.to_string(),
+        "Name not usable at the destination: not a single filename: \"a/b\", listed in \"/top/deep\""
+    );
+    let logged = LogError(&error).to_string();
+    for span in [
+        format!("{:?}", LogPrivate::name("a/b")),
+        format!("{:?}", LogPrivate::dir_path("/top/deep")),
+    ] {
+        assert!(logged.contains(&span), "{logged:?} lacks {span:?}");
+    }
+    let plain: String = logged.chars().filter(|c| !RESERVED.contains(c)).collect();
+    assert_eq!(plain, error.to_string());
+}
+
+/// The walk asks for the top folder as the caller spelled it, and for each child folder
+/// at the app path's own `join`: a trailing `/` doesn't double, a `.` name in the top is
+/// gone from every path below it (the `Path::join` the walk used to do carried
+/// `/dot/./sub` down), and a scheme folder takes the name after a `/`.
+#[tokio::test]
+async fn the_walk_lists_each_child_folder_under_the_folder_as_joined() {
+    let tree = FakeTree::new()
+        .with_dir("/top/", &[("sub", true, 0)])
+        .with_dir("/top/sub", &[])
+        .with_dir("/dot/.", &[("sub", true, 0)])
+        .with_dir("/dot/sub", &[])
+        .with_dir("sftp://test_user_1@nas:22/srv", &[("sub", true, 0)])
+        .with_dir("sftp://test_user_1@nas:22/srv/sub", &[]);
+
+    let boundary = ScanBoundary::silent();
+    for top in ["/top/", "/dot/.", "sftp://test_user_1@nas:22/srv"] {
+        scan_tree(&tree, Path::new(top), &boundary).await.expect(top);
+    }
+
+    assert_eq!(
+        *tree.asked.lock_ignore_poison(),
+        vec![
+            "/top/",
+            "/top/sub",
+            "/dot/.",
+            "/dot/sub",
+            "sftp://test_user_1@nas:22/srv",
+            "sftp://test_user_1@nas:22/srv/sub",
+        ]
+    );
 }

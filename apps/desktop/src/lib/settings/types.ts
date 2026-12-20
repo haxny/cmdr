@@ -8,6 +8,7 @@ import type { EnterAction } from '#lib/file-explorer/pane/archive-enter-policy.j
 import type { SyncSettingsValues } from './sync-settings-values'
 import type { Capability } from '#lib/platform/index.js'
 import type { CommandId } from '#lib/commands/command-ids.js'
+import type { MenuBarChoice } from '#lib/ui/command-menu/menu-layout.js'
 
 // ============================================================================
 // Core Types
@@ -73,7 +74,7 @@ export interface SettingConstraintsSource extends Omit<SettingConstraints, 'opti
  */
 export interface SettingDefinitionSource extends Omit<
   SettingDefinition,
-  'label' | 'description' | 'constraints' | 'card'
+  'label' | 'description' | 'descriptionPlacement' | 'summary' | 'constraints' | 'card'
 > {
   labelKey: MessageKey
   /** Omitted for settings with no description (rendered as an empty string). */
@@ -84,6 +85,13 @@ export interface SettingDefinitionSource extends Omit<
    * user removed it), `descriptionKey` renders instead, so it holds the same sentence without one.
    */
   descriptionWithKey?: { key: MessageKey; commandId: CommandId }
+  /**
+   * Moves the description (`descriptionKey` / `descriptionWithKey`) behind an ⓘ after the label.
+   * Absent: the description shows inline under the row. `true`: only the ⓘ carries it.
+   * `{ summaryKey }`: a short line under the label too, with the ⓘ holding the detail. A setting
+   * with no description at all leaves both this and `descriptionKey` out.
+   */
+  descriptionInTip?: true | { summaryKey: MessageKey }
   /** i18n KEY for the in-page SectionCard group title this setting belongs to. Resolved to `card`. */
   cardKey?: MessageKey
   constraints?: SettingConstraintsSource
@@ -131,21 +139,6 @@ export interface SearchableRow {
    * nothing to show for it.
    */
   needsCapability?: Capability
-  /**
-   * This row is what puts its PAGE in the sidebar, right after the named sibling.
-   *
-   * Rows add no nav entry by default: they sit on pages some setting already
-   * created. A page whose whole content is action rows (`Servers (SFTP,
-   * WebDAV)`: the trusted host keys, each with a Forget) has no such setting, so
-   * one of its rows opts in and `buildSectionTree` creates the node. ❌ Never a
-   * `hidden` setting nothing reads.
-   *
-   * `after` names the sibling subsection this page follows, because sibling order
-   * is otherwise registry order and an anchored page has no registry position. An
-   * `after` that matches no sibling puts the page last. `DETAILS.md` § "Searchable
-   * rows".
-   */
-  anchorsSection?: { after: string }
 }
 
 /**
@@ -158,6 +151,8 @@ export interface SearchableEntry {
   section: string[]
   label: string
   description: string
+  /** See `SettingDefinition.summary`. */
+  summary?: string
   card?: string
   /** The keys behind `label` / `card`, so search can index them in another language (the English fallback). */
   labelKey: MessageKey
@@ -210,7 +205,12 @@ export interface SettingDefinition {
 
   // Display
   label: string
+  /** The full description, wherever it renders (`descriptionPlacement`); `''` when there's none. */
   description: string
+  /** Where `SettingRow` puts `description`: under the row, or behind an ⓘ after the label. */
+  descriptionPlacement: 'inline' | 'tip'
+  /** A `tip` setting's short line under the label (from `summaryKey`); `''` when there's none. */
+  summary: string
   /**
    * Resolved in-page SectionCard group title this setting belongs to (from `cardKey`).
    * Descriptive/searchable only: it feeds the search index so a card title is findable,
@@ -241,6 +241,15 @@ export interface SettingDefinition {
    * catalog manifest, so its key must be in `MANIFEST_KEYS` (`scripts/vite-locale-catalogs.ts`).
    */
   searchAllLocales?: true
+
+  /**
+   * `'state'`: remembered UI or onboarding state (a hint seen, a nudge stamp, a group left open, the
+   * onboarding answers), not a preference anyone chose. Absent means a preference. It drives
+   * analytics only: the defaults manifest lists these as `stateKeys`, so the dashboard counts them
+   * as a funnel and keeps them out of settings adoption (`scripts/gen-analytics-defaults-lib.ts`).
+   * ❌ Write it as the literal `'state'`: the generator parses the source and ignores anything else.
+   */
+  kind?: 'state'
 
   // Type and constraints
   type: SettingType
@@ -315,7 +324,6 @@ export type FileSizeFormat = 'binary' | 'si'
 /** How file sizes are displayed: `dynamic` picks the friendliest unit per file; the others force a fixed unit; `bytes` shows raw byte triads. */
 export type FileSizeUnit = 'dynamic' | 'bytes' | 'kB' | 'MB' | 'GB'
 export type DateTimeFormat = 'system' | 'iso' | 'short' | 'custom'
-export type NetworkTimeoutMode = 'normal' | 'slow' | 'custom'
 export type ThemeMode = 'light' | 'dark' | 'system'
 /**
  * The user's answer to the Full Disk Access step: `allow` if they clicked "Open System
@@ -331,17 +339,15 @@ export type ThemeMode = 'light' | 'dark' | 'system'
  * disk; the Rust side keeps a serde alias for it, since it reads the file first.
  */
 export type FullDiskAccessChoice = 'allow' | 'deny' | 'unanswered'
-/** Whether the servers hub's "found nearby" group is open: the person's last toggle, or `auto` before any. */
-export type NearbyServersGroupChoice = 'auto' | 'expanded' | 'collapsed'
 export type ExtensionChangePolicy = 'yes' | 'no' | 'ask'
 /** What ⌘V does in a pane when the clipboard holds no file URLs but has pasteable content (text, image, PDF). */
 export type PasteClipboardAsFileMode = 'doNothing' | 'createFile' | 'createFileAndRename'
 /**
- * Whether copy, move, and compress leave Finder's `.DS_Store` and AppleDouble `._*` files out
+ * Whether copy, move, and compress leave OS junk files out
  * (#314): the default the dialog's toggle starts from, or `ask` to start it off with a
- * "Don't ask again" link. The backend matches the names (`cmdr_fs::mac_only_files`).
+ * "Don't ask again" link. The backend matches the names (`cmdr_fs::os_junk_files`).
  */
-export type MacOnlyFilesPolicy = 'include' | 'skip' | 'ask'
+export type OsJunkFilesPolicy = 'include' | 'skip' | 'ask'
 /**
  * The policy the copy/move dialog's "files already exist" radios start on: the
  * dialog's own five choices, spelled as the wire `ConflictResolution` values
@@ -439,6 +445,7 @@ export interface SettingsValues extends SyncSettingsValues {
   'appearance.textSize': number
   'appearance.uiDensity': UiDensity
   'appearance.useAppIconsForDocuments': boolean
+  'appearance.menuBar': MenuBarChoice
   'appearance.showFunctionKeyBar': boolean
   'appearance.fileSizeFormat': FileSizeFormat
   'appearance.sizeColors': SizeColorsPalette
@@ -490,6 +497,7 @@ export interface SettingsValues extends SyncSettingsValues {
    * `#lib/stores/volume-store` the first time five server places are pinned.
    */
   'behavior.serversPinHintSeen': boolean
+  'behavior.shareParentRowHintSeen': boolean
   /**
    * Whether the volume switcher's favorites section was last left open. Hidden internal
    * state, flipped by the section's own row (`file-explorer/navigation/VolumeChooserMenu.svelte`).
@@ -527,6 +535,7 @@ export interface SettingsValues extends SyncSettingsValues {
    * anywhere else.
    */
   'behavior.adbHintDismissed': boolean
+  'aboutThis.aiHintDismissed': boolean
 
   // F4's editor: `system`, a bundle id, or an absolute `.app` path for a "Choose
   // an app…" pick. Rust's `parse_choice` tells the three apart.
@@ -556,7 +565,7 @@ export interface SettingsValues extends SyncSettingsValues {
   'fileOperations.adbBinaryPath': string
   'fileOperations.allowFileExtensionChanges': ExtensionChangePolicy
   'fileOperations.pasteClipboardAsFile': PasteClipboardAsFileMode
-  'fileOperations.macOnlyFiles': MacOnlyFilesPolicy
+  'fileOperations.osJunkFiles': OsJunkFilesPolicy
   'fileOperations.skipConfirmation': boolean
   'fileOperations.defaultConflictPolicy': DefaultConflictPolicy
   'fileOperations.keepProgressOpenWhenDone': boolean
@@ -586,13 +595,15 @@ export interface SettingsValues extends SyncSettingsValues {
   // Network
   'network.enabled': boolean
   'network.firstTriggerDone': boolean
-  /** Internal: the servers hub's "found nearby" group, as the person last left it. */
-  'network.nearbyServersGroup': NearbyServersGroupChoice
   'network.directSmbConnection': boolean
   'network.requireSmbEncryption': boolean
+  /** `..` in an SMB share's top folder opens the server's shares (each share can override it). */
+  'network.showShareParentRow': boolean
+  /** `..` in a server's top folder (SFTP, WebDAV, NFS, an S3 account or bucket) opens where it was found. */
+  'network.showServerParentRow': boolean
   'network.shareCacheDuration': number
-  'network.timeoutMode': NetworkTimeoutMode
-  'network.customTimeout': number
+  /** Milliseconds; edited in seconds. */
+  'network.timeout': number
   'network.smbConcurrency': number
 
   // Theme
@@ -738,6 +749,9 @@ export interface SettingsValues extends SyncSettingsValues {
   // A "no" to cloud AI the consent store hasn't recorded yet. Every Rust cloud gate reads it fresh
   // from `settings.json`, so the "no" holds before the store catches up (`cloud-consent.svelte.ts`).
   'ai.cloudConsentRevokePending': boolean
+  // Whether "Tell me about this" asks the AI for its short take. Read fresh backend-side on every
+  // card (`load_about_this_ai_verdict`, absent = on).
+  'aboutThis.aiVerdict': boolean
 
   // Ask Cmdr
   // The feature's plain on/off. Read fresh backend-side each send (`load_ask_cmdr_switch`); the

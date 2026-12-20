@@ -131,9 +131,24 @@ fn resolve_target(query: &SearchQuery) -> Result<Target, ScopeError> {
         can_be_indexed: volume_can_be_indexed(&volume_id, &paths[0]),
         namespace: crate::search::index_source::path_namespace(&volume_id),
         volume_id,
-        include_paths: paths.clone(),
+        include_paths: one_of_each(paths),
         from_scope: true,
     })
+}
+
+/// The scope paths with each one kept once, in first-seen order.
+///
+/// Every coverage list a run reports (`uncovered_scopes`, `unresolved_scopes`) is built
+/// from these, and the dialog keys each list by path: a scope naming one folder twice
+/// threw Svelte's `each_key_duplicate` and closed Search (cmdr-reports#114). Walking
+/// or asking about the same folder twice buys nothing anyway.
+fn one_of_each(paths: &[String]) -> Vec<String> {
+    let mut seen = std::collections::HashSet::with_capacity(paths.len());
+    paths
+        .iter()
+        .filter(|path| seen.insert(path.as_str()))
+        .cloned()
+        .collect()
 }
 
 /// The target for a query its caller already placed on one volume's index
@@ -144,7 +159,7 @@ fn resolve_target(query: &SearchQuery) -> Result<Target, ScopeError> {
 /// disk once nothing is mounted there, so only the caller's resolution reaches the
 /// share's index on disk. Empty include paths are the whole volume, as unscoped is.
 fn target_on(query: &SearchQuery, volume_id: &str) -> Target {
-    let include_paths = query.include_paths.clone().unwrap_or_default();
+    let include_paths = query.include_paths.as_deref().map(one_of_each).unwrap_or_default();
     Target {
         can_be_indexed: volume_can_be_indexed(volume_id, include_paths.first().map_or("", String::as_str)),
         namespace: crate::search::index_source::path_namespace(volume_id),
@@ -204,6 +219,33 @@ pub(crate) fn run_blocking(query: SearchQuery) -> Result<SearchResult, String> {
         target_volume_id: target.volume_id,
         hidden_by_excludes: half.hidden_by_excludes,
     })
+}
+
+/// Run a search on `volume_id`'s arena ONLY if it's already in memory, for a
+/// reader that must answer in milliseconds and may not pay for a load (the "Tell
+/// me about this" card's largest files). `None`: no arena is loaded, so the
+/// caller says the index can't tell yet, ❌ never "nothing found". A scope the
+/// arena doesn't hold comes back in `unresolved_scopes`, as from [`run_blocking`].
+///
+/// Unlike [`run_blocking`] it doesn't touch activity: a card's read shouldn't keep
+/// an arena nobody else uses in memory.
+pub(crate) fn run_if_loaded(query: &SearchQuery, volume_id: &str) -> Option<Result<SearchResult, String>> {
+    let loaded = volumes::get_loaded(volume_id)?;
+    let target = target_on(query, volume_id);
+    let weights = volumes::weights_for(volume_id);
+    let home_dir = super::host_home_dir();
+    let half = match search_covered_half(query, &target, &loaded, &host_context(&weights, home_dir.as_deref())) {
+        Ok(half) => half,
+        Err(error) => return Some(Err(error.to_string())),
+    };
+    Some(Ok(SearchResult {
+        entries: half.entries,
+        total_count: half.total,
+        uncovered_scopes: Vec::new(),
+        unresolved_scopes: half.unresolved_scopes,
+        target_volume_id: target.volume_id,
+        hidden_by_excludes: half.hidden_by_excludes,
+    }))
 }
 
 /// Run one volume's search through the seam: the loaded volume answers as an

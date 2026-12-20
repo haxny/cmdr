@@ -14,6 +14,7 @@
 //! A move never builds one (`MergeCtx::links` stays `None`): it follows a link
 //! on purpose (`../DETAILS.md` § "Symlinks are opaque to a move").
 
+use cmdr_fs::app_path::AppPath;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -23,7 +24,8 @@ use futures_util::stream;
 use tokio::sync::OnceCell;
 
 use super::super::super::state::{ScanResult, WriteOperationState};
-use super::super::staged_write::{StagedWrite, WriteStaging};
+use super::super::staged_write::{StagedWrite, WriteStaging, announce_app_on};
+use super::listed_name::{ListedName, on_volume};
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::{Volume, VolumeError};
@@ -71,7 +73,11 @@ impl LinkCarry {
             .map(|path| {
                 let source_volume = Arc::clone(source_volume);
                 async move {
-                    let target = source_volume.read_link_target(&path).await.ok().flatten();
+                    let target = source_volume
+                        .read_link_target(&AppPath::legacy_unchecked(&path))
+                        .await
+                        .ok()
+                        .flatten();
                     target.map(|target| (path, target))
                 }
             })
@@ -110,7 +116,7 @@ impl LinkCarry {
         }
         // The source first, so a backend with no answer costs the destination
         // no probe.
-        let target = match source_volume.read_link_target(link).await {
+        let target = match source_volume.read_link_target(&AppPath::legacy_unchecked(link)).await {
             Ok(target) => target,
             Err(VolumeError::NotSupported) => None,
             Err(e) => return Err(e),
@@ -153,10 +159,17 @@ impl LinkCarry {
 /// the sweep clears. Any refusal counts as "no": one that's about the folder
 /// rather than links meets the real writes too, with the item's own name on it.
 async fn prove_it_holds_links(state: &Arc<WriteOperationState>, dest_volume: &Arc<dyn Volume>, folder: &Path) -> bool {
-    let final_name = folder.join("link-probe");
-    let announced = state.scope().host().announce_on(&**dest_volume, &final_name);
+    // The probe's name joins the folder as any listed name does, typed, so a
+    // remote folder's text keeps its `/`.
+    let Ok(final_name) = ListedName::new("link-probe").and_then(|name| {
+        name.under(&on_volume(folder))
+            .map_err(|_| cmdr_fs::volume::NotAChildName("link-probe".into()))
+    }) else {
+        return false;
+    };
+    let announced = announce_app_on(state.scope().host(), &**dest_volume, &final_name);
     let staged = StagedWrite::begin(state, &**dest_volume, announced, WriteStaging::Stage);
-    let made = dest_volume.create_symlink(staged.target(), Path::new(".")).await;
+    let made = dest_volume.create_symlink(staged.target_app(), Path::new(".")).await;
     staged.abandon(dest_volume).await;
     if let Err(e) = &made {
         log::debug!(

@@ -39,13 +39,15 @@ mod dest_chain;
 mod folder_metadata;
 mod rollback;
 mod scanned_dirs;
+mod settle;
 mod single_item;
 
 use cmdr_fs::log_private::LogPrivate;
 pub(super) use folder_metadata::{apply_created_dirs_metadata, dir_dest_path};
 use rollback::rollback_with_progress;
 pub(super) use scanned_dirs::create_scanned_dirs_at_destination;
-pub(super) use single_item::{JournalDestUnder, copy_single_item};
+pub(super) use settle::JournalDestUnder;
+pub(super) use single_item::copy_single_item;
 
 /// Rewrites `dest` by replacing the longest ancestor that appears as a key in
 /// `dir_remap` with its mapped value. Used to follow a folder→file Rename
@@ -197,7 +199,7 @@ pub(crate) fn copy_files_with_progress_inner(
         // hit the same as a miss and fall through to a fresh local scan.
         let previews = state.scope().stores().previews();
         if let Some(cached) = previews
-            .take_cached_transfer_scan(preview_id, sources, state.mac_only)
+            .take_cached_transfer_scan(preview_id, sources, state.os_junk)
             .filter(|c| !c.files.is_empty())
         {
             log::debug!(
@@ -252,6 +254,11 @@ pub(crate) fn copy_files_with_progress_inner(
     // is too large for the destination filesystem (FAT32's 4 GiB cap). No-op for
     // filesystems with no known limit.
     validate_file_sizes_for_filesystem(destination, &scan_result.files)?;
+    // Which names the destination refuses, asked once (one mount probe): every
+    // item is held to them before its write (`copy_single_item`).
+    state
+        .destination_names
+        .resolve(|| crate::name_rules::local_rules_at(destination));
 
     // Phase 2: Copy files in sorted order with rollback support
     let mut transaction = CopyTransaction::new();
@@ -807,6 +814,11 @@ mod tests;
 #[path = "copy_failure_tests.rs"]
 mod copy_failure_tests;
 
+/// A name the destination's rules refuse is refused before any write.
+#[cfg(test)]
+#[path = "refused_class_tests.rs"]
+mod refused_class_tests;
+
 #[cfg(test)]
 mod named_copy_tests;
 
@@ -815,5 +827,13 @@ mod named_copy_tests;
 mod copy_dest_link_tests;
 
 #[cfg(test)]
+#[path = "link_landing_tests.rs"]
+mod link_landing_tests;
+
+#[cfg(test)]
 #[path = "folder_dates_tests.rs"]
 mod folder_dates_tests;
+
+#[cfg(test)]
+#[path = "overwrite_identity_tests.rs"]
+mod overwrite_identity_tests;

@@ -7,6 +7,8 @@ use crate::ignore_poison::IgnorePoison;
 use crate::network::NetworkHost;
 use crate::network::server_guid::GuidProof;
 use crate::network::server_identity::SmbServer;
+use crate::network::share_choices::fold_name;
+use crate::network::share_choices::{ParentRowOverride, ShareRef, carry_parent_row, names_share};
 use crate::state_recovery::StateFile;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -40,7 +42,7 @@ pub enum AuthOptions {
 #[serde(rename_all = "camelCase")]
 pub struct KnownNetworkShare {
     /// The name the person knows the server by (the discovery list's `name`):
-    /// what the hub groups a share under, and what the Keychain keys it by.
+    /// what its share list files a share under, and what the Keychain keys it by.
     pub server_name: String,
     pub share_name: String,
     /// Currently only "smb".
@@ -73,7 +75,8 @@ pub struct KnownNetworkShare {
     pub pinned: bool,
     /// Share rows: the GUID the share's server answered NEGOTIATE with, in
     /// `crate::network::server_guid::ServerGuid`'s text form: the proof two rows (one NAS by its LAN
-    /// and its Tailscale address) are one server. Written only through
+    /// and its Tailscale address) are one server, when the server minted it (a Samba one is its
+    /// NetBIOS name and proves nothing, `GuidOrigin`). Written only through
     /// [`record_server_guid`], never by a row an add or a mount files.
     #[serde(default)]
     pub server_guid: Option<String>,
@@ -93,16 +96,6 @@ impl KnownNetworkShare {
     }
 }
 
-/// One share on one server, named the way the mount reported it. Private, like the
-/// list it lives in: the switch is read and set only through
-/// [`direct_connection_enabled`] and [`set_direct_connection_enabled`].
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct ShareRef {
-    server_name: String,
-    share_name: String,
-}
-
 /// The known shares store, persisted to disk.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -114,11 +107,18 @@ pub struct KnownSharesStore {
     /// An opt-out list rather than a flag on [`KnownNetworkShare`], because that type
     /// records Cmdr's OWN connects (server-level history, and the shares Cmdr itself
     /// mounted): a share macOS mounted has no row, and minting one would invent a connection history
-    /// that then shows up in the servers hub. Absence means on, so a store saved
+    /// that then shows up in the Servers list. Absence means on, so a store saved
     /// before the setting existed keeps every share on the fast connection. See
     /// [`direct_connection_enabled`].
     #[serde(default, deserialize_with = "crate::state_recovery::lenient_entries")]
     direct_connection_opt_outs: Vec<ShareRef>,
+    /// Shares whose "Show “..”" differs from the default, apart from rows like the opt-outs (`smb_share_parent`).
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "crate::state_recovery::lenient_entries"
+    )]
+    parent_row_overrides: Vec<ParentRowOverride>,
     /// Saved shares whose server moved to a new address since their last mount, by the
     /// volume id their row still carries (`server_move::smb`).
     ///
@@ -449,7 +449,7 @@ pub fn move_host_rows(rows: &[KnownNetworkShare], from: &SmbServer, to: &SmbServ
 /// Points `rows` at `to` in one pass under the lock: each row with an address dials the
 /// new one, a name that spelled the old address spells the new one, and each saved share
 /// with a volume id waits for its first mount there (`pending_moves`). A share's
-/// direct-connection opt-out is copied to the new address.
+/// direct-connection opt-out and "Show “..”" override are copied to the new address.
 ///
 /// ❗ The volume id and mount path STAY: only a mount knows the new id, and the old one
 /// is what favorites, tabs, and the share's `saved` row name until then.
@@ -493,6 +493,7 @@ fn move_host_rows_in(
         moved += 1;
     }
     for share in shares {
+        carry_parent_row(&mut store.parent_row_overrides, from.host(), to.host(), &share, hosts);
         if is_opted_out(&store.direct_connection_opt_outs, &[from.host()], &share, hosts)
             && !is_opted_out(&store.direct_connection_opt_outs, &[to.host()], &share, hosts)
         {
@@ -549,7 +550,7 @@ pub fn saved_shares() -> Vec<KnownNetworkShare> {
 ///
 /// ❗ The ONE place that id is decided, for the servers listing and for every
 /// lookup by it. A share an Add named has no mount yet, and a lookup that only
-/// read the stored id couldn't find the row the hub was showing for it.
+/// read the stored id couldn't find the row its share list was showing for it.
 pub fn place_id(row: &KnownNetworkShare) -> String {
     row.volume_id.clone().unwrap_or_else(|| {
         cmdr_fs::volume::smb_volume_id(
@@ -563,6 +564,35 @@ pub fn place_id(row: &KnownNetworkShare) -> String {
 /// The saved share whose place the listing calls `volume_id`.
 pub fn share_by_volume_id(volume_id: &str) -> Option<KnownNetworkShare> {
     saved_shares().into_iter().find(|row| place_id(row) == volume_id)
+}
+
+/// The saved share a mount of `share` from `server` (as the mount spells it, `statfs`'s
+/// server) at `mount_path` belongs to: the row whose place has the id that mount carries,
+/// else the row of that share whose last mount sat at `mount_path`.
+///
+/// ❗ The way back from a mount to the saved server and account, which the mount's own
+/// spelling can lose: macOS reports a mount of a server added by name under the address
+/// it resolved (an IPv6 ULA). Memory only. ❌ Never by server GUID (Samba's proves nothing).
+pub fn saved_share_of_mount(server: &str, port: u16, share: &str, mount_path: &str) -> Option<KnownNetworkShare> {
+    saved_share_of_mount_in(&saved_shares(), server, port, share, mount_path).cloned()
+}
+
+fn saved_share_of_mount_in<'a>(
+    rows: &'a [KnownNetworkShare],
+    server: &str,
+    port: u16,
+    share: &str,
+    mount_path: &str,
+) -> Option<&'a KnownNetworkShare> {
+    let volume_id = cmdr_fs::volume::smb_volume_id(server, port, share);
+    let shares = || rows.iter().filter(|row| row.is_share());
+    shares().find(|row| place_id(row) == volume_id).or_else(|| {
+        shares().find(|row| {
+            row.mount_path.as_deref() == Some(mount_path)
+                && row.port.unwrap_or(445) == port
+                && fold_name(&row.share_name) == fold_name(share)
+        })
+    })
 }
 
 /// Records `guid` on the share row whose place is `volume_id`. `signed_in_as` is the
@@ -686,27 +716,15 @@ pub fn forget_rows(gone: &[KnownNetworkShare]) -> usize {
     removed
 }
 
-/// Case- and NFC-folds one half of a share's name, the fold [`share_key`] applies.
-pub(crate) fn fold_name(name: &str) -> String {
-    use unicode_normalization::UnicodeNormalization;
-
-    name.nfc().flat_map(char::to_lowercase).collect()
+/// Reads the per-share "Show “..”" overrides under the store's lock.
+pub(crate) fn read_parent_row_overrides<T>(read: impl FnOnce(&[ParentRowOverride]) -> T) -> T {
+    read(&get_known_shares_mutex().lock_ignore_poison().parent_row_overrides)
 }
 
-/// Whether `entry` names the share `share` on the server any of `server_names` names.
-///
-/// The server half asks [`same_machine`](crate::network::server_identity::same_machine)
-/// rather than comparing keys, because `statfs` echoes whichever name form each mount
-/// used: one NAS is `192.168.50.10` on one mount and `Testnas._smb._tcp.local` on the
-/// next, and a choice the other spelling can't see looks like the switch resetting
-/// itself.
-fn names_share(entry: &ShareRef, server_names: &[&str], share: &str, hosts: &[NetworkHost]) -> bool {
-    use crate::network::server_identity::same_machine;
-
-    fold_name(&entry.share_name) == fold_name(share)
-        && server_names
-            .iter()
-            .any(|server| same_machine(&entry.server_name, server, hosts))
+/// Changes the per-share "Show “..”" overrides under the store's lock, then persists.
+pub(crate) fn update_parent_row_overrides(update: impl FnOnce(&mut Vec<ParentRowOverride>)) {
+    update(&mut get_known_shares_mutex().lock_ignore_poison().parent_row_overrides);
+    save_known_shares();
 }
 
 /// Whether `opt_outs` holds the share, under any name form of its server.
@@ -775,3 +793,7 @@ pub fn set_direct_connection_enabled(server_name: &str, share: &str, enabled: bo
 #[cfg(test)]
 #[path = "known_shares_test.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "known_shares_mount_test.rs"]
+mod mount_tests;

@@ -27,8 +27,10 @@ Depth for the search backend. `CLAUDE.md` holds the must-knows; this file holds 
   domain logic with no I/O, so they live in the crate (`crates/cmdr-search/src/translate/CLAUDE.md`), and the
   translation DTOs (`TranslatedQuery`, `TranslateDisplay`) with them, `pub use`d from `commands/search.rs` so the IPC
   path is unchanged (specta names a type by its struct identity, so `bindings.ts` doesn't move either). `ai.rs` is
-  the host's half: `SystemZone` (this machine's calendar, through `chrono::Local`) and the home folder, passed in as
-  values. Nothing under `search/` reaches `commands/`.
+  the host's half: `SystemZone` (this machine's calendar, through jiff's `TimeZone::system()`) and the home folder, passed in as
+  values. jiff caches the system zone and re-reads it after five minutes, so a zone change reaches dates within that
+  (verified in jiff 0.2.43's system-zone source, 2026-11-17). `midnight_in`/`offset_in` take the zone, so tests pin DST with POSIX
+  zones. Nothing under `search/` reaches `commands/`.
 - **Add history only on "Open in pane"**: David's explicit call. The 1000-entry budget stays signal-rich when it tracks
   results worth acting on, not every keystroke-debounced filename search. The gate is a frontend convention, not
   Rust-enforced.
@@ -42,7 +44,9 @@ Depth for the search backend. `CLAUDE.md` holds the must-knows; this file holds 
   literal so an offline-index scope still gets a best-effort match. Applies to `search`, `ai_search`, and the FE search
   dialog — all route through the one `scope_pairs`. The pipeline's order is `~` (`query::expand_tilde`, against the
   search context's home), then `realpath` (the host's), then the mount strip (`seam::resolve_scope`), because an
-  index-relative path can't be canonicalized.
+  index-relative path can't be canonicalized. The answer comes back as app text through `app_text::realpath`, ❌ never
+  the native answer's `to_string_lossy`: on Windows that's `\\?\C:\…`, which matched no row and made the cover walk
+  refuse the scope, so every folder-scoped search came back empty (#1430).
 - **Only a volume read through `std::fs` is canonicalized** (`index_source::PathNamespace`, decided once per `Target` from
   the registered volume's `BackendKind`, and the one `Target::canonical_scope` (through
   `index_source::canonicalize_scope_path`) every site calls, since the coverage
@@ -248,8 +252,12 @@ A non-root volume's index `ROOT_ID` is its MOUNT ROOT, so it stores mount-relati
 
 - **Read side** — `engine::search_ranked` takes a `path_prefix` (the mount root, empty for root) and PREPENDS it to
   every reconstructed path, so a NAS result reports `/Volumes/testshare/sub/file` and opens in a pane.
-- **Scope side** — `seam::resolve_scope` STRIPS the mount root from each include path (`query::to_index_relative`)
-  before the source looks it up (`IndexSource` through `store::resolve_path`, which walks from `ROOT_ID`), with two
+- **Scope side** — `seam::resolve_scope` STRIPS the index root (`SearchRows::index_root`: the mount root, or for `root`
+  the boot volume root) from each include path (`query::to_index_relative`, typed through
+  `AppPath::strip_volume_prefix`, in the grammar the root's own shape picks) before the source looks it up. The boot root differs from
+  the read side's empty prefix only on Windows: `root`'s index is rooted at `C:/` and its rows read `/Users/…`, so a
+  pane's `C:/Users/…` scope has to lose `C:/`, or every folder-scoped search there finds nothing (#1430). A POSIX-shaped
+  `/…` scope passes through as volume-relative on the boot volume only (`crates/cmdr-search/DETAILS.md`). The source then looks it up (`IndexSource` through `store::resolve_path`, which walks from `ROOT_ID`), with two
   special cases:
   - **The mount root itself** (`/Volumes/testshare` → stripped to `/`) means the WHOLE VOLUME — routing already scoped to
     this volume, so there's no sub-restriction: `ResolvedScope::Whole`. Without this, the empty strip resolved to
@@ -280,7 +288,9 @@ counting past the ceiling either way, which is what lets the UI say "first N of 
 Two TYPED sibling fields on `SearchResult` (callers branch on emptiness, never string-match), for the two ways a scoped
 search returns nothing for a STRUCTURAL reason rather than a genuine "no matches". Both the dialog
 (`apps/desktop/src/lib/search/CoverageNote.svelte`) and MCP (`tools/actions/search/result.rs`) render them, with distinct copy per
-field:
+field. Both are built from `Target::include_paths`, which both doors (`resolve_target`, `target_on`) keep one of each
+(`one_of_each`): the dialog keys every coverage list by path, so a scope naming a folder twice closed Search with
+`each_key_duplicate` (cmdr-reports#114).
 
 - **`uncovered_scopes`** — a `from_scope` target whose volume has no persisted index (`VolumeLoad::NotIndexed`). An
   unscoped search never fills this: nobody named the boot volume, so there's no user intent to report against. The
@@ -613,7 +623,7 @@ The entry and its key are `crates/cmdr-search/DETAILS.md` § Recent searches; th
 file (persistence to `{app_data_dir}/search-history.json`, quarantine, locking) is `crate::recents`
 (`apps/desktop/src-tauri/src/recents/DETAILS.md`). What lives here:
 
-- **`RECENT_SEARCHES`**, the `RecentsFile<HistoryEntry>` static, and the entry's `RecentEntry` impl (file name, log
+- **`RECENT_SEARCHES`**, the `RecentsFile<HistoryEntry>` static, and the entry's `RecentEntry` impl (filename, log
   target, schema version), plus the on-disk compatibility test.
 - **Cap**: `search.recentSearches.maxCount` (`DEFAULT_MAX_COUNT` = 1000, the crate's), resolved per call in
   `commands/search.rs`. `apply_max_count` trims in-memory on live-apply; `0` clears and short-circuits future adds.

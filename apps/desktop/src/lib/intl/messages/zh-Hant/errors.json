@@ -755,6 +755,18 @@
   "@errors.listing.archiveUnreadable.suggestion": {
     "sourceHash": "67b7e70"
   },
+  "errors.listing.nestedArchive.title": "Cmdr 還無法開啟封存檔裡的封存檔",
+  "@errors.listing.nestedArchive.title": {
+    "sourceHash": "7ede157"
+  },
+  "errors.listing.nestedArchive.explanation": "這個檔案包在另一個封存檔裡。Cmdr 能開啟磁碟機或伺服器上的封存檔，開啟封存檔裡的封存檔還在計畫中。",
+  "@errors.listing.nestedArchive.explanation": {
+    "sourceHash": "e838896"
+  },
+  "errors.listing.nestedArchive.suggestion": "先把它從這個封存檔複製到一個資料夾，再開啟這份副本。",
+  "@errors.listing.nestedArchive.suggestion": {
+    "sourceHash": "11d55a6"
+  },
   "errors.listing.archiveNeedsPassword.title": "這個壓縮檔需要密碼",
   "@errors.listing.archiveNeedsPassword.title": {
     "sourceHash": "d6d0ad4"
@@ -1551,7 +1563,7 @@
   },
   "errors.write.nameTooLong.message": "對目標位置來說，這個檔名太長了。",
   "@errors.write.nameTooLong.message": {
-    "sourceHash": "03258f0"
+    "sourceHash": "91a01a0"
   },
   "errors.write.nameTooLong.suggestion": "試著把檔案改成短一點的名稱。",
   "@errors.write.nameTooLong.suggestion": {
@@ -1631,7 +1643,7 @@
   },
   "errors.write.invalidName.title": "檔名不合用",
   "@errors.write.invalidName.title": {
-    "sourceHash": "1fb1e45"
+    "sourceHash": "0af3e69"
   },
   "errors.write.invalidName.message": "{path} 的名稱是目標位置存不下的。",
   "@errors.write.invalidName.message": {
@@ -1669,6 +1681,10 @@
   "@errors.write.trashRefused.message.noTrashForVolume": {
     "sourceHash": "07e7834"
   },
+  "errors.write.trashRefused.message.inUse": "你選的項目裡有 {count} 個，另一個 App 正開著它們，所以它們留在原處。",
+  "@errors.write.trashRefused.message.inUse": {
+    "sourceHash": "133593e"
+  },
   "errors.write.trashRefused.message.other": "{platform, select, macos {你選的項目裡有 {count} 個，macOS 沒有移至垃圾桶。} windows {你選的項目裡有 {count} 個，Windows 沒有移到資源回收筒。} other {你選的項目裡有 {count} 個，Cmdr 無法移至垃圾桶。}}",
   "@errors.write.trashRefused.message.other": {
     "sourceHash": "cdd735e"
@@ -1689,13 +1705,13 @@
   "@errors.write.trashRefused.suggestion.ownedByAnotherUser": {
     "sourceHash": "b2708c6"
   },
-  "errors.write.trashRefused.suggestion.trashNotWritableWithKey": "{platform, select, macos {如果垃圾桶資料夾的權限變了，就可能出現這種情況，比如換到新的 Mac 之後。你還是可以用 {deletePermanentlyKey} 把這些項目永久刪除。} windows {如果資源回收筒的權限變了，就可能出現這種情況，比如換到新的電腦之後。你還是可以用 {deletePermanentlyKey} 把這些項目永久刪除。} other {如果垃圾桶資料夾的權限變了，就可能出現這種情況，比如換到新的電腦之後。你還是可以用 {deletePermanentlyKey} 把這些項目永久刪除。}}",
+  "errors.write.trashRefused.suggestion.trashNotWritableWithKey": "{platform, select, macos {如果垃圾桶資料夾的權限變了，就可能出現這種情況，比如換到新的 Mac 之後。要修正這個問題，請把你的使用者帳號重新設為垃圾桶資料夾的擁有者，並給它讀寫權限。在你 Mac 的主要磁碟上，它就是你個人專屬資料夾裡的隱藏 .Trash 資料夾。你還是可以用 {deletePermanentlyKey} 把這些項目永久刪除。} windows {如果資源回收筒的權限變了，就可能出現這種情況，比如換到新的電腦之後。你還是可以用 {deletePermanentlyKey} 把這些項目永久刪除。} other {如果垃圾桶資料夾的權限變了，就可能出現這種情況，比如換到新的電腦之後。要修正這個問題，請把你的使用者帳號重新設為垃圾桶資料夾的擁有者，並給它讀寫權限。你還是可以用 {deletePermanentlyKey} 把這些項目永久刪除。}}",
   "@errors.write.trashRefused.suggestion.trashNotWritableWithKey": {
-    "sourceHash": "0025847"
+    "sourceHash": "d7766ac"
   },
-  "errors.write.trashRefused.suggestion.trashNotWritableWithoutKey": "{platform, select, macos {如果垃圾桶資料夾的權限變了，就可能出現這種情況，比如換到新的 Mac 之後。你還是可以用「永久刪除」指令把這些項目刪除。} windows {如果資源回收筒的權限變了，就可能出現這種情況，比如換到新的電腦之後。你還是可以用「永久刪除」指令把這些項目刪除。} other {如果垃圾桶資料夾的權限變了，就可能出現這種情況，比如換到新的電腦之後。你還是可以用「永久刪除」指令把這些項目刪除。}}",
+  "errors.write.trashRefused.suggestion.trashNotWritableWithoutKey": "{platform, select, macos {如果垃圾桶資料夾的權限變了，就可能出現這種情況，比如換到新的 Mac 之後。要修正這個問題，請把你的使用者帳號重新設為垃圾桶資料夾的擁有者，並給它讀寫權限。在你 Mac 的主要磁碟上，它就是你個人專屬資料夾裡的隱藏 .Trash 資料夾。你還是可以用「永久刪除」指令把這些項目刪除。} windows {如果資源回收筒的權限變了，就可能出現這種情況，比如換到新的電腦之後。你還是可以用「永久刪除」指令把這些項目刪除。} other {如果垃圾桶資料夾的權限變了，就可能出現這種情況，比如換到新的電腦之後。要修正這個問題，請把你的使用者帳號重新設為垃圾桶資料夾的擁有者，並給它讀寫權限。你還是可以用「永久刪除」指令把這些項目刪除。}}",
   "@errors.write.trashRefused.suggestion.trashNotWritableWithoutKey": {
-    "sourceHash": "e92ef8a"
+    "sourceHash": "5425b4b"
   },
   "errors.write.trashRefused.suggestion.noTrashForVolumeWithKey": "{platform, select, windows {有些位置沒有自己的資源回收筒，像是雲端資料夾和大多數網路磁碟機。你還是可以用 {deletePermanentlyKey} 把這些項目永久刪除。} other {有些位置沒有自己的垃圾桶，像是雲端資料夾和大多數網路磁碟機。你還是可以用 {deletePermanentlyKey} 把這些項目永久刪除。}}",
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithKey": {
@@ -1704,6 +1720,10 @@
   "errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": "{platform, select, windows {有些位置沒有自己的資源回收筒，像是雲端資料夾和大多數網路磁碟機。你還是可以用「永久刪除」指令把這些項目刪除。} other {有些位置沒有自己的垃圾桶，像是雲端資料夾和大多數網路磁碟機。你還是可以用「永久刪除」指令把這些項目刪除。}}",
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": {
     "sourceHash": "d582f73"
+  },
+  "errors.write.trashRefused.suggestion.inUse": "請在那個 App 裡關掉它們，然後再試一次。",
+  "@errors.write.trashRefused.suggestion.inUse": {
+    "sourceHash": "5254176"
   },
   "errors.write.trashRefused.suggestion.other": "{platform, select, macos {看看下方的技術詳細資訊，裡面有 macOS 回報的內容。} windows {看看下方的技術詳細資訊，裡面有 Windows 回報的內容。} other {看看下方的技術詳細資訊，裡面有確切的原因。}}",
   "@errors.write.trashRefused.suggestion.other": {
@@ -1764,6 +1784,10 @@
   "errors.write.permissionDenied.message.delete": "你沒有權限在這裡刪除檔案。",
   "@errors.write.permissionDenied.message.delete": {
     "sourceHash": "0c03fc4"
+  },
+  "errors.write.permissionDenied.deletedSoFar": "Cmdr 停下來時，已經刪除了 {total} 個檔案中的 {done} 個。",
+  "@errors.write.permissionDenied.deletedSoFar": {
+    "sourceHash": "4bee284"
   },
   "errors.write.permissionDenied.message.trash": "{platform, select, windows {你沒有權限在這裡把檔案移到資源回收筒。} other {你沒有權限在這裡把檔案移至垃圾桶。}}",
   "@errors.write.permissionDenied.message.trash": {
@@ -1957,6 +1981,30 @@
   "@errors.write.sourceInColdStorage.suggestion": {
     "sourceHash": "f279603"
   },
+  "errors.write.folderHoldsUnlistedItems.title": "這個資料夾裡還有隱藏的項目",
+  "@errors.write.folderHoldsUnlistedItems.title": {
+    "sourceHash": "11b4b1f"
+  },
+  "errors.write.folderHoldsUnlistedItems.message": "{path} 看起來是空的，但儲存服務裡仍有一些項目放在這個資料夾下，它們的名稱 Cmdr 無法顯示，所以資料夾會保留下來。",
+  "@errors.write.folderHoldsUnlistedItems.message": {
+    "sourceHash": "2b301e3"
+  },
+  "errors.write.folderHoldsUnlistedItems.suggestion": "請到儲存服務提供者的主控台或用其他 S3 工具刪除這些項目，再試一次。",
+  "@errors.write.folderHoldsUnlistedItems.suggestion": {
+    "sourceHash": "b3e259b"
+  },
+  "errors.write.cantTellIfSameFile.title": "這可能就是你正在複製的檔案",
+  "@errors.write.cantTellIfSameFile.title": {
+    "sourceHash": "80f2303"
+  },
+  "errors.write.cantTellIfSameFile.message": "這個磁碟機無法說明 {path} 是不是你正在複製的同一個檔案，只是從另一條路徑存取到。如果取代，可能會抹掉你原本的檔案，所以 Cmdr 在這裡停止了複製，那個檔案維持原樣。",
+  "@errors.write.cantTellIfSameFile.message": {
+    "sourceHash": "358ef5a"
+  },
+  "errors.write.cantTellIfSameFile.suggestion": "如果你確定這是兩個不同的檔案，先刪掉目標位置的那個，再重新複製。也可以複製到別的資料夾，或用不同的名稱保留兩個檔案。",
+  "@errors.write.cantTellIfSameFile.suggestion": {
+    "sourceHash": "c5c76a7"
+  },
   "errors.write.mountedVolumeInside.title": "有個已裝載的磁碟機擋著",
   "@errors.write.mountedVolumeInside.title": {
     "sourceHash": "eedcbbc"
@@ -2072,6 +2120,18 @@
   "errors.write.landingNotRecorded.suggestion": "{platform, select, macos {請再試一次。如果持續發生，請確認你 Mac 的磁碟還有可用空間，然後重新啟動 Cmdr。} windows {請再試一次。如果持續發生，請確認你的電腦還有可用空間，然後重新啟動 Cmdr。} other {請再試一次。如果持續發生，請確認你電腦的磁碟還有可用空間，然後重新啟動 Cmdr。}}",
   "@errors.write.landingNotRecorded.suggestion": {
     "sourceHash": "98864f9"
+  },
+  "errors.write.linksNotSupported.title": "這個磁碟機存不了連結",
+  "@errors.write.linksNotSupported.title": {
+    "sourceHash": "d084f5e"
+  },
+  "errors.write.linksNotSupported.message": "目標位置的檔案系統存不了符號連結，所以 Cmdr 沒有把連結複製到 {path}。那裡什麼都沒變。",
+  "@errors.write.linksNotSupported.message": {
+    "sourceHash": "bb2d53a"
+  },
+  "errors.write.linksNotSupported.suggestion": "{platform, select, macos {請複製到 APFS 或 Mac OS 擴充格式的磁碟機，或者複製時略過這個連結。} windows {Cmdr 目前還不能在 Windows 上建立連結。你可以在複製時略過這個連結，或者複製它指向的項目。} other {請複製到使用 Linux 檔案系統（例如 ext4）的磁碟機，或者複製時略過這個連結。}}",
+  "@errors.write.linksNotSupported.suggestion": {
+    "sourceHash": "8e0a0f7"
   },
   "errors.write.newDataKeptAt.title": "你的新檔案換了個名字",
   "@errors.write.newDataKeptAt.title": {
@@ -2277,6 +2337,10 @@
   "@errors.volume.isADirectory": {
     "sourceHash": "224ae5e"
   },
+  "errors.volume.nestedArchive": "「{path}」是包在另一個封存檔裡的封存檔，Cmdr 還無法開啟這類封存檔。",
+  "@errors.volume.nestedArchive": {
+    "sourceHash": "d648960"
+  },
   "errors.volume.notADirectory": "「{path}」是個檔案，但那裡需要一個資料夾。",
   "@errors.volume.notADirectory": {
     "sourceHash": "2f66bc8"
@@ -2300,6 +2364,10 @@
   "errors.volume.coldStorage": "「{path}」已封存。請先到儲存服務提供者的主控台回復這個檔案。",
   "@errors.volume.coldStorage": {
     "sourceHash": "c742f7c"
+  },
+  "errors.volume.holdsUnlistedItems": "「{path}」看起來是空的，但儲存服務裡仍有一些項目放在這個資料夾下，它們的名稱 Cmdr 無法顯示。請先用其他 S3 工具刪除這些項目。",
+  "@errors.volume.holdsUnlistedItems": {
+    "sourceHash": "8cfaa58"
   },
   "errors.volume.sourceChanged": "「{path}」在 Cmdr 複製時變動了，所以 Cmdr 什麼都沒儲存。再試一次，就能複製新的版本。",
   "@errors.volume.sourceChanged": {
@@ -2436,6 +2504,10 @@
   "errors.eject.unmountRefusedByCmdr": "Cmdr 自己還在使用那裡的某些內容。請等一下再試一次，如果一直這樣，請傳送一份報告。",
   "@errors.eject.unmountRefusedByCmdr": {
     "sourceHash": "1f682f4"
+  },
+  "errors.eject.needsAdministrator": "這需要管理者權限。請管理者幫你退出這個磁碟機，或用管理者帳號登入後再試一次。",
+  "@errors.eject.needsAdministrator": {
+    "sourceHash": "0a3d436"
   },
   "errors.eject.timedOut": "這個磁碟機還沒回應，過一會兒它可能會自己退出。",
   "@errors.eject.timedOut": {
@@ -2645,9 +2717,9 @@
   "@errors.listing.smbEncryptionRequired.explanation": {
     "sourceHash": "5eeef51"
   },
-  "errors.listing.smbEncryptionRequired.suggestion": "可以這樣試試：\n- 用帳號登入：以訪客身分連線時無法加密\n- 在伺服器上啟用 SMB 加密\n- 如果用不到，在「設定」中關閉「一律要求 SMB 加密」",
+  "errors.listing.smbEncryptionRequired.suggestion": "{platform, select, windows {可以這樣試試：\n- 用帳號登入：以訪客身分連線時無法加密\n- 在伺服器上啟用 SMB 加密\n- 如果用不到，在「設定」中關閉「一律要求 SMB 加密」} linuxGnome {可以這樣試試：\n- 用帳號登入：以訪客身分連線時無法加密\n- 在伺服器上啟用 SMB 加密\n- 如果用不到，在「偏好設定」中關閉「一律要求 SMB 加密」} linuxKde {可以這樣試試：\n- 用帳號登入：以訪客身分連線時無法加密\n- 在伺服器上啟用 SMB 加密\n- 如果用不到，在「設定 Cmdr」中關閉「一律要求 SMB 加密」} other {可以這樣試試：\n- 用帳號登入：以訪客身分連線時無法加密\n- 在伺服器上啟用 SMB 加密\n- 如果用不到，在「設定」中關閉「一律要求 SMB 加密」}}",
   "@errors.listing.smbEncryptionRequired.suggestion": {
-    "sourceHash": "f16274b"
+    "sourceHash": "c91f084"
   },
   "errors.volume.encryptionRequired": "這個共享資料夾的連線無法加密，而 Cmdr 已啟用「一律要求 SMB 加密」。",
   "@errors.volume.encryptionRequired": {
@@ -2669,9 +2741,9 @@
   "@errors.write.smbEncryptionRequired.message": {
     "sourceHash": "ec53744"
   },
-  "errors.write.smbEncryptionRequired.suggestion": "請用帳號登入，而不是以訪客身分連線，或在伺服器上啟用 SMB 加密。你也可以在「設定」中關閉「一律要求 SMB 加密」。",
+  "errors.write.smbEncryptionRequired.suggestion": "{platform, select, windows {請用帳號登入，而不是以訪客身分連線，或在伺服器上啟用 SMB 加密。你也可以在「設定」中關閉「一律要求 SMB 加密」。} linuxGnome {請用帳號登入，而不是以訪客身分連線，或在伺服器上啟用 SMB 加密。你也可以在「偏好設定」中關閉「一律要求 SMB 加密」。} linuxKde {請用帳號登入，而不是以訪客身分連線，或在伺服器上啟用 SMB 加密。你也可以在「設定 Cmdr」中關閉「一律要求 SMB 加密」。} other {請用帳號登入，而不是以訪客身分連線，或在伺服器上啟用 SMB 加密。你也可以在「設定」中關閉「一律要求 SMB 加密」。}}",
   "@errors.write.smbEncryptionRequired.suggestion": {
-    "sourceHash": "20a90d4"
+    "sourceHash": "a7fe1d2"
   },
   "errors.listing.smbNegotiationInvalid.title": "伺服器沒有確認這個連線",
   "@errors.listing.smbNegotiationInvalid.title": {

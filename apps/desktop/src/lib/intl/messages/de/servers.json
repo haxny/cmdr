@@ -15,27 +15,9 @@
   "@servers.pinHint.gotIt": {
     "sourceHash": "5ad3dbd"
   },
-  "servers.hub.colName": "Name",
-  "@servers.hub.colName": {
-    "sourceHash": "dcd1d52",
-    "sameAsSourceJustification": "„Name“ ist im Deutschen dasselbe Wort; macOS Finder nennt die Spalte „Name“ (LocalizableMerged `N220`, macOS 26.6.2, 2026-09-06)."
-  },
   "servers.hub.colType": "Typ",
   "@servers.hub.colType": {
     "sourceHash": "baaddf7"
-  },
-  "servers.hub.colAddress": "Adresse",
-  "@servers.hub.colAddress": {
-    "sourceHash": "56ef8f2"
-  },
-  "servers.hub.colStatus": "Status",
-  "@servers.hub.colStatus": {
-    "sourceHash": "920e413",
-    "sameAsSourceJustification": "„Status“ ist im Deutschen dasselbe Wort; macOS nutzt es unverändert (CalendarLink `Localizable.loctable`, Finder „iCloud-Status“, „Statusleiste“, macOS 26.6.2, 2026-09-06)."
-  },
-  "servers.hub.colLastUsed": "Zuletzt benutzt",
-  "@servers.hub.colLastUsed": {
-    "sourceHash": "830ec7f"
   },
   "servers.hub.addServer": "Server hinzufügen …",
   "@servers.hub.addServer": {
@@ -48,6 +30,10 @@
   "servers.hub.status.saved": "Gespeichert",
   "@servers.hub.status.saved": {
     "sourceHash": "b5c120b"
+  },
+  "servers.hub.status.notConnected": "Nicht verbunden",
+  "@servers.hub.status.notConnected": {
+    "sourceHash": "0303e18"
   },
   "servers.hub.status.notConnectedYet": "Noch nicht verbunden",
   "@servers.hub.status.notConnectedYet": {
@@ -65,10 +51,6 @@
   "@servers.hub.status.waitingForKey": {
     "sourceHash": "f0a43e8"
   },
-  "servers.hub.neverUsed": "Nie benutzt",
-  "@servers.hub.neverUsed": {
-    "sourceHash": "24d3236"
-  },
   "servers.hub.shareAccount": "als {username}",
   "@servers.hub.shareAccount": {
     "sourceHash": "56f57a1"
@@ -81,21 +63,13 @@
   "@servers.hub.editPickHint": {
     "sourceHash": "08e6752"
   },
-  "servers.hub.editShareHint": "An einer Freigabe lässt sich nichts bearbeiten. Um ihren Server zu bearbeiten, wähle die Zeile des Servers aus.",
-  "@servers.hub.editShareHint": {
-    "sourceHash": "8cc5e87"
-  },
   "servers.hub.editNearbyHint": "{name} wurde in der Nähe gefunden und ist nicht gespeichert, daher lässt sich nichts bearbeiten.",
   "@servers.hub.editNearbyHint": {
     "sourceHash": "64653de"
   },
-  "servers.hub.s3AllBuckets": "Alle Buckets",
-  "@servers.hub.s3AllBuckets": {
-    "sourceHash": "2a5828a"
-  },
-  "servers.hub.openAccountHint": "{name} ist kein Ort, den du öffnen kannst. Öffne einen der Buckets darunter.",
-  "@servers.hub.openAccountHint": {
-    "sourceHash": "c52ee6f"
+  "servers.hub.browseAsGuestUnavailable": "{name} hat keinen Gast eingelassen, daher kannst du nicht zum Durchsehen als Gast zurückkehren.",
+  "@servers.hub.browseAsGuestUnavailable": {
+    "sourceHash": "e2571cd"
   },
   "servers.hub.forgetAccountConfirm": "{name} und alle darunter gespeicherten Buckets vergessen? Cmdr trennt die Verbindungen und zeigt die Buckets nicht mehr an. Deine Dateien bleiben in den Buckets.",
   "@servers.hub.forgetAccountConfirm": {
@@ -116,38 +90,6 @@
   "servers.hub.forgetShareConfirm": "{name} vergessen? Cmdr zeigt die Freigabe nicht mehr an. Ist sie eingebunden, bleibt sie eingebunden, und deine Dateien bleiben auf dem Server.",
   "@servers.hub.forgetShareConfirm": {
     "sourceHash": "8c14aaa"
-  },
-  "servers.hub.nearbyGroup": "{count, plural, one {{countText} Server in der Nähe gefunden} other {{countText} Server in der Nähe gefunden}}",
-  "@servers.hub.nearbyGroup": {
-    "sourceHash": "cd7a44d"
-  },
-  "servers.hub.discoveryOff": "Die Suche im lokalen Netzwerk ist ausgeschaltet.",
-  "@servers.hub.discoveryOff": {
-    "sourceHash": "cadcceb"
-  },
-  "servers.hub.discoveryOffLink": "In den Einstellungen einschalten",
-  "@servers.hub.discoveryOffLink": {
-    "sourceHash": "818571b"
-  },
-  "servers.hub.nfsHint": "NFS-Server kündigen sich im Netzwerk nicht an, deshalb erscheinen sie hier nicht.",
-  "@servers.hub.nfsHint": {
-    "sourceHash": "40b516d"
-  },
-  "servers.hub.nfsHintLink": "Einen über die Adresse hinzufügen",
-  "@servers.hub.nfsHintLink": {
-    "sourceHash": "0324564"
-  },
-  "servers.hub.emptyTitle": "Noch keine Server",
-  "@servers.hub.emptyTitle": {
-    "sourceHash": "7846930"
-  },
-  "servers.hub.emptyMessage": "{platform, select, macos {Füge unten einen hinzu, oder schalte einen Mac oder ein NAS in deinem Netzwerk ein, und Cmdr findet das Gerät.} windows {Füge unten einen hinzu, oder schalte einen PC oder ein NAS in deinem Netzwerk ein, und Cmdr findet das Gerät.} other {Füge unten einen hinzu, oder schalte einen Computer oder ein NAS in deinem Netzwerk ein, und Cmdr findet das Gerät.}}",
-  "@servers.hub.emptyMessage": {
-    "sourceHash": "7ca97ce"
-  },
-  "servers.hub.rowCount": "{count, plural, one {{countText} Server} other {{countText} Server}}",
-  "@servers.hub.rowCount": {
-    "sourceHash": "7ef87d1"
   },
   "servers.paneState.connecting": "Verbindung zu {name} wird hergestellt …",
   "@servers.paneState.connecting": {
@@ -253,13 +195,13 @@
   "@servers.refusal.saveUnconfirmed": {
     "sourceHash": "3fb55a6"
   },
-  "servers.refusal.secretNotStored": "{platform, select, macos {Cmdr konnte dieses Passwort nicht im Schlüsselbund sichern. Versuche es noch einmal oder schalte „Im Schlüsselbund merken“ aus, um dich anzumelden, ohne es zu sichern.} windows {Cmdr konnte dieses Passwort nicht sichern. Versuche es noch einmal oder schalte „Passwort merken“ aus, um dich anzumelden, ohne es zu sichern.} other {Cmdr konnte dieses Passwort nicht in deinem Schlüsselbund sichern. Versuche es noch einmal oder schalte „Im Schlüsselbund merken“ aus, um dich anzumelden, ohne es zu sichern.}}",
+  "servers.refusal.secretNotStored": "{platform, select, macos {Cmdr konnte dieses Passwort nicht im Schlüsselbund sichern. Versuche es noch einmal oder schalte „Im Schlüsselbund merken“ aus, um dich anzumelden, ohne es zu sichern.} windows {Cmdr konnte dieses Passwort nicht sichern. Versuche es noch einmal oder schalte „Passwort merken“ aus, um dich anzumelden, ohne es zu sichern.} linuxKde {Cmdr konnte dieses Passwort nicht im KDE-Passwortspeicher sichern. Versuche es noch einmal oder schalte „Im KDE-Passwortspeicher merken“ aus, um dich anzumelden, ohne es zu sichern.} other {Cmdr konnte dieses Passwort nicht in deinem Schlüsselbund sichern. Versuche es noch einmal oder schalte „Im Schlüsselbund merken“ aus, um dich anzumelden, ohne es zu sichern.}}",
   "@servers.refusal.secretNotStored": {
-    "sourceHash": "8b29064"
+    "sourceHash": "2645206"
   },
-  "servers.refusal.savedSecretNotUpdated": "{platform, select, macos {Cmdr hat deine Änderungen gesichert, konnte das Passwort im Schlüsselbund aber nicht aktualisieren. Sichere noch einmal, um es erneut zu versuchen.} windows {Cmdr hat deine Änderungen gesichert, konnte das gespeicherte Passwort aber nicht aktualisieren. Sichere noch einmal, um es erneut zu versuchen.} other {Cmdr hat deine Änderungen gesichert, konnte das Passwort in deinem Schlüsselbund aber nicht aktualisieren. Sichere noch einmal, um es erneut zu versuchen.}}",
+  "servers.refusal.savedSecretNotUpdated": "{platform, select, macos {Cmdr hat deine Änderungen gesichert, konnte das Passwort im Schlüsselbund aber nicht aktualisieren. Sichere noch einmal, um es erneut zu versuchen.} windows {Cmdr hat deine Änderungen gesichert, konnte das gespeicherte Passwort aber nicht aktualisieren. Sichere noch einmal, um es erneut zu versuchen.} linuxKde {Cmdr hat deine Änderungen gesichert, konnte das Passwort im KDE-Passwortspeicher aber nicht aktualisieren. Sichere noch einmal, um es erneut zu versuchen.} other {Cmdr hat deine Änderungen gesichert, konnte das Passwort in deinem Schlüsselbund aber nicht aktualisieren. Sichere noch einmal, um es erneut zu versuchen.}}",
   "@servers.refusal.savedSecretNotUpdated": {
-    "sourceHash": "03fbb15"
+    "sourceHash": "cdc32d0"
   },
   "servers.refusal.s3AuthenticationRejected": "Dieser geheime Zugriffsschlüssel hat nicht geklappt.",
   "@servers.refusal.s3AuthenticationRejected": {
@@ -273,13 +215,13 @@
   "@servers.refusal.s3SecretMissing": {
     "sourceHash": "f1f32f2"
   },
-  "servers.refusal.s3SecretNotStored": "{platform, select, macos {Cmdr konnte diesen geheimen Zugriffsschlüssel nicht im Schlüsselbund sichern. Versuche es noch einmal oder schalte „Im Schlüsselbund merken“ aus, um dich anzumelden, ohne ihn zu sichern.} windows {Cmdr konnte diesen geheimen Zugriffsschlüssel nicht sichern. Versuche es noch einmal oder schalte „Passwort merken“ aus, um dich anzumelden, ohne ihn zu sichern.} other {Cmdr konnte diesen geheimen Zugriffsschlüssel nicht in deinem Schlüsselbund sichern. Versuche es noch einmal oder schalte „Im Schlüsselbund merken“ aus, um dich anzumelden, ohne ihn zu sichern.}}",
+  "servers.refusal.s3SecretNotStored": "{platform, select, macos {Cmdr konnte diesen geheimen Zugriffsschlüssel nicht im Schlüsselbund sichern. Versuche es noch einmal oder schalte „Im Schlüsselbund merken“ aus, um dich anzumelden, ohne ihn zu sichern.} windows {Cmdr konnte diesen geheimen Zugriffsschlüssel nicht sichern. Versuche es noch einmal oder schalte „Passwort merken“ aus, um dich anzumelden, ohne ihn zu sichern.} linuxKde {Cmdr konnte diesen geheimen Zugriffsschlüssel nicht im KDE-Passwortspeicher sichern. Versuche es noch einmal oder schalte „Im KDE-Passwortspeicher merken“ aus, um dich anzumelden, ohne ihn zu sichern.} other {Cmdr konnte diesen geheimen Zugriffsschlüssel nicht in deinem Schlüsselbund sichern. Versuche es noch einmal oder schalte „Im Schlüsselbund merken“ aus, um dich anzumelden, ohne ihn zu sichern.}}",
   "@servers.refusal.s3SecretNotStored": {
-    "sourceHash": "6b787ad"
+    "sourceHash": "313e2ae"
   },
-  "servers.refusal.s3SavedSecretNotUpdated": "{platform, select, macos {Cmdr hat deine Änderungen gesichert, konnte den geheimen Zugriffsschlüssel im Schlüsselbund aber nicht aktualisieren. Sichere noch einmal, um es erneut zu versuchen.} windows {Cmdr hat deine Änderungen gesichert, konnte den gespeicherten geheimen Zugriffsschlüssel aber nicht aktualisieren. Sichere noch einmal, um es erneut zu versuchen.} other {Cmdr hat deine Änderungen gesichert, konnte den geheimen Zugriffsschlüssel in deinem Schlüsselbund aber nicht aktualisieren. Sichere noch einmal, um es erneut zu versuchen.}}",
+  "servers.refusal.s3SavedSecretNotUpdated": "{platform, select, macos {Cmdr hat deine Änderungen gesichert, konnte den geheimen Zugriffsschlüssel im Schlüsselbund aber nicht aktualisieren. Sichere noch einmal, um es erneut zu versuchen.} windows {Cmdr hat deine Änderungen gesichert, konnte den gespeicherten geheimen Zugriffsschlüssel aber nicht aktualisieren. Sichere noch einmal, um es erneut zu versuchen.} linuxKde {Cmdr hat deine Änderungen gesichert, konnte den geheimen Zugriffsschlüssel im KDE-Passwortspeicher aber nicht aktualisieren. Sichere noch einmal, um es erneut zu versuchen.} other {Cmdr hat deine Änderungen gesichert, konnte den geheimen Zugriffsschlüssel in deinem Schlüsselbund aber nicht aktualisieren. Sichere noch einmal, um es erneut zu versuchen.}}",
   "@servers.refusal.s3SavedSecretNotUpdated": {
-    "sourceHash": "5697774"
+    "sourceHash": "bf474d0"
   },
   "servers.refusal.accessDenied": "Mit diesem Schlüssel ist dieser Bucket nicht erreichbar. Prüfe den Bucket-Namen, den geheimen Zugriffsschlüssel und ob der Schlüssel den Bucket lesen darf.",
   "@servers.refusal.accessDenied": {
@@ -337,13 +279,13 @@
   "@servers.refusal.addressTaken": {
     "sourceHash": "5a14a92"
   },
-  "servers.refusal.secretNotMoved": "{platform, select, macos {Cmdr konnte das gespeicherte Passwort nicht zur neuen Adresse mitnehmen, deshalb hat sich nichts geändert. Prüfe, ob dein Schlüsselbund entsperrt ist, und sichere dann noch einmal.} windows {Cmdr konnte das gespeicherte Passwort nicht zur neuen Adresse mitnehmen, deshalb hat sich nichts geändert. Sichere noch einmal, um es erneut zu versuchen.} other {Cmdr konnte das gespeicherte Passwort nicht zur neuen Adresse mitnehmen, deshalb hat sich nichts geändert. Prüfe, ob dein Schlüsselbund entsperrt ist, und sichere dann noch einmal.}}",
+  "servers.refusal.secretNotMoved": "{platform, select, macos {Cmdr konnte das gespeicherte Passwort nicht zur neuen Adresse mitnehmen, deshalb hat sich nichts geändert. Prüfe, ob dein Schlüsselbund entsperrt ist, und sichere dann noch einmal.} windows {Cmdr konnte das gespeicherte Passwort nicht zur neuen Adresse mitnehmen, deshalb hat sich nichts geändert. Sichere noch einmal, um es erneut zu versuchen.} linuxKde {Cmdr konnte das gespeicherte Passwort nicht zur neuen Adresse mitnehmen, deshalb hat sich nichts geändert. Prüfe, ob der KDE-Passwortspeicher geöffnet ist, und sichere dann noch einmal.} other {Cmdr konnte das gespeicherte Passwort nicht zur neuen Adresse mitnehmen, deshalb hat sich nichts geändert. Prüfe, ob dein Schlüsselbund entsperrt ist, und sichere dann noch einmal.}}",
   "@servers.refusal.secretNotMoved": {
-    "sourceHash": "3a8f01c"
+    "sourceHash": "f962555"
   },
-  "servers.refusal.s3SecretNotMoved": "{platform, select, macos {Cmdr konnte den gespeicherten geheimen Zugriffsschlüssel nicht zum neuen Endpunkt mitnehmen, deshalb hat sich nichts geändert. Prüfe, ob dein Schlüsselbund entsperrt ist, und sichere dann noch einmal.} windows {Cmdr konnte den gespeicherten geheimen Zugriffsschlüssel nicht zum neuen Endpunkt mitnehmen, deshalb hat sich nichts geändert. Sichere noch einmal, um es erneut zu versuchen.} other {Cmdr konnte den gespeicherten geheimen Zugriffsschlüssel nicht zum neuen Endpunkt mitnehmen, deshalb hat sich nichts geändert. Prüfe, ob dein Schlüsselbund entsperrt ist, und sichere dann noch einmal.}}",
+  "servers.refusal.s3SecretNotMoved": "{platform, select, macos {Cmdr konnte den gespeicherten geheimen Zugriffsschlüssel nicht zum neuen Endpunkt mitnehmen, deshalb hat sich nichts geändert. Prüfe, ob dein Schlüsselbund entsperrt ist, und sichere dann noch einmal.} windows {Cmdr konnte den gespeicherten geheimen Zugriffsschlüssel nicht zum neuen Endpunkt mitnehmen, deshalb hat sich nichts geändert. Sichere noch einmal, um es erneut zu versuchen.} linuxKde {Cmdr konnte den gespeicherten geheimen Zugriffsschlüssel nicht zum neuen Endpunkt mitnehmen, deshalb hat sich nichts geändert. Prüfe, ob der KDE-Passwortspeicher geöffnet ist, und sichere dann noch einmal.} other {Cmdr konnte den gespeicherten geheimen Zugriffsschlüssel nicht zum neuen Endpunkt mitnehmen, deshalb hat sich nichts geändert. Prüfe, ob dein Schlüsselbund entsperrt ist, und sichere dann noch einmal.}}",
   "@servers.refusal.s3SecretNotMoved": {
-    "sourceHash": "d08a1d2"
+    "sourceHash": "e222c5e"
   },
   "servers.refusal.accountChanged": "Ein anderes Konto ist ein anderer Server, deshalb hat Cmdr nichts gesichert. Füge es stattdessen als neuen Server hinzu.",
   "@servers.refusal.accountChanged": {
@@ -420,6 +362,10 @@
   "servers.sheet.connecting": "Verbindung wird hergestellt …",
   "@servers.sheet.connecting": {
     "sourceHash": "72021eb"
+  },
+  "servers.sheet.useMacosSavedPassword": "Von macOS gespeichertes Passwort verwenden",
+  "@servers.sheet.useMacosSavedPassword": {
+    "sourceHash": "ef94b27"
   },
   "servers.sheet.protocolLegend": "Protokoll",
   "@servers.sheet.protocolLegend": {
@@ -581,9 +527,9 @@
   "@servers.sheet.password": {
     "sourceHash": "e7cf3ef"
   },
-  "servers.sheet.secretKeptPlaceholder": "{platform, select, macos {Im Schlüsselbund gespeichert. Zum Behalten leer lassen.} windows {Gespeichert. Zum Behalten leer lassen.} other {In deinem Schlüsselbund gespeichert. Zum Behalten leer lassen.}}",
+  "servers.sheet.secretKeptPlaceholder": "{platform, select, macos {Im Schlüsselbund gespeichert. Zum Behalten leer lassen.} windows {Gespeichert. Zum Behalten leer lassen.} linuxKde {Im KDE-Passwortspeicher gespeichert. Zum Behalten leer lassen.} other {In deinem Schlüsselbund gespeichert. Zum Behalten leer lassen.}}",
   "@servers.sheet.secretKeptPlaceholder": {
-    "sourceHash": "9297a2d"
+    "sourceHash": "d9f173a"
   },
   "servers.sheet.smbUsernamePlaceholder": "Optional",
   "@servers.sheet.smbUsernamePlaceholder": {
@@ -598,9 +544,9 @@
   "@servers.sheet.passphrase": {
     "sourceHash": "2510031"
   },
-  "servers.sheet.remember": "{platform, select, macos {Im Schlüsselbund merken} windows {Passwort merken} other {Im Schlüsselbund merken}}",
+  "servers.sheet.remember": "{platform, select, macos {Im Schlüsselbund merken} windows {Passwort merken} linuxKde {Im KDE-Passwortspeicher merken} other {Im Schlüsselbund merken}}",
   "@servers.sheet.remember": {
-    "sourceHash": "42237e1"
+    "sourceHash": "62783bd"
   },
   "servers.sheet.connectionModeLegend": "Verbindungsmodus",
   "@servers.sheet.connectionModeLegend": {
@@ -790,9 +736,9 @@
   "@servers.sheet.autoReconnectInfoLabel": {
     "sourceHash": "edb9b82"
   },
-  "servers.sheet.needsStoredSecret": "{platform, select, macos {Automatisch erneut verbinden geht nur mit einem gemerkten Passwort. Aktiviere „Im Schlüsselbund merken“ und melde dich einmal an.} windows {Automatisch erneut verbinden geht nur mit einem gespeicherten Passwort. Aktiviere „Passwort merken“ und melde dich einmal an.} other {Automatisch erneut verbinden geht nur mit einem gemerkten Passwort. Aktiviere „Im Schlüsselbund merken“ und melde dich einmal an.}}",
+  "servers.sheet.needsStoredSecret": "{platform, select, macos {Automatisch erneut verbinden geht nur mit einem gemerkten Passwort. Aktiviere „Im Schlüsselbund merken“ und melde dich einmal an.} windows {Automatisch erneut verbinden geht nur mit einem gespeicherten Passwort. Aktiviere „Passwort merken“ und melde dich einmal an.} linuxKde {Automatisch erneut verbinden geht nur mit einem gemerkten Passwort. Aktiviere „Im KDE-Passwortspeicher merken“ und melde dich einmal an.} other {Automatisch erneut verbinden geht nur mit einem gemerkten Passwort. Aktiviere „Im Schlüsselbund merken“ und melde dich einmal an.}}",
   "@servers.sheet.needsStoredSecret": {
-    "sourceHash": "ad8e162"
+    "sourceHash": "422f1c5"
   },
   "servers.sheet.tryNextcloudAddress": "Nextcloud-Adresse ausprobieren",
   "@servers.sheet.tryNextcloudAddress": {

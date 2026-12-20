@@ -159,6 +159,10 @@
   "@menu.file.getInfo": {
     "sourceHash": "91c64ca"
   },
+  "menu.file.tellMeAbout": "Povězte mi o tom",
+  "@menu.file.tellMeAbout": {
+    "sourceHash": "0d5deaf"
+  },
   "menu.file.quit": "{platform, select, windows {Ukončit Cmdr} other {Ukončit Cmdr}}",
   "@menu.file.quit": {
     "sourceHash": "af7cf85"
@@ -302,6 +306,10 @@
   "menu.view.fullScreen": "Režim celé obrazovky",
   "@menu.view.fullScreen": {
     "sourceHash": "674fe2a"
+  },
+  "menu.view.showMenuBar": "Zobrazit řádek nabídek",
+  "@menu.view.showMenuBar": {
+    "sourceHash": "63809e3"
   },
   "menu.view.commandPalette": "Paleta příkazů…",
   "@menu.view.commandPalette": {
@@ -583,6 +591,10 @@
   "menu.context.openWithAlwaysSystem": "Use the macOS default",
   "@menu.context.openWithAlwaysSystem": {
     "sourceHash": "6a5833f"
+  },
+  "menu.context.openWithChooseAnother": "Zvolit jinou aplikaci",
+  "@menu.context.openWithChooseAnother": {
+    "sourceHash": "2d57ca6"
   },
   "menu.context.openWithOther": "Jiné…",
   "@menu.context.openWithOther": {

@@ -11,6 +11,7 @@
 //! `*_tests.rs` in this directory follows). The end-to-end counterpart, where a
 //! real copy into an unaddressable destination must still name the destination,
 //! lives with the copy engine in `copy_tests/destination.rs`.
+#![cfg(unix)] // POSIX-only cells: `LocalPosixVolume`, POSIX modes, or errnos (windows-port plan, tasks 35 and 36).
 
 use super::*;
 use crate::types::PermissionRefusal;
@@ -369,6 +370,19 @@ fn test_map_volume_error_cold_storage() {
 }
 
 #[test]
+fn a_folder_holding_only_unlisted_items_stays_typed_to_the_dialog() {
+    // An S3 folder whose only keys can't list (`p//x`) shows empty: as a generic
+    // `IoError` or a "not empty" the dialog would contradict the pane, and a
+    // Retry can only meet the same keys.
+    let err = map_volume_error(
+        "/ctx",
+        PathRole::Source,
+        VolumeError::HoldsUnlistedItems("/bucket/p".to_string()),
+    );
+    assert!(matches!(err, WriteOperationError::FolderHoldsUnlistedItems { path } if path == "/ctx"));
+}
+
+#[test]
 fn test_map_volume_error_source_changed() {
     // A server-side copy whose source was replaced mid-copy published nothing.
     // Typed to the dialog, so the user hears what happened rather than a
@@ -554,9 +568,9 @@ fn where_the_new_data_is_outranks_a_lost_connection() {
         volume_name: "Testnas".to_string(),
         gave_up_after: None,
     }));
-    error.aftermath = Some(LandingAftermath::NewDataKeptAt(PathBuf::from(
+    error.aftermath = Some(Box::new(LandingAftermath::NewDataKeptAt(PathBuf::from(
         "/smb/share/a (recovered).jpg",
-    )));
+    ))));
 
     assert!(
         matches!(&WriteFailure::from(error).error, WriteOperationError::NewDataKeptAt { kept_at, .. } if kept_at == "/smb/share/a (recovered).jpg"),
@@ -619,6 +633,50 @@ fn a_long_name_refused_at_the_landing_is_too_long() {
     );
 }
 
+/// The whole `\` name is measured, on every host: on Windows `Path` measured only the part
+/// after the last `\` of a POSIX server's name, and a long name refused for its length
+/// read as "not allowed". Hostile spellings keep their own reading: short, not allowed.
+#[test]
+fn a_long_backslash_name_is_measured_whole() {
+    let half = "Ölmalmen – a very long live recording title ".repeat(2);
+    let dest = PathBuf::from(format!("/share/music/{half}\\{half}.flac"));
+    let landing = |dest: &Path| {
+        let failure = FinalizeFailure {
+            error: VolumeError::InvalidName("refused".into()),
+            aftermath: None,
+        };
+        WriteFailure::from(PathedVolumeError::from_landing(failure, dest)).error
+    };
+    let error = landing(&dest);
+    assert!(
+        matches!(error, WriteOperationError::NameTooLong { .. }),
+        "got {error:?}"
+    );
+
+    let leaf = format!("{}\\{}", "a".repeat(150), "a".repeat(150));
+    let path = format!("/share/{leaf}");
+    let error = map_volume_error(&path, PathRole::Destination, VolumeError::InvalidName("refused".into()));
+    assert!(
+        matches!(error, WriteOperationError::NameTooLong { .. }),
+        "got {error:?}"
+    );
+
+    for dest in [
+        Path::new("/share/foo\\.."),
+        Path::new("/share/..\\bar"),
+        Path::new("/share/a:b"),
+        Path::new("/share/trail."),
+        Path::new("/share/trail "),
+        Path::new("/share/C:\\x"),
+    ] {
+        let error = landing(dest);
+        assert!(
+            matches!(error, WriteOperationError::InvalidName { .. }),
+            "{dest:?}: {error:?}"
+        );
+    }
+}
+
 /// A short name refused at the landing fit the temp's budget whole, so its
 /// length proves nothing: it stays the "name not allowed" refusal.
 #[test]
@@ -659,4 +717,32 @@ fn a_destination_refusing_a_name_over_every_limit_says_too_long() {
         matches!(error, WriteOperationError::InvalidName { .. }),
         "got {error:?}"
     );
+}
+
+/// A failure's `std::path` crosses into the error's app path and leaves with its exact bytes,
+/// and the person reads what `Path::display()` read: a Linux name that isn't UTF-8, a real
+/// name holding a LITERAL escape-range code point (the bridge escapes it on the way in, so an
+/// `as_str()` exit would name a different file), and a trailing `/` (`Path ==` ignores it).
+#[test]
+fn a_failed_path_leaves_with_the_bytes_it_came_in_with() {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+    for bytes in [
+        &b"/share/caf\xe9/report.txt"[..],
+        "/share/\u{10FEE9}name.txt".as_bytes(),
+        &b"/share/dir/"[..],
+    ] {
+        let native = Path::new(OsStr::from_bytes(bytes));
+        let error = PathedVolumeError::new(PathRole::Source, native, VolumeError::FileInUse("held".into()));
+        assert_eq!(
+            failed_native(&error.path).as_os_str().as_bytes(),
+            bytes,
+            "bytes of {native:?}"
+        );
+        let shown = native.display().to_string();
+        assert!(
+            matches!(&WriteFailure::from(error).error, WriteOperationError::FileInUse { path } if *path == shown),
+            "the person reads {shown:?}"
+        );
+    }
 }

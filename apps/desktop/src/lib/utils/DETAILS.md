@@ -8,27 +8,41 @@ Depth for the shared utilities. `CLAUDE.md` holds the must-knows.
 returning the first non-ok result or `{ severity: 'ok', message: '' }`:
 
 ```
-validateFilename()
-  ├── validateNotEmpty()          : error if blank after trim
-  ├── validateDisallowedChars()   : error if / or \0 present
-  ├── validateNameLength()        : error if >= 255 bytes (UTF-8)
-  ├── validatePathLength()        : error if >= 1024 bytes (UTF-8)
+validateFilename(…, rules)
+  ├── validateName(rules)         : nameVerdict(): blank or invisible-only, `/` or NUL, `.` / `..`, past the
+  │                                 folder's name limit in its unit; then the Windows classes per `rules`' tiers:
+  │                                 an error where it refuses, a warning where it takes the name but won't keep it portable
+  ├── validatePathLength(rules)   : error past the folder's path limit, in its unit (none: the backend answers)
   ├── validateExtensionChange()   : error/ok depending on 'yes'|'no'|'ask' setting
-  └── validateConflict()          : warning if a sibling already has that name (case-insensitive)
+  ├── validateConflict()          : warning if a sibling already has that name (case-insensitive)
+  └── (validateName's warning)    : the portability warning, last: a clash in this folder matters more
 ```
 
-`validateDirectoryPath(path)` validates full directory paths (used by TransferDialog, composable with individual
-validators in NewFolderDialog):
+`validateDirectoryPath(path, limits?)` validates full directory paths (used by TransferDialog, composable with
+individual validators in NewFolderDialog):
 
 ```
-validateDirectoryPath(path)
+validateDirectoryPath(path, limits = this OS's)
   ├── empty check                 : error if blank after trim
   ├── absolute check              : error unless it starts with / or is the home shortcut (`~` or `~/…`);
   │                                 a bare `~foo` stays rejected (the backend expands `~`)
   ├── null byte check             : error if contains \0
-  ├── total path length           : error if >= 1024 bytes (UTF-8)
-  └── per-component length         : error if any segment >= 255 bytes (splits on /, filters empty)
+  ├── total path length           : error past `limits.path` in its unit (none: no check)
+  └── per-component length         : error if any segment is past `limits.name` in its unit
 ```
+
+**Name rules are the destination folder's, ❌ never the host OS's.** `nameVerdict(name, rules)` is the keystroke mirror
+of `cmdr_fs::validation::validate_filename` (`crates/cmdr-fs/DETAILS.md` § "Name rules"), and both suites run
+`crates/cmdr-fs/src/name_rules_cases.json`. A caller gets `rules` from `getNameRules(volumeId, dir)` (the rename editor
+once per session through `apps/desktop/src/lib/file-explorer/rename/folder-name-rules.ts`, New folder and New file
+through `NewEntryNameCheck`, the transfer dialog as its destination settles through
+`apps/desktop/src/lib/file-operations/transfer/transfer-dest-name-rules.svelte.ts`), starting at `POSIX_RULES`
+(`name-rules.ts`, apart so a test mocking this module still has it) until it lands; the create, rename, or transfer
+meets the destination's own refusals either way. `validationMessage(error, isDir)` words a `ValidationError` for the
+live check and the backend's refusals alike, so the two read the same; `portabilityMessage(warning, rules)` words a
+`PortabilityWarning` ("won't work on Windows", plus "or Linux" for a stick's stand-ins, `warningReachesLinux`, the
+mirror of `PortabilityWarning::reaches_linux`). Lengths go through `lengthIn(text, unit)`: UTF-8 bytes by `TextEncoder`,
+or UTF-16 units by `.length`, whichever the filesystem counts.
 
 Key types:
 
@@ -152,6 +166,8 @@ Pinned by `unicode-fuzzy.test.ts`.
 `measureWidth` function. Supports `preferBreakAt` (snap cuts to a delimiter like `/` or `.`), `startRatio` (bias budget
 toward start or end), and custom ellipsis strings. `createPretextMeasure()` creates a `measureWidth` backed by
 `@chenglou/pretext`'s `prepareWithSegments` + `measureNaturalWidth`, caching prepared texts for repeated measurements.
+Both cuts fall between graphemes (`Intl.Segmenter`), ❌ never at a UTF-16 unit, so an emoji, a flag, a ZWJ family, or a
+letter with its combining accent stays whole; a `preferBreakAt` snap that would land inside one is dropped.
 
 ## shorten-middle-action.ts
 
@@ -264,10 +280,12 @@ Simplified. Details: `apps/desktop/scripts/gen-boot-guard-lib.ts`.
 
 **A per-OS value is picked at runtime, by the guard.** A boot-guard key holding a `{platform, select, …}` block
 (`../intl/DETAILS.md` § Platform variants) is split by `platform-select.ts` and baked as its formatted branches; the
-guard's `pickText()` reads `window.__CMDR_PLATFORM__`'s branch, `other` when the global is missing, says `linux`, or
-names no branch. Why not pick by build target (`TAURI_ENV_PLATFORM`): plain `vite build` and the forced screen
-(`VITE_CMDR_FORCE_OLD_WEBKIT`) have no target, and the global is the answer the rest of the app reads. The guard never
-fires on Windows (WebView2 is evergreen), so these blocks fold Windows into `other`.
+guard's `pickText()` reads `window.__CMDR_PLATFORM__`'s branch (on Linux, the `linuxGnome` or `linuxKde` branch that
+`__CMDR_CONVENTIONS__.linuxDesktop` names), and `other` when the global is missing, names another desktop, or names no
+branch. `app-boot-guard.test.ts` runs it over `../intl/platform-select-cases.json`. Why not pick by build target
+(`TAURI_ENV_PLATFORM`): plain `vite build` and the forced screen (`VITE_CMDR_FORCE_OLD_WEBKIT`) have no target, and the
+global is the answer the rest of the app reads. The guard never fires on Windows (WebView2 is evergreen), so these
+blocks fold Windows into `other`.
 
 **Gotcha**: because `appTemplate` is the generated path, `pnpm dev` does NOT hot-reload an edit to `src/app.html`.
 Restart the dev server after touching the shell.

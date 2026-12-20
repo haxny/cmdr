@@ -24,6 +24,7 @@ use super::test_support::{
 use super::*;
 use crate::state::OperationIntent;
 use crate::transfer::transfer_driver::{LeafProgressLedger, ObservedProgress};
+use cmdr_fs::app_path;
 use cmdr_fs::testing::wait_until_async;
 use std::ops::ControlFlow;
 use std::path::Path;
@@ -37,7 +38,7 @@ use cmdr_fs::testing::TestDir;
 use cmdr_fs::volume::{
     InMemoryVolume, StreamLength, StreamWriteProgress, StreamWritten, Volume, VolumeError, VolumeReadStream, WriteMode,
 };
-use cmdr_local::LocalPosixVolume;
+use cmdr_local::LocalVolume;
 
 /// Waits until the copy has reported at least `target` bytes. Progress is the
 /// real signal, so a descheduled runtime can't race the assertion.
@@ -73,11 +74,11 @@ async fn streaming_copy_parks_mid_file_while_paused_then_resumes() {
     let op = tokio::spawn(async move {
         copy_single_path(
             &source_drv,
-            Path::new("/big.bin"),
+            &crate::testing::app_path_of(Path::new("/big.bin")),
             Some(false),
             SourceFileFacts::default(),
             &dest_drv,
-            Path::new("/big.bin"),
+            &crate::testing::app_path_of(Path::new("/big.bin")),
             &state_drv,
             &CreatedPaths::default(),
             &progress_drv,
@@ -122,7 +123,7 @@ async fn streaming_copy_parks_mid_file_while_paused_then_resumes() {
         .expect("resumed copy must succeed");
     assert_eq!(bytes, total, "resumed copy reports the full byte count");
     assert_eq!(
-        dest.get_metadata(Path::new("/big.bin")).await.unwrap().size,
+        dest.get_metadata(app_path!("/big.bin")).await.unwrap().size,
         Some(total),
         "resumed copy lands the full file at the destination"
     );
@@ -136,10 +137,10 @@ async fn streaming_copy_cancel_while_paused_mid_file_unblocks() {
         gate: Arc::clone(&gate),
     });
     // Local-FS destination — the user's real case is MTP→local, whose dest is
-    // `LocalPosixVolume`. On cancel its `write_from_stream` returns typed
+    // `LocalVolume`. On cancel its `write_from_stream` returns typed
     // `VolumeError::Cancelled` and removes the in-flight partial.
     let dst_dir = TestDir::new("midchunk_cancel_dst");
-    let dest: Arc<dyn Volume> = Arc::new(LocalPosixVolume::local_folder(
+    let dest: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
         "Dest",
         dst_dir.to_str().unwrap(),
         crate::host::testing::pane_order_host(),
@@ -162,11 +163,11 @@ async fn streaming_copy_cancel_while_paused_mid_file_unblocks() {
         let state_ref = &state_drv;
         copy_single_path(
             &source_drv,
-            Path::new("/big.bin"),
+            &crate::testing::app_path_of(Path::new("/big.bin")),
             Some(false),
             SourceFileFacts::default(),
             &dest_drv,
-            Path::new("big.bin"),
+            &crate::testing::app_path_of(Path::new("big.bin")),
             state_ref,
             &CreatedPaths::default(),
             &progress_drv,
@@ -215,7 +216,7 @@ async fn streaming_copy_cancel_while_paused_mid_file_unblocks() {
     // Keep-partials: the local sink removes its in-flight file on the cancel
     // break, so no torn target is left behind.
     assert!(
-        !dest.exists(Path::new("big.bin")).await,
+        !dest.exists(&AppPath::legacy_unchecked(Path::new("big.bin"))).await,
         "a cancelled mid-file copy leaves no partial dest file"
     );
 }
@@ -236,7 +237,7 @@ async fn paused_mtp_copy_parks_in_place_then_resumes_byte_exact() {
     });
 
     let dst_dir = TestDir::new("relpause_dst");
-    let dest: Arc<dyn Volume> = Arc::new(LocalPosixVolume::local_folder(
+    let dest: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
         "Dest",
         dst_dir.to_str().unwrap(),
         crate::host::testing::pane_order_host(),
@@ -255,11 +256,11 @@ async fn paused_mtp_copy_parks_in_place_then_resumes_byte_exact() {
     let op = tokio::spawn(async move {
         copy_single_path(
             &source_drv,
-            Path::new("/movie.bin"),
+            &crate::testing::app_path_of(Path::new("/movie.bin")),
             Some(false),
             SourceFileFacts::default(),
             &dest_drv,
-            Path::new("movie.bin"),
+            &crate::testing::app_path_of(Path::new("movie.bin")),
             &state_drv,
             &CreatedPaths::default(),
             &progress_drv,
@@ -340,7 +341,7 @@ async fn paused_mtp_copy_cancel_while_paused_keeps_no_partial() {
     });
 
     let dst_dir = TestDir::new("relpause_cancel_dst");
-    let dest: Arc<dyn Volume> = Arc::new(LocalPosixVolume::local_folder(
+    let dest: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
         "Dest",
         dst_dir.to_str().unwrap(),
         crate::host::testing::pane_order_host(),
@@ -362,11 +363,11 @@ async fn paused_mtp_copy_cancel_while_paused_keeps_no_partial() {
         let state_ref = &state_drv;
         copy_single_path(
             &source_drv,
-            Path::new("/movie.bin"),
+            &crate::testing::app_path_of(Path::new("/movie.bin")),
             Some(false),
             SourceFileFacts::default(),
             &dest_drv,
-            Path::new("movie.bin"),
+            &crate::testing::app_path_of(Path::new("movie.bin")),
             state_ref,
             &CreatedPaths::default(),
             &progress_drv,
@@ -415,7 +416,7 @@ async fn paused_mtp_copy_cancel_while_paused_keeps_no_partial() {
         "cancel wins over pause: the copy ends Cancelled, got {result:?}"
     );
     assert!(
-        !dest.exists(Path::new("movie.bin")).await,
+        !dest.exists(&AppPath::legacy_unchecked(Path::new("movie.bin"))).await,
         "a cancelled mid-file copy leaves no partial dest file"
     );
 }
@@ -435,7 +436,7 @@ async fn unpaused_mtp_copy_streams_straight_through() {
     });
 
     let dst_dir = TestDir::new("relpause_nopause_dst");
-    let dest: Arc<dyn Volume> = Arc::new(LocalPosixVolume::local_folder(
+    let dest: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
         "Dest",
         dst_dir.to_str().unwrap(),
         crate::host::testing::pane_order_host(),
@@ -444,11 +445,11 @@ async fn unpaused_mtp_copy_streams_straight_through() {
     let state = make_state(&engine);
     let bytes = copy_single_path(
         &source,
-        Path::new("/movie.bin"),
+        &crate::testing::app_path_of(Path::new("/movie.bin")),
         Some(false),
         SourceFileFacts::default(),
         &dest,
-        Path::new("movie.bin"),
+        &crate::testing::app_path_of(Path::new("movie.bin")),
         &state,
         &CreatedPaths::default(),
         &LeafProgressLedger::silent_source(Arc::clone(&state)),
@@ -486,7 +487,7 @@ impl Volume for BufferingDest {
     }
     fn write_from_stream<'a>(
         &'a self,
-        dest: &'a Path,
+        dest: &'a AppPath,
         _mode: WriteMode,
         length: StreamLength,
         mut stream: Box<dyn VolumeReadStream>,
@@ -520,7 +521,7 @@ async fn a_destination_that_buffers_ahead_parks_on_the_operation_pause() {
     let engine = TestOperations::new();
     let source = Arc::new(InMemoryVolume::new("Source"));
     source
-        .create_file(Path::new("/big.bin"), &vec![9u8; 3 * 1024 * 1024])
+        .create_file(app_path!("/big.bin"), &vec![9u8; 3 * 1024 * 1024])
         .await
         .expect("the source file is seeded");
     let source: Arc<dyn Volume> = source;
@@ -539,11 +540,11 @@ async fn a_destination_that_buffers_ahead_parks_on_the_operation_pause() {
     let op = tokio::spawn(async move {
         copy_single_path(
             &source,
-            Path::new("/big.bin"),
+            &crate::testing::app_path_of(Path::new("/big.bin")),
             Some(false),
             SourceFileFacts::default(),
             &dest,
-            Path::new("/big.bin"),
+            &crate::testing::app_path_of(Path::new("/big.bin")),
             &state_drv,
             &CreatedPaths::default(),
             &progress_drv,

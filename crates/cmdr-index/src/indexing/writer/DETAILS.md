@@ -231,11 +231,11 @@ identically. Transient contention (`SQLITE_BUSY` / `SQLITE_LOCKED`) is deliberat
 those off). `as_index_failure()` builds the typed `IndexFailure { code, extended_code }`. `SQLITE_FULL` is its own class
 (`is_disk_full()`): it stops the writer the same way, but as `IndexStop::OutOfSpace`, which the lifecycle PAUSES and
 resumes, logged at warn with no error report; so does `space_guard.rs` when the host says the disk is below the index's
-own free-space threshold (`advanced.indexPauseFreeSpacePercent`, separate from the low-disk-space warning's; the host
-answers on demand, `space_poller/low_space.rs`; `../lifecycle/DETAILS.md` § "Pausing for disk space"). An
-`SQLITE_IOERR*` or `SQLITE_CANTOPEN` (`could_be_low_disk_space()`) while that same host answer is true pauses too, in
-`note`. Maintenance errors take their own door, `note_maintenance` (§ "Decision: a failed maintenance pass never stops
-the index").
+own free-space threshold (`advanced.indexPauseFreeSpacePercent` AND a 10 GB floor, separate from the low-disk-space
+warning's; the host answers on demand, `space_poller/low_space.rs`; `../lifecycle/DETAILS.md` § "Pausing for disk
+space"). An `SQLITE_IOERR*` or `SQLITE_CANTOPEN` (`could_be_low_disk_space()`) while that same host answer is true
+pauses too, in `note`. Maintenance errors take their own door, `note_maintenance` (§ "Decision: a failed maintenance
+pass never stops the index").
 
 **Detection lives here (`../failure.rs::IndexFailureSignal`).** A one-shot per-volume `Arc<IndexFailureSignal>` created
 in `IndexWriter::spawn_for`, cloned into the writer thread, exposed via `IndexWriter::failure_signal()`. Every
@@ -468,12 +468,74 @@ routinely — a folder somebody opened stops the group, and so does a search tak
 or a `completion_retry` pass. Queued, the same burst costs ONE walk: 400 roots under one parent measure 1 roll-up, down
 from 400 (`aggregation/tests.rs::a_burst_of_roots_under_one_parent_costs_a_handful_of_rollups`, which pins the ratio).
 
+**The drain is level-ordered: each owed directory is recomputed ONCE, children before parents.** The set only coalesces
+roots that share a PARENT. Roots one level lower each queue a different parent, and every one of those chains runs
+through the same wide grandparent, so walking each chain to the root on its own recomputed that grandparent once per
+chain: `O(W²)` one level up. That held a Windows `C:` writer in one drain for over an hour (GitHub issue #1480: a phase
+stopped with 38,135 folders to walk; on that machine WinSxS has 18,384 component folders, 5,864 of them holding `f` and
+`r`). The drain therefore keeps the owed directories in a max-heap by depth and pops deepest first: a rewrite owes the
+parent, an agreeing row owes nothing (the per-chain short-circuit, kept), and a directory several children owe is in the
+heap once. The cost is one recompute per directory that needs one: 300 roots under a 300-child grandparent cost exactly
+302 recomputes, down from 601, and the old shape took 2.4 s at 1,000 and over 8 s at 4,000 on an M-series debug build
+(`aggregation/rollup_tests.rs::roots_under_a_wide_grandparent_recompute_it_once`, which sends the burst inside one
+explicit transaction so the writer can't settle partway and the count is exact). `rollup_recomputes` counts
+single-directory recomputes, so both scaling guards read the same mechanism.
+
+**Depth is only an ORDER; the parent is always read fresh.** Each newly queued id's chain is read once (shared prefixes
+once, cached in `Work::depths`); a rewrite then reads its parent with ONE fresh `get_parent_id`, since a cached parent
+goes stale when something moves the directory and a stale one would skip the new parent. A stale depth after a move
+costs at most a second recompute, never a wrong size, because every rewrite owes its fresh parent. ❌ A queued id is
+never dropped because its chain can't be read (a failed read, a missing ancestor, a loop): it stays owed at depth 0, and
+a rewritten directory whose parent read fails waits in `owes_parent` for the next drain. The old per-chain walk always
+recomputed the queued id first; dropping it would leave that folder and every level above wrong for good
+(`pending_rollups/tests.rs::an_unreadable_chain_still_rolls_the_queued_folder_and_its_ancestors_up`).
+
+**A drain gives the writer back, and resumes where it stopped.** After each recompute past a 250 ms slice
+(`DRAIN_SLICE`, the implicit batch's cap) it checks whether a message is waiting (`queue_depth > 0`). If one is, the
+heap and the depths stay as they are, the deferred repairs wait too (they want final rows), and the iteration doesn't
+tick `idle_epoch` (it hasn't settled). The slice clock starts AFTER the drain has read the chains of ids queued since
+the last one, so every slice buys a slice of recomputes, and a resumed drain re-reads nothing: re-reading every owed
+chain per yield made a sliced drain `O(owed²)` in parent reads, which on a slow machine meant one folder per slice
+(`pending_rollups/tests.rs::a_drain_that_yields_every_folder_reads_each_parent_about_once` pins reads ≤ 3 × owed). So a
+live change waits about one slice behind a drain, never the whole drain. Exit paths never yield. Safe for the same
+reason deferring is: every recompute is absolute. An idle writer (the 5 s receive timeout) settles too, so a drain whose
+transaction failed retries without waiting for traffic.
+
+**One transaction per drain, and its failure is a writer failure.** Each drain runs in one `BEGIN IMMEDIATE` (one
+commit, not one per rewritten row). If it doesn't commit, everything that drain recomputed is owed again and the error
+goes through `IndexFailureSignal::note` like every other writer write, so a full disk pauses the index and a dead one
+fails it instead of retrying silently. `a_sliced_drain_with_live_changes_between_the_slices_ends_exact` drives the whole
+path through the real loop: one-folder slices, two failed commits, and a delete, two adds, a move, and a file delete
+between the slices, then `check_db_consistency` against a from-scratch computation.
+
+**The settle is bracketed like a message, and counted apart.** `BusyOn` names it (`ledger settle`), so a flush stuck
+behind it says so instead of "between messages", and one that holds the writer past `SLOW_MESSAGE` warns when it ends.
+Its time goes to the heartbeat's `time_in_settle_ms`, not `time_in_processing_ms`, and the heartbeat carries
+`rollups_owed`, so an idle-looking writer with work owed still beats. Roll-ups owed for over 60 s (live work keeps
+taking the writer) warn once a minute with how much is left and how many drains it took.
+
+### Measuring a first index on the real machine
+
+What to capture when checking a stopped first index on slow hardware (Windows, a two-core debug build), with
+`RUST_LOG=stall_probe::writer=debug,indexing::writer=debug` (`docs/tooling/logging.md`):
+
+- **Heartbeats**: a `stall_probe::writer` line for `root` about every 5 s throughout. A gap is a stall; `rollups_owed`
+  and `time_in_settle_ms` on the beats around it say whether the settle is where the time went.
+- **Each drain**: the `Ancestor roll-up:` line gives the newly queued count, the chain-read time on its own, the
+  recomputes and their time, and how many folders are left. Count the lines that end with folders left (the drains that
+  yielded) and check their chain-read time stays small: a chain read near the slice length means the yield is paying for
+  reads again.
+- **Time to settled**: from the `Phases: '…' stops with … still to walk` line until the first beat with
+  `rollups_owed=0`.
+- **Exactness**: after quitting Cmdr, copy `index-root.db` (and any `-wal`) and run
+  `aggregation/rollup_tests.rs::drift_audit_against_a_copied_index` with `CMDR_DRIFT_DB` pointing at the copy. It
+  recomputes every folder from `entries` and fails listing each one whose stored sizes differ; a pass is exact.
+
 **Why it self-limits rather than trading one stall for another.** The drain runs only when the queue is empty, so while
-the writer is inside an `O(W)` roll-up the walker keeps queueing roots, and every one of them joins the NEXT single
-walk. A burst therefore costs about what the work that filled it cost: the roll-up can at worst double a first index,
-never square it, however wide the directory. The empty queue is also what makes each drain see final rows, which is why
-the trigger is the caught-up point rather than a timer or a size cap (that guardrail lives with the code, in
-`pending_rollups.rs`).
+the writer is inside a roll-up the walker keeps queueing roots, and every one of them joins the NEXT drain. A burst
+therefore costs about what the work that filled it cost. The empty queue is also what makes each drain see final rows,
+which is why the trigger is the caught-up point rather than a timer or a size cap (that guardrail lives with the code,
+in `pending_rollups.rs`); the slice only ever ENDS a drain early, it never starts one.
 
 **Why deferring is race-free.** Four things, and all four have to hold:
 
@@ -553,12 +615,13 @@ carry an `AggSource`, declared by the SENDER — never sniffed from map-emptines
 writer's in-memory accumulator, populated only by `InsertEntriesV2`) comes ONLY from fresh full-scan completions; an
 empty-`Maps` full aggregate falls back to SQL (a consumed-maps sender must not treat "empty" as "all zero"). `Sql`
 (recompute from committed rows, ignores the accumulator) comes from the reconcile finish and the one-shot heal. This
-closes Leak D: a verification subtree scan's `InsertEntriesV2` batches can leave the maps holding SUBTREE-ONLY data, and
-a full aggregate that trusted the maps would roll every out-of-subtree dir up from zero. **The subtree handler must NOT
-clear the accumulator** — a clear there opens its own window: a `force_scan` over a never-completed partial takes the
-truncate + `Maps` path, and an uncancelled in-flight verification's `ComputeSubtreeAggregates` landing mid-scan would
-wipe maps that then partially repopulate. `TruncateData` already clears the maps at the start of every legitimate `Maps`
-flow. The interleaved-aggregate test pins this.
+closes Leak D: a full aggregate that trusted subtree-only maps would roll every out-of-subtree dir up from zero. A
+subtree walk no longer feeds the maps at all (§ "Only a fresh full scan feeds the maps"), and the `Sql` contract stays
+as the second wall. **The subtree handler must NOT clear the accumulator** — a clear there opens its own window: a
+`force_scan` over a never-completed partial takes the truncate + `Maps` path, and an uncancelled in-flight
+verification's `ComputeSubtreeAggregates` landing mid-scan would wipe maps that then partially repopulate.
+`TruncateData` already clears the maps at the start of every legitimate `Maps` flow. The interleaved-aggregate test pins
+this.
 
 **A full aggregate times itself.** A successful `ComputeAllAggregates` stores its wall clock in the writer's
 `last_full_aggregate_ms` (a failed one clears it), and `IndexWriter::take_last_full_aggregate_ms` reads and clears it. A
@@ -609,6 +672,23 @@ DEBUG (3-row sample) and tallies into `entries_skipped`; `handle_compute_all_agg
 once via `classify_skip_severity` (none → silent, sparse dedup → DEBUG, racing-writer ratio ≥50 skips and >1% of rows →
 WARN), so normal scans log nothing and only the actionable double-write case warns.
 
+### Only a fresh full scan feeds the maps
+
+- **Two insert messages, one insert.** `InsertEntriesV2` feeds the maps; `InsertSubtreeEntries` runs the same
+  `handle_insert_entries_v2` with `None` for the accumulator (no maps, no skip tally, no `SavingEntries` progress).
+- **Who sends which:** the whole-volume walks send `InsertEntriesV2` (local `scan_volume` via
+  `ScanRoot::insert_message`, network `full_scan`). Every walk that ends in `ComputeSubtreeAggregates` sends
+  `InsertSubtreeEntries`: the local `Rebuild` (`scan_subtree`: the verifier and background verification) and `Virgin`
+  (`cover_subtree`: the phase machine and search) walks, and the network `cover_scan`.
+- **Why:** the maps have exactly two readers, `ComputeAllAggregates { Maps }` and `ComputePartialAggregates { Maps }`,
+  and only a fresh full scan sends either (the phase machine's reporter and every reconcile send `Sql`). Fed from a
+  subtree walk, they held rows nothing read until the next full aggregate or truncate. Measured: 81.0 MB held (requested
+  bytes, a floor) for the 7,218,780 rows of a boot-volume index (690,190 `direct_stats` parents, 270,808 `child_dirs`
+  parents), which is what a phased first index left behind (verified on macOS 27, `maps_footprint_bench.rs` over the dev
+  `index-root.db`, 2026-11-19, #1296). Steady-state verifier rebuilds leaked the same way, a little at a time.
+- **Regression tests:** `../scanner/maps_feed_tests.rs` (a cover walk and a rebuild each leave the maps empty, seen
+  through a `Maps` aggregate's SQL fallback).
+
 ## Partial aggregation (writer side)
 
 During a full scan folder sizes otherwise don't exist until the single end-of-scan aggregate, so every listing shows
@@ -617,9 +697,12 @@ judges the headline feature. Instead, on `ComputePartialAggregates { hot_paths, 
 reporter), `handle_compute_partial_aggregates` **borrows** the accumulator maps READ-ONLY (no clear, no mutation, no
 generation bump), no-ops on empty maps with NO SQL fallback, delegates the math to
 `aggregator::compute_partial_aggregates` (full bottom-up over every scanned dir — cheap, pure in-memory), writes a
-depth-capped (`PARTIAL_AGG_MAX_DEPTH = 3`) subset plus each resolvable hot-path dir + its direct children, and reports
-`IndexEvent::DirsUpdated { paths: ["/"] }`. Real-volume cost (release, 5.94M entries / 558K dirs): p95 377 ms/pass,
-151–716 rows/pass, indistinguishable from the feature-off baseline.
+depth-capped (`PARTIAL_AGG_MAX_DEPTH = 3`) subset plus each resolvable hot-path dir + its direct children (only the rows
+whose totals moved), and reports `IndexEvent::DirsUpdated { paths: ["/"] }` only when a row moved. A pass that moved
+nothing logs at DEBUG and refreshes no pane: its rows are what the panes already read, and every other flow that changes
+`dir_stats` sends its own refresh (#1296: a still pane folder used to cost a both-pane re-read every 5 s for a whole
+rescan). Real-volume cost (release, 5.94M entries / 558K dirs): p95 377 ms/pass, 151–716 rows/pass, indistinguishable
+from the feature-off baseline.
 
 The don'ts (all load-bearing):
 
@@ -716,14 +799,40 @@ depends on: (1) a test must NEVER `INDEX_REGISTRY.clear()` (it wipes every concu
 `stress_test_helpers::TestInstanceGuard::register_identity_paths` uses an `mtp-` id so `get_dir_stats_on_volume` /
 `enrich_*_on_volume` map plain `/paths` identically (identity read-side routing) while staying private.
 
-## Maintenance: vacuum and WAL checkpoint (`maintenance.rs`)
+## Maintenance: vacuum (`vacuum.rs`) and WAL checkpoint (`maintenance.rs`)
 
-Free pages are reclaimed both inline after `TruncateData` and on a 30 s background timer that sends `IncrementalVacuum`
-plus `WalCheckpoint`. The vacuum handler uses a tiered cap (`pick_vacuum_cap`): skip when freelist < 1,000, a 2,000-page
-cap up to 20,000, a 20,000-page cap above — tiny steady-state lock holds while draining real backlog in tens of minutes.
-The WAL checkpoint handler runs `PRAGMA wal_checkpoint(TRUNCATE)`; the scanner fires an explicit `WalCheckpoint` after
-`ComputeAllAggregates` so the GB-scale post-scan WAL spike trims immediately. The schema/pragma side (WAL mode, page
-cache, `wal_autocheckpoint`, `journal_size_limit`) lives in `../store/DETAILS.md`.
+Free pages are reclaimed on a 30 s background timer that sends `IncrementalVacuum` plus `WalCheckpoint`.
+
+**Decision: `TruncateData` doesn't vacuum.** Every truncate is followed by a rebuild, and SQLite refills freelist pages
+before it grows the file, so an inline drain only handed back space the walk grew straight into again. Uncapped, it held
+the writer ~63 s after a 3.6 s DELETE on a 7.2M-row root index (dev log, 2026-11-19, #1296). Pinned by
+`vacuum.rs::tests::truncate_leaves_its_pages_for_the_rebuild_to_reuse`.
+
+**Decision: the tick waits out a rebuild, too.** `TruncateData` pauses `VacuumWork`; the next full aggregate
+(`ComputeAllAggregates`, or `PayLedgerIfUnpaid` for a walk that stopped) lifts the pause, since every walk after a
+truncate ends in one. Why: the walk reuses the freelist, so a mid-walk vacuum only moves tail pages into slots the walk
+was about to fill, then the walk grows the file straight back. Seen in the 2026-11-25 dev log (6.6M-entry rebuild): the
+freelist fell from 229K to 96K pages in 2.5 min with no vacuum running, and the five piled-up ticks that then ran shrank
+the file by ~80K pages that the whole-volume phase wrote back within two minutes. A rebuild that never reaches a full
+aggregate leaves the tick paused until the next launch, which costs file size, not correctness. Pinned by
+`vacuum.rs::tests::the_writer_holds_the_vacuum_from_a_truncate_to_the_next_full_aggregate`.
+
+`TruncateData` also drops `meta.last_event_id`; why is in `../watch/DETAILS.md` ("A rebuild watches from now").
+
+The tick's quota is tiered (`pick_vacuum_cap`): none when the freelist is under 1,000 pages, 2,000 up to 20,000, and
+20,000 above, so real backlog drains in tens of minutes. A tick tops the debt up to its quota (ticks pile up behind a
+backlog; adding one quota each would multiply the work) and pays ONE slice; the writer pays the rest a slice at a time
+whenever its channel is empty (the `Empty` arm of `writer_loop`), so a message waits one slice at most, and a queue that
+never empties still gets a slice per tick. A slice stops at `VACUUM_SLICE_PAGES` (2,000) or `VACUUM_SLICE_BUDGET` (250
+ms), whichever comes first; stopping the pragma early commits what it moved
+(`cmdr_fs::sqlite_util::run_incremental_vacuum_slice`). Why time bounds it: one 20,000-page tick held the writer 10.3 s
+mid-rebuild (0.52 ms a page) where later ones took ~2 s, and on an idle APFS clone of the same index 1,000 pages took
+0.13–0.23 s and 20,000 took 3.1 s (sqlite3 3.54, M-series SSD, 2026-11-25): a 5× swing with load that a page count alone
+can't bound. The writer can't requeue a message to itself: a held sender keeps its channel from ever disconnecting, and
+a self-send into a full bounded channel deadlocks. The WAL checkpoint handler runs `PRAGMA wal_checkpoint(TRUNCATE)`;
+the scanner fires an explicit `WalCheckpoint` after `ComputeAllAggregates` so the GB-scale post-scan WAL spike trims
+immediately. The schema/pragma side (WAL mode, page cache, `wal_autocheckpoint`, `journal_size_limit`) lives in
+`../store/DETAILS.md`.
 
 **Gotcha — row-yielding pragmas need per-row stepping, not `execute_batch`.** `PRAGMA incremental_vacuum(N)` compiles to
 a loop that frees ONE page per `sqlite3_step()`, yielding a row after each; `execute_batch` steps a statement exactly
@@ -821,14 +930,27 @@ that case from the waiting side (`../lifecycle/DETAILS.md` § "Every detach wind
 aggregate over a very large drive can legitimately trip it.
 
 **The waiting side: a flush names what it's stuck behind (`flush_wait.rs`).** The writer marks the message it's inside
-(`BusyOn`, set and cleared around `process_message`). Both flushes wait in `STALL_REPORT_INTERVAL` (30 s) slices, and
-every slice without an answer logs a WARN like
-`Waited 60 s for 'root''s index writer to flush; it has been on one DeleteSubtreeById for 61 s`. So a wedge like GitHub
-issue #564 names its message and its volume in a plain INFO log, from a scan start's `flush_blocking` and from the
-verifier's `flush().await` alike. That's why `Flush` carries a `FlushReply`: the blocking waiter needs a std channel to
-wait with a timeout. ❌ The wait never gives up: one message can legitimately run for minutes (a full aggregate over
-millions of rows), and a scan start that walked away on a false alarm would be worse than the wedge it guards against
-(David's call, 2026-10-20). Pinned by `a_flush_behind_a_stuck_message_keeps_waiting_and_can_name_it`.
+(`BusyOn`, set and cleared around `process_message`, which also counts the messages taken off the queue), and a flush
+notes its place when it's sent (`FlushTicket`: the queue depth ahead of it and the count taken so far). Both flushes
+wait in `STALL_REPORT_INTERVAL` (30 s) slices, and every slice without an answer logs how far the flush still is from
+the front and what the writer is on. The level separates the two kinds of wait:
+
+- **A wedge is WARN**: one message held the writer a whole interval, or the writer took nothing off its queue in one
+  (`Waited 60 s for 'root''s index writer to flush: nothing else is ahead of it, but the writer has been on one DeleteSubtreeById for 61 s`).
+  So a wedge like GitHub issue #564 names its message and volume, from a scan start's `flush_blocking` and the
+  verifier's `flush().await` alike.
+- **A draining queue is INFO**: a walk feeding the writer thousands of short messages puts a flush minutes behind them,
+  which is expected
+  (`…: about 3,111 messages are still ahead of it, and the writer is working through them (now on one InsertSubtreeEntries)`).
+  Why: the 2026-11-25 dev log's rebuild printed "it has been on one InsertSubtreeEntries for 0 s" as a WARN every 30 s
+  for two minutes; the waiter was the phase machine's per-phase `drain` (`../lifecycle/phases/mod.rs`) on the
+  `index-phases` thread, queued behind ~3,400 walk writes the writer worked through at 50–80 a second.
+
+The count is "about": the depth is a gauge every sender shares. `Flush` carries a `FlushReply` because the blocking
+waiter needs a std channel to wait with a timeout. ❌ The wait never gives up: one message can legitimately run for
+minutes (a full aggregate over millions of rows), and a scan start that walked away on a false alarm would be worse than
+the wedge it guards against (David's call, 2026-10-20). Pinned by
+`a_flush_behind_a_stuck_message_keeps_waiting_and_can_name_it` and the `wait_report` tests.
 
 Cover walks report the same split, for the same reason. `walk_frontier` arms the probe at its start and its summary line
 carries both numbers (`Cover: … in 5.8s (5.8s of it waiting on the writer)`). Without them the line reads as a slow

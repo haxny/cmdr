@@ -8,6 +8,24 @@ export interface RowStateToken {
   includeHidden: boolean
 }
 
+/**
+ * What can hold a pane's rows unsettled, as `unsettledBy` names it for the log line a refused
+ * press leaves (ERR-VC6Q7: five F6 refusals with an idle backend, and nothing said why).
+ * `operation` is an operation's selection snapshot or a pending rename cursor; `diffGap` a
+ * buffered diff whose predecessor hasn't arrived; `viewChange` a sort, filter, or hidden-files
+ * switch still in flight.
+ */
+export type RowsUnsettledBy =
+  | 'disposed'
+  | 'notInitialized'
+  | 'loading'
+  | 'noListing'
+  | 'viewChange'
+  | 'asyncWork'
+  | 'operation'
+  | 'diffGap'
+  | 'hiddenMismatch'
+
 /** One owner for the pane's applied row space, reconfiguration queue, and async continuations. */
 export function createPaneRowState(deps: {
   getListingId: () => string
@@ -22,6 +40,10 @@ export function createPaneRowState(deps: {
   let workGeneration = 0
   let initialized = false
   let disposed = false
+  // `pendingViews`, `asyncWork`, and `queue` belong to the CURRENT `lifetime` (one listing):
+  // `reset` starts them over, and work taken in an earlier lifetime releases only its own.
+  // ❌ Never let them carry across a reset: a lookup or re-sort still out for the folder the
+  // pane left would hold the new folder's rows, refusing F5/F6 there with nothing happening.
   let pendingViews = 0
   let asyncWork = 0
   let appliedHidden: boolean | undefined
@@ -31,18 +53,25 @@ export function createPaneRowState(deps: {
   /** Callers of `whenReady` still waiting, each answered once with `true` (settled) or `false`. */
   const readyWaiters = new Set<(ready: boolean) => void>()
 
+  /** Every condition holding the rows right now, in a fixed order; empty means settled. */
+  function unsettledBy(): RowsUnsettledBy[] {
+    const holding: RowsUnsettledBy[] = []
+    if (disposed) holding.push('disposed')
+    if (!initialized) holding.push('notInitialized')
+    if (deps.getLoading()) holding.push('loading')
+    if (deps.getListingId() === '') holding.push('noListing')
+    if (pendingViews > 0) holding.push('viewChange')
+    if (asyncWork > 0) holding.push('asyncWork')
+    if (deps.getOperationActive()) holding.push('operation')
+    if (buffered.size > 0) holding.push('diffGap')
+    if (appliedHidden !== undefined && deps.getIncludeHidden && appliedHidden !== deps.getIncludeHidden()) {
+      holding.push('hiddenMismatch')
+    }
+    return holding
+  }
+
   function isReady(): boolean {
-    return (
-      initialized &&
-      !disposed &&
-      !deps.getLoading() &&
-      pendingViews === 0 &&
-      asyncWork === 0 &&
-      deps.getListingId() !== '' &&
-      !deps.getOperationActive() &&
-      buffered.size === 0 &&
-      (appliedHidden === undefined || !deps.getIncludeHidden || appliedHidden === deps.getIncludeHidden())
-    )
+    return unsettledBy().length === 0
   }
 
   /** Answers every `whenReady` waiter once the rows are settled, or `false` once the pane is gone. */
@@ -93,6 +122,7 @@ export function createPaneRowState(deps: {
     getSequence: () => sequence,
     getGeneration: () => generation,
     isReady,
+    unsettledBy,
     /**
      * Resolves `true` the moment the rows are settled (at once if they already are), or
      * `false` after `timeoutMs` or once the pane is disposed. Event-driven: every transition
@@ -123,11 +153,12 @@ export function createPaneRowState(deps: {
     },
     beginAsyncWork() {
       asyncWork++
+      const myLifetime = lifetime
       let ended = false
       return () => {
         if (!ended) {
           ended = true
-          asyncWork--
+          if (lifetime === myLifetime) asyncWork--
           notifyReadiness()
         }
       }
@@ -141,6 +172,9 @@ export function createPaneRowState(deps: {
       appliedHidden = deps.getIncludeHidden?.()
       initialized = false
       buffered.clear()
+      pendingViews = 0
+      asyncWork = 0
+      queue = Promise.resolve()
     },
     setSequence(value: number) {
       sequence = value
@@ -200,6 +234,8 @@ export function createPaneRowState(deps: {
           return false
         })
         .finally(() => {
+          // A view change from an earlier listing has nothing to release here: `reset` already did.
+          if (lifetime !== myLifetime) return
           pendingViews--
           if (pendingViews === 0) drain()
           notifyReadiness()

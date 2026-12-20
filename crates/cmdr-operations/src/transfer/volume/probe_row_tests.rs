@@ -27,7 +27,9 @@
 //!
 //! Shared fixtures live in `volume/move_test_support.rs` (`super::test_support`).
 
+use cmdr_fs::app_path;
 use cmdr_operation_log::types::OperationId;
+use std::path::Path;
 use std::pin::Pin;
 use std::sync::Mutex;
 use std::time::Duration;
@@ -104,7 +106,7 @@ impl Volume for TablePhotographingDest {
 
     fn write_from_stream<'a>(
         &'a self,
-        dest: &'a Path,
+        dest: &'a AppPath,
         mode: WriteMode,
         length: StreamLength,
         stream: Box<dyn cmdr_fs::volume::VolumeReadStream>,
@@ -133,11 +135,14 @@ impl Volume for TablePhotographingDest {
 /// Builds `/album` with `count` files on a fresh in-memory source.
 async fn folder_of(count: usize) -> Arc<dyn Volume> {
     let source: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("Source").with_space_info(10_000_000, 10_000_000));
-    source.create_directory(Path::new("/album")).await.expect("mkdir");
+    source.create_directory(app_path!("/album")).await.expect("mkdir");
     for index in 0..count {
         let name = format!("/album/f-{index:02}.bin");
         source
-            .create_file(Path::new(&name), &vec![index as u8; LEAF_BYTES])
+            .create_file(
+                AppPath::from_normalized(&name).expect("a canonical path"),
+                &vec![index as u8; LEAF_BYTES],
+            )
             .await
             .expect("seed file");
     }
@@ -296,9 +301,9 @@ async fn a_folder_moves_leaves_each_get_a_row_and_the_dump_declares_the_real_wid
         "probe-rows-move",
         &state,
         source,
-        &[PathBuf::from("/album")],
+        &crate::testing::app_paths_of(&[PathBuf::from("/album")]),
         Arc::clone(&dest_volume),
-        Path::new("/out"),
+        &crate::testing::app_path_of(Path::new("/out")),
         &VolumeCopyConfig::default(),
     )
     .await;
@@ -325,9 +330,9 @@ async fn a_folder_copys_leaves_each_get_a_row_and_the_dump_declares_the_real_wid
         "probe-rows-copy",
         &state,
         source,
-        &[PathBuf::from("/album")],
+        &crate::testing::app_paths_of(&[PathBuf::from("/album")]),
         Arc::clone(&dest_volume),
-        Path::new("/out"),
+        &crate::testing::app_path_of(Path::new("/out")),
         &VolumeCopyConfig::default(),
     )
     .await;
@@ -366,9 +371,9 @@ async fn every_row_in_one_dump_carries_its_own_number() {
         "probe-rows-unique",
         &state,
         source,
-        &[PathBuf::from("/album")],
+        &crate::testing::app_paths_of(&[PathBuf::from("/album")]),
         Arc::clone(&dest_volume),
-        Path::new("/out"),
+        &crate::testing::app_path_of(Path::new("/out")),
         &VolumeCopyConfig::default(),
     )
     .await;

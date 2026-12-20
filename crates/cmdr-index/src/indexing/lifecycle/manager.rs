@@ -1,6 +1,8 @@
 //! `IndexManager`: central coordinator for the drive indexing system.
 
 use std::path::{Path, PathBuf};
+
+use cmdr_fs::app_path::AppPathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -55,8 +57,12 @@ pub(crate) struct IndexManager {
     /// walker + FSEvents for `Local`, the `Volume`-trait scanner with no journal for
     /// `Smb`) and the launch-time freshness. See `IndexVolumeKind`.
     pub(super) kind: IndexVolumeKind,
-    /// Volume root path
-    pub(super) volume_root: PathBuf,
+    /// Where the volume is rooted, as its `Volume` names it: what the index stores and
+    /// compares (through `paths::app_text::stored_text`).
+    pub(super) volume_root: AppPathBuf,
+    /// The root's native crossing, for the local walker, the watcher, and the host's space
+    /// and mount answers; `None` for a root no OS opens (`mtp://`, `adb://`).
+    pub(super) native_root: Option<PathBuf>,
     /// Whether this volume's filesystem inode is a trustworthy identity, resolved
     /// once at construction (from the volume's `FilesystemKind` for a local
     /// external drive; `true` for the boot disk and trait-scanned volumes). Feeds
@@ -80,18 +86,18 @@ pub(crate) struct IndexManager {
     pub(super) work: VolumeWork,
     /// FSEvents watcher (started alongside scan, persists after scan completes)
     drive_watcher: Option<DriveWatcher>,
-    /// Whether the watcher above covers only what a search walk covered, rather
-    /// than the whole volume.
-    ///
-    /// The two are mutually exclusive by construction — `plan_branch_watch`
-    /// declines when a watcher is already running, and `start_scan` retires the
-    /// branch set — so this says which of them is up, never both.
+    /// Whether the watcher above covers only what a search walk covered, rather than the
+    /// whole volume. The two are mutually exclusive by construction (`plan_branch_watch`
+    /// declines when a watcher is already running, and `start_scan` retires the branch
+    /// set), so this says which of them is up, never both.
     pub(super) branch_watched: bool,
     /// Whether a branch watch start is in flight off the registry lock
     /// (`manager/branch_watch.rs`), so a second caller doesn't start another.
     /// Shared with the start, which clears it however it ends, and compared by
     /// pointer at install, which is what tells this manager from a successor.
     branch_watch_starting: Arc<AtomicBool>,
+    /// The re-arm backoff for a watch the OS ended (`manager/watch_rearm.rs`).
+    rearm_backoff: watch_rearm::RearmBackoff,
     /// Live event processing task (runs after reconciliation completes).
     /// Shared with spawned async tasks so they can store the handle.
     live_event_task: Arc<std::sync::Mutex<Option<tokio::task::JoinHandle<()>>>>,
@@ -285,7 +291,7 @@ impl IndexManager {
     /// needs to reach app-owned configuration.
     pub fn new_for_kind(
         volume_id: String,
-        volume_root: PathBuf,
+        volume_root: AppPathBuf,
         db_path: PathBuf,
         kind: IndexVolumeKind,
         inodes_trustworthy: bool,
@@ -308,12 +314,13 @@ impl IndexManager {
 
         log::debug!(
             "IndexManager created for volume '{volume_id}' ({kind:?}) at {}",
-            LogPrivate::dir_path(&volume_root)
+            LogPrivate::dir_path(volume_root.as_str())
         );
 
         Ok(Self {
             volume_id,
             kind,
+            native_root: crate::indexing::paths::app_text::native_root(&volume_root),
             volume_root,
             inodes_trustworthy,
             store,
@@ -323,6 +330,7 @@ impl IndexManager {
             drive_watcher: None,
             branch_watched: false,
             branch_watch_starting: Arc::new(AtomicBool::new(false)),
+            rearm_backoff: watch_rearm::RearmBackoff::default(),
             live_event_task: Arc::new(std::sync::Mutex::new(None)),
             events,
             ground_in_flux: Arc::new(AtomicBool::new(false)),
@@ -433,7 +441,7 @@ impl IndexManager {
             stored_event_id,
         );
         let current_id = if journal_replayable {
-            watcher::current_event_id(&self.volume_root)
+            self.native_root.as_deref().map_or(0, watcher::current_event_id)
         } else {
             0
         };
@@ -443,6 +451,8 @@ impl IndexManager {
         // replay's cost budget.
         let entry_count = IndexStore::get_entry_count(read_conn).ok();
         let has_rows = entry_count.is_some_and(|count| count > 1);
+        let rescan_in_place_interrupted =
+            status.scan_completed_at.is_some() && IndexStore::rescan_in_place_noted(read_conn).is_ok_and(|noted| noted);
         let route = launch_route::launch_route(&launch_route::IndexOnDisk {
             scan_completed: status.scan_completed_at.is_some(),
             has_rows,
@@ -456,6 +466,7 @@ impl IndexManager {
             needs_rebuild: deletes::marker_reads_as_set(IndexStore::index_needs_rebuild(read_conn), &self.volume_id),
             predates_exclusion_policy: has_rows
                 && scanner::index_predates_exclusion_policy(read_conn, self.path_space().exclusion_scope().tier()),
+            rescan_in_place_interrupted,
         });
 
         match route {
@@ -480,6 +491,10 @@ impl IndexManager {
                         ),
                     );
                     "journal runs behind the stored event id"
+                } else if rescan_in_place_interrupted {
+                    // Ahead of the journal: a replay would roll past rows the cut-short
+                    // rescan never re-listed (`launch_route.rs`).
+                    "a rescan in place was cut short"
                 } else if status.scan_completed_at.is_some() {
                     // A COMPLETED index with no journal to replay: the walk brings
                     // it current in place (and (re)starts the `DriveWatcher`). This
@@ -611,7 +626,9 @@ impl IndexManager {
         // for one that just reloaded.
         let walked_roots = match self.phases.as_ref() {
             Some(phases) if phases.has_work() => phases.walked_roots(),
-            _ if self.ground_in_flux.load(Ordering::Relaxed) => vec![self.volume_root.to_string_lossy().into_owned()],
+            _ if self.ground_in_flux.load(Ordering::Relaxed) => {
+                vec![crate::indexing::paths::app_text::stored_text(&self.volume_root).into_owned()]
+            }
             _ => Vec::new(),
         };
 
@@ -768,7 +785,9 @@ mod launch_route;
 mod network_scan;
 mod phased;
 mod registry_rescan;
+mod root;
 mod start;
+mod watch_rearm;
 
 pub(in crate::indexing) use branch_watch::BranchWatchStart;
 

@@ -1,9 +1,9 @@
 /**
- * The servers hub, the switcher's saved-server row, and the pane that dials one.
+ * The Servers list, the switcher's saved-server row, and the pane that dials one.
  *
  * What only an E2E covers here is the WIRE across three surfaces that a unit test
- * sees one at a time: the `network` volume actually mounting the hub, the hub
- * pushing its rows into `cmdr://state` where an agent reads them, the volume
+ * sees one at a time: the `network` volume actually listing the Servers list, its
+ * rows reaching `cmdr://state` where an agent reads them, the volume
  * switcher rendering a `saved` place with its protocol and its greyed dot, and a
  * pane landing on that place rendering the connect view instead of a listing.
  * The merge, the ordering, the status derivation, and the MCP encoding are all
@@ -43,7 +43,7 @@ type PageLike = TauriPage | BrowserPageAdapter
 /** "Macintosh HD" on macOS, "Root" on Linux: where both panes start and end. */
 const LOCAL_VOLUME_NAME = os.platform() === 'linux' ? 'Root' : 'Macintosh HD'
 
-/** The hub row's name, which is also the Rust `SERVERS_VOLUME_NAME` const. */
+/** The switcher's Servers row name, which is also the Rust `SERVERS_VOLUME_NAME` const. */
 const SERVERS_VOLUME_NAME = 'Servers'
 
 const PICKER_DROPDOWN = '[data-menu]'
@@ -96,15 +96,15 @@ async function closeVolumePicker(tauriPage: PageLike): Promise<void> {
 const SHEET = '[data-dialog-id="server-sign-in"]'
 
 /**
- * Opens the sheet from the hub's Add row.
+ * Opens the sheet from the Servers list's trailing "Add server…" row.
  *
- * ❗ A DOUBLE click: the hub's rows follow the file list, where one click moves
- * the cursor and two open the thing. A single click here selects the row and
- * nothing else, which is what this helper existing at all records.
+ * ❗ A DOUBLE click: the row follows the file list, where one click moves the cursor
+ * and two open the thing. A single click lands the cursor and nothing else, which is
+ * what this helper existing at all records.
  */
 async function activateAddRow(tauriPage: PageLike): Promise<void> {
   await tauriPage.evaluate(`(function () {
-    document.querySelector('.servers-hub .add-row').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    document.querySelector('.file-pane [data-trailing-row]').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
   })()`)
   await expect.poll(async () => tauriPage.isVisible(SHEET), { timeout: waitBudget(5000) }).toBeTruthy()
 }
@@ -123,7 +123,7 @@ async function leftPaneRows(): Promise<string> {
   return mcpReadResource('cmdr://state')
 }
 
-test.describe('The servers hub', () => {
+test.describe('The Servers list', () => {
   test.beforeEach(async ({ tauriPage }) => {
     await initMcpClient(tauriPage)
     await ensureAppReady(tauriPage)
@@ -148,9 +148,9 @@ test.describe('The servers hub', () => {
     await closeVolumePicker(tauriPage)
   })
 
-  test('selecting it opens the hub, whose last row is always "Add server…"', async ({ tauriPage }) => {
+  test('selecting it opens the Servers list, whose last row is always "Add server…"', async ({ tauriPage }) => {
     await closeVolumePicker(tauriPage)
-    // The tool polls for the pane's pushed volume name, so a hub that never
+    // The tool polls for the pane's pushed volume name, so a list that never
     // mounts (or pushes a different name) surfaces here as a timeout.
     await mcpCall('select_volume', { pane: 'left', name: SERVERS_VOLUME_NAME })
 
@@ -159,13 +159,20 @@ test.describe('The servers hub', () => {
       .toBeTruthy()
   })
 
-  test('the hub is on screen as a table, not as a file listing', async ({ tauriPage }) => {
+  test('the Servers list is a file listing, its last row "+ Add server…" an action', async ({ tauriPage }) => {
     await closeVolumePicker(tauriPage)
     await mcpCall('select_volume', { pane: 'left', name: SERVERS_VOLUME_NAME })
-    await expect.poll(async () => tauriPage.isVisible('.servers-hub'), { timeout: waitBudget(15000) }).toBeTruthy()
-    // The add row is keyboard-navigable, which is what makes it a row rather
-    // than a button under the list.
-    expect(await tauriPage.isVisible('.servers-hub .add-row')).toBe(true)
+    // The standard listbox, with the trailing action row the cursor reaches.
+    await expect
+      .poll(async () => tauriPage.isVisible('.file-pane [role="listbox"] [data-trailing-row]'), {
+        timeout: waitBudget(15000),
+      })
+      .toBeTruthy()
+    await expect
+      .poll(async () => (await leftPaneRows()).includes('+ Add server…  kind=action command=servers.connect'), {
+        timeout: waitBudget(15000),
+      })
+      .toBeTruthy()
   })
 })
 
@@ -180,10 +187,10 @@ test.describe('Adding a server through the sheet', () => {
     await mcpCall('select_volume', { pane: 'left', name: LOCAL_VOLUME_NAME })
   })
 
-  test("the hub's Add row opens the one sheet, and only the person picks the protocol", async ({ tauriPage }) => {
+  test('the "Add server…" row opens the one sheet, and only the person picks the protocol', async ({ tauriPage }) => {
     await mcpCall('select_volume', { pane: 'left', name: SERVERS_VOLUME_NAME })
     await expect
-      .poll(async () => tauriPage.isVisible('.servers-hub .add-row'), { timeout: waitBudget(15000) })
+      .poll(async () => tauriPage.isVisible('.file-pane [data-trailing-row]'), { timeout: waitBudget(15000) })
       .toBeTruthy()
 
     await activateAddRow(tauriPage)
@@ -214,7 +221,7 @@ test.describe('Adding a server through the sheet', () => {
   test('a server that cannot be reached says so under the address, and the sheet stays open', async ({ tauriPage }) => {
     await mcpCall('select_volume', { pane: 'left', name: SERVERS_VOLUME_NAME })
     await expect
-      .poll(async () => tauriPage.isVisible('.servers-hub .add-row'), { timeout: waitBudget(15000) })
+      .poll(async () => tauriPage.isVisible('.file-pane [data-trailing-row]'), { timeout: waitBudget(15000) })
       .toBeTruthy()
     await activateAddRow(tauriPage)
 
@@ -296,9 +303,12 @@ test.describe('A saved server in the switcher and the pane', () => {
     // succeed (nothing is saved under this id, and the host doesn't resolve), so
     // it settles on the refusal — which is the state this spec is really after:
     // a pane that says what happened instead of showing an empty folder.
-    await expect.poll(async () => tauriPage.isVisible('.remote-connect'), { timeout: waitBudget(15000) }).toBeTruthy()
-
-    const text = await tauriPage.evaluate<string>(`(document.querySelector('.remote-connect')?.textContent ?? '')`)
-    expect(text).toContain(SYNTHETIC_NAME)
+    // Polled on the words, ❌ not the view's presence: a wait's view mounts empty for its
+    // quiet start (`RemoteConnectView`), and only then says anything.
+    await expect
+      .poll(async () => tauriPage.evaluate<string>(`(document.querySelector('.remote-connect')?.textContent ?? '')`), {
+        timeout: waitBudget(15000),
+      })
+      .toContain(SYNTHETIC_NAME)
   })
 })

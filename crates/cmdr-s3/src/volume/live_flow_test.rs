@@ -8,9 +8,9 @@
 //! Skips without `CMDR_S3_LIVE=1` (`live_support.rs`); the runner is
 //! `apps/desktop/test/s3-servers/live.sh`.
 
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::future::Future;
 use std::ops::ControlFlow;
-use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::time::Instant;
 
@@ -33,11 +33,11 @@ impl ServerCopyProgress for Silent {
     }
 }
 
-fn at(volume: &S3Volume, key: &str) -> PathBuf {
-    volume.root().join(key)
+fn at(volume: &S3Volume, key: &str) -> AppPathBuf {
+    super::test_support::at(volume, key)
 }
 
-async fn write(volume: &S3Volume, path: &Path, mode: WriteMode, bytes: Vec<u8>) -> Result<u64, VolumeError> {
+async fn write(volume: &S3Volume, path: &AppPath, mode: WriteMode, bytes: Vec<u8>) -> Result<u64, VolumeError> {
     let source = BytesSource::new(bytes).modified_at(distant_mtime());
     let length = cmdr_fs::volume::VolumeReadStream::total_size(&source);
     volume

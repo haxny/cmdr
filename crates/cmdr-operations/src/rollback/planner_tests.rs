@@ -6,16 +6,18 @@
 //! that crate.
 
 mod analytics_tests;
-#[cfg(target_os = "macos")]
+#[cfg(target_os = "macos")] // BSD file flags (Locked) and `deny delete` ACLs
 mod blocked_items_tests;
 mod case_twin_tests;
 mod control_tests;
 mod copy_original_tests;
 mod dir_sweep_tests;
+mod landed_node_tests;
 mod lifecycle_tests;
 mod page_error_tests;
 mod redo_tests;
 mod resume_tests;
+mod root_move_tests;
 mod root_reach_tests;
 mod selection_tests;
 mod tag_tests;
@@ -23,3 +25,4 @@ mod test_support;
 mod tests;
 mod trash_identity_tests;
 mod undo_tests;
+mod unreadable_path_tests;

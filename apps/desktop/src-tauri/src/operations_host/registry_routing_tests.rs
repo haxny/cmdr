@@ -7,6 +7,8 @@
 //! under ids of its own. The engine's half of each question, on fakes, lives
 //! beside the code it pins.
 
+use cmdr_fs::app_path;
+use cmdr_fs::app_path::AppPath;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -50,10 +52,13 @@ async fn remote_zip(archive_path: &Path, entries: &[(&str, &[u8])]) -> (String, 
     let id = format!("remote-test-{}", uuid::Uuid::new_v4());
     let parent = InMemoryVolume::new("Remote").with_lane_key(id.clone());
     if let Some(dir) = archive_path.parent() {
-        parent.create_directory(dir).await.expect("seed parent dir");
+        parent
+            .create_directory(&AppPath::legacy_unchecked(dir))
+            .await
+            .expect("seed parent dir");
     }
     parent
-        .create_file(archive_path, &zip_bytes(entries))
+        .create_file(&AppPath::legacy_unchecked(archive_path), &zip_bytes(entries))
         .await
         .expect("seed remote zip");
     (id, Arc::new(parent))
@@ -68,9 +73,10 @@ fn create_test_dir(name: &str) -> TestDir {
 // ============================================================================
 
 #[tokio::test]
+#[cfg(unix)] // Windows: #1225 milestone 10c, a native `C:\…\a.zip\entry` path doesn't route into the archive
 async fn resolve_source_treats_the_zip_file_itself_as_a_plain_file() {
     use crate::file_system::volume::manager::test_support::TestVolumeRegistration;
-    use cmdr_local::LocalPosixVolume;
+    use cmdr_local::LocalVolume;
 
     let engine = super::test_engine();
 
@@ -82,7 +88,7 @@ async fn resolve_source_treats_the_zip_file_itself_as_a_plain_file() {
     let parent_id = cmdr_fs::testing::unique_test_id("routing-zip-parent");
     let _parent = TestVolumeRegistration::install(
         &parent_id,
-        Arc::new(LocalPosixVolume::local_folder(
+        Arc::new(LocalVolume::local_folder(
             "Root",
             dir.path().to_str().unwrap(),
             crate::volume_host::host(),
@@ -93,7 +99,7 @@ async fn resolve_source_treats_the_zip_file_itself_as_a_plain_file() {
     // volume, `is_inside = false` (NOT the ArchiveVolume, which would scan its
     // contents instead of copying the file).
     let (vol, route) = engine
-        .resolve_source_volume(&parent_id, Some(&zip))
+        .resolve_source_volume(&parent_id, Some(&cmdr_operations::testing::app_path_of(&zip)))
         .await
         .expect("source volume");
     assert_eq!(route, None, "the .zip file itself is not archive-inner");
@@ -102,11 +108,18 @@ async fn resolve_source_treats_the_zip_file_itself_as_a_plain_file() {
     // A path INSIDE the archive routes to the ArchiveVolume. This is what makes
     // an EXTRACT reachable as an ordinary copy.
     let (inner_vol, inner_route) = engine
-        .resolve_source_volume(&parent_id, Some(&zip.join("entry.txt")))
+        .resolve_source_volume(
+            &parent_id,
+            Some(&cmdr_operations::testing::app_path_of(&zip.join("entry.txt"))),
+        )
         .await
         .expect("inner volume");
     assert_eq!(inner_route, Some(RoutedKind::Archive), "an inner path is archive-inner");
-    assert_eq!(inner_vol.root(), zip, "the archive volume's root is the .zip");
+    assert_eq!(
+        *inner_vol.root().as_std_legacy(),
+        zip,
+        "the archive volume's root is the .zip"
+    );
 }
 
 /// A snapshot path is the portal's, so the copy engine reads it with
@@ -119,7 +132,7 @@ async fn resolve_source_routes_a_snapshot_path_to_the_git_portal() {
     use crate::file_system::git;
     use crate::file_system::volume::manager::test_support::TestVolumeRegistration;
     use cmdr_git::test_fixtures::{Fixture, cleanup, temp_dir};
-    use cmdr_local::LocalPosixVolume;
+    use cmdr_local::LocalVolume;
 
     let engine = super::test_engine();
     let dir = temp_dir("write_routing", "copy_out");
@@ -130,7 +143,7 @@ async fn resolve_source_routes_a_snapshot_path_to_the_git_portal() {
     let parent_id = cmdr_fs::testing::unique_test_id("routing-repo-parent");
     let _parent = TestVolumeRegistration::install(
         &parent_id,
-        Arc::new(LocalPosixVolume::local_folder(
+        Arc::new(LocalVolume::local_folder(
             "Root",
             dir.to_str().unwrap(),
             crate::volume_host::host(),
@@ -139,7 +152,12 @@ async fn resolve_source_routes_a_snapshot_path_to_the_git_portal() {
     git::wiring::set_virtual_portal_enabled(true);
 
     let (volume, route) = engine
-        .resolve_source_volume(&parent_id, Some(&dir.join(".git/branches/main/README.md")))
+        .resolve_source_volume(
+            &parent_id,
+            Some(&cmdr_operations::testing::app_path_of(
+                &dir.join(".git/branches/main/README.md"),
+            )),
+        )
         .await
         .expect("source volume");
     assert_eq!(route, Some(RoutedKind::GitPortal));
@@ -153,7 +171,10 @@ async fn resolve_source_routes_a_snapshot_path_to_the_git_portal() {
     // `.git/` itself and the real files under it are the parent's, so editing
     // and deleting them keeps working.
     let (parent, real_route) = engine
-        .resolve_source_volume(&parent_id, Some(&dir.join(".git/config")))
+        .resolve_source_volume(
+            &parent_id,
+            Some(&cmdr_operations::testing::app_path_of(&dir.join(".git/config"))),
+        )
         .await
         .expect("source volume");
     assert_eq!(real_route, None);
@@ -175,7 +196,7 @@ async fn a_copy_onto_an_id_nothing_knows_still_reads_as_a_missing_volume() {
     let source_id = format!("routing-source-{}", uuid::Uuid::new_v4());
     let source = InMemoryVolume::new("Source");
     source
-        .create_file(Path::new("/a.txt"), b"a")
+        .create_file(app_path!("/a.txt"), b"a")
         .await
         .expect("the source file");
     get_volume_manager().register(&source_id, Arc::new(source));
@@ -184,7 +205,7 @@ async fn a_copy_onto_an_id_nothing_knows_still_reads_as_a_missing_volume() {
         .start_volume_copy(
             Arc::new(CollectorEventSink::new()),
             source_id.clone(),
-            vec![Path::new("/a.txt").to_path_buf()],
+            vec![app_path!("/a.txt").to_owned()],
             "no-provider-or-saved-server-knows-this".to_string(),
             "/photos".to_string(),
             VolumeCopyConfig::default(),
@@ -219,7 +240,7 @@ async fn a_copy_from_an_id_nothing_knows_reads_as_a_source_no_longer_connected()
         .start_volume_copy(
             Arc::new(CollectorEventSink::new()),
             "an-unplugged-phone-nothing-lists".to_string(),
-            vec![Path::new("/sdcard/DCIM/a.jpg").to_path_buf()],
+            vec![app_path!("/sdcard/DCIM/a.jpg").to_owned()],
             dest_id.clone(),
             "/".to_string(),
             VolumeCopyConfig::default(),
@@ -241,13 +262,14 @@ async fn a_copy_from_an_id_nothing_knows_reads_as_a_source_no_longer_connected()
 // ============================================================================
 
 #[tokio::test]
+#[cfg(unix)] // Windows: #1225 milestone 10c, a native `C:\…\a.zip\entry` path doesn't route into the archive
 async fn rename_managed_routes_an_in_archive_rename_to_the_edit_driver() {
     // Routing detection is parent-aware (`VolumeManager::path_is_inside_archive`),
     // so it needs a registered local `"root"` volume to confirm the boundary — as
     // production always has. (nextest isolates the global per test process.)
     get_volume_manager().register_if_absent(
         "root",
-        Arc::new(cmdr_local::LocalPosixVolume::local_folder(
+        Arc::new(cmdr_local::LocalVolume::local_folder(
             "Test root",
             "/",
             crate::volume_host::host(),
@@ -268,7 +290,13 @@ async fn rename_managed_routes_an_in_archive_rename_to_the_edit_driver() {
     let from = zip.join("old.txt");
     let to = zip.join("new.txt");
     let err = engine
-        .rename_managed(from, to, false, "root".to_string(), Initiator::User)
+        .rename_managed(
+            cmdr_operations::testing::app_path_of(&from),
+            cmdr_operations::testing::rename_target(&cmdr_operations::testing::app_path_of(&to)),
+            false,
+            "root".to_string(),
+            Initiator::User,
+        )
         .await
         .expect_err("routing needs an app handle the unit test doesn't wire");
     // The archive-specific variant is how we tell the routing fork fired from a
@@ -285,7 +313,13 @@ async fn rename_managed_routes_an_in_archive_rename_to_the_edit_driver() {
     // deterministic routing decision that needs no app handle.
     let outside = tmp.join("out.txt");
     let cross = engine
-        .rename_managed(zip.join("old.txt"), outside, false, "root".to_string(), Initiator::User)
+        .rename_managed(
+            cmdr_operations::testing::app_path_of(&zip.join("old.txt")),
+            cmdr_operations::testing::rename_target(&cmdr_operations::testing::app_path_of(&outside)),
+            false,
+            "root".to_string(),
+            Initiator::User,
+        )
         .await
         .expect_err("a cross-boundary rename is refused");
     assert!(
@@ -300,6 +334,7 @@ async fn rename_managed_routes_an_in_archive_rename_to_the_edit_driver() {
 // ============================================================================
 
 #[tokio::test]
+#[cfg(unix)] // Windows: #1225 milestone 10c, a native `C:\…\a.zip\entry` path doesn't route into the archive
 async fn archive_inner_exists_detects_a_duplicate_in_a_remote_archive() {
     // The mkdir/mkfile duplicate pre-check must see entries inside a REMOTE archive
     // (through the parent volume), not fail open by attempting a local file open.
@@ -361,7 +396,12 @@ mod an_open_listing_inside_the_zip {
             engine.volumes().register(&parent, Arc::clone(&volume));
             // The listing engine resolves the pane's archive path through the app's registry.
             get_volume_manager().register(&parent, volume);
-            assert!(get_volume_manager().resolve(&parent, &path).await.is_routed());
+            assert!(
+                get_volume_manager()
+                    .resolve(&parent, &crate::test_support::native_app_path(&path))
+                    .await
+                    .is_routed()
+            );
             let names: Vec<_> = entries
                 .iter()
                 .map(|(name, _)| {
@@ -375,7 +415,7 @@ mod an_open_listing_inside_the_zip {
                 .collect();
             let listing = TestListing::new()
                 .volume(&parent)
-                .path(&path)
+                .path(crate::test_support::native_app_path(&path).as_str())
                 .entries(names)
                 .insert(crate::listing_host::listings(), tag);
             Self {
@@ -440,6 +480,7 @@ mod an_open_listing_inside_the_zip {
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[cfg(unix)] // Windows: #1225 milestone 10c, a native `C:\…\a.zip\entry` path doesn't route into the archive
     async fn drops_a_file_deleted_inside_it() {
         let engine = TestOperations::with(|builder| builder.volume_host(crate::volume_host::host()));
         let zip = OpenZip::new(

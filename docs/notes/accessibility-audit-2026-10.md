@@ -56,9 +56,9 @@ Counts per table (rows marked "see WCAG section" aren't counted):
   standards requires it.
 
 **Risk of downgrade**: low. V1–V12 passed by ear on `main` (the silent-list failure the first agent run found is fixed
-and re-heard). What's unheard is outside the guide: C3 (the VoiceOver cursor moving Cmdr's cursor), already counted as a
-gap in 502.3.13. Since 0.53.0 the code under V1–V6, V9, and V11 changed (§ Re-hear, 2026-10-30); none of those changes
-contradicts a row, but they're unheard.
+and re-heard). C3 (the VoiceOver cursor moving Cmdr's cursor) works: David checked it by hand on 2026-11-05 (#453), so
+502.3.13 is "Supports". Since 0.53.0 the code under V1–V6, V9, and V11 changed (§ Re-hear, 2026-10-30); none of those
+changes contradicts a row, but they're unheard.
 
 Top gaps, each with its issue:
 
@@ -66,7 +66,7 @@ Top gaps, each with its issue:
    listbox, whose `aria-activedescendant` names the cursor row by a document-unique id; rows carry kind, position,
    marked state, and in Full view size and date; a per-pane live region says the pane and folder; ⌃F5 reaches the pane
    chrome. The inline rename field moved out of its option (#449, `a7b318620e`, released in 0.57.0). Left: Full view
-   isn't a table (#451), and the VoiceOver cursor moving onto a row (C3) is unheard (#453).
+   isn't a table (#451).
 2. **Cursors and status changes aren't announced** (#438, fixed 2026-10-15, heard in V4–V7): the Search result cursor,
    the Settings sidebar, empty folders, selection counts, the license key error, progress text.
 3. **Toasts are mouse-first** (#439, fixed 2026-10-15, heard in V9): focus didn't pause them, no key reached them, no
@@ -104,7 +104,7 @@ video, flashing, or time limits beyond toasts; native menu bar and context menus
 
 ## WCAG 2.2 Level A
 
-- **1.1.1 Non-text content**: Supports. Icon buttons are named, the viewer image uses the file name as alt text, and the
+- **1.1.1 Non-text content**: Supports. Icon buttons are named, the viewer image uses the filename as alt text, and the
   sync and symlink badges name themselves into the row's accessible name (#442). File-kind icons stay `alt=""`, and the
   row's name says the kind instead ("src (folder)", #437, 2026-10-15). `Icon` is `aria-hidden` unless given a label.
   Evidence: `lib/file-explorer/selection/FileIcon.svelte`, `views/file-row-a11y.ts` (`fileRowName`),
@@ -176,7 +176,7 @@ video, flashing, or time limits beyond toasts; native menu bar and context menus
   Evidence: `VolumeSpaceLine.svelte`, `VolumeChooserMenu.svelte`, `ViewerTextCursor.svelte`.
 - **2.4.1 Bypass blocks**: Not applicable. Applies to web pages and sets of software; Cmdr is a single app (EN 11.2.4.1
   and 508 don't apply to software).
-- **2.4.2 Page titled**: Supports. Each window has a title: main "Cmdr", the viewer the file name, plus Settings,
+- **2.4.2 Page titled**: Supports. Each window has a title: main "Cmdr", the viewer the filename, plus Settings,
   Keyboard shortcuts, Queue, Debug. Every user-facing title comes from the catalog (Settings and Keyboard shortcuts
   since #442, 2026-10-15); Debug is a dev-build-only window and stays English like the rest of it. A language switch
   while a child window is open keeps its OS title until it reopens (no `set-title` capability there). EN and 508 don't
@@ -256,7 +256,7 @@ video, flashing, or time limits beyond toasts; native menu bar and context menus
   since #442, 2026-10-15). Evidence: `ServerFormFields.svelte`, `SignInCredentialFields.svelte`,
   `AttachEmailCheckbox.svelte`, `onboarding/StepBeta.svelte`, `settings/sections/UpdatesSection.svelte`.
 - **1.4.3 Contrast (minimum)**: Partially supports. Every text token pair is gated at 4.5:1 (3:1 large) in CI in light
-  and dark mode under all nine accent variants and all pane tints; marked file names measure 4.52:1 worst case (light)
+  and dark mode under all nine accent variants and all pane tints; marked filenames measure 4.52:1 worst case (light)
   and 4.71:1 (dark). The checker also sweeps the Increase contrast tier (`html.increase-contrast` tokens, 15% / 25%
   tints); the 4.16:1 brown-tint corner it found there closed with #440 on 2026-10-15 (deeper light reds). Exception: the
   opt-in "App" date and size palettes put the raw accent on text (gold about 2.4:1). Core tokens on `#ffffff` /
@@ -433,9 +433,9 @@ video, flashing, or time limits beyond toasts; native menu bar and context menus
 - **502.3.12 Focus cursor**: Supports. Dialog and settings focus is real DOM focus, and the Search cursor, the Settings
   sidebar selection (#438), and the file list cursor (#437, 2026-10-15; see 4.1.2) are exposed as
   `aria-activedescendant` on the focused element. V1 and V6 heard.
-- **502.3.13 Modification of focus cursor**: Partially supports. Assistive tech can move focus among standard controls,
-  and VoiceOver follows Cmdr's cursor (V1 heard); moving the VoiceOver cursor onto a file row likely doesn't move Cmdr's
-  cursor (unheard, C3 in § VoiceOver listening runs). #453.
+- **502.3.13 Modification of focus cursor**: Supports. Assistive tech can move focus among standard controls, VoiceOver
+  follows Cmdr's cursor (V1 heard), and moving the VoiceOver cursor onto a file row moves Cmdr's cursor (C3, checked by
+  David on 2026-11-05, #453).
 - **502.3.14 Event notification**: Supports. See WCAG 4.1.3. V4 heard.
 - **502.4 Platform accessibility features**: Not applicable. Applies to platforms.
 - **503.2 User preferences**: Supports. Honors system font, dark/light, accent color, Reduce transparency, Reduce
@@ -531,7 +531,7 @@ video, flashing, or time limits beyond toasts; native menu bar and context menus
 - **11.5.2.12 Execution of available actions**: Supports. See 508 502.3.11.
 - **11.5.2.13 Tracking of focus and selection attributes**: Supports. See 508 502.3.12; marked files are exposed as
   `aria-selected` in an `aria-multiselectable` listbox (#437, 2026-10-15). V1 and V3 heard.
-- **11.5.2.14 Modification of focus and selection attributes**: Partially supports. See 508 502.3.13. #453.
+- **11.5.2.14 Modification of focus and selection attributes**: Supports. See 508 502.3.13.
 - **11.5.2.15 Change notification**: Supports. See WCAG 4.1.3. V4 and V9 heard.
 - **11.5.2.16 Modifications of states and properties**: Supports. See 508 502.3.2.
 - **11.5.2.17 Modifications of values and text**: Supports. See 508 502.3.5 and 502.3.9.

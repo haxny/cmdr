@@ -260,6 +260,24 @@ fn ask_cmdr_fake_from(honored: bool, var_set: bool) -> bool {
     honored && var_set
 }
 
+/// Whether the "Tell me about this" AI take's paced fake holds before its last delta, under
+/// `CMDR_E2E_ABOUT_VERDICT_PACE=<ms>,held` (`agent::chat::e2e_fake`). Starts held; the
+/// `playwright-e2e` command `hold_about_verdict` releases and re-arms it, so a spec ends a held
+/// take by an order it controls. A release reaches a take already holding and every later one,
+/// until re-armed. Strictly additive: nothing reads it without that pace.
+static ABOUT_VERDICT_HELD: LazyLock<tokio::sync::watch::Sender<bool>> =
+    LazyLock::new(|| tokio::sync::watch::channel(true).0);
+
+/// Hold (`true`) or release (`false`) the AI take's paced fake.
+pub fn set_about_verdict_held(held: bool) {
+    ABOUT_VERDICT_HELD.send_replace(held);
+}
+
+/// What a paced fake's hold watches.
+pub fn about_verdict_hold() -> tokio::sync::watch::Receiver<bool> {
+    ABOUT_VERDICT_HELD.subscribe()
+}
+
 /// Which script the WAKE slot's fake assistant plays, set by the `playwright-e2e`
 /// `force_agent_wake` command.
 ///
@@ -303,6 +321,25 @@ pub fn wake_fake_script() -> WakeFakeScript {
         2 => WakeFakeScript::Propose,
         _ => WakeFakeScript::Reply,
     }
+}
+
+/// `CMDR_ABOUT_FIXTURE_HOME` points the "Tell me about this" card's home folder at
+/// a fixture home, so the QA fixture folder's fake `Library/Application Support/…`
+/// reads the way the person's real one does, ❌ with no write into the real
+/// `~/Library` (`apps/desktop/test/e2e-shared/about-fixtures.ts`). It only moves
+/// which folder the card's owner row and app-folder action read as home; nothing
+/// else in the app sees it. Honored in dev and E2E builds only, like the fake
+/// LLM: a release build always reads the real home.
+pub fn about_fixture_home() -> Option<PathBuf> {
+    about_fixture_home_from(ABOUT_FIXTURE_HOME_HONORED, std::env::var_os("CMDR_ABOUT_FIXTURE_HOME"))
+}
+
+const ABOUT_FIXTURE_HOME_HONORED: bool = cfg!(any(debug_assertions, feature = "playwright-e2e"));
+
+/// Pure core of [`about_fixture_home`], so a test can read the release arm.
+fn about_fixture_home_from(honored: bool, value: Option<std::ffi::OsString>) -> Option<PathBuf> {
+    let value = value.filter(|value| honored && !value.is_empty())?;
+    Some(crate::native_text::os_path_buf(value))
 }
 
 /// Whether the app may adopt network mounts that were already on the machine when
@@ -384,12 +421,12 @@ fn e2e_downloads_dir_from(is_e2e: bool, override_dir: Option<&str>, data_dir: Op
     }
     // A spec that needs to place its own files picks the dir explicitly.
     if let Some(dir) = override_dir.filter(|s| !s.is_empty()) {
-        return Some(PathBuf::from(dir));
+        return Some(crate::native_text::os_path(dir).to_path_buf());
     }
     // Otherwise nest it under the run's throwaway data dir, so it's created and
     // discarded with the run and can't collide with a concurrent one.
     if let Some(dir) = data_dir.filter(|s| !s.is_empty()) {
-        return Some(PathBuf::from(dir).join("downloads"));
+        return Some(crate::native_text::os_path(dir).join("downloads"));
     }
     // Unreachable while `guard_e2e_requires_data_dir` runs at startup, kept
     // because the safe answer here is a throwaway path, not the real Downloads.
@@ -525,6 +562,17 @@ mod tests {
         assert!(!ask_cmdr_fake_from(false, true));
         assert!(!ask_cmdr_fake_from(true, false));
         assert!(ask_cmdr_fake_from(true, true));
+    }
+
+    #[test]
+    fn a_release_build_reads_the_real_home_for_the_about_card() {
+        let home = || Some(std::ffi::OsString::from("/tmp/fixture-home"));
+        assert_eq!(about_fixture_home_from(false, home()), None);
+        assert_eq!(about_fixture_home_from(true, Some(std::ffi::OsString::new())), None);
+        assert_eq!(
+            about_fixture_home_from(true, home()),
+            Some(PathBuf::from("/tmp/fixture-home"))
+        );
     }
 
     /// Test mode reads exactly `"1"`. Anything else is off. This guards the

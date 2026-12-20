@@ -12,26 +12,10 @@
  * rather than serving a stale or broken manifest.
  */
 import { writeFileSync } from 'node:fs'
+import { liveManifestProblem } from './live-manifest-check.ts'
 
 const manifestUrl = 'https://github.com/getcmdr/cmdr/releases/latest/download/latest.json'
 const target = new URL('../public/latest.json', import.meta.url)
-const platformKeys = ['darwin-aarch64', 'darwin-x86_64', 'darwin-universal']
-
-/** The fields the site and the updater read; the reason when one is missing or malformed. */
-function problemWith(manifest: unknown): string | null {
-  if (typeof manifest !== 'object' || manifest === null) return 'not a JSON object'
-  const m = manifest as Record<string, unknown>
-  if (typeof m.version !== 'string' || !/^\d+\.\d+\.\d+$/.test(m.version)) return 'no X.Y.Z `version`'
-  if (typeof m.notes !== 'string' || typeof m.pub_date !== 'string') return 'no `notes` or `pub_date`'
-  const sizes = m.dmgSizes as Record<string, unknown> | undefined
-  if (typeof sizes?.universal !== 'number') return 'no `dmgSizes`'
-  const platforms = m.platforms as Record<string, Record<string, unknown> | undefined> | undefined
-  for (const key of platformKeys) {
-    const platform = platforms?.[key]
-    if (typeof platform?.url !== 'string' || typeof platform.signature !== 'string') return `no \`${key}\` platform`
-  }
-  return null
-}
 
 async function fetchManifest(): Promise<string> {
   let lastError: unknown
@@ -50,7 +34,7 @@ async function fetchManifest(): Promise<string> {
 
 const body = await fetchManifest()
 const manifest: unknown = JSON.parse(body)
-const problem = problemWith(manifest)
+const problem = liveManifestProblem(manifest)
 if (problem) {
   console.error(`The live manifest at ${manifestUrl} has ${problem}, so the build stops here.`)
   process.exit(1)

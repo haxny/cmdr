@@ -18,16 +18,19 @@
 //!   named `foo.zip` must lose to normal directory navigation) and that its
 //!   first bytes are a zip signature (a mislabeled file isn't routed). This runs
 //!   once per navigation, only when a component carries an archive extension.
+//!   It's `std::fs`-only; the parent-aware confirm a host routes with (local or
+//!   through a remote parent's own I/O) is `crate::boundary_on_parent`'s.
 
-use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
+
+use cmdr_fs::app_path::{AppPath, AppPathBuf, NativeRefusal, PathArithmetic, RelativeAppPathBuf};
 
 use super::read::{ArchiveFormat, TarCodec, format_for_name, format_for_path};
 
 /// Longest header prefix any format's magic check needs. A plain `.tar`'s ustar
 /// magic sits at offset 257, so one 512-byte tar block covers every format
 /// (zip/gzip/bzip2/xz/zstd/7z/rar magics all live at offset 0).
-pub const ARCHIVE_MAGIC_PREFIX_LEN: usize = 512;
+pub(crate) const ARCHIVE_MAGIC_PREFIX_LEN: usize = 512;
 
 // The extension predicate and the extension-only split live in
 // `cmdr_fs::archive_format` alongside `format_for_name`, the suffix table both
@@ -35,15 +38,15 @@ pub const ARCHIVE_MAGIC_PREFIX_LEN: usize = 512;
 // listing engine asks the split without depending on this crate. The predicate is
 // re-exported so this module stays its import site; the split is named at
 // `cmdr_fs::archive_format` everywhere.
-use cmdr_fs::archive_format::archive_boundary_candidate;
 pub use cmdr_fs::archive_format::has_supported_archive_extension;
+use cmdr_fs::archive_format::{archive_boundary_candidate, archive_boundary_candidate_at, archive_name_text};
 
 /// Whether `header` (a file's first bytes, ideally [`ARCHIVE_MAGIC_PREFIX_LEN`]
 /// long) carries the magic signature for `format`. Short slices simply fail to
 /// match (never panic), so a truncated read declines the route rather than
-/// mis-detecting. Shared by the local sniff and the REMOTE confirm in
-/// `VolumeManager`, so both agree on what "is a `<format>`" means.
-pub fn bytes_match_archive_magic(format: ArchiveFormat, header: &[u8]) -> bool {
+/// mis-detecting. Shared by the local sniff and the REMOTE confirm
+/// (`crate::boundary_on_parent`), so both agree on what "is a `<format>`" means.
+pub(crate) fn bytes_match_archive_magic(format: ArchiveFormat, header: &[u8]) -> bool {
     match format {
         // A document container carries the same `PK\x03\x04` header, so the
         // magic confirm is the zip one; only writability differs.
@@ -84,10 +87,10 @@ pub fn bytes_match_archive_magic(format: ArchiveFormat, header: &[u8]) -> bool {
 /// Blocking (a local stat + a few-byte read). Callers on the async executor
 /// accept it because it runs once per navigation and only when a path component
 /// carries an archive extension (the pure candidate check gates the I/O).
-/// This is `std::fs`-only, so it answers for a LOCAL parent alone; a remote
-/// parent confirms through its own volume I/O (`confirm_remote_archive_boundary`
-/// in the host's `archive_routing.rs`, sharing this module's magic predicate).
-pub fn confirm_archive_boundary(path: &Path) -> Option<(PathBuf, PathBuf)> {
+/// This is `std::fs`-only, so it answers for a LOCAL parent alone; a host asks
+/// `confirm_archive_boundary_on_parent`, which forks to a remote parent's own
+/// I/O (sharing this module's magic predicate).
+pub(crate) fn confirm_archive_boundary(path: &Path) -> Option<(PathBuf, PathBuf)> {
     let (archive_path, inner_path) = archive_boundary_candidate(path)?;
     let metadata = std::fs::metadata(&archive_path).ok()?;
     if !metadata.is_file() {
@@ -140,6 +143,85 @@ pub fn path_targets_archive_file(path: &Path) -> bool {
     std::fs::metadata(&archive_path).is_ok_and(|meta| meta.is_file())
 }
 
+/// The archive format `path`'s last name denotes, read as its native text, as
+/// [`format_for_path`] reads a native one.
+pub(crate) fn format_at(path: &AppPath) -> Option<ArchiveFormat> {
+    format_for_name(&archive_name_text(path.file_name()?)?)
+}
+
+/// [`confirm_archive_boundary`] for an app path: the split when `path` crosses
+/// into a confirmed archive on this machine's disk. The archive file crosses to
+/// the OS at [`AppPath::to_native`]; a path the OS can't open (a scheme path) is
+/// no archive here.
+pub fn confirm_archive_boundary_at(path: &AppPath) -> Option<(AppPathBuf, RelativeAppPathBuf)> {
+    let (archive, inner) = archive_boundary_candidate_at(path)?;
+    confirms_on_disk(&archive).then_some((archive, inner))
+}
+
+/// Whether the archive at `archive` is a real file on this machine's disk
+/// carrying its format's magic.
+pub(crate) fn confirms_on_disk(archive: &AppPath) -> bool {
+    let Ok(native) = native_of(archive) else {
+        return false;
+    };
+    if !std::fs::metadata(&native).is_ok_and(|meta| meta.is_file()) {
+        return false;
+    }
+    format_at(archive).is_some_and(|format| file_matches_archive_magic(&native, format))
+}
+
+/// Where the local backing file of an archive at `path` lives on this machine:
+/// [`AppPath::to_native`], the one crossing. A browser build has no local files,
+/// so every path there is `NotLocal`.
+pub(crate) fn native_of(path: &AppPath) -> Result<PathBuf, NativeRefusal> {
+    #[cfg(not(target_family = "wasm"))]
+    return path.to_native();
+    #[cfg(target_family = "wasm")]
+    {
+        let _ = path;
+        Err(NativeRefusal::NotLocal)
+    }
+}
+
+/// [`path_crosses_archive_boundary`] for an app path.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "a typed twin the host switches to when its routing speaks app paths"
+    )
+)]
+pub(crate) fn path_crosses_archive_boundary_at(path: &AppPath) -> bool {
+    confirm_archive_boundary_at(path).is_some()
+}
+
+/// [`path_is_inside_archive`] for an app path.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "a typed twin the host switches to when its routing speaks app paths"
+    )
+)]
+pub(crate) fn path_is_inside_archive_at(path: &AppPath) -> bool {
+    confirm_archive_boundary_at(path).is_some_and(|(_archive, inner)| !inner.is_empty())
+}
+
+/// [`path_targets_archive_file`] for an app path.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "a typed twin the host switches to when its routing speaks app paths"
+    )
+)]
+pub(crate) fn path_targets_archive_file_at(path: &AppPath) -> bool {
+    let Some((archive, _inner)) = archive_boundary_candidate_at(path) else {
+        return false;
+    };
+    native_of(&archive).is_ok_and(|native| std::fs::metadata(native).is_ok_and(|meta| meta.is_file()))
+}
+
 /// Reads up to [`ARCHIVE_MAGIC_PREFIX_LEN`] bytes and checks them against
 /// `format`'s magic ([`bytes_match_archive_magic`]). Best-effort read: a file
 /// shorter than the prefix (a tiny zip) yields fewer bytes, and the magic check
@@ -177,11 +259,9 @@ fn file_matches_archive_magic(path: &Path, format: ArchiveFormat) -> bool {
 /// archive's end-of-central-directory (`PK\x05\x06`), or the spanned-archive
 /// marker (`PK\x07\x08`). Fewer than four bytes isn't a zip.
 ///
-/// The single magic-byte predicate shared by the local sniff
-/// ([`file_matches_archive_magic`]) and a host's REMOTE confirm (which reads the
-/// first four bytes over the parent volume's `read_range`), so local and remote
-/// agree on what "is a zip" means.
-pub fn bytes_start_with_zip_signature(bytes: &[u8]) -> bool {
+/// The zip arm of [`bytes_match_archive_magic`], which both the local sniff and
+/// the remote confirm go through.
+fn bytes_start_with_zip_signature(bytes: &[u8]) -> bool {
     matches!(
         bytes.get(..4),
         Some(b"PK\x03\x04") | Some(b"PK\x05\x06") | Some(b"PK\x07\x08")
@@ -189,228 +269,5 @@ pub fn bytes_start_with_zip_signature(bytes: &[u8]) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn confirm_accepts_a_real_zip_file() {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let zip = dir.path().join("real.zip");
-        // A minimal but valid start-of-file zip signature is enough for the
-        // magic check (which reads only the first four bytes).
-        std::fs::write(&zip, b"PK\x03\x04rest-of-archive").expect("write zip");
-
-        let inner = zip.join("inner/a.txt");
-        let (got_zip, got_inner) = confirm_archive_boundary(&inner).expect("confirmed boundary");
-        assert_eq!(got_zip, zip);
-        assert_eq!(got_inner, PathBuf::from("inner/a.txt"));
-    }
-
-    #[test]
-    fn confirm_rejects_a_real_directory_named_like_an_archive() {
-        // A directory literally named `foo.zip` must lose to normal directory
-        // navigation, never route into an archive volume.
-        let dir = tempfile::tempdir().expect("tempdir");
-        let fake = dir.path().join("foo.zip");
-        std::fs::create_dir(&fake).expect("create dir named foo.zip");
-        std::fs::create_dir(fake.join("sub")).expect("create child");
-
-        assert!(confirm_archive_boundary(&fake.join("sub")).is_none());
-        assert!(!path_crosses_archive_boundary(&fake.join("sub")));
-    }
-
-    #[test]
-    fn confirm_rejects_a_mislabeled_non_zip_file() {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let mislabeled = dir.path().join("notreally.zip");
-        std::fs::write(&mislabeled, b"this is plain text, not a zip").expect("write file");
-
-        assert!(confirm_archive_boundary(&mislabeled.join("inner")).is_none());
-    }
-
-    #[test]
-    fn inside_archive_distinguishes_the_zip_file_itself_from_its_contents() {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let zip = dir.path().join("real.zip");
-        std::fs::write(&zip, b"PK\x03\x04rest-of-archive").expect("write zip");
-
-        // A path INSIDE the archive is "inside"...
-        assert!(path_is_inside_archive(&zip.join("inner/a.txt")));
-        // ...but the `.zip` file ITSELF is NOT inside — it's a regular file, even
-        // though it DOES "cross" a boundary (navigation enters it).
-        assert!(!path_is_inside_archive(&zip));
-        assert!(path_crosses_archive_boundary(&zip));
-        // A plain non-archive path is neither.
-        assert!(!path_is_inside_archive(dir.path()));
-        assert!(!path_crosses_archive_boundary(dir.path()));
-    }
-
-    #[test]
-    fn targets_archive_file_true_for_a_real_file_named_like_an_archive() {
-        let dir = tempfile::tempdir().expect("tempdir");
-        // A mislabeled file (no zip magic) still counts: browsing it failed because
-        // it isn't a real archive, which is the "unreadable archive" case.
-        let mislabeled = dir.path().join("notreally.zip");
-        std::fs::write(&mislabeled, b"plain text").expect("write file");
-        assert!(path_targets_archive_file(&mislabeled));
-        assert!(path_targets_archive_file(&mislabeled.join("inner")));
-    }
-
-    #[test]
-    fn targets_archive_file_false_for_a_directory_or_a_non_archive_path() {
-        let dir = tempfile::tempdir().expect("tempdir");
-        // A real directory named like an archive lists normally, so it's not the case.
-        let fake = dir.path().join("foo.zip");
-        std::fs::create_dir(&fake).expect("create dir named foo.zip");
-        assert!(!path_targets_archive_file(&fake));
-        // No archive-extension component at all.
-        assert!(!path_targets_archive_file(&dir.path().join("plain/folder")));
-        // Archive-extension name that doesn't exist on disk.
-        assert!(!path_targets_archive_file(&dir.path().join("ghost.zip")));
-    }
-
-    #[test]
-    fn confirm_is_none_when_the_archive_component_does_not_exist() {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let missing = dir.path().join("ghost.zip").join("inner");
-        assert!(confirm_archive_boundary(&missing).is_none());
-    }
-
-    // ---- Multi-format extension + magic ------------------------------------
-
-    #[test]
-    fn extension_check_recognizes_the_tar_family_and_7z() {
-        for name in [
-            "a.tar",
-            "a.tar.gz",
-            "a.tgz",
-            "a.tar.xz",
-            "a.txz",
-            "a.tar.bz2",
-            "a.tbz2",
-            "a.tar.zst",
-            "a.tzst",
-            "a.7z",
-            "a.TAR.GZ",
-        ] {
-            assert!(has_supported_archive_extension(name), "{name} should be an archive");
-        }
-        // A bare compressed file (not a tar) is not a browsable archive.
-        assert!(!has_supported_archive_extension("photo.gz"));
-        assert!(!has_supported_archive_extension("data.zst"));
-    }
-
-    #[test]
-    fn confirm_matches_per_format_magic() {
-        let dir = tempfile::tempdir().expect("tempdir");
-
-        // A plain tar has no offset-0 magic; ustar sits at 257.
-        let tar = dir.path().join("real.tar");
-        let mut tar_bytes = vec![0u8; 512];
-        tar_bytes[257..262].copy_from_slice(b"ustar");
-        std::fs::write(&tar, &tar_bytes).expect("write tar");
-        assert!(confirm_archive_boundary(&tar.join("inner")).is_some());
-
-        // gzip-wrapped tar.
-        let tgz = dir.path().join("real.tar.gz");
-        std::fs::write(&tgz, [0x1f, 0x8b, 0x08, 0x00]).expect("write tgz");
-        let (zip, inner) = confirm_archive_boundary(&tgz.join("d/f.txt")).expect("tgz boundary");
-        assert_eq!(zip, tgz);
-        assert_eq!(inner, PathBuf::from("d/f.txt"));
-
-        // 7z magic.
-        let sevenz = dir.path().join("real.7z");
-        std::fs::write(&sevenz, [0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c, 0x00]).expect("write 7z");
-        assert!(confirm_archive_boundary(&sevenz.join("x")).is_some());
-    }
-
-    #[test]
-    fn rar_magic_confirms_both_generations_and_rejects_junk() {
-        let rar4: &[u8] = &[0x52, 0x61, 0x72, 0x21, 0x1a, 0x07, 0x00, 0xcf];
-        let rar5: &[u8] = &[0x52, 0x61, 0x72, 0x21, 0x1a, 0x07, 0x01, 0x00, 0x33];
-        assert!(bytes_match_archive_magic(ArchiveFormat::Rar, rar4));
-        assert!(bytes_match_archive_magic(ArchiveFormat::Rar, rar5));
-        // `Rar!` followed by junk, a RAR5 marker missing its trailing 0x00, and a
-        // truncated header all decline.
-        assert!(!bytes_match_archive_magic(
-            ArchiveFormat::Rar,
-            b"Rar!junk-after-the-signature"
-        ));
-        assert!(!bytes_match_archive_magic(
-            ArchiveFormat::Rar,
-            &[0x52, 0x61, 0x72, 0x21, 0x1a, 0x07, 0x01]
-        ));
-        assert!(!bytes_match_archive_magic(
-            ArchiveFormat::Rar,
-            &[0x52, 0x61, 0x72, 0x21]
-        ));
-        assert!(!bytes_match_archive_magic(ArchiveFormat::Rar, &[]));
-    }
-
-    #[test]
-    fn zfo_magic_confirms_a_cms_container_and_rejects_everything_else() {
-        let zfo = cmdr_zfo::test_fixtures::cms_wrapping(b"<x/>", cmdr_zfo::test_fixtures::Lengths::Definite);
-        assert!(bytes_match_archive_magic(ArchiveFormat::Zfo, &zfo));
-        assert!(!bytes_match_archive_magic(ArchiveFormat::Zfo, b"PK\x03\x04"));
-        assert!(!bytes_match_archive_magic(
-            ArchiveFormat::Zfo,
-            b"<?xml version=\"1.0\"?>"
-        ));
-        assert!(!bytes_match_archive_magic(ArchiveFormat::Zfo, &[]));
-    }
-
-    #[test]
-    fn confirm_routes_a_rar_file_by_name_and_magic() {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let rar = dir.path().join("real.rar");
-        std::fs::write(&rar, [0x52, 0x61, 0x72, 0x21, 0x1a, 0x07, 0x01, 0x00, 0x00]).expect("write rar");
-        assert!(confirm_archive_boundary(&rar.join("x")).is_some());
-
-        let fake = dir.path().join("fake.rar");
-        std::fs::write(&fake, b"Rar! but not really").expect("write fake");
-        assert!(confirm_archive_boundary(&fake.join("x")).is_none());
-    }
-
-    #[test]
-    fn confirm_rejects_a_mislabeled_tar_gz() {
-        // A `.tar.gz` name whose bytes aren't gzip must not route.
-        let dir = tempfile::tempdir().expect("tempdir");
-        let fake = dir.path().join("notreally.tar.gz");
-        std::fs::write(&fake, b"plain text, definitely not gzip").expect("write file");
-        assert!(confirm_archive_boundary(&fake.join("inner")).is_none());
-    }
-
-    #[test]
-    fn a_sqlite_header_is_only_the_first_check_for_a_datovka_database() {
-        assert!(bytes_match_archive_magic(
-            ArchiveFormat::DatovkaDb,
-            b"SQLite format 3\0rest"
-        ));
-        assert!(!bytes_match_archive_magic(ArchiveFormat::DatovkaDb, b"PK\x03\x04"));
-        assert!(!bytes_match_archive_magic(ArchiveFormat::DatovkaDb, &[]));
-    }
-
-    #[test]
-    fn confirm_routes_a_datovka_database_only_when_its_tables_are_there() {
-        use cmdr_datovka_db::test_fixtures::{FakeMessage, Version, build_db, build_unrelated_db};
-        let dir = tempfile::tempdir().expect("tempdir");
-        let real = dir.path().join("test_user_2026___0.db");
-        build_db(&real, Version::New, &[FakeMessage::simple(1)]);
-        assert!(confirm_archive_boundary(&real).is_some());
-        assert!(confirm_archive_boundary(&real.join("folder")).is_some());
-
-        // The name matches, the tables don't (another SQLite file): not claimed.
-        let other = dir.path().join("other___0.db");
-        build_unrelated_db(&other);
-        assert!(confirm_archive_boundary(&other).is_none());
-        // Plain text under the marker name.
-        let fake = dir.path().join("fake___0.db");
-        std::fs::write(&fake, b"plain text").expect("write");
-        assert!(confirm_archive_boundary(&fake).is_none());
-        // The databases next to a Datovka one carry no marker, so no route at all,
-        // even when one of them happens to hold the message tables.
-        let tag = dir.path().join("tag.db");
-        build_db(&tag, Version::New, &[FakeMessage::simple(1)]);
-        assert!(confirm_archive_boundary(&tag).is_none());
-    }
-}
+#[path = "boundary_test.rs"]
+mod tests;

@@ -3,6 +3,7 @@
 //! doesn't read costs only that entry, with a copy of the whole file kept.
 
 use std::fs;
+#[cfg(unix)] // POSIX modes, for the unreadable-list cell and the copy reader.
 use std::os::unix::fs::PermissionsExt;
 
 use super::*;
@@ -42,6 +43,7 @@ const S3: &str = r#"{
   ]
 }"#;
 
+#[cfg(unix)] // `geteuid`, for the unreadable-list cell.
 fn running_as_root() -> bool {
     // SAFETY: (test) `geteuid` takes no arguments, shares no memory, and can't fail.
     unsafe { libc::geteuid() == 0 }
@@ -51,6 +53,7 @@ fn running_as_root() -> bool {
 fn the_copy(path: &Path) -> Vec<u8> {
     let kept = testing::kept_copies(path);
     assert_eq!(kept.len(), 1, "one copy of {path:?}: {kept:?}");
+    #[cfg(unix)] // A POSIX mode: an unreadable cell's copy keeps its 0000.
     fs::set_permissions(&kept[0], fs::Permissions::from_mode(0o644)).expect("read the copy");
     fs::read(&kept[0]).expect("read the copy")
 }
@@ -78,6 +81,7 @@ fn read_then_save(dir: &TestDir, prepare: impl Fn(&Path)) {
     assert_eq!(the_copy(&s3), S3.as_bytes());
 }
 
+#[cfg(unix)] // A POSIX 0000 mode makes the file unreadable; Windows needs an ACL for that.
 #[test]
 fn an_unreadable_list_survives_the_next_save() {
     if running_as_root() {

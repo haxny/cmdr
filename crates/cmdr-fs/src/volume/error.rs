@@ -14,6 +14,7 @@ use crate::error_detail::ErrorDetail;
 use crate::log_error::{ErrorLogText, ErrorText, write_plain};
 use crate::log_private::LogPrivate;
 use crate::os_error::OsErrorClass;
+use crate::share_list::ShareListRefusal;
 use crate::volume::git_error::FriendlyGitError;
 use crate::volume::locked_container::LockedContainer;
 
@@ -101,6 +102,15 @@ pub enum VolumeError {
     /// Boxed: this is the rare error, and three strings inline would grow every
     /// `Result` a volume returns.
     LinkNeedsConsent(Box<LinkSignIn>),
+    /// A server's share list (`smb://<server>` on the `network` volume) didn't list:
+    /// the server wants an account, turned one away, or couldn't be asked. Carries
+    /// the typed answer and the server's name, which the frontend words; a sign-in
+    /// class (`ShareListError::wants_sign_in`) is the pane's sign-in, ❌ never a
+    /// `PermissionDenied`, which reads as a folder's permissions.
+    ///
+    /// Boxed: the rare error, and its payload would grow every `Result` a volume
+    /// returns.
+    ShareListRefused(Box<ShareListRefusal>),
     /// The device's session died mid-operation but the device itself is still
     /// attached, and a reopen is already running in the background (MTP: a PTP
     /// `DeviceReset`, typically after a cancelled or timed-out transfer). The
@@ -144,6 +154,15 @@ pub enum VolumeError {
     /// Cmdr to CREATE as the thing that's missing. A link that leads to a folder
     /// is a folder here: see `mkdir_all` § "A link to a folder is a folder".
     NotADirectory(String),
+    /// The path goes into an archive that sits inside another archive, which
+    /// Cmdr can't browse yet (getcmdr/cmdr#1549). Carries the inner archive's
+    /// path.
+    ///
+    /// ❌ Never [`NotFound`](Self::NotFound): the archive is right there, and the
+    /// frontend reads `NotFound` as "this folder was deleted". An archive volume
+    /// raises it for a listing that reaches into one of its own archive-named
+    /// files.
+    NestedArchive(String),
     /// The destination can't hold this name, whatever it's asked to do with it.
     ///
     /// Distinct from [`NotFound`](Self::NotFound): the backend never got as far as
@@ -238,6 +257,15 @@ pub enum VolumeError {
     /// whole folder over it. Raised by a restic snapshot's read stream today
     /// (`cmdr-restic`), where a backup of a Mac is full of symlinks.
     NoContent(String),
+    /// A folder refused its delete because all it still holds sits under names no
+    /// path can address, so it lists as empty. Carries the folder's path.
+    ///
+    /// S3 raises it for a folder whose only keys spell another key's path (`p//x`,
+    /// `p/./x`): those never list (`cmdr-s3` `DETAILS.md` § "Keys aren't paths"), so a
+    /// plain "this folder isn't empty" would contradict the empty pane. ❌ Never
+    /// deleted for the person: those objects are real, and only another tool can
+    /// name them.
+    HoldsUnlistedItems(String),
     /// A reply on a signed session carried a bad or missing signature, so the backend refused
     /// it rather than trust what it said. Carries what the backend reported, for the
     /// technical-details panel.
@@ -336,6 +364,7 @@ impl ErrorLogText for VolumeError {
             Self::ReadOnly(path) => ("Read-only: ", LogPrivate::path(path)),
             Self::IsADirectory(path) => ("Is a directory: ", LogPrivate::dir_path(path)),
             Self::NotADirectory(path) => ("Not a directory: ", LogPrivate::path(path)),
+            Self::NestedArchive(path) => ("An archive inside an archive: ", LogPrivate::file_path(path)),
             Self::DeletePending(path) => ("Delete pending: ", LogPrivate::path(path)),
             Self::FileInUse(path) => ("Open somewhere else: ", LogPrivate::path(path)),
             Self::AmbiguousName(path) => ("More than one stored name matches: ", LogPrivate::path(path)),
@@ -347,6 +376,10 @@ impl ErrorLogText for VolumeError {
             ),
             Self::SourceChanged(path) => ("The source changed during the copy: ", LogPrivate::file_path(path)),
             Self::NoContent(path) => ("No bytes to copy (a link or a special file): ", LogPrivate::path(path)),
+            Self::HoldsUnlistedItems(path) => (
+                "Holds only items under names no path can address: ",
+                LogPrivate::dir_path(path),
+            ),
             Self::EncryptionRequired(path) => (
                 "SMB encryption is required and this connection can't encrypt: ",
                 LogPrivate::path(path),
@@ -355,6 +388,12 @@ impl ErrorLogText for VolumeError {
                 "The share only accepts encryption this connection couldn't agree on: ",
                 LogPrivate::path(path),
             ),
+            Self::ShareListRefused(refusal) => {
+                out.write_str("Share list refused (")?;
+                out.write_str(refusal.error.kind())?;
+                out.write_str("): ")?;
+                return out.value(LogPrivate::host(&refusal.server));
+            }
             Self::NotSupported => return out.write_str("Operation not supported"),
             Self::DeviceDisconnected(msg) => return detail_line(out, "Device disconnected: ", msg),
             Self::DeviceSessionReset(msg) => return detail_line(out, "Device session restarted: ", msg),

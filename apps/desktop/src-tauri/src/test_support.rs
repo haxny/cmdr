@@ -34,15 +34,46 @@
 //! 0 for everything and every memory guard passes while measuring nothing. That's why
 //! `crates/cmdr-search/src/ranking/memory_tests.rs` asserts a non-zero measurement before it asserts a budget.
 
+use cmdr_fs::app_path::AppPath;
 use std::cell::Cell;
-use std::path::Path;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicI64, AtomicU64, AtomicUsize, Ordering};
 
-pub(crate) use cmdr_fs::testing::{TestDir, WedgedVolume, wait_until, wait_until_async, wait_until_async_while_moving};
+pub(crate) use cmdr_fs::testing::{
+    AppTestDir, TestDir, WedgedVolume, wait_until, wait_until_async, wait_until_async_while_moving,
+};
 
 use crate::file_system::volume::{InMemoryVolume, ListingProgress, Volume, VolumeError};
 use cmdr_fs::entry::FileEntry;
+
+/// A fixture's native path (a scratch dir's, a POSIX constant on a Unix-only cell) as the
+/// app path a pane would hand a volume or the route: crossed once through
+/// `from_native_unicode`, so a Windows scratch dir reads `C:/…`. Panics on a name that
+/// isn't Unicode, which no fixture makes.
+#[track_caller]
+pub(crate) fn native_app_path(path: impl AsRef<std::path::Path>) -> cmdr_fs::app_path::AppPathBuf {
+    cmdr_fs::app_path::AppPathBuf::from_native_unicode(path.as_ref()).expect("a fixture path is Unicode")
+}
+
+/// Registers the boot disk as `root` (if nothing has yet), the way the app does, so the
+/// resolver places a scratch path: rooted at the scratch folder's filesystem root, which is
+/// `/` on macOS and Linux and the drive on Windows. Idempotent.
+pub(crate) fn ensure_scratch_root_volume() {
+    let scratch = cmdr_fs::testing::scratch_root();
+    let fs_root = scratch
+        .ancestors()
+        .last()
+        .expect("an absolute path has a root")
+        .to_path_buf();
+    crate::file_system::volume::manager::get_volume_manager().register_if_absent(
+        "root",
+        std::sync::Arc::new(cmdr_local::LocalVolume::local_folder(
+            "Test root",
+            fs_root,
+            crate::volume_host::host(),
+        )),
+    );
+}
 
 /// Points the secret store at a scratch directory of this test's own, and returns it.
 ///
@@ -201,7 +232,7 @@ impl Volume for SlowVolume {
         self.inner.name()
     }
 
-    fn root(&self) -> &Path {
+    fn root(&self) -> &AppPath {
         self.inner.root()
     }
 
@@ -215,7 +246,7 @@ impl Volume for SlowVolume {
 
     fn list_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
@@ -227,7 +258,7 @@ impl Volume for SlowVolume {
 
     fn get_metadata<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
             // allowed-test-sleep: the fake latency IS the fixture
@@ -236,7 +267,7 @@ impl Volume for SlowVolume {
         })
     }
 
-    fn exists<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+    fn exists<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
         Box::pin(async move {
             // allowed-test-sleep: the fake latency IS the fixture
             tokio::time::sleep(self.read_delay).await;
@@ -246,7 +277,7 @@ impl Volume for SlowVolume {
 
     fn is_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<bool, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
             // allowed-test-sleep: the fake latency IS the fixture
@@ -257,8 +288,8 @@ impl Volume for SlowVolume {
 
     fn rename<'a>(
         &'a self,
-        from: &'a Path,
-        to: &'a Path,
+        from: &'a AppPath,
+        to: &'a AppPath,
         force: bool,
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         Box::pin(async move {
@@ -270,7 +301,7 @@ impl Volume for SlowVolume {
 
     fn create_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         Box::pin(async move {
             // allowed-test-sleep: the fake latency IS the fixture
@@ -281,7 +312,7 @@ impl Volume for SlowVolume {
 
     fn create_file<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         content: &'a [u8],
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         Box::pin(async move {
@@ -316,8 +347,8 @@ impl Volume for CapabilityStub {
         "stub"
     }
 
-    fn root(&self) -> &Path {
-        Path::new("/Volumes/stub")
+    fn root(&self) -> &AppPath {
+        AppPath::from_normalized("/Volumes/stub").expect("a canonical literal")
     }
 
     fn as_any(&self) -> &dyn std::any::Any {
@@ -326,7 +357,7 @@ impl Volume for CapabilityStub {
 
     fn list_directory<'a>(
         &'a self,
-        _path: &'a Path,
+        _path: &'a AppPath,
         _on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
         never_asked!()
@@ -334,18 +365,18 @@ impl Volume for CapabilityStub {
 
     fn get_metadata<'a>(
         &'a self,
-        _path: &'a Path,
+        _path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
         never_asked!()
     }
 
-    fn exists<'a>(&'a self, _path: &'a Path) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+    fn exists<'a>(&'a self, _path: &'a AppPath) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
         never_asked!()
     }
 
     fn is_directory<'a>(
         &'a self,
-        _path: &'a Path,
+        _path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<bool, VolumeError>> + Send + 'a>> {
         never_asked!()
     }

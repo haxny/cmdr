@@ -2,6 +2,7 @@
 //! TDD'd with a real red), dir interning, and case folding. The full
 //! open→write→read round-trip through the writer lives in `writer.rs` tests.
 
+use cmdr_fs::app_path::PathFlavor;
 use rusqlite::Transaction;
 
 use super::migrations::read_schema_version;
@@ -262,7 +263,7 @@ fn intern_dir_round_trips_a_scheme_rooted_path() {
     ] {
         let id = intern_dir(&conn, "remote", remote).expect("intern");
         assert_eq!(reconstruct_dir_path(&conn, id).expect("path"), remote);
-        assert_eq!(join_leaf(remote, "a.zip").to_str(), Some(&*format!("{remote}/a.zip")));
+        assert_eq!(join_leaf_text(remote, "a.zip"), format!("{remote}/a.zip"));
     }
 
     // The root is one shared row: two folders under it are siblings of each other.
@@ -370,9 +371,12 @@ fn v4_migration_keeps_older_rows_with_no_recorded_identity() {
 
     run_migrations(&conn, MIGRATIONS).expect("migrate to current");
 
-    let units = read_rollback_units_page(&conn, "op", i64::MAX, 10).expect("units");
+    let units = read_typed_rollback_units(&conn, "op", i64::MAX, 10).expect("units");
     assert_eq!(units.len(), 1, "the pre-migration row survives the step");
-    assert_eq!(units[0].dest_path, Some(PathBuf::from("/.Trash/Invoices")));
+    assert_eq!(
+        units[0].dest_path.as_ref().map(|p| p.as_str()),
+        Some("/.Trash/Invoices")
+    );
     assert_eq!(
         units[0].dest_identity, None,
         "no identity was recorded, so none is made up"
@@ -424,4 +428,121 @@ fn read_connections_get_a_smaller_page_cache_than_write_connections() {
 
     assert_eq!(page_cache_kib(&write), WRITE_PAGE_CACHE_KIB);
     assert_eq!(page_cache_kib(&read), READ_PAGE_CACHE_KIB);
+}
+
+// ── The stored path forms ────────────────────────────────────────────────────
+
+/// Every dir path the writers store reads back byte for byte: names with a space,
+/// a `\`, a `:`, a leading dot, NFD, and a pick segment, local and scheme-rooted.
+/// The app-path type keeps every one of these spellings, so no row changes. #1225.
+#[test]
+fn a_stored_dir_reads_back_byte_for_byte() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let conn = open_write_connection(&operation_log_db_path(dir.path())).expect("write conn");
+
+    for path in [
+        "/Users/test_user_1/a b/c-d",
+        "/srv/a\\b/c:d",
+        "/Users/test_user_1/.config",
+        "/Users/test_user_1/cafe\u{0301}",
+        "/DCIM/\u{0}4242",
+        "sftp://test_user_1@testnas.local:22/srv/data",
+        "s3://bucket/a b",
+        "nfs://testnas.local/%2Fexport/x",
+        "mtp://device/65537/DCIM",
+    ] {
+        let id = intern_dir(&conn, "vol", path).expect("intern");
+        assert_eq!(reconstruct_dir_path(&conn, id).expect("path"), path);
+    }
+}
+
+/// Interning splits on `/` and drops empty names, so a trailing `/` and a doubled
+/// `/` never reach a row: each is the same dir as its plain spelling and reads back
+/// as it. A `.` and a `..` are NOT resolved: they're stored as names. This is the
+/// normalized form the app-path type writes, so the type changes no row. #1225.
+#[test]
+fn a_trailing_or_doubled_slash_never_reaches_a_row_and_dots_are_names() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let conn = open_write_connection(&operation_log_db_path(dir.path())).expect("write conn");
+
+    let plain = intern_dir(&conn, "vol", "/a/b").expect("intern");
+    for spelling in ["/a/b/", "/a//b", "/a/b//"] {
+        assert_eq!(intern_dir(&conn, "vol", spelling).expect("intern"), plain, "{spelling}");
+    }
+    // A leading `//` is the `/` root on macOS and Linux; on Windows it's a UNC share
+    // (`a_drive_or_unc_path_is_one_root_name_on_windows`).
+    assert_eq!(
+        intern_dir_as(&conn, "vol", "//a/b", PathFlavor::Posix).expect("intern"),
+        plain
+    );
+    assert_eq!(reconstruct_dir_path(&conn, plain).expect("path"), "/a/b");
+
+    let remote = intern_dir(&conn, "vol", "sftp://h:22/srv").expect("intern");
+    assert_eq!(intern_dir(&conn, "vol", "sftp://h:22/srv/").expect("intern"), remote);
+    assert_eq!(reconstruct_dir_path(&conn, remote).expect("path"), "sftp://h:22/srv");
+
+    let dotted = intern_dir(&conn, "vol", "/a/./b/../c").expect("intern");
+    assert_ne!(dotted, plain);
+    assert_eq!(reconstruct_dir_path(&conn, dotted).expect("path"), "/a/./b/../c");
+}
+
+/// On Windows a drive (`C:/`) and a UNC share (`//srv/share/`) are each ONE name in the
+/// chain, like a scheme root, so a rollback hands the volume the path the operation
+/// acted on. Split on `/` like the rest, `C:/x/y` came back as `/C:/x/y` and
+/// `//srv/share/x` as `/srv/share/x`, paths no Windows volume holds. Pure SQL, so it runs
+/// on every OS through the Windows rules.
+#[test]
+fn a_drive_or_unc_path_is_one_root_name_on_windows() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let conn = open_write_connection(&operation_log_db_path(dir.path())).expect("write conn");
+    let intern = |path: &str| intern_dir_as(&conn, "vol", path, PathFlavor::Windows).expect("intern");
+    let find = |path: &str| find_dir_as(&conn, "vol", path, PathFlavor::Windows).expect("find");
+    let path_of = |id: i64| reconstruct_dir_path(&conn, id).expect("path");
+
+    for path in ["C:/x/y", "C:/", "//srv/share/x", "//srv/share/", "sftp://h:22/srv"] {
+        let id = intern(path);
+        assert_eq!(path_of(id), path);
+        assert_eq!(find(path), Some(id), "{path}");
+    }
+    // The leaf joins under the root without a second `/`, and with `/` alone.
+    assert_eq!(join_leaf_text("C:/", "a.txt"), "C:/a.txt");
+    assert_eq!(join_leaf_text("C:/x", "a.txt"), "C:/x/a.txt");
+    assert_eq!(join_leaf_text("//srv/share/", "a.txt"), "//srv/share/a.txt");
+
+    // The spellings of one root share its row: the drive letter in canonical case, a
+    // trailing `/` dropped, and a one-letter scheme read as the drive it is.
+    let x = intern("C:/x");
+    for spelling in ["c:/x", "C:/x/", "C://x", "C:"] {
+        let expected = if spelling == "C:" { intern("C:/") } else { x };
+        assert_eq!(intern(spelling), expected, "{spelling}");
+    }
+    // The root is one row: two folders under it are siblings of each other, and two
+    // shares on one server are two roots.
+    assert_eq!(
+        path_of(intern("//srv/other/x")),
+        "//srv/other/x",
+        "a second share is its own root"
+    );
+    assert_ne!(intern("//srv/share/x"), intern("//srv/other/x"));
+
+    // A POSIX-kind path on a Windows host keeps the `/` root, and a folder NAMED `C:`
+    // under it is a name, never the drive: two rows, two paths.
+    let named = intern("/C:/x");
+    assert_eq!(path_of(named), "/C:/x");
+    assert_ne!(named, x);
+    // A `//` head missing its share isn't a UNC root: it splits as before.
+    assert_eq!(path_of(intern("//srv")), "/srv");
+}
+
+/// On macOS and Linux neither Windows shape is a root, so their rows keep the bytes
+/// they always had (`C:/x/y` is relative text there, `//srv` the `/` root).
+#[test]
+fn a_drive_or_unc_path_keeps_the_posix_root_on_macos_and_linux() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let conn = open_write_connection(&operation_log_db_path(dir.path())).expect("write conn");
+
+    let drive = intern_dir_as(&conn, "vol", "C:/x/y", PathFlavor::Posix).expect("intern");
+    assert_eq!(reconstruct_dir_path(&conn, drive).expect("path"), "/C:/x/y");
+    let unc = intern_dir_as(&conn, "vol", "//srv/share/x", PathFlavor::Posix).expect("intern");
+    assert_eq!(reconstruct_dir_path(&conn, unc).expect("path"), "/srv/share/x");
 }

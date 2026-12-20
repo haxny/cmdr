@@ -37,6 +37,11 @@
     import Size from '#lib/ui/Size.svelte'
     import { getAppLogger } from '#lib/logging/logger.js'
     import { clearDriveIndex, getIndexDiskUsage } from '#lib/tauri-commands/index.js'
+    import { destroySpacePause, getSpacePause, initSpacePause } from '#lib/indexing/space-pause.svelte.js'
+    import { ROOT_VOLUME_ID } from '#lib/indexing/index-state.svelte.js'
+    import { openSettingsWindow, settingAnchorId } from '#lib/settings/settings-window.js'
+    import Trans from '#lib/intl/Trans.svelte'
+    import LinkButton from '#lib/ui/LinkButton.svelte'
 
     interface Props {
         searchQuery: string
@@ -58,6 +63,22 @@
     const enabledDef = getSettingDefinition('indexing.enabled') ?? { label: '', description: '' }
     const askForEachDriveDef = getSettingDefinition('indexing.askForEachDrive') ?? { label: '', description: '' }
     const staleNotifyDef = getSettingDefinition('indexing.staleNotify') ?? { label: '', description: '' }
+
+    // The boot disk, where every drive's index lives, paused for disk space
+    // (cmdr-reports#118). A fresh index has no folder sizes yet, so the size column's
+    // "may be out of date" warning never shows, and this note is where the pause is
+    // explained, with a way to the threshold that set it off.
+    const bootDiskPaused = $derived(getSpacePause(ROOT_VOLUME_ID) !== undefined)
+
+    function openPauseThreshold(): void {
+        openSettingsWindow(
+            'index-pause-note',
+            ['Advanced'],
+            settingAnchorId('advanced.indexPauseFreeSpacePercent'),
+        ).catch((e: unknown) => {
+            log.warn('opening the index pause threshold failed: {error}', { error: e })
+        })
+    }
 
     // The "Re-enable notifications for all drives" button is disabled until the
     // user has silenced at least one drive's first-connect prompt. Tracked
@@ -105,6 +126,12 @@
 
     onMount(() => {
         void refreshIndexSize()
+        // The Settings window runs none of the main window's services, so the pause
+        // map starts here, and only this section reads it.
+        // No listener just means no note, which is the safe default.
+        initSpacePause().catch((e: unknown) => {
+            log.warn('listening for the disk-space pause failed: {error}', { error: e })
+        })
         // Re-read whether any drive is silenced (a first-connect notification can
         // silence one while this page is open, in the same window or another).
         const unsubSilenced = onSpecificSettingChange('indexing.silencedDrives', () => {
@@ -120,11 +147,16 @@
 
         return () => {
             clearInterval(refreshTimer)
+            destroySpacePause()
             unsubSilenced()
             unsubMaster()
         }
     })
 </script>
+
+{#snippet thresholdLink(children: import('svelte').Snippet)}
+    <LinkButton onclick={openPauseThreshold}>{@render children()}</LinkButton>
+{/snippet}
 
 <SettingsSection title={tString('settings.section.driveIndexing')}>
     {#if anyVisible(shouldShow, 'indexing.enabled', 'row:indexing.indexSize', 'indexing.askForEachDrive', 'row:indexing.reEnableNotifications', 'indexing.staleNotify')}
@@ -142,6 +174,10 @@
                     <!-- One line explaining what the master switch overrides, and
                          that per-drive choices survive it. -->
                     <p class="master-off-note">{tString('settings.indexing.masterOffNote')}</p>
+                {:else if bootDiskPaused}
+                    <p class="master-off-note">
+                        <Trans key="settings.indexing.pausedForSpaceNote" snippets={{ thresholdLink }} />
+                    </p>
                 {/if}
             {/if}
 
@@ -149,7 +185,15 @@
                 <div class="index-info">
                     <div class="index-row">
                         <span class="info-label">{tString('settings.fileSystemWatching.indexSize')}</span>
+                        <!-- The value, then the button flush right, like every row's control. -->
                         <div class="index-controls">
+                            <span class="info-value">
+                                {#if indexBytes != null}
+                                    <Size bytes={indexBytes} />
+                                {:else}
+                                    {tString('settings.fileSystemWatching.noIndex')}
+                                {/if}
+                            </span>
                             <!-- Offered whenever there's something on disk, master
                                  switch or not: what a search walked is real data
                                  the user may want back. -->
@@ -160,13 +204,6 @@
                                         : tString('settings.fileSystemWatching.clearIndex')}
                                 </Button>
                             {/if}
-                            <span class="info-value">
-                                {#if indexBytes != null}
-                                    <Size bytes={indexBytes} />
-                                {:else}
-                                    {tString('settings.fileSystemWatching.noIndex')}
-                                {/if}
-                            </span>
                         </div>
                     </div>
 
@@ -239,14 +276,16 @@
 </SettingsSection>
 
 <style>
+    /* Same rule under it as the `SettingRow`s around it. */
     .index-info {
         padding: var(--spacing-sm) 0;
+        border-bottom: 1px solid var(--color-border-subtle);
     }
 
     .index-row {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
+        display: flex;
         align-items: center;
+        justify-content: space-between;
         gap: var(--spacing-md);
     }
 
@@ -258,7 +297,6 @@
     .index-controls {
         display: flex;
         align-items: center;
-        justify-content: space-between;
         gap: var(--spacing-sm);
     }
 

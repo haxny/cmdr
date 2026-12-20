@@ -2,7 +2,7 @@
  * Settings registry - single source of truth for all settings.
  *
  * The registry stores message KEYS for everything user-facing (label,
- * description, enum-option labels), not English. `resolveDefinition` turns each
+ * description, enum-option labels), not English. `resolveDefinition` (`settings-resolve.ts`) turns each
  * authored `SettingDefinitionSource` into a `SettingDefinition` whose `label` /
  * `description` / option labels are getter-backed: reading them resolves the
  * current catalog string through `t()` (`#lib/intl`). This keeps the whole
@@ -13,19 +13,9 @@
  * the rendered section TITLES live in the section components via `t()`.
  */
 
-import type {
-  EnumOption,
-  EnumOptionSource,
-  SettingConstraints,
-  SettingConstraintsSource,
-  SettingDefinition,
-  SettingDefinitionSource,
-  SettingId,
-  SettingsValues,
-} from './types'
+import type { SettingDefinition, SettingDefinitionSource, SettingId, SettingsValues } from './types'
 import { SettingValidationError } from './types'
-import { tString } from '#lib/intl/messages.svelte.js'
-import { shortcutAsText } from '#lib/shortcuts/reactive-shortcuts.svelte.js'
+import { resolveDefinition } from './settings-resolve'
 import { getPlatform, hasCapability } from '#lib/platform/index.js'
 import { resolveDefault } from './platform-default'
 import { appearanceSettings } from './definitions/appearance'
@@ -36,7 +26,6 @@ import { fileSystemsSettings } from './definitions/file-systems'
 import { viewerSettings } from './definitions/viewer'
 import { updatesPrivacySettings } from './definitions/updates-privacy'
 import { advancedSettings } from './definitions/advanced'
-import { searchableRows } from './sections/searchable-rows'
 
 // ============================================================================
 // Settings Definitions
@@ -59,67 +48,6 @@ const settingsRegistrySource: SettingDefinitionSource[] = [
   ...updatesPrivacySettings,
   ...advancedSettings,
 ]
-
-// ============================================================================
-// Resolution: authored keys → rendered (getter-backed) definitions
-//
-// `label`/`description`/option labels are getters that resolve the catalog
-// string through `t()` at READ time. So every `getSettingDefinition(...).label`
-// consumer gets a rendered string (the pre-i18n behavior), reactivity works in
-// markup, and snapshot semantics hold in plain `.ts` (matching the transfer
-// pilot). An option with a literal `label` (brand names, numerals) passes
-// through unchanged; option labels authored with a `labelKey` resolve lazily.
-// ============================================================================
-
-/** Resolves one authored option to a rendered `EnumOption` (getter-backed). */
-function resolveOption(opt: EnumOptionSource | EnumOption): EnumOption {
-  if ('label' in opt) return opt // literal label (brand names, numerals)
-  const out: EnumOption = {
-    value: opt.value,
-    get label() {
-      return tString(opt.labelKey)
-    },
-  }
-  if (opt.icon !== undefined) out.icon = opt.icon
-  if (opt.needsCapability !== undefined) out.needsCapability = opt.needsCapability
-  if (opt.descriptionKey !== undefined) {
-    const descKey = opt.descriptionKey
-    Object.defineProperty(out, 'description', { enumerable: true, get: () => tString(descKey) })
-  }
-  return out
-}
-
-/** Resolves authored constraints, mapping option keys to rendered options. */
-function resolveConstraints(c: SettingConstraintsSource | undefined): SettingConstraints | undefined {
-  if (!c) return undefined
-  const { options, ...rest } = c
-  if (!options) return rest
-  return { ...rest, options: options.map(resolveOption) }
-}
-
-/** Turns an authored source into a `SettingDefinition` with resolved copy. */
-function resolveDefinition(src: SettingDefinitionSource): SettingDefinition {
-  // `labelKey` / `cardKey` stay on the definition (in `rest`): search indexes them in other languages.
-  const { descriptionKey, descriptionWithKey, constraints, ...rest } = src
-  const { labelKey, cardKey } = rest
-  const def = {
-    ...rest,
-    constraints: resolveConstraints(constraints),
-    get label() {
-      return tString(labelKey)
-    },
-    get description() {
-      // A key a hint names must run the command (`shortcutAsText` reads live keys).
-      const combo = descriptionWithKey && shortcutAsText(descriptionWithKey.commandId, 'settingDescription')
-      if (descriptionWithKey && combo !== undefined) return tString(descriptionWithKey.key, { combo })
-      return descriptionKey === undefined ? '' : tString(descriptionKey)
-    },
-    get card() {
-      return cardKey === undefined ? undefined : tString(cardKey)
-    },
-  } as SettingDefinition
-  return def
-}
 
 export const settingsRegistry: SettingDefinition[] = settingsRegistrySource.map(resolveDefinition)
 
@@ -327,12 +255,8 @@ export function settingRendersHere(setting: SettingDefinition): boolean {
  * Build the nav tree: every (sub)section that has something to show, in
  * first-appearance order.
  *
- * Two sources, and the asymmetry is the point. A SETTING creates its section's
- * node and lands in `section.settings`. A SEARCHABLE ROW creates the node only,
- * and only when it says `anchorsSection` — that's for a page whose whole content
- * is action rows (`Servers (SFTP, WebDAV)`), which no setting would otherwise
- * put in the sidebar. So `section.settings` stays controls only, and a row still
- * never decides what renders.
+ * Only a SETTING creates its section's node and lands in `section.settings`; a
+ * searchable row never adds a page, so every page needs at least one setting.
  *
  * A setting that can't render on this run ([`settingRendersHere`]) neither lands in a
  * node nor creates one, so a page whose every visible setting is out (Image indexing
@@ -344,10 +268,9 @@ export function buildSectionTree(): SettingsSection[] {
 
   /**
    * Walks `path`, creating any missing node, and answers the deepest one. A node
-   * created here lands last among its siblings, which for a setting IS registry
-   * order; `after` is how an anchoring row states a place it doesn't have.
+   * created here lands last among its siblings, which is registry order.
    */
-  function ensureSection(path: string[], after?: string): SettingsSection {
+  function ensureSection(path: string[]): SettingsSection {
     let currentLevel = root
     let currentPath: string[] = []
     let section!: SettingsSection
@@ -365,12 +288,7 @@ export function buildSectionTree(): SettingsSection[] {
           settings: [],
         }
         sectionMap.set(pathKey, existing)
-
-        const isLeaf = currentPath.length === path.length
-        const afterIndex =
-          isLeaf && after !== undefined ? currentLevel.findIndex((sibling) => sibling.name === after) : -1
-        if (afterIndex === -1) currentLevel.push(existing)
-        else currentLevel.splice(afterIndex + 1, 0, existing)
+        currentLevel.push(existing)
       }
 
       section = existing
@@ -386,11 +304,6 @@ export function buildSectionTree(): SettingsSection[] {
     if (setting.hidden) continue
     if (!settingRendersHere(setting)) continue
     ensureSection(setting.section).settings.push(setting)
-  }
-
-  // Anchoring rows run last so every sibling a page names already exists.
-  for (const row of searchableRows) {
-    if (row.anchorsSection !== undefined) ensureSection(row.section, row.anchorsSection.after)
   }
 
   return root

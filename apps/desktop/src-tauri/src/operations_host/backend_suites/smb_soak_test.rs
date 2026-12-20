@@ -240,7 +240,10 @@ async fn smb_soak_copy_loop() {
     let smb_vol = Arc::new(make_docker_auth_volume().await);
     let src_dir = test_dir_name();
     ensure_clean(&smb_vol, &src_dir).await;
-    smb_vol.create_directory(Path::new(&src_dir)).await.unwrap();
+    smb_vol
+        .create_directory(&cmdr_operations::testing::app_path_of(Path::new(&src_dir)))
+        .await
+        .unwrap();
     let vol: Arc<dyn Volume> = smb_vol.clone();
 
     let fixture_start = Instant::now();
@@ -248,9 +251,12 @@ async fn smb_soak_copy_loop() {
     for i in 0..FILE_COUNT {
         let name = format!("f_{:03}.bin", i);
         let smb_path = format!("{}/{}", src_dir, name);
-        vol.create_file(Path::new(&smb_path), &expected_content(i))
-            .await
-            .unwrap();
+        vol.create_file(
+            &cmdr_operations::testing::app_path_of(Path::new(&smb_path)),
+            &expected_content(i),
+        )
+        .await
+        .unwrap();
         source_paths.push(PathBuf::from(smb_path));
     }
     log::info!(
@@ -328,9 +334,9 @@ async fn smb_soak_copy_loop() {
             &format!("soak-iter-{iter_idx}"),
             &state,
             Arc::clone(&vol),
-            &source_paths,
+            &cmdr_operations::testing::app_paths_of(&source_paths),
             Arc::clone(&dest_vol),
-            Path::new("/"),
+            &cmdr_operations::testing::app_path_of(Path::new("/")),
             &config,
         )
         .await;

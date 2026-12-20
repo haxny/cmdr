@@ -2,6 +2,11 @@
 //! serves (inside a `.zip`, or inside a repo's `.git/<category>/` trees), and
 //! leaves the drive untouched (#463).
 
+use cmdr_fs::app_path;
+use cmdr_fs::app_path::AppPath;
+#[cfg(target_os = "macos")]
+use cmdr_fs::app_path::{AppName, PathArithmetic};
+use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -25,23 +30,34 @@ async fn drive_with_routes(label: &str) -> (TestOperations, String, Arc<InMemory
     let volume_id = format!("{label}-{}", std::process::id());
     let drive = Arc::new(InMemoryVolume::new(&volume_id));
     for dir in ["/repo", "/repo/.git", BRANCHES, "/repo/.git/branches/main", ZIP] {
-        drive.create_directory(Path::new(dir)).await.unwrap();
+        drive
+            .create_directory(AppPath::from_normalized(dir).expect("a canonical path"))
+            .await
+            .unwrap();
     }
     drive
-        .create_file(Path::new("/repo/.git/branches/main/a.txt"), b"a")
+        .create_file(app_path!("/repo/.git/branches/main/a.txt"), b"a")
         .await
         .unwrap();
     drive
-        .create_file(Path::new("/repo/bundle.zip/in.txt"), b"i")
+        .create_file(app_path!("/repo/bundle.zip/in.txt"), b"i")
         .await
         .unwrap();
     engine
         .volumes()
         .register(&volume_id, Arc::clone(&drive) as Arc<dyn Volume>);
     let portal: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("main"));
-    engine.volumes().route(BRANCHES, RoutedKind::GitPortal, portal);
+    engine.volumes().route(
+        AppPath::from_normalized(BRANCHES).expect("canonical"),
+        RoutedKind::GitPortal,
+        portal,
+    );
     let archive: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("bundle.zip"));
-    engine.volumes().route(ZIP, RoutedKind::Archive, archive);
+    engine.volumes().route(
+        AppPath::from_normalized(ZIP).expect("canonical"),
+        RoutedKind::Archive,
+        archive,
+    );
     (engine, volume_id, drive)
 }
 
@@ -74,7 +90,11 @@ async fn a_bulk_rename_under_dot_git_refuses() {
         matches!(&result, Err(RenameStartError::Engine { error }) if is_read_only(error, ReadOnlySide::Source)),
         "{result:?}"
     );
-    assert!(drive.exists(Path::new(from)).await);
+    assert!(
+        drive
+            .exists(AppPath::from_normalized(from).expect("a canonical path"))
+            .await
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -87,7 +107,7 @@ async fn a_bulk_rename_inside_an_archive_refuses() {
         .await;
 
     assert!(matches!(&result, Err(RenameStartError::Engine { .. })), "{result:?}");
-    assert!(drive.exists(Path::new("/repo/bundle.zip/in.txt")).await);
+    assert!(drive.exists(app_path!("/repo/bundle.zip/in.txt")).await);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -99,7 +119,7 @@ async fn a_rename_as_move_out_of_dot_git_refuses() {
         .start_rename_by_move(
             Arc::new(CollectorEventSink::new()),
             volume_id,
-            vec![(from.clone(), "b.txt".to_string())],
+            vec![(crate::testing::app_path_of(&from), "b.txt".to_string())],
             "/repo/.git/branches/main".to_string(),
             VolumeCopyConfig::default(),
             Initiator::User,
@@ -111,19 +131,19 @@ async fn a_rename_as_move_out_of_dot_git_refuses() {
         matches!(&result, Err(error) if is_read_only(error, ReadOnlySide::Source)),
         "{result:?}"
     );
-    assert!(drive.exists(&from).await);
+    assert!(drive.exists(&app(&from)).await);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_rename_as_move_into_an_archive_refuses() {
     let (engine, volume_id, drive) = drive_with_routes("by-move-zip").await;
-    drive.create_file(Path::new("/repo/top.txt"), b"t").await.unwrap();
+    drive.create_file(app_path!("/repo/top.txt"), b"t").await.unwrap();
 
     let result = engine
         .start_rename_by_move(
             Arc::new(CollectorEventSink::new()),
             volume_id,
-            vec![(PathBuf::from("/repo/top.txt"), "top.txt".to_string())],
+            vec![(app_path!("/repo/top.txt").to_owned(), "top.txt".to_string())],
             ZIP.to_string(),
             VolumeCopyConfig::default(),
             Initiator::User,
@@ -135,7 +155,7 @@ async fn a_rename_as_move_into_an_archive_refuses() {
         matches!(&result, Err(error) if is_read_only(error, ReadOnlySide::Destination)),
         "{result:?}"
     );
-    assert!(drive.exists(Path::new("/repo/top.txt")).await);
+    assert!(drive.exists(app_path!("/repo/top.txt")).await);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -145,8 +165,8 @@ async fn an_instant_rename_under_dot_git_refuses() {
 
     let result = engine
         .rename_managed(
-            from.clone(),
-            PathBuf::from("/repo/.git/branches/main/b.txt"),
+            crate::testing::app_path_of(&from),
+            crate::testing::rename_target(app_path!("/repo/.git/branches/main/b.txt")),
             false,
             volume_id,
             Initiator::User,
@@ -162,7 +182,7 @@ async fn an_instant_rename_under_dot_git_refuses() {
         ),
         "{result:?}"
     );
-    assert!(drive.exists(&from).await);
+    assert!(drive.exists(&app(&from)).await);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -187,7 +207,7 @@ async fn a_new_folder_under_dot_git_refuses() {
         ),
         "{result:?}"
     );
-    assert!(!drive.exists(Path::new("/repo/.git/branches/main/new")).await);
+    assert!(!drive.exists(app_path!("/repo/.git/branches/main/new")).await);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -212,7 +232,7 @@ async fn a_new_file_under_dot_git_refuses() {
         ),
         "{result:?}"
     );
-    assert!(!drive.exists(Path::new("/repo/.git/branches/main/new.txt")).await);
+    assert!(!drive.exists(app_path!("/repo/.git/branches/main/new.txt")).await);
 }
 
 #[cfg(target_os = "macos")]
@@ -241,7 +261,17 @@ async fn a_numbered_create_inside_an_archive_or_dot_git_refuses() {
             ),
             "{dir}: {result:?}"
         );
-        assert!(!drive.exists(&Path::new(dir).join("pasted.txt")).await, "{dir}");
+        assert!(
+            !drive
+                .exists(
+                    &AppPath::from_normalized(dir)
+                        .expect("a canonical path")
+                        .join(AppName::from_app_spelling("pasted.txt").expect("one name"))
+                        .expect("joins")
+                )
+                .await,
+            "{dir}"
+        );
     }
 }
 
@@ -253,7 +283,7 @@ async fn a_delete_under_dot_git_refuses() {
     let result = engine
         .delete_files_start(
             Arc::new(CollectorEventSink::new()),
-            vec![doomed.clone()],
+            vec![crate::testing::app_path_of(&doomed)],
             WriteOperationConfig::default(),
             Some(volume_id),
             Initiator::Agent,
@@ -265,5 +295,11 @@ async fn a_delete_under_dot_git_refuses() {
         matches!(&result, Err(error) if is_read_only(error, ReadOnlySide::Source)),
         "{result:?}"
     );
-    assert!(drive.exists(&doomed).await);
+    assert!(drive.exists(&app(&doomed)).await);
+}
+
+/// A fixture's `std::path` value (a scratch dir, a path the engine's `PathBuf` starts
+/// take) as the app path it names, for the volume calls: the file's one crossing.
+fn app(path: &Path) -> Cow<'_, AppPath> {
+    AppPath::legacy_unchecked(path)
 }

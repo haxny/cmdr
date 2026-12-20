@@ -1,6 +1,7 @@
 # Platform-variant copy: decisions (task 27)
 
 David's answers to the open questions in `copy-survey.md` (2026-11-11). Where this file and `copy-proposal.json`
+(deleted with the macOS-copy guard; `git log --diff-filter=D -- docs/notes/windows-port/copy-proposal.json` finds it)
 disagree, this file wins. The governing principle is `docs/design-principles.md` § "Platform-native, not generic":
 Windows, Linux, and macOS are each first-class, and a few extra lines of per-OS text beat one watered-down string.
 
@@ -31,7 +32,10 @@ Windows, Linux, and macOS are each first-class, and a few extra lines of per-OS 
   - Why: Nautilus and Dolphin never name an actor; Thunar says "your system" and "the computer"; "Linux" appears in the
     pile's file-manager catalogs only as a platform name in a compatibility note.
 - **Keychain**: as proposed. Windows checkboxes say "Remember password" and name Credential Manager only where the user
-  has to go there; Linux "Remember in keyring"; KDE "KWallet" once the desktop value exists.
+  has to go there; Linux "Remember in keyring"; KDE "KDE Wallet" in the `linuxKde` branch (David, 2026-11-18: KDE's own
+  user-facing name, never "KWallet"; "KWalletManager" stays where it names that app).
+- **Filename**: one word on every OS, Windows too (David, 2026-11-18), though Microsoft writes "file name". The rule:
+  `docs/style-guide.md` § Specific terms.
 - **Home folder on Windows**: "user folder" everywhere, including the command ("Go to user folder"), with "home" kept as
   a palette search alias.
   - Why: Windows 11 File Explorer's "Home" is the quick-access landing page, and Microsoft's "home folder" term means an
@@ -61,7 +65,14 @@ Windows, Linux, and macOS are each first-class, and a few extra lines of per-OS 
 - **Errors only macOS produces today**: write the Windows and Linux variants where we know what they should say; skip
   the rest (they stay macOS text until their platform path exists).
 - **Mechanism for the non-ICU families** (`errors.*`, `menu.*`): one top-level platform block.
-- **Linux desktop terms**: ship the generic fallback now; a `desktop` value comes later with the plan's task 59.
+- **Linux desktop terms**: a block's `linuxGnome` / `linuxKde` branches (#1231) carry GNOME's and KDE's own words in the
+  rows where they name an app or a path: reveal (Files, Dolphin), the password store (KDE's KDE Wallet and
+  KWalletManager, GNOME's Passwords and Keys where the app is named), the settings row (GNOME "Preferences", KDE
+  "Configure Cmdr…") with the window's title and every pointer to it (David, 2026-11-18: GNOME "Preferences", KDE
+  "Configure Cmdr"; Windows keeps "Settings"), and the shortcut path. `other` stays desktop-neutral. Terms and sources:
+  `copy-glossary-evidence.md` § Linux desktop branches. The `errors.listing.*` suggestions keep their desktop-neutral
+  Linux text ("a terminal", "your file manager"): the proposal's GNOME/KDE variants there change a word, not the advice,
+  and don't earn two more branches per locale.
 - **Translations**: in a platform select, each branch uses that OS's own localized term, and `@key` descriptions of keys
   shown off macOS are reworded to say so. This is a rule in the translator guide; translating is task 28.
 - **The two Mac text changes** are accepted: `ai.secretError.genericBody` ("keyring" → "Keychain") and "e.g." in the Go
@@ -72,8 +83,8 @@ Windows, Linux, and macOS are each first-class, and a few extra lines of per-OS 
   Windows), read the code; if the code doesn't settle it, keep the macOS text for that platform and list the row as open
   here.
 - **Key glyphs in prose** (the values with literal ⌘/⌥/⌃/⇧) became new keys taking the live key as a `{combo}`
-  placeholder, with a keyless twin where the user can remove the key (#1102); the old keys are in the macOS-copy guard's
-  `RETIRED_KEYS`. The three "macOS" strings (`shortcuts.conflict.reservedByMacOs`, `shortcuts.section.macOsTooltip`,
+  placeholder, with a keyless twin where the user can remove the key (#1102); the old keys were deleted from every
+  catalog. The three "macOS" strings (`shortcuts.conflict.reservedByMacOs`, `shortcuts.section.macOsTooltip`,
   `shortcuts.section.macOsBadge`) render only where an app menu owns the key, so only on macOS.
 
 ## Open rows
@@ -87,9 +98,6 @@ string") and drop the entry here.
     (`cmdr-fs` `metadata/platform/windows.rs`, a stub) say which class a Windows copy reports there.
   - `settings.listing.showHiddenFiles.description`, Windows: "dotfiles (like .zshrc)" stays until the Windows listing
     backend decides its hidden-file rule (the hidden attribute, dotfiles, or both).
-- **Waits on task 59** (the Linux `desktop` value): GNOME and KDE wording (KDE Wallet Manager, the Plasma shortcut path,
-  GNOME's "Preferences"). Until then every Linux branch speaks desktop-neutral words ("your keyring", "your file
-  manager").
 - **Waits on no scheduled work**:
   - `settings.advanced.oldMacosNoticeShown.label`, Windows and Linux: the hidden one-shot flag's label ("Old macOS
     notice shown") still lists in the MCP `cmdr://settings` resource. No capability states "this OS has a

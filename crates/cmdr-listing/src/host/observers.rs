@@ -10,7 +10,7 @@
 //! The host hands its observers to the engine's builder, in order
 //! (`ListingsBuilder::observer`).
 
-use std::path::Path;
+use cmdr_fs::app_path::AppPath;
 
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::Volume;
@@ -28,9 +28,9 @@ pub struct OpenedListing<'a> {
     /// The volume that served the read (for a routed path, the routed one).
     pub volume: &'a dyn Volume,
     /// The directory as the read listed it.
-    pub path: &'a Path,
+    pub path: &'a AppPath,
     /// The directory in the volume's listing spelling, the one the cache keys on.
-    pub stored_path: &'a Path,
+    pub stored_path: &'a AppPath,
     /// The engine that opened it, for [`Self::still_open`].
     pub(crate) engine: &'a Inner,
 }

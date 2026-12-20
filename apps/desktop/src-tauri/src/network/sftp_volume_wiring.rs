@@ -10,7 +10,7 @@
 //! here, because a connect is three things happening in one order: dial, register
 //! (retiring any predecessor), and remember the server for next time.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 
 use cmdr_fs::volume::Volume;
@@ -184,7 +184,7 @@ pub async fn connect_and_register_since(
         // across for a server that is already saved, so a reconnect can't re-pin
         // one the user unpinned.
         pinned: true,
-        last_connected_at: chrono::Utc::now().to_rfc3339(),
+        last_connected_at: crate::timestamps::now_rfc3339(),
     });
     log::info!(target: "volume", "registered SFTP volume {volume_id}");
     SftpConnection::Connected { volume_id }
@@ -267,7 +267,10 @@ pub async fn save_without_connecting(server: KnownSftpServer) -> SavedServerOutc
     sftp.set_auto_reconnect(server.auto_reconnect);
     sftp.set_redial_params(
         Path::new(&server.remote_root),
-        server.key_file.as_deref().map(PathBuf::from),
+        server
+            .key_file
+            .as_deref()
+            .map(|key| crate::native_text::os_path(key).to_path_buf()),
         server.use_agent,
     );
     sftp_known_servers::remember(server);

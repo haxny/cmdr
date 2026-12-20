@@ -29,6 +29,17 @@
         reason = "only a `testing` build can tell which `pub` is truly unreachable"
     )
 )]
+// Off Unix the POSIX-only test files (`#![cfg(unix)]`: they drive
+// `LocalPosixVolume`, modes, or errnos) aren't compiled, so the re-exports and
+// shared fixtures they use go unused there. macOS and Linux still judge them.
+#![cfg_attr(
+    all(test, target_os = "windows"),
+    allow(
+        dead_code,
+        unused_imports,
+        reason = "the POSIX-only test files that use these fixtures and imports are gated off Windows"
+    )
+)]
 // `clippy.toml` refuses an ambient spawn and a global `sync(2)` in the engine; a
 // test drives the engine from threads and tasks of its own, as a host does.
 #![cfg_attr(
@@ -99,6 +110,7 @@ pub mod host;
 mod human_wait;
 mod in_flight_temps;
 mod journal;
+mod journal_landed;
 mod journal_search;
 mod leaf_validation;
 mod local_disk;
@@ -114,6 +126,9 @@ mod metadata_losses;
 mod mount_boundary;
 mod mutation_error;
 mod mutation_reply;
+mod name_rules;
+#[cfg(test)]
+mod non_utf8_name_tests;
 mod operation_intent;
 mod outage_slot;
 #[cfg(not(target_family = "wasm"))]
@@ -126,6 +141,7 @@ mod golden_trace_tests;
 mod locked_sources;
 mod locked_sources_slot;
 mod queued_sources;
+mod raised_totals;
 mod refused_name;
 mod refused_names_latch;
 mod rename;
@@ -171,6 +187,7 @@ mod types;
 mod unblocked_removal;
 mod unique_name;
 mod validation;
+mod wire_paths;
 mod write_start;
 
 use std::sync::Arc;
@@ -209,7 +226,7 @@ pub use tree_view::TransferTreeViewError;
 pub use mutation_error::MutationError;
 pub use mutation_reply::{MUTATION_REPLY_DEADLINE, Replied, reply_or_hand_off, reply_within};
 pub use mutation_reply::{MutationReply, MutationSettled};
-pub use rename::{BulkRenameRow, RenameStartError, RenameValidityResult, RenamesStarted};
+pub use rename::{BulkRenameRow, RenameStartError, RenameTarget, RenameValidityResult, RenamesStarted};
 
 // Pre-flight: the transfer dialog's conflict check, a preview's cost facts
 // (the S3 estimate prices them), the source binding a reviewed batch supplies
@@ -218,7 +235,7 @@ pub use conflict_preflight::CONFLICT_CHECK_BUDGET;
 pub use conflict_preflight::{SourceItemInput, VolumeScanError};
 pub use rollback::UndoReport;
 pub use scan_cache::ScanCostFacts;
-pub use source_binding::{ExpectedSources, LocalContent, RemoteContent, SourceFingerprint};
+pub use source_binding::{ExpectedSources, LocalContent, RemoteContent, SourceFingerprint, SourceUnread};
 
 // Engine-free helpers the IPC edge asks before or beside an operation: the F8
 // routing question, where a path's trash is, the bare unjournaled trash move
@@ -397,11 +414,19 @@ impl EngineStores {
 #[cfg(test)]
 mod approved_op_parity_tests;
 #[cfg(test)]
+mod finished_header_tests;
+#[cfg(test)]
 mod journal_capture_tests;
 #[cfg(test)]
 mod journal_capture_volume_tests;
 #[cfg(test)]
+mod journal_landed_node_tests;
+#[cfg(test)]
+mod journal_root_shape_tests;
+#[cfg(test)]
 mod journal_row_shape_tests;
+#[cfg(test)]
+mod landed_node_undo_tests;
 #[cfg(test)]
 mod named_leaf_entry_tests;
 #[cfg(test)]
@@ -410,6 +435,8 @@ mod named_leaf_undo_tests;
 mod named_leaves_tests;
 #[cfg(test)]
 mod named_leaves_volume_tests;
+#[cfg(test)]
+mod trailing_separator_tests;
 // Every write path announces each own write before the syscall that makes it.
 #[cfg(test)]
 mod own_write_announce_tests;
@@ -435,7 +462,11 @@ mod scan_watchdog_tests;
 mod settle_event_tests;
 // The one cooperative-stop boundary every serial loop here asks at.
 #[cfg(test)]
+mod deep_chain_test_support;
+#[cfg(test)]
 mod free_space_tests;
+#[cfg(test)]
+mod local_deep_tree_tests;
 #[cfg(test)]
 mod stop_or_park_tests;
 #[cfg(any(test, feature = "testing"))]

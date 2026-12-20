@@ -33,6 +33,7 @@ import type { ProgressAtStop } from '#lib/tauri-commands/index.js'
 import { w, type FriendlyErrorMessage } from './transfer-error-catalog'
 import { volumeGoneMessage } from './transfer-error-volume-gone'
 import { formatInteger } from '#lib/intl/number-format.js'
+import { joinSentences } from '#lib/intl/sentence-join.js'
 import { hasCapability } from '#lib/platform/index.js'
 import { shortcutAsText } from '#lib/shortcuts/reactive-shortcuts.svelte.js'
 import { colorizeSize } from '#lib/file-explorer/selection/selection-info-utils.js'
@@ -215,6 +216,9 @@ const errorDisplayMetaMap: Record<WriteOperationError['type'], ErrorDisplayMeta>
   // No Retry: the file stays archived until someone restores it, which Cmdr
   // can't do yet, so the identical request can only meet it again.
   source_in_cold_storage: { category: 'needs_action', retryHint: false },
+  folder_holds_unlisted_items: { category: 'needs_action', retryHint: false },
+  // No Retry: the same filesystem gives the same "can't tell" again.
+  cant_tell_if_same_file: { category: 'needs_action', retryHint: false },
   // Retry: nothing was saved and the source is whole, so the same copy again
   // takes the version that's there now.
   source_changed: { category: 'transient', retryHint: true },
@@ -230,6 +234,9 @@ const errorDisplayMetaMap: Record<WriteOperationError['type'], ErrorDisplayMeta>
   // old `io_error` wording did, and it was the useless half of the dialog.
   trash_refused: { category: 'needs_action', retryHint: false },
   symlink_loop: { category: 'serious', retryHint: false },
+  // No Retry: the same drive refuses the same link. The way out is another
+  // destination, or leaving the link out.
+  links_not_supported: { category: 'needs_action', retryHint: false },
   source_not_found: { category: 'needs_action', retryHint: false },
   // No Retry: the folder is missing, so the identical request can only fail
   // again. The way out is picking another destination or restoring the folder.
@@ -321,6 +328,9 @@ const errorDisplayMetaMap: Record<WriteOperationError['type'], ErrorDisplayMeta>
 export function getErrorDisplayMeta(error: WriteOperationError): ErrorDisplayMeta {
   // The kept files don't change why it stopped, so the cause decides.
   if (error.type === 'new_files_kept') return getErrorDisplayMeta(error.cause)
+  // Another app holds the items open (Windows): closing them there lets the same trash
+  // through, the same way out as `file_in_use`.
+  if (error.type === 'trash_refused' && error.reason === 'inUse') return errorDisplayMetaMap.file_in_use
   return errorDisplayMetaMap[error.type]
 }
 
@@ -415,16 +425,32 @@ function readOnlyMessage(error: Extract<WriteOperationError, { type: 'read_only_
 function permissionDeniedMessage(
   error: Extract<WriteOperationError, { type: 'permission_denied' }>,
   op: TransferOperationType,
+  progress: ProgressAtStop | null,
 ): FriendlyErrorMessage {
   const sourceSide = error.side === 'source' && (op === 'copy' || op === 'move')
   const unnamedMessageKey = sourceSide ? (op === 'move' ? 'sourceMove' : 'sourceCopy') : op
+  const refused = error.refusedFolder
+    ? w('permissionDenied.message.named', { folder: escapeHtml(error.refusedFolder) })
+    : w(`permissionDenied.message.${unnamedMessageKey}`)
   return {
     title: w('permissionDenied.title'),
-    message: error.refusedFolder
-      ? w('permissionDenied.message.named', { folder: escapeHtml(error.refusedFolder) })
-      : w(`permissionDenied.message.${unnamedMessageKey}`),
+    message: joinSentences([refused, ...deletedSoFar(op, progress)]),
     suggestion: w(`permissionDenied.suggestion.${permissionSuggestionKey(error.refusal, op, sourceSide)}`),
   }
+}
+
+/**
+ * A permanent delete the OS stopped partway can't be undone, so the dialog says what's already
+ * gone (ERR-RB2XQ). Nothing when nothing was, or for any other operation.
+ */
+function deletedSoFar(op: TransferOperationType, progress: ProgressAtStop | null): string[] {
+  if (op !== 'delete' || progress === null || progress.filesDone === 0) return []
+  return [
+    w('permissionDenied.deletedSoFar', {
+      done: formatInteger(progress.filesDone),
+      total: formatInteger(progress.filesTotal),
+    }),
+  ]
 }
 
 /** The advice half of `permissionDeniedMessage`: the errno's answer first, then the operation's. */
@@ -614,6 +640,12 @@ const NAMED_ITEM_FAMILY: Partial<Record<WriteOperationError['type'], string>> = 
   // An S3 object in Glacier: one archived file deep in a selected folder is the
   // whole problem, and only a restore gets it back.
   source_in_cold_storage: 'sourceInColdStorage',
+  // An S3 folder that lists empty but keeps keys no path can address (`p//x`):
+  // named, so the dialog explains the empty pane instead of saying "not empty".
+  folder_holds_unlisted_items: 'folderHoldsUnlistedItems',
+  // An Overwrite onto a file the OS can't tell from its source (no file id): it
+  // might BE the source, so the copy stopped before truncating it (#1291).
+  cant_tell_if_same_file: 'cantTellIfSameFile',
   // A selection straddling a view (a backup's snapshots, an archive's inside, a
   // repository's history) and its drive. The item to leave out is the user's to find.
   sources_span_volumes: 'sourcesSpanVolumes',
@@ -623,6 +655,9 @@ const NAMED_ITEM_FAMILY: Partial<Record<WriteOperationError['type'], string>> = 
   // Cmdr refused to clear the way because its note of the replace couldn't be
   // saved. It says the file stays, because that's what was at stake.
   landing_not_recorded: 'landingNotRecorded',
+  // A drive that holds no links refused one the copy carries. It says the file
+  // that was there stays, because an Overwrite put that at stake.
+  links_not_supported: 'linksNotSupported',
 }
 
 /** A `NAMED_ITEM_FAMILY` variant's message, or `null` for any other variant. */
@@ -853,7 +888,7 @@ export function getUserFriendlyMessage(
 
   switch (error.type) {
     case 'permission_denied':
-      return permissionDeniedMessage(error, operationType)
+      return permissionDeniedMessage(error, operationType, progressAtStop)
     // The move kept every original, which is the whole message. Named when the
     // destination volume had a name to capture.
     case 'move_not_confirmed':

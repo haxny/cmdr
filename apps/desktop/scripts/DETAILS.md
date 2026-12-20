@@ -15,6 +15,11 @@ launches (the plugin has no bound-port accessor, so external readers learn the p
 `CMDR_DATA_DIR` and `CMDR_SECRET_STORE=file` for non-prod. Production leaves `CMDR_INSTANCE_ID` unset and runs
 byte-identical to before instance isolation existed.
 
+It runs the Tauri CLI as `node <@tauri-apps/cli/tauri.js>` with its own Node (`process.execPath`), ❌ never by spawning
+`pnpm exec tauri`: on Windows `pnpm` is a `.cmd` shim that Node won't spawn without a shell (`spawn pnpm ENOENT`,
+verified on the Windows 10 22H2 builder, `pnpm tauri build --debug`, 2026-11-18), and a shell would re-quote every
+forwarded argument.
+
 ### Dev forces the MCP server on (`CMDR_MCP_ENABLED=1`)
 
 For `pnpm dev` launches the wrapper exports `CMDR_MCP_ENABLED=1` unless the env var is already set. Without it, MCP is
@@ -126,13 +131,18 @@ Deleting the surface's object out of `capture-report.json` is safe and is what t
 with `pnpm i18n:couple`, which moves each of its keys to the next surface it appeared on, or clears the coupling;
 without that, the check fails on every `@key.screenshot` still naming the deleted PNG.
 
+**A DROPPED key can leave the report by hand too.** When `message-screenshots-fresh` warns about keys "the capture
+report still names but the catalogs dropped", deleting exactly those strings from each surface's `keys` (then
+`pnpm exec oxfmt` on the report) is what the next full run would do for them. It doesn't refresh the screenshots, which
+still show the old UI, so a UI change that dropped keys still wants a real `pnpm i18n:shots`.
+
 ## The defaults manifest
 
 `gen-analytics-defaults.ts` writes `apps/analytics-dashboard/src/lib/server/settings-defaults.gen.json`: what a fresh
 install runs with, per released app version, for exactly the keys the heartbeat's config shape can carry. The dashboard
 joins it on `app_version` to tell "the user is on the default" apart from "the setting didn't exist in that build".
 
-Three things about it are load-bearing:
+Four things about it are load-bearing:
 
 - **The registry is PARSED, not imported.** `definitions/appearance.ts` pulls in `#lib/intl`, whose `messages.svelte.ts`
   is rune-compiled, so a bare `node` import can't evaluate the registry. Reading the definition objects off the
@@ -145,6 +155,13 @@ Three things about it are load-bearing:
   release that changed nothing leaves `versions` exactly as a skipped promotion would; the stamp is how
   `settings-defaults` tells them apart. Promote on a tree whose settings match the release: a later working tree records
   defaults that release never shipped. `--backfill` stamps the newest tag it could read.
+- **`stateKeys` comes from the registry's typed tag, never an id's spelling.** Settings marked `kind: 'state'`
+  (remembered UI or onboarding state: hint flags, nudge stamps, the onboarding answers) are listed, sorted, so the
+  dashboard can count them as a funnel and keep them out of settings adoption. Only the string literal `'state'` counts;
+  the parser ignores a computed value. Every write (plain run, `--promote`, `--backfill`) refreshes the list from the
+  working tree through `mergeStateKeys`: a key the registry still has follows the registry (untagging reclassifies it),
+  and a recorded key the registry no longer has stays, because installs on older builds keep sending a retired flag. The
+  list is version-independent: `kind` is a property of the key, not of a release.
 
 The two locale generators emit `#[rustfmt::skip]`, so they own their layout and need no Rust toolchain.
 
@@ -164,11 +181,9 @@ output: `docs/i18n/termbase.md` § Tooling; the translator-facing rules: `docs/i
 - **`i18n-apply.ts`** (+ `-lib.ts`, `pnpm i18n:apply`): writes a values file into one locale's catalogs and stamps each
   key from its source's current English. It plans the whole batch first and writes nothing when one value fails, judging
   each with the ERROR-class checks' own pure functions (`parityDetail`, `icuError`, `platformSelectIssues`,
-  `platformPluralDetail`) plus `frozenMacosIssue` from the macOS baseline lib, so it can't disagree with
-  `i18n:check-locale`. Files are written in the shape `sync-locale-keys.ts` writes (`JSON.stringify`, two spaces),
-  through a temp file and a rename. A changed frozen macOS text lands only with a `macosChangeReason`, which it writes
-  into that catalog's own accepted-changes file (`src/lib/intl/__fixtures__/macos-copy-accepted/<tag>.json`), so
-  parallel translators never share one; `{ "keep": true }` restamps an unchanged translation without a retype.
+  `platformPluralDetail`), so it can't disagree with `i18n:check-locale`. Files are written in the shape
+  `sync-locale-keys.ts` writes (`JSON.stringify`, two spaces), through a temp file and a rename. `{ "keep": true }`
+  restamps an unchanged translation without a retype.
 - **`i18n-apply-terms.ts`** (+ `-lib.ts`, `pnpm i18n:apply-terms`): patches `terms.json`, `concepts.json`, or a
   `concepts-proposed.json` and validates the result with `i18n-check-termbase.ts`'s own validators, refusing only the
   problems the patch adds. Writes through `JSON.stringify` then oxfmt, which reproduces an oxfmt-formatted termbase byte
@@ -181,6 +196,15 @@ output: `docs/i18n/termbase.md` § Tooling; the translator-facing rules: `docs/i
   `docs/i18n/reference-pile/how-to-mine.md` as one lookup: macOS joined by key, every TBX sense with its definition, the
   gettext catalogs by `msgid` with mnemonics ignored, Total Commander in reverse only (it has no English side). Reads
   whole files (the 63 MB German TBX parses in about half a second), no index.
+- **`i18n-pile-fetch.ts`** (`pnpm i18n:pile-fetch [--lang …]`): fetches the GNOME and KDE desktop catalogs the
+  `linuxGnome` / `linuxKde` branches cite (Seahorse, gnome-keyring, GNOME Settings; `kconfigwidgets6`, `kxmlgui6`,
+  KWallet, KWalletManager, System Settings, the keyboard and shortcuts KCMs, `plasma-desktop._json_` for KCM names) into
+  the pile's `<folder>/gnome-desktop/` and `kde-desktop/`, which `i18n:pile` reads as Linux evidence. Three translator
+  waves had `curl`ed them by hand; an error page never lands (`looksLikePo`).
+- **`i18n-values.ts`** (`pnpm i18n:values`): read-only, the current values of `--keys` / `--keys-file` / `--stale` in
+  one or more locales, branch by branch beside the English, marking stale keys and branches still in English; an overlay
+  prints its base beside it. Replaces the `dump.ts` / `node -e` dumps translators wrote when a per-OS brief was too big
+  to read.
 - **`i18n-repo-lib.ts`**: git, the main clone (from `--git-common-dir`, so a worktree finds the pile without anyone
   naming the main clone's path), the per-language, per-run working directories under `_ignored/i18n-work/`
   (`newWorkDir`, `latestWorkDir`: the brief writes `keys.txt` there and `i18n:apply` reads `values.json` from the
@@ -189,8 +213,14 @@ output: `docs/i18n/termbase.md` § Tooling; the translator-facing rules: `docs/i
 
 Decision: one locale per `i18n:apply` call. **Why:** a fan-out runs one translator per language at once, and a call that
 can only touch its own `messages/<tag>/` can't race another. Decision: a per-OS entry may omit branches, which keep what
-that OS reads now. **Why:** the `macos` branch must stay byte for byte (`macos-copy-unchanged.test.ts`), and the
-homemade scripts each retyped it, or rebuilt it from helpers, to change the other two.
+that OS reads now. **Why:** the `macos` branch stays as it is unless it's wrong (`docs/i18n/translator-instructions.md`,
+Per-OS values), and the homemade scripts each retyped it, or rebuilt it from helpers, to change the other two.
+
+Two i18n checks read a reasoned allowlist JSON beside them: `i18n-term-consistency-allowlist.json` (accepted splits) and
+`i18n-quoted-labels-allowlist.json` (a quote naming another app's control on one OS branch,
+`docs/guides/i18n-translation.md` § "A quote must copy the label it names, unless it names another app's"). Decision: an
+entry exempts one finding by key, OS branch, and quoted label, never a whole key. **Why:** the same key's other branches
+still quote Cmdr's own labels, and a key-wide mute would hide a later real mismatch there.
 
 ## Key decisions
 

@@ -6,7 +6,10 @@
 //! in its own module so both `volume::copy` and `volume::r#move` depend on it
 //! rather than on each other.
 
+use std::borrow::Cow;
 use std::path::{Path, PathBuf};
+
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 
 use super::super::super::host::{EngineHost, UnregisteredVolume};
 use super::super::super::state::WriteOperationState;
@@ -47,8 +50,8 @@ impl WriteFailure {
     /// Construct a `WriteFailure` from an originating `VolumeError + path`, mapping it
     /// to a `WriteOperationError`. One spot to map, replacing per-call-site boilerplate.
     /// `role` says which volume the path came from (see `PathRole`).
-    pub(super) fn from_volume(path: &Path, role: PathRole, e: VolumeError) -> Self {
-        let error = map_volume_error(&path.display().to_string(), role, e);
+    pub(super) fn from_volume(path: &(impl FailedAt + ?Sized), role: PathRole, e: VolumeError) -> Self {
+        let error = map_volume_error(&failed_path_text(&path.failed_at()), role, e);
         Self { error }
     }
 
@@ -119,8 +122,9 @@ pub(crate) fn map_failure_after_wait(
 pub(crate) struct PathedVolumeError {
     /// The item that failed, as deep in the tree as the walker got, on the
     /// volume `role` names: a refused nested mkdir carries the DESTINATION
-    /// folder, a failed read the SOURCE file.
-    pub path: PathBuf,
+    /// folder, a failed read the SOURCE file. Its text leaves only through
+    /// [`failed_path_text`].
+    pub path: AppPathBuf,
     /// Which volume's call failed. Set by the constructor the failing call site
     /// picked (`AtPath::at_source` / `at_destination`, `from_landing`), ❌ never
     /// defaulted: a walker frame holds both paths, and only the call that failed
@@ -133,11 +137,13 @@ pub(crate) struct PathedVolumeError {
     /// (`WriteOperationError::NewDataKeptAt`), and one that refused before
     /// clearing anything says the file was left alone
     /// (`WriteOperationError::LandingNotRecorded`). It travels with the error
-    /// rather than being reconstructed anywhere.
-    pub aftermath: Option<LandingAftermath>,
+    /// rather than being reconstructed anywhere. Boxed like `cause`, for the
+    /// same reason: a `PathBuf` is 32 bytes on Windows, which took this type
+    /// past 128 bytes there.
+    pub aftermath: Option<Box<LandingAftermath>>,
     /// What the failure learned beyond its errno that the user needs instead.
     /// Boxed: it's rare, and every transfer `Result` carries this type by value
-    /// (`clippy::result_large_err` holds it under 128 bytes).
+    /// (`clippy::result_large_err` holds it under 128 bytes on every OS).
     pub cause: Option<Box<FailureCause>>,
 }
 
@@ -182,8 +188,8 @@ impl From<PathedVolumeError> for WriteFailure {
             Some(FailureCause::NameTooLong) => (None, true),
             None => (None, false),
         };
-        let path = e.path.display().to_string();
-        let error = match (e.aftermath, lost) {
+        let path = failed_path_text(&e.path);
+        let error = match (e.aftermath.map(|aftermath| *aftermath), lost) {
             (None, None) if too_long => WriteOperationError::NameTooLong { path },
             (Some(LandingAftermath::NewDataKeptAt(kept_at)), _) => WriteOperationError::NewDataKeptAt {
                 path,
@@ -228,6 +234,57 @@ impl OutageFailure for PathedVolumeError {
     }
 }
 
+/// A path a failure names: the engine's `std::path` values, or an app path a typed body
+/// holds. [`PathedVolumeError::path`] is an app path; a `std::path` value crosses into it
+/// here, once, through the bridge (lossless: a Linux name that isn't UTF-8 keeps its exact
+/// bytes), so [`failed_path_text`] gives back exactly what `display()` gave.
+pub(crate) trait FailedAt {
+    /// The path as the error carries it.
+    fn failed_at(&self) -> AppPathBuf;
+}
+
+/// ❗ The one crossing a `std::path` failure takes into the error's app path. It goes once
+/// every body that fails holds an app path (the app-path plan's 10f, with [`failed_native`]).
+impl FailedAt for Path {
+    fn failed_at(&self) -> AppPathBuf {
+        AppPath::legacy_unchecked(self).into_owned()
+    }
+}
+
+impl FailedAt for PathBuf {
+    fn failed_at(&self) -> AppPathBuf {
+        self.as_path().failed_at()
+    }
+}
+
+impl FailedAt for AppPath {
+    fn failed_at(&self) -> AppPathBuf {
+        self.to_owned()
+    }
+}
+
+impl FailedAt for AppPathBuf {
+    fn failed_at(&self) -> AppPathBuf {
+        self.clone()
+    }
+}
+
+/// ❗ A failure's one exit back to `std::path`: the exact bytes the error held when its path
+/// was a `std::path` (the bridge's round trip is lossless, a Linux name that isn't UTF-8
+/// included). Every text exit of a failure's path goes through here: the log's `LogPrivate`,
+/// a `Path ==` comparison that must keep `std::path`'s component rules, and
+/// [`failed_path_text`]. ❌ Never `as_str()` or `shown()` for those: an escaped name would
+/// read as its escape text, or with another count of U+FFFD. It goes in the app-path plan's
+/// 10f, once escapes are live and an app path's text is the person's.
+pub(crate) fn failed_native(path: &AppPath) -> Cow<'_, Path> {
+    path.as_std_legacy()
+}
+
+/// The path the person reads in the error, spelled exactly as `Path::display()` spelled it.
+pub(crate) fn failed_path_text(path: &AppPath) -> String {
+    failed_native(path).display().to_string()
+}
+
 /// The ways a `PathedVolumeError` comes to be, besides [`AtPath`].
 ///
 /// ❗ `from_landing` is inherent to `PathedVolumeError`, the type it PRODUCES,
@@ -239,9 +296,9 @@ impl OutageFailure for PathedVolumeError {
 /// § "Rust module cycles", trap 4.
 impl PathedVolumeError {
     /// A failure of a call made on `role`'s volume, at `path` on it.
-    pub(super) fn new(role: PathRole, path: &Path, error: VolumeError) -> Self {
+    pub(super) fn new(role: PathRole, path: &(impl FailedAt + ?Sized), error: VolumeError) -> Self {
         Self {
-            path: path.to_path_buf(),
+            path: path.failed_at(),
             role,
             error,
             aftermath: None,
@@ -262,10 +319,10 @@ impl PathedVolumeError {
         let too_long = matches!(failure.error, VolumeError::InvalidName(_))
             && leaf_bytes(dest_path) > cmdr_fs::staging::MAX_SCRATCH_NAME_BYTES;
         Self {
-            path: dest_path.to_path_buf(),
+            path: dest_path.failed_at(),
             role: PathRole::Destination,
             error: failure.error,
-            aftermath: failure.aftermath,
+            aftermath: failure.aftermath.map(Box::new),
             cause: too_long.then(|| Box::new(FailureCause::NameTooLong)),
         }
     }
@@ -273,9 +330,9 @@ impl PathedVolumeError {
     /// A refusal made before any volume call, at `path` on the destination.
     /// `error` is what a walker that inspects it sees: a plain I/O failure,
     /// neither a cancel nor an outage, so nothing retries or waits on it.
-    pub(super) fn refused(path: &Path, refusal: WriteOperationError) -> Self {
+    pub(super) fn refused(path: &(impl FailedAt + ?Sized), refusal: WriteOperationError) -> Self {
         Self {
-            path: path.to_path_buf(),
+            path: path.failed_at(),
             role: PathRole::Destination,
             error: VolumeError::IoError {
                 message: ErrorDetail::of(refusal.clone()),
@@ -310,17 +367,17 @@ impl PathedVolumeError {
 /// `child_dest`.
 pub(super) trait AtPath<T> {
     /// The call went to the source volume, at `path` on it.
-    fn at_source(self, path: &Path) -> Result<T, PathedVolumeError>;
+    fn at_source(self, path: &(impl FailedAt + ?Sized)) -> Result<T, PathedVolumeError>;
     /// The call went to the destination volume, at `path` on it.
-    fn at_destination(self, path: &Path) -> Result<T, PathedVolumeError>;
+    fn at_destination(self, path: &(impl FailedAt + ?Sized)) -> Result<T, PathedVolumeError>;
 }
 
 impl<T> AtPath<T> for Result<T, VolumeError> {
-    fn at_source(self, path: &Path) -> Result<T, PathedVolumeError> {
+    fn at_source(self, path: &(impl FailedAt + ?Sized)) -> Result<T, PathedVolumeError> {
         self.map_err(|error| PathedVolumeError::new(PathRole::Source, path, error))
     }
 
-    fn at_destination(self, path: &Path) -> Result<T, PathedVolumeError> {
+    fn at_destination(self, path: &(impl FailedAt + ?Sized)) -> Result<T, PathedVolumeError> {
         self.map_err(|error| PathedVolumeError::new(PathRole::Destination, path, error))
     }
 }
@@ -460,6 +517,12 @@ pub(crate) fn map_volume_error(context_path: &str, role: PathRole, e: VolumeErro
             )
             .into(),
         },
+        // Only a listing raises it, and nothing can navigate into a nested archive
+        // to start a transfer from one, so this is the defensive generic refusal.
+        VolumeError::NestedArchive(path) => WriteOperationError::IoError {
+            path,
+            message: "An archive inside an archive can't be opened yet".into(),
+        },
         // A backend session that dropped (MTP, SMB), which has no mount table
         // and no captured sides behind it, so the copy stays the
         // volume-agnostic one. A LOCAL drive that leaves is named at the
@@ -473,6 +536,10 @@ pub(crate) fn map_volume_error(context_path: &str, role: PathRole, e: VolumeErro
         // `DeviceDisconnected`, which would tell the user a session dropped
         // mid-copy.
         VolumeError::NotConnected(_) => not_connected(context_path, role),
+        // A server's share list is never a source or a destination (the pane refuses
+        // both before any write starts); defensively, a share that isn't mounted is
+        // the nearest truth.
+        VolumeError::ShareListRefused(_) => not_connected(context_path, role),
         // The backend refused a WRITE, so it is the destination that is read-only.
         VolumeError::ReadOnly(_) => WriteOperationError::ReadOnlyDevice {
             path: context_path.to_string(),
@@ -514,6 +581,17 @@ pub(crate) fn map_volume_error(context_path: &str, role: PathRole, e: VolumeErro
         VolumeError::Cancelled(_) => WriteOperationError::Cancelled {
             message: "Operation cancelled by user".into(),
         },
+        // Links that loop, whether the kernel said so (`ELOOP` resolving a path)
+        // or the walk's own backstop did (`link_cycle.rs`): the typed loop error,
+        // which tells the person what to remove. By errno class, ❌ never the message.
+        VolumeError::IoError {
+            raw_os_error: Some(code),
+            ..
+        } if cmdr_fs::os_error::OsErrorClass::of_code(code) == cmdr_fs::os_error::OsErrorClass::LinkLoop => {
+            WriteOperationError::SymlinkLoop {
+                path: context_path.to_string(),
+            }
+        }
         VolumeError::IoError { message, .. } => WriteOperationError::IoError {
             path: context_path.to_string(),
             message,
@@ -601,9 +679,15 @@ pub(crate) fn map_volume_error(context_path: &str, role: PathRole, e: VolumeErro
         VolumeError::SourceChanged(_) => WriteOperationError::SourceChanged {
             path: context_path.to_string(),
         },
-        // A merge walk skips such a child and carries on (`merge.rs::copy_leaf`),
+        // A merge walk skips such a child and carries on (`merge_leaves.rs::copy_leaf`),
         // so this reaches the dialog only for a link or special file selected on
         // its own.
+        // A folder that lists empty but keeps keys no path can address (S3's
+        // `p//x`): named, so the dialog explains the empty pane instead of
+        // calling it "not empty".
+        VolumeError::HoldsUnlistedItems(_) => WriteOperationError::FolderHoldsUnlistedItems {
+            path: context_path.to_string(),
+        },
         VolumeError::NoContent(path) => WriteOperationError::IoError {
             path,
             message: "Has no bytes to copy (a link or a special file)".into(),
@@ -638,20 +722,26 @@ pub(crate) fn map_volume_error(context_path: &str, role: PathRole, e: VolumeErro
     }
 }
 
+/// `path`'s last name as the native bytes it spells, split by the app path: a POSIX
+/// volume's `a\b.txt` is one name on every host, where Windows' `Path` measured `b.txt`
+/// and missed a name the share refused for its length. Byte for byte `Path`'s name on
+/// macOS and Linux, a name that isn't UTF-8 included.
+fn leaf(path: &Path) -> Option<Vec<u8>> {
+    let app = super::listed_name::on_volume(path);
+    let name = cmdr_fs::app_path::PathArithmetic::file_name(&*app)?;
+    // An escape that isn't bytes (a Windows unpaired surrogate) counts as its app text.
+    Some(cmdr_fs::app_path::unescape_bytes(name).map_or_else(|_| name.as_bytes().to_vec(), Cow::into_owned))
+}
+
 /// The UTF-8 byte length of `path`'s last component.
 fn leaf_bytes(path: &Path) -> usize {
-    path.file_name().map_or(0, |name| name.as_encoded_bytes().len())
+    leaf(path).map_or(0, |name| name.len())
 }
 
 /// Whether `path`'s last component is longer than any filesystem Cmdr writes
-/// to can store: APFS and ext4 count 255 UTF-8 bytes, NTFS, exFAT, and HFS+
-/// 255 UTF-16 units, so only a name over both is too long everywhere.
+/// to can store (`cmdr_fs::validation::over_every_name_limit`).
 fn over_every_name_limit(path: &Path) -> bool {
-    let max = cmdr_fs::validation::MAX_NAME_BYTES;
-    leaf_bytes(path) > max
-        && path
-            .file_name()
-            .is_some_and(|name| name.to_string_lossy().encode_utf16().count() > max)
+    leaf(path).is_some_and(|name| cmdr_fs::validation::over_every_name_limit(&String::from_utf8_lossy(&name)))
 }
 
 /// What tier 2 reports when it ends a wait.

@@ -128,13 +128,13 @@
   "@fileOperations.delete.foldersPart": {
     "sourceHash": "9bd56b2"
   },
-  "fileOperations.delete.symlinkNoticeSingle": "Mục này là một liên kết mềm. Chỉ liên kết bị xóa, không phải đích của nó.",
+  "fileOperations.delete.symlinkNoticeSingle": "{platform, select, windows {Mục này là một liên kết. Chỉ liên kết bị xóa, không phải nơi nó trỏ tới.} other {Mục này là một liên kết mềm. Chỉ liên kết bị xóa, không phải đích của nó.}}",
   "@fileOperations.delete.symlinkNoticeSingle": {
-    "sourceHash": "c5a4259"
+    "sourceHash": "85fb1a0"
   },
-  "fileOperations.delete.symlinkNoticeMany": "Lựa chọn của bạn gồm {countText} {count, plural, other {liên kết mềm}}. Chỉ bản thân các liên kết bị xóa, không phải đích của chúng.",
+  "fileOperations.delete.symlinkNoticeMany": "{platform, select, windows {Lựa chọn của bạn gồm {countText} {count, plural, other {liên kết}}. Chỉ bản thân các liên kết bị xóa, không phải nơi chúng trỏ tới.} other {Lựa chọn của bạn gồm {countText} {count, plural, other {liên kết mềm}}. Chỉ bản thân các liên kết bị xóa, không phải đích của chúng.}}",
   "@fileOperations.delete.symlinkNoticeMany": {
-    "sourceHash": "56b3f52"
+    "sourceHash": "9831d2f"
   },
   "fileOperations.mkfile.notCreatedToast": "Cmdr không thể tạo tệp “{name}”. {reason}",
   "@fileOperations.mkfile.notCreatedToast": {
@@ -154,7 +154,7 @@
   },
   "fileOperations.mkfile.nameAria": "Tên tệp",
   "@fileOperations.mkfile.nameAria": {
-    "sourceHash": "3efed3d"
+    "sourceHash": "971b974"
   },
   "fileOperations.mkfile.placeholder": "Ví dụ: ghi-chu.txt",
   "@fileOperations.mkfile.placeholder": {
@@ -404,20 +404,20 @@
   "@fileOperations.transferDialog.rememberedOverwriteNote": {
     "sourceHash": "7456023"
   },
-  "fileOperations.transferDialog.macOnlyFiles.toggle": "Bỏ qua tệp ẩn chỉ dành cho Mac (.DS_Store, ._*)",
-  "@fileOperations.transferDialog.macOnlyFiles.toggle": {
-    "sourceHash": "0f28753"
+  "fileOperations.transferDialog.osJunkFiles.toggle": "Bỏ qua tệp rác hệ thống (.DS_Store, Thumbs.db và các tệp khác)",
+  "@fileOperations.transferDialog.osJunkFiles.toggle": {
+    "sourceHash": "03843fd"
   },
-  "fileOperations.transferDialog.macOnlyFiles.dontAskAgain": "Đừng hỏi lại",
-  "@fileOperations.transferDialog.macOnlyFiles.dontAskAgain": {
+  "fileOperations.transferDialog.osJunkFiles.dontAskAgain": "Đừng hỏi lại",
+  "@fileOperations.transferDialog.osJunkFiles.dontAskAgain": {
     "sourceHash": "3f6e4da"
   },
-  "fileOperations.transferDialog.macOnlyFiles.includingByDefault": "Mặc định: bao gồm",
-  "@fileOperations.transferDialog.macOnlyFiles.includingByDefault": {
+  "fileOperations.transferDialog.osJunkFiles.includingByDefault": "Mặc định: bao gồm",
+  "@fileOperations.transferDialog.osJunkFiles.includingByDefault": {
     "sourceHash": "23a2743"
   },
-  "fileOperations.transferDialog.macOnlyFiles.skippingByDefault": "Mặc định: bỏ qua",
-  "@fileOperations.transferDialog.macOnlyFiles.skippingByDefault": {
+  "fileOperations.transferDialog.osJunkFiles.skippingByDefault": "Mặc định: bỏ qua",
+  "@fileOperations.transferDialog.osJunkFiles.skippingByDefault": {
     "sourceHash": "1837ebb"
   },
   "fileOperations.transferDialog.rememberChoice": "Ghi nhớ lựa chọn này",
@@ -428,9 +428,9 @@
   "@fileOperations.transferDialog.rememberChoiceInfoLabel": {
     "sourceHash": "30496d1"
   },
-  "fileOperations.transferDialog.rememberChoiceHelp": "Lần sau Cmdr sẽ bắt đầu với lựa chọn này, và bạn có thể thay đổi trong Cài đặt. Nếu lựa chọn này ghi đè tệp, bạn sẽ thấy cảnh báo trước.",
+  "fileOperations.transferDialog.rememberChoiceHelp": "{platform, select, windows {Lần sau Cmdr sẽ bắt đầu với lựa chọn này, và bạn có thể thay đổi trong Cài đặt. Nếu lựa chọn này ghi đè tệp, bạn sẽ thấy cảnh báo trước.} linuxGnome {Lần sau Cmdr sẽ bắt đầu với lựa chọn này, và bạn có thể thay đổi trong Tùy thích. Nếu lựa chọn này ghi đè tệp, bạn sẽ thấy cảnh báo trước.} linuxKde {Lần sau Cmdr sẽ bắt đầu với lựa chọn này, và bạn có thể thay đổi trong Cấu hình Cmdr. Nếu lựa chọn này ghi đè tệp, bạn sẽ thấy cảnh báo trước.} other {Lần sau Cmdr sẽ bắt đầu với lựa chọn này, và bạn có thể thay đổi trong Cài đặt. Nếu lựa chọn này ghi đè tệp, bạn sẽ thấy cảnh báo trước.}}",
   "@fileOperations.transferDialog.rememberChoiceHelp": {
-    "sourceHash": "c26d762"
+    "sourceHash": "b23a78a"
   },
   "fileOperations.transferDialog.typeMismatchWarning": "Một số xung đột lẫn lộn một tệp và một thư mục trùng tên. Việc ghi đè sẽ thay thế các mục khác loại, bao gồm toàn bộ nội dung của một thư mục.",
   "@fileOperations.transferDialog.typeMismatchWarning": {
@@ -528,6 +528,14 @@
   "@fileOperations.transferProgress.rollbackUnavailableOtherTooltip": {
     "sourceHash": "e9f64aa"
   },
+  "fileOperations.transferProgress.titleRollingBackCopy": "Đang xóa những gì đã sao chép…",
+  "@fileOperations.transferProgress.titleRollingBackCopy": {
+    "sourceHash": "ac027fd"
+  },
+  "fileOperations.transferProgress.titleRollingBackMove": "Đang di chuyển các tệp về chỗ cũ…",
+  "@fileOperations.transferProgress.titleRollingBackMove": {
+    "sourceHash": "8ccf626"
+  },
   "fileOperations.transferProgress.titleRollingBack": "Đang hoàn tác…",
   "@fileOperations.transferProgress.titleRollingBack": {
     "sourceHash": "f89ef2e"
@@ -579,6 +587,10 @@
   "fileOperations.transferProgress.waitingForVolume": "Đang chờ {volume} kết nối lại…",
   "@fileOperations.transferProgress.waitingForVolume": {
     "sourceHash": "41d20d0"
+  },
+  "fileOperations.transferProgress.outgrewCount": "Tìm thấy nhiều hơn số đếm ban đầu",
+  "@fileOperations.transferProgress.outgrewCount": {
+    "sourceHash": "e731adb"
   },
   "fileOperations.transferProgress.stallNotice": "Không có tiến triển trong {duration}",
   "@fileOperations.transferProgress.stallNotice": {
@@ -876,13 +888,13 @@
   "@fileOperations.alreadyGone.neverShowAgain": {
     "sourceHash": "c9e19cb"
   },
-  "fileOperations.lockedSources.title": "Di chuyển các mục bị khóa?",
+  "fileOperations.lockedSources.title": "{platform, select, windows {Di chuyển các mục chỉ đọc?} other {Di chuyển các mục bị khóa?}}",
   "@fileOperations.lockedSources.title": {
-    "sourceHash": "69c0785"
+    "sourceHash": "28b2287"
   },
-  "fileOperations.lockedSources.message": "{count, plural, other {{countText} mục bạn đang di chuyển bị khóa. Cmdr có thể mở khóa chỉ trong lúc di chuyển, rồi khóa lại ở nơi mới.}}",
+  "fileOperations.lockedSources.message": "{platform, select, windows {{count, plural, other {{countText} mục bạn đang di chuyển ở chế độ chỉ đọc. Cmdr có thể cho phép ghi chỉ trong lúc di chuyển, rồi đặt lại chế độ chỉ đọc ở nơi mới.}}} other {{count, plural, other {{countText} mục bạn đang di chuyển bị khóa. Cmdr có thể mở khóa chỉ trong lúc di chuyển, rồi khóa lại ở nơi mới.}}}}",
   "@fileOperations.lockedSources.message": {
-    "sourceHash": "a82868b"
+    "sourceHash": "ee469fc"
   },
   "fileOperations.lockedSources.moreItems": "{count, plural, other {và thêm {countText} mục nữa}}",
   "@fileOperations.lockedSources.moreItems": {
@@ -892,13 +904,13 @@
   "@fileOperations.lockedSources.moveAnyway": {
     "sourceHash": "c3d9351"
   },
-  "fileOperations.lockedSources.skip": "Bỏ qua các mục bị khóa",
+  "fileOperations.lockedSources.skip": "{platform, select, windows {Bỏ qua các mục chỉ đọc} other {Bỏ qua các mục bị khóa}}",
   "@fileOperations.lockedSources.skip": {
-    "sourceHash": "e70b85a"
+    "sourceHash": "2fd312f"
   },
-  "fileOperations.lockedSources.heldToast": "Một lần di chuyển có câu hỏi cho bạn về các mục bị khóa. Bạn sẽ thấy câu hỏi ngay khi hộp thoại đang mở đóng lại.",
+  "fileOperations.lockedSources.heldToast": "{platform, select, windows {Một lần di chuyển có câu hỏi cho bạn về các mục chỉ đọc. Bạn sẽ thấy câu hỏi ngay khi hộp thoại đang mở đóng lại.} other {Một lần di chuyển có câu hỏi cho bạn về các mục bị khóa. Bạn sẽ thấy câu hỏi ngay khi hộp thoại đang mở đóng lại.}}",
   "@fileOperations.lockedSources.heldToast": {
-    "sourceHash": "c76d27a"
+    "sourceHash": "4764e05"
   },
   "fileOperations.transferProgress.progressBytes": "Byte",
   "@fileOperations.transferProgress.progressBytes": {
@@ -1304,9 +1316,9 @@
   "@fileOperations.resticPassword.inputAria": {
     "sourceHash": "3e39703"
   },
-  "fileOperations.resticPassword.remember": "{platform, select, macos {Ghi nhớ trong chuỗi khóa} windows {Ghi nhớ mật khẩu} other {Ghi nhớ trong kho khóa}}",
+  "fileOperations.resticPassword.remember": "{platform, select, macos {Ghi nhớ trong chuỗi khóa} windows {Ghi nhớ mật khẩu} linuxKde {Ghi nhớ trong Ví KDE} other {Ghi nhớ trong kho khóa}}",
   "@fileOperations.resticPassword.remember": {
-    "sourceHash": "42237e1"
+    "sourceHash": "62783bd"
   },
   "fileOperations.resticPassword.checking": "Đang kiểm tra mật khẩu…",
   "@fileOperations.resticPassword.checking": {
@@ -1316,21 +1328,45 @@
   "@fileOperations.resticPassword.unreachable": {
     "sourceHash": "cc4542d"
   },
-  "fileOperations.validation.disallowedChars": "{kind, select, folder {Tên thư mục không được chứa “/” hoặc ký tự null} other {Tên tệp không được chứa “/” hoặc ký tự null}}",
-  "@fileOperations.validation.disallowedChars": {
-    "sourceHash": "1a3c594"
+  "fileOperations.validation.disallowedCharacter": "{kind, select, folder {Tên thư mục ở đây không được chứa “{character}”} other {Tên tệp ở đây không được chứa “{character}”}}",
+  "@fileOperations.validation.disallowedCharacter": {
+    "sourceHash": "7bae6c0"
+  },
+  "fileOperations.validation.reservedName": "{kind, select, folder {“{name}” là tên dành riêng của Windows, nên không thể dùng làm tên thư mục ở đây} other {“{name}” là tên dành riêng của Windows, nên không thể dùng làm tên tệp ở đây}}",
+  "@fileOperations.validation.reservedName": {
+    "sourceHash": "72cfc4d"
+  },
+  "fileOperations.validation.endsWithSpaceOrPeriod": "{kind, select, folder {Tên thư mục ở đây không được kết thúc bằng dấu cách hoặc dấu chấm} other {Tên tệp ở đây không được kết thúc bằng dấu cách hoặc dấu chấm}}",
+  "@fileOperations.validation.endsWithSpaceOrPeriod": {
+    "sourceHash": "da6de8e"
   },
   "fileOperations.validation.empty": "{kind, select, folder {Tên thư mục không được để trống} other {Tên tệp không được để trống}}",
   "@fileOperations.validation.empty": {
     "sourceHash": "2a25343"
   },
-  "fileOperations.validation.nameTooLong": "{kind, select, folder {Tên thư mục quá dài ({byteCount}/{maxBytes} {max, plural, other {byte}})} other {Tên tệp quá dài ({byteCount}/{maxBytes} {max, plural, other {byte}})}}",
-  "@fileOperations.validation.nameTooLong": {
-    "sourceHash": "4978a6f"
+  "fileOperations.validation.dotName": "{kind, select, folder {Tên thư mục không thể là “.” hoặc “..”} other {Tên tệp không thể là “.” hoặc “..”}}",
+  "@fileOperations.validation.dotName": {
+    "sourceHash": "bfa0ccb"
   },
-  "fileOperations.validation.pathTooLong": "Đường dẫn đầy đủ quá dài ({byteCount}/{maxBytes} {max, plural, other {byte}})",
-  "@fileOperations.validation.pathTooLong": {
-    "sourceHash": "9aa3b43"
+  "fileOperations.validation.nameLength": "{kind, select, folder {Tên thư mục quá dài ({length}/{maxLength} {unit, select, bytes {{max, plural, other {byte}}} other {{max, plural, other {ký tự}}}})} other {Tên tệp quá dài ({length}/{maxLength} {unit, select, bytes {{max, plural, other {byte}}} other {{max, plural, other {ký tự}}}})}}",
+  "@fileOperations.validation.nameLength": {
+    "sourceHash": "acef623"
+  },
+  "fileOperations.validation.pathLength": "Đường dẫn đầy đủ quá dài ({length}/{maxLength} {unit, select, bytes {{max, plural, other {byte}}} other {{max, plural, other {ký tự}}}})",
+  "@fileOperations.validation.pathLength": {
+    "sourceHash": "1791bc2"
+  },
+  "fileOperations.validation.notPortable.windowsCharacter": "{format, select, smbShare {Tên có “{character}” sẽ không dùng được trên Windows} other {Tên có “{character}” sẽ không dùng được trên Windows hoặc Linux}}",
+  "@fileOperations.validation.notPortable.windowsCharacter": {
+    "sourceHash": "66201fa"
+  },
+  "fileOperations.validation.notPortable.reservedName": "{format, select, smbShare {“{name}” là tên dành riêng của Windows, nên tên này sẽ không dùng được trên Windows, và mục chia sẻ có thể liệt kê mục này dưới một tên khác} other {“{name}” là tên dành riêng của Windows, nên tên này sẽ không dùng được trên Windows}}",
+  "@fileOperations.validation.notPortable.reservedName": {
+    "sourceHash": "b46ff0c"
+  },
+  "fileOperations.validation.notPortable.endsWithSpaceOrPeriod": "{format, select, smbShare {Tên kết thúc bằng dấu cách hoặc dấu chấm sẽ không dùng được trên Windows} other {Tên kết thúc bằng dấu cách hoặc dấu chấm sẽ không dùng được trên Windows hoặc Linux}}",
+  "@fileOperations.validation.notPortable.endsWithSpaceOrPeriod": {
+    "sourceHash": "86ce7a7"
   },
   "fileOperations.validation.extensionChangeBlocked": "Không được phép thay đổi đuôi tệp (trước là “{oldExt}”)",
   "@fileOperations.validation.extensionChangeBlocked": {
@@ -1360,13 +1396,17 @@
   "@fileOperations.validation.pathNullChar": {
     "sourceHash": "271149f"
   },
-  "fileOperations.validation.pathTotalTooLong": "Đường dẫn quá dài ({byteCount}/{maxBytes} {max, plural, other {byte}})",
-  "@fileOperations.validation.pathTotalTooLong": {
-    "sourceHash": "dd75780"
+  "fileOperations.validation.typedPathLength": "Đường dẫn quá dài ({length}/{maxLength} {unit, select, bytes {{max, plural, other {byte}}} other {{max, plural, other {ký tự}}}})",
+  "@fileOperations.validation.typedPathLength": {
+    "sourceHash": "f953ea2"
   },
-  "fileOperations.validation.pathSegmentTooLong": "Một tên thư mục trong đường dẫn quá dài ({byteCount}/{maxBytes} {max, plural, other {byte}})",
-  "@fileOperations.validation.pathSegmentTooLong": {
-    "sourceHash": "c0773d3"
+  "fileOperations.validation.typedSegmentLength": "Một tên thư mục trong đường dẫn quá dài ({length}/{maxLength} {unit, select, bytes {{max, plural, other {byte}}} other {{max, plural, other {ký tự}}}})",
+  "@fileOperations.validation.typedSegmentLength": {
+    "sourceHash": "50ce47b"
+  },
+  "fileOperations.transferDialog.namePortability": "{count, plural, other {{alsoLinux, select, yes {Tại đích, {countText} tên sẽ không dùng được trên Windows hoặc Linux, ví dụ “{example}”} other {Tại đích, {countText} tên sẽ không dùng được trên Windows, ví dụ “{example}”}}}}",
+  "@fileOperations.transferDialog.namePortability": {
+    "sourceHash": "e8c7d0f"
   },
   "fileOperations.transferTree.treeLabel": "Tệp trong lần truyền này",
   "@fileOperations.transferTree.treeLabel": {

@@ -5,6 +5,8 @@ import { fetchWorkerEndpoint } from './worker-endpoint.js'
 
 export interface DownloadRow {
   version: string
+  /** The file's OS: `macos`, `windows`, or `linux`. `macos` for every row from a Worker older than the field. */
+  os: string
   arch: string
   country: string
   /** 'website' | 'homebrew' | 'other'. See the `/download` handler in the api-server. */
@@ -16,18 +18,6 @@ export interface DownloadRow {
   uniqueDownloads: number
 }
 
-/** One day of true daily-active data from the heartbeat: distinct installs and how long the app ran. */
-export interface HeartbeatDauRow {
-  date: string
-  dau: number
-  /**
-   * App hours that day, summed over installs: each beat's reported uptime, and one hour for a beat
-   * from a build too old to report it (those beat hourly). The engagement signal, independent of
-   * how often the app beats. Fractional.
-   */
-  appHours: number
-}
-
 /** One day of update-check activity: distinct update-enabled installs that ran while on `version`. */
 export interface UpdateActivityRow {
   day: string
@@ -37,7 +27,6 @@ export interface UpdateActivityRow {
 
 export interface CloudflareData {
   downloads: DownloadRow[]
-  heartbeatDau: HeartbeatDauRow[]
   updateActivity: UpdateActivityRow[]
 }
 
@@ -57,15 +46,36 @@ const downloadRangeMap: Record<TimeRange, string> = {
   '90d': 'all',
 }
 
+/**
+ * The update-activity range param: wide enough for two ranges of complete days plus today, so the "Analytics
+ * on" tile has its previous window (`updateActivitySince` trims the rest).
+ */
+const updateRangeMap: Record<TimeRange, string> = {
+  '7d': '30d',
+  '30d': 'all',
+  '90d': 'all',
+}
+
+function utcDayMinus(now: Date, days: number): string {
+  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
+  return new Date(today - days * 86_400_000).toISOString().slice(0, 10)
+}
+
 /** The first UTC day a range covers (`days` days ending today), for trimming an `all` answer. */
 export function sinceDay(range: TimeRange, now: Date): string {
-  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
-  return new Date(today - (rangeDays[range] - 1) * 86_400_000).toISOString().slice(0, 10)
+  return utcDayMinus(now, rangeDays[range] - 1)
+}
+
+/** The first UTC day of update activity kept: two ranges of complete days before today. */
+export function updateActivitySince(range: TimeRange, now: Date): string {
+  return utcDayMinus(now, 2 * rangeDays[range])
 }
 
 interface WorkerDownloadRow {
   date: string
   version: string
+  /** Absent from a Worker older than migration 0033, which only ever served the macOS DMG. */
+  os?: string
   arch: string
   country: string
   source: string
@@ -82,6 +92,7 @@ interface WorkerUpdateActivityRow {
 export function parseDownloadRows(raw: WorkerDownloadRow[]): DownloadRow[] {
   return raw.map((row) => ({
     version: row.version,
+    os: row.os ?? 'macos',
     arch: row.arch,
     country: row.country,
     source: row.source,
@@ -91,52 +102,44 @@ export function parseDownloadRows(raw: WorkerDownloadRow[]): DownloadRow[] {
   }))
 }
 
-/** Passes through the worker's per-day DAU rows (already `{ date, dau, appHours }`), sorted oldest-first. */
-export function parseHeartbeatDauRows(raw: HeartbeatDauRow[]): HeartbeatDauRow[] {
-  return [...raw]
-    .map((row) => ({ date: row.date, dau: row.dau, appHours: row.appHours }))
-    .sort((a, b) => a.date.localeCompare(b.date))
-}
-
 export function parseUpdateActivityRows(raw: WorkerUpdateActivityRow[]): UpdateActivityRow[] {
   return raw.map((row) => ({ day: row.date, version: row.version, updaters: row.count }))
 }
+
+/** v2: `updateActivity` reaches back two ranges (the "Analytics on" tile's previous window). */
+const cacheSource = 'cloudflare-v2'
 
 export async function fetchCloudflareData(
   env: CloudflareEnv,
   selection: DashboardSelection,
 ): Promise<SourceResult<CloudflareData>> {
-  const cached = await cacheGet<CloudflareData>('cloudflare', selectionCacheKey(selection))
+  const cached = await cacheGet<CloudflareData>(cacheSource, selectionCacheKey(selection))
   if (cached) return { ok: true, data: cached }
 
   const range = selection.range
+  const now = new Date()
   // Only the `all` answer needs trimming; the worker windows the others itself.
-  const since = downloadRangeMap[range] === 'all' ? sinceDay(range, new Date()) : ''
+  const since = downloadRangeMap[range] === 'all' ? sinceDay(range, now) : ''
+  const updateSince = updateActivitySince(range, now)
   try {
-    const [downloadsRaw, heartbeatDauRaw, updateActivityRaw] = await Promise.all([
+    const [downloadsRaw, updateActivityRaw] = await Promise.all([
       fetchWorkerEndpoint<WorkerDownloadRow[]>(
         env.LICENSE_SERVER_ADMIN_TOKEN,
         `/admin/downloads?range=${downloadRangeMap[range]}`,
         env.WORKER_BASE_URL,
       ),
-      fetchWorkerEndpoint<HeartbeatDauRow[]>(
-        env.LICENSE_SERVER_ADMIN_TOKEN,
-        `/admin/heartbeat-dau?range=${range}`,
-        env.WORKER_BASE_URL,
-      ),
       fetchWorkerEndpoint<WorkerUpdateActivityRow[]>(
         env.LICENSE_SERVER_ADMIN_TOKEN,
-        `/admin/update-activity?range=${downloadRangeMap[range]}`,
+        `/admin/update-activity?range=${updateRangeMap[range]}`,
         env.WORKER_BASE_URL,
       ),
     ])
 
     const data: CloudflareData = {
       downloads: parseDownloadRows(downloadsRaw).filter((r) => r.day >= since),
-      heartbeatDau: parseHeartbeatDauRows(heartbeatDauRaw),
-      updateActivity: parseUpdateActivityRows(updateActivityRaw).filter((r) => r.day >= since),
+      updateActivity: parseUpdateActivityRows(updateActivityRaw).filter((r) => r.day >= updateSince),
     }
-    await cacheSet('cloudflare', selectionCacheKey(selection), data)
+    await cacheSet(cacheSource, selectionCacheKey(selection), data)
     return { ok: true, data }
   } catch (e) {
     return { ok: false, error: `Cloudflare: ${e instanceof Error ? e.message : String(e)}` }

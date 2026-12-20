@@ -7,7 +7,6 @@ import {
   getSetting,
   onSettingChange,
   initializeSettings,
-  forceSave,
   type UiDensity,
   type SizeColorsPalette,
   type DateColorsPalette,
@@ -42,13 +41,11 @@ import {
   setShowVirtualGitPortal,
   setNetworkEnabled,
   syncMenuShowHidden,
+  syncMenuShowMenuBar,
   applyRecentSearchesMaxCount,
   applyRecentSelectionsMaxCount,
-  askCmdrWakeSettingsChanged,
-  askCmdrEnabledChanged,
 } from '#lib/tauri-commands/index.js'
-import { addToast } from '#lib/ui/toast/toast-store.svelte.js'
-import { tString, setLocale } from '#lib/intl/messages.svelte.js'
+import { setLocale } from '#lib/intl/messages.svelte.js'
 import { loadSystemLocales, pickUiLocale, watchSystemLocales } from '#lib/intl/os-locales.js'
 import { trackLanguageResolved } from '#lib/intl/language-analytics.js'
 import { refreshSystemStrings } from '#lib/system-strings.svelte.js'
@@ -57,19 +54,14 @@ import { noteSlotSettingChanged } from '#lib/ask-cmdr/ask-cmdr-trigger.svelte.js
 import { pushLowDiskSpaceConfigToBackend } from '#lib/low-disk-space/notifications-mode.js'
 import { cancelScheduledAdbConfigPush, pushAdbConfigToBackend, scheduleAdbConfigPush } from '#lib/adb/adb-settings.js'
 import { applyAutoCheckEnabled } from '#lib/updates/updater.svelte.js'
+import { hasCapability, platformConventions } from '#lib/platform/index.js'
+import { menuBarShown, type MenuBarChoice } from '#lib/ui/command-menu/menu-layout.js'
 
 const log = getAppLogger('settings-applier')
 
 let initialized = false
 let unsubscribe: (() => void) | undefined
 let unlistenOsLocale: (() => void) | undefined
-
-/**
- * Last observed value of `advanced.maxLogStorageMb`. Used to detect `0 ↔ non-zero`
- * transitions that require an app restart (the `tauri-plugin-log` plugin has no runtime
- * reconfigure API: dropping / adding the `Folder` target only happens at build time).
- */
-let lastMaxLogStorageMb: number | undefined
 
 /**
  * Applies the size-tier color palette by setting `data-size-colors` on the
@@ -207,6 +199,11 @@ function applyAllSettings(): void {
   // before the user touches Settings will flash the wrong theme.
   void applyTheme(getSetting('theme.mode'))
 
+  // View > Show menu bar's check, where a page draws the bar: the backend starts it checked.
+  if (hasCapability('hideableMenuBar')) {
+    void syncMenuShowMenuBar(menuBarShown(getSetting('appearance.menuBar'), platformConventions()))
+  }
+
   // Backend settings (async, fire-and-forget for startup)
   void applyBackendSettings()
 
@@ -216,11 +213,13 @@ function applyAllSettings(): void {
 /**
  * Lookup table of straightforward "push-to-backend" setting wirings. Each entry
  * is a fire-and-forget call mapping the setting value through to the Rust
- * side. Settings with branching logic (like `advanced.maxLogStorageMb`) live
- * in `handleSettingChange` directly so the table stays simple.
+ * side. Settings with branching logic live in `handleSettingChange` directly
+ * so the table stays simple.
  */
 const passthroughBackendHandlers: Partial<Record<string, (value: unknown) => void>> = {
   'developer.verboseLogging': (v) => void setVerboseLogging(v as boolean),
+  // The file log follows the cap live, storage off and on included (`logging/live_storage.rs`).
+  'advanced.maxLogStorageMb': (v) => void setMaxLogStorageMb(v as number),
   'advanced.fileWatcherDebounce': (v) => void updateFileWatcherDebounce(v as number),
   'advanced.serviceResolveTimeout': (v) => void updateServiceResolveTimeout(v as number),
   'indexing.enabled': (v) => void setIndexingEnabled(v as boolean),
@@ -251,6 +250,10 @@ const passthroughBackendHandlers: Partial<Record<string, (value: unknown) => voi
   // is idempotent and emits nothing back, so the menu-click round trip ends here.
   // No startup push: Rust builds that item checked from the same persisted key.
   'listing.showHiddenFiles': (v) => void syncMenuShowHidden(v as boolean),
+  // View > Show menu bar's check follows this setting, whoever changed it (the row's own pick runs
+  // `view.toggleMenuBar`, which writes the setting). Pushed at startup too (`applyAllSettings`):
+  // the backend starts checked, and GNOME's default is off.
+  'appearance.menuBar': (v) => void syncMenuShowMenuBar(menuBarShown(v as MenuBarChoice, platformConventions())),
   'network.directSmbConnection': (v) => void setDirectSmbConnection(v as boolean),
   'advanced.showSafeSaveFiles': (v) => void setShowSafeSaveFiles(v as boolean),
   'advanced.showStagingTempFiles': (v) => void setShowStagingTempFiles(v as boolean),
@@ -298,22 +301,10 @@ const passthroughBackendHandlers: Partial<Record<string, (value: unknown) => voi
   'ai.reasoningEfforts': () => {
     noteSlotSettingChanged()
   },
-  // The proactive loop's three rows. ⚠️ Unlike the two `askCmdr.*` settings above, these
-  // can't be read fresh at send time, because there is no send: they drive a timer parked
-  // on the wake loop's own thread. The push is what makes turning the gate on wake a
-  // parked scheduler, and what makes a LENGTHENED cadence reach the folders already
-  // queued (the inbox merge is min-only, so nothing waiting would otherwise feel it).
-  // No value travels — the loop re-reads `settings.json` when it services the message, so
-  // two changes racing can't leave it on the older one.
-  'askCmdr.proactive': () => void askCmdrWakeSettingsChanged(),
-  'askCmdr.wakeDelay': () => void askCmdrWakeSettingsChanged(),
-  'askCmdr.wakeToast': () => void askCmdrWakeSettingsChanged(),
-  // Ask Cmdr's on/off. The send gate reads it fresh from `settings.json` and the wake loop's
-  // cached readiness re-reads it on this push, so the file is saved NOW, not on the debounce:
-  // otherwise "Turn on Ask Cmdr, then send" can beat the flush and get refused as off.
-  'askCmdr.enabled': () => {
-    void forceSave().then(() => askCmdrEnabledChanged())
-  },
+  // No rows for `askCmdr.enabled`, `askCmdr.proactive`, or `askCmdr.wakeDelay`: the backend
+  // reads them fresh from `settings.json`, so it follows them itself the moment they reach the
+  // shared store, from any window (`settings::store_watch`). A push from here ran before the
+  // changing window's debounced save and re-read the old file (#1194).
   // `updates.autoCheck` flips the background poll loop on or off live. `applyAutoCheckEnabled`
   // also fires an immediate check on `true` so the user gets a fresh state right after
   // re-enabling. Without this entry the wizard's step 3 toggle would only take effect after
@@ -354,31 +345,8 @@ function handleSettingChange(id: string, value: unknown): void {
     void applyTheme(value as ThemeMode)
     return
   }
-  if (id === 'advanced.maxLogStorageMb') {
-    applyMaxLogStorageMb(value as number)
-    return
-  }
   const handler = passthroughBackendHandlers[id]
   if (handler) handler(value)
-}
-
-/**
- * Pushes a new log-storage cap to the backend and toasts a "restart required"
- * notice for `0 ↔ non-zero` transitions. The rotation strategy and target list
- * are baked in at app start, so those transitions only take full effect after
- * relaunch. A non-zero ↔ non-zero change applies live.
- */
-function applyMaxLogStorageMb(newValue: number): void {
-  const oldValue = lastMaxLogStorageMb
-  lastMaxLogStorageMb = newValue
-  void setMaxLogStorageMb(newValue)
-  if (oldValue !== undefined && (oldValue === 0) !== (newValue === 0)) {
-    addToast(tString('settings.applier.logStorageRestart'), {
-      level: 'info',
-      dismissal: 'transient',
-      id: 'max-log-storage-restart',
-    })
-  }
 }
 
 /**
@@ -404,10 +372,6 @@ export async function initSettingsApplier(): Promise<void> {
     // Ensure settings store is initialized
     await initializeSettings()
     await systemLocales
-
-    // Seed the last-observed log-storage cap so the first change event can distinguish
-    // `0 ↔ non-zero` transitions from routine cap changes.
-    lastMaxLogStorageMb = getSetting('advanced.maxLogStorageMb')
 
     // Apply current settings
     applyAllSettings()

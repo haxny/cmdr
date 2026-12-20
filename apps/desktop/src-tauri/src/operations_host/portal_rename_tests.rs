@@ -17,7 +17,7 @@ use crate::file_system::git;
 use crate::file_system::volume::manager::get_volume_manager;
 use cmdr_fs::volume::VolumeError;
 use cmdr_git::test_fixtures::{Fixture, cleanup, temp_dir};
-use cmdr_local::LocalPosixVolume;
+use cmdr_local::LocalVolume;
 use cmdr_operation_log::types::Initiator;
 use cmdr_operations::testing::CollectorEventSink;
 use cmdr_operations::{BulkRenameRow, MutationError, RenameStartError, SourceFingerprint, WriteOperationError};
@@ -33,7 +33,7 @@ fn repo_with_a_linked_worktree(name: &str) -> PathBuf {
     // (nextest isolates the process-global manager per test.)
     get_volume_manager().register(
         "root",
-        Arc::new(LocalPosixVolume::local_folder(
+        Arc::new(LocalVolume::local_folder(
             "Root",
             dir.to_str().unwrap(),
             crate::volume_host::host(),
@@ -59,8 +59,10 @@ async fn renaming_the_worktrees_row_refuses_and_leaves_gits_folder() {
 
     let result = super::test_engine()
         .rename_managed(
-            worktrees.clone(),
-            dir.join(".git/worktrees-old"),
+            cmdr_operations::testing::app_path_of(&worktrees),
+            cmdr_operations::testing::rename_target(&cmdr_operations::testing::app_path_of(
+                &dir.join(".git/worktrees-old"),
+            )),
             false,
             "root".to_string(),
             Initiator::User,
@@ -82,8 +84,10 @@ async fn renaming_a_real_entry_onto_a_category_path_refuses() {
 
     let result = super::test_engine()
         .rename_managed(
-            staging.clone(),
-            dir.join(".git/worktrees"),
+            cmdr_operations::testing::app_path_of(&staging),
+            cmdr_operations::testing::rename_target(&cmdr_operations::testing::app_path_of(
+                &dir.join(".git/worktrees"),
+            )),
             false,
             "root".to_string(),
             Initiator::User,
@@ -139,8 +143,10 @@ async fn a_real_entry_under_dot_git_still_renames() {
 
     let result = super::test_engine()
         .rename_managed(
-            from.clone(),
-            dir.join(".git/description.old"),
+            cmdr_operations::testing::app_path_of(&from),
+            cmdr_operations::testing::rename_target(&cmdr_operations::testing::app_path_of(
+                &dir.join(".git/description.old"),
+            )),
             false,
             "root".to_string(),
             Initiator::User,

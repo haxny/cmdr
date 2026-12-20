@@ -5,7 +5,7 @@ Design language for the Cmdr desktop app and getcmdr.com website.
 ## Principles
 
 1. **The tool recedes, the content leads.** The file list is 90% of the app. Chrome (toolbars, dialogs, headers) should
-   be quiet so file names, sizes, and icons can breathe. Rich data, calm surroundings.
+   be quiet so filenames, sizes, and icons can breathe. Rich data, calm surroundings.
 2. **Personal, not branded.** In the app, the user's macOS accent color drives all interactive UI (selection, focus,
    buttons). The Cmdr brand (mustard yellow) lives only on marketing surfaces. The app feels like _their_ tool, not
    ours.
@@ -224,8 +224,11 @@ anchor the file list below them. Kept as a separate token rather than reusing `-
 
 ```css
 --font-system: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
---font-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+--font-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Monaco, 'Cascadia Mono', Consolas, monospace;
 ```
+
+The Windows look swaps the font, the 16px step, and the transitions for WinUI's (`apps/desktop/src/DETAILS.md` §
+Typography and motion).
 
 **Type scale.** Fixed `px`, not `rem`: the app scales with macOS display settings, not browser font preferences.
 `html { font-size: 16px }` is hardcoded to establish `1rem = 16px`. The body inherits this. The tokens below are for
@@ -277,7 +280,7 @@ regression. Dialogs opened from the main window are on the list, so they still r
 
 **Weight:**
 
-- **Body text, file names**: 400 (regular)
+- **Body text, filenames**: 400 (regular)
 - **Labels, button text**: 500 (medium)
 - **Headings, emphasis**: 600 (semibold)
 
@@ -719,10 +722,11 @@ submit logic, so the caller keeps its own state and reaches the element through 
 
 **`TextInput`** props: `value` (bindable, or one-way alongside `oninput` for a controlled field), `type` (`text` |
 `password` | `email` | `search` | `url` | `tel` | `number`), `radius` (`sm` | `md` | `lg` (default) | `full`), `variant`
-(`default` | `chromeless`), `invalid`, `warning`, `mono`, `leadingIcon` (an `IconName`, decorative), a `trailing`
-snippet (clear buttons, reveal toggles), `ariaLabel`, `containerStyle` (one-off layout sizing only), and `inputElement`.
-Everything else (`id`, `placeholder`, `disabled`, `readonly`, `autocomplete`, `spellcheck`, `maxlength`, every `on*` and
-`aria-*`) passes straight through to the `<input>`.
+(`default` | `chromeless`), `size` (`regular` (default) | `compact`: one `--font-size-sm` line, matching `NumberInput`'s
+`compact`, the Settings field height), `invalid`, `warning`, `mono`, `leadingIcon` (an `IconName`, decorative), a
+`trailing` snippet (clear buttons, reveal toggles), `ariaLabel`, `containerStyle` (one-off layout sizing only), and
+`inputElement`. Everything else (`id`, `placeholder`, `disabled`, `readonly`, `autocomplete`, `spellcheck`, `maxlength`,
+every `on*` and `aria-*`) passes straight through to the `<input>`.
 
 **`TextArea`** is the multi-line sibling, sharing the exact same chrome. Same props minus `type` / `leadingIcon`, plus
 `rows` and `resizable` (the vertical grip, on by default). It's a sibling rather than a `multiline` prop because the two
@@ -881,9 +885,10 @@ pointing to the tooltip's unique `id`. Tooltip has `role="tooltip"`.
 
 ### Menu (app)
 
-`Menu.svelte` is the house menu: a portaled, glass, keyboard-first popup built from SECTIONS of rows, and the only
-in-app menu (right-click menus stay native/muda). A consumer builds a controller with `createMenu(deps)`, hands it to
-`<Menu {menu} ariaLabel>`, and never writes a key handler, a highlight index, or a `getBoundingClientRect`.
+`Menu.svelte` is the house menu: a portaled, glass, keyboard-first popup built from SECTIONS of rows, the in-app picker
+(the command menus below draw the bar and Windows' right-click menus). A consumer builds a controller with
+`createMenu(deps)`, hands it to `<Menu {menu} ariaLabel>`, and never writes a key handler, a highlight index, or a
+`getBoundingClientRect`.
 
 **Surface:** the shared glass tokens (`--color-bg-glass` / `--glass-backdrop` / `--color-border-glass`, which follow the
 macOS Liquid Glass slider and go opaque under `html.reduce-transparency`), `--radius-menu`, `--shadow-glass` plus
@@ -908,6 +913,35 @@ cursor. A submenu takes its parent row's highlight rather than adding one.
 inset border on the row bordering the gap.
 
 Controller surface, the row snippets, and the gotchas: `apps/desktop/src/lib/ui/DETAILS.md` § Menu.
+
+### Menu bar and context menus (command menus)
+
+`MenuBar.svelte` and `ContextMenu.svelte` draw `cmdr-menu`'s rows in the page: the in-window menu bar with its flyouts
+(Windows and Linux), Windows' right-click menus, and the browser demo's macOS bar and menus. Every value is a menu token
+(`apps/desktop/src/app-menu.css`), keyed on `data-look`: the house look by default, Windows 11's WinUI look on Windows,
+light, dark, reduced transparency, and contrast themes.
+
+**Surface:** the menu tokens' fill, tint, blur, 1px stroke, 8px corners, and shadow on Windows (the glass tokens in the
+house look); 2px of block padding; a 96px floor on Windows. Fixed-positioned, kept inside the window: a flyout or
+submenu flips or scrolls at the edge, a context menu flips on either axis around the pointer.
+
+**Rows:** 4px rounded rows inset 4px (Windows), the check or radio glyph column (28px on Windows, collapsed in a menu
+without one; always reserved in the house look), the label, the shortcut 24px after it in secondary text at caption
+size, and the submenu chevron. A context menu's header line names what it acts on, in caption-size secondary text.
+
+**States:** the pointer's row takes the hover fill; the keyboard's row takes WinUI's system focus visual (a 2px outer
+and 1px inner ring) and no fill on Windows, the hover fill in the house look; a submenu row whose submenu is open keeps
+its own fill. Disabled rows and their shortcuts take the disabled text color. No motion.
+
+**Access keys:** underlined letters (Windows and Linux), shown by the platform's keyboard-cue rule; a label without its
+letter carries "(B)" after it.
+
+**Main-menu button:** `MainMenuButton.svelte`, the three-line `menu` glyph at 16px in a borderless button (4px corners,
+the new-tab button's hover fill), last in the right pane's tab row and the viewer's toolbar. It holds the bar's menus as
+submenus where no bar shows: GNOME's main menu, or the stand-in for a bar the user hid. Its menu hangs under it, flipped
+to end at its trailing edge, on the context-menu surfaces.
+
+Behavior, the keys, and the API: `apps/desktop/src/lib/ui/DETAILS.md` § Command menus.
 
 ### Info glyph (app)
 

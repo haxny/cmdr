@@ -17,7 +17,9 @@
 
 #![cfg(feature = "virtual-mtp")]
 
-use std::path::{Path, PathBuf};
+use cmdr_fs::app_path;
+use cmdr_fs::app_path::AppPath;
+use std::path::Path;
 use std::sync::Arc;
 
 use crate::file_system::volume::manager::get_volume_manager;
@@ -120,15 +122,15 @@ async fn mtp_scan_uses_oracle_on_hit_skips_list_directory() {
     // Sanity-check the oracle gate. Without this, an unrelated regression in
     // `listing_watch_coverage` would make the test claim the wrong cause.
     assert_eq!(
-        vol.listing_watch_coverage(Path::new("/DCIM")),
+        vol.listing_watch_coverage(app_path!("/DCIM")),
         WatchCoverage::EveryWriter,
         "virtual device must report connected (listing covered)"
     );
 
-    let paths = vec![
-        PathBuf::from("/DCIM/a.jpg"),
-        PathBuf::from("/DCIM/b.jpg"),
-        PathBuf::from("/DCIM/c.jpg"),
+    let paths = [
+        app_path!("/DCIM/a.jpg").to_owned(),
+        app_path!("/DCIM/b.jpg").to_owned(),
+        app_path!("/DCIM/c.jpg").to_owned(),
     ];
 
     testing::reset_list_directory_call_count();
@@ -163,7 +165,7 @@ async fn mtp_scan_cold_cache_still_uses_parent_grouping() {
     // Walk root first so `/Documents` and `/DCIM` are in the path-handle cache
     // before the scan, keeping a heal listing out of what the cell measures.
     // We don't care about the entries here, just the side effect on the cache.
-    let root = vol.list_directory(Path::new("/"), None).await.expect("listing /");
+    let root = vol.list_directory(app_path!("/"), None).await.expect("listing /");
     assert!(
         root.iter().any(|e| e.name == "Documents") && root.iter().any(|e| e.name == "DCIM"),
         "expected Documents/ and DCIM/ at root of virtual device fixture"
@@ -174,11 +176,11 @@ async fn mtp_scan_cold_cache_still_uses_parent_grouping() {
     // and `/DCIM`, so we clear that cache below before the actual scan to
     // ensure the cold path runs.
     let documents = vol
-        .list_directory(Path::new("/Documents"), None)
+        .list_directory(app_path!("/Documents"), None)
         .await
         .expect("listing /Documents");
     let dcim = vol
-        .list_directory(Path::new("/DCIM"), None)
+        .list_directory(app_path!("/DCIM"), None)
         .await
         .expect("listing /DCIM");
     assert!(
@@ -201,13 +203,13 @@ async fn mtp_scan_cold_cache_still_uses_parent_grouping() {
     // 4 children under /Documents (duplicates are intentional: even a
     // 100-photo-pick should produce one parent listing, not 100), 2 under
     // /DCIM. Total: 6 input paths, 2 unique parents.
-    let paths = vec![
-        PathBuf::from("/Documents/report.txt"),
-        PathBuf::from("/Documents/notes.txt"),
-        PathBuf::from("/Documents/report.txt"),
-        PathBuf::from("/Documents/notes.txt"),
-        PathBuf::from("/DCIM/photo-001.jpg"),
-        PathBuf::from("/DCIM/photo-001.jpg"),
+    let paths = [
+        app_path!("/Documents/report.txt").to_owned(),
+        app_path!("/Documents/notes.txt").to_owned(),
+        app_path!("/Documents/report.txt").to_owned(),
+        app_path!("/Documents/notes.txt").to_owned(),
+        app_path!("/DCIM/photo-001.jpg").to_owned(),
+        app_path!("/DCIM/photo-001.jpg").to_owned(),
     ];
 
     let result = vol
@@ -221,7 +223,7 @@ async fn mtp_scan_cold_cache_still_uses_parent_grouping() {
         "expected exactly 2 MtpVolume::list_directory calls (one per unique parent)"
     );
     // Sanity: every unique input resolved.
-    let unique_inputs: std::collections::HashSet<&Path> = paths.iter().map(|p| p.as_path()).collect();
+    let unique_inputs: std::collections::HashSet<&AppPath> = paths.iter().map(|p| &**p).collect();
     assert_eq!(
         result.per_path.len(),
         unique_inputs.len(),
@@ -249,7 +251,7 @@ async fn mtp_batch_scan_stops_when_it_is_told_to() {
     get_volume_manager().register(&vid, vol.clone() as Arc<dyn Volume>);
     // MTP resolves a path through a cache that browsing populates, so walk root
     // first or `/DCIM` isn't addressable yet.
-    vol.list_directory(Path::new("/"), None).await.expect("listing /");
+    vol.list_directory(app_path!("/"), None).await.expect("listing /");
 
     cmdr_fs::volume::conformance::assert_batch_scan_stops_when_told(vol.as_ref(), Path::new("/DCIM")).await;
 
@@ -265,7 +267,7 @@ async fn mtp_batch_scan_asks_its_boundary_inside_the_walk() {
     let fixture = connect_virtual_device().await;
     let (vol, vid) = (Arc::clone(&fixture.volume), fixture.volume_id.clone());
     get_volume_manager().register(&vid, vol.clone() as Arc<dyn Volume>);
-    vol.list_directory(Path::new("/"), None).await.expect("listing /");
+    vol.list_directory(app_path!("/"), None).await.expect("listing /");
 
     cmdr_fs::volume::conformance::assert_batch_scan_asks_inside_the_walk(vol.as_ref(), Path::new("/DCIM"), 3).await;
 

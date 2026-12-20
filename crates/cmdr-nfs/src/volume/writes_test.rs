@@ -4,7 +4,6 @@
 
 use std::collections::VecDeque;
 use std::ops::ControlFlow;
-use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -92,8 +91,8 @@ async fn over_pipe(fake: &FakeNfs) -> NfsVolume {
     .expect("the fake mounts")
 }
 
-fn at(volume: &NfsVolume, remote: &str) -> PathBuf {
-    PathBuf::from(format!("{}{remote}", volume.root().display()))
+fn at(volume: &NfsVolume, remote: &str) -> cmdr_fs::app_path::AppPathBuf {
+    crate::volume::testing::app_path(volume, remote)
 }
 
 fn keep_going(_: StreamWriteProgress) -> ControlFlow<()> {

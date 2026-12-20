@@ -143,6 +143,10 @@
   "@licensing.error.server": {
     "sourceHash": "89870f9"
   },
+  "licensing.error.serverBusy": "The licence server is busy right now, so it couldn’t look up your code.",
+  "@licensing.error.serverBusy": {
+    "sourceHash": "947a6e2"
+  },
   "licensing.section.title": "Licence",
   "@licensing.section.title": {
     "sourceHash": "c011d60"
@@ -170,5 +174,9 @@
   "licensing.section.getLicense": "Get a licence",
   "@licensing.section.getLicense": {
     "sourceHash": "fab19d3"
+  },
+  "licensing.section.commercialNeeded": "Using Cmdr for work, including a job, contract work, or your own business, needs a commercial licence. You can try it at work for up to 14 days first.",
+  "@licensing.section.commercialNeeded": {
+    "sourceHash": "a3d7314"
   }
 }

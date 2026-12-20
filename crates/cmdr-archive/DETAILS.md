@@ -63,6 +63,10 @@ the source's metadata"). It maps the archive-native core (`ArchiveIndex` / `Arch
 `ArchiveError`) onto `FileEntry` / `VolumeReadStream` / `VolumeError`, and holds an `Arc<dyn Volume>` **parent** (the
 volume physically storing the `.zip`), the archive path, the display name, and an `Arc<ArchiveIndexCache>`.
 
+**The namer is the format's, not the kind's**: `Volume::namer` answers `ArchiveFormat::namer` (a 7z stores UTF-16 names,
+a zip or tar bytes), where `BackendKind::Archive` alone would say bytes for all three. The operation log reads a
+pre-escape row on this volume through it.
+
 **The parent seam.** Two answers a read-only archive can't give itself come from the parent:
 
 - `lane_key()` returns `parent.lane_key()` — archive work must share the physical device's serialization lane (a zip on
@@ -76,17 +80,43 @@ volume physically storing the `.zip`), the archive path, the display name, and a
 `parent.supports_local_fs_access()` (§ "Remote-backed archives (read path)"). The index and reader are unchanged either
 way — both already speak `dyn ArchiveByteSource`.
 
-**Path namespace.** `root()` is the real `.zip` path and inner entries join under it, so `/path/to/foo.zip/inner`
-renders transparently (the FE splits on `/`). `inner_path()` maps a volume-namespace path back to the index key: it
-strips the archive-path prefix (the FE sends full absolute paths), accepts an already-inner relative path, and treats an
-empty path / `.` as the root `""`. `node_to_entry` builds each `FileEntry`'s full path as `archive_path/inner`; the root
-node (`""`) carries the archive's own file name and path. `ArchiveNode::modified` is Unix seconds, matching `FileEntry`
-(a negative timestamp is dropped), and it's the only date a member carries (`supported_dates` keeps the trait's
-Modified-only default). `FileEntry` has no `encrypted` field, so `index()` is `pub`: a host caller that must name
-encryption (the Ask Cmdr `inspect_file` tool) queries the same cached `ArchiveIndex` the listing maps from (`get` /
-`list` / `has_encrypted_entries`, keyed by the inner path `archive_boundary_candidate` splits off), so the two never
-disagree. For 7z the per-entry flag is derived from the entry's block: an `AES256_SHA256` coder in its chain
-(`sevenz.rs`); an entry with no block (a directory, an empty file) is never flagged.
+**Path namespace.** `root()` is the `.zip`'s app path (an `AppPathBuf`) and inner entries join under it by the app
+path's own arithmetic (`src/volume_paths.rs`), so `/path/to/foo.zip/inner` renders transparently (the FE splits on `/`),
+a remote `sftp://…/a.zip` keeps its `//`, and a Windows `C:/x/a.zip` never gains a `\`. `inner_path()` maps a
+volume-namespace path back to the index key: it strips the archive-path prefix (the FE sends full absolute paths), and
+for a bridge caller also accepts an already-inner relative path and an empty path / `.` as the root `""`.
+`node_to_entry` builds each `FileEntry`'s full path as `archive_path/inner`; the root node (`""`) carries the archive's
+own filename and path.
+
+- **Two constructors** (Decision/Why: the wave-B rule, no `pub` signature change while other crates call it):
+  `ArchiveVolume::new_at(parent, AppPathBuf, …)` is the typed one, `pub` since the app's routing seam went typed (10c;
+  the surface ceiling rose by this one item), and `ArchiveVolume::new(parent, PathBuf, …)` stays for the `std::path`
+  callers (`cmdr-operations`' `fresh_validate` and tests, the app's backend suites): it keeps the `PathBuf` as the
+  native backing file exactly as given and takes its app spelling through the bridge, so `root()` and every row keep
+  their text (pinned by `the_std_path_constructor_keeps_its_spelling_and_takes_relative_inner_paths`). It goes when
+  those callers switch (the operations engine, 10d's suites).
+- **The local backing file crosses to the OS once**, at construction (`native`, from `AppPath::to_native` through
+  `boundary::native_of`; a browser build answers `NotLocal`): the `std::fs` stat and `pread` source of the local fast
+  path and the content watch's `notify` arm read it. A refusal is kept and answered at the first local read, ❌ never a
+  fallback to the app text. A remote archive's cache key is its app path (`ArchiveIndexCache::index_for_source`).
+- **Two shapes keep `Path`'s answer, so the wire stays byte-identical on macOS and Linux**: a non-canonical path (only
+  the bridge makes one: `new`'s `PathBuf`, a caller's relative or `//` text) and text holding an escape code point (a
+  name that isn't valid UTF-8, whose row is spelled lossily until escapes go live). `volume_paths.rs` routes both
+  through `std_view` (`volume.rs`), the crate's one `as_std_legacy`; the typed arithmetic answers every canonical,
+  escape-free path. Verified by a differential run of `main`'s bodies against these (3,873,528 generated cases: root
+  rows, entry rows, `NotFound` text, sequential-extract `source_path`s, and `inner_path`; 0 differences, 2026-11-21).
+- **What still bridges, and who takes it** (`app-path-std-bridge` counts six): `new`'s one `legacy_unchecked` (its
+  callers' conversions), `std_view` and its way back `from_std_view` (the bridge shapes above, plus two seams that still
+  speak `std::path`: the transfer engine's `ScanRecorder`, `record_subtree`'s one crossing, and the listing host's
+  `refresh_archive_listings`, which the content watch names the archive to; they go when those seams take app paths and
+  the bridge is deleted), and `volume_test.rs`' two relative-spelling cells (the bridge's deletion turns them into
+  refusal pins). `ArchiveNode::modified` is Unix seconds, matching `FileEntry` (a negative timestamp is dropped), and
+  it's the only date a member carries (`supported_dates` keeps the trait's Modified-only default). `FileEntry` has no
+  `encrypted` field, so `index()` is `pub`: a host caller that must name encryption (the Ask Cmdr `inspect_file` tool)
+  queries the same cached `ArchiveIndex` the listing maps from (`get` / `list` / `has_encrypted_entries`, keyed by the
+  inner path `archive_boundary_candidate` splits off), so the two never disagree. For 7z the per-entry flag is derived
+  from the entry's block: an `AES256_SHA256` coder in its chain (`sevenz.rs`); an entry with no block (a directory, an
+  empty file) is never flagged.
 
 **Streaming reads.** `open_read_stream` / `open_read_stream_at_offset` parse the index (cached) and open the byte source
 on `spawn_blocking`, then wrap `ArchiveEntryReader` as an `ArchiveVolumeReadStream`. A compressed entry has no random
@@ -180,10 +210,11 @@ mount — but reading it that way defeats the direct connection and can block on
 forces the read through the parent volume.
 
 **The bridge (`VolumeByteSource`, `src/volume_streams.rs`).** The core's `ArchiveByteSource::read_at` is blocking (the
-parse and every decompress run on `spawn_blocking`), but `Volume::read_range` is async. `VolumeByteSource` captures the
-tokio runtime handle at construction (on the async executor, in `open_remote_source`) and `block_on`s the parent's
-`read_range` inside the blocking read. Sound because `read_at` only ever runs on a `spawn_blocking` thread (never a
-runtime worker), so `block_on` doesn't reenter the executor — the same bridge the viewer's archive extractor uses. It
+parse and every decompress run on the host runtime's blocking pool), but `Volume::read_range` is async.
+`VolumeByteSource` holds the host's runtime (`host.runtime()`, handed in by `open_remote_source`, never an ambient
+`Handle::current()`) and `block_on`s the parent's `read_range` inside the blocking read. In the browser build, where a
+page can't block, it answers `NotSupported`. Sound because `read_at` only ever runs on a `spawn_blocking` thread (never
+a runtime worker), so `block_on` doesn't reenter the executor: the same bridge the viewer's archive extractor uses. It
 clamps requests to the known size so rc-zip's read-ahead past EOF doesn't ask the backend for absent bytes.
 
 **One tail read for the central directory (`TailCachedSource`, `src/read/source.rs`).** rc-zip's sans-IO fsm finds the
@@ -306,25 +337,30 @@ open alone. A missing later part doesn't block the listing; reading an entry tha
 next read (every read re-gathers) but not in a cached listing. Mechanics: `src/read/DETAILS.md` § "RAR (libarchive
 FFI)".
 
-## Routing and lifecycle (`src/boundary.rs` + `VolumeManager::resolve`)
+## Routing and lifecycle (`src/boundary.rs` + `src/boundary_on_parent.rs` + `VolumeManager::resolve`)
 
 An `ArchiveVolume` is never constructed here directly in production — it's minted on demand by
 `VolumeManager::resolve(volume_id, path)` when a path crosses a `.zip` boundary. The detector is `src/boundary.rs`:
 
 - **Two tiers.** `archive_boundary_candidate` (in `cmdr_fs::archive_format`, so the listing engine asks it without
   depending on this crate) is a pure string split (extension-only, leftmost `.zip` component wins so a nested
-  `a.zip/b.zip` treats the inner as a plain file — nested archives are out of scope). `confirm_archive_boundary` adds
-  the I/O: the component must be a real FILE (a directory named `foo.zip` loses to normal navigation) whose first bytes
-  are a zip signature (a mislabeled file isn't routed). Extension-only feeds `FileEntry.is_archive` at listing time (no
-  per-entry byte read — that's a round-trip-per-file on a remote backend); confirm runs once at navigation time.
-- **Confirm is parent-aware, so `resolve` is `async`.** `confirm_archive_boundary` is `std::fs`-only, so it can confirm
-  only a LOCAL parent. For a REMOTE parent (direct SMB / MTP), the `.zip` isn't reachable through the local filesystem,
-  so `VolumeManager::resolve` confirms through the parent volume's OWN I/O
-  (`apps/desktop/src-tauri/src/file_system/volume/manager/archive_routing.rs`'s `confirm_remote_archive_boundary`):
-  `parent.get_metadata(zip)` (must be a file, not a directory) plus a four-byte `parent.read_range(zip, 0, 4)` sniffed
-  with the SAME `bytes_start_with_zip_signature` predicate the local path uses — one shared detector, never forked.
-  `resolve` picks local-vs-remote confirm by `parent.supports_local_fs_access()`, keeping the local path's zero-I/O fast
-  filter (no archive-extension component ⇒ no I/O at all) byte-identical.
+  `a.zip/b.zip` treats the inner as a plain file; nested archives are out of scope, getcmdr/cmdr#1549). Listing one
+  (Enter on its row, which reads as an archive) answers the typed `VolumeError::NestedArchive`, never `NotFound`
+  (`ArchiveVolume::unlistable`), so the pane says why it can’t open. `confirm_archive_boundary` adds the I/O: the
+  component must be a real FILE (a directory named `foo.zip` loses to normal navigation) whose first bytes are a zip
+  signature (a mislabeled file isn't routed). Extension-only feeds `FileEntry.is_archive` at listing time (no per-entry
+  byte read — that's a round-trip-per-file on a remote backend); confirm runs once at navigation time.
+- **Confirm is parent-aware, so `resolve` is `async`, and this crate owns both halves.** `confirm_archive_boundary` is
+  `std::fs`-only, so it can confirm only a LOCAL parent. For a REMOTE parent (direct SMB / MTP, a restic snapshot), the
+  `.zip` isn't reachable through the local filesystem, so `confirm_remote_archive_boundary`
+  (`src/boundary_on_parent.rs`) confirms through the parent volume's OWN I/O: `parent.get_metadata(zip)` (must be a
+  file, not a directory) plus a `parent.read_range(zip, 0, ARCHIVE_MAGIC_PREFIX_LEN)` (512 bytes, one tar block) sniffed
+  with the SAME `bytes_match_archive_magic` predicate the local path uses: one shared detector, never forked.
+  `confirm_archive_boundary_on_parent` picks between them by `parent.supports_local_fs_access()`, keeping the local
+  path's zero-I/O fast filter (no archive-extension component ⇒ no I/O at all). The host's `VolumeManager` keeps only
+  what needs its registry (minting and registering the `ArchiveVolume`, the LRU, the content watch and its coverage
+  probe, the archive-in-snapshot nesting, the route dispatcher); its `resolve` and both boundary predicates are thin
+  calls into these two functions. Tests: `src/boundary_on_parent_test.rs`, on `InMemoryVolume` parents.
   - **Refuse-typed when the primitive is missing.** If `read_range` is `NotSupported` (a backend without a positioned
     read) or hits a transient remote fault, we can't rule the file out, so we route it anyway. The archive layer then
     re-attempts the read while parsing and surfaces a clean typed "unreadable archive" (`NotSupported`/`IoError` →
@@ -348,15 +384,31 @@ An `ArchiveVolume` is never constructed here directly in production — it's min
     `RemoteRoot::to_remote_path`), and `sftp:/a` and `sftp://a` have identical components. Only the frontend, which does
     string arithmetic on the path, could see the difference. ❗ That also means a `PathBuf` assertion can't defend the
     spelling — a regression test has to compare `to_str()`.
+- **The host's routing confirms typed**: `confirm_archive_boundary_on_parent`, `confirm_remote_archive_boundary`, and
+  `confirm_archive_boundary_at` (the sync local confirm, for `resolve_local_only` and the location resolver) take app
+  paths, and `ArchiveVolume::new_at` is the constructor the route mints with; the `std::path` forms of those three are
+  gone from the surface. The other typed forms (`path_crosses_archive_boundary_at`, `path_is_inside_archive_at`,
+  `path_targets_archive_file_at`) stay `pub(crate)` beside their `std::path` twins (tested here, `expect(dead_code)`
+  outside tests): the crate's surface cap (`index-crate-isolation`) has no headroom, so each turns `pub` with the
+  consumer that switches to it (the operations engine), as its old form goes. The typed split
+  (`cmdr_fs::archive_format`'s `archive_boundary_candidate_at`, beside the `std::path` split, so the browser demo asks
+  it too) reads the canonical twin's text left to right, root included, as the `std::path` split reads components, and
+  reads each name as its native text (`archive_name_text`: a byte-escaped name is checked by its decoded bytes, so a
+  name that isn't UTF-8 is never an archive). The local confirm opens the archive through `native_of`. Agreement with
+  the `std::path` split is the same differential run's (every canonical generated path, 0 differences), with one
+  deliberate exception set aside: a match INSIDE the root (`sftp://box.zip/…`, a POSIX-host `//srv/share.zip/…` read as
+  a UNC root) splits `None`, where the `std::path` split answered the root text, which names no file, so its confirm
+  answered `None` too. Pinned by `archive_format.rs`'
+  `the_typed_split_takes_the_first_archive_name_and_keeps_a_remote_root_spelled_exactly`.
 - **`SUPPORTED_ARCHIVE_EXTENSIONS` is the one source of truth** shared by `is_archive` and boundary detection; confirm's
   magic check carries a sibling signature per format.
 - **Write-routing reuses the same parent-aware confirm.** The write seams (delete / rename / create / copy-out-source)
   don't `resolve` — they need only a yes/no "is this archive-inner?" — so they call
   `VolumeManager::path_is_inside_archive` / `path_crosses_archive_boundary` (in
   `apps/desktop/src-tauri/src/file_system/volume/manager/`), the async siblings of the `std::fs`-only `src/boundary.rs`
-  predicates. Same `supports_local_fs_access()` fork, same `confirm_remote_archive_boundary` for a remote parent.
-  Without them a write inside a remote zip falls through to the parent volume and errors; see
-  `crates/cmdr-operations/DETAILS.md` for the "Reaching the edit driver: parent-aware write-routing" section.
+  predicates, both over `confirm_archive_boundary_on_parent`. Without them a write inside a remote zip falls through to
+  the parent volume and errors; see `crates/cmdr-operations/DETAILS.md` for the "Reaching the edit driver: parent-aware
+  write-routing" section.
 
 **resolve returns the FULL path, unchanged.** The decision (over returning a stripped inner path): `ArchiveVolume`
 already maps a volume-namespace path to its inner key via `inner_path()`, `node_to_entry` builds full paths, and
@@ -392,8 +444,12 @@ absolute-path prefix stripping, the progress tick, the cancelable-listing defaul
 tail, concurrent two-entry reads, `scan_for_copy` (subtree / single file / missing), every-mutation-unsupported (incl.
 the `create_directory_all` guard), encrypted/corrupt/non-zip typed errors through the `Volume` API, the parent
 `lane_key` / `get_space_info` delegation, and the capability flags. It uses the shared `src/test_fixtures.rs` builders
-(at the archive root). `src/boundary.rs` tests the per-format magic (incl. plain-tar ustar-at-257) and the
-double-extension split. The reading-core, mutation, and watch tests live with their modules.
+(at the archive root), and names entries through `src/testing.rs`'s `at` (a typed join under a root, so a test never
+hands a volume a native or relative spelling). `src/boundary_test.rs` tests the per-format magic (incl. plain-tar
+ustar-at-257), the double-extension split, and the typed split's agreement with the `std::path` one;
+`src/boundary_on_parent_test.rs` the parent-aware confirm (the local-or-remote fork, a folder named `foo.zip`, a
+mislabeled file, and the sniff's refuse-typed routing on a missing primitive or a transient fault). The reading-core,
+mutation, and watch tests live with their modules.
 
 ## Left for later
 

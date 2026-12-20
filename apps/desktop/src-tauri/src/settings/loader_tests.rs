@@ -151,6 +151,13 @@ fn restricted_window_settings_carry_the_pinned_ui_language() {
 }
 
 #[test]
+fn restricted_window_settings_carry_the_menu_bar_choice() {
+    // The viewer draws its own menu bar off macOS, or a main-menu button where the user hid it.
+    let parsed = parse_restricted_window_settings(r#"{ "appearance.menuBar": "hidden" }"#);
+    assert_eq!(parsed.appearance_menu_bar.as_deref(), Some("hidden"));
+}
+
+#[test]
 fn operation_log_recording_defaults_on_and_reads_an_explicit_off() {
     // The store is sparse: an untouched switch is absent and means on, and so does a file we can't read.
     assert!(parse_operation_log_enabled("{}"));
@@ -229,6 +236,7 @@ fn restricted_window_settings_missing_keys_are_none() {
     assert_eq!(parsed.appearance_file_size_format, None);
     // `None` here means `'system'`: follow the OS, which is the registry default.
     assert_eq!(parsed.appearance_language, None);
+    assert_eq!(parsed.appearance_menu_bar, None);
 }
 
 #[test]
@@ -407,4 +415,26 @@ fn the_security_log_reads_as_on_unless_the_file_says_false() {
     assert!(parse_security_log_enabled(r#"{ "securityLog.enabled": "no" }"#));
     assert!(parse_security_log_enabled(r#"{ "securityLog.enabled": true }"#));
     assert!(!parse_security_log_enabled(r#"{ "securityLog.enabled": false }"#));
+}
+
+/// The folder settings the backend reads hold app paths as the person picked them,
+/// and the loader hands each through byte for byte, trailing `/` included: the
+/// app-path type normalizes at use, ❌ never in the stored settings. #1225.
+#[test]
+fn media_index_folder_settings_keep_their_bytes() {
+    let folders = [
+        "/Users/test_user_1/photos/",
+        "/Users/test_user_1/a b/c-d",
+        "/srv/a\\b/c:d",
+        "/Users/test_user_1/cafe\u{0301}",
+        "smb://testnas.local/share/x",
+    ];
+    let json = serde_json::json!({
+        "mediaIndex.alwaysIndexFolders": folders,
+        "mediaIndex.excludedFolders": folders,
+    })
+    .to_string();
+    let settings = parse_settings(&json).expect("parses");
+    assert_eq!(settings.media_index_always_index_folders, folders);
+    assert_eq!(settings.media_index_excluded_folders, folders);
 }

@@ -16,6 +16,7 @@
 //! length full of the wrong bytes is a data-loss bug that an `exists()`
 //! assertion reports as a pass.
 
+use cmdr_fs::app_path::AppPath;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::Arc;
@@ -30,7 +31,7 @@ use super::network_gated_source_test_support::{CANCEL_PAYLOAD_BYTES, gated_uploa
 use crate::operations_host::app_engine;
 use crate::test_support::TestDir;
 use cmdr_fs::ignore_poison::IgnorePoison;
-use cmdr_local::LocalPosixVolume;
+use cmdr_local::LocalVolume;
 use cmdr_operation_log::types::Initiator;
 use cmdr_operations::Operations;
 use cmdr_operations::testing::CollectorEventSink;
@@ -97,7 +98,7 @@ pub(super) fn sha256(bytes: &[u8]) -> String {
 /// (which is what a copy uses), so the check covers the same machinery.
 pub(super) async fn read_all(volume: &dyn Volume, path: &Path) -> Vec<u8> {
     let mut stream = volume
-        .open_read_stream(path)
+        .open_read_stream(&AppPath::legacy_unchecked(path))
         .await
         .unwrap_or_else(|e| panic!("reading {} back: {e:?}", path.display()));
     let mut out = Vec::new();
@@ -136,7 +137,7 @@ fn collect_fingerprint<'a>(
 ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
     Box::pin(async move {
         let entries = volume
-            .list_directory(dir, None)
+            .list_directory(&AppPath::legacy_unchecked(dir), None)
             .await
             .unwrap_or_else(|e| panic!("listing {}: {e:?}", dir.display()));
         for entry in entries {
@@ -158,12 +159,12 @@ fn collect_fingerprint<'a>(
 /// shared export as it found it.
 pub(super) fn clean_deep<'a>(volume: &'a dyn Volume, dir: &'a Path) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
     Box::pin(async move {
-        if let Ok(entries) = volume.list_directory(dir, None).await {
+        if let Ok(entries) = volume.list_directory(&AppPath::legacy_unchecked(dir), None).await {
             for entry in entries {
                 clean_deep(volume, &dir.join(&entry.name)).await;
             }
         }
-        let _ = volume.delete(dir).await;
+        let _ = volume.delete(&AppPath::legacy_unchecked(dir)).await;
     })
 }
 
@@ -180,7 +181,7 @@ fn staging_leftovers(entries: &[cmdr_fs::entry::FileEntry]) -> Vec<String> {
 /// Asserts nothing of Cmdr's own scratch survives at `dir`.
 pub(super) async fn assert_no_staging_litter(volume: &dyn Volume, dir: &Path, what: &str) {
     let entries = volume
-        .list_directory(dir, None)
+        .list_directory(&AppPath::legacy_unchecked(dir), None)
         .await
         .unwrap_or_else(|e| panic!("listing {} after {what}: {e:?}", dir.display()));
     let litter = staging_leftovers(&entries);
@@ -336,7 +337,7 @@ pub(super) async fn start_copy_by_id(
         .start_volume_copy(
             events,
             source_volume_id,
-            source_paths,
+            cmdr_operations::testing::app_paths_of(source_paths),
             dest_volume_id,
             dest_path,
             config,
@@ -422,12 +423,12 @@ async fn seed_remote_tree(volume: &dyn Volume, root: &Path) {
         let path = root.join(relative);
         if let Some(parent) = path.parent() {
             volume
-                .create_directory_all(parent)
+                .create_directory_all(&AppPath::legacy_unchecked(parent))
                 .await
                 .unwrap_or_else(|e| panic!("making {} on the server: {e:?}", parent.display()));
         }
         volume
-            .create_file(&path, &self_describing_bytes(len, relative))
+            .create_file(&AppPath::legacy_unchecked(&path), &self_describing_bytes(len, relative))
             .await
             .unwrap_or_else(|e| panic!("seeding {} on the server: {e:?}", path.display()));
     }
@@ -457,7 +458,7 @@ fn expected_tree_lines() -> Vec<String> {
 pub(super) async fn a_directory_tree_lands_intact_on_the_server(remote: Arc<dyn Volume>, dir: PathBuf) {
     let local_dir = TestDir::new("network_tree_onto_server");
     seed_local_tree(&local_dir.join("tree"));
-    let local: Arc<dyn Volume> = Arc::new(LocalPosixVolume::local_folder(
+    let local: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
         "Local",
         &*local_dir,
         crate::volume_host::host(),
@@ -523,7 +524,7 @@ pub(super) async fn a_seeded_tree_lands_intact_off_the_server(remote: Arc<dyn Vo
     );
 
     let local_dir = TestDir::new("network_tree_off_server");
-    let local: Arc<dyn Volume> = Arc::new(LocalPosixVolume::local_folder(
+    let local: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
         "Local",
         &*local_dir,
         crate::volume_host::host(),
@@ -607,7 +608,7 @@ pub(super) async fn a_cancelled_upload_leaves_nothing_behind(remote: Arc<dyn Vol
     );
 
     let entries = remote
-        .list_directory(&dir, None)
+        .list_directory(&AppPath::legacy_unchecked(&dir), None)
         .await
         .unwrap_or_else(|e| panic!("listing {} after the cancel: {e:?}", dir.display()));
     let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
@@ -636,13 +637,13 @@ pub(super) async fn an_overwrite_answer_replaces_the_destination_bytes(remote: A
     let old = self_describing_bytes(40_000, "the-old-bytes");
     let new = self_describing_bytes(180_000, "the-new-bytes");
     remote
-        .create_file(&dir.join("target.bin"), &old)
+        .create_file(&AppPath::legacy_unchecked(&dir.join("target.bin")), &old)
         .await
         .expect("seeding the destination file on the server");
 
     let local_dir = TestDir::new("network_overwrite_answer");
     std::fs::write(local_dir.join("target.bin"), &new).expect("seeding the local file");
-    let local: Arc<dyn Volume> = Arc::new(LocalPosixVolume::local_folder(
+    let local: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
         "Local",
         &*local_dir,
         crate::volume_host::host(),
@@ -697,12 +698,12 @@ pub(super) async fn an_overwrite_answer_replaces_the_destination_bytes(remote: A
 pub(super) async fn a_pre_existing_destination_still_probes_each_name(remote: Arc<dyn Volume>, dir: PathBuf) {
     let landing = dir.join("landing");
     remote
-        .create_directory_all(&landing)
+        .create_directory_all(&AppPath::legacy_unchecked(&landing))
         .await
         .expect("making the destination folder on the server");
     let kept = self_describing_bytes(30_000, "the-file-the-user-already-had");
     remote
-        .create_file(&landing.join("keepme.bin"), &kept)
+        .create_file(&AppPath::legacy_unchecked(&landing.join("keepme.bin")), &kept)
         .await
         .expect("seeding the pre-existing destination file");
 
@@ -712,7 +713,7 @@ pub(super) async fn a_pre_existing_destination_still_probes_each_name(remote: Ar
         std::fs::write(local_dir.join(name), self_describing_bytes(len, name))
             .unwrap_or_else(|e| panic!("seeding {name}: {e:?}"));
     }
-    let local: Arc<dyn Volume> = Arc::new(LocalPosixVolume::local_folder(
+    let local: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
         "Local",
         &*local_dir,
         crate::volume_host::host(),
@@ -796,7 +797,7 @@ pub(super) async fn awkward_names_survive_a_round_trip(remote: Arc<dyn Volume>, 
     // silently drops a file the user very much still owns.
     std::fs::write(source_root.join("nothing at all.bin"), b"").expect("seeding the empty file");
 
-    let source: Arc<dyn Volume> = Arc::new(LocalPosixVolume::local_folder(
+    let source: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
         "Local",
         &*out_dir,
         crate::volume_host::host(),
@@ -823,7 +824,7 @@ pub(super) async fn awkward_names_survive_a_round_trip(remote: Arc<dyn Volume>, 
     );
 
     let back_dir = TestDir::new("network_awkward_names_back");
-    let back: Arc<dyn Volume> = Arc::new(LocalPosixVolume::local_folder(
+    let back: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
         "Local",
         &*back_dir,
         crate::volume_host::host(),

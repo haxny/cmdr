@@ -58,7 +58,8 @@ Here, because the answer is yes:
   answered the named login with a guest session, else `NeedsCredentials` (`reconnect::credentials_refusal_state`), so
   the pane names what Cmdr refused.
 - `try_list_shares_as_guest` / `try_list_shares_authenticated` — one connect and one `list_shares`, nothing else.
-- `ShareInfo` / `AuthMode` / `ShareListResult` / `ShareListError` — what a listing attempt produced.
+- `ShareInfo` / `AuthMode` / `ShareListResult` / `ShareListError` — what a listing attempt produced. `ShareListError`
+  lives in `cmdr_fs::share_list` (a share list on the app's `network` volume refuses with it) and is re-exported here.
 
 In the app, because the answer is no:
 
@@ -189,12 +190,12 @@ on", not by watching a number.
   `resume` (how a held handle waits for the session after the one it lost), `scan`, `scan_pool`, `transfer_session` (the
   extra session byte-moving calls ride), `dfs_links` (any call through a DFS link inside the share), `link_watch` (a
   shown link's own watch), `watcher`, `foreground_yield`, `links` (what a stat reads as through a link), `slow_calls`
-  (the rolled-up `warn` for a metadata call the server held over a second), `attributes` (Hidden and Locked by path),
-  `xattrs` (`Volume`'s xattr methods, over named streams), `apple_double` (a deleted file's `._` sidecar), and the
-  stateless `mapping`. Splitting further needs a responsibility you can name the same way; a line count is not one.
-  `e5ea10d02` reverted four splits invented to satisfy the counter, and every one of them had widened a visibility or
-  torn a struct from its trait impl to do it. These carry the same `pub(super)` the crate already used and leave no
-  module reaching into another's internals.
+  (the rolled-up `warn` for a metadata call the server held over a second), `space_refusal` (§ "A share that refuses the
+  space query"), `attributes` (Hidden and Locked by path), `xattrs` (`Volume`'s xattr methods, over named streams),
+  `apple_double` (a deleted file's `._` sidecar), and the stateless `mapping`. Splitting further needs a responsibility
+  you can name the same way; a line count is not one. `e5ea10d02` reverted four splits invented to satisfy the counter,
+  and every one of them had widened a visibility or torn a struct from its trait impl to do it. These carry the same
+  `pub(super)` the crate already used and leave no module reaching into another's internals.
 - **`volume/foreground_yield.rs` answers "should a background transfer stand aside?" from the WORK, not the transport.**
   MTP has an explicit holder for its single scarce USB pipe; SMB frames just interleave over a connection, so there is
   nothing on the transport to count. It survives the transfer session because the copy and the pane still share the link
@@ -447,12 +448,15 @@ from byte 0. Now each carries on, on the next session, from where it was (`resum
 
 ## Scanning: where the copy scan asks whether to carry on
 
-`scan_recursive` threads a `cmdr_fs::volume::ScanBoundary` and asks it at three places: once before the top-level stat,
-`dir()` before every directory listing, and `file()` on every leaf. It walks in share-relative paths but hands the
-boundary each entry under the CALLER's path (`caller_path`, carried down beside `smb_path`), which is what the transfer
-tree's recorder places entries by (`crates/cmdr-fs/DETAILS.md` § "The recorder"). That is what a person's Cancel and
-Pause reach, and before it existed the whole batch scan was one uninterruptible call — a wrong-share scan over a NAS
-whose disks had spun down ran to completion whatever the user pressed.
+`scan_recursive` walks off a work stack, ❌ never recursion, and asks `cmdr_fs::volume::descent::Descent` before going
+into each listed folder: its listings carry index numbers, so a Samba `loop -> ..` (listed as a plain folder) stops on
+its first lap, and depth backs it up (`cmdr-fs/DETAILS.md` § "A walk never loops through a link it can't see";
+`link_loop_integration_test.rs`). It threads a `cmdr_fs::volume::ScanBoundary` and asks it at three places: once before
+the top-level stat, `dir()` before every directory listing, and `file()` on every leaf. It walks in share-relative paths
+but hands the boundary each entry under the CALLER's path (`caller_path`, carried down beside `smb_path`), which is what
+the transfer tree's recorder places entries by (`crates/cmdr-fs/DETAILS.md` § "The recorder"). That is what a person's
+Cancel and Pause reach, and before it existed the whole batch scan was one uninterruptible call — a wrong-share scan
+over a NAS whose disks had spun down ran to completion whatever the user pressed.
 
 ❗ **`dir()` goes BEFORE the listing, never after.** A listing is the round trip, seconds of it on a cold share, so a
 boundary on its far side is a Cancel the user waits out.
@@ -668,7 +672,7 @@ right bytes in the wrong case. The fixture's Samba stores names as sent too (ver
 container, `unicode_names_integration_test.rs`, 2026-09-23). So "SMB servers use form X" is false (ERR-VETBX). The rule,
 in three parts: **use the bytes the server gave you; a foreign path resolves once, where it enters; a name Cmdr creates
 goes out composed.** Scale on that NAS (a recursive listing of `Takeout/Google Photos`, 497,120 entries, 2026-09-22):
-all 235 directory names NFC or ASCII, 712 file names NFD across six albums, and no two names colliding modulo form and
+all 235 directory names NFC or ASCII, 712 filenames NFD across six albums, and no two names colliding modulo form and
 case, so a look-alike twin is rare but not impossible.
 
 - **Server-derived paths go out byte-for-byte.** `to_smb_path` never normalizes, and `list_directory_impl` builds each
@@ -766,6 +770,13 @@ on names a path no pane has open, which leaves the listing that did change stale
 exist. Nothing else about the event path changes: it keeps the server's bytes. One implementation of the rule,
 `paths::below_share_root`, serves both this and `to_display_path`: two copies would drift, and the two directions
 disagreeing is exactly what patches a cache key nothing is watching.
+
+**Gotcha: a burst of events under one extra top-level folder after a delete is a NAS recycle bin, not a DFS prefix.**
+QNAP (`@Recycle`) and Synology (`#recycle`) move a deleted file to `<bin>/<its original path>` at the share root, so the
+watch reports the delete's mirror image (the file plus each parent folder) one folder deeper. Those are real paths: ❌
+don't strip a "leading folder" off event names. ERR-VC6Q7 read them as a DFS bug; the batches mirrored each deleted path
+exactly, on two shares alike, and a Samba `msdfs root = yes` share reports plain share-relative names (verified on Samba
+4.20 / Alpine 3.21 through smb2 0.43.1, another client's mkdir, write, rename, and delete, 2026-11-27).
 
 **An anchored mount is the SAME volume as its share.** The ID keys on `(server, port, share)` and leaves the anchor out,
 so the nested mount and the namespace root share one ID, one session, one index, and one set of saved paths, and a
@@ -1145,7 +1156,7 @@ does, measured by smb2: `~/projects-git/vdavid/smb2/docs/notes/named-streams-and
 - **A stream write moves the modification date on `streams_xattr` and not on a QNAP** (`qnap_macea`), which is why a tag
   writer skips a file already in the target state, and why the watcher's follow-up stat can't notice a tag.
 - **The watcher opts into the metadata bits** (`WatchOptions::metadata`). Another client's tag then arrives as a
-  `Modified` under the plain file name; `listings.row_xattrs_may_have_changed` is how a pane reads it again. Neither
+  `Modified` under the plain filename; `listings.row_xattrs_may_have_changed` is how a pane reads it again. Neither
   Samba tested sends the stream actions (6–8), which `watcher.rs::fold_stream_event` folds into `Modified` for a server
   that does.
 - Pinned by `xattrs_integration_test.rs` against `smb-consumer-fruit`: the shared contract, a batch's order, working
@@ -1487,17 +1498,45 @@ No fixture serves a junction.
 **Why**: it turns a path the frontend sent into the share-relative string that goes on the wire, and every way of
 GUESSING an answer for an out-of-root path put a real request at a real, wrong place. It compared the root as a raw
 STRING, so with root `/Volumes/testshare` a path under the sibling mount `/Volumes/testshare-1/x` stripped to `-1/x` — a
-legal file name on the share, which the server would happily create or delete. Anything that matched neither fell
-through to "strip the leading slash", so `/Users/me/notes.txt` went out as the share-relative `Users/me/notes.txt`.
-Matching whole path COMPONENTS (`Path::strip_prefix`) kills the first, and `VolumeError::NotFound` for the rest kills
-the second: a path that isn't on this volume genuinely isn't found there, and the caller surfaces that instead of acting
-elsewhere. `presence` maps the error to `Absent` (the honest answer to the question it was asked; a refusal or a session
-that won't clone is `Unknown`, `mapping.rs::stat_presence`), and the post-mutation listing-cache patches go through
+legal filename on the share, which the server would happily create or delete. Anything that matched neither fell through
+to "strip the leading slash", so `/Users/me/notes.txt` went out as the share-relative `Users/me/notes.txt`. Matching
+whole path COMPONENTS (`Path::strip_prefix`) kills the first, and `VolumeError::NotFound` for the rest kills the second:
+a path that isn't on this volume genuinely isn't found there, and the caller surfaces that instead of acting elsewhere.
+`presence` maps the error to `Absent` (the honest answer to the question it was asked; a refusal or a session that won't
+clone is `Unknown`, `mapping.rs::stat_presence`), and the post-mutation listing-cache patches go through
 `display_path_for`, which returns an `Option` so a write that already succeeded is never reported as failed because its
 parent path didn't convert. The Docker integration tests address the fixture share the same way production does, through
 `volume::testing::share_path` (and, app-side, `smb_index_scan_test::unique_base`), so a test path is either relative or
 absolute under `TEST_MOUNT_ROOT`; ❌ never a bare `format!("/{name}")`, which reads as a real absolute path somewhere
 else entirely.
+
+**Decision**: every body and helper takes `&AppPath`, and paths are read by their own `/`-separated text, ❌ never
+`std::path` (#1225) **Why**: on Windows `Path` calls `/Volumes/x/a` relative, splits a Finder-saved `a\b` at the `\`,
+and reads a `C:` name as a drive, so a share path went to the wrong place there. What each piece does:
+
+- `to_smb_path` is `smb_path_of` over the app path's text: the root aliases (`""`, `.`, `/`), relative text under the
+  anchor as spelled (a transition-bridge value can still be relative), and an absolute path's names below the mount root
+  matched by whole components (`//` and `.` names don't count), the rest trimmed as `Components::as_path` trims it. Byte
+  for byte `Path::strip_prefix`'s answer on macOS and Linux (a differential harness compared 5,075,828 cases with none
+  differing, 2026-11-21); the relative and alias pins in `paths_test.rs` go through `smb_path_of` directly.
+- Until escapes go live (`cmdr_fs::app_path::ESCAPES_LIVE`), `to_smb_path` reads app text through `listed_text` and
+  `app_path_of` builds names through `AppName::from_listed_text`, `RemoteRoot::to_remote`'s rule (#1310,
+  `crates/cmdr-fs/DETAILS.md` § "App paths"): a name listed with an escape-range code point reaches the server as
+  listed, and a live escape is `NotFound`. `smb_path_of` takes LISTED text (the scan's re-list of a row's display path
+  passes that straight in).
+- A listing row's `path` keeps `to_display_path`'s text (the mount root as the OS spells it), so panes see the same
+  bytes as before. The listing-cache patches are typed: `display_path_for` / `app_path_of` join the share path's names
+  onto the mount root by the app path's own join (empty and `.` names drop, a `..` is no patch), the name is the row's
+  text (`paths::row_name`, `patching`'s rule), and the listing host, which keys listings by `std::path`, is crossed once
+  (`mutation::listing_key`).
+- The copy-scan walk reports to its `ScanBoundary` under typed caller paths joined by `ListedFolder`, the shared walk's
+  rule, crossing once (`scan::for_boundary`); a listed name that isn't one plain name fails it as `InvalidName`.
+- What still bridges: the mount root (`MountAnchor.mount_path` is a native OS mount point, held as a `BridgedPath` and
+  answered by `root()`), `rerooted` (the registry promotes between native mount points), the watcher (its paths are
+  listing-host keys, until the host speaks app paths), and `testing`'s `std::path` forms the app's suites call
+  (`hash_volume_file`, `cleanup_test_prefix`; tests here use `testing::app_at` and `hash_volume_file_at`). The UNC root
+  fold the plan names (`strip_volume_prefix`) waits for Windows direct sessions, which don't exist yet: on Windows a
+  mapped drive stays on the OS mount.
 
 **Decision**: `map_smb_error` maps `ErrorKind::InvalidName` to its own `VolumeError::InvalidName`, never the `IoError`
 catch-all **Why**: `STATUS_OBJECT_NAME_INVALID` means the server refused the NAME, so it never looked for the file and
@@ -1558,6 +1597,13 @@ batch needs up front and drains them through `buffered`, which yields in queue o
 exactly as before (a removal keeps its place between two slow additions). ❗ The queue mirrors the emit loop (same map,
 same order, one `stat_for` per `needs_stat` event whose path is under the anchor); change one and change the other.
 Pinned by `watcher/stat_concurrency_test.rs`.
+
+**Decision**: A batch's stats that find nothing log ONE line per batch (`StatMisses`: the count and the first path), ❌
+never one per file, and `get_metadata`'s input echo is `trace`. **Why**: a copy onto the share stages each file on a
+`.cmdr-tmp-*` name and renames it in, so most `Added`/`Modified` events name a temp that's gone by its stat. Per file,
+one NAS copy wrote 10,895 "couldn't stat" lines plus 19,665 `get_metadata` echoes (about 14 MB of a 17 MB log) in six
+minutes, and rotated the copy's own lines out of ERR-BGEKC's bundle. Batches debounce at 200 ms, so a copy now costs a
+few lines a second at most. Pinned by `watcher/stat_misses_test.rs`.
 
 **Decision**: Watcher task is not stored on `SmbVolume`, only the cancel sender is **Why**: The spawned task owns its
 own `Watcher` and `SmbClient`. Storing them on the struct alongside the cancel sender would just duplicate ownership
@@ -1826,6 +1872,23 @@ from the message.
 - **Which path, for the two-path operations.** A `rename` refusal names the DESTINATION on `AlreadyExists` and the
   SOURCE on everything else, the same split `local_posix.rs::rename_error` makes. `get_space_info` is about the share,
   so it names the share root.
+
+## A share that refuses the space query
+
+The space poller asks `get_space_info` every 5 s for as long as a pane shows the share, so a server that refuses the
+query refuses every poll, and the WARN `handle_smb_result` writes would land ~720 times an hour. `space_refusal.rs`
+makes it one WARN per share, then DEBUG, until the share answers again (which re-arms it). A refusal is the typed
+`smb2::Error::Protocol` (the server answered with an NTSTATUS), ❌ never the status's wording; a lost session or any
+other failure keeps its WARN every time, and a lost session still goes through `note_error` either way.
+
+- **What the person sees**: nothing breaks. The failed read maps to a `VolumeError`, the poller falls back to the mount
+  table (`space_poller::fetch_space_for_path`, `None` for a share with no OS mount) and skips the tick, so the pane
+  footer shows no free-space text and no usage bar. Listing, copying, and everything else on the share work as usual.
+- **The case that found it**: a QNAP "portal folder" share is a Samba `msdfs root = yes` share, and smb2 before 0.43.1
+  opened its root for the query with an empty name where a DFS share wants `host\share`. The server answered
+  `STATUS_INVALID_PARAMETER` during the CREATE on every poll while listings and stats worked (verified on QNAP TS-464,
+  QTS 5.2.9 build 20260514, smb2 CLI `df`, 2026-11-25). smb2 0.43.1 fixed the query; this keeps the next server that
+  refuses it for its own reasons from flooding the log.
 
 ## Gotchas
 

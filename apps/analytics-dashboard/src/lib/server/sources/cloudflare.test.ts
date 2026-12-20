@@ -3,8 +3,8 @@ import {
   fetchCloudflareData,
   sinceDay,
   parseDownloadRows,
-  parseHeartbeatDauRows,
   parseUpdateActivityRows,
+  updateActivitySince,
 } from './cloudflare.js'
 import { clearMemoryCache } from '../cache.js'
 
@@ -34,11 +34,6 @@ const sampleDownloadsResponse = [
   { date: '2025-03-21', version: '1.1.0', arch: 'aarch64', country: 'GB', source: 'other', count: 45, uniqueCount: 40 },
 ]
 
-const sampleHeartbeatDauResponse = [
-  { date: '2025-03-20', dau: 8, appHours: 42 },
-  { date: '2025-03-21', dau: 10, appHours: 57.5 },
-]
-
 const sampleUpdateActivityResponse = [
   { date: '2025-03-20', version: '1.1.0', count: 30 },
   { date: '2025-03-20', version: '1.2.0', count: 12 },
@@ -46,11 +41,21 @@ const sampleUpdateActivityResponse = [
 ]
 
 describe('parseDownloadRows', () => {
+  it("keeps the Worker's os, and reads a row from a Worker older than the field as macOS", () => {
+    const [windows, legacy] = parseDownloadRows([
+      { ...sampleDownloadsResponse[0], os: 'windows' },
+      sampleDownloadsResponse[1],
+    ])
+    expect(windows.os).toBe('windows')
+    expect(legacy.os).toBe('macos')
+  })
+
   it('maps worker response to DownloadRow format', () => {
     const rows = parseDownloadRows(sampleDownloadsResponse)
     expect(rows).toHaveLength(3)
     expect(rows[0]).toEqual({
       version: '1.2.0',
+      os: 'macos',
       arch: 'aarch64',
       country: 'US',
       source: 'website',
@@ -60,6 +65,7 @@ describe('parseDownloadRows', () => {
     })
     expect(rows[2]).toEqual({
       version: '1.1.0',
+      os: 'macos',
       arch: 'aarch64',
       country: 'GB',
       source: 'other',
@@ -86,35 +92,6 @@ describe('parseUpdateActivityRows', () => {
   })
 })
 
-describe('parseHeartbeatDauRows', () => {
-  it('passes through per-day dau and app hours unchanged', () => {
-    const rows = parseHeartbeatDauRows(sampleHeartbeatDauResponse)
-    expect(rows).toEqual([
-      { date: '2025-03-20', dau: 8, appHours: 42 },
-      { date: '2025-03-21', dau: 10, appHours: 57.5 },
-    ])
-  })
-
-  it('sorts by date oldest-first', () => {
-    const rows = parseHeartbeatDauRows([
-      { date: '2025-03-21', dau: 10, appHours: 57.5 },
-      { date: '2025-03-19', dau: 4, appHours: 20 },
-      { date: '2025-03-20', dau: 8, appHours: 42 },
-    ])
-    expect(rows.map((r) => r.date)).toEqual(['2025-03-19', '2025-03-20', '2025-03-21'])
-  })
-
-  it('keeps dau distinct from app hours (the engagement signal)', () => {
-    const rows = parseHeartbeatDauRows([{ date: '2025-03-20', dau: 8, appHours: 42.25 }])
-    expect(rows[0].dau).toBe(8)
-    expect(rows[0].appHours).toBe(42.25)
-  })
-
-  it('handles empty data', () => {
-    expect(parseHeartbeatDauRows([])).toEqual([])
-  })
-})
-
 describe('fetchCloudflareData', () => {
   beforeEach(() => {
     vi.restoreAllMocks()
@@ -130,19 +107,18 @@ describe('fetchCloudflareData', () => {
       if (url.includes('/admin/downloads')) {
         return Promise.resolve({ ok: true, json: () => Promise.resolve(sampleDownloadsResponse) })
       }
-      if (url.includes('/admin/heartbeat-dau')) {
-        return Promise.resolve({ ok: true, json: () => Promise.resolve(sampleHeartbeatDauResponse) })
-      }
       return Promise.resolve({ ok: false, status: 404, text: () => Promise.resolve('Not found') })
     })
     vi.stubGlobal('fetch', fetchMock)
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2025-03-22T12:00:00Z'))
 
     const result = await fetchCloudflareData(mockEnv, { range: '7d', end: null })
+    vi.useRealTimers()
     expect(result.ok).toBe(true)
     if (!result.ok) return
 
     expect(result.data.downloads).toHaveLength(3)
-    expect(result.data.heartbeatDau).toEqual(sampleHeartbeatDauResponse)
     expect(result.data.updateActivity).toHaveLength(3)
 
     // Verify auth header is sent
@@ -157,16 +133,47 @@ describe('fetchCloudflareData', () => {
 
     await fetchCloudflareData(mockEnv, { range: '7d', end: null })
     const downloadUrl = fetchMock.mock.calls[0][0] as string
-    const heartbeatUrl = fetchMock.mock.calls[1][0] as string
+    const updateUrl = fetchMock.mock.calls[1][0] as string
     expect(downloadUrl).toContain('range=7d')
-    expect(heartbeatUrl).toContain('range=7d')
+    // Update checks reach back two ranges, for the "Analytics on" tile's previous window.
+    expect(updateUrl).toContain('range=30d')
 
     fetchMock.mockClear()
     await fetchCloudflareData(mockEnv, { range: '30d', end: null })
     const downloadUrl30 = fetchMock.mock.calls[0][0] as string
-    const heartbeatUrl30 = fetchMock.mock.calls[1][0] as string
+    const updateUrl30 = fetchMock.mock.calls[1][0] as string
     expect(downloadUrl30).toContain('range=30d')
-    expect(heartbeatUrl30).toContain('range=30d')
+    expect(updateUrl30).toContain('range=all')
+  })
+
+  it('keeps two ranges of complete days of update checks (plus today), for the previous window', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-06-12T12:00:00Z'))
+    const fetchMock = vi.fn((url: string) =>
+      Promise.resolve({
+        ok: true,
+        json: () =>
+          Promise.resolve(
+            url.includes('/admin/update-activity')
+              ? [
+                  { date: '2026-05-28', version: '1', count: 1 },
+                  { date: '2026-05-29', version: '1', count: 1 },
+                  { date: '2026-06-12', version: '1', count: 1 },
+                ]
+              : [],
+          ),
+      }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    const result = await fetchCloudflareData(mockEnv, { range: '7d', end: null })
+    vi.useRealTimers()
+    expect(result.ok && result.data.updateActivity.map((r) => r.day)).toEqual(['2026-05-29', '2026-06-12'])
+  })
+
+  it('updateActivitySince is two ranges of complete days before today', () => {
+    expect(updateActivitySince('7d', new Date('2026-06-12T23:00:00Z'))).toBe('2026-05-29')
+    expect(updateActivitySince('90d', new Date('2026-06-12T00:00:00Z'))).toBe('2025-12-14')
   })
 
   it('asks the downloads endpoints for `all` on 90d (they take no 90d) and trims to the window', async () => {
@@ -189,7 +196,7 @@ describe('fetchCloudflareData', () => {
             url.includes('/admin/downloads')
               ? [download('2026-03-14'), download('2026-03-15')]
               : url.includes('/admin/update-activity')
-                ? [{ date: '2026-03-14', version: '1', count: 1 }]
+                ? [{ date: '2025-12-13', version: '1', count: 1 }]
                 : [],
           ),
       }),
@@ -200,7 +207,9 @@ describe('fetchCloudflareData', () => {
     vi.useRealTimers()
     const urls = fetchMock.mock.calls.map((c) => c[0])
     expect(urls.find((u) => u.includes('/admin/downloads'))).toContain('range=all')
-    expect(urls.find((u) => u.includes('/admin/heartbeat-dau'))).toContain('range=90d')
+    expect(urls.find((u) => u.includes('/admin/update-activity'))).toContain('range=all')
+    // The heartbeat's actives come from `/admin/active-installs`; this source never asks the old DAU endpoint.
+    expect(urls.some((u) => u.includes('/admin/heartbeat-dau'))).toBe(false)
     expect(result.ok && result.data.downloads.map((d) => d.day)).toEqual(['2026-03-15'])
     expect(result.ok && result.data.updateActivity).toEqual([])
   })

@@ -51,8 +51,11 @@ pub(super) struct Staged {
 impl Staged {
     /// A write with nothing to put on after landing.
     #[cfg_attr(
-        all(target_os = "linux", not(test)),
-        expect(dead_code, reason = "both Linux arms hand their source's ACL to the landing")
+        all(any(target_os = "linux", target_os = "windows"), not(test)),
+        expect(
+            dead_code,
+            reason = "both Linux arms hand their source's ACL to the landing, and Windows' one arm is the chunked copy, which does too"
+        )
     )]
     pub(super) fn bytes(bytes: u64) -> Self {
         Staged {
@@ -132,6 +135,13 @@ where
 {
     let dest = dest.path();
     replacing.then(|| refuse_a_mount_inside(dest)).transpose()?; // step 4 removes a replaced folder as a tree
+    // A Locked destination the OS would let step 2 carry aside (Windows' read-only file)
+    // stays, refused before a byte is written, as macOS's own rename refusal keeps one.
+    if replacing && crate::local_disk::locked_against_removal(dest) {
+        return Err(WriteOperationError::FileLocked {
+            path: dest.display().to_string(),
+        });
+    }
     // The temp's guard lives to the end of this function (and the aside's too,
     // when there is one), keeping the scratch out of the pane for as long as
     // it's on disk. One uuid covers both, so a crash leftover reads as two
@@ -210,6 +220,13 @@ where
             in_flight_temps::retire(state, record);
         }
         discard_temp(state, &temp_record);
+        // Another program holding the destination open (Windows' sharing or lock
+        // violation; no Unix code has the class) is the typed, retryable refusal.
+        if cmdr_fs::os_error::OsErrorClass::of_io(&e) == Some(cmdr_fs::os_error::OsErrorClass::InUseByAnotherApp) {
+            return Err(WriteOperationError::FileInUse {
+                path: dest.display().to_string(),
+            });
+        }
         return Err(WriteOperationError::IoError {
             path: dest.display().to_string(),
             message: format!("Failed to set aside existing destination: {}", e).into(),
@@ -343,6 +360,46 @@ where
             handed_back: landed,
         }),
     }
+}
+
+/// Lands a symlink at `dest` over the file or link standing there: `make_link`
+/// creates it under a `.cmdr-tmp-*` sibling, and one same-directory rename puts it
+/// over `dest`. A folder in the way goes through [`safe_overwrite_dir`] instead.
+///
+/// ❗ The point is the refusal: a drive that holds no links (a share with no link
+/// operation, Windows today) or a folder that refuses the write refuses at `make_link`, before anything
+/// touched `dest`, so the person's file stays as it was. Deleting `dest` first and
+/// then making the link lost it. No aside and no flush: the rename replaces `dest`
+/// in one step, and a link has no bytes to reach the drive.
+pub(super) fn stage_and_land_link<F>(
+    state: &Arc<WriteOperationState>,
+    dest: Announced<'_>,
+    make_link: F,
+) -> Result<(), WriteOperationError>
+where
+    F: FnOnce(&Path) -> Result<(), WriteOperationError>,
+{
+    let dest = dest.path();
+    let temp = StagingTemp::mint_with_uuid(dest, Uuid::new_v4(), state.liveness_token());
+    let temp_path = temp.path();
+    state.scope().host().announce(temp_path);
+    state.scope().host().announce(dest);
+    // A crash between the link and its rename leaves a recognizable temp, which
+    // the next launch's sweep removes.
+    let temp_record = in_flight_temps::track(state, ItemKind::Temp, temp_path);
+    if let Err(e) = make_link(temp_path) {
+        discard_temp(state, &temp_record);
+        return Err(e.on_item_instead(temp_path, dest));
+    }
+    if let Err(e) = fs::rename(temp_path, dest) {
+        discard_temp(state, &temp_record);
+        return Err(WriteOperationError::IoError {
+            path: dest.display().to_string(),
+            message: format!("Failed to finalize the copy: {e}").into(),
+        });
+    }
+    in_flight_temps::retire(state, &temp_record);
+    Ok(())
 }
 
 /// [`land_temp`], and when the TEMP refuses it (`uchg`, a `deny delete` ACL):

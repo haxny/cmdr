@@ -40,7 +40,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use chrono::FixedOffset;
+use jiff::tz::Offset;
 use tauri::{AppHandle, Manager, Runtime};
 use tokio_util::sync::CancellationToken;
 
@@ -68,6 +68,8 @@ mod types;
 
 pub(crate) use analytics::send_refused;
 pub(crate) use cost::day_for;
+#[cfg(feature = "playwright-e2e")]
+pub use dispatch::e2e_hold;
 pub use dispatch::{AppHandleDispatcher, CallContext, ToolDispatchOutcome, ToolDispatcher, dispatch_ok};
 pub use events::{AgentChatEvent, AgentErrorKind, ChatEventSink, ResolvedCall};
 pub use turn::run_turn;
@@ -157,7 +159,7 @@ impl ChatRuntime {
         conversation_id: Option<i64>,
         text: String,
         envelope: ContextEnvelope,
-        offset: FixedOffset,
+        offset: Offset,
         sink: ChatEventSink,
         cancel: CancellationToken,
         // The turn's cancel registration, which the in-flight mark names for a reloaded rail.

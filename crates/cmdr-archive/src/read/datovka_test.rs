@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use cmdr_datovka_db::test_fixtures::{FakeMessage, Raw, Version, build_db, build_unrelated_db};
+use cmdr_fs::rt::Runtime;
 
 use super::*;
 use crate::read::{ArchiveFormat, ArchiveIndex, BytesSource, LocalFileSource};
@@ -20,7 +21,9 @@ fn local(path: &Path) -> Arc<dyn ArchiveByteSource> {
 }
 
 async fn read(index: &ArchiveIndex, path: &str, src: &Arc<dyn ArchiveByteSource>) -> Vec<u8> {
-    let mut reader = index.open_read(path, Arc::clone(src), None).expect("opens");
+    let mut reader = index
+        .open_read(path, Arc::clone(src), None, &Runtime::current())
+        .expect("opens");
     let mut out = Vec::new();
     while let Some(chunk) = reader.next_chunk().await {
         out.extend_from_slice(&chunk.expect("chunk"));
@@ -89,14 +92,15 @@ async fn opening_a_folder_that_is_not_there_or_a_missing_entry_is_typed() {
     let index = ArchiveIndex::parse(Arc::clone(&src), ArchiveFormat::DatovkaDb, None).expect("parses");
     assert!(index.list("no such message").is_none());
     assert!(matches!(
-        index.open_read("no such message/x.txt", Arc::clone(&src), None),
+        index.open_read("no such message/x.txt", Arc::clone(&src), None, &Runtime::current()),
         Err(ArchiveError::NotFound(_))
     ));
     assert!(matches!(
         index.open_read(
             "1001 - Test Sender - Test subject 1001 (2026-01-02)",
             Arc::clone(&src),
-            None
+            None,
+            &Runtime::current()
         ),
         Err(ArchiveError::IsADirectory(_))
     ));

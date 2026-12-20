@@ -208,9 +208,11 @@ to one. Pinned by `pace_tests::a_volume_ceiling_caps_the_scan_below_the_full_bud
 
 ## Where a walk descends (`Volume::index_walk`)
 
-All three walks ask `walk_descends` (`mod.rs`) before queueing a child directory: never a NAS system dir (below), and
-otherwise wherever the volume's `index_walk(dir, is_symlink)` answers `Descend`. A `RowOnly` directory keeps its row and
-is never listed, so its size reads as unknown; the cover walk stamps it `Declined`, as it does a NAS system dir.
+All three walks ask `walk_descends` (`mod.rs`) before queueing a child directory: never a NAS system dir (below), never
+past `MAX_WALK_DEPTH` levels below the volume's root (a Samba `loop -> ..` lists as a plain folder; `cmdr-fs/DETAILS.md`
+§ "A walk never loops through a link it can't see"), and otherwise wherever the volume's `index_walk(dir, is_symlink)`
+answers `Descend`. A `RowOnly` directory keeps its row and is never listed, so its size reads as unknown; the cover walk
+stamps it `Declined`, as it does a NAS system dir.
 
 - **Default: descend a real directory, never a link** (`IndexWalk::unless_link`). A link is the one row it is, as in the
   local walker and the reconcile diff: walking one counts its target once per alias (a phone's `/sdcard`,
@@ -331,6 +333,9 @@ discipline above (cancel per round trip, `LIST_TIMEOUT` racing the JOIN handle, 
 consecutive-failure backstops, `ScanPacer`, the NAS system-dir skip) and diverges from the two whole-volume walks in the
 places below, all of them consequences of a person having asked:
 
+- **Rows travel in `InsertSubtreeEntries`**, never the full scan's `InsertEntriesV2` (`flush_batch` takes the message):
+  the walk ends in `ComputeSubtreeAggregates`, so feeding the writer's accumulator maps would only hold memory
+  (`../writer/DETAILS.md` § "Only a fresh full scan feeds the maps").
 - **Scoped root.** The root resolves through `space.index_relative` + `resolve_scan_root(.., false)` to its own entry
   id, never `ROOT_ID`, and the BFS carries `(path, id)` pairs the way the reconcile walk does.
   `lifecycle/cover/bootstrap.rs` has already materialized the ancestor chain when the index had no row for it, using

@@ -42,7 +42,6 @@ export const aiSettings: SettingDefinitionSource[] = [
     id: 'ai.provider',
     section: ['AI', 'Provider'],
     labelKey: 'settings.ai.provider.label',
-    descriptionKey: 'settings.ai.provider.description',
     keywordsKey: 'settings.ai.provider.keywords',
     terms: ['openai', 'anthropic', 'claude', 'gemini', 'llm', 'llama'],
     type: 'enum',
@@ -61,7 +60,6 @@ export const aiSettings: SettingDefinitionSource[] = [
     id: 'ai.cloudProvider',
     section: ['AI', 'Provider'],
     labelKey: 'settings.ai.cloudProvider.label',
-    descriptionKey: 'settings.ai.cloudProvider.description',
     keywordsKey: 'settings.ai.cloudProvider.keywords',
     terms: [
       'openai',
@@ -109,6 +107,7 @@ export const aiSettings: SettingDefinitionSource[] = [
     section: ['AI', 'Provider'],
     labelKey: 'settings.ai.reasoningEfforts.label.thinkingLevel',
     descriptionKey: 'settings.ai.reasoningEfforts.description',
+    descriptionInTip: { summaryKey: 'settings.ai.reasoningEfforts.summary' },
     keywordsKey: 'settings.ai.reasoningEfforts.keywords',
     type: 'string',
     default: '{}',
@@ -119,6 +118,7 @@ export const aiSettings: SettingDefinitionSource[] = [
     section: ['AI', 'Provider'],
     labelKey: 'settings.ai.localContextSize.label',
     descriptionKey: 'settings.ai.localContextSize.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.ai.localContextSize.keywords',
     needsCapability: 'localAi',
     type: 'enum',
@@ -135,6 +135,23 @@ export const aiSettings: SettingDefinitionSource[] = [
     },
   },
 
+  {
+    // Whether the "Tell me about this" card asks the AI for its short take. It grants no data
+    // flow: on Cloud, "Allow cloud AI" still gates every call. Every model writes; the card warns
+    // on a model it can't vouch for (`about::verdict::gate::model_trust`). Read fresh
+    // backend-side on every card (`settings::load_about_this_ai_verdict`, absent = on), so no
+    // applier case. Not tied to Ask Cmdr's switch: the card is its own feature.
+    id: 'aboutThis.aiVerdict',
+    section: ['AI', 'Provider'],
+    labelKey: 'settings.aboutThis.aiVerdict.label',
+    descriptionKey: 'settings.aboutThis.aiVerdict.description',
+    descriptionInTip: { summaryKey: 'settings.aboutThis.aiVerdict.summary' },
+    keywordsKey: 'settings.aboutThis.aiVerdict.keywords',
+    type: 'boolean',
+    default: true,
+    component: 'switch',
+  },
+
   // ========================================================================
   // AI › Ask Cmdr
   //
@@ -149,13 +166,14 @@ export const aiSettings: SettingDefinitionSource[] = [
     // Ask Cmdr's plain on/off. It grants no data flow: on Cloud, "Allow cloud AI" still
     // gates every call. The backend reads it fresh from `settings.json` per send
     // (`settings::load_ask_cmdr_switch`, absent = off), and the wake loop's cached
-    // readiness hears about a change through `askCmdrEnabledChanged()` (settings-applier).
+    // readiness follows a change once the store holds it, from any window (`settings::store_watch`).
     // Existing installs get it set once at startup from the legacy opt-in
     // (`lib/ask-cmdr/ask-cmdr-enabled-mapping.ts`); new ones from the onboarding pick.
     id: 'askCmdr.enabled',
     section: ['AI', 'Ask Cmdr'],
     labelKey: 'settings.askCmdr.enabled.label',
     descriptionKey: 'settings.askCmdr.enabled.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.askCmdr.enabled.keywords',
     terms: ['ask cmdr'],
     type: 'boolean',
@@ -169,11 +187,15 @@ export const aiSettings: SettingDefinitionSource[] = [
     section: ['AI', 'Ask Cmdr'],
     labelKey: 'settings.askCmdr.interactiveModel.label',
     descriptionKey: 'settings.askCmdr.interactiveModel.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.askCmdr.interactiveModel.keywords',
     terms: ['ask cmdr', 'llm'],
+    // `''` follows Cmdr's AI model; anything else is a model id the backend uses on Cloud.
+    // A dropdown with NO registry options: its menu is the provider's live model list
+    // (`sections/ask-cmdr-model-items.ts`), and any stored id stays valid.
     type: 'string',
     default: '',
-    component: 'text-input',
+    component: 'select',
   },
   {
     // How much of the thread one message may carry. `auto` spends the model's whole window
@@ -191,6 +213,7 @@ export const aiSettings: SettingDefinitionSource[] = [
     section: ['AI', 'Ask Cmdr'],
     labelKey: 'settings.askCmdr.chatMemorySize.label',
     descriptionKey: 'settings.askCmdr.chatMemorySize.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.askCmdr.chatMemorySize.keywords',
     terms: ['ask cmdr'],
     type: 'enum',
@@ -217,6 +240,7 @@ export const aiSettings: SettingDefinitionSource[] = [
     section: ['AI', 'Ask Cmdr'],
     labelKey: 'settings.askCmdr.spendPause.label',
     descriptionKey: 'settings.askCmdr.spendPause.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.askCmdr.spendPause.keywords',
     terms: ['ask cmdr'],
     type: 'enum',
@@ -238,18 +262,20 @@ export const aiSettings: SettingDefinitionSource[] = [
   // AI › Ask Cmdr › On its own
   //
   // The three rows behind the proactive loop (`agent::wake`). ⚠️ Unlike the two above,
-  // these are NOT read fresh at send time: they drive a sleeping timer on the wake
-  // loop's own thread, so each one needs a `settings-applier` case pushing
-  // `askCmdrWakeSettingsChanged()`. Flipping `proactive` has to wake a parked
-  // scheduler, and a change to `wakeDelay` has to re-arm the timer AND re-price the
-  // rows already queued (the inbox merge is min-only, so a LENGTHENED delay would
-  // otherwise never reach anything waiting).
+  // `proactive` and `wakeDelay` are NOT read fresh at send time: they drive a sleeping
+  // timer on the wake loop's own thread, which the backend tells itself once the store
+  // holds a change (`settings::store_watch`, `FreshKeyMove::WakeCadence`). Flipping
+  // `proactive` has to wake a parked scheduler, and a change to `wakeDelay` has to re-arm
+  // the timer AND re-price the rows already queued (the inbox merge is min-only, so a
+  // LENGTHENED delay would otherwise never reach anything waiting). `wakeToast` is the
+  // frontend's own gate; the loop never reads it.
   // ========================================================================
   {
     id: 'askCmdr.proactive',
     section: ['AI', 'Ask Cmdr'],
     labelKey: 'settings.askCmdr.proactive.label',
     descriptionKey: 'settings.askCmdr.proactive.description',
+    descriptionInTip: { summaryKey: 'settings.askCmdr.proactive.summary' },
     keywordsKey: 'settings.askCmdr.proactive.keywords',
     terms: ['ask cmdr'],
     type: 'boolean',
@@ -292,6 +318,7 @@ export const aiSettings: SettingDefinitionSource[] = [
     section: ['AI', 'Ask Cmdr'],
     labelKey: 'settings.askCmdr.wakeToast.label',
     descriptionKey: 'settings.askCmdr.wakeToast.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.askCmdr.wakeToast.keywords',
     terms: ['ask cmdr'],
     type: 'boolean',
@@ -311,6 +338,7 @@ export const aiSettings: SettingDefinitionSource[] = [
     section: ['AI', 'MCP server'],
     labelKey: 'settings.developer.mcpEnabled.label',
     descriptionKey: 'settings.developer.mcpEnabled.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.developer.mcpEnabled.keywords',
     terms: ['mcp'],
     type: 'boolean',
@@ -322,6 +350,7 @@ export const aiSettings: SettingDefinitionSource[] = [
     section: ['AI', 'MCP server'],
     labelKey: 'settings.developer.mcpPort.label',
     descriptionKey: 'settings.developer.mcpPort.description',
+    descriptionInTip: { summaryKey: 'settings.developer.mcpPort.summary' },
     keywordsKey: 'settings.developer.mcpPort.keywords',
     terms: ['mcp'],
     type: 'number',

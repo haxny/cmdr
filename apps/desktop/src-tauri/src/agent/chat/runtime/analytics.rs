@@ -8,7 +8,7 @@
 //!
 //! ❌ Every property is categorical: an origin token, an outcome token, a typed failure
 //! kind, the provider tag and preset id, a public model id or `other`, coarse count buckets,
-//! and a bool. Never a prompt, a path, a file name, a model reply, or anything a tool read.
+//! and a bool. Never a prompt, a path, a filename, a model reply, or anything a tool read.
 
 use serde_json::{Value, json};
 
@@ -134,7 +134,6 @@ mod tests {
     use crate::agent::chat::runtime::UserTurn;
     use crate::agent::chat::runtime::events::AgentErrorKind;
     use crate::agent::llm::types::ProviderTag;
-    use chrono::FixedOffset;
 
     /// A minimal envelope: nothing in the props reads it, it just has to exist.
     fn envelope() -> ContextEnvelope {
@@ -159,7 +158,7 @@ mod tests {
             cmdr_md: None,
             memory: &[],
             envelope,
-            offset: FixedOffset::east_opt(0).expect("UTC is a valid offset"),
+            offset: jiff::tz::Offset::UTC,
             now_secs: 0,
             provider,
             model: "test-model".to_string(),
@@ -393,6 +392,7 @@ mod tests {
             AgentErrorKind::BudgetExhausted,
             AgentErrorKind::RepeatedToolCall,
             AgentErrorKind::UnfinishedReply,
+            AgentErrorKind::NotAnAiApi,
             AgentErrorKind::Provider,
         ] {
             let view: AgentErrorKindView = kind.into();
@@ -432,6 +432,7 @@ mod tests {
             AgentErrorKind::ProviderBusy,
             AgentErrorKind::BudgetExhausted,
             AgentErrorKind::UnfinishedReply,
+            AgentErrorKind::NotAnAiApi,
             AgentErrorKind::Provider,
         ];
         let tokens: std::collections::BTreeSet<&str> = kinds.iter().map(|k| k.as_token()).collect();

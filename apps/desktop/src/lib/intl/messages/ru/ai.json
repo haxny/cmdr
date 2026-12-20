@@ -55,9 +55,9 @@
   "@ai.translateError.off.title": {
     "sourceHash": "99ce709"
   },
-  "ai.translateError.off.body": "Включите поставщика ИИ в разделе «Настройки > ИИ», чтобы пользоваться поиском с ИИ.",
+  "ai.translateError.off.body": "{platform, select, windows {Включите поставщика ИИ в разделе «Параметры > ИИ», чтобы пользоваться поиском с ИИ.} linuxGnome {Включите поставщика ИИ в разделе «Параметры > ИИ», чтобы пользоваться поиском с ИИ.} linuxKde {Включите поставщика ИИ в разделе «Настроить Cmdr > ИИ», чтобы пользоваться поиском с ИИ.} other {Включите поставщика ИИ в разделе «Настройки > ИИ», чтобы пользоваться поиском с ИИ.}}",
   "@ai.translateError.off.body": {
-    "sourceHash": "d8d6368"
+    "sourceHash": "c9c11e2"
   },
   "ai.cloudConsent.label": "Разрешить облачный ИИ",
   "@ai.cloudConsent.label": {
@@ -91,6 +91,70 @@
   "@ai.cloudConsent.selection": {
     "sourceHash": "1e1c3c3"
   },
+  "ai.cloudConsent.aboutThis.title": "<b>Расскажите об этом</b>, каждый раз, когда вы открываете карточку файла или папки, без дополнительного вопроса:",
+  "@ai.cloudConsent.aboutThis.title": {
+    "sourceHash": "b60933c"
+  },
+  "ai.cloudConsent.aboutThis.item.identity": "Что это (файл, папка, приложение или ссылка), имя, путь, размер и даты, сколько файлов и папок в папке, сколько других имен указывают на объект, куда указывает ссылка и скрывает ли имя символ, который меняет порядок отображения букв",
+  "@ai.cloudConsent.aboutThis.item.identity": {
+    "sourceHash": "f01c726"
+  },
+  "ai.cloudConsent.aboutThis.item.realType": "Тип файла по его первым байтам или по имени, если Cmdr их не читал",
+  "@ai.cloudConsent.aboutThis.item.realType": {
+    "sourceHash": "55e97b9"
+  },
+  "ai.cloudConsent.aboutThis.item.imageIndex": "Для изображения: метки, которые ему дал индекс изображений Cmdr, и первые строки найденного на нем текста, прочитанные из индекса Cmdr, а не из самого изображения",
+  "@ai.cloudConsent.aboutThis.item.imageIndex": {
+    "sourceHash": "020f807"
+  },
+  "ai.cloudConsent.aboutThis.item.download": "{platform, select, macos {Сайт, с которого, по записи, загружен файл (только основной адрес сайта, например github.com, без поддоменов и полной ссылки), когда и в каком приложении. Для вложения из Почты или файла из AirDrop: только сам этот факт, без отправителя} other {Сайт, с которого, по записи, загружен файл (только основной адрес сайта, например github.com, без поддоменов и полной ссылки), когда и в каком приложении}}",
+  "@ai.cloudConsent.aboutThis.item.download": {
+    "sourceHash": "6594500"
+  },
+  "ai.cloudConsent.aboutThis.item.appAndSigner": "{platform, select, macos {Для приложения или программы: имя, идентификатор и версия. Для них и для образов диска: имя и идентификатор команды того, кто их подписал, совпадает ли код с подписью и прикреплена ли отметка Apple о нотаризации} windows {Сведения о приложениях и подписи кода не отправляются: Cmdr не читает их на этом компьютере} other {Сведения о приложениях и подписи кода не отправляются: Cmdr не читает их на этом компьютере}}",
+  "@ai.cloudConsent.aboutThis.item.appAndSigner": {
+    "sourceHash": "d597a97"
+  },
+  "ai.cloudConsent.aboutThis.item.use": "Когда вы последний раз открывали объект, сколько раз и в каком приложении он открывается",
+  "@ai.cloudConsent.aboutThis.item.use": {
+    "sourceHash": "9664a6e"
+  },
+  "ai.cloudConsent.aboutThis.item.cmdrHistory": "Откуда и когда Cmdr скопировал, переместил или распаковал объект, включая этот путь и имя диска или сервера, а также кто это запустил: вы или ИИ-помощник",
+  "@ai.cloudConsent.aboutThis.item.cmdrHistory": {
+    "sourceHash": "1d38db2"
+  },
+  "ai.cloudConsent.aboutThis.item.git": "Папка, ветка и состояние репозитория git, а для файла из истории git: коммит, ветка или тег, откуда он взят, и когда он там последний раз менялся",
+  "@ai.cloudConsent.aboutThis.item.git": {
+    "sourceHash": "a06839e"
+  },
+  "ai.cloudConsent.aboutThis.item.owner": "Приложение или установщик, которому принадлежит объект, или какая это стандартная системная папка, и откуда Cmdr это знает",
+  "@ai.cloudConsent.aboutThis.item.owner": {
+    "sourceHash": "f5d95a6"
+  },
+  "ai.cloudConsent.aboutThis.item.importance": "Для папки: насколько она важна по оценке Cmdr и как часто вы открываете ее в Cmdr",
+  "@ai.cloudConsent.aboutThis.item.importance": {
+    "sourceHash": "b358d29"
+  },
+  "ai.cloudConsent.aboutThis.item.inside": "Для папки: что это за папка (например, кэш или результат сборки), сколько в ней объектов, имена и размеры самых больших из них и самых больших файлов, какие типы файлов в ней есть и какая ее часть не менялась за последний год",
+  "@ai.cloudConsent.aboutThis.item.inside": {
+    "sourceHash": "eb93c12"
+  },
+  "ai.cloudConsent.aboutThis.item.appData": "{platform, select, macos {Для приложения: имена и размеры папок, которые оно хранит в вашей папке «Библиотека»} other {Для приложения: имена и размеры папок с данными, которые оно хранит}}",
+  "@ai.cloudConsent.aboutThis.item.appData": {
+    "sourceHash": "d61ade2"
+  },
+  "ai.cloudConsent.aboutThis.item.removal": "Что будет, если удалить объект, как Cmdr выводит это из фактов выше",
+  "@ai.cloudConsent.aboutThis.item.removal": {
+    "sourceHash": "f7ad4bd"
+  },
+  "ai.cloudConsent.aboutThis.item.contentsStayHome": "Для объекта, содержимое которого не покидает компьютер (список ниже, в разделе Ask Cmdr): только имя, путь, размер, даты и приложение, которому он принадлежит",
+  "@ai.cloudConsent.aboutThis.item.contentsStayHome": {
+    "sourceHash": "400db48"
+  },
+  "ai.cloudConsent.aboutThis.lookInside": "Небольшая часть файла, когда Cmdr в него заглядывает: немного текста, первая страница и название PDF, список файлов в архиве или сведения о камере из фотографии без геопозиции",
+  "@ai.cloudConsent.aboutThis.lookInside": {
+    "sourceHash": "a78e673"
+  },
   "ai.cloudConsent.askCmdr.title": "<b>Ask Cmdr</b>, когда вы общаетесь в чате или Cmdr начинает разговор самостоятельно:",
   "@ai.cloudConsent.askCmdr.title": {
     "sourceHash": "bd006c2"
@@ -118,6 +182,10 @@
   "ai.cloudConsent.askCmdr.item.attachments": "Имя и путь каждого файла или папки, прикрепленных к вопросу",
   "@ai.cloudConsent.askCmdr.item.attachments": {
     "sourceHash": "b9ad2af"
+  },
+  "ai.cloudConsent.askCmdr.item.aboutThis": "Когда Cmdr выясняет, что такое файл или папка: те же факты, что отправляет «Расскажите об этом», но Cmdr не заглядывает внутрь файла",
+  "@ai.cloudConsent.askCmdr.item.aboutThis": {
+    "sourceHash": "1c8e78d"
   },
   "ai.cloudConsent.askCmdr.item.mediaFields": "Сведения о фотографиях и песнях, если они нужны для переименования: дата съемки, камера, название, исполнитель, альбом и тому подобное",
   "@ai.cloudConsent.askCmdr.item.mediaFields": {
@@ -179,25 +247,25 @@
   "@ai.translateError.notConfigured.title": {
     "sourceHash": "bf5688a"
   },
-  "ai.translateError.notConfigured.body": "Завершите настройку поставщика ИИ в разделе «Настройки > ИИ» и попробуйте еще раз.",
+  "ai.translateError.notConfigured.body": "{platform, select, windows {Завершите настройку поставщика ИИ в разделе «Параметры > ИИ» и попробуйте еще раз.} linuxGnome {Завершите настройку поставщика ИИ в разделе «Параметры > ИИ» и попробуйте еще раз.} linuxKde {Завершите настройку поставщика ИИ в разделе «Настроить Cmdr > ИИ» и попробуйте еще раз.} other {Завершите настройку поставщика ИИ в разделе «Настройки > ИИ» и попробуйте еще раз.}}",
   "@ai.translateError.notConfigured.body": {
-    "sourceHash": "65133a8"
+    "sourceHash": "cdb4ab5"
   },
   "ai.translateError.noCloudConsent.title": "Облачный ИИ выключен",
   "@ai.translateError.noCloudConsent.title": {
     "sourceHash": "2e56781"
   },
-  "ai.translateError.noCloudConsent.body": "Разрешите его в разделе «Настройки > ИИ» и повторите попытку.",
+  "ai.translateError.noCloudConsent.body": "{platform, select, windows {Разрешите его в разделе «Параметры > ИИ» и повторите попытку.} linuxGnome {Разрешите его в разделе «Параметры > ИИ» и повторите попытку.} linuxKde {Разрешите его в разделе «Настроить Cmdr > ИИ» и повторите попытку.} other {Разрешите его в разделе «Настройки > ИИ» и повторите попытку.}}",
   "@ai.translateError.noCloudConsent.body": {
-    "sourceHash": "fde3eb5"
+    "sourceHash": "f54d181"
   },
   "ai.translateError.authFailed.title": "Этот API-ключ не приняли",
   "@ai.translateError.authFailed.title": {
     "sourceHash": "93e6261"
   },
-  "ai.translateError.authFailed.body": "Проверьте ключ в разделе «Настройки > ИИ» — возможно, он неверен или отозван.",
+  "ai.translateError.authFailed.body": "{platform, select, windows {Проверьте ключ в разделе «Параметры > ИИ» — возможно, он неверен или отозван.} linuxGnome {Проверьте ключ в разделе «Параметры > ИИ» — возможно, он неверен или отозван.} linuxKde {Проверьте ключ в разделе «Настроить Cmdr > ИИ» — возможно, он неверен или отозван.} other {Проверьте ключ в разделе «Настройки > ИИ» — возможно, он неверен или отозван.}}",
   "@ai.translateError.authFailed.body": {
-    "sourceHash": "2159d5e"
+    "sourceHash": "efd14fb"
   },
   "ai.translateError.rateLimited.title": "Поставщик ИИ достиг лимита",
   "@ai.translateError.rateLimited.title": {
@@ -227,9 +295,9 @@
   "@ai.translateError.emptyResponse.title": {
     "sourceHash": "61afc33"
   },
-  "ai.translateError.emptyResponse.body": "Возможно, модель израсходовала свой лимит токенов, не успев ответить. Попробуйте более быструю модель, например gpt-4.1-mini, в разделе «Настройки > ИИ».",
+  "ai.translateError.emptyResponse.body": "{platform, select, windows {Возможно, модель израсходовала свой лимит токенов, не успев ответить. Попробуйте более быструю модель, например gpt-4.1-mini, в разделе «Параметры > ИИ».} linuxGnome {Возможно, модель израсходовала свой лимит токенов, не успев ответить. Попробуйте более быструю модель, например gpt-4.1-mini, в разделе «Параметры > ИИ».} linuxKde {Возможно, модель израсходовала свой лимит токенов, не успев ответить. Попробуйте более быструю модель, например gpt-4.1-mini, в разделе «Настроить Cmdr > ИИ».} other {Возможно, модель израсходовала свой лимит токенов, не успев ответить. Попробуйте более быструю модель, например gpt-4.1-mini, в разделе «Настройки > ИИ».}}",
   "@ai.translateError.emptyResponse.body": {
-    "sourceHash": "d74db0d"
+    "sourceHash": "9068319"
   },
   "ai.translateError.serverError.title": "У поставщика ИИ что-то пошло не так",
   "@ai.translateError.serverError.title": {
@@ -243,17 +311,17 @@
   "@ai.translateError.parseError.title": {
     "sourceHash": "02af146"
   },
-  "ai.translateError.parseError.body": "Попробуйте еще раз или выберите другую модель в разделе «Настройки > ИИ».",
+  "ai.translateError.parseError.body": "{platform, select, windows {Попробуйте еще раз или выберите другую модель в разделе «Параметры > ИИ».} linuxGnome {Попробуйте еще раз или выберите другую модель в разделе «Параметры > ИИ».} linuxKde {Попробуйте еще раз или выберите другую модель в разделе «Настроить Cmdr > ИИ».} other {Попробуйте еще раз или выберите другую модель в разделе «Настройки > ИИ».}}",
   "@ai.translateError.parseError.body": {
-    "sourceHash": "c299ec6"
+    "sourceHash": "5ebf991"
   },
   "ai.translateError.unknownProvider.title": "Cmdr не знает такого поставщика ИИ",
   "@ai.translateError.unknownProvider.title": {
     "sourceHash": "794a4c7"
   },
-  "ai.translateError.unknownProvider.body": "Выберите поставщика ИИ в разделе «Настройки > ИИ».",
+  "ai.translateError.unknownProvider.body": "{platform, select, windows {Выберите поставщика ИИ в разделе «Параметры > ИИ».} linuxGnome {Выберите поставщика ИИ в разделе «Параметры > ИИ».} linuxKde {Выберите поставщика ИИ в разделе «Настроить Cmdr > ИИ».} other {Выберите поставщика ИИ в разделе «Настройки > ИИ».}}",
   "@ai.translateError.unknownProvider.body": {
-    "sourceHash": "7042a75"
+    "sourceHash": "a3988aa"
   },
   "ai.translateError.managed.title": "Функциями ИИ в Cmdr управляет ваша организация",
   "@ai.translateError.managed.title": {
@@ -366,6 +434,14 @@
   "ai.cloud.providerRefused": "Сервис отклонил запрос (код {status}).",
   "@ai.cloud.providerRefused": {
     "sourceHash": "e3496e5"
+  },
+  "ai.cloud.notAnAiApi.webPage": "По этому адресу отвечает веб-страница, а не сервис ИИ. Проверьте URL сервиса: совместимый с OpenAI обычно заканчивается на /v1.",
+  "@ai.cloud.notAnAiApi.webPage": {
+    "sourceHash": "7b3a1ae"
+  },
+  "ai.cloud.notAnAiApi.other": "Ответ с этого адреса не похож на ответ сервиса ИИ. Проверьте URL сервиса: совместимый с OpenAI обычно заканчивается на /v1.",
+  "@ai.cloud.notAnAiApi.other": {
+    "sourceHash": "4d9f40b"
   },
   "ai.cloud.testConnection": "Проверить подключение",
   "@ai.cloud.testConnection": {
@@ -528,29 +604,29 @@
   "@ai.local.deleteButton": {
     "sourceHash": "e2d0a54"
   },
-  "ai.secretError.title": "{platform, select, macos {{op, select, save {Не удалось сохранить API-ключ: Связка ключей macOS отказала в доступе} other {Не удалось прочитать сохраненный API-ключ: Связка ключей macOS отказала в доступе}}} windows {{op, select, save {Не удалось сохранить API-ключ: «Диспетчер учетных данных» отказал в доступе} other {Не удалось прочитать сохраненный API-ключ: «Диспетчер учетных данных» отказал в доступе}}} other {{op, select, save {Не удалось сохранить API-ключ: системное хранилище ключей отказало в доступе} other {Не удалось прочитать сохраненный API-ключ: системное хранилище ключей отказало в доступе}}}}",
+  "ai.secretError.title": "{platform, select, macos {{op, select, save {Не удалось сохранить API-ключ: Связка ключей macOS отказала в доступе} other {Не удалось прочитать сохраненный API-ключ: Связка ключей macOS отказала в доступе}}} windows {{op, select, save {Не удалось сохранить API-ключ: «Диспетчер учетных данных» отказал в доступе} other {Не удалось прочитать сохраненный API-ключ: «Диспетчер учетных данных» отказал в доступе}}} linuxKde {{op, select, save {Не удалось сохранить API-ключ: бумажник KDE отказал в доступе} other {Не удалось прочитать сохраненный API-ключ: бумажник KDE отказал в доступе}}} other {{op, select, save {Не удалось сохранить API-ключ: системное хранилище ключей отказало в доступе} other {Не удалось прочитать сохраненный API-ключ: системное хранилище ключей отказало в доступе}}}}",
   "@ai.secretError.title": {
-    "sourceHash": "25b34c4"
+    "sourceHash": "4612cfb"
   },
-  "ai.secretError.body": "{platform, select, macos {{op, select, save {Откройте приложение «Связка ключей», проверьте запись «Cmdr» или удалите ее и попробуйте сохранить ключ снова.} other {Откройте приложение «Связка ключей», найдите запись «Cmdr» и разрешите доступ или удалите запись и введите ключ снова.}}} windows {{op, select, save {Откройте «Диспетчер учетных данных», проверьте запись «Cmdr» в разделе «Учетные данные Windows» или удалите ее и попробуйте сохранить ключ снова.} other {Откройте «Диспетчер учетных данных», найдите запись «Cmdr» в разделе «Учетные данные Windows» или удалите ее и введите ключ снова.}}} other {Разблокируйте хранилище ключей (например, в приложении «Пароли и ключи») и попробуйте еще раз.}}",
+  "ai.secretError.body": "{platform, select, macos {{op, select, save {Откройте приложение «Связка ключей», проверьте запись «Cmdr» или удалите ее и попробуйте сохранить ключ снова.} other {Откройте приложение «Связка ключей», найдите запись «Cmdr» и разрешите доступ или удалите запись и введите ключ снова.}}} windows {{op, select, save {Откройте «Диспетчер учетных данных», проверьте запись «Cmdr» в разделе «Учетные данные Windows» или удалите ее и попробуйте сохранить ключ снова.} other {Откройте «Диспетчер учетных данных», найдите запись «Cmdr» в разделе «Учетные данные Windows» или удалите ее и введите ключ снова.}}} linuxGnome {Разблокируйте хранилище ключей в приложении «Пароли и ключи» и попробуйте еще раз.} linuxKde {Разблокируйте KWallet в приложении KWalletManager и попробуйте еще раз.} other {Разблокируйте хранилище ключей (например, в приложении «Пароли и ключи») и попробуйте еще раз.}}",
   "@ai.secretError.body": {
-    "sourceHash": "d65c5e3"
+    "sourceHash": "8a5496f"
   },
   "ai.secretError.genericTitle": "{op, select, save {Не удалось сохранить API-ключ.} other {Не удалось прочитать сохраненный API-ключ.}}",
   "@ai.secretError.genericTitle": {
     "sourceHash": "c343e42"
   },
-  "ai.secretError.genericBody": "{platform, select, macos {Убедитесь, что системное хранилище ключей доступно, и повторите попытку. Если проблема останется, перезапустите приложение.} windows {Убедитесь, что «Диспетчер учетных данных» доступен, и повторите попытку. Если проблема повторяется, перезапустите Cmdr.} other {Убедитесь, что системное хранилище ключей доступно, и повторите попытку. Если проблема останется, перезапустите приложение.}}",
+  "ai.secretError.genericBody": "{platform, select, macos {Убедитесь, что Связка ключей доступна, и повторите попытку. Если проблема останется, перезапустите приложение.} windows {Убедитесь, что «Диспетчер учетных данных» доступен, и повторите попытку. Если проблема повторяется, перезапустите Cmdr.} linuxKde {Убедитесь, что бумажник KDE доступен, и повторите попытку. Если проблема останется, перезапустите приложение.} other {Убедитесь, что системное хранилище ключей доступно, и повторите попытку. Если проблема останется, перезапустите приложение.}}",
   "@ai.secretError.genericBody": {
-    "sourceHash": "9fc0702"
+    "sourceHash": "1c198ff"
   },
   "ai.secretError.removeTitle": "Не удалось удалить сохраненный API-ключ.",
   "@ai.secretError.removeTitle": {
     "sourceHash": "5986628"
   },
-  "ai.secretError.removeBody": "{platform, select, macos {Откройте приложение «Связка ключей», найдите запись «Cmdr» и удалите ее там.} windows {Откройте «Диспетчер учетных данных», найдите запись «Cmdr» в разделе «Учетные данные Windows» и удалите ее там.} other {Разблокируйте хранилище ключей (например, в приложении «Пароли и ключи») и попробуйте еще раз.}}",
+  "ai.secretError.removeBody": "{platform, select, macos {Откройте приложение «Связка ключей», найдите запись «Cmdr» и удалите ее там.} windows {Откройте «Диспетчер учетных данных», найдите запись «Cmdr» в разделе «Учетные данные Windows» и удалите ее там.} linuxGnome {Разблокируйте хранилище ключей в приложении «Пароли и ключи» и попробуйте еще раз.} linuxKde {Разблокируйте KWallet в приложении KWalletManager и попробуйте еще раз.} other {Разблокируйте хранилище ключей (например, в приложении «Пароли и ключи») и попробуйте еще раз.}}",
   "@ai.secretError.removeBody": {
-    "sourceHash": "3a85511"
+    "sourceHash": "ab0d2ec"
   },
   "ai.managed.aiOff": "Ваша организация выключила ИИ в Cmdr.",
   "@ai.managed.aiOff": {

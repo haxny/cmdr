@@ -18,9 +18,11 @@ use cmdr_fs::volume::EntryKind;
 /// `<dir>/target/keep.txt` written through the share, then `<dir>/dirlink ->
 /// target` and `<dir>/filelink -> target/keep.txt` made on the server's disk.
 async fn seed_links(vol: &SmbVolume, dir: &str) {
-    vol.create_directory(Path::new(dir)).await.unwrap();
-    vol.create_directory(Path::new(&format!("{dir}/target"))).await.unwrap();
-    vol.create_file(Path::new(&format!("{dir}/target/keep.txt")), b"keep")
+    vol.create_directory(&app_at(vol.root(), dir)).await.unwrap();
+    vol.create_directory(&app_at(vol.root(), &format!("{dir}/target")))
+        .await
+        .unwrap();
+    vol.create_file(&app_at(vol.root(), &format!("{dir}/target/keep.txt")), b"keep")
         .await
         .unwrap();
     let on_disk = format!("/shares/public/{dir}");
@@ -41,16 +43,19 @@ async fn smb_integration_deleting_a_symlink_leaves_its_target() {
 
     for link in ["dirlink", "filelink"] {
         let path = format!("{dir}/{link}");
-        let entry = vol.get_metadata(Path::new(&path)).await.unwrap();
+        let entry = vol.get_metadata(&app_at(vol.root(), &path)).await.unwrap();
         assert!(entry.is_symlink, "a stat reports {link} as a link");
-        assert_eq!(vol.entry_kind(Path::new(&path)).await.unwrap(), EntryKind::Symlink);
+        assert_eq!(
+            vol.entry_kind(&app_at(vol.root(), &path)).await.unwrap(),
+            EntryKind::Symlink
+        );
 
-        vol.delete(Path::new(&path)).await.unwrap();
-        assert!(!vol.exists(Path::new(&path)).await, "{link} is gone");
+        vol.delete(&app_at(vol.root(), &path)).await.unwrap();
+        assert!(!vol.exists(&app_at(vol.root(), &path)).await, "{link} is gone");
     }
 
     let kept = vol
-        .get_metadata(Path::new(&format!("{dir}/target/keep.txt")))
+        .get_metadata(&app_at(vol.root(), &format!("{dir}/target/keep.txt")))
         .await
         .expect("the links' target stays");
     assert_eq!(kept.size, Some(4), "the links' target stays whole");
@@ -70,13 +75,13 @@ async fn smb_integration_samba_lists_a_symlink_as_its_target() {
     ensure_clean(&vol, &dir).await;
     seed_links(&vol, &dir).await;
 
-    let entries = vol.list_directory(Path::new(&dir), None).await.unwrap();
+    let entries = vol.list_directory(&app_at(vol.root(), &dir), None).await.unwrap();
     let listed = |name: &str| entries.iter().find(|e| e.name == name).expect("listed");
     assert!(listed("dirlink").is_directory && !listed("dirlink").is_symlink);
     assert!(!listed("filelink").is_directory && !listed("filelink").is_symlink);
 
     for link in ["dirlink", "filelink"] {
-        vol.delete(Path::new(&format!("{dir}/{link}"))).await.unwrap();
+        vol.delete(&app_at(vol.root(), &format!("{dir}/{link}"))).await.unwrap();
     }
     ensure_clean(&vol, &dir).await;
 }
@@ -102,7 +107,11 @@ async fn smb_integration_entry_kind_names_a_listed_folder_link_in_one_frame() {
     ] {
         let path = format!("{dir}/{name}");
         let (requests_before, frames_before) = request_counts(&vol).await;
-        assert_eq!(vol.entry_kind(Path::new(&path)).await.unwrap(), kind, "{name}");
+        assert_eq!(
+            vol.entry_kind(&app_at(vol.root(), &path)).await.unwrap(),
+            kind,
+            "{name}"
+        );
         let (requests_after, frames_after) = request_counts(&vol).await;
         assert_eq!(
             (frames_after - frames_before, requests_after - requests_before),
@@ -112,7 +121,7 @@ async fn smb_integration_entry_kind_names_a_listed_folder_link_in_one_frame() {
     }
 
     for link in ["dirlink", "filelink"] {
-        vol.delete(Path::new(&format!("{dir}/{link}"))).await.unwrap();
+        vol.delete(&app_at(vol.root(), &format!("{dir}/{link}"))).await.unwrap();
     }
     ensure_clean(&vol, &dir).await;
 }
@@ -132,8 +141,8 @@ async fn smb_integration_a_selected_folder_symlink_copies_as_its_folder() {
     let dir = test_dir_name();
     ensure_clean(&vol, &dir).await;
     seed_links(&vol, &dir).await;
-    let dirlink = PathBuf::from(format!("{dir}/dirlink"));
-    let filelink = PathBuf::from(format!("{dir}/filelink"));
+    let dirlink = app_at(vol.root(), &format!("{dir}/dirlink"));
+    let filelink = app_at(vol.root(), &format!("{dir}/filelink"));
 
     let scan = vol
         .scan_for_copy_batch(&[dirlink.clone(), filelink.clone()])
@@ -163,7 +172,10 @@ async fn smb_integration_a_selected_folder_symlink_copies_as_its_folder() {
     let listed = vol.list_directory(&dirlink, None).await.unwrap();
     let names: Vec<&str> = listed.iter().map(|e| e.name.as_str()).collect();
     assert_eq!(names, vec!["keep.txt"]);
-    let stream = vol.open_read_stream(&dirlink.join("keep.txt")).await.unwrap();
+    let stream = vol
+        .open_read_stream(&app_at(vol.root(), &format!("{dir}/dirlink/keep.txt")))
+        .await
+        .unwrap();
     assert_eq!(drain(stream).await, b"keep");
     assert_eq!(drain(vol.open_read_stream(&filelink).await.unwrap()).await, b"keep");
 

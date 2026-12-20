@@ -6,20 +6,37 @@
 
 use super::super::OsErrorClass;
 
-const WIN32: [(i32, OsErrorClass); 40] = [
-    (2, OsErrorClass::NotFound),               // ERROR_FILE_NOT_FOUND
-    (3, OsErrorClass::NotFound),               // ERROR_PATH_NOT_FOUND
-    (5, OsErrorClass::AccessDenied),           // ERROR_ACCESS_DENIED
-    (8, OsErrorClass::OutOfMemory),            // ERROR_NOT_ENOUGH_MEMORY
-    (14, OsErrorClass::OutOfMemory),           // ERROR_OUTOFMEMORY
-    (17, OsErrorClass::CrossDevice),           // ERROR_NOT_SAME_DEVICE
-    (19, OsErrorClass::ReadOnlyFilesystem),    // ERROR_WRITE_PROTECT
-    (21, OsErrorClass::NoDevice),              // ERROR_NOT_READY
+/// `ERROR_BUSY`, `ERROR_DISK_QUOTA_EXCEEDED`, and `ERROR_CANT_RESOLVE_FILENAME` (a link
+/// loop) give those classes a host code, so a class another OS's error carries (an Android
+/// phone's `EBUSY` through ADB) survives on a Windows host instead of turning classless.
+const WIN32: [(i32, OsErrorClass); 49] = [
+    (2, OsErrorClass::NotFound),            // ERROR_FILE_NOT_FOUND
+    (3, OsErrorClass::NotFound),            // ERROR_PATH_NOT_FOUND
+    (5, OsErrorClass::AccessDenied),        // ERROR_ACCESS_DENIED
+    (8, OsErrorClass::OutOfMemory),         // ERROR_NOT_ENOUGH_MEMORY
+    (14, OsErrorClass::OutOfMemory),        // ERROR_OUTOFMEMORY
+    (17, OsErrorClass::CrossDevice),        // ERROR_NOT_SAME_DEVICE
+    (19, OsErrorClass::ReadOnlyFilesystem), // ERROR_WRITE_PROTECT
+    (21, OsErrorClass::NoDevice),           // ERROR_NOT_READY
+    // A drive that went away under a running read or write: a pulled stick's open handle
+    // (ERROR_DEVICE_NOT_CONNECTED, ERROR_DEVICE_REMOVED), a dismounted volume's
+    // (ERROR_FILE_INVALID), a letter whose device is gone (ERROR_DEV_NOT_EXIST), a card reader
+    // whose card left (ERROR_NO_MEDIA_IN_DRIVE). All read as "the drive went away" (task 39).
+    // On a share it's the connection dropping instead: `ON_A_SHARE`.
+    (55, OsErrorClass::NoDevice),              // ERROR_DEV_NOT_EXIST
+    (1006, OsErrorClass::NoDevice),            // ERROR_FILE_INVALID
+    (1112, OsErrorClass::NoDevice),            // ERROR_NO_MEDIA_IN_DRIVE
+    (1167, OsErrorClass::DeviceNotConfigured), // ERROR_DEVICE_NOT_CONNECTED
+    (1617, OsErrorClass::DeviceNotConfigured), // ERROR_DEVICE_REMOVED
     (23, OsErrorClass::Io),                    // ERROR_CRC
     (32, OsErrorClass::InUseByAnotherApp),     // ERROR_SHARING_VIOLATION
     (33, OsErrorClass::InUseByAnotherApp),     // ERROR_LOCK_VIOLATION
     (39, OsErrorClass::NoSpace),               // ERROR_HANDLE_DISK_FULL
     (50, OsErrorClass::Unsupported),           // ERROR_NOT_SUPPORTED
+    // ERROR_INVALID_FUNCTION: what a filesystem answers for an operation it doesn't do (a share's
+    // folder flush, verified on Windows 10 22H2 against `\\localhost\C$`, 2026-11-22). After 50,
+    // so `Unsupported`'s own code stays ERROR_NOT_SUPPORTED.
+    (1, OsErrorClass::Unsupported),
     (53, OsErrorClass::HostUnreachable),       // ERROR_BAD_NETPATH
     (64, OsErrorClass::ConnectionReset),       // ERROR_NETNAME_DELETED
     (80, OsErrorClass::AlreadyExists),         // ERROR_FILE_EXISTS
@@ -30,6 +47,7 @@ const WIN32: [(i32, OsErrorClass); 40] = [
     (121, OsErrorClass::TimedOut),             // ERROR_SEM_TIMEOUT
     (123, OsErrorClass::InvalidArgument),      // ERROR_INVALID_NAME
     (145, OsErrorClass::NotEmpty),             // ERROR_DIR_NOT_EMPTY
+    (170, OsErrorClass::Busy),                 // ERROR_BUSY
     (183, OsErrorClass::AlreadyExists),        // ERROR_ALREADY_EXISTS
     (206, OsErrorClass::NameTooLong),          // ERROR_FILENAME_EXCED_RANGE
     (267, OsErrorClass::NotADirectory),        // ERROR_DIRECTORY
@@ -39,6 +57,8 @@ const WIN32: [(i32, OsErrorClass); 40] = [
     (1231, OsErrorClass::NetworkUnreachable),  // ERROR_NETWORK_UNREACHABLE
     (1232, OsErrorClass::HostUnreachable),     // ERROR_HOST_UNREACHABLE
     (1236, OsErrorClass::ConnectionAborted),   // ERROR_CONNECTION_ABORTED
+    (1295, OsErrorClass::QuotaExceeded),       // ERROR_DISK_QUOTA_EXCEEDED
+    (1921, OsErrorClass::LinkLoop),            // ERROR_CANT_RESOLVE_FILENAME
     (10050, OsErrorClass::NetworkDown),        // WSAENETDOWN
     (10051, OsErrorClass::NetworkUnreachable), // WSAENETUNREACH
     (10053, OsErrorClass::ConnectionAborted),  // WSAECONNABORTED
@@ -50,6 +70,35 @@ const WIN32: [(i32, OsErrorClass); 40] = [
 ];
 
 pub(crate) const TABLES: &[&[(i32, OsErrorClass)]] = &[&WIN32];
+
+/// Codes that mean something else on a mapped drive or UNC path: `ERROR_DEV_NOT_EXIST` there is
+/// mostly the share dropping ("the specified network resource or device is no longer
+/// available"), the link going away the transfer engine retries and waits out, like
+/// `ERROR_NETNAME_DELETED`.
+pub(crate) const ON_A_SHARE: &[(i32, OsErrorClass)] = &[(55, OsErrorClass::ConnectionReset)];
+
+/// A UNC path (`\\server\share\x`, `\\?\UNC\…`, or forward slashes), or one on a mapped drive
+/// (`GetDriveTypeW` answers `DRIVE_REMOTE` from the redirector's own table, no server round
+/// trip).
+pub(crate) fn is_on_a_share(path: &str) -> bool {
+    use std::os::windows::ffi::OsStrExt as _;
+    const DRIVE_REMOTE: u32 = 4;
+    let text = path.replace('/', "\\");
+    let plain = text.strip_prefix(r"\\?\").unwrap_or(&text);
+    if plain.starts_with(r"UNC\") || (plain == text && text.starts_with(r"\\")) {
+        return true;
+    }
+    let bytes = plain.as_bytes();
+    if bytes.len() < 2 || !bytes[0].is_ascii_alphabetic() || bytes[1] != b':' {
+        return false;
+    }
+    let root: Vec<u16> = std::ffi::OsStr::new(&format!("{}:\\", char::from(bytes[0])))
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect();
+    // SAFETY: `root` is a NUL-terminated drive root that outlives the call.
+    unsafe { windows_sys::Win32::Storage::FileSystem::GetDriveTypeW(root.as_ptr()) == DRIVE_REMOTE }
+}
 
 pub(crate) fn class_of(code: i32) -> OsErrorClass {
     super::class_in(TABLES, code)

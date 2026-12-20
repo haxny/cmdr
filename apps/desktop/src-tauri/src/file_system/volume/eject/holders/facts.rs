@@ -528,13 +528,13 @@ mod platform {
     /// The executable behind `pid`, `None` when the process has gone or isn't visible.
     /// The walk's own `proc_pidpath` wrapper, so one reading serves both.
     pub(super) fn executable_path(pid: u32) -> Option<PathBuf> {
-        super::super::scan::executable_path(pid).map(PathBuf::from)
+        super::super::scan::executable_path(pid)
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(any(target_os = "linux", target_os = "windows"))]
 mod platform {
-    //! Linux has no holder walk, so nothing ever reaches these. They exist so the rules
+    //! Linux and Windows have no holder walk, so nothing ever reaches these. They exist so the rules
     //! above have ONE shape on every platform: a fact nobody could gather reads as
     //! "couldn't tell", which is what the kinds already mean.
 

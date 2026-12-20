@@ -86,6 +86,36 @@ load drops persisted entries, the mutators no-op with a `log.warn`, `resetShortc
 If a fixed command's handler is ever rewired to read effective shortcuts, remove it from `FIXED_KEY_COMMAND_IDS` and it
 becomes rebindable everywhere at once.
 
+Some fixed commands are fixed by product choice, not because their handler ignores the store: the search dialog's
+(`search.*`), Ask Cmdr's and the viewer's find chords, all matched through `eventMatchesCommand`, which reads effective
+shortcuts. Those follow a host default (next section); a hardcoded one (`nav.up`, `palette.close`) wouldn't.
+
+### Host defaults (`host-defaults.ts`)
+
+A host default is a host's own default for a command: the keys it gives in place of the registry's, for a host that
+can't deliver some of them. Today that's the browser demo, whose browser keeps `Ctrl+N` and `⌘N` (new window) before the
+page sees them, so the search dialog's new query takes `Alt+N` / `⌃N` there (`lib/demo/browser-shortcuts.ts`).
+`lib/demo/boot.ts` calls `setHostDefaults` in every frame before any app module runs; nothing in the app calls it.
+
+- **Decision: never from `shortcuts.json`.** **Why**: a file entry would let a hand-edited desktop `shortcuts.json`
+  rebind a fixed-key command, around the store boundary that keeps them fixed. A `default:<id>` key in the file is
+  ignored (`shortcuts-store.test.ts` pins it). `host-defaults.ts` has no imports, so the demo's boot sets it without
+  pulling in the store.
+
+- `getDefaultShortcuts` answers the host default where there is one, else the registry's, and `getEffectiveShortcuts`
+  falls back to it. So every reader (chips, tooltips, the palette, the help window's default-vs-effective diff, the
+  user-binding rule, the MCP listing) treats it as THE default: Settings shows no change, a reset returns to it.
+- Why a separate layer and not a `shortcut:` seed: a fixed-key command's customization is dropped on load, by design,
+  and a host default isn't the user's choice anyway.
+- A fixed-key command takes one too (the host replaces the default itself); a command the app menu owns (macOS Quit,
+  Hide) doesn't, as the OS owns its key. Reading heals it like a customization: canonical combos, `[]` kept as "no key
+  here", `''` skipped.
+- Never saved, deleted, or reset: it lives in memory only, and `performSave` and reset-all touch `shortcut:*` keys only.
+- The menu bar is built with the REGISTRY's keys, so `menuShortcutNow` compares against those: a menu item with a host
+  default gets pushed at load and on every `resyncMenuAccelerators`.
+- A restricted window (the viewer) reads its customizations from the snapshot (`get_restricted_window_shortcuts`), and
+  its frame's boot sets the same host defaults as any other.
+
 ### Cross-window propagation (`shortcuts:changed`)
 
 The store is per-webview module state, so a rebind in the Settings window must reach the main window's `customShortcuts`
@@ -149,7 +179,7 @@ that other command, so no hint names it):
 
 **A message naming a key has a keyless sibling**, picked when `commandHasShortcut` is false or `shortcutAsText` returns
 `undefined`. ❌ Never fall back to the default key: a default the user removed runs nothing. So no text shows an empty
-chip or names a dead key (`../intl/DETAILS.md` § "The frozen macOS copy" has the new-key route).
+chip or names a dead key (`../intl/DETAILS.md` § "Changing a per-OS string" has the new-key route).
 
 Decision: a chip in a toast is LIVE, too. The toasts used to snapshot the binding at creation so a rebind wouldn't
 rewrite a visible one, but a chip is a claim about what pressing it does now, and a snapshot names a dead key after a
@@ -216,9 +246,10 @@ The chains mirror what renders together in the app:
   stay siblings (neither chain contains the other), so they don't conflict with each other — the registry binds `←`/`→`
   in both on purpose, and the modes never coexist.
 - `Main window/Servers`, `Main window/Places`, `Main window/Volume chooser`, `Main window/Favorites menu`,
-  `Main window/Multi-rename`, `Main window/Operation log` → siblings of `Main window/File list` (under `Main window` →
-  `App`, but not under the file list). A pane shows one of them INSTEAD of the file list, or — for the two header menus
-  — OVER it while central dispatch is suppressed, so their keys don't collide with File-list keys.
+  `Main window/Multi-rename`, `Main window/Operation log`, `Main window/Tell me about this` → siblings of
+  `Main window/File list` (under `Main window` → `App`, but not under the file list). A pane shows one of them INSTEAD
+  of the file list, or — for the two header menus — OVER it while central dispatch is suppressed, so their keys don't
+  collide with File-list keys.
 - `Main window/Error screen` → a sibling of the file list too (a pane shows it instead).
 - `Command palette` → inherits `Main window` → `App` (it overlays the main window).
 - `Main window/Ask Cmdr` and `Main window/Search dialog` → inherit `App` only, skipping `Main window`: each owns the
@@ -367,11 +398,10 @@ keypresses propagate normally to component-level handlers in DualPaneExplorer an
 
 ❗ **A BARE key is not automatically Tier 2.** `Enter` (`nav.open`), `Tab` (`pane.switch`), Space, F5, and Insert all
 belong to Tier 1 commands and sit in the map, so the claim rule below governs them exactly as it governs a ⌘ combo.
-Enter is the sharpest case: `nav.open` WINS the combo globally (it beats `share.selectShare` on registry order at equal
-scope depth), and its handler is `sendKeyToFocusedPane('Enter')`, which posts the key straight back into the focused
-pane. A pane branch that only `preventDefault`s therefore opens the entry TWICE. That hid for months because a second OS
-open is invisible for a file whose app reuses its window; a Google Drive file is what surfaced it, opening two browser
-tabs for one Enter.
+Enter is the sharpest case: `nav.open` WINS the combo globally, and its handler is `sendKeyToFocusedPane('Enter')`,
+which posts the key straight back into the focused pane. A pane branch that only `preventDefault`s therefore opens the
+entry TWICE. That hid for months because a second OS open is invisible for a file whose app reuses its window; a Google
+Drive file is what surfaced it, opening two browser tabs for one Enter.
 
 ### Local handlers resolve through the registry too (`eventMatchesCommand`)
 
@@ -388,12 +418,12 @@ resolver deliberately does NOT guard on `defaultPrevented`: preventing a browser
 different statements, and conflating them would silently kill shortcuts behind handlers that legitimately do the first.
 
 Why it matters, in full: a handler that only prevents the default still lets central dispatch run the very same command
-a moment later. When both ends land in the same place, the work happens TWICE and nothing looks wrong. `ServersHub`'s ⌘R
-ran `clearShareState` + `fetchShares` for every host, then `pane.refresh` dispatched into `refreshPane` →
-`refreshNetworkHosts()` → `ServersHub.refresh()`, which is that same handler's body again. The paged cursor keys are the
-same shape and hid better: `nav.pageDown`'s handler is `sendKeyToFocusedPane('PageDown')`, so one press moved two pages
-(measured: 54 rows with 27 on screen), while `Home` and `End` doubled invisibly by being idempotent. ❌ Don't reach for
-a "did you handle it?" return value instead: `pane-key-router` hands the network and search views every key and returns
+a moment later. When both ends land in the same place, the work happens TWICE and nothing looks wrong. The former
+Servers hub's ⌘R ran `clearShareState` + `fetchShares` for every host, then `pane.refresh` dispatched into `refreshPane`
+→ `refreshNetworkHosts()` → the hub's `refresh()`, which is that same handler's body again. The paged cursor keys are
+the same shape and hid better: `nav.pageDown`'s handler is `sendKeyToFocusedPane('PageDown')`, so one press moved two
+pages (measured: 54 rows with 27 on screen), while `Home` and `End` doubled invisibly by being idempotent. ❌ Don't
+reach for a "did you handle it?" return value instead: `pane-key-router` hands the search view every key and returns
 either way, so a boolean has nobody to tell. `claimKey(e)` IS the claim.
 
 So local handlers don't test raw key flags; they ask the registry:
@@ -433,8 +463,7 @@ Callers today: `../file-explorer/pane/selection-keys.ts` (`Space` / `Insert` / `
 `nav.parent` — and `⌘Backspace` falls through to `file.delete` for free, since it isn't `nav.parent`'s combo),
 `../file-explorer/pane/cursor-nav-keys.ts` (the ten cursor commands, as one gate in front of the per-view math),
 `../file-explorer/navigation/keyboard-shortcuts.ts` (`nav.home` / `nav.end` / `nav.pageUp` / `nav.pageDown` for both
-views, the places browser, and the servers hub), and `../file-explorer/network/PlacesBrowser.svelte` (`share.back` /
-`share.selectShare`).
+views), and `../file-explorer/pane/share-mount.svelte.ts` (`share.back`, while a share's mount is up).
 
 A handler that needs "the platform's primary modifier" (a row's toggle click, the viewer's copy, select all, and search)
 asks `holdsPrimaryModifier(event)` (`primary-modifier.ts`: ⌘ on macOS, Ctrl elsewhere), ❌ never `metaKey` alone or
@@ -629,7 +658,7 @@ There's no dynamic registration.
 ### Menu accelerator sync
 
 When shortcuts change, `updateMenuAccelerator()` calls `invoke('update_menu_accelerator')` to update the native menu
-label. The `menuCommands` array in `shortcuts-store.ts` lists all ~40 commands that have menu items. At startup,
+label. The `menuCommands` array in `menu-commands.ts` lists all ~40 commands that have menu items. At startup,
 `initializeShortcuts` pushes any persisted customizations into the menu via the `notifyListeners` path. On the Rust
 side, `MenuState.items` is a `HashMap<String, MenuItemEntry>` that tracks regular `MenuItem`s by ID;
 `update_menu_item_accelerator()` handles the remove/recreate/reinsert cycle. View mode CheckMenuItems still use the
@@ -712,14 +741,6 @@ before this rule applies. An entry already in `shortcuts.json` stays until the u
 
 The 500ms confirmation delay happens in the UI (`KeyboardShortcutsSection.svelte`). The store layer
 (`shortcuts-store.ts`) has no delay. If you call `setShortcut()` directly, it saves immediately.
-
-### A recorder on Linux has to take the menu bar's mnemonics away
-
-On Linux Settings wears the main menu bar (every window without a menu of its own does), and GTK takes a bar title's
-`Alt+<letter>` before the page sees it, so the recorder could never capture `Alt+F`. The shortcut recorder, the key
-filter, and the global go-to-latest recorder hold `suspendMenuMnemonicsWhile` (`menu-mnemonics-capture.svelte.ts`) while
-they listen; claims count per window. The mechanism: `src-tauri/src/menu/DETAILS.md` § "A modal surface takes the
-mnemonics away".
 
 ### Empty array vs missing key
 

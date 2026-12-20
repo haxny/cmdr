@@ -96,7 +96,7 @@ fn scan_sources_internal(
     let refuse_mounted_volume = |path: &Path| refused_at(path, MountedVolumeAction::Delete);
     let ctx = WalkContext {
         sidecars: &sidecars,
-        mac_only: state.mac_only,
+        os_junk: state.os_junk,
         progress_interval,
         is_cancelled: &|| state.intent().is_cancelled(),
         park_while_paused: &|| pause.park_while_paused(),
@@ -151,7 +151,7 @@ fn scan_sources_internal(
         listings: state.scope().host().listings(),
     };
 
-    // Local FS scan goes through `LocalPosixVolume`, which is always registered as
+    // Local FS scan goes through `LocalVolume`, which is always registered as
     // the `"root"` volume. Passing it threads the oracle through: when the source
     // (or any subdirectory we recurse into) is open in a pane with a live FSEvents
     // watcher, the walker skips the disk read for that level.

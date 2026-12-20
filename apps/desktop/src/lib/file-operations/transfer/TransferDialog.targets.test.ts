@@ -1,8 +1,11 @@
 /** Complete Copy/Move targets and the rename-by-move confirmation. */
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, onTestFinished } from 'vitest'
 import { tick } from 'svelte'
 import type { TransferConfirmPayload } from '#lib/file-explorer/pane/dialog-props.js'
+import { withPlatform } from '#lib/platform/test-platform.js'
 import {
+  getHomeFolderMock,
+  nativeHomeDirMock,
   flushMicrotasks,
   makeConflict,
   mountDialog,
@@ -46,6 +49,32 @@ describe('copy to a filename', () => {
   )
 })
 
+describe('a `~` target on Windows', () => {
+  // #1292: the dialog expanded `~` against the OS's native `C:\Users\test`, which the app-path
+  // grammar can't read, so every local copy under home said "Filename can't be empty".
+  it.each(['copy', 'move'] as const)('expands from the backend home folder for a %s', async (operationType) => {
+    onTestFinished(withPlatform('windows'))
+    nativeHomeDirMock.mockResolvedValueOnce('C:\\Users\\test')
+    getHomeFolderMock.mockResolvedValueOnce('C:/Users/test')
+    const onConfirm = vi.fn<ConfirmFn>()
+    const target = mountDialog({
+      operationType,
+      sourcePaths: ['C:/Users/test/3D Objects'],
+      sourceFolderPath: 'C:/Users/test',
+      destinationPath: '~/Downloads',
+      onConfirm,
+    })
+    await flushMicrotasks()
+    expect(pathInput(target).value).toBe('~/Downloads/3D Objects')
+    confirmButton(target).click()
+    await flushMicrotasks()
+    expect(target.querySelector('#transfer-path-error')).toBeNull()
+    expect(onConfirm).toHaveBeenCalledWith(
+      expect.objectContaining({ destination: 'C:/Users/test/Downloads', destinationName: '3D Objects' }),
+    )
+  })
+})
+
 describe('complete single-copy target', () => {
   it.each(['copy', 'move'] as const)('shows the original name in the %s target', async (operationType) => {
     const target = mountDialog({ operationType, sourcePaths: ['/Users/test/notes.txt'] })
@@ -60,6 +89,9 @@ describe('complete single-copy target', () => {
       ['../new.txt', '/Users', 'new.txt', 'root'],
       ['/Volumes/External/copies/new.txt', '/copies', 'new.txt', 'ext'],
       ['~/new.txt', '/Users/test', 'new.txt', 'root'],
+      // A `..` after a name reaches the backend as typed: across a link it lands beside the
+      // link's target, which only the volume knows.
+      ['/x/link/../dst/new.txt', '/x/link/../dst', 'new.txt', 'root'],
     ]) {
       const onConfirm = vi.fn<ConfirmFn>()
       const target = mountDialog({ operationType, sourcePaths: ['/Users/test/notes.txt'], onConfirm })
@@ -199,7 +231,9 @@ it.each(['copy', 'move'] as const)('warns and disables %s for the identical sour
   const target = mountDialog({ operationType, sourcePaths: ['/Users/test/notes.txt'], onConfirm })
   await flushMicrotasks()
   const input = pathInput(target)
-  for (const entered of ['/Users/test/notes.txt', 'notes.txt', './copies/../notes.txt']) {
+  // ❌ Not `./copies/../notes.txt`: when `copies` is a link, that's beside its target, another
+  // folder. Where a `..` after a name leads is the backend's answer.
+  for (const entered of ['/Users/test/notes.txt', 'notes.txt', './notes.txt']) {
     input.value = entered
     input.dispatchEvent(new Event('input', { bubbles: true }))
     await tick()

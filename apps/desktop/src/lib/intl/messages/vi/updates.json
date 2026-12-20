@@ -23,9 +23,9 @@
   "@updates.toast.ready": {
     "sourceHash": "622668e"
   },
-  "updates.toast.readyDetail": "Khởi động lại ngay, hoặc bản mới sẽ tự chạy trong lần mở Cmdr tiếp theo.",
+  "updates.toast.readyDetail": "{platform, select, macos {Khởi động lại ngay, hoặc bản mới sẽ tự chạy trong lần mở Cmdr tiếp theo.} windows {Cmdr sẽ đóng để cài đặt bản cập nhật, rồi mở lại.} other {Cmdr sẽ thoát để cài đặt bản cập nhật, rồi mở lại.}}",
   "@updates.toast.readyDetail": {
-    "sourceHash": "42ce099"
+    "sourceHash": "12ced25"
   },
   "updates.toast.securityFix": "Bản cập nhật này khắc phục {count, plural, other {# vấn đề bảo mật}}.",
   "@updates.toast.securityFix": {
@@ -107,6 +107,18 @@
   "updates.status.installing": "Đang cài đặt v{next} (hiện tại: v{prev})…",
   "@updates.status.installing": {
     "sourceHash": "214ef12"
+  },
+  "updates.status.noBuildForThisPlatform": "Đã có phiên bản Cmdr mới hơn, nhưng chưa có cho hệ thống này. Hãy kiểm tra lại sau.",
+  "@updates.status.noBuildForThisPlatform": {
+    "sourceHash": "0644008"
+  },
+  "updates.status.updatedByStore": "Microsoft Store giữ cho bản Cmdr này luôn được cập nhật.",
+  "@updates.status.updatedByStore": {
+    "sourceHash": "1911f15"
+  },
+  "updates.status.sideloadedPackage": "Bản Cmdr này không tự cập nhật. Hãy cài đặt gói mới hơn để cập nhật.",
+  "@updates.status.sideloadedPackage": {
+    "sourceHash": "1f5dc43"
   },
   "updates.status.managedOff": "Tổ chức của bạn quản lý việc cập nhật Cmdr.",
   "@updates.status.managedOff": {

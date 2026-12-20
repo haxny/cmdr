@@ -16,6 +16,10 @@
   "@ui.menuBar.label": {
     "sourceHash": "2d9de7e"
   },
+  "ui.mainMenu.label": "Főmenü",
+  "@ui.mainMenu.label": {
+    "sourceHash": "45c892d"
+  },
   "ui.demoDrop.overBudget": "A demó látogatásonként ennyit fogad a fájljaidból: {budgetText}. Ezért {countText} {count, plural, one {elem} other {elem}} kimaradt.",
   "@ui.demoDrop.overBudget": {
     "sourceHash": "9a11992"
@@ -23,6 +27,34 @@
   "ui.demoArchive.notBrowsable": "Ebben a demóban nem lehet belépni az archívumokba. Az igazi appban böngészheted, szerkesztheted és kicsomagolhatod az archívumokat, és fájlokat is tömöríthetsz.",
   "@ui.demoArchive.notBrowsable": {
     "sourceHash": "760091f"
+  },
+  "ui.demoDesktopOnly.filePicker": "Ez a demó nem tudja megnyitni a számítógéped fájlválasztóját. Az igazi appban itt megnyílik, és kiválaszthatsz benne egy fájlt vagy mappát.",
+  "@ui.demoDesktopOnly.filePicker": {
+    "sourceHash": "8a28292"
+  },
+  "ui.demoDesktopOnly.revealFolder": "Ez a demó nem tud mappákat megnyitni a számítógépeden. Az igazi appban ez megmutatja a mappát a fájlkezelődben.",
+  "@ui.demoDesktopOnly.revealFolder": {
+    "sourceHash": "27ef83e"
+  },
+  "ui.demoDesktopOnly.quit": "Ez a demó egy böngészőlapon fut, így nem tud kilépni. Ha végeztél, zárd be a lapot.",
+  "@ui.demoDesktopOnly.quit": {
+    "sourceHash": "c971af5"
+  },
+  "ui.demoQuestion.no": "Nem",
+  "@ui.demoQuestion.no": {
+    "sourceHash": "1ea442a"
+  },
+  "ui.demoQuestion.yes": "Igen",
+  "@ui.demoQuestion.yes": {
+    "sourceHash": "85a39ab"
+  },
+  "ui.demoWindow.maximize": "Teljes méret",
+  "@ui.demoWindow.maximize": {
+    "sourceHash": "fba6c2c"
+  },
+  "ui.demoWindow.restore": "Előző méret",
+  "@ui.demoWindow.restore": {
+    "sourceHash": "a76e13b"
   },
   "ui.popover.defaultAriaLabel": "Beállítások",
   "@ui.popover.defaultAriaLabel": {

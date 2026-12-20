@@ -2,7 +2,8 @@
 
 The committed list of fixed vulnerabilities users should know about (`resources/security-advisories.json`), and the
 questions asked of it: parse, "fixed between these two versions", and "may a notice link here". Cross-platform, since
-the What's new popup reads it everywhere; the macOS updater reads a STAGED bundle's copy through `updater/advisories.rs`.
+the What's new popup reads it everywhere; the updater reads a STAGED bundle's copy (macOS) or the release's signed
+copy (Windows, Linux) through `updater/advisories.rs`.
 
 ## Module map
 
@@ -14,8 +15,9 @@ the What's new popup reads it everywhere; the macOS updater reads a STAGED bundl
 ## Must-knows
 
 - **Lenient by design: a list that doesn't parse is "no advisory" plus a warn, ❌ never an error.** The update carrying
-  it is the security fix itself, so nothing here may block, fail, or delay an install. The strictness lives in the
-  `desktop-security-advisories` check instead, which fails on anything this parser would refuse or quietly drop.
+  it is the security fix itself, so nothing here may block, fail, or delay an install. An entry that doesn't read drops
+  alone, and unknown members are ignored: the running app reads the NEXT release's list. The strictness lives in the
+  `desktop-security-advisories` check instead, which fails on anything this parser would refuse, drop, or ignore.
 - **Change the schema or the allowlist in three places at once**: `mod.rs`, the Go check
   (`scripts/check/checks/desktop-security-advisories.go`), and the release guide's advisory step. The canary test only
   vets the committed file against the Rust side.

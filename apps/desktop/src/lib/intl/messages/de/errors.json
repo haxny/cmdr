@@ -755,6 +755,18 @@
   "@errors.listing.archiveUnreadable.suggestion": {
     "sourceHash": "67b7e70"
   },
+  "errors.listing.nestedArchive.title": "Cmdr kann Archive in Archiven noch nicht öffnen",
+  "@errors.listing.nestedArchive.title": {
+    "sourceHash": "7ede157"
+  },
+  "errors.listing.nestedArchive.explanation": "Diese Datei steckt in einem anderen Archiv. Cmdr öffnet Archive, die auf einem Laufwerk oder Server liegen, und das Öffnen von Archiven in anderen Archiven steht noch auf der Liste.",
+  "@errors.listing.nestedArchive.explanation": {
+    "sourceHash": "e838896"
+  },
+  "errors.listing.nestedArchive.suggestion": "Kopiere es aus diesem Archiv in einen Ordner und öffne dann die Kopie.",
+  "@errors.listing.nestedArchive.suggestion": {
+    "sourceHash": "11d55a6"
+  },
   "errors.listing.archiveNeedsPassword.title": "Dieses Archiv benötigt ein Passwort",
   "@errors.listing.archiveNeedsPassword.title": {
     "sourceHash": "d6d0ad4"
@@ -1551,7 +1563,7 @@
   },
   "errors.write.nameTooLong.message": "Der Dateiname ist für das Ziel zu lang.",
   "@errors.write.nameTooLong.message": {
-    "sourceHash": "03258f0"
+    "sourceHash": "91a01a0"
   },
   "errors.write.nameTooLong.suggestion": "Versuche, die Datei mit einem kürzeren Namen umzubenennen.",
   "@errors.write.nameTooLong.suggestion": {
@@ -1631,7 +1643,7 @@
   },
   "errors.write.invalidName.title": "Ungültiger Dateiname",
   "@errors.write.invalidName.title": {
-    "sourceHash": "1fb1e45"
+    "sourceHash": "0af3e69"
   },
   "errors.write.invalidName.message": "{path} hat einen Namen, den das Ziel nicht speichern kann.",
   "@errors.write.invalidName.message": {
@@ -1669,6 +1681,10 @@
   "@errors.write.trashRefused.message.noTrashForVolume": {
     "sourceHash": "07e7834"
   },
+  "errors.write.trashRefused.message.inUse": "Cmdr hat {count} der ausgewählten Objekte an Ort und Stelle gelassen, weil eine andere App sie geöffnet hat.",
+  "@errors.write.trashRefused.message.inUse": {
+    "sourceHash": "133593e"
+  },
   "errors.write.trashRefused.message.other": "{platform, select, macos {macOS hat {count} der ausgewählten Objekte nicht in den Papierkorb bewegt.} windows {Windows hat {count} der ausgewählten Objekte nicht in den Papierkorb bewegt.} other {Cmdr konnte {count} der ausgewählten Objekte nicht in den Papierkorb bewegen.}}",
   "@errors.write.trashRefused.message.other": {
     "sourceHash": "cdd735e"
@@ -1689,13 +1705,13 @@
   "@errors.write.trashRefused.suggestion.ownedByAnotherUser": {
     "sourceHash": "b2708c6"
   },
-  "errors.write.trashRefused.suggestion.trashNotWritableWithKey": "{platform, select, macos {Das kann passieren, wenn sich die Zugriffsrechte des Papierkorbordners ändern, zum Beispiel nach dem Umstieg auf einen neuen Mac. Endgültig löschen kannst du die Objekte trotzdem mit {deletePermanentlyKey}.} windows {Das kann passieren, wenn sich die Zugriffsrechte des Papierkorbs ändern, zum Beispiel nach dem Umstieg auf einen neuen PC. Endgültig löschen kannst du die Objekte trotzdem mit {deletePermanentlyKey}.} other {Das kann passieren, wenn sich die Zugriffsrechte des Papierkorbordners ändern, zum Beispiel nach dem Umstieg auf einen neuen Computer. Endgültig löschen kannst du die Objekte trotzdem mit {deletePermanentlyKey}.}}",
+  "errors.write.trashRefused.suggestion.trashNotWritableWithKey": "{platform, select, macos {Das kann passieren, wenn sich die Zugriffsrechte des Papierkorbordners ändern, zum Beispiel nach dem Umstieg auf einen neuen Mac. So behebst du es: Mach dein Benutzerkonto wieder zum Eigentümer des Papierkorbordners, mit Lese- und Schreibzugriff. Auf dem Hauptlaufwerk deines Macs ist das der verborgene Ordner .Trash in deinem persönlichen Ordner. Endgültig löschen kannst du die Objekte trotzdem mit {deletePermanentlyKey}.} windows {Das kann passieren, wenn sich die Zugriffsrechte des Papierkorbs ändern, zum Beispiel nach dem Umstieg auf einen neuen PC. Endgültig löschen kannst du die Objekte trotzdem mit {deletePermanentlyKey}.} other {Das kann passieren, wenn sich die Zugriffsrechte des Papierkorbordners ändern, zum Beispiel nach dem Umstieg auf einen neuen Computer. So behebst du es: Mach dein Benutzerkonto wieder zum Besitzer des Papierkorbordners, mit Lese- und Schreibzugriff. Endgültig löschen kannst du die Objekte trotzdem mit {deletePermanentlyKey}.}}",
   "@errors.write.trashRefused.suggestion.trashNotWritableWithKey": {
-    "sourceHash": "0025847"
+    "sourceHash": "d7766ac"
   },
-  "errors.write.trashRefused.suggestion.trashNotWritableWithoutKey": "{platform, select, macos {Das kann passieren, wenn sich die Zugriffsrechte des Papierkorbordners ändern, zum Beispiel nach dem Umstieg auf einen neuen Mac. Löschen kannst du die Objekte trotzdem mit dem Befehl „Endgültig löschen“.} windows {Das kann passieren, wenn sich die Zugriffsrechte des Papierkorbs ändern, zum Beispiel nach dem Umstieg auf einen neuen PC. Löschen kannst du die Objekte trotzdem mit dem Befehl „Endgültig löschen“.} other {Das kann passieren, wenn sich die Zugriffsrechte des Papierkorbordners ändern, zum Beispiel nach dem Umstieg auf einen neuen Computer. Löschen kannst du die Objekte trotzdem mit dem Befehl „Endgültig löschen“.}}",
+  "errors.write.trashRefused.suggestion.trashNotWritableWithoutKey": "{platform, select, macos {Das kann passieren, wenn sich die Zugriffsrechte des Papierkorbordners ändern, zum Beispiel nach dem Umstieg auf einen neuen Mac. So behebst du es: Mach dein Benutzerkonto wieder zum Eigentümer des Papierkorbordners, mit Lese- und Schreibzugriff. Auf dem Hauptlaufwerk deines Macs ist das der verborgene Ordner .Trash in deinem persönlichen Ordner. Löschen kannst du die Objekte trotzdem mit dem Befehl „Endgültig löschen“.} windows {Das kann passieren, wenn sich die Zugriffsrechte des Papierkorbs ändern, zum Beispiel nach dem Umstieg auf einen neuen PC. Löschen kannst du die Objekte trotzdem mit dem Befehl „Endgültig löschen“.} other {Das kann passieren, wenn sich die Zugriffsrechte des Papierkorbordners ändern, zum Beispiel nach dem Umstieg auf einen neuen Computer. So behebst du es: Mach dein Benutzerkonto wieder zum Besitzer des Papierkorbordners, mit Lese- und Schreibzugriff. Löschen kannst du die Objekte trotzdem mit dem Befehl „Endgültig löschen“.}}",
   "@errors.write.trashRefused.suggestion.trashNotWritableWithoutKey": {
-    "sourceHash": "e92ef8a"
+    "sourceHash": "5425b4b"
   },
   "errors.write.trashRefused.suggestion.noTrashForVolumeWithKey": "{platform, select, windows {Manche Orte haben keinen eigenen Papierkorb, darunter Cloud-Ordner und die meisten Netzlaufwerke. Endgültig löschen kannst du die Objekte trotzdem mit {deletePermanentlyKey}.} other {Manche Orte haben keinen eigenen Papierkorb, darunter Cloud-Ordner und die meisten Netzlaufwerke. Endgültig löschen kannst du die Objekte trotzdem mit {deletePermanentlyKey}.}}",
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithKey": {
@@ -1704,6 +1720,10 @@
   "errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": "{platform, select, windows {Manche Orte haben keinen eigenen Papierkorb, darunter Cloud-Ordner und die meisten Netzlaufwerke. Löschen kannst du die Objekte trotzdem mit dem Befehl „Endgültig löschen“.} other {Manche Orte haben keinen eigenen Papierkorb, darunter Cloud-Ordner und die meisten Netzlaufwerke. Löschen kannst du die Objekte trotzdem mit dem Befehl „Endgültig löschen“.}}",
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": {
     "sourceHash": "d582f73"
+  },
+  "errors.write.trashRefused.suggestion.inUse": "Schließe sie in dieser App, dann versuche es erneut.",
+  "@errors.write.trashRefused.suggestion.inUse": {
+    "sourceHash": "5254176"
   },
   "errors.write.trashRefused.suggestion.other": "{platform, select, macos {Sieh dir unten die technischen Details an, um zu sehen, was macOS gemeldet hat.} windows {Sieh dir unten die technischen Details an, um zu sehen, was Windows gemeldet hat.} other {Sieh dir unten die technischen Details an, um den genauen Grund zu sehen.}}",
   "@errors.write.trashRefused.suggestion.other": {
@@ -1764,6 +1784,10 @@
   "errors.write.permissionDenied.message.delete": "Du hast keine Berechtigung, hier Dateien zu löschen.",
   "@errors.write.permissionDenied.message.delete": {
     "sourceHash": "0c03fc4"
+  },
+  "errors.write.permissionDenied.deletedSoFar": "Bis Cmdr stoppte, waren bereits {done} von {total} Dateien gelöscht.",
+  "@errors.write.permissionDenied.deletedSoFar": {
+    "sourceHash": "4bee284"
   },
   "errors.write.permissionDenied.message.trash": "{platform, select, windows {Du hast keine Berechtigung, hier Dateien in den Papierkorb zu bewegen.} other {Du hast keine Berechtigung, hier Dateien in den Papierkorb zu bewegen.}}",
   "@errors.write.permissionDenied.message.trash": {
@@ -1957,6 +1981,30 @@
   "@errors.write.sourceInColdStorage.suggestion": {
     "sourceHash": "f279603"
   },
+  "errors.write.folderHoldsUnlistedItems.title": "Dieser Ordner enthält noch ausgeblendete Objekte",
+  "@errors.write.folderHoldsUnlistedItems.title": {
+    "sourceHash": "11b4b1f"
+  },
+  "errors.write.folderHoldsUnlistedItems.message": "{path} wirkt leer, aber der Speicher bewahrt darin Objekte unter Namen auf, die Cmdr nicht anzeigen kann. Deshalb bleibt der Ordner bestehen.",
+  "@errors.write.folderHoldsUnlistedItems.message": {
+    "sourceHash": "2b301e3"
+  },
+  "errors.write.folderHoldsUnlistedItems.suggestion": "Lösche diese Objekte in der Konsole deines Speicheranbieters oder mit einem anderen S3-Programm und versuche es dann noch einmal.",
+  "@errors.write.folderHoldsUnlistedItems.suggestion": {
+    "sourceHash": "b3e259b"
+  },
+  "errors.write.cantTellIfSameFile.title": "Das könnte die Datei sein, die du gerade kopierst",
+  "@errors.write.cantTellIfSameFile.title": {
+    "sourceHash": "80f2303"
+  },
+  "errors.write.cantTellIfSameFile.message": "Dieses Laufwerk verrät nicht, ob {path} genau die Datei ist, die du kopierst, nur über einen anderen Weg erreicht. Beim Ersetzen hätte dein Original gelöscht werden können, deshalb hat Cmdr den Kopiervorgang hier gestoppt und die Datei so gelassen, wie sie war.",
+  "@errors.write.cantTellIfSameFile.message": {
+    "sourceHash": "358ef5a"
+  },
+  "errors.write.cantTellIfSameFile.suggestion": "Wenn du sicher bist, dass es zwei verschiedene Dateien sind, lösche die Datei am Ziel und kopiere erneut. Du kannst auch in einen anderen Ordner kopieren oder beide Dateien unter verschiedenen Namen behalten.",
+  "@errors.write.cantTellIfSameFile.suggestion": {
+    "sourceHash": "c5c76a7"
+  },
   "errors.write.mountedVolumeInside.title": "Ein eingebundenes Laufwerk ist im Weg",
   "@errors.write.mountedVolumeInside.title": {
     "sourceHash": "eedcbbc"
@@ -2072,6 +2120,18 @@
   "errors.write.landingNotRecorded.suggestion": "{platform, select, macos {Versuche es noch einmal. Wenn es wieder passiert, prüfe, ob auf der Festplatte deines Macs noch Speicherplatz frei ist, und starte Cmdr dann neu.} windows {Versuche es noch einmal. Wenn es wieder passiert, prüfe, ob auf deinem PC noch Speicherplatz frei ist, und starte Cmdr dann neu.} other {Versuche es noch einmal. Wenn es wieder passiert, prüfe, ob auf der Festplatte deines Computers noch Speicherplatz frei ist, und starte Cmdr dann neu.}}",
   "@errors.write.landingNotRecorded.suggestion": {
     "sourceHash": "98864f9"
+  },
+  "errors.write.linksNotSupported.title": "Dieses Laufwerk kann keine Verknüpfungen speichern",
+  "@errors.write.linksNotSupported.title": {
+    "sourceHash": "d084f5e"
+  },
+  "errors.write.linksNotSupported.message": "Das Dateisystem am Ziel kann keine symbolischen Verknüpfungen speichern, darum hat Cmdr die Verknüpfung nicht nach {path} kopiert. Dort hat sich nichts geändert.",
+  "@errors.write.linksNotSupported.message": {
+    "sourceHash": "bb2d53a"
+  },
+  "errors.write.linksNotSupported.suggestion": "{platform, select, macos {Kopiere auf ein Laufwerk, das mit APFS oder Mac OS Extended formatiert ist, oder lass die Verknüpfung beim Kopieren weg.} windows {Unter Windows kann Cmdr noch keine symbolischen Verknüpfungen erstellen. Lass die Verknüpfung beim Kopieren weg, oder kopiere das Objekt, auf das sie verweist.} other {Kopiere auf ein Laufwerk mit einem Linux-Dateisystem wie ext4, oder lass die Verknüpfung beim Kopieren weg.}}",
+  "@errors.write.linksNotSupported.suggestion": {
+    "sourceHash": "8e0a0f7"
   },
   "errors.write.newDataKeptAt.title": "Deine neue Datei liegt unter einem anderen Namen",
   "@errors.write.newDataKeptAt.title": {
@@ -2277,6 +2337,10 @@
   "@errors.volume.isADirectory": {
     "sourceHash": "224ae5e"
   },
+  "errors.volume.nestedArchive": "„{path}“ ist ein Archiv in einem anderen Archiv, und solche Archive kann Cmdr noch nicht öffnen.",
+  "@errors.volume.nestedArchive": {
+    "sourceHash": "d648960"
+  },
   "errors.volume.notADirectory": "Unter „{path}“ liegt eine Datei, wo ein Ordner sein muss.",
   "@errors.volume.notADirectory": {
     "sourceHash": "2f66bc8"
@@ -2300,6 +2364,10 @@
   "errors.volume.coldStorage": "„{path}“ ist archiviert. Stelle die Datei zuerst in der Konsole deines Speicheranbieters wieder her.",
   "@errors.volume.coldStorage": {
     "sourceHash": "c742f7c"
+  },
+  "errors.volume.holdsUnlistedItems": "„{path}“ wirkt leer, aber der Speicher bewahrt darin Objekte unter Namen auf, die Cmdr nicht anzeigen kann. Lösche sie zuerst mit einem anderen S3-Programm.",
+  "@errors.volume.holdsUnlistedItems": {
+    "sourceHash": "8cfaa58"
   },
   "errors.volume.sourceChanged": "„{path}“ hat sich geändert, während Cmdr die Datei kopiert hat, deshalb hat Cmdr nichts gespeichert. Versuche es erneut, um die neue Version zu kopieren.",
   "@errors.volume.sourceChanged": {
@@ -2436,6 +2504,10 @@
   "errors.eject.unmountRefusedByCmdr": "Cmdr selbst verwendet dort noch etwas. Warte einen Moment und versuche es erneut, oder sende einen Fehlerbericht, wenn das immer wieder passiert.",
   "@errors.eject.unmountRefusedByCmdr": {
     "sourceHash": "1f682f4"
+  },
+  "errors.eject.needsAdministrator": "Dafür sind Administratorrechte nötig. Bitte jemanden mit Administratorrechten, das Laufwerk auszuwerfen, oder melde dich mit einem Administratorkonto an und versuche es erneut.",
+  "@errors.eject.needsAdministrator": {
+    "sourceHash": "0a3d436"
   },
   "errors.eject.timedOut": "Das Laufwerk hat noch nicht geantwortet, das Auswerfen klappt also womöglich trotzdem noch.",
   "@errors.eject.timedOut": {
@@ -2645,9 +2717,9 @@
   "@errors.listing.smbEncryptionRequired.explanation": {
     "sourceHash": "5eeef51"
   },
-  "errors.listing.smbEncryptionRequired.suggestion": "Das kannst du versuchen:\n- Melde dich mit einem Konto an: Gastverbindungen lassen sich nicht verschlüsseln\n- Schalte die SMB-Verschlüsselung auf dem Server ein\n- Schalte „SMB-Verschlüsselung immer verlangen“ in den Einstellungen aus, wenn du die Option nicht brauchst",
+  "errors.listing.smbEncryptionRequired.suggestion": "{platform, select, windows {Das kannst du versuchen:\n- Melde dich mit einem Konto an: Gastverbindungen lassen sich nicht verschlüsseln\n- Schalte die SMB-Verschlüsselung auf dem Server ein\n- Schalte „SMB-Verschlüsselung immer verlangen“ in den Einstellungen aus, wenn du die Option nicht brauchst} linuxGnome {Das kannst du versuchen:\n- Melde dich mit einem Konto an: Gastverbindungen lassen sich nicht verschlüsseln\n- Schalte die SMB-Verschlüsselung auf dem Server ein\n- Schalte „SMB-Verschlüsselung immer verlangen“ in den Einstellungen aus, wenn du die Option nicht brauchst} linuxKde {Das kannst du versuchen:\n- Melde dich mit einem Konto an: Gastverbindungen lassen sich nicht verschlüsseln\n- Schalte die SMB-Verschlüsselung auf dem Server ein\n- Schalte „SMB-Verschlüsselung immer verlangen“ unter „Cmdr einrichten“ aus, wenn du die Option nicht brauchst} other {Das kannst du versuchen:\n- Melde dich mit einem Konto an: Gastverbindungen lassen sich nicht verschlüsseln\n- Schalte die SMB-Verschlüsselung auf dem Server ein\n- Schalte „SMB-Verschlüsselung immer verlangen“ in den Einstellungen aus, wenn du die Option nicht brauchst}}",
   "@errors.listing.smbEncryptionRequired.suggestion": {
-    "sourceHash": "f16274b"
+    "sourceHash": "c91f084"
   },
   "errors.volume.encryptionRequired": "Die Verbindung zu dieser Freigabe lässt sich nicht verschlüsseln und in Cmdr ist „SMB-Verschlüsselung immer verlangen“ eingeschaltet.",
   "@errors.volume.encryptionRequired": {
@@ -2669,9 +2741,9 @@
   "@errors.write.smbEncryptionRequired.message": {
     "sourceHash": "ec53744"
   },
-  "errors.write.smbEncryptionRequired.suggestion": "Melde dich mit einem Konto statt als Gast an oder schalte die SMB-Verschlüsselung auf dem Server ein. Du kannst „SMB-Verschlüsselung immer verlangen“ auch in den Einstellungen ausschalten.",
+  "errors.write.smbEncryptionRequired.suggestion": "{platform, select, windows {Melde dich mit einem Konto statt als Gast an oder schalte die SMB-Verschlüsselung auf dem Server ein. Du kannst „SMB-Verschlüsselung immer verlangen“ auch in den Einstellungen ausschalten.} linuxGnome {Melde dich mit einem Konto statt als Gast an oder schalte die SMB-Verschlüsselung auf dem Server ein. Du kannst „SMB-Verschlüsselung immer verlangen“ auch in den Einstellungen ausschalten.} linuxKde {Melde dich mit einem Konto statt als Gast an oder schalte die SMB-Verschlüsselung auf dem Server ein. Du kannst „SMB-Verschlüsselung immer verlangen“ auch unter „Cmdr einrichten“ ausschalten.} other {Melde dich mit einem Konto statt als Gast an oder schalte die SMB-Verschlüsselung auf dem Server ein. Du kannst „SMB-Verschlüsselung immer verlangen“ auch in den Einstellungen ausschalten.}}",
   "@errors.write.smbEncryptionRequired.suggestion": {
-    "sourceHash": "20a90d4"
+    "sourceHash": "a7fe1d2"
   },
   "errors.listing.smbNegotiationInvalid.title": "Der Server hat diese Verbindung nicht bestätigt",
   "@errors.listing.smbNegotiationInvalid.title": {

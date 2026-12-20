@@ -20,6 +20,7 @@ export const advancedSettings: SettingDefinitionSource[] = [
     cardKey: 'settings.advanced.card.loggingAndDiagnostics',
     labelKey: 'settings.developer.verboseLogging.label',
     descriptionKey: 'settings.developer.verboseLogging.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.developer.verboseLogging.keywords',
     type: 'boolean',
     default: false,
@@ -31,6 +32,7 @@ export const advancedSettings: SettingDefinitionSource[] = [
     cardKey: 'settings.advanced.card.loggingAndDiagnostics',
     labelKey: 'settings.updates.attachEmailToReports.label',
     descriptionKey: 'settings.updates.attachEmailToReports.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.updates.attachEmailToReports.keywords',
     type: 'boolean',
     default: false,
@@ -43,6 +45,7 @@ export const advancedSettings: SettingDefinitionSource[] = [
     cardKey: 'settings.advanced.card.loggingAndDiagnostics',
     labelKey: 'settings.advanced.logLlmCalls.label',
     descriptionKey: 'settings.advanced.logLlmCalls.description',
+    descriptionInTip: { summaryKey: 'settings.advanced.logLlmCalls.summary' },
     keywordsKey: 'settings.advanced.logLlmCalls.keywords',
     terms: ['llm', 'ask cmdr'],
     type: 'boolean',
@@ -70,6 +73,7 @@ export const advancedSettings: SettingDefinitionSource[] = [
     cardKey: 'settings.advanced.card.performance',
     labelKey: 'settings.advanced.prefetchBufferSize.label',
     descriptionKey: 'settings.advanced.prefetchBufferSize.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.advanced.prefetchBufferSize.keywords',
     type: 'number',
     default: 200,
@@ -86,6 +90,7 @@ export const advancedSettings: SettingDefinitionSource[] = [
     cardKey: 'settings.advanced.card.performance',
     labelKey: 'settings.advanced.virtualizationBufferRows.label',
     descriptionKey: 'settings.advanced.virtualizationBufferRows.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.advanced.virtualizationBufferRows.keywords',
     type: 'number',
     default: 20,
@@ -102,6 +107,7 @@ export const advancedSettings: SettingDefinitionSource[] = [
     cardKey: 'settings.advanced.card.performance',
     labelKey: 'settings.advanced.virtualizationBufferColumns.label',
     descriptionKey: 'settings.advanced.virtualizationBufferColumns.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.advanced.virtualizationBufferColumns.keywords',
     type: 'number',
     default: 2,
@@ -118,6 +124,7 @@ export const advancedSettings: SettingDefinitionSource[] = [
     cardKey: 'settings.advanced.card.fileWatching',
     labelKey: 'settings.advanced.fileWatcherDebounce.label',
     descriptionKey: 'settings.advanced.fileWatcherDebounce.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.advanced.fileWatcherDebounce.keywords',
     type: 'duration',
     default: 200,
@@ -134,6 +141,7 @@ export const advancedSettings: SettingDefinitionSource[] = [
     cardKey: 'settings.advanced.card.fileWatching',
     labelKey: 'settings.advanced.diskSpaceChangeThreshold.label',
     descriptionKey: 'settings.advanced.diskSpaceChangeThreshold.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.advanced.diskSpaceChangeThreshold.keywords',
     type: 'number',
     default: 1,
@@ -155,6 +163,7 @@ export const advancedSettings: SettingDefinitionSource[] = [
     cardKey: 'settings.advanced.card.fileWatching',
     labelKey: 'settings.advanced.indexPauseFreeSpacePercent.label',
     descriptionKey: 'settings.advanced.indexPauseFreeSpacePercent.description',
+    descriptionInTip: { summaryKey: 'settings.advanced.indexPauseFreeSpacePercent.summary' },
     keywordsKey: 'settings.advanced.indexPauseFreeSpacePercent.keywords',
     type: 'number',
     default: 5,
@@ -171,6 +180,7 @@ export const advancedSettings: SettingDefinitionSource[] = [
     cardKey: 'settings.advanced.card.hintsAndWarnings',
     labelKey: 'settings.fileViewer.suppressBinaryWarning.label',
     descriptionKey: 'settings.fileViewer.suppressBinaryWarning.explanation',
+    descriptionInTip: true,
     keywordsKey: 'settings.fileViewer.suppressBinaryWarning.keywords',
     terms: ['pdf', 'f3'],
     type: 'boolean',
@@ -183,6 +193,7 @@ export const advancedSettings: SettingDefinitionSource[] = [
     cardKey: 'settings.advanced.card.hintsAndWarnings',
     labelKey: 'settings.fileExplorer.suppressQuickLookHint.label',
     descriptionKey: 'settings.fileExplorer.suppressQuickLookHint.descriptionWithoutKey',
+    descriptionInTip: true,
     descriptionWithKey: {
       key: 'settings.fileExplorer.suppressQuickLookHint.descriptionWithKey',
       commandId: 'file.quickLook',
@@ -199,10 +210,12 @@ export const advancedSettings: SettingDefinitionSource[] = [
     // filter (`file-explorer/pane/quick-filter-typing-hint.ts`). On once it's been shown;
     // turning it off brings the toast back once.
     id: 'fileExplorer.quickFilterTypingHintSeen',
+    kind: 'state',
     section: ['Advanced'],
     cardKey: 'settings.advanced.card.hintsAndWarnings',
     labelKey: 'settings.fileExplorer.quickFilterTypingHintSeen.label',
     descriptionKey: 'settings.fileExplorer.quickFilterTypingHintSeen.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.fileExplorer.quickFilterTypingHintSeen.keywords',
     type: 'boolean',
     default: false,
@@ -214,6 +227,7 @@ export const advancedSettings: SettingDefinitionSource[] = [
     cardKey: 'settings.advanced.card.hintsAndWarnings',
     labelKey: 'settings.suggestedOps.suppressApprovalNotice.label',
     descriptionKey: 'settings.suggestedOps.suppressApprovalNotice.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.suggestedOps.suppressApprovalNotice.keywords',
     terms: ['ai'],
     type: 'boolean',
@@ -229,6 +243,7 @@ export const advancedSettings: SettingDefinitionSource[] = [
     cardKey: 'settings.advanced.card.hintsAndWarnings',
     labelKey: 'settings.fileOperations.showAlreadyGoneToast.label',
     descriptionKey: 'settings.fileOperations.showAlreadyGoneToast.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.fileOperations.showAlreadyGoneToast.keywords',
     type: 'boolean',
     default: true,
@@ -247,10 +262,12 @@ export const advancedSettings: SettingDefinitionSource[] = [
     // (`file-explorer/pane/quick-filter-intro.ts`). ❌ Not a nudge: it explains
     // what the user just did, so it takes no part in the nudge cooldown.
     id: 'fileExplorer.quickFilterIntroSeen',
+    kind: 'state',
     section: ['Advanced'],
     cardKey: 'settings.advanced.card.hintsAndWarnings',
     labelKey: 'settings.fileExplorer.quickFilterIntroSeen.label',
     descriptionKey: 'settings.fileExplorer.quickFilterIntroSeen.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.fileExplorer.quickFilterIntroSeen.keywords',
     type: 'boolean',
     default: false,
@@ -260,10 +277,12 @@ export const advancedSettings: SettingDefinitionSource[] = [
     // The toast after a background double-click first navigates up
     // (`file-explorer/pane/pane-pointer.ts`).
     id: 'behavior.doubleClickOnPaneNotificationSeen',
+    kind: 'state',
     section: ['Advanced'],
     cardKey: 'settings.advanced.card.hintsAndWarnings',
     labelKey: 'settings.behavior.doubleClickOnPaneNotificationSeen.label',
     descriptionKey: 'settings.behavior.doubleClickOnPaneNotificationSeen.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.behavior.doubleClickOnPaneNotificationSeen.keywords',
     type: 'boolean',
     default: false,
@@ -272,10 +291,12 @@ export const advancedSettings: SettingDefinitionSource[] = [
   {
     // The toast the first time Escape leaves full screen (`routes/(main)/escape-key.ts`).
     id: 'advanced.exitFullScreenOnEscapeHintShown',
+    kind: 'state',
     section: ['Advanced'],
     cardKey: 'settings.advanced.card.hintsAndWarnings',
     labelKey: 'settings.advanced.exitFullScreenOnEscapeHintShown.label',
     descriptionKey: 'settings.advanced.exitFullScreenOnEscapeHintShown.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.advanced.exitFullScreenOnEscapeHintShown.keywords',
     terms: ['esc'],
     needsCapability: 'fullScreen',
@@ -287,11 +308,29 @@ export const advancedSettings: SettingDefinitionSource[] = [
     // The "your Network group is getting long" toast, raised once five server
     // places are pinned (`stores/volume-store.svelte.ts`).
     id: 'behavior.serversPinHintSeen',
+    kind: 'state',
     section: ['Advanced'],
     cardKey: 'settings.advanced.card.hintsAndWarnings',
     labelKey: 'settings.behavior.serversPinHintSeen.label',
     descriptionKey: 'settings.behavior.serversPinHintSeen.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.behavior.serversPinHintSeen.keywords',
+    type: 'boolean',
+    default: false,
+    component: 'switch',
+  },
+  {
+    // The toast explaining `..` in an SMB share's top folder, raised the first time it
+    // takes someone to the server's shares (`file-explorer/network/share-parent-hint.ts`).
+    id: 'behavior.shareParentRowHintSeen',
+    kind: 'state',
+    section: ['Advanced'],
+    cardKey: 'settings.advanced.card.hintsAndWarnings',
+    labelKey: 'settings.behavior.shareParentRowHintSeen.label',
+    descriptionKey: 'settings.behavior.shareParentRowHintSeen.description',
+    descriptionInTip: true,
+    keywordsKey: 'settings.behavior.shareParentRowHintSeen.keywords',
+    terms: ['smb'],
     type: 'boolean',
     default: false,
     component: 'switch',
@@ -300,12 +339,28 @@ export const advancedSettings: SettingDefinitionSource[] = [
     // The line offering USB debugging at the top of an MTP phone pane, spent by
     // its own × (`adb/AdbHint.svelte`).
     id: 'behavior.adbHintDismissed',
+    kind: 'state',
     section: ['Advanced'],
     cardKey: 'settings.advanced.card.hintsAndWarnings',
     labelKey: 'settings.behavior.adbHintDismissed.label',
     descriptionKey: 'settings.behavior.adbHintDismissed.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.behavior.adbHintDismissed.keywords',
     terms: ['usb', 'adb', 'android'],
+    type: 'boolean',
+    default: false,
+    component: 'switch',
+  },
+  {
+    id: 'aboutThis.aiHintDismissed', // `about-this/AboutAiHint.svelte`'s line, spent by its own ×.
+    kind: 'state',
+    section: ['Advanced'],
+    cardKey: 'settings.advanced.card.hintsAndWarnings',
+    labelKey: 'settings.aboutThis.aiHintDismissed.label',
+    descriptionKey: 'settings.aboutThis.aiHintDismissed.description',
+    descriptionInTip: true,
+    keywordsKey: 'settings.aboutThis.aiHintDismissed.keywords',
+    terms: ['ai'],
     type: 'boolean',
     default: false,
     component: 'switch',
@@ -314,10 +369,12 @@ export const advancedSettings: SettingDefinitionSource[] = [
     // The intro toast the first time a pane lands on a repo root
     // (`file-explorer/git/git-portal-intro.ts`).
     id: 'fileExplorer.git.portalIntroSeen',
+    kind: 'state',
     section: ['Advanced'],
     cardKey: 'settings.advanced.card.hintsAndWarnings',
     labelKey: 'settings.fileExplorer.git.portalIntroSeen.label',
     descriptionKey: 'settings.fileExplorer.git.portalIntroSeen.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.fileExplorer.git.portalIntroSeen.keywords',
     terms: ['git'],
     type: 'boolean',
@@ -328,10 +385,12 @@ export const advancedSettings: SettingDefinitionSource[] = [
     // The explainer dialog the first time an external drive's index goes stale
     // (`indexing/StaleDriveDialog.svelte`), still gated on `indexing.staleNotify`.
     id: 'indexing.firstStaleDialogShown',
+    kind: 'state',
     section: ['Advanced'],
     cardKey: 'settings.advanced.card.hintsAndWarnings',
     labelKey: 'settings.indexing.firstStaleDialogShown.label',
     descriptionKey: 'settings.indexing.firstStaleDialogShown.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.indexing.firstStaleDialogShown.keywords',
     type: 'boolean',
     default: false,
@@ -343,10 +402,12 @@ export const advancedSettings: SettingDefinitionSource[] = [
     // also turns it off (`setGlobalGoToLatestBinding`), so a new combo gets its
     // own warning.
     id: 'behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged',
+    kind: 'state',
     section: ['Advanced'],
     cardKey: 'settings.advanced.card.hintsAndWarnings',
     labelKey: 'settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.label',
     descriptionKey: 'settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.behavior.fileSystemWatching.globalGoToLatestShortcut.acknowledged.keywords',
     needsCapability: 'globalShortcuts',
     type: 'boolean',
@@ -357,10 +418,12 @@ export const advancedSettings: SettingDefinitionSource[] = [
     // The toast after F4 pointing at the text editor setting
     // (`text-editor/editor-hint.ts`). Linux never raises it.
     id: 'behavior.textEditorHintSeen',
+    kind: 'state',
     section: ['Advanced'],
     cardKey: 'settings.advanced.card.hintsAndWarnings',
     labelKey: 'settings.behavior.textEditorHintSeen.label',
     descriptionKey: 'settings.behavior.textEditorHintSeen.descriptionWithoutKey',
+    descriptionInTip: true,
     descriptionWithKey: {
       key: 'settings.behavior.textEditorHintSeen.descriptionWithKey',
       commandId: 'file.edit',
@@ -376,10 +439,12 @@ export const advancedSettings: SettingDefinitionSource[] = [
     // The toast after the first "Open terminal here", naming the app that
     // opened (`open-terminal/first-use-pick.ts`). The feature is macOS-only.
     id: 'behavior.openTerminalHereToastSeen',
+    kind: 'state',
     section: ['Advanced'],
     cardKey: 'settings.advanced.card.hintsAndWarnings',
     labelKey: 'settings.behavior.openTerminalHereToastSeen.label',
     descriptionKey: 'settings.behavior.openTerminalHereToastSeen.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.behavior.openTerminalHereToastSeen.keywords',
     type: 'boolean',
     default: false,
@@ -391,10 +456,12 @@ export const advancedSettings: SettingDefinitionSource[] = [
     // Cmdr (`reveal/reveal-activation-notice.ts`). ❌ Not a nudge: it answers
     // something the user set up, so it takes no part in the cooldown.
     id: 'behavior.revealActivationNoticeSeen',
+    kind: 'state',
     section: ['Advanced'],
     cardKey: 'settings.advanced.card.hintsAndWarnings',
     labelKey: 'settings.behavior.revealActivationNoticeSeen.label',
     descriptionKey: 'settings.behavior.revealActivationNoticeSeen.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.behavior.revealActivationNoticeSeen.keywords',
     terms: ['finder'],
     type: 'boolean',
@@ -408,6 +475,7 @@ export const advancedSettings: SettingDefinitionSource[] = [
     cardKey: 'settings.advanced.card.historyAndLimits',
     labelKey: 'settings.fileExplorer.tabs.closedTabHistorySize.label',
     descriptionKey: 'settings.fileExplorer.tabs.closedTabHistorySize.descriptionWithoutKey',
+    descriptionInTip: true,
     descriptionWithKey: {
       key: 'settings.fileExplorer.tabs.closedTabHistorySize.descriptionWithKey',
       commandId: 'tab.reopen',
@@ -428,6 +496,7 @@ export const advancedSettings: SettingDefinitionSource[] = [
     cardKey: 'settings.advanced.card.input',
     labelKey: 'settings.advanced.dragThreshold.label',
     descriptionKey: 'settings.advanced.dragThreshold.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.advanced.dragThreshold.keywords',
     type: 'number',
     default: 5,
@@ -446,6 +515,7 @@ export const advancedSettings: SettingDefinitionSource[] = [
     cardKey: 'settings.advanced.card.input',
     labelKey: 'settings.advanced.exitFullScreenOnEscape.label',
     descriptionKey: 'settings.advanced.exitFullScreenOnEscape.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.advanced.exitFullScreenOnEscape.keywords',
     terms: ['esc'],
     needsCapability: 'fullScreen',
@@ -459,6 +529,7 @@ export const advancedSettings: SettingDefinitionSource[] = [
     cardKey: 'settings.advanced.card.input',
     labelKey: 'settings.fileExplorer.typeToJump.resetDelay.label',
     descriptionKey: 'settings.fileExplorer.typeToJump.resetDelay.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.fileExplorer.typeToJump.resetDelay.keywords',
     type: 'number',
     default: 1000,
@@ -478,6 +549,7 @@ export const advancedSettings: SettingDefinitionSource[] = [
     cardKey: 'settings.advanced.card.input',
     labelKey: 'settings.fileExplorer.quickFilter.typingWindow.label',
     descriptionKey: 'settings.fileExplorer.quickFilter.typingWindow.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.fileExplorer.quickFilter.typingWindow.keywords',
     type: 'number',
     default: 1500,
@@ -494,6 +566,7 @@ export const advancedSettings: SettingDefinitionSource[] = [
     cardKey: 'settings.advanced.card.fileOperations',
     labelKey: 'settings.fileOperations.maxConflictsToShow.label',
     descriptionKey: 'settings.fileOperations.maxConflictsToShow.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.fileOperations.maxConflictsToShow.keywords',
     type: 'number',
     default: 100,
@@ -510,6 +583,7 @@ export const advancedSettings: SettingDefinitionSource[] = [
     cardKey: 'settings.advanced.card.fileOperations',
     labelKey: 'settings.fileOperations.progressUpdateInterval.label',
     descriptionKey: 'settings.fileOperations.progressUpdateInterval.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.fileOperations.progressUpdateInterval.keywords',
     terms: ['cpu'],
     type: 'number',
@@ -543,7 +617,6 @@ export const advancedSettings: SettingDefinitionSource[] = [
     section: ['Advanced'],
     cardKey: 'settings.advanced.card.networkAndMounts',
     labelKey: 'settings.advanced.mountTimeout.label',
-    descriptionKey: 'settings.advanced.mountTimeout.description',
     keywordsKey: 'settings.advanced.mountTimeout.keywords',
     type: 'duration',
     default: 20000,
@@ -560,6 +633,7 @@ export const advancedSettings: SettingDefinitionSource[] = [
     cardKey: 'settings.advanced.card.networkAndMounts',
     labelKey: 'settings.advanced.showStagingTempFiles.label',
     descriptionKey: 'settings.advanced.showStagingTempFiles.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.advanced.showStagingTempFiles.keywords',
     terms: ['cmdr-tmp'],
     type: 'boolean',
@@ -572,6 +646,7 @@ export const advancedSettings: SettingDefinitionSource[] = [
     cardKey: 'settings.advanced.card.networkAndMounts',
     labelKey: 'settings.advanced.showSafeSaveFiles.label',
     descriptionKey: 'settings.advanced.showSafeSaveFiles.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.advanced.showSafeSaveFiles.keywords',
     terms: ['sb', 'textedit'],
     needsCapability: 'safeSaveFiles',
@@ -585,6 +660,7 @@ export const advancedSettings: SettingDefinitionSource[] = [
     cardKey: 'settings.advanced.card.networkAndMounts',
     labelKey: 'settings.advanced.serviceResolveTimeout.label',
     descriptionKey: 'settings.advanced.serviceResolveTimeout.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.advanced.serviceResolveTimeout.keywords',
     terms: ['bonjour', 'mdns'],
     type: 'duration',
@@ -602,6 +678,7 @@ export const advancedSettings: SettingDefinitionSource[] = [
     cardKey: 'settings.advanced.card.networkAndMounts',
     labelKey: 'settings.network.smbConcurrency.label',
     descriptionKey: 'settings.network.smbConcurrency.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.network.smbConcurrency.keywords',
     terms: ['smb'],
     type: 'number',
@@ -619,6 +696,7 @@ export const advancedSettings: SettingDefinitionSource[] = [
     cardKey: 'settings.advanced.card.historyAndLimits',
     labelKey: 'settings.search.recentSearches.maxCount.label',
     descriptionKey: 'settings.search.recentSearches.maxCount.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.search.recentSearches.maxCount.keywords',
     type: 'number',
     default: 1000,
@@ -635,6 +713,7 @@ export const advancedSettings: SettingDefinitionSource[] = [
     cardKey: 'settings.advanced.card.historyAndLimits',
     labelKey: 'settings.selection.recentSelections.maxCount.label',
     descriptionKey: 'settings.selection.recentSelections.maxCount.description',
+    descriptionInTip: true,
     keywordsKey: 'settings.selection.recentSelections.maxCount.keywords',
     type: 'number',
     default: 1000,
@@ -651,6 +730,7 @@ export const advancedSettings: SettingDefinitionSource[] = [
     // the "Hints and warnings" card: on a supported Mac (nearly everyone) it never
     // fires, so a row there would be a switch that does nothing.
     id: 'advanced.oldMacosNoticeShown',
+    kind: 'state',
     section: ['Advanced'],
     labelKey: 'settings.advanced.oldMacosNoticeShown.label',
     descriptionKey: 'settings.advanced.oldMacosNoticeShown.description',
@@ -661,6 +741,7 @@ export const advancedSettings: SettingDefinitionSource[] = [
   },
   {
     id: 'onboarding.upgradeNudgeShown',
+    kind: 'state',
     section: ['Advanced'],
     labelKey: 'settings.onboarding.upgradeNudgeShown.label',
     descriptionKey: 'settings.onboarding.upgradeNudgeShown.description',
@@ -676,6 +757,7 @@ export const advancedSettings: SettingDefinitionSource[] = [
     // about consent. ⚠️ Every Rust cloud gate reads it fresh from `settings.json`
     // (`ai::cloud_consent::RevokePending`), so the "no" holds before the store catches up.
     id: 'ai.cloudConsentRevokePending',
+    kind: 'state',
     section: ['Advanced'],
     labelKey: 'settings.ai.cloudConsentRevokePending.label',
     type: 'boolean',
@@ -690,6 +772,7 @@ export const advancedSettings: SettingDefinitionSource[] = [
     // reader is the one-time `askCmdr.enabled` mapping (`ask_cmdr_legacy_opt_in`), where a
     // held "no" maps to off. Kept registered so an install that still carries it validates.
     id: 'askCmdr.consentRevokePending',
+    kind: 'state',
     section: ['Advanced'],
     labelKey: 'settings.askCmdr.consentRevokePending.label',
     type: 'boolean',
@@ -706,6 +789,7 @@ export const advancedSettings: SettingDefinitionSource[] = [
     // startup gates; `onboarding.fullDiskAccessChoice` is also read by Rust at
     // startup (`settings/loader.rs`).
     id: 'onboarding.completed',
+    kind: 'state',
     section: ['Advanced'],
     labelKey: 'settings.onboarding.completed.label',
     type: 'boolean',
@@ -715,6 +799,7 @@ export const advancedSettings: SettingDefinitionSource[] = [
   },
   {
     id: 'onboarding.fullDiskAccessChoice',
+    kind: 'state',
     section: ['Advanced'],
     labelKey: 'settings.onboarding.fullDiskAccessChoice.label',
     // A `string`, not an `enum`: an enum's options each need a rendered label, and
@@ -728,6 +813,7 @@ export const advancedSettings: SettingDefinitionSource[] = [
   },
   {
     id: 'onboarding.termsAcceptedVersion',
+    kind: 'state',
     section: ['Advanced'],
     labelKey: 'settings.onboarding.termsAcceptedVersion.label',
     type: 'string',
@@ -739,6 +825,7 @@ export const advancedSettings: SettingDefinitionSource[] = [
   },
   {
     id: 'onboarding.termsAcceptedAt',
+    kind: 'state',
     section: ['Advanced'],
     labelKey: 'settings.onboarding.termsAcceptedAt.label',
     type: 'string',
@@ -753,7 +840,6 @@ export const advancedSettings: SettingDefinitionSource[] = [
     section: ['Advanced'],
     cardKey: 'settings.advanced.card.updates',
     labelKey: 'settings.advanced.updateCheckInterval.label',
-    descriptionKey: 'settings.advanced.updateCheckInterval.description',
     keywordsKey: 'settings.advanced.updateCheckInterval.keywords',
     type: 'duration',
     default: 10_800_000, // 3 hours
@@ -765,4 +851,26 @@ export const advancedSettings: SettingDefinitionSource[] = [
     },
   },
   ...tagEditorSettings,
+  {
+    // What a finished answer does with its open tool groups. Pure frontend: the rail reads it
+    // at each turn's end (`ask-cmdr-tool-groups.svelte.ts`). A reopened thread starts collapsed
+    // either way, since "as you left it" has nothing to remember across a reload.
+    id: 'askCmdr.toolGroupsOnAnswer',
+    section: ['Advanced'],
+    cardKey: 'settings.advanced.card.askCmdr',
+    labelKey: 'settings.askCmdr.toolGroupsOnAnswer.label',
+    descriptionKey: 'settings.askCmdr.toolGroupsOnAnswer.description',
+    descriptionInTip: true,
+    keywordsKey: 'settings.askCmdr.toolGroupsOnAnswer.keywords',
+    terms: ['ask cmdr'],
+    type: 'enum',
+    default: 'collapse',
+    component: 'radio',
+    constraints: {
+      options: [
+        { value: 'collapse', labelKey: 'settings.askCmdr.toolGroupsOnAnswer.opt.collapse' },
+        { value: 'keep', labelKey: 'settings.askCmdr.toolGroupsOnAnswer.opt.keep' },
+      ],
+    },
+  },
 ]

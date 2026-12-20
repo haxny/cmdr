@@ -12,8 +12,9 @@
 //! A single-file fixture stays with its tests: the `ColdDrive` in
 //! `cold_drive_tests.rs`.
 
+use cmdr_fs::app_path::{AppPath, AppPathBuf, PathFlavor};
 use std::future::Future;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -35,13 +36,17 @@ pub(super) fn drain(walk: CoverWalk) -> (Vec<CoveredEntry>, CoverOutcome) {
     (entries, walk.finish())
 }
 
-/// A platform-appropriate mount root. Read routing sends a path to a per-mount
-/// index only when it sits under an external-mount prefix, and those differ per
-/// OS, so a hardcoded `/Volumes/…` would route back to `root`'s index on Linux.
-#[cfg(target_os = "macos")]
-const MOUNT_PREFIX: &str = "/Volumes";
-#[cfg(target_os = "linux")]
-const MOUNT_PREFIX: &str = "/media";
+/// Where a test share's root sits. Read routing sends a path to a per-mount index
+/// only when it sits under an external-mount prefix, and those differ per OS
+/// (`cmdr_fs::mount_layout`), so a hardcoded `/Volumes/…` would route back to
+/// `root`'s index on Linux. Windows names no prefix, so a share sits at its UNC
+/// root, the shape D1 gives it (windows-port plan).
+fn share_root(volume_id: &str) -> String {
+    match cmdr_fs::mount_layout::user_mount_prefixes().last() {
+        Some(prefix) => format!("{prefix}{volume_id}"),
+        None => format!("//testnas.local/{volume_id}"),
+    }
+}
 
 /// A share the index has never seen, driven through the public handle.
 ///
@@ -84,7 +89,7 @@ impl Share {
             let inner = InMemoryVolume::with_entries("Share", build(&tree)).with_root(root);
             let mut volume = Instrumented::new(inner);
             if let Some(gate) = gate {
-                volume = volume.gated_at(tree.path(gate));
+                volume = volume.gated_at(&tree.path(gate));
             }
             let volume = Arc::new(volume);
             instrumented = Some(Arc::clone(&volume));
@@ -98,7 +103,7 @@ impl Share {
     pub(super) fn with_volume(volume_id: &'static str, describe: impl FnOnce(&str) -> Arc<dyn Volume>) -> Self {
         let serialized = crate::indexing::handle::test_lock();
         let data = tempfile::tempdir().expect("index data dir");
-        let root = format!("{MOUNT_PREFIX}/{volume_id}");
+        let root = share_root(volume_id);
 
         let volumes = crate::indexing::host::volumes::FakeVolumeProvider::shared();
         volumes.register(volume_id, describe(&root)).mark_network(&root);
@@ -244,6 +249,11 @@ impl Tree {
     }
 }
 
+/// A test's absolute path text as the app path a walk asks the backend about.
+pub(super) fn app_path(text: &str) -> AppPathBuf {
+    AppPathBuf::parse(text, PathFlavor::HOST).expect("a test share path is an absolute app path")
+}
+
 fn leaf(relative: &str) -> String {
     relative.rsplit('/').next().unwrap_or(relative).to_string()
 }
@@ -263,7 +273,7 @@ pub(super) struct Instrumented {
     in_flight: AtomicU64,
     pub(super) max_in_flight: AtomicU64,
     /// The one listing that blocks, if any.
-    gate: Option<PathBuf>,
+    gate: Option<AppPathBuf>,
     gate_reached: AtomicBool,
     /// Released by the test. A permit stored before the walk even reaches the gate
     /// is still honored, so the test can't lose the race by releasing early.
@@ -284,8 +294,8 @@ impl Instrumented {
         }
     }
 
-    fn gated_at(mut self, path: impl Into<PathBuf>) -> Self {
-        self.gate = Some(path.into());
+    fn gated_at(mut self, path: &str) -> Self {
+        self.gate = Some(app_path(path));
         self
     }
 
@@ -317,7 +327,7 @@ impl Volume for Instrumented {
     fn name(&self) -> &str {
         self.inner.name()
     }
-    fn root(&self) -> &Path {
+    fn root(&self) -> &AppPath {
         self.inner.root()
     }
     fn as_any(&self) -> &dyn std::any::Any {
@@ -333,7 +343,7 @@ impl Volume for Instrumented {
     }
     fn list_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
     ) -> Fut<'a, Result<Vec<FileEntry>, VolumeError>> {
         Box::pin(async move {
@@ -352,13 +362,13 @@ impl Volume for Instrumented {
             result
         })
     }
-    fn get_metadata<'a>(&'a self, path: &'a Path) -> Fut<'a, Result<FileEntry, VolumeError>> {
+    fn get_metadata<'a>(&'a self, path: &'a AppPath) -> Fut<'a, Result<FileEntry, VolumeError>> {
         self.inner.get_metadata(path)
     }
-    fn exists<'a>(&'a self, path: &'a Path) -> Fut<'a, bool> {
+    fn exists<'a>(&'a self, path: &'a AppPath) -> Fut<'a, bool> {
         self.inner.exists(path)
     }
-    fn is_directory<'a>(&'a self, path: &'a Path) -> Fut<'a, Result<bool, VolumeError>> {
+    fn is_directory<'a>(&'a self, path: &'a AppPath) -> Fut<'a, Result<bool, VolumeError>> {
         self.inner.is_directory(path)
     }
 }
@@ -368,14 +378,14 @@ impl Volume for Instrumented {
 /// hold two children called the same thing.
 pub(super) struct SameNameSiblings {
     pub(super) inner: InMemoryVolume,
-    pub(super) doubled: PathBuf,
+    pub(super) doubled: AppPathBuf,
 }
 
 impl Volume for SameNameSiblings {
     fn name(&self) -> &str {
         self.inner.name()
     }
-    fn root(&self) -> &Path {
+    fn root(&self) -> &AppPath {
         self.inner.root()
     }
     fn as_any(&self) -> &dyn std::any::Any {
@@ -383,24 +393,24 @@ impl Volume for SameNameSiblings {
     }
     fn list_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
     ) -> Fut<'a, Result<Vec<FileEntry>, VolumeError>> {
         Box::pin(async move {
             let entries = self.inner.list_directory(path, on_progress).await?;
-            if path != self.doubled {
+            if *path != self.doubled {
                 return Ok(entries);
             }
             Ok([entries.clone(), entries].concat())
         })
     }
-    fn get_metadata<'a>(&'a self, path: &'a Path) -> Fut<'a, Result<FileEntry, VolumeError>> {
+    fn get_metadata<'a>(&'a self, path: &'a AppPath) -> Fut<'a, Result<FileEntry, VolumeError>> {
         self.inner.get_metadata(path)
     }
-    fn exists<'a>(&'a self, path: &'a Path) -> Fut<'a, bool> {
+    fn exists<'a>(&'a self, path: &'a AppPath) -> Fut<'a, bool> {
         self.inner.exists(path)
     }
-    fn is_directory<'a>(&'a self, path: &'a Path) -> Fut<'a, Result<bool, VolumeError>> {
+    fn is_directory<'a>(&'a self, path: &'a AppPath) -> Fut<'a, Result<bool, VolumeError>> {
         self.inner.is_directory(path)
     }
 }
@@ -413,12 +423,12 @@ impl Volume for SameNameSiblings {
 /// backend that says two different things over its life.
 pub(super) struct RefusesToList {
     inner: InMemoryVolume,
-    refused: Mutex<Vec<PathBuf>>,
+    refused: Mutex<Vec<AppPathBuf>>,
     /// The one listing that blocks until the test lets it go, same as
     /// [`Instrumented`]'s. Here it's what makes a cancel land at a KNOWN point in
     /// the walk, so "the walk had already proved this give-up" is a fact rather
     /// than a race.
-    gate: Mutex<Option<PathBuf>>,
+    gate: Mutex<Option<AppPathBuf>>,
     gate_reached: AtomicBool,
     gate_released: tokio::sync::Notify,
 }
@@ -431,7 +441,7 @@ impl RefusesToList {
 
     /// Hold the listing of `path` open until [`release_the_gate`](Self::release_the_gate).
     pub(super) fn gate_at(&self, path: &str) {
-        *self.gate.lock_ignore_poison() = Some(PathBuf::from(path));
+        *self.gate.lock_ignore_poison() = Some(app_path(path));
     }
 
     /// Block until the walk has reached the gated listing.
@@ -452,7 +462,7 @@ impl Volume for RefusesToList {
     fn name(&self) -> &str {
         self.inner.name()
     }
-    fn root(&self) -> &Path {
+    fn root(&self) -> &AppPath {
         self.inner.root()
     }
     fn as_any(&self) -> &dyn std::any::Any {
@@ -460,7 +470,7 @@ impl Volume for RefusesToList {
     }
     fn list_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
     ) -> Fut<'a, Result<Vec<FileEntry>, VolumeError>> {
         if self.refused.lock_ignore_poison().iter().any(|refused| refused == path) {
@@ -480,13 +490,13 @@ impl Volume for RefusesToList {
             self.inner.list_directory(path, on_progress).await
         })
     }
-    fn get_metadata<'a>(&'a self, path: &'a Path) -> Fut<'a, Result<FileEntry, VolumeError>> {
+    fn get_metadata<'a>(&'a self, path: &'a AppPath) -> Fut<'a, Result<FileEntry, VolumeError>> {
         self.inner.get_metadata(path)
     }
-    fn exists<'a>(&'a self, path: &'a Path) -> Fut<'a, bool> {
+    fn exists<'a>(&'a self, path: &'a AppPath) -> Fut<'a, bool> {
         self.inner.exists(path)
     }
-    fn is_directory<'a>(&'a self, path: &'a Path) -> Fut<'a, Result<bool, VolumeError>> {
+    fn is_directory<'a>(&'a self, path: &'a AppPath) -> Fut<'a, Result<bool, VolumeError>> {
         self.inner.is_directory(path)
     }
 }
@@ -514,7 +524,7 @@ impl Share {
         let share = Self::with_volume(volume_id, |root| {
             let tree = Tree(root.to_string());
             let volume = Arc::new(RefusesToList {
-                refused: Mutex::new(refuse.iter().map(|r| PathBuf::from(tree.path(r))).collect()),
+                refused: Mutex::new(refuse.iter().map(|r| app_path(&tree.path(r))).collect()),
                 inner: InMemoryVolume::with_entries("Share", build(&tree)).with_root(root),
                 gate: Mutex::new(None),
                 gate_reached: AtomicBool::new(false),
@@ -562,7 +572,7 @@ impl Volume for GoesAway {
     fn name(&self) -> &str {
         self.inner.name()
     }
-    fn root(&self) -> &Path {
+    fn root(&self) -> &AppPath {
         self.inner.root()
     }
     fn as_any(&self) -> &dyn std::any::Any {
@@ -570,7 +580,7 @@ impl Volume for GoesAway {
     }
     fn list_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
     ) -> Fut<'a, Result<Vec<FileEntry>, VolumeError>> {
         if self.answers_left.fetch_sub(1, Ordering::SeqCst) <= 0 {
@@ -583,13 +593,13 @@ impl Volume for GoesAway {
         }
         self.inner.list_directory(path, on_progress)
     }
-    fn get_metadata<'a>(&'a self, path: &'a Path) -> Fut<'a, Result<FileEntry, VolumeError>> {
+    fn get_metadata<'a>(&'a self, path: &'a AppPath) -> Fut<'a, Result<FileEntry, VolumeError>> {
         self.inner.get_metadata(path)
     }
-    fn exists<'a>(&'a self, path: &'a Path) -> Fut<'a, bool> {
+    fn exists<'a>(&'a self, path: &'a AppPath) -> Fut<'a, bool> {
         self.inner.exists(path)
     }
-    fn is_directory<'a>(&'a self, path: &'a Path) -> Fut<'a, Result<bool, VolumeError>> {
+    fn is_directory<'a>(&'a self, path: &'a AppPath) -> Fut<'a, Result<bool, VolumeError>> {
         self.inner.is_directory(path)
     }
 }
@@ -637,8 +647,8 @@ pub(super) struct StopsAnswering {
     /// the failure run.
     answers_left: AtomicI64,
     /// Paths that time out while the share itself stays healthy.
-    wedged: Mutex<Vec<PathBuf>>,
-    listed: Mutex<Vec<PathBuf>>,
+    wedged: Mutex<Vec<AppPathBuf>>,
+    listed: Mutex<Vec<AppPathBuf>>,
 }
 
 impl StopsAnswering {
@@ -652,7 +662,7 @@ impl StopsAnswering {
     /// directory on a live share, which is the case that must NOT read as a
     /// disconnect.
     pub(super) fn wedge(&self, paths: &[String]) {
-        *self.wedged.lock_ignore_poison() = paths.iter().map(PathBuf::from).collect();
+        *self.wedged.lock_ignore_poison() = paths.iter().map(|path| app_path(path)).collect();
     }
 
     /// Stop timing out, as a directory that comes back does.
@@ -661,13 +671,13 @@ impl StopsAnswering {
     }
 
     /// Every listing this share has been asked for, in order.
-    pub(super) fn listings(&self) -> Vec<PathBuf> {
+    pub(super) fn listings(&self) -> Vec<AppPathBuf> {
         self.listed.lock_ignore_poison().clone()
     }
 
     /// The listings since `mark`, so a two-phase test asserts on what the SECOND
     /// walk paid for rather than on the setup that came before it.
-    pub(super) fn listings_since(&self, mark: usize) -> Vec<PathBuf> {
+    pub(super) fn listings_since(&self, mark: usize) -> Vec<AppPathBuf> {
         self.listed.lock_ignore_poison()[mark..].to_vec()
     }
 }
@@ -676,7 +686,7 @@ impl Volume for StopsAnswering {
     fn name(&self) -> &str {
         self.inner.name()
     }
-    fn root(&self) -> &Path {
+    fn root(&self) -> &AppPath {
         self.inner.root()
     }
     fn as_any(&self) -> &dyn std::any::Any {
@@ -684,10 +694,10 @@ impl Volume for StopsAnswering {
     }
     fn list_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
     ) -> Fut<'a, Result<Vec<FileEntry>, VolumeError>> {
-        self.listed.lock_ignore_poison().push(path.to_path_buf());
+        self.listed.lock_ignore_poison().push(path.to_owned());
         if let Some(how) = *self.gone.lock_ignore_poison()
             && self.answers_left.fetch_sub(1, Ordering::SeqCst) <= 0
         {
@@ -698,13 +708,13 @@ impl Volume for StopsAnswering {
         }
         self.inner.list_directory(path, on_progress)
     }
-    fn get_metadata<'a>(&'a self, path: &'a Path) -> Fut<'a, Result<FileEntry, VolumeError>> {
+    fn get_metadata<'a>(&'a self, path: &'a AppPath) -> Fut<'a, Result<FileEntry, VolumeError>> {
         self.inner.get_metadata(path)
     }
-    fn exists<'a>(&'a self, path: &'a Path) -> Fut<'a, bool> {
+    fn exists<'a>(&'a self, path: &'a AppPath) -> Fut<'a, bool> {
         self.inner.exists(path)
     }
-    fn is_directory<'a>(&'a self, path: &'a Path) -> Fut<'a, Result<bool, VolumeError>> {
+    fn is_directory<'a>(&'a self, path: &'a AppPath) -> Fut<'a, Result<bool, VolumeError>> {
         self.inner.is_directory(path)
     }
 }

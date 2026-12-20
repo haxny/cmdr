@@ -17,6 +17,8 @@
 //! The source lives at `/tN/...` and the destination at `/inbox/tN/...`, so the
 //! reported path alone tells the two sides apart.
 
+use cmdr_fs::app_path;
+use cmdr_fs::app_path::AppPath;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -59,21 +61,23 @@ async fn seeded_source(count: usize) -> (Arc<InMemoryVolume>, Vec<PathBuf>) {
     let source = Arc::new(InMemoryVolume::new("Source").with_space_info(10_000_000, 10_000_000));
     let mut paths = Vec::new();
     for n in 0..count {
-        let root = PathBuf::from(format!("/t{n}"));
-        source.create_directory(&root).await.unwrap();
-        source.create_directory(&root.join("nested")).await.unwrap();
+        // App paths, `/`-joined on every host (a Windows `Path::join` made `/t0\nested`).
+        let top = format!("/t{n}");
+        let at = |text: String| AppPath::from_normalized(&text).expect("canonical").to_owned();
+        source.create_directory(&at(top.clone())).await.unwrap();
+        source.create_directory(&at(format!("{top}/nested"))).await.unwrap();
         source
-            .create_file(&root.join("nested/deep.txt"), b"the user's bytes")
+            .create_file(&at(format!("{top}/nested/deep.txt")), b"the user's bytes")
             .await
             .unwrap();
-        paths.push(root);
+        paths.push(PathBuf::from(top));
     }
     (source, paths)
 }
 
 async fn empty_dest() -> Arc<InMemoryVolume> {
     let dest = Arc::new(InMemoryVolume::new("Dest").with_space_info(10_000_000, 10_000_000));
-    dest.create_directory(Path::new("/inbox")).await.unwrap();
+    dest.create_directory(app_path!("/inbox")).await.unwrap();
     dest
 }
 
@@ -94,9 +98,9 @@ async fn run(
                 "op-failure-side",
                 &state,
                 source,
-                paths,
+                &crate::testing::app_paths_of(paths),
                 dest,
-                Path::new("/inbox"),
+                &crate::testing::app_path_of(Path::new("/inbox")),
                 &config,
             )
             .await
@@ -107,9 +111,9 @@ async fn run(
                 "op-failure-side",
                 &state,
                 source,
-                paths,
+                &crate::testing::app_paths_of(paths),
                 dest,
-                Path::new("/inbox"),
+                &crate::testing::app_path_of(Path::new("/inbox")),
                 &config,
             )
             .await
@@ -160,8 +164,12 @@ async fn assert_destination_refusal(
         "{driver:?} {op:?}: the report names the DESTINATION item that refused, got {path:?}"
     );
     // A move that failed in its copy phase never touches the source.
-    for path in &paths {
-        assert!(source.exists(&path.join("nested/deep.txt")).await);
+    for n in 0..paths.len() {
+        assert!(
+            source
+                .exists(AppPath::from_normalized(&format!("/t{n}/nested/deep.txt")).expect("canonical"))
+                .await
+        );
     }
 }
 

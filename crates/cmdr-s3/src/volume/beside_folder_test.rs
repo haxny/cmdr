@@ -6,14 +6,15 @@
 //! second of the two (the one VersityGW cell pins that), and the case never
 //! arises there.
 
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::future::Future;
 use std::ops::ControlFlow;
-use std::path::{Path, PathBuf};
 use std::pin::Pin;
 
 use cmdr_fs::volume::{RenameWork, ServerCopyProgress, ShareLinkExpiry, Volume, VolumeError, WriteMode};
 
 use super::S3Volume;
+use super::test_support::at;
 use super::testing::*;
 
 const FIXTURE: &str = "s3-servers/start.sh (s3-fixture)";
@@ -44,21 +45,21 @@ impl Seeded {
         seeded
     }
 
-    fn at(&self, name: &str) -> PathBuf {
-        self.volume.root().join(format!("{}{name}", self.prefix))
+    fn at(&self, name: &str) -> AppPathBuf {
+        at(&self.volume, &format!("{}{name}", self.prefix))
     }
 
-    fn file_row(&self) -> PathBuf {
+    fn file_row(&self) -> AppPathBuf {
         self.at("photos (file)")
     }
 
-    fn folder_row(&self) -> PathBuf {
+    fn folder_row(&self) -> AppPathBuf {
         self.at("photos")
     }
 
     /// The prefix's rows: name, whether a folder, and path, sorted by name.
     async fn listed(&self) -> Vec<(String, bool, String)> {
-        let folder = self.volume.root().join(self.prefix.trim_end_matches('/'));
+        let folder = at(&self.volume, self.prefix.trim_end_matches('/'));
         let mut rows: Vec<(String, bool, String)> = self
             .volume
             .list_directory(&folder, None)
@@ -84,8 +85,8 @@ fn row(name: &str, is_folder: bool) -> (String, bool) {
     (name.to_string(), is_folder)
 }
 
-fn path_text(path: &Path) -> String {
-    path.to_string_lossy().into_owned()
+fn path_text(path: &AppPath) -> String {
+    path.as_str().to_owned()
 }
 
 /// A server-side copy that never stops or pauses.
@@ -321,7 +322,7 @@ async fn versitygw_cant_hold_a_file_and_a_folder_of_one_name() {
         async move {
             volume
                 .write_from_stream(
-                    &volume.root().join(key),
+                    &at(volume, &key),
                     WriteMode::CreateNew,
                     cmdr_fs::volume::StreamLength::Known(bytes.len() as u64),
                     Box::new(BytesSource::new(bytes.to_vec())),

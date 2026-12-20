@@ -26,7 +26,10 @@ use super::types::{PermissionSide, ReadOnlySide, WriteOperationError};
 /// (the wording localizes; the substrings don't match) and was the exact
 /// shape AGENTS.md bans.
 pub(super) fn classify_io_error(e: &std::io::Error, path: String) -> WriteOperationError {
-    if let Some(class) = OsErrorClass::of_io(e) {
+    // A few Windows codes mean the link dropped on a share and the drive leaving elsewhere
+    // (`ERROR_DEV_NOT_EXIST`), so the class reads where the call failed.
+    let class = OsErrorClass::of_io_at(e, &path);
+    if let Some(class) = class {
         match class {
             OsErrorClass::ReadOnlyFilesystem => {
                 // EROFS came back from a WRITE, so the refusing half is the
@@ -77,6 +80,34 @@ pub(super) fn classify_io_error(e: &std::io::Error, path: String) -> WriteOperat
             path,
             message: cmdr_fs::error_detail::ErrorDetail::from_io(e),
         },
+    }
+}
+
+/// Classifies a refusal to create the symlink at `link`.
+///
+/// Only an answer that can mean nothing else is
+/// [`LinksNotSupported`](WriteOperationError::LinksNotSupported): `ENOTSUP` /
+/// `EOPNOTSUPP` and `ENOSYS` (the file system has no link operation), and
+/// Windows' link creation answering `ErrorKind::Unsupported`. ❗ `EPERM` stays a
+/// permission-style refusal: Linux's exFAT and FAT answer it, but so does an
+/// immutable (`uchg`, `chattr +i`) folder on every file system, and telling that
+/// person their drive can't hold links would be wrong. macOS's own FAT32, exFAT,
+/// and HFS+ make links fine, and its immutable APFS folder answers `EPERM`
+/// (verified on macOS 27.0.1, `symlink(2)` on `hdiutil` images and a `chflags
+/// uchg` folder, 2026-11-19). Either way the link was staged, so the file it
+/// would have replaced survives.
+pub(super) fn classify_link_creation_error(e: &std::io::Error, link: &Path) -> WriteOperationError {
+    let holds_no_links = e.kind() == std::io::ErrorKind::Unsupported
+        || matches!(
+            OsErrorClass::of_io(e),
+            Some(OsErrorClass::Unsupported | OsErrorClass::OperationNotSupported | OsErrorClass::NotImplemented)
+        );
+    if holds_no_links {
+        WriteOperationError::LinksNotSupported {
+            path: link.display().to_string(),
+        }
+    } else {
+        classify_io_error(e, link.display().to_string())
     }
 }
 
@@ -230,11 +261,14 @@ impl WriteOperationError {
             | Self::DeletePending { .. }
             | Self::FileInUse { .. }
             | Self::SourceInColdStorage { .. }
+            | Self::FolderHoldsUnlistedItems { .. }
+            | Self::CantTellIfSameFile { .. }
             | Self::SourceChanged { .. }
             | Self::FilesTooLargeForFilesystem { .. }
             | Self::ArchiveNeedsPassword { .. }
             | Self::NewDataKeptAt { .. }
             | Self::LandingNotRecorded { .. }
+            | Self::LinksNotSupported { .. }
             | Self::TrashRefused { .. } => true,
         }
     }
@@ -351,6 +385,37 @@ mod tests {
             cause: Box::new(in_use()),
         };
         assert!(not_removed.is_expected_refusal());
+    }
+
+    /// A file system with no link operation answers `symlink(2)` with `ENOTSUP`,
+    /// `EOPNOTSUPP`, or `ENOSYS`, and Windows' link creation with `Unsupported`:
+    /// the typed refusal. `EPERM` (an immutable folder as readily as Linux's
+    /// exFAT) and `EACCES` stay permission refusals.
+    #[test]
+    fn a_link_the_file_system_cant_hold_is_links_not_supported() {
+        let link = Path::new("/Volumes/USB/note.txt");
+        #[cfg(unix)]
+        let errnos = vec![libc::ENOTSUP, libc::EOPNOTSUPP, libc::ENOSYS];
+        #[cfg(windows)]
+        let errnos: Vec<i32> = Vec::new();
+        let refusals = std::iter::once(std::io::Error::from(std::io::ErrorKind::Unsupported))
+            .chain(errnos.into_iter().map(std::io::Error::from_raw_os_error));
+        for e in refusals {
+            let err = classify_link_creation_error(&e, link);
+            assert!(
+                matches!(&err, WriteOperationError::LinksNotSupported { path } if path == "/Volumes/USB/note.txt"),
+                "{e:?}: got {err:?}"
+            );
+            assert!(err.is_expected_refusal(), "a drive's limit is the world's refusal");
+        }
+        #[cfg(unix)]
+        for errno in [libc::EPERM, libc::EACCES] {
+            let err = classify_link_creation_error(&std::io::Error::from_raw_os_error(errno), link);
+            assert!(
+                matches!(err, WriteOperationError::PermissionDenied { .. }),
+                "{errno}: got {err:?}"
+            );
+        }
     }
 
     /// A local file another app holds open (Windows' `ERROR_SHARING_VIOLATION` and

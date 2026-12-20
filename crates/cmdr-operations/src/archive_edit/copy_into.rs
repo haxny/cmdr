@@ -4,6 +4,7 @@
 //! the op — against the real archive for a LOCAL parent, or the pulled-local
 //! working copy for a REMOTE one.
 
+use cmdr_fs::app_path::AppPath;
 use std::collections::HashSet;
 use std::future::Future;
 use std::path::{Path, PathBuf};
@@ -17,7 +18,9 @@ use super::super::scratch_dir::ScratchDir;
 use super::super::state::{WriteOperationState, WriteSettledGuard};
 use super::super::transfer::left_in_source::LeftInSource;
 use super::super::transfer::volume::pull_path_to_local;
-use super::super::transfer::volume::{CarriedSource, stamp_source, sweep_carried_source};
+use super::super::transfer::volume::{
+    CarriedSource, failed_native, failed_path_text, stamp_source, sweep_carried_source,
+};
 use super::super::types::ReadOnlySide;
 use super::super::types::{
     ConflictResolution, TransferLeaves, WriteOperationError, WriteOperationStartResult, WriteOperationType,
@@ -116,7 +119,7 @@ impl crate::Operations {
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
         // A LOCAL source volume's root — `Some` skips the pull (the changeset walks
         // real paths); `None` (a remote source) triggers the in-op pull-to-scratch.
-        let src_local_root = source_volume.local_path();
+        let src_local_root = source_volume.local_path().map(|root| root.as_std_legacy().into_owned());
 
         // Confirmation already happened at the routing site (`dest_resolved.is_archive`
         // from the async, parent-aware `resolve`), so a pure string split is enough
@@ -171,6 +174,9 @@ struct MaterializedSources {
     /// Each original's volume-relative path and what the move carried out of it.
     /// Empty on a copy, which removes nothing.
     carried: Vec<(PathBuf, CarriedSource)>,
+    /// The sources left out of the pull (a name the zip can't take): counted as skipped, so
+    /// a move deletes no original.
+    refused: usize,
     /// Keeps the pulled copies alive for the op; `None` for a local source.
     _scratch: Option<ScratchDir>,
 }
@@ -208,7 +214,7 @@ impl MaterializedSources {
                 Err(e) => log::warn!(
                     target: "archive_edit",
                     "couldn't remove {} of moved source {}: {}",
-                    LogPrivate::path(&e.path),
+                    LogPrivate::path(&*failed_native(&e.path)),
                     LogPrivate::path(path),
                     LogError(&e.error)
                 ),
@@ -245,7 +251,7 @@ async fn materialize_sources(
         for src in source_paths {
             let stamped = stamp_source(source_volume, src).await.map_err(|e| {
                 EditError::Op(WriteOperationError::ReadError {
-                    path: e.path.display().to_string(),
+                    path: failed_path_text(&e.path),
                     message: cmdr_fs::error_detail::ErrorDetail::of(e.error),
                 })
             })?;
@@ -258,6 +264,7 @@ async fn materialize_sources(
             absolute: source_paths.iter().map(|p| root.join(p)).collect(),
             source_volume: Arc::clone(source_volume),
             carried,
+            refused: 0,
             _scratch: None,
         });
     }
@@ -275,19 +282,36 @@ async fn materialize_sources(
     );
 
     let mut absolute = Vec::with_capacity(source_paths.len());
+    let mut refused: Vec<&PathBuf> = Vec::new();
     for src in source_paths {
-        let Some(name) = src.file_name().and_then(|n| n.to_str()) else {
+        // The entry takes the scratch file's name, so the scratch must hold the source's own
+        // name as the app path splits it. On Windows it can't hold a POSIX server's ONE name
+        // `x\a.txt` (it splits off `a.txt`, which an Overwrite then put over the zip's own
+        // `a.txt`, and two such sources pulled onto one file before a move deleted both
+        // originals). Such a source is refused, counted, and kept out of `carried`, so a
+        // move never deletes an original it didn't copy; so is a name that isn't UTF-8, or
+        // one a second source already pulled to. On macOS and Linux `x\a.txt` pulls whole.
+        let app_name =
+            cmdr_fs::app_path::PathArithmetic::file_name(&*crate::wire_paths::seam_path(src)).map(str::to_owned);
+        let name = src
+            .file_name()
+            .and_then(|n| n.to_str())
+            .filter(|name| app_name.as_deref() == Some(*name));
+        let dest_path = name.map(|name| crate::unique_name::sibling_in(scratch.path(), name));
+        let Some(dest_path) = dest_path.filter(|path| !absolute.contains(path)) else {
+            refused.push(src);
             continue;
         };
-        let dest_path = scratch.path().join(name);
         pull_one_source(source_volume, src, &dest_volume, &dest_path, state).await?;
         absolute.push(dest_path);
     }
+    carried.retain(|(path, _)| !refused.contains(&path));
 
     Ok(MaterializedSources {
         absolute,
         source_volume: Arc::clone(source_volume),
         carried,
+        refused: refused.len(),
         _scratch: Some(scratch),
     })
 }
@@ -304,12 +328,15 @@ async fn pull_one_source(
     dest_path: &Path,
     state: &Arc<WriteOperationState>,
 ) -> Result<(), EditError> {
-    let is_directory = source_volume.is_directory(source_path).await.map_err(|e| {
-        EditError::Op(WriteOperationError::ReadError {
-            path: source_path.display().to_string(),
-            message: cmdr_fs::error_detail::ErrorDetail::of(e),
-        })
-    })?;
+    let is_directory = source_volume
+        .is_directory(&AppPath::legacy_unchecked(source_path))
+        .await
+        .map_err(|e| {
+            EditError::Op(WriteOperationError::ReadError {
+                path: source_path.display().to_string(),
+                message: cmdr_fs::error_detail::ErrorDetail::of(e),
+            })
+        })?;
 
     pull_path_to_local(source_volume, source_path, is_directory, dest_volume, dest_path, state)
         .await
@@ -448,6 +475,7 @@ impl crate::Operations {
                     let materialized =
                         materialize_sources(&source_volume, &source_paths, src_local_root, is_move, &state).await?;
                     let absolute_sources = materialized.absolute.clone();
+                    let refused = materialized.refused;
 
                     let (should_delete_sources, skipped_count) = run_managed_edit(
                         &parent_volume_id,
@@ -488,6 +516,8 @@ impl crate::Operations {
                                 // The user's compression level governs every newly added
                                 // entry in this edit (the mutator clamps it to 1..=9).
                                 plan.changeset.compression_level = compression_level;
+                                // A source the pull refused is a skip: a move deletes no original.
+                                plan.skipped_count += refused;
                                 let should_delete = is_move && plan.skipped_count == 0;
                                 mutator::apply(working, &plan.changeset, &*hooks_for_blocking).map_err(
                                     |e| match e {

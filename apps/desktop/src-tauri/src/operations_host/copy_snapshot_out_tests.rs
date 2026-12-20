@@ -11,6 +11,8 @@
 //! (`operations_host::test_engine`): the portal's routing lives in the app's
 //! volume registry, which a test's fake registry doesn't route through.
 
+use cmdr_fs::app_path;
+use cmdr_fs::app_path::AppPath;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -22,7 +24,7 @@ use cmdr_operations::testing::{CollectorEventSink, copy_volumes_with_progress, n
 
 use cmdr_fs::volume::{InMemoryVolume, Volume};
 use cmdr_git::test_fixtures::{EntryKind, Fixture, cleanup, temp_dir};
-use cmdr_local::LocalPosixVolume;
+use cmdr_local::LocalVolume;
 
 /// A repo whose `main` snapshot holds a top-level file, a two-file folder, and
 /// an executable script (both alone at the top level and inside a folder),
@@ -45,7 +47,7 @@ fn repo_registered_as_the_local_drive(name: &str) -> PathBuf {
     // (nextest isolates the process-global manager per test.)
     get_volume_manager().register(
         "root",
-        Arc::new(LocalPosixVolume::local_folder(
+        Arc::new(LocalVolume::local_folder(
             "Root",
             dir.to_str().unwrap(),
             crate::volume_host::host(),
@@ -56,6 +58,7 @@ fn repo_registered_as_the_local_drive(name: &str) -> PathBuf {
 }
 
 /// The permission bits `path` wears right now.
+#[cfg(unix)] // POSIX modes
 fn mode_of(path: &Path) -> u32 {
     use std::os::unix::fs::PermissionsExt;
     std::fs::metadata(path)
@@ -65,9 +68,9 @@ fn mode_of(path: &Path) -> u32 {
         & 0o777
 }
 
-async fn read_dest_file(dest: &Arc<dyn Volume>, path: &str) -> Vec<u8> {
+async fn read_dest_file(dest: &Arc<dyn Volume>, path: &AppPath) -> Vec<u8> {
     let mut stream = dest
-        .open_read_stream(Path::new(path))
+        .open_read_stream(path)
         .await
         .unwrap_or_else(|e| panic!("dest missing {path}: {e:?}"));
     let mut out = Vec::new();
@@ -91,7 +94,7 @@ async fn a_copy_out_of_a_snapshot_carries_a_file_and_a_folder_byte_for_byte() {
         dir.join(".git/branches/main/docs"),
     ];
     let (source, route) = engine
-        .resolve_source_volume("root", sources.first())
+        .resolve_source_volume("root", Some(&cmdr_operations::testing::app_path_of(&sources[0])))
         .await
         .expect("the source volume");
     assert_eq!(
@@ -112,17 +115,17 @@ async fn a_copy_out_of_a_snapshot_carries_a_file_and_a_folder_byte_for_byte() {
         "snapshot-copy-out-op",
         &Arc::new(new_operation_state(&engine, Duration::from_millis(50))),
         Arc::clone(&source),
-        &sources,
+        &cmdr_operations::testing::app_paths_of(&sources),
         Arc::clone(&dest),
-        Path::new("/"),
+        &cmdr_operations::testing::app_path_of(Path::new("/")),
         &config,
     )
     .await;
     assert!(result.is_ok(), "a copy out of a snapshot should succeed: {result:?}");
 
-    assert_eq!(read_dest_file(&dest, "/readme.txt").await, b"hello");
-    assert_eq!(read_dest_file(&dest, "/docs/a.txt").await, b"aaa");
-    assert_eq!(read_dest_file(&dest, "/docs/b.txt").await, b"bbb");
+    assert_eq!(read_dest_file(&dest, app_path!("/readme.txt")).await, b"hello");
+    assert_eq!(read_dest_file(&dest, app_path!("/docs/a.txt")).await, b"aaa");
+    assert_eq!(read_dest_file(&dest, app_path!("/docs/b.txt")).await, b"bbb");
 
     let complete = events.complete.lock().unwrap();
     assert_eq!(complete.len(), 1, "one completion event");
@@ -145,6 +148,7 @@ async fn a_copy_out_of_a_snapshot_carries_a_file_and_a_folder_byte_for_byte() {
 /// hand and asks the source), the one inside a folder through the merge walker
 /// (which has the entry already).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[cfg(unix)] // the executable bit is a POSIX mode
 async fn the_executable_bit_survives_a_copy_out_of_a_snapshot() {
     let engine = super::test_engine();
     let dir = repo_registered_as_the_local_drive("executable_bit");
@@ -156,10 +160,10 @@ async fn the_executable_bit_survives_a_copy_out_of_a_snapshot() {
         dir.join(".git/branches/main/scripts"),
     ];
     let (source, _route) = engine
-        .resolve_source_volume("root", sources.first())
+        .resolve_source_volume("root", Some(&cmdr_operations::testing::app_path_of(&sources[0])))
         .await
         .expect("the source volume");
-    let dest: Arc<dyn Volume> = Arc::new(LocalPosixVolume::local_folder(
+    let dest: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
         "Dest",
         dest_dir.to_str().unwrap(),
         crate::volume_host::host(),
@@ -170,9 +174,9 @@ async fn the_executable_bit_survives_a_copy_out_of_a_snapshot() {
         "snapshot-exec-bit-op",
         &Arc::new(new_operation_state(&engine, Duration::from_millis(50))),
         Arc::clone(&source),
-        &sources,
+        &cmdr_operations::testing::app_paths_of(&sources),
         Arc::clone(&dest),
-        Path::new("/"),
+        &cmdr_operations::testing::app_path_of(Path::new("/")),
         &VolumeCopyConfig {
             progress_interval_ms: 0,
             ..VolumeCopyConfig::default()
@@ -216,7 +220,7 @@ async fn a_move_out_of_a_snapshot_is_refused_before_a_byte_is_written() {
     std::fs::create_dir_all(&dest_dir).expect("dest dir");
     get_volume_manager().register(
         "dest",
-        Arc::new(LocalPosixVolume::local_folder(
+        Arc::new(LocalVolume::local_folder(
             "Dest",
             dest_dir.to_str().unwrap(),
             crate::volume_host::host(),
@@ -227,7 +231,9 @@ async fn a_move_out_of_a_snapshot_is_refused_before_a_byte_is_written() {
         .start_volume_move(
             Arc::new(CollectorEventSink::new()),
             "root".to_string(),
-            vec![dir.join(".git/branches/main/readme.txt")],
+            vec![cmdr_operations::testing::app_path_of(
+                &dir.join(".git/branches/main/readme.txt"),
+            )],
             "dest".to_string(),
             dest_dir.to_string_lossy().into_owned(),
             VolumeCopyConfig::default(),
@@ -275,7 +281,7 @@ async fn a_copy_into_a_snapshot_is_refused_up_front() {
         .start_volume_copy(
             Arc::new(CollectorEventSink::new()),
             "root".to_string(),
-            vec![dir.join("dropped.txt")],
+            vec![cmdr_operations::testing::app_path_of(&dir.join("dropped.txt"))],
             "root".to_string(),
             dir.join(".git/branches/main/docs").to_string_lossy().into_owned(),
             VolumeCopyConfig::default(),
@@ -316,7 +322,10 @@ async fn a_copy_mixing_a_snapshot_with_real_git_files_refuses_whole() {
         .start_volume_copy(
             Arc::new(CollectorEventSink::new()),
             "root".to_string(),
-            vec![real, snapshot.clone()],
+            vec![
+                cmdr_operations::testing::app_path_of(&real),
+                cmdr_operations::testing::app_path_of(&snapshot),
+            ],
             dest_id,
             "/".to_string(),
             VolumeCopyConfig::default(),

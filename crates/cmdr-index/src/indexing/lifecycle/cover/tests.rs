@@ -7,6 +7,7 @@
 //! all, driven through the public handle) is `cold_drive_tests.rs`; the
 //! `Volume`-trait half is `network_tests.rs`.
 
+use crate::indexing::paths::app_text::native_text;
 use std::path::Path;
 
 use super::ground::Ground;
@@ -42,7 +43,7 @@ fn a_walk_emits_what_it_writes() {
     assert_eq!(outcome.dirs_found, 1, "deep/ is the only directory among them");
     assert_eq!(entries.len(), 3, "every written entry reaches the consumer");
 
-    let mut emitted: Vec<String> = entries.iter().map(|e| e.path.to_string_lossy().to_string()).collect();
+    let mut emitted: Vec<String> = entries.iter().map(|e| native_text(&e.path).to_string()).collect();
     emitted.sort();
     assert_eq!(
         emitted,
@@ -109,7 +110,7 @@ fn a_frontier_path_with_no_row_is_materialized_and_walked() {
     f.writer.flush_blocking().expect("flush");
 
     assert_eq!(outcome.roots_covered, 1, "the walk reached ground it had no row for");
-    let mut emitted: Vec<String> = entries.iter().map(|e| e.path.to_string_lossy().to_string()).collect();
+    let mut emitted: Vec<String> = entries.iter().map(|e| native_text(&e.path).to_string()).collect();
     emitted.sort();
     assert_eq!(
         emitted,
@@ -181,7 +182,7 @@ fn a_chain_running_through_a_file_row_is_declined() {
     assert!(entries.is_empty());
     assert!(
         matches!(
-            bootstrap::ensure_walkable(&f.context(), &Ground::Local, &root.join("mixed/inner")),
+            bootstrap::ensure_walkable(&f.context(), &Ground::Local, &f.path("mixed/inner")),
             Err(bootstrap::NotWalkable::FileRowInTheChain(_))
         ),
         "and says which kind of broken"
@@ -200,7 +201,7 @@ fn a_frontier_path_that_is_not_a_directory_on_disk_is_declined() {
 
     assert!(
         matches!(
-            bootstrap::ensure_walkable(&f.context(), &Ground::Local, &root.join("gone")),
+            bootstrap::ensure_walkable(&f.context(), &Ground::Local, &f.path("gone")),
             Err(bootstrap::NotWalkable::NotADirectoryOnDisk(_))
         ),
         "a path that isn't there can't be walked"
@@ -210,7 +211,7 @@ fn a_frontier_path_that_is_not_a_directory_on_disk_is_declined() {
         cmdr_fs::testing::symlink(root.join("real"), root.join("link")).expect("symlink");
         assert!(
             matches!(
-                bootstrap::ensure_walkable(&f.context(), &Ground::Local, &root.join("link")),
+                bootstrap::ensure_walkable(&f.context(), &Ground::Local, &f.path("link")),
                 Err(bootstrap::NotWalkable::NotADirectoryOnDisk(_))
             ),
             "a symlink is not a directory to descend into"
@@ -491,7 +492,7 @@ fn a_row_still_absent_after_its_upsert_marks_its_folder() {
     use cmdr_fs::log_private::LogPrivate;
 
     let folder = "Trips/Summer (Lake House) 2026";
-    let error = bootstrap::NotWalkable::AbsentAfterUpsert(Path::new(folder).to_path_buf());
+    let error = bootstrap::NotWalkable::AbsentAfterUpsert(folder.to_string());
     let span = LogPrivate::dir_path(folder).to_string();
     let marked = LogError(&error).to_string();
     assert!(marked.contains(&span), "{marked:?}");

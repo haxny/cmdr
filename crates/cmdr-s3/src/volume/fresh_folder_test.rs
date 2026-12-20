@@ -12,6 +12,7 @@ use std::time::Duration;
 use cmdr_fs::volume::{ServerCopyProgress, StreamWritten, Volume, VolumeReadStream, WriteMode};
 
 use super::fake_s3::FakeS3;
+use super::test_support::at;
 use super::testing::BytesSource;
 use crate::params::S3Provider;
 
@@ -38,7 +39,7 @@ async fn write(s3: &FakeS3, key: &str, mode: WriteMode) {
     let source = BytesSource::new(vec![7; 100]);
     let length = source.total_size();
     let written = volume
-        .write_from_stream(&volume.root().join(key), mode, length, Box::new(source), &|_| {
+        .write_from_stream(&at(&volume, key), mode, length, Box::new(source), &|_| {
             ControlFlow::Continue(())
         })
         .await;
@@ -66,13 +67,7 @@ async fn a_server_copy_into_a_fresh_folder_sends_no_head_at_its_destination() {
         ("fresh/unchecked.bin", WriteMode::CreateNewInFreshFolder),
     ] {
         let copied = volume
-            .copy_on_server(
-                &volume,
-                &volume.root().join("src.bin"),
-                &volume.root().join(key),
-                mode,
-                &Straight,
-            )
+            .copy_on_server(&volume, &at(&volume, "src.bin"), &at(&volume, key), mode, &Straight)
             .await;
         assert!(matches!(copied, Ok(StreamWritten { bytes: 100, .. })), "{copied:?}");
     }

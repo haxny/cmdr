@@ -3,7 +3,7 @@
 //!
 //! The stack: `apps/desktop/test/s3-servers/start.sh`.
 
-use std::path::{Path, PathBuf};
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 
 use cmdr_fs::volume::{ShareLinkExpiry, StreamLength, Volume, VolumeError};
 
@@ -20,18 +20,18 @@ const LARGE_LEN: usize = 65 * 1024 * 1024 + 123;
 /// so ❌ never write to it.
 const LARGE_KEY: &str = "cmdr-seed-large-65mib/blob.bin";
 
-fn at(volume: &S3Volume, key: &str) -> PathBuf {
-    volume.root().join(key)
+fn at(volume: &S3Volume, key: &str) -> AppPathBuf {
+    super::test_support::at(volume, key)
 }
 
-async fn read_all(volume: &S3Volume, path: &Path) -> Vec<u8> {
+async fn read_all(volume: &S3Volume, path: &AppPath) -> Vec<u8> {
     let mut stream = volume
         .open_read_stream(path)
         .await
-        .unwrap_or_else(|e| panic!("opening {}: {e:?} ({FIXTURE})", path.display()));
+        .unwrap_or_else(|e| panic!("opening {}: {e:?} ({FIXTURE})", path.as_str()));
     let mut out = Vec::new();
     while let Some(chunk) = stream.next_chunk().await {
-        out.extend_from_slice(&chunk.unwrap_or_else(|e| panic!("a chunk of {}: {e:?}", path.display())));
+        out.extend_from_slice(&chunk.unwrap_or_else(|e| panic!("a chunk of {}: {e:?}", path.as_str())));
     }
     out
 }

@@ -237,6 +237,10 @@
   "@fileExplorer.errorPane.openSystemSettings": {
     "sourceHash": "f735c5c"
   },
+  "fileExplorer.errorPane.goUp": "Перейти на уровень выше",
+  "@fileExplorer.errorPane.goUp": {
+    "sourceHash": "7d4c500"
+  },
   "fileExplorer.errorPane.goBack": "Назад",
   "@fileExplorer.errorPane.goBack": {
     "sourceHash": "6aadac2"
@@ -333,6 +337,22 @@
   "@fileExplorer.open.didNotOpen": {
     "sourceHash": "5df1868"
   },
+  "fileExplorer.open.noPlainPath": "Другие приложения не могут открыть файл {fileName} по его пути. Путь длиннее, чем допускают приложения Windows, или какое-то имя в нём заканчивается точкой или пробелом либо зарезервировано, как CON. Сократите путь, переименуйте файл или папку либо просмотрите файл в Cmdr.",
+  "@fileExplorer.open.noPlainPath": {
+    "sourceHash": "f51a142"
+  },
+  "fileExplorer.reveal.notShown": "{platform, select, macos {Finder не удалось показать этот объект. Возможно, его переместили, либо его диск или сервер сейчас офлайн.} windows {Проводнику не удалось показать этот объект. Возможно, его переместили, либо его диск или общая папка сейчас офлайн.} other {Вашему файловому менеджеру не удалось показать этот объект. Возможно, его переместили, либо его диск или сервер сейчас офлайн.}}",
+  "@fileExplorer.reveal.notShown": {
+    "sourceHash": "d44a645"
+  },
+  "fileExplorer.reveal.noPath": "{platform, select, macos {Этот объект не является обычным файлом на вашем Mac, поэтому Finder не может его показать.} windows {Этот объект не является обычным файлом на вашем компьютере, поэтому Проводник не может его показать.} other {Этот объект не является обычным файлом на вашем компьютере, поэтому ваш файловый менеджер не может его показать.}}",
+  "@fileExplorer.reveal.noPath": {
+    "sourceHash": "2931363"
+  },
+  "fileExplorer.reveal.noPlainPath": "Проводник не может показать этот объект по его пути. Путь длиннее, чем допускают приложения Windows, или какое-то имя в нём заканчивается точкой или пробелом либо зарезервировано, как CON. Сократите путь или переименуйте файл или папку и повторите попытку.",
+  "@fileExplorer.reveal.noPlainPath": {
+    "sourceHash": "786da65"
+  },
   "fileExplorer.openingToast.noApp": "Открытие «{fileName}»…",
   "@fileExplorer.openingToast.noApp": {
     "sourceHash": "45d83ec"
@@ -341,9 +361,9 @@
   "@fileExplorer.functionKeyBar.terminalLabel": {
     "sourceHash": "e0926fd"
   },
-  "fileExplorer.functionKeyBar.hiddenToast": "{platform, select, windows {Панель функциональных клавиш скрыта. Снова включить ее можно в <settingsLink>настройках</settingsLink>.} other {Панель функциональных клавиш скрыта. Снова включить ее можно в <settingsLink>настройках</settingsLink>.}}",
+  "fileExplorer.functionKeyBar.hiddenToast": "{platform, select, windows {Панель функциональных клавиш скрыта. Снова включить ее можно в <settingsLink>параметрах</settingsLink>.} linuxGnome {Панель функциональных клавиш скрыта. Снова включить ее можно в <settingsLink>параметрах</settingsLink>.} linuxKde {Панель функциональных клавиш скрыта. Снова включить ее можно в окне <settingsLink>«Настроить Cmdr»</settingsLink>.} other {Панель функциональных клавиш скрыта. Снова включить ее можно в <settingsLink>настройках</settingsLink>.}}",
   "@fileExplorer.functionKeyBar.hiddenToast": {
-    "sourceHash": "cb00b6d"
+    "sourceHash": "a829741"
   },
   "fileExplorer.typeToJump.prefix": "Переход: ",
   "@fileExplorer.typeToJump.prefix": {
@@ -360,22 +380,6 @@
   "fileExplorer.searchResults.unavailableBody": "Результаты этого поиска очищены. Откройте новый поиск.",
   "@fileExplorer.searchResults.unavailableBody": {
     "sourceHash": "3e4cfa2"
-  },
-  "fileExplorer.network.connect": "Подключиться",
-  "@fileExplorer.network.connect": {
-    "sourceHash": "1a2303e"
-  },
-  "fileExplorer.network.connecting": "Подключение…",
-  "@fileExplorer.network.connecting": {
-    "sourceHash": "72021eb"
-  },
-  "fileExplorer.network.back": "Назад",
-  "@fileExplorer.network.back": {
-    "sourceHash": "76900f1"
-  },
-  "fileExplorer.network.retry": "Повторить",
-  "@fileExplorer.network.retry": {
-    "sourceHash": "942087c"
   },
   "fileExplorer.network.signIn": "Войти",
   "@fileExplorer.network.signIn": {
@@ -397,94 +401,6 @@
   "@fileExplorer.network.osMountFallback.closeTooltip": {
     "sourceHash": "48845bf"
   },
-  "fileExplorer.network.browser.searching": "Поиск…",
-  "@fileExplorer.network.browser.searching": {
-    "sourceHash": "c31723a"
-  },
-  "fileExplorer.network.browser.refresh": "Обновить",
-  "@fileExplorer.network.browser.refresh": {
-    "sourceHash": "0e91610"
-  },
-  "fileExplorer.network.browser.refreshHint": "{platform, select, windows {Чтобы обновить, нажмите <key></key> или сюда} other {Чтобы обновить, нажмите <key></key> или сюда}}",
-  "@fileExplorer.network.browser.refreshHint": {
-    "sourceHash": "3e17581"
-  },
-  "fileExplorer.network.browser.status.resolving": "Определение адреса…",
-  "@fileExplorer.network.browser.status.resolving": {
-    "sourceHash": "6d2b99e"
-  },
-  "fileExplorer.network.browser.status.waitingForNetwork": "Ожидание сети…",
-  "@fileExplorer.network.browser.status.waitingForNetwork": {
-    "sourceHash": "d1c5574"
-  },
-  "fileExplorer.network.browser.status.notChecked": "Не проверено",
-  "@fileExplorer.network.browser.status.notChecked": {
-    "sourceHash": "d16948e"
-  },
-  "fileExplorer.network.browser.status.loggedIn": "Вход выполнен",
-  "@fileExplorer.network.browser.status.loggedIn": {
-    "sourceHash": "55a8cd8"
-  },
-  "fileExplorer.network.browser.status.loginFailed": "Не удалось войти",
-  "@fileExplorer.network.browser.status.loginFailed": {
-    "sourceHash": "5a96e84"
-  },
-  "fileExplorer.network.browser.status.loginNeeded": "Требуется вход",
-  "@fileExplorer.network.browser.status.loginNeeded": {
-    "sourceHash": "de0b59e"
-  },
-  "fileExplorer.network.browser.status.timeout": "Время ожидания истекло",
-  "@fileExplorer.network.browser.status.timeout": {
-    "sourceHash": "70594d9"
-  },
-  "fileExplorer.network.browser.status.unreachable": "Недоступно",
-  "@fileExplorer.network.browser.status.unreachable": {
-    "sourceHash": "abaa46a"
-  },
-  "fileExplorer.network.browser.status.error": "Проблема",
-  "@fileExplorer.network.browser.status.error": {
-    "sourceHash": "54a0e8c"
-  },
-  "fileExplorer.network.browser.status.loggedInOk": "Вход выполнен",
-  "@fileExplorer.network.browser.status.loggedInOk": {
-    "sourceHash": "55a8cd8"
-  },
-  "fileExplorer.network.browser.status.guest": "Гость",
-  "@fileExplorer.network.browser.status.guest": {
-    "sourceHash": "5ed8944"
-  },
-  "fileExplorer.network.browser.status.connected": "Подключено",
-  "@fileExplorer.network.browser.status.connected": {
-    "sourceHash": "2296556"
-  },
-  "fileExplorer.network.browser.tooltip.resolving": "Определение имени хоста и IP-адреса…",
-  "@fileExplorer.network.browser.tooltip.resolving": {
-    "sourceHash": "cac249d"
-  },
-  "fileExplorer.network.browser.tooltip.waitingForNetwork": "Ожидание определения сетевого имени",
-  "@fileExplorer.network.browser.tooltip.waitingForNetwork": {
-    "sourceHash": "81ac569"
-  },
-  "fileExplorer.network.browser.tooltip.doubleClickToConnect": "Дважды нажмите, чтобы подключиться и посмотреть общие папки",
-  "@fileExplorer.network.browser.tooltip.doubleClickToConnect": {
-    "sourceHash": "a068f74"
-  },
-  "fileExplorer.network.browser.tooltip.credsStored": "Учетные данные сохранены. Дважды нажмите, чтобы подключиться.",
-  "@fileExplorer.network.browser.tooltip.credsStored": {
-    "sourceHash": "ff82a32"
-  },
-  "fileExplorer.network.browser.tooltip.credsRejected": "Сохраненные учетные данные отклонены. Войдите с актуальными данными.",
-  "@fileExplorer.network.browser.tooltip.credsRejected": {
-    "sourceHash": "a3d55a2"
-  },
-  "fileExplorer.network.browser.tooltip.requiresLogin": "Этот хост требует входа. Дважды нажмите, чтобы ввести учетные данные.",
-  "@fileExplorer.network.browser.tooltip.requiresLogin": {
-    "sourceHash": "8e64ac0"
-  },
-  "fileExplorer.network.browser.tooltip.authFailed": "Не удалось пройти аутентификацию. Проверьте учетные данные и попробуйте еще раз.",
-  "@fileExplorer.network.browser.tooltip.authFailed": {
-    "sourceHash": "b8620ab"
-  },
   "fileExplorer.network.browser.cannotRemoveDiscovered": "Найденные в сети хосты удалить нельзя",
   "@fileExplorer.network.browser.cannotRemoveDiscovered": {
     "sourceHash": "bde1b3c"
@@ -500,6 +416,18 @@
   "fileExplorer.network.browser.hostRemoveFailed": "Не удалось забыть хост {hostName}",
   "@fileExplorer.network.browser.hostRemoveFailed": {
     "sourceHash": "4411547"
+  },
+  "fileExplorer.network.browser.removeMountedHostConfirm": "{platform, select, windows {Некоторые общие папки хоста {hostName} еще подключены, поэтому Cmdr сразу же снова добавил бы этот хост в список. Отключить их и забыть хост {hostName}?} other {Некоторые общие папки хоста {hostName} еще подключены, поэтому Cmdr сразу же снова добавил бы этот хост в список. Отключить их и забыть хост {hostName}?}}",
+  "@fileExplorer.network.browser.removeMountedHostConfirm": {
+    "sourceHash": "18d3f8c"
+  },
+  "fileExplorer.network.browser.disconnectAndForgetButton": "{platform, select, windows {Отключить и забыть} other {Отключить и забыть}}",
+  "@fileExplorer.network.browser.disconnectAndForgetButton": {
+    "sourceHash": "8e17a3c"
+  },
+  "fileExplorer.network.browser.hostStillMounted": "{platform, select, windows {Некоторые общие папки хоста {hostName} еще подключены, поэтому Cmdr оставил этот хост в списке. Закройте то, что их использует, и повторите попытку.} other {Некоторые общие папки хоста {hostName} еще подключены, поэтому Cmdr оставил этот хост в списке. Закройте то, что их использует, и повторите попытку.}}",
+  "@fileExplorer.network.browser.hostStillMounted": {
+    "sourceHash": "cffde55"
   },
   "fileExplorer.network.forgotPassword": "Сохраненный пароль для {hostName} забыт",
   "@fileExplorer.network.forgotPassword": {
@@ -517,21 +445,13 @@
   "@fileExplorer.network.browser.noMountedShares": {
     "sourceHash": "913c7e6"
   },
-  "fileExplorer.network.browser.disconnectFailed": "Не удалось отключиться: {message}",
-  "@fileExplorer.network.browser.disconnectFailed": {
-    "sourceHash": "e394098"
-  },
-  "fileExplorer.network.share.credentialsStoredLocally": "{platform, select, windows {Учетные данные сохранены локально (Диспетчер учетных данных недоступен)} other {Учетные данные сохранены локально (системное хранилище ключей не найдено)}}",
+  "fileExplorer.network.share.credentialsStoredLocally": "{platform, select, windows {Учетные данные сохранены локально (Диспетчер учетных данных недоступен)} linuxKde {Учетные данные сохранены локально (бумажник KDE недоступен)} other {Учетные данные сохранены локально (системное хранилище ключей не найдено)}}",
   "@fileExplorer.network.share.credentialsStoredLocally": {
-    "sourceHash": "e14f91d"
+    "sourceHash": "438153a"
   },
   "fileExplorer.network.share.notFound": "Общая папка «{shareName}» не найдена на сервере {hostName}",
   "@fileExplorer.network.share.notFound": {
     "sourceHash": "afdd472"
-  },
-  "fileExplorer.network.share.connecting": "Подключение к {hostName}…",
-  "@fileExplorer.network.share.connecting": {
-    "sourceHash": "fe38aec"
   },
   "fileExplorer.network.share.connectFailedTitle": "Не удалось подключиться к {hostName}",
   "@fileExplorer.network.share.connectFailedTitle": {
@@ -545,21 +465,13 @@
   "@fileExplorer.network.share.signInMessage": {
     "sourceHash": "a07c053"
   },
-  "fileExplorer.network.share.noSharesTitle": "Нет доступных общих папок",
-  "@fileExplorer.network.share.noSharesTitle": {
-    "sourceHash": "56890aa"
+  "fileExplorer.network.share.parentRowName": "Назад к серверам",
+  "@fileExplorer.network.share.parentRowName": {
+    "sourceHash": "745bf49"
   },
-  "fileExplorer.network.share.noSharesMessage": "У этого хоста нет доступных общих папок, или требуется аутентификация.",
-  "@fileExplorer.network.share.noSharesMessage": {
-    "sourceHash": "6633416"
-  },
-  "fileExplorer.network.share.backArrow": "Назад",
-  "@fileExplorer.network.share.backArrow": {
-    "sourceHash": "76900f1"
-  },
-  "fileExplorer.network.share.forgetPasswordTooltip": "{platform, select, macos {Удалить сохраненный пароль из Связки ключей} windows {Удалить сохраненный пароль из Диспетчера учетных данных} other {Удалить сохраненный пароль из хранилища ключей}}",
-  "@fileExplorer.network.share.forgetPasswordTooltip": {
-    "sourceHash": "4ae6a02"
+  "fileExplorer.network.share.emptyList": "{platform, select, windows {Здесь нет общих папок, которые можно показать. Чтобы увидеть больше, войдите: выберите учетную запись рядом с путем.} other {Здесь нет общих папок, которые можно показать. Чтобы увидеть больше, войдите: нажмите на учетную запись рядом с путем.}}",
+  "@fileExplorer.network.share.emptyList": {
+    "sourceHash": "6c74a05"
   },
   "fileExplorer.network.share.useGuest": "Просмотреть как гость",
   "@fileExplorer.network.share.useGuest": {
@@ -569,13 +481,63 @@
   "@fileExplorer.network.share.signInAs": {
     "sourceHash": "6a34e17"
   },
-  "fileExplorer.network.share.forgetPassword": "Забыть сохраненный пароль",
-  "@fileExplorer.network.share.forgetPassword": {
-    "sourceHash": "ed68566"
+  "fileExplorer.network.share.accountMenuLabel": "Учетная запись на сервере {hostName}: {account}",
+  "@fileExplorer.network.share.accountMenuLabel": {
+    "sourceHash": "e2b925e"
   },
   "fileExplorer.network.share.shareCount": "{count, plural, one {{countText} общая папка} few {{countText} общие папки} many {{countText} общих папок} other {{countText} общей папки}}",
   "@fileExplorer.network.share.shareCount": {
     "sourceHash": "4cc6002"
+  },
+  "fileExplorer.columns.details": "Сведения",
+  "@fileExplorer.columns.details": {
+    "sourceHash": "45989de"
+  },
+  "fileExplorer.columns.lastUsed": "Последнее использование",
+  "@fileExplorer.columns.lastUsed": {
+    "sourceHash": "830ec7f"
+  },
+  "fileExplorer.network.servers.details": "{protocol} · {address}",
+  "@fileExplorer.network.servers.details": {
+    "sourceHash": "b7648ac",
+    "sameAsSourceJustification": "Placeholders and a middle dot only; Russian UI lists facts with the same · separator."
+  },
+  "fileExplorer.network.servers.detailsWithAccount": "{protocol} · {address} · {account}",
+  "@fileExplorer.network.servers.detailsWithAccount": {
+    "sourceHash": "7deea5a",
+    "sameAsSourceJustification": "Placeholders and middle dots only; Russian UI lists facts with the same · separator, and {account} arrives already worded."
+  },
+  "fileExplorer.network.servers.serverCount": "{count, plural, one {{countText} сервер} few {{countText} сервера} many {{countText} серверов} other {{countText} сервера}}",
+  "@fileExplorer.network.servers.serverCount": {
+    "sourceHash": "7ef87d1"
+  },
+  "fileExplorer.network.servers.serverCountSearching": "{count, plural, one {{countText} сервер, поиск других поблизости…} few {{countText} сервера, поиск других поблизости…} many {{countText} серверов, поиск других поблизости…} other {{countText} сервера, поиск других поблизости…}}",
+  "@fileExplorer.network.servers.serverCountSearching": {
+    "sourceHash": "5fbcf02"
+  },
+  "fileExplorer.network.servers.serverCountDiscoveryOff": "{count, plural, one {{countText} сервер, сетевые функции выключены} few {{countText} сервера, сетевые функции выключены} many {{countText} серверов, сетевые функции выключены} other {{countText} сервера, сетевые функции выключены}}",
+  "@fileExplorer.network.servers.serverCountDiscoveryOff": {
+    "sourceHash": "cfaccb6"
+  },
+  "fileExplorer.network.servers.emptyList": "Серверов пока нет. Нажмите F7, чтобы добавить сервер.",
+  "@fileExplorer.network.servers.emptyList": {
+    "sourceHash": "2036046"
+  },
+  "fileExplorer.network.servers.addServerKey": "Добавить сервер",
+  "@fileExplorer.network.servers.addServerKey": {
+    "sourceHash": "1099b2a"
+  },
+  "fileExplorer.network.servers.forgetKey": "Забыть",
+  "@fileExplorer.network.servers.forgetKey": {
+    "sourceHash": "a6bd489"
+  },
+  "fileExplorer.network.servers.accountRootGone": "В учетной записи {name} больше ничего не сохранено, поэтому открывать нечего.",
+  "@fileExplorer.network.servers.accountRootGone": {
+    "sourceHash": "f8cc647"
+  },
+  "fileExplorer.network.servers.notAFile": "{name} — это сервер. Откройте его, чтобы посмотреть, что на нем.",
+  "@fileExplorer.network.servers.notAFile": {
+    "sourceHash": "5ed9610"
   },
   "fileExplorer.network.reconnect.once": "один раз",
   "@fileExplorer.network.reconnect.once": {
@@ -601,10 +563,6 @@
   "@fileExplorer.networkMount.mountingSlow": {
     "sourceHash": "8267138"
   },
-  "fileExplorer.networkMount.mountFailedTitle": "Не удалось подключить общую папку",
-  "@fileExplorer.networkMount.mountFailedTitle": {
-    "sourceHash": "d04d142"
-  },
   "fileExplorer.networkMount.signInTitle": "Войдите, чтобы открыть «{share}»",
   "@fileExplorer.networkMount.signInTitle": {
     "sourceHash": "8e161f1"
@@ -612,14 +570,6 @@
   "fileExplorer.networkMount.signInMessage": "Сервер «{server}» открывает эту общую папку только после входа в учетную запись.",
   "@fileExplorer.networkMount.signInMessage": {
     "sourceHash": "bec2bf7"
-  },
-  "fileExplorer.networkMount.tryAgain": "Повторить попытку",
-  "@fileExplorer.networkMount.tryAgain": {
-    "sourceHash": "d8b8392"
-  },
-  "fileExplorer.networkMount.back": "Назад",
-  "@fileExplorer.networkMount.back": {
-    "sourceHash": "76900f1"
   },
   "fileExplorer.unreachable.title": "Папка {path} недоступна",
   "@fileExplorer.unreachable.title": {
@@ -769,21 +719,21 @@
   "@fileExplorer.edit.notOnThisMacWithoutKey": {
     "sourceHash": "4572115"
   },
-  "fileExplorer.edit.hint": "Файл открыт в {app}. Хотите другой редактор в следующий раз? Выберите его в настройках.",
+  "fileExplorer.edit.hint": "{platform, select, windows {Файл открыт в {app}. Хотите другой редактор в следующий раз? Выберите его в параметрах.} linuxGnome {Файл открыт в {app}. Хотите другой редактор в следующий раз? Выберите его в параметрах.} linuxKde {Файл открыт в {app}. Хотите другой редактор в следующий раз? Выберите его в окне «Настроить Cmdr».} other {Файл открыт в {app}. Хотите другой редактор в следующий раз? Выберите его в настройках.}}",
   "@fileExplorer.edit.hint": {
-    "sourceHash": "3632f06"
+    "sourceHash": "2640119"
   },
-  "fileExplorer.edit.hintUnnamed": "Файл открыт в текстовом редакторе по умолчанию. Хотите другой редактор в следующий раз? Выберите его в настройках.",
+  "fileExplorer.edit.hintUnnamed": "{platform, select, windows {Файл открыт в текстовом редакторе по умолчанию. Хотите другой редактор в следующий раз? Выберите его в параметрах.} linuxGnome {Файл открыт в текстовом редакторе по умолчанию. Хотите другой редактор в следующий раз? Выберите его в параметрах.} linuxKde {Файл открыт в текстовом редакторе по умолчанию. Хотите другой редактор в следующий раз? Выберите его в окне «Настроить Cmdr».} other {Файл открыт в текстовом редакторе по умолчанию. Хотите другой редактор в следующий раз? Выберите его в настройках.}}",
   "@fileExplorer.edit.hintUnnamed": {
-    "sourceHash": "6216471"
+    "sourceHash": "5b5c767"
   },
   "fileExplorer.edit.dismiss": "Закрыть",
   "@fileExplorer.edit.dismiss": {
     "sourceHash": "48845bf"
   },
-  "fileExplorer.edit.openSettings": "Открыть настройки",
+  "fileExplorer.edit.openSettings": "{platform, select, windows {Открыть параметры} linuxGnome {Открыть параметры} linuxKde {Настроить Cmdr} other {Открыть настройки}}",
   "@fileExplorer.edit.openSettings": {
-    "sourceHash": "ca381c1"
+    "sourceHash": "a28ffff"
   },
   "fileExplorer.edit.appMissing": "Cmdr не может найти выбранный редактор, поэтому файл открыт в {app}.",
   "@fileExplorer.edit.appMissing": {
@@ -821,6 +771,18 @@
   "@fileExplorer.clipboard.noFilesWithKey": {
     "sourceHash": "1eb6ea9"
   },
+  "fileExplorer.clipboard.noPlainPath": "Другие приложения не могут открыть «{name}» из буфера обмена, поэтому в него ничего не помещено. Сократите путь или переименуйте объект и повторите попытку.",
+  "@fileExplorer.clipboard.noPlainPath": {
+    "sourceHash": "5cb921d"
+  },
+  "fileExplorer.clipboard.unreadablePath": "Cmdr не может определить, какой файл означает «{path}» в буфере обмена, поэтому ничего не вставлено. Переименуйте его в приложении, из которого вы его скопировали, и скопируйте снова.",
+  "@fileExplorer.clipboard.unreadablePath": {
+    "sourceHash": "60b3e8c"
+  },
+  "fileExplorer.clipboard.busy": "Буфер обмена сейчас занят другим приложением. Повторите попытку чуть позже.",
+  "@fileExplorer.clipboard.busy": {
+    "sourceHash": "c9833a6"
+  },
   "fileExplorer.clipboard.noFiles": "В буфере обмена нет файлов. Сначала скопируйте файлы.",
   "@fileExplorer.clipboard.noFiles": {
     "sourceHash": "295341a"
@@ -837,9 +799,9 @@
   "@fileExplorer.clipboard.pastedAsFile": {
     "sourceHash": "d61d4b5"
   },
-  "fileExplorer.clipboard.pastedAsFileSettings": "Настройки",
+  "fileExplorer.clipboard.pastedAsFileSettings": "{platform, select, windows {Параметры} linuxGnome {Параметры} linuxKde {Настроить Cmdr} other {Настройки}}",
   "@fileExplorer.clipboard.pastedAsFileSettings": {
-    "sourceHash": "74a883a"
+    "sourceHash": "6613a01"
   },
   "fileExplorer.clipboard.copiedPath": "Путь скопирован в буфер обмена:",
   "@fileExplorer.clipboard.copiedPath": {
@@ -925,6 +887,38 @@
   "@fileExplorer.readOnly.resticMessage": {
     "sourceHash": "68f4b46"
   },
+  "fileExplorer.readOnly.shareListTitle": "Сначала откройте общую папку",
+  "@fileExplorer.readOnly.shareListTitle": {
+    "sourceHash": "6346450"
+  },
+  "fileExplorer.readOnly.shareListMessage": "В этом списке показаны общие папки сервера. Откройте одну из них, чтобы создавать, переименовывать или удалять в ней файлы.",
+  "@fileExplorer.readOnly.shareListMessage": {
+    "sourceHash": "7dca150"
+  },
+  "fileExplorer.readOnly.shareListDestinationMessage": "В этом списке показаны общие папки сервера, поэтому сюда нельзя поместить файлы. Откройте общую папку, а затем скопируйте или переместите файлы в нее.",
+  "@fileExplorer.readOnly.shareListDestinationMessage": {
+    "sourceHash": "969502b"
+  },
+  "fileExplorer.readOnly.shareListSourceMessage": "Общая папка — это место на сервере, поэтому здесь нечего копировать. Откройте общую папку, чтобы скопировать из нее файлы.",
+  "@fileExplorer.readOnly.shareListSourceMessage": {
+    "sourceHash": "0f02fa6"
+  },
+  "fileExplorer.readOnly.serversListTitle": "Сначала откройте сервер",
+  "@fileExplorer.readOnly.serversListTitle": {
+    "sourceHash": "df012ea"
+  },
+  "fileExplorer.readOnly.serversListSourceMessage": "Сервер — это место в сети, поэтому здесь нечего копировать. Откройте сервер, а затем одну из его общих папок, чтобы скопировать из нее файлы.",
+  "@fileExplorer.readOnly.serversListSourceMessage": {
+    "sourceHash": "1135e8c"
+  },
+  "fileExplorer.readOnly.notASourceTitle": "Здесь нечего копировать",
+  "@fileExplorer.readOnly.notASourceTitle": {
+    "sourceHash": "666c739"
+  },
+  "fileExplorer.readOnly.notASourceMessage": "Cmdr не может прочитать файлы в этом месте, чтобы скопировать или переместить их.",
+  "@fileExplorer.readOnly.notASourceMessage": {
+    "sourceHash": "0ee4fc8"
+  },
   "fileExplorer.restic.copyOutWithKey": "Файлы из резервной копии можно скопировать, нажав {copyKey}.",
   "@fileExplorer.restic.copyOutWithKey": {
     "sourceHash": "d49d631"
@@ -949,9 +943,9 @@
   "@fileExplorer.restic.forgetPassword.forgotten": {
     "sourceHash": "bd4ac8e"
   },
-  "fileExplorer.restic.forgetPassword.keychainKeptIt": "{platform, select, macos {Cmdr пока заблокировал резервную копию {name}, но сохраненный пароль остался в Связке ключей. Чтобы избавиться от него навсегда, удалите его в приложении «Связка ключей».} windows {Cmdr пока заблокировал резервную копию {name}, но сохраненный пароль остался в Диспетчере учетных данных. Чтобы избавиться от него навсегда, удалите его в Диспетчере учетных данных.} other {Cmdr пока заблокировал резервную копию {name}, но сохраненный пароль остался в хранилище ключей. Чтобы избавиться от него навсегда, удалите его в приложении для управления ключами.}}",
+  "fileExplorer.restic.forgetPassword.keychainKeptIt": "{platform, select, macos {Cmdr пока заблокировал резервную копию {name}, но сохраненный пароль остался в Связке ключей. Чтобы избавиться от него навсегда, удалите его в приложении «Связка ключей».} windows {Cmdr пока заблокировал резервную копию {name}, но сохраненный пароль остался в Диспетчере учетных данных. Чтобы избавиться от него навсегда, удалите его в Диспетчере учетных данных.} linuxGnome {Cmdr пока заблокировал резервную копию {name}, но сохраненный пароль остался в хранилище ключей. Чтобы избавиться от него навсегда, удалите его в приложении «Пароли и ключи».} linuxKde {Cmdr пока заблокировал резервную копию {name}, но сохраненный пароль остался в бумажнике KDE. Чтобы избавиться от него навсегда, удалите его в приложении KWalletManager.} other {Cmdr пока заблокировал резервную копию {name}, но сохраненный пароль остался в хранилище ключей. Чтобы избавиться от него навсегда, удалите его в приложении для управления ключами.}}",
   "@fileExplorer.restic.forgetPassword.keychainKeptIt": {
-    "sourceHash": "20277f3"
+    "sourceHash": "52da364"
   },
   "fileExplorer.restic.forgetPassword.unreachable": "Сейчас Cmdr не удалось получить доступ к резервной копии {name}, поэтому пароль остается сохраненным. Попробуйте еще раз чуть позже.",
   "@fileExplorer.restic.forgetPassword.unreachable": {
@@ -1125,6 +1119,10 @@
   "@fileExplorer.columns.ext": {
     "sourceHash": "8c92eec"
   },
+  "fileExplorer.columns.description": "Описание",
+  "@fileExplorer.columns.description": {
+    "sourceHash": "526e008"
+  },
   "fileExplorer.columns.size": "Размер",
   "@fileExplorer.columns.size": {
     "sourceHash": "1af8519"
@@ -1194,6 +1192,10 @@
   "fileExplorer.list.parentRowName": "Родительская папка",
   "@fileExplorer.list.parentRowName": {
     "sourceHash": "158f5a0"
+  },
+  "fileExplorer.list.parentRowNameBackTo": "Назад к списку «{placeName}»",
+  "@fileExplorer.list.parentRowNameBackTo": {
+    "sourceHash": "dfaa8c1"
   },
   "fileExplorer.list.parentRowSize": "эта папка {size}",
   "@fileExplorer.list.parentRowSize": {
@@ -1836,13 +1838,13 @@
   "@fileExplorer.navigation.favoriteUnreachable.driveUnplugged": {
     "sourceHash": "4b44a30"
   },
-  "fileExplorer.navigation.favoriteUnreachable.mtpOff": "Доступ к телефонам и камерам по MTP выключен в настройках.",
+  "fileExplorer.navigation.favoriteUnreachable.mtpOff": "{platform, select, windows {Доступ к телефонам и камерам по MTP выключен в параметрах.} linuxGnome {Доступ к телефонам и камерам по MTP выключен в параметрах.} linuxKde {Доступ к телефонам и камерам по MTP выключен в окне «Настроить Cmdr».} other {Доступ к телефонам и камерам по MTP выключен в настройках.}}",
   "@fileExplorer.navigation.favoriteUnreachable.mtpOff": {
-    "sourceHash": "53be5f6"
+    "sourceHash": "53f2cbb"
   },
-  "fileExplorer.navigation.favoriteUnreachable.adbOff": "Доступ к телефонам Android выключен в настройках.",
+  "fileExplorer.navigation.favoriteUnreachable.adbOff": "{platform, select, windows {Доступ к телефонам Android выключен в параметрах.} linuxGnome {Доступ к телефонам Android выключен в параметрах.} linuxKde {Доступ к телефонам Android выключен в окне «Настроить Cmdr».} other {Доступ к телефонам Android выключен в настройках.}}",
   "@fileExplorer.navigation.favoriteUnreachable.adbOff": {
-    "sourceHash": "4fba610"
+    "sourceHash": "eb9bed4"
   },
   "fileExplorer.navigation.favoriteUnreachable.forgotten": "Cmdr больше не знает, как подключиться к {kind, select, share {общей папке «{place}»} server {серверу «{place}»} phone {телефону «{place}»} other {«{place}»}}. Подключитесь снова в разделе «Серверы», и эта папка из избранного снова заработает.",
   "@fileExplorer.navigation.favoriteUnreachable.forgotten": {
@@ -1852,9 +1854,9 @@
   "@fileExplorer.navigation.favoriteUnreachable.notFound": {
     "sourceHash": "0fd2e21"
   },
-  "fileExplorer.navigation.favoriteUnreachable.openSettings": "Открыть настройки",
+  "fileExplorer.navigation.favoriteUnreachable.openSettings": "{platform, select, windows {Открыть параметры} linuxGnome {Открыть параметры} linuxKde {Настроить Cmdr} other {Открыть настройки}}",
   "@fileExplorer.navigation.favoriteUnreachable.openSettings": {
-    "sourceHash": "ca381c1"
+    "sourceHash": "a28ffff"
   },
   "fileExplorer.navigation.favoriteUnreachable.openServers": "Показать серверы",
   "@fileExplorer.navigation.favoriteUnreachable.openServers": {
@@ -1887,6 +1889,30 @@
   "fileExplorer.navigation.useDirectConnection": "Использовать быстрое прямое подключение Cmdr",
   "@fileExplorer.navigation.useDirectConnection": {
     "sourceHash": "68ff111"
+  },
+  "fileExplorer.navigation.showShareParentRow": "Показывать «..» в корневой папке",
+  "@fileExplorer.navigation.showShareParentRow": {
+    "sourceHash": "fe7ac1b"
+  },
+  "fileExplorer.navigation.showShareParentRowTooltip": "В корневой папке этой общей папки «..» ведет к другим общим папкам на сервере {server}.",
+  "@fileExplorer.navigation.showShareParentRowTooltip": {
+    "sourceHash": "2282b68"
+  },
+  "fileExplorer.shareParentRow.hint": "Через «..» вы попали к общим папкам на сервере {server}. Если хотите, чтобы корневая папка общей папки выглядела как корневая, выключите «..» здесь. Изменить это можно в любой момент в меню общей папки в переключателе томов.",
+  "@fileExplorer.shareParentRow.hint": {
+    "sourceHash": "bdafe17"
+  },
+  "fileExplorer.shareParentRow.turnOffForShare": "Выключить для этой общей папки",
+  "@fileExplorer.shareParentRow.turnOffForShare": {
+    "sourceHash": "1616e09"
+  },
+  "fileExplorer.shareParentRow.turnOffForAll": "Выключить для всех общих папок",
+  "@fileExplorer.shareParentRow.turnOffForAll": {
+    "sourceHash": "b9133dc"
+  },
+  "fileExplorer.shareParentRow.gotIt": "Понятно",
+  "@fileExplorer.shareParentRow.gotIt": {
+    "sourceHash": "5ad3dbd"
   },
   "fileExplorer.navigation.connectDirectlyNow": "Подключиться напрямую сейчас",
   "@fileExplorer.navigation.connectDirectlyNow": {
@@ -2212,21 +2238,21 @@
   "@fileExplorer.navigation.driveIndex.refusedNotIndexable": {
     "sourceHash": "4ef8487"
   },
-  "fileExplorer.navigation.driveIndex.refusedIndexingOff": "Индексация дисков выключена в настройках, поэтому {name} не индексируется. Включите ее в разделе «Индексация > Индексация дисков».",
+  "fileExplorer.navigation.driveIndex.refusedIndexingOff": "{platform, select, windows {Индексация дисков выключена в параметрах, поэтому {name} не индексируется. Включите ее в разделе «Индексация > Индексация дисков».} linuxGnome {Индексация дисков выключена в параметрах, поэтому {name} не индексируется. Включите ее в разделе «Индексация > Индексация дисков».} linuxKde {Индексация дисков выключена в окне «Настроить Cmdr», поэтому {name} не индексируется. Включите ее в разделе «Индексация > Индексация дисков».} other {Индексация дисков выключена в настройках, поэтому {name} не индексируется. Включите ее в разделе «Индексация > Индексация дисков».}}",
   "@fileExplorer.navigation.driveIndex.refusedIndexingOff": {
-    "sourceHash": "0253edd"
+    "sourceHash": "e91977e"
   },
   "fileExplorer.navigation.driveIndex.driveLeaving": "Диск {name} отключается, поэтому Cmdr оставил его индекс без изменений. Если диск останется подключенным, попробуйте еще раз чуть позже.",
   "@fileExplorer.navigation.driveIndex.driveLeaving": {
     "sourceHash": "99f19f9"
   },
-  "fileExplorer.navigation.driveIndex.tooltipIndexingOff": "Индексация дисков отключена в настройках. Сейчас диски не индексируются.",
+  "fileExplorer.navigation.driveIndex.tooltipIndexingOff": "{platform, select, windows {Индексация дисков отключена в параметрах. Сейчас диски не индексируются.} linuxGnome {Индексация дисков отключена в параметрах. Сейчас диски не индексируются.} linuxKde {Индексация дисков отключена в окне «Настроить Cmdr». Сейчас диски не индексируются.} other {Индексация дисков отключена в настройках. Сейчас диски не индексируются.}}",
   "@fileExplorer.navigation.driveIndex.tooltipIndexingOff": {
-    "sourceHash": "6ebf6f4"
+    "sourceHash": "76cf912"
   },
-  "fileExplorer.navigation.driveIndex.menuIndexingOffNote": "Индексация дисков выключена в настройках. Включите ее в разделе «Индексация > Индексация дисков», и этот диск продолжит с того места, где остановился.",
+  "fileExplorer.navigation.driveIndex.menuIndexingOffNote": "{platform, select, windows {Индексация дисков выключена в параметрах. Включите ее в разделе «Индексация > Индексация дисков», и этот диск продолжит с того места, где остановился.} linuxGnome {Индексация дисков выключена в параметрах. Включите ее в разделе «Индексация > Индексация дисков», и этот диск продолжит с того места, где остановился.} linuxKde {Индексация дисков выключена в окне «Настроить Cmdr». Включите ее в разделе «Индексация > Индексация дисков», и этот диск продолжит с того места, где остановился.} other {Индексация дисков выключена в настройках. Включите ее в разделе «Индексация > Индексация дисков», и этот диск продолжит с того места, где остановился.}}",
   "@fileExplorer.navigation.driveIndex.menuIndexingOffNote": {
-    "sourceHash": "26e250c"
+    "sourceHash": "90d82ab"
   },
   "fileExplorer.dragOut.failed": "{count, plural, =1 {Не удалось скопировать «{name}».} one {Не удалось скопировать {countText} объект.} few {Не удалось скопировать {countText} объекта.} many {Не удалось скопировать {countText} объектов.} other {Не удалось скопировать {countText} объекта.}}",
   "@fileExplorer.dragOut.failed": {
@@ -2235,6 +2261,10 @@
   "fileExplorer.dragOut.partial": "{summary} {count, plural, =1 {Не удалось скопировать «{name}».} one {Не удалось скопировать {countText} объект.} few {Не удалось скопировать {countText} объекта.} many {Не удалось скопировать {countText} объектов.} other {Не удалось скопировать {countText} объекта.}}",
   "@fileExplorer.dragOut.partial": {
     "sourceHash": "9215226"
+  },
+  "fileExplorer.drop.uncrossedPaths": "Cmdr не может прочитать, где находятся один или несколько перетянутых объектов, поэтому пропустил все, что вы перетянули. Попробуйте еще раз без этих объектов.",
+  "@fileExplorer.drop.uncrossedPaths": {
+    "sourceHash": "c4daabf"
   },
   "fileExplorer.dropIn.sourceNameFromAppAndHost": "{name} из приложения {appName} ({host})",
   "@fileExplorer.dropIn.sourceNameFromAppAndHost": {
@@ -2332,17 +2362,17 @@
   "@fileExplorer.quickFilter.intro.escape": {
     "sourceHash": "af749ad"
   },
-  "fileExplorer.quickFilter.intro.jumpNote": "Хотите вместо этого переводить курсор на подходящее имя, ничего не скрывая? Переключитесь на «Переход» здесь или в настройках.",
+  "fileExplorer.quickFilter.intro.jumpNote": "{platform, select, windows {Хотите вместо этого переводить курсор на подходящее имя, ничего не скрывая? Переключитесь на «Переход» здесь или в параметрах.} linuxGnome {Хотите вместо этого переводить курсор на подходящее имя, ничего не скрывая? Переключитесь на «Переход» здесь или в параметрах.} linuxKde {Хотите вместо этого переводить курсор на подходящее имя, ничего не скрывая? Переключитесь на «Переход» здесь или в окне «Настроить Cmdr».} other {Хотите вместо этого переводить курсор на подходящее имя, ничего не скрывая? Переключитесь на «Переход» здесь или в настройках.}}",
   "@fileExplorer.quickFilter.intro.jumpNote": {
-    "sourceHash": "ac6d3c8"
+    "sourceHash": "a9cadc8"
   },
   "fileExplorer.quickFilter.intro.switchToJump": "Переключить на «Переход»",
   "@fileExplorer.quickFilter.intro.switchToJump": {
     "sourceHash": "38642f9"
   },
-  "fileExplorer.quickFilter.intro.openSettings": "{platform, select, windows {Настройки} other {Настройки…}}",
+  "fileExplorer.quickFilter.intro.openSettings": "{platform, select, windows {Параметры} linuxGnome {Параметры} linuxKde {Настроить Cmdr…} other {Настройки…}}",
   "@fileExplorer.quickFilter.intro.openSettings": {
-    "sourceHash": "7af8e23"
+    "sourceHash": "4b21626"
   },
   "fileExplorer.quickFilter.intro.gotIt": "Понятно",
   "@fileExplorer.quickFilter.intro.gotIt": {
@@ -2400,9 +2430,9 @@
   "@fileExplorer.smbLinkConsent.warning": {
     "sourceHash": "295e81e"
   },
-  "fileExplorer.smbLinkConsent.note": "Cmdr запоминает ваш ответ для этих двух серверов. Забыть его можно в настройках, в разделе «Серверы».",
+  "fileExplorer.smbLinkConsent.note": "{platform, select, windows {Cmdr запоминает ваш ответ для этих двух серверов. Забыть его можно в параметрах, в разделе «Серверы».} linuxGnome {Cmdr запоминает ваш ответ для этих двух серверов. Забыть его можно в параметрах, в разделе «Серверы».} linuxKde {Cmdr запоминает ваш ответ для этих двух серверов. Забыть его можно в окне «Настроить Cmdr», в разделе «Серверы».} other {Cmdr запоминает ваш ответ для этих двух серверов. Забыть его можно в настройках, в разделе «Серверы».}}",
   "@fileExplorer.smbLinkConsent.note": {
-    "sourceHash": "3f9615a"
+    "sourceHash": "4e49784"
   },
   "fileExplorer.smbLinkConsent.allow": "Разрешить и войти",
   "@fileExplorer.smbLinkConsent.allow": {

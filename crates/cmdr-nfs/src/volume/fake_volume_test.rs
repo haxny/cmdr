@@ -2,7 +2,8 @@
 //! handle cache's two rules, the read window under reordering and short
 //! answers, links, and a silent server on a paused clock.
 
-use std::path::Path;
+use cmdr_fs::app_path;
+use cmdr_fs::app_path::AppPathBuf;
 
 use std::sync::Mutex;
 use std::time::Duration;
@@ -60,8 +61,8 @@ fn numbered(len: usize) -> Vec<u8> {
 
 /// `remote` as the app addresses it on `volume`: a bare `/photos` is refused,
 /// the way a pane never sends one.
-fn at(volume: &NfsVolume, remote: &str) -> std::path::PathBuf {
-    std::path::PathBuf::from(format!("{}{remote}", volume.root().display()))
+fn at(volume: &NfsVolume, remote: &str) -> AppPathBuf {
+    crate::volume::testing::app_path(volume, remote)
 }
 
 fn names(entries: &[cmdr_fs::entry::FileEntry]) -> Vec<String> {
@@ -104,8 +105,16 @@ async fn listing_dates_honor_the_shared_claim_contract() {
     let fake = FakeNfs::start_with(seeded()).await;
     let volume = over_tcp(&fake).await;
 
-    cmdr_fs::volume::conformance::assert_listing_dates_are_claimed(&volume, &at(&volume, "/photos")).await;
-    cmdr_fs::volume::conformance::assert_listing_dates_are_claimed(&volume, &at(&volume, "/photos/2024")).await;
+    cmdr_fs::volume::conformance::assert_listing_dates_are_claimed(
+        &volume,
+        &super::testing::std_path_of(&at(&volume, "/photos")),
+    )
+    .await;
+    cmdr_fs::volume::conformance::assert_listing_dates_are_claimed(
+        &volume,
+        &super::testing::std_path_of(&at(&volume, "/photos/2024")),
+    )
+    .await;
 }
 
 #[tokio::test]
@@ -117,7 +126,7 @@ async fn a_listing_spans_pages_reports_each_batch_and_leaves_out_what_it_cant_na
     let on_progress = |progress: ListingProgress| reports.lock().unwrap().push(progress);
 
     let entries = volume
-        .list_directory(Path::new("/"), Some(&on_progress))
+        .list_directory(app_path!("/"), Some(&on_progress))
         .await
         .expect("the root lists");
 
@@ -227,7 +236,7 @@ async fn a_stream_declares_its_length_date_and_mode_before_the_first_byte() {
     let volume = over_tcp(&empty).await;
     assert_eq!(read_all(&volume, "/zero").await, Vec::<u8>::new());
     assert!(matches!(
-        volume.open_read_stream(Path::new("/")).await.err(),
+        volume.open_read_stream(app_path!("/")).await.err(),
         Some(VolumeError::IsADirectory(_))
     ));
 }
@@ -296,6 +305,23 @@ async fn a_link_inside_the_export_is_followed_and_one_outside_it_is_only_a_link(
     );
 }
 
+/// `reached_node` names the folder a walk reaches through a link (`fsid` + `fileid`),
+/// so a copy can tell a link back up its own path from one elsewhere (ERR-BGEKC).
+#[tokio::test]
+async fn reached_node_follows_a_link_to_the_folder_it_reaches() {
+    let fake = seeded();
+    fake.add_link("/photos/2024/up", "..");
+    let fake = FakeNfs::start_with(fake).await;
+    let volume = over_tcp(&fake).await;
+
+    let photos = volume.reached_node(&at(&volume, "/photos")).await;
+    assert!(photos.is_some(), "NFS names its nodes");
+    assert_eq!(volume.reached_node(&at(&volume, "/photo-dir")).await, photos);
+    assert_eq!(volume.reached_node(&at(&volume, "/photos/2024/up")).await, photos);
+    assert_ne!(volume.reached_node(&at(&volume, "/photos/2024")).await, photos);
+    assert_eq!(volume.reached_node(&at(&volume, "/missing")).await, None);
+}
+
 #[tokio::test]
 async fn a_missing_path_is_not_found_and_carries_the_path() {
     let fake = FakeNfs::start_with(seeded()).await;
@@ -346,8 +372,27 @@ async fn a_typed_path_under_the_export_resolves_to_the_export_and_a_start_folder
     assert_eq!(params.export(), FAKE_EXPORT);
     assert_eq!(params.start_folder.as_deref(), Some("/photos/2024"));
     assert_eq!(volume.volume_id(), params.volume_id());
-    assert_eq!(volume.root(), Path::new(&params.app_root()));
+    assert_eq!(volume.root().as_str(), format!("{}/", params.app_root()));
     assert_eq!(volume.sign_in_prompt(), SignInShape::Nothing);
+}
+
+/// ❗ The export root's own text keeps its trailing `/` (`nfs://h:2049/export/`),
+/// in `Volume::root` and in the root's own row: both reach the wire, and a
+/// canonical app path would drop it.
+#[tokio::test]
+async fn the_export_root_keeps_its_trailing_slash_on_the_wire() {
+    let fake = FakeNfs::start_with(seeded()).await;
+    let volume = over_tcp(&fake).await;
+    let root_text = format!("{}/", volume.params().app_root());
+
+    assert_eq!(volume.root().as_str(), root_text);
+    let row = volume.get_metadata(volume.root()).await.unwrap();
+    assert_eq!(row.path, root_text);
+    assert_eq!(
+        volume.get_metadata(&at(&volume, "/photos")).await.unwrap().path,
+        format!("{}/photos", volume.params().app_root()),
+        "a row under the root is the root's text plus its name, one `/` between"
+    );
 }
 
 #[tokio::test]
@@ -371,7 +416,7 @@ async fn a_dropped_connection_comes_back_unattended_with_nothing_to_offer() {
 async fn a_silent_server_is_disconnected_inside_the_ladder_and_every_waiting_call_answers() {
     let fake = seeded();
     let volume = over_pipe(&fake).await;
-    volume.list_directory(Path::new("/"), None).await.unwrap();
+    volume.list_directory(app_path!("/"), None).await.unwrap();
     // Long enough for any watch the warm-up started to see nothing waiting and
     // end, so the ladder below is the one the SESSION starts.
     // allowed-test-sleep: virtual time on a paused clock, so the warm-up's watch ends.

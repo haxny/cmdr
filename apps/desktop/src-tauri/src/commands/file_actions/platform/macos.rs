@@ -24,9 +24,20 @@ const GET_INFO_TIMEOUT: Duration = Duration::from_secs(5);
 /// lookup in front of it and the name read behind it.
 const OPEN_IN_EDITOR_TIMEOUT: Duration = Duration::from_secs(5);
 
+/// A volume's Trash is a folder a pane lists (`get_trash_dir`), so there's no view to open.
+pub(crate) fn open_trash_view(
+    _path: &cmdr_fs::app_path::AppPath,
+) -> Result<super::TrashView, cmdr_operations::MutationError> {
+    Ok(super::TrashView::NoView)
+}
+
 /// Reveals `path` in Finder. The E2E build records it instead: Finder would take the front
 /// position and write a `.DS_Store` into the fixture tree.
-pub(crate) fn reveal_in_file_manager(path: String) -> Result<(), String> {
+/// Finder shows it from a thread of its own, so this answers once that thread has started.
+pub(crate) async fn reveal_in_file_manager(path: String) -> Result<(), super::RevealError> {
+    // A path with no native form (a scheme path, a `..`) names nothing Finder can show.
+    let native = crate::commands::wire_path::native(&path).map_err(|_| super::RevealError::NoPath)?;
+    let path = native.to_string_lossy().into_owned();
     #[cfg(feature = "playwright-e2e")]
     {
         crate::open_mock::record(path);
@@ -34,7 +45,10 @@ pub(crate) fn reveal_in_file_manager(path: String) -> Result<(), String> {
     }
     #[cfg(not(feature = "playwright-e2e"))]
     {
-        crate::reveal::finder_handoff::reveal_in_finder(&path)
+        crate::reveal::finder_handoff::reveal_in_finder(&path).map_err(|why| {
+            log::warn!(target: "reveal", "Finder wasn't asked to show the item: {why}");
+            super::RevealError::NotShown
+        })
     }
 }
 
@@ -47,7 +61,11 @@ pub(crate) async fn get_info(path: String) -> Result<(), GetInfoError> {
             crate::log_error!(target: "file_actions", "get_info panicked: {detail}");
             GetInfoError::TimedOut
         },
-        move || crate::file_system::get_info::open_get_info(Path::new(&path)),
+        // A path with no native form has no Finder window to ask for: nothing launches.
+        move || match crate::commands::wire_path::native(&path) {
+            Ok(native) => crate::file_system::get_info::open_get_info(&native),
+            Err(_) => Err(GetInfoError::LaunchRefused { errno: None }),
+        },
     )
     .await
 }
@@ -66,7 +84,13 @@ pub(crate) async fn open_in_editor(
             crate::log_error!(target: "file_actions", "open_in_editor panicked: {detail}");
             OpenInEditorError::TimedOut
         },
-        move || crate::file_system::text_editor::open_in_editor(Path::new(&path), &app_choice, ask_about_other_editors),
+        // A path with no native form has no file an editor opens: nothing launches.
+        move || match crate::commands::wire_path::native(&path) {
+            Ok(native) => {
+                crate::file_system::text_editor::platform::open_in_editor(&native, &app_choice, ask_about_other_editors)
+            }
+            Err(_) => Err(OpenInEditorError::LaunchRefused { errno: None }),
+        },
     )
     .await
 }
@@ -138,7 +162,7 @@ pub(crate) async fn open_routed_file(
                 LogPrivate::path(&refused.path),
                 LogError(&refused.error)
             );
-            return Err(OpenWithCopyRefused::with_app_name(&refused, app_name));
+            return Err(OpenWithCopyRefused::new(&refused, app_name));
         }
         Err(e) => {
             log::warn!(target: "file_actions", "Open: the copy task didn't finish: {e}");
@@ -156,7 +180,7 @@ pub(crate) async fn open_routed_file(
     if matches!(
         outcome,
         OpenWithAppOutcome::Opened | OpenWithAppOutcome::AppMissingOpenedDefault { .. }
-    ) && let Some(notice) = OpenWithCopyLaunched::with_app_name(std::slice::from_ref(&row), &copies, app_name)
+    ) && let Some(notice) = OpenWithCopyLaunched::new(std::slice::from_ref(&row), &copies, app_name)
         && let Err(e) = notice.emit(&app)
     {
         log::warn!(target: "file_actions", "Open: couldn't tell the main window the app got a copy: {e}");

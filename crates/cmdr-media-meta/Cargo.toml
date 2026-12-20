@@ -5,10 +5,6 @@ edition = "2024"
 license = "LicenseRef-BSL-1.1"
 publish = false
 
-[package.metadata.cmdr]
-# Not on Windows yet; see `docs/tooling/ci.md` § Windows lane.
-platforms = ["linux", "macos"]
-
 # The house lint set lives in the workspace root's `[workspace.lints]`, so this
 # crate can't quietly become a lint-free zone. `unused_crate_dependencies` is the
 # one lint that stays at the crate root instead (it's judged per compilation unit).
@@ -25,12 +21,12 @@ testing = []
 # The `Volume` the byte source reads through (`read_range`), its errors, and the
 # `Deadline` a file's read runs under. The only crate below this one.
 cmdr-fs = { path = "../cmdr-fs" }
-# `MediaFacts::taken` is a local wall-clock `NaiveDateTime`, as the mask's other
-# dates are.
-chrono = "0.4"
+# `MediaFacts::taken` is a local wall-clock `civil::DateTime` (no zone attached),
+# as the mask's other dates are.
+jiff = "0.2.43"
 # EXIF from JPEG, TIFF, HEIF, PNG, WebP, and TIFF-based RAW. Declared under its lib
 # name `exif` (the package is `kamadak-exif`), the same version the app pins.
-exif = { package = "kamadak-exif", version = "0.6.1" }
+exif = { package = "kamadak-exif", version = "0.6.2" }
 # Media tags (ID3, MP4 `ilst`, Vorbis comments, APE, RIFF/AIFF chunks), pure Rust,
 # MIT OR Apache-2.0. Default features; `flate2` (compressed ID3 frames) is already in
 # the graph.

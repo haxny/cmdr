@@ -406,7 +406,7 @@
             "items": {
               "type": "string"
             },
-            "description": "File names in the pane's folder, in rename order (what [C] counts by). Defaults to the selection, else the cursor item."
+            "description": "Filenames in the pane's folder, in rename order (what [C] counts by). Defaults to the selection, else the cursor item."
           },
           "nameMask": {
             "type": "string",
@@ -546,7 +546,7 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "File name: creates it directly. Omit to open the naming dialog for a person."
+            "description": "Filename: creates it directly. Omit to open the naming dialog for a person."
           },
           "pane": {
             "type": "string",
@@ -1019,7 +1019,7 @@
           },
           "caseSensitive": {
             "type": "boolean",
-            "description": "Case-sensitive matching. Default: false on macOS, true on Linux"
+            "description": "Case-sensitive matching. Default: false on macOS and Windows, true on Linux"
           },
           "excludeSystemDirs": {
             "type": "boolean",
@@ -1685,7 +1685,7 @@
     },
     {
       "name": "cpu_diagnostics",
-      "description": "Where this Cmdr process's CPU went over a window, per named thread: each live thread's CPU delta (and threads folded by name), what threads that exited inside the window spent (the process delta minus the live threads'), wakeups from TASK_POWER_INFO, context switches and syscalls, and how the thread count moved. 'measure' (default) blocks for windowSeconds; for longer windows, 'mark' a baseline and read 'sinceMark' later. Percentages are of one core.",
+      "description": "Where this Cmdr process's CPU went over a window, per named thread: each live thread's CPU delta (and threads folded by name), what threads that exited inside the window spent (the process delta minus the live threads'), wakeups (macOS), context switches, faults, and syscalls (null where the OS doesn't count one), and how the thread count moved. 'measure' (default) blocks for windowSeconds; for longer windows, 'mark' a baseline and read 'sinceMark' later. Percentages are of one core.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2008,6 +2008,30 @@
       }
     },
     {
+      "name": "about_item",
+      "description": "Call when the user asks what an item is, where it came from, what owns it, or what removing it costs. Cmdr's own facts about ONE file or folder: real type, recorded download site, signer, Cmdr's copy history, last opened, owner, git status, a folder's biggest contents, a picture's index tags and text. Each row says if Cmdr knows it; howCmdrKnows says from where: repeat an item's own claims as claims. Pass on about.removal whenever you say what an item is. Never reads inside a file (inspect_file does).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Absolute or ~-relative file or folder."
+          },
+          "volumeId": {
+            "type": "string",
+            "description": "From list_volumes or a result's location; omit for a path on a connected volume."
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
       "name": "list_suggestions",
       "description": "List the operations Ask Cmdr already proposed, as sweeps and groups with op COUNTS, never the ops. Default status pending: what still waits on the user.",
       "inputSchema": {
@@ -2186,7 +2210,7 @@
                     },
                     "nameGlob": {
                       "type": "string",
-                      "description": "Glob over the file name, such as *.dmg."
+                      "description": "Glob over the filename, such as *.dmg."
                     },
                     "minSizeBytes": {
                       "type": "integer"

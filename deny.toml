@@ -4,9 +4,12 @@
 # Only the targets we ship. Tauri drags in the whole GTK3 stack for Linux, which
 # carries ~11 permanently-unmaintained advisories and, at times, real CVEs in crates
 # no macOS build ever links (`quick-xml` via `wayland-scanner`, for two). Vetting them
-# buried the findings that do reach users. Add a triple here the moment we ship one.
+# buried the findings that do reach users. Add a triple here the moment we build a
+# release for it: Windows is in since its release build exists (task 53a of the Windows
+# port), so its tree is vetted before the first Windows release ships. The third-party
+# notices read this same list (`scripts/check/checks/desktop-third-party-notices.go`).
 [graph]
-targets = ["aarch64-apple-darwin", "x86_64-apple-darwin"]
+targets = ["aarch64-apple-darwin", "x86_64-apple-darwin", "x86_64-pc-windows-msvc"]
 
 [advisories]
 version = 2
@@ -19,6 +22,10 @@ version = 2
 # Vulnerabilities are NOT scoped this way: every RUSTSEC vuln in the macOS graph,
 # transitive or not, still fails this check.
 unmaintained = "workspace"
+# The same scope for "unsound" notices (cargo-deny's default since 0.19, written
+# out so it's visible). A transitive unsound crate still surfaces in OSV-Scanner,
+# which ignores it in `osv-scanner.toml` with its reason and an expiry.
+unsound = "workspace"
 ignore = [
   # The Marvin attack: `rsa`'s private-key operations aren't constant-time, so an
   # observer who can time them may eventually recover the key. No patched version
@@ -97,6 +104,15 @@ multiple-versions = "allow"
 wildcards = "deny"
 highlight = "all"
 allow-wildcard-paths = true # cmdr is private (BSL)
+deny = [
+  # `chrono` is unmaintained (RUSTSEC-2026-0543); Cmdr's own crates use `jiff`
+  # (`apps/desktop/src-tauri/src/timestamps.rs` owns the exact bytes we write).
+  # Only these third-party parents may pull it in, so no Cmdr crate can depend on
+  # it directly again. The list is `cargo tree -i chrono -e normal,build,dev
+  # --depth 1` for the macOS targets above (2026-11-17); drop a wrapper once its
+  # crate moves off chrono.
+  { crate = "chrono", wrappers = ["rc-zip", "rmcp", "schemars"] },
+]
 
 [sources]
 unknown-registry = "deny"

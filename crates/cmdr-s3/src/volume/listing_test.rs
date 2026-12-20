@@ -3,7 +3,7 @@
 
 use std::time::{Duration, SystemTime};
 
-use super::{Child, FolderContents, children_of, folder_contents, settle};
+use super::{Child, FolderContents, children_of, folder_contents, read_page, settle};
 use crate::xml::{ObjectEntry, ObjectPage, StorageClass};
 
 fn object(key: &str, size: u64) -> ObjectEntry {
@@ -157,6 +157,26 @@ fn names_that_cant_be_addressed_are_left_out() {
 }
 
 #[test]
+fn names_that_cant_be_addressed_are_counted() {
+    // Each prefix or key the page named under one: `a//b` and `a/./b` would
+    // otherwise spell `a/b`'s path, so they're skipped, and the skip is known.
+    let read = read_page(
+        &page(
+            &["a/./", "a/../", "a//"],
+            vec![
+                object("a/.", 1),
+                object("a/..", 1),
+                object("a//b", 1),
+                object("a/ok.txt", 1),
+            ],
+        ),
+        "a/",
+    );
+    assert_eq!(names(&read.children), [("ok.txt", false)]);
+    assert_eq!(read.unaddressable, 6);
+}
+
+#[test]
 fn spaces_pluses_and_unicode_names_pass_through_untouched() {
     let nfd = "cafe\u{301}.txt";
     let listed = children_of(
@@ -194,6 +214,29 @@ fn a_folder_holding_anything_but_its_marker_is_not_empty() {
         folder_contents(&page(&[], vec![object("a/x.txt", 1)]), "a/"),
         FolderContents::Holds
     );
+}
+
+/// ❗ A folder whose every key past its marker sits under a name no path can
+/// address (`a//x`, `a/./y`) lists empty, so its delete must say why it refuses
+/// rather than "not empty". A page that stops short (`is_truncated`) can't
+/// tell, and stays `Holds`; so does any page holding one plain child.
+#[test]
+fn a_folder_holding_only_unaddressable_keys_says_so() {
+    assert_eq!(
+        folder_contents(&page(&["a//"], vec![object("a/", 0)]), "a/"),
+        FolderContents::OnlyUnaddressable
+    );
+    assert_eq!(
+        folder_contents(&page(&["a/./"], vec![object("a/..", 1)]), "a/"),
+        FolderContents::OnlyUnaddressable
+    );
+    assert_eq!(
+        folder_contents(&page(&["a//"], vec![object("a/x.txt", 1)]), "a/"),
+        FolderContents::Holds
+    );
+    let mut cut_short = page(&["a//"], vec![object("a/", 0)]);
+    cut_short.is_truncated = true;
+    assert_eq!(folder_contents(&cut_short, "a/"), FolderContents::Holds);
 }
 
 #[test]

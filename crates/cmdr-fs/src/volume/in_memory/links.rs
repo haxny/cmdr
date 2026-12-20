@@ -3,7 +3,8 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use super::{InMemoryEntry, InMemoryVolume};
+use super::{InMemoryEntry, InMemoryVolume, app_of, app_verbatim, name_of, shown, slash, std_of};
+use crate::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic};
 use crate::entry::FileEntry;
 use crate::ignore_poison::RwLockIgnorePoison;
 
@@ -30,8 +31,9 @@ impl InMemoryVolume {
     /// Stores a symlink at `path` directly, for a source a test reads from. The
     /// `create_symlink` route needs [`Self::with_links`].
     pub fn plant_symlink(&self, path: &Path, target: &Path) {
+        let normalized = self.normalize(&app_of(path)).into_owned();
         let mut entries = self.entries.write_ignore_poison();
-        Self::insert_link(&mut entries, self.normalize(path), target);
+        Self::insert_link(&mut entries, normalized, target);
     }
 
     /// Gives the symlink row already at `path` its `target`, stored as given, for a
@@ -40,8 +42,10 @@ impl InMemoryVolume {
     /// holding no symlink row is left alone.
     pub fn with_link_target(self, path: &Path, target: &Path) -> Self {
         {
+            let app = app_of(path);
+            let normalized = self.normalize(&app);
             let mut entries = self.entries.write_ignore_poison();
-            if let Some(entry) = entries.get_mut(&self.normalize(path)).filter(|e| e.metadata.is_symlink) {
+            if let Some(entry) = entries.get_mut(&*normalized).filter(|e| e.metadata.is_symlink) {
                 entry.link_target = Some(target.to_path_buf());
             }
         }
@@ -53,26 +57,43 @@ impl InMemoryVolume {
     /// link followed on, `.` and `..` taken as they come. `None` when a part of
     /// it doesn't exist or the links loop (more than [`MAX_LINK_HOPS`]), where
     /// `realpath` fails too. Names match exactly: the volume has no case rules.
+    ///
+    /// The volume's paths are `/`-separated app text, so the walk splits on `/` alone
+    /// and joins by the app path's own join, the same on every OS (a `Path` on Windows
+    /// split `a\b` into two names). A name that isn't UTF-8 walks as its escapes, which
+    /// key its row, ❌ never a lossy spelling that names no row (or a sibling).
     pub fn canonicalize(&self, path: &Path) -> Option<PathBuf> {
+        let app = app_of(path);
+        self.resolve_links(&self.normalize(&app))
+            .map(|resolved| std_of(&resolved))
+    }
+
+    /// [`Self::canonicalize`] for an app path, answered as one: the store's keys are
+    /// app paths, so the resolved key is the answer, on every host.
+    pub fn canonical_app_path(&self, path: &AppPath) -> Option<AppPathBuf> {
+        self.resolve_links(path)
+    }
+
+    /// The walk behind [`Self::canonicalize`], over `path`'s `/`-separated names from `/`.
+    fn resolve_links(&self, path: &AppPath) -> Option<AppPathBuf> {
         let entries = self.entries.read_ignore_poison();
-        let mut pending: Vec<std::ffi::OsString> = Vec::new();
-        let push_reversed = |pending: &mut Vec<std::ffi::OsString>, path: &Path| {
-            let parts: Vec<_> = path.components().map(|c| c.as_os_str().to_os_string()).collect();
-            pending.extend(parts.into_iter().rev());
+        let mut pending: Vec<String> = Vec::new();
+        let push_reversed = |pending: &mut Vec<String>, text: &str| {
+            pending.extend(text.split('/').rev().map(str::to_owned));
         };
-        push_reversed(&mut pending, &self.normalize(path));
-        let mut resolved = PathBuf::from("/");
+        push_reversed(&mut pending, path.as_str());
+        let mut resolved: AppPathBuf = slash().to_owned();
         let mut hops = 0;
         while let Some(part) = pending.pop() {
-            match part.to_str() {
-                Some("/" | ".") => continue,
-                Some("..") => {
-                    resolved.pop();
+            match part.as_str() {
+                "" | "." => continue,
+                ".." => {
+                    resolved = Self::parent_of(&resolved).to_owned();
                     continue;
                 }
                 _ => {}
             }
-            let next = resolved.join(&part);
+            let next = resolved.join(AppName::from_app_spelling(&part).ok()?).ok()?;
             let entry = entries.get(&next)?;
             match &entry.link_target {
                 Some(target) => {
@@ -80,10 +101,11 @@ impl InMemoryVolume {
                     if hops > MAX_LINK_HOPS {
                         return None;
                     }
-                    if target.has_root() {
-                        resolved = PathBuf::from("/");
+                    let target = app_verbatim(target);
+                    if target.as_str().starts_with('/') {
+                        resolved = slash().to_owned();
                     }
-                    push_reversed(&mut pending, target);
+                    push_reversed(&mut pending, target.as_str());
                 }
                 None => resolved = next,
             }
@@ -91,18 +113,16 @@ impl InMemoryVolume {
         // The root itself is always there; anything else was found on the way.
         Some(resolved)
     }
+}
 
+impl InMemoryVolume {
     /// A symlink row holding `target`, stored as given: a leaf with no bytes,
     /// reported as the link whatever it points at.
-    pub(super) fn insert_link(entries: &mut HashMap<PathBuf, InMemoryEntry>, normalized: PathBuf, target: &Path) {
-        let name = normalized
-            .file_name()
-            .map(|s| s.to_string_lossy().to_string())
-            .unwrap_or_default();
+    pub(super) fn insert_link(entries: &mut HashMap<AppPathBuf, InMemoryEntry>, normalized: AppPathBuf, target: &Path) {
         let metadata = FileEntry {
             size: Some(0),
             modified_at: Some(Self::now_secs()),
-            ..FileEntry::new(name, normalized.display().to_string(), false, true)
+            ..FileEntry::new(name_of(&normalized), shown(&normalized), false, true)
         };
         Self::touch_parent_of(entries, &normalized);
         let mut entry = InMemoryEntry::new(metadata, Some(super::InMemoryContent::bytes(Vec::new())));

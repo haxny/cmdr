@@ -101,13 +101,19 @@ pub(super) fn route_archive_path(
     cancel: &AtomicBool,
     extract: ExtractFn,
 ) -> Routed {
-    let p = Path::new(path);
+    // The viewer and archive seams below still key by `std::path` text.
+    let p: &Path = &crate::app_text::as_std_path_text(path);
     // The one inner-path parser (`boundary.rs`): the archive file, and the path inside it
     // (empty for the archive itself), which is also the index key.
     let Some((archive_path, inner)) = archive_boundary_candidate(p) else {
         return Routed::Plain;
     };
-    let resolved = tauri::async_runtime::block_on(get_volume_manager().resolve(volume_id, p));
+    // The dispatch's path door already answered every `..` (`tools/agent_path.rs`), so the
+    // text reads as the app path it is; text that isn't one has no archive to route through.
+    let Ok(Some(app_path)) = crate::commands::wire_path::app_path(path) else {
+        return Routed::Plain;
+    };
+    let resolved = tauri::async_runtime::block_on(get_volume_manager().resolve(volume_id, &app_path));
     if !resolved.routed.is_some_and(RoutedKind::is_archive) {
         return Routed::Plain;
     }
@@ -158,7 +164,8 @@ fn inspect_archive_path(
         volume_id,
     } = at;
     let owned = path.to_string();
-    let p = Path::new(path);
+    // The viewer and archive seams below still key by `std::path` text.
+    let p: &Path = &crate::app_text::as_std_path_text(path);
     let index = match tauri::async_runtime::block_on(archive.index()) {
         Ok(index) => index,
         Err(e) => return status_for_volume(owned, e),

@@ -426,8 +426,8 @@ if $VNC_MODE; then
         -v "$DESKTOP_NODE_MODULES_VOLUME:/app/apps/desktop/node_modules" \
         -v "$DESKTOP_SVELTEKIT_VOLUME:/app/apps/desktop/.svelte-kit" \
         -w /app \
-        -p 5990:5990 \
-        -p 6090:6090 \
+        -p 127.0.0.1:5990:5990 \
+        -p 127.0.0.1:6090:6090 \
         -e VNC=1 \
         -e CARGO_TARGET_DIR=/target \
         -e TAURI_DEV_HOST=0.0.0.0 \
@@ -573,7 +573,7 @@ if $INTERACTIVE; then
         -v "$DESKTOP_NODE_MODULES_VOLUME:/app/apps/desktop/node_modules" \
         -v "$DESKTOP_SVELTEKIT_VOLUME:/app/apps/desktop/.svelte-kit" \
         -w /app/apps/desktop \
-        -p 5900:5900 \
+        -p 127.0.0.1:5900:5900 \
         -e TAURI_BINARY="$DOCKER_TAURI_BINARY" \
         -e CI=true \
         -e "E2E_GREP=${GREP_FILTER:-}" \
@@ -609,6 +609,11 @@ else
     LINUX_E2E_JSON_REPORT="${CMDR_E2E_HOST_JSON_REPORT:-/tmp/cmdr-e2e-report-linux.json}"
     CONTAINER_E2E_JSON_REPORT="/e2e-report/cmdr-e2e-report-linux.json"
     : > "$LINUX_E2E_JSON_REPORT"
+    # The in-page menu group's own report (its second launch, below), beside the suite's under the
+    # name the container derives (`${CMDR_E2E_JSON_REPORT%.json}-in-page-menus.json`), so its results
+    # reach the host and the Go checker's per-test records too (`desktop-svelte-e2e-linux.go`).
+    LINUX_E2E_IN_PAGE_JSON_REPORT="${LINUX_E2E_JSON_REPORT%.json}-in-page-menus.json"
+    : > "$LINUX_E2E_IN_PAGE_JSON_REPORT"
 
     # Where the in-container `dump_app_stacks` writes every app thread's stack when
     # the run fails or runs long. CI uploads it as an artifact on failure. An
@@ -649,6 +654,7 @@ else
         -v "$DESKTOP_NODE_MODULES_VOLUME:/app/apps/desktop/node_modules" \
         -v "$DESKTOP_SVELTEKIT_VOLUME:/app/apps/desktop/.svelte-kit" \
         -v "$LINUX_E2E_JSON_REPORT:$CONTAINER_E2E_JSON_REPORT" \
+        -v "$LINUX_E2E_IN_PAGE_JSON_REPORT:${CONTAINER_E2E_JSON_REPORT%.json}-in-page-menus.json" \
         -w /app/apps/desktop \
         -e TAURI_BINARY="$DOCKER_TAURI_BINARY" \
         -e CI=true \
@@ -672,30 +678,12 @@ else
                 echo "$LOCK_HASH" > /app/node_modules/.linux-installed
             fi
 
-            # Install the chromium browser binary, but NOT its apt deps.
-            # Playwright browsers live in /root/.cache (ephemeral), not in the
-            # node_modules volume, so they are reinstalled each container run.
-            # The tauri-playwright fixture still launches a real headless
-            # chromium under the hood even though no spec drives a browser
-            # directly, so the binary must be present or every test errors with
-            # "browserType.launch: Executable does not exist".
-            #
-            # We drop --with-deps because the apt step fails on the 26.04 base
-            # image: Playwright 1.59 only knows ubuntu 20.04/22.04/24.04, so
-            # playwright install --with-deps chromium errors with "does not
-            # support chromium on ubuntu24.04". The browser-binary download is
-            # fine: PLAYWRIGHT_HOST_PLATFORM_OVERRIDE (entrypoint.sh) maps it to
-            # the 24.04 build. The chromium runtime libs --with-deps would add
-            # (libnss3, libnspr4, libgbm1, libdrm2, libcups2, libxkbcommon0,
-            # libatspi2.0-0, libasound2t64, ...) are apt-installed directly in
-            # the Dockerfile instead, where plain apt on 26.04 has no Playwright
-            # version gate. Keep that Dockerfile list in sync with Playwright
-            # chromium deps if you bump the Playwright version.
+            # No Playwright browser install: the fixture pins tauri mode, so no
+            # spec launches Chromium (test/e2e-linux/DETAILS.md).
             #
             # NOTE: this whole block runs inside a single-quoted bash -c string,
             # so any apostrophe in these comments would close the quote and break
             # the script. Keep comment prose apostrophe-free.
-            npx playwright install chromium
 
             SOCKET_PATH="/tmp/tauri-playwright.sock"
 
@@ -709,6 +697,12 @@ else
             # commands/agent.rs resolve_agent_llm. The macOS harness sets the
             # same flag on its app launch; keep them in sync.
             export CMDR_E2E_ASK_CMDR_FAKE=1
+
+            # Hold the fake AI take of the "Tell me about this" card mid-stream until the
+            # spec releases it, so about-this-verdict.spec.ts can press Stop on a take
+            # still writing.
+            # The macOS harness sets the same value; keep them in sync.
+            export CMDR_E2E_ABOUT_VERDICT_PACE=0,held
 
             # Pause a search cover walk before each directory read, so the live-walk
             # specs (search-live, search-walk-handoff) have a window to watch results
@@ -737,35 +731,44 @@ else
             export CMDR_E2E_START_PATH
             CMDR_E2E_START_PATH=$(npx tsx -e "import { createFixtures } from \"./test/e2e-shared/fixtures.js\"; console.log(createFixtures())" | tail -1)
             echo "Fixtures at: $CMDR_E2E_START_PATH"
+            # The home folder of the "Tell me about this" card (no apostrophes in here: this
+            # whole block is one single-quoted bash -c string): about-this.spec.ts builds its QA
+            # tree there (e2e-shared/about-fixtures.ts), with a fake Library of its own. The
+            # macOS harness sets the same, in e2e-playwright-app.go.
+            export CMDR_ABOUT_FIXTURE_HOME="$CMDR_E2E_START_PATH/about-this-qa/home"
 
-            # Remove stale socket from a previous run
-            rm -f "$SOCKET_PATH"
+            # Launch the Tauri app in the background and wait for its socket. Runs
+            # twice: once for the suite, once more for the in-page menu group below.
+            launch_app() {
+                # Remove the stale socket from the run before
+                rm -f "$SOCKET_PATH"
+                echo "Starting Tauri app..."
+                "$TAURI_BINARY" &
+                APP_PID=$!
 
-            # Launch the Tauri app in the background
-            echo "Starting Tauri app..."
-            "$TAURI_BINARY" &
-            APP_PID=$!
-            trap "kill $APP_PID 2>/dev/null; wait $APP_PID 2>/dev/null || true" EXIT
-
-            # Wait for the Unix socket to appear (timeout 30s)
-            echo "Waiting for playwright socket at $SOCKET_PATH..."
-            for i in $(seq 1 60); do
-                [ -S "$SOCKET_PATH" ] && break
-                if ! kill -0 $APP_PID 2>/dev/null; then
-                    echo "ERROR: Tauri app exited prematurely"
+                # Wait for the Unix socket to appear (timeout 30s)
+                echo "Waiting for playwright socket at $SOCKET_PATH..."
+                for i in $(seq 1 60); do
+                    [ -S "$SOCKET_PATH" ] && break
+                    if ! kill -0 $APP_PID 2>/dev/null; then
+                        echo "ERROR: Tauri app exited prematurely"
+                        exit 1
+                    fi
+                    sleep 0.5
+                done
+                if [ ! -S "$SOCKET_PATH" ]; then
+                    echo "ERROR: Socket did not appear within 30s"
                     exit 1
                 fi
-                sleep 0.5
-            done
-            if [ ! -S "$SOCKET_PATH" ]; then
-                echo "ERROR: Socket did not appear within 30s"
-                exit 1
-            fi
-            echo "Socket ready."
+                echo "Socket ready."
+            }
+            launch_app
+            # Escaped, so the trap reads APP_PID when it fires: the relaunch below moves it.
+            trap "kill \$APP_PID 2>/dev/null; wait \$APP_PID 2>/dev/null || true" EXIT
 
             # Every app thread stack, into the host-mounted /e2e-stacks. Never fails
             # the run: a dump is evidence, not a verdict. The argument names why it
-            # was taken and becomes the file name.
+            # was taken and becomes the filename.
             dump_app_stacks() {
                 dump_file="/e2e-stacks/app-stacks-$1.txt"
                 if kill -0 $APP_PID 2>/dev/null; then
@@ -823,7 +826,41 @@ else
             if [ "$playwright_status" -ne 0 ]; then
                 dump_app_stacks after-failure
             fi
-            exit "$playwright_status"
+
+            # The in-page right-click menus (Windows draws them, Linux keeps native
+            # ones): one more launch with CMDR_E2E_CONTEXT_MENUS=inPage, which only a
+            # playwright-e2e build reads (src-tauri/src/platform/frontend.rs), and
+            # the @in-page-menus group against it. Their tests skip themselves on the
+            # first launch. On shard 1 only, and only when a grep asks for them.
+            in_page_status=0
+            run_in_page=1
+            case "${E2E_SHARD:-1/1}" in 1/*) ;; *) run_in_page=0 ;; esac
+            if [ -n "${E2E_GREP:-}" ] && ! printf "%s" "$E2E_GREP" | grep -q "in-page"; then run_in_page=0; fi
+            if [ "$run_in_page" = 1 ]; then
+                echo "Relaunching the app with in-page right-click menus..."
+                kill $APP_PID 2>/dev/null || true
+                wait $APP_PID 2>/dev/null || true
+                CMDR_E2E_CONTEXT_MENUS=inPage launch_app
+                # Its own JSON report, so the first run report keeps every result it holds.
+                if [ -n "${CMDR_E2E_JSON_REPORT:-}" ]; then
+                    export CMDR_E2E_JSON_REPORT="${CMDR_E2E_JSON_REPORT%.json}-in-page-menus.json"
+                fi
+                set +e
+                npx playwright test \
+                    --config test/e2e-playwright/playwright.config.ts \
+                    --project tauri \
+                    --grep "@in-page-menus" \
+                    2>&1 | tee -a "$PLAYWRIGHT_PROGRESS"
+                in_page_status=${PIPESTATUS[0]}
+                set -e
+                if [ "$in_page_status" -ne 0 ]; then
+                    dump_app_stacks after-in-page-menus-failure
+                fi
+            fi
+            if [ "$playwright_status" -ne 0 ]; then
+                exit "$playwright_status"
+            fi
+            exit "$in_page_status"
         '
     docker_test_status=$?
     set -e

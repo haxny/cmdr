@@ -25,6 +25,7 @@
 //! bounds concurrent TRANSFERS is `max_concurrent_ops`, which the app's settings
 //! table answers with 1 for this backend.
 
+use cmdr_fs::app_path::BridgedPath;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
@@ -76,7 +77,7 @@ pub struct AdbVolume {
     /// `adb://<serial>`, from `adb_app_root`: what the app addresses the device's
     /// `/` by. A plain field so `root()` stays a borrow, and spelled without a
     /// trailing slash, the way the device provider's row spells it.
-    root: PathBuf,
+    root: BridgedPath,
     /// The translation between app paths and device paths (`paths.rs`).
     paths: RemoteRoot,
     inner: Arc<AdbVolumeInner>,
@@ -84,10 +85,14 @@ pub struct AdbVolume {
 
 /// The root and the translation for the device named `serial`, both from its
 /// one minted prefix, so they can't disagree.
-fn app_root_for(serial: &str) -> (PathBuf, RemoteRoot) {
+///
+/// ❗ The root keeps the bare `adb://<serial>` text (no trailing slash), which only
+/// the transition bridge holds: a typed root is canonical (`adb://<serial>/`), and
+/// a pane compares the root by string.
+fn app_root_for(serial: &str) -> (BridgedPath, RemoteRoot) {
     let prefix = adb_app_root(serial);
     (
-        PathBuf::from(&prefix),
+        BridgedPath::new(PathBuf::from(&prefix)),
         RemoteRoot::new(prefix, std::path::Path::new("/")),
     )
 }

@@ -22,6 +22,7 @@
         leaveCommandLineFor,
     } from '#lib/command-line/command-line-state.svelte.js'
     import SearchDialog from '#lib/search/SearchDialog.svelte'
+    import { resetSearchAfterCrash } from '#lib/search/search-state.svelte.js'
     import SelectionDialog from '#lib/selection-dialog/SelectionDialog.svelte'
     import MultiRenameDialog from '#lib/multi-rename/MultiRenameDialog.svelte'
     import SyncFoldersDialog from '#lib/sync/SyncFoldersDialog.svelte'
@@ -79,7 +80,11 @@
     import { navCommandForMouseButton } from './mouse-nav'
     import { resolveGlobalKeyAction, unclaimedDispatchWarning } from './global-keydown'
     import { exitFullScreenOnEscape, installEscapeStopClaims } from './escape-key'
-    import { hasCapability } from '#lib/platform/index.js'
+    import { hasCapability, pageDrawsMenuBar, platformConventions } from '#lib/platform/index.js'
+    import MainMenuBar from './MainMenuBar.svelte'
+    import MainMenuButton from '#lib/ui/MainMenuButton.svelte'
+    import { drawsBar, menuLayout, showsMainMenuButton } from '#lib/ui/command-menu/menu-layout.js'
+    import { createMainMenus, pickMainMenuRow } from './main-menus.svelte'
     import { getMessage, tString } from '#lib/intl/messages.svelte.js'
     import { showMainOnMount } from './show-main-on-mount'
     import {
@@ -98,11 +103,15 @@
     } from './window-services'
     import { createMountScope } from '#lib/utils/mount-scope.js'
     import { SOFT_DIALOG_REGISTRY } from '#lib/ui/dialog-registry.js'
-    import { isAnySoftDialogOpen } from '#lib/ui/open-dialogs.svelte.js'
+    import { isAnySoftDialogOpen, isAnySoftDialogOpenBesides } from '#lib/ui/open-dialogs.svelte.js'
     import { setOnboardingShowing } from '#lib/updates/updater.svelte.js'
     import { setWizardShowingForDownloadNotice } from '#lib/onboarding/local-download-notice.js'
     import { initSystemStrings } from '#lib/system-strings.svelte.js'
-    import { getShowFunctionKeyBar, getShowHiddenFiles } from '#lib/settings/reactive-settings.svelte.js'
+    import {
+        getShowFunctionKeyBar,
+        getShowHiddenFiles,
+        getShowMenuBar,
+    } from '#lib/settings/reactive-settings.svelte.js'
     import { addToast } from '#lib/ui/toast/index.js'
     import {
         revealPathInBestPane,
@@ -204,6 +213,14 @@
     const showFunctionKeyBar = $derived(getShowFunctionKeyBar())
 
     /**
+     * Where the menus live (`#lib/ui/command-menu/menu-layout.ts`): macOS's system bar, the bar,
+     * the bar hidden until Alt (Windows), or the main-menu button at the end of the tab row.
+     */
+    const menuChrome = $derived(menuLayout(platformConventions(), getShowMenuBar()))
+    /** The bar's rows off macOS, which the bar and the main-menu button both draw. */
+    const mainMenus = pageDrawsMenuBar() ? createMainMenus() : null
+
+    /**
      * Every teardown `onMount` starts, disposed by `onDestroy`. `onMount` is async, so the page
      * can unmount while it's parked on an await (a route change mid-startup); anything it starts
      * after that checks `isDisposed()` first or registers into this scope, which stops it on the
@@ -245,6 +262,19 @@
     function isExplorerOverlayOpen(): boolean {
         if (!explorerRef) return false
         return explorerRef.isConfirmationDialogOpen() || explorerRef.isRenaming() || explorerRef.isHeaderMenuOpen()
+    }
+
+    /**
+     * Whether the page-drawn bar goes inert: under every dialog, overlay, and the palette, but NOT
+     * over the inline rename, where a native bar stays live too. Its Edit rows then reach the name
+     * field (the bar leaves focus in it, `MenuBarController.fieldHolder`), and the dialog gate
+     * still refuses every file command while the rename is up. Regression anchor (review of
+     * #1271): an inert bar sent the click to the header, which the rename read as a click away.
+     */
+    function menuBarInert(): boolean {
+        if (showCommandPalette || isAnySoftDialogOpenBesides('rename')) return true
+        if (!explorerRef) return false
+        return explorerRef.isConfirmationDialogOpen() || explorerRef.isHeaderMenuOpen()
     }
 
     /**
@@ -388,6 +418,9 @@
         if (loadingScreen) {
             loadingScreen.style.display = 'none'
         }
+
+        // The page-drawn menus follow the backend's bar for the window's life.
+        if (mainMenus) mountScope.add(mainMenus.start())
 
         // Resolve dev/E2E/prod mode before anything opens child windows so the
         // Settings and Viewer titles can be decorated at creation time.
@@ -571,6 +604,12 @@
         showSearchDialog = false
     }
 
+    /** The search dialog threw: close it AND forget its session, or the next ⌘F renders the same state and throws again. */
+    function handleSearchDialogCrash() {
+        resetSearchAfterCrash()
+        showSearchDialog = false
+    }
+
     function handleGoToPathDialogClose() {
         showGoToPathDialog = false
         explorerRef?.refocus()
@@ -602,7 +641,7 @@
     /**
      * Opens the Multi-Rename Tool on the focused pane (⌃M): the backend resolves the
      * selection, or the file under the cursor, into its files once, here. A read-only
-     * pane (an archive, the `.git` portal) refuses with F2's alert before any session
+     * pane (an archive, the `.git` portal, a share list) refuses with F2's alert before any session
      * opens. `resolveMultiRenameTarget` answers `null` when there's nothing to open,
      * and says why; rows the listing moved past wait to settle, as F5 waits.
      */
@@ -803,6 +842,9 @@
     const dispatchers: CommandDispatchers = {
         keyboard: gestureDispatcherFor('keyboard'),
         menu: gestureDispatcherFor('menu'),
+        barClick: gestureDispatcherFor('barClick'),
+        barKeyInTextField: gestureDispatcherFor('barKeyInTextField'),
+        contextMenu: gestureDispatcherFor('contextMenu'),
         mouse: gestureDispatcherFor('mouse'),
         palette: gestureDispatcherFor('palette'),
         explorer: gestureDispatcherFor('explorer'),
@@ -849,6 +891,24 @@
         </header>
     {/if}
 
+    {#if mainMenus && drawsBar(menuChrome)}
+        <MainMenuBar menus={mainMenus.menus} inert={menuBarInert()} revealOnly={menuChrome === 'barOnAlt'} />
+    {/if}
+
+    <!-- The main-menu button, at the end of the tab row: GNOME's main menu, or the stand-in for a
+         bar the user hid. No rows, no button: the browser demo answers none. -->
+    {#snippet mainMenuButton()}
+        {#if mainMenus && mainMenus.menus.length > 0}
+            <MainMenuButton
+                menus={mainMenus.menus}
+                onPick={pickMainMenuRow}
+                label={tString('ui.mainMenu.label')}
+                opensOnF10={menuChrome === 'mainMenu'}
+                inert={menuBarInert()}
+            />
+        {/if}
+    {/snippet}
+
     <main class="main-content">
         <!-- eslint-disable-next-line cmdr/no-raw-user-facing-string -- "Cmdr" is the brand name, never translated (style guide); a screen-reader-only app heading. -->
         <h1 class="sr-only">Cmdr</h1>
@@ -873,7 +933,7 @@
             {/if}
         </DialogBoundary>
 
-        <DialogBoundary name="search" onClose={handleSearchDialogClose}>
+        <DialogBoundary name="search" onClose={handleSearchDialogCrash}>
             {#if showSearchDialog}
                 <SearchDialog
                     onNavigate={handleSearchNavigate}
@@ -1001,7 +1061,11 @@
 
         {#if showApp}
             <div class="explorer-rail-row">
-                <DualPaneExplorer bind:this={explorerRef} onCommand={dispatchers.explorer} />
+                <DualPaneExplorer
+                    bind:this={explorerRef}
+                    onCommand={dispatchers.explorer}
+                    tabRowEnd={showsMainMenuButton(menuChrome) ? mainMenuButton : undefined}
+                />
                 <!-- A broken rail closes with its own toast and reopens fine; the panes stay. -->
                 <DialogBoundary
                     name="askCmdrRail"

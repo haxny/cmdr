@@ -14,8 +14,9 @@ the retry-window callers: `docs/tooling/instance-isolation.md` § Instance lock.
 ## What `lib.rs` is, and what it deliberately isn't
 
 `lib.rs`'s `run()` is the wiring: the `setup` hook's startup sequence and the names of the handlers. It is the ONE place
-a reader can see startup order, and order here is load-bearing (the hosts before any background work, the data-dir claim
-before the logger, settings before the menu bar). So the long linear run of `x::init(app.handle())` calls stays:
+a reader can see startup order, and order here is load-bearing (the soft open-file limit raised before anything opens a
+file, its outcome logged once the logger is up; the hosts before any background work, the data-dir claim before the
+logger, settings before the menu bar). So the long linear run of `x::init(app.handle())` calls stays:
 breaking it into "phases" would hide the sequence behind function names without adding a boundary anybody owns.
 
 Two kinds of block move out. First, anything with a real owner elsewhere:
@@ -34,9 +35,16 @@ Second, a whole PHASE whose steps are independent of each other, so lifting it h
   goes here.
 - `platform::startup::install(app)`: each OS's own installers (macOS: the system-look observers, mouse navigation,
   Services, the volume watcher and unmount approver, `ptpcamerad`, the updater's state; Linux: the volume watcher, the
-  portal accent color, the title-bar revert; Windows: none yet), one arm per OS behind a pinned signature. They observe
-  or hook the OS and don't depend on each other; the call sits at the strictest point any of them needs, which its doc
-  names. An installer whose position is part of its contract (the E2E activation policy, first) stays on the spine.
+  portal accent color, the title-bar revert; Windows: the system-look observers), one arm per OS behind a pinned
+  signature. They observe or hook the OS and don't depend on each other; the call sits at the strictest point any of
+  them needs, which its doc names. An installer whose position is part of its contract (the E2E activation policy,
+  first) stays on the spine.
+- The Windows system-look observer (`system_look/platform/windows/setting_changes.rs`) returns at once: its baseline
+  read (one `UISettings` activation plus two `SystemParametersInfoW` calls) runs on the settings window's own thread,
+  before the window exists, so it never holds up setup and no signal can beat it. The frontend's first look comes from
+  its own `get_accent_color` / `get_display_accessibility` calls either way. Cost: 12.6 ms for the first read at startup (verified on Windows 10 22H2 build 19045.6466, an i3-6100U laptop with
+  another agent's cargo build running, one debug-build launch, the file log's `Windows look, read in 12.622ms` line,
+  2026-11-19). The thread logs it at debug on every launch, so the file log (always at Debug) has it.
 - `crate_deps`: the `use foo as _;` markers `unused_crate_dependencies` needs. Lint artifacts rather than structure, and
   a marker satisfies the lint from anywhere in the crate.
 
@@ -47,7 +55,7 @@ depend on each other. A block whose only home would be "startup, part 4" stays i
 
 Every action that hands a path to another app records into `crate::open_mock` under the `playwright-e2e` feature
 instead of launching: `open_path` (`src/file_system/default_app.rs`) and `open_in_editor` (`commands/file_actions.rs`), and "open terminal here"
-(`src/file_system/terminal.rs`). The suite creates files and opens them, and it can't close a TextEdit or terminal window,
+(`src/file_system/terminal/mod.rs`). The suite creates files and opens them, and it can't close a TextEdit or terminal window,
 so real launches would pile up unbounded across runs. It's crate-level rather than colocated with any one of them
 because all three share the store the specs read back through `e2e_opened_paths`. Same shape as the clipboard mock
 (`clipboard/mock.rs`): compiled only under the feature, so prod and dev binaries never link it, and it never touches
@@ -119,6 +127,28 @@ set across the cargo lanes".
 The Ask Cmdr bulk-rename review commands register in the same builder and type collector as every other typed command.
 Their authority and filesystem behavior live with the agent and write-operation modules, not at this registration edge.
 
+## Every webview's native setup (`platform::prepare_webview`)
+
+The `cmdr-platform` plugin (`src/tauri_builder.rs`) reaches every webview the app creates, the config's main window and each
+one the frontend opens later, so it carries both the init script and an `on_webview_ready` hook that calls
+`platform::prepare_webview`, a seam with one arm per OS (`src/platform/mod.rs` pins the signature).
+
+- **Windows** (`src/platform/windows/webview.rs`): WebView2's browser accelerator keys go off
+  (`ICoreWebView2Settings3::SetAreBrowserAcceleratorKeysEnabled(false)` through `with_webview`), so `F5`, `Ctrl+R`,
+  `Ctrl+F`, `F3`, `Ctrl+P`, `Ctrl+J`, `Ctrl+G`, `Alt+←/→`, `F7`, zoom, and DevTools do only what Cmdr binds, in every
+  window and state, even where nothing claims the key. The keys still reach the page, and the editing and movement keys
+  stay WebView2's (`Ctrl+X/C/V`, `Ctrl+A`, `Ctrl+Z`, `Home`/`End`, `Page Up`/`Down`), so text fields keep copy, paste,
+  undo, and select-all (Microsoft Learn, `ICoreWebView2Settings3`, `ms.date` 2026-10-19, read 2026-11-18). Tauri 2.12.5
+  doesn't expose the switch; tauri-apps/tauri#16397 (`browserAcceleratorKeys`, open on 2026-11-18) would replace this
+  with a config field.
+- **macOS and Linux**: nothing; a bare WKWebView or WebKitGTK webview has no browser keys of its own.
+- The switch holds on each window's first page: in a freshly opened Settings and viewer, `F5`, `Ctrl+R`, `Alt+←`,
+  `Ctrl+plus`, `F7`, `F12`, `Ctrl+P`, `Ctrl+Shift+P`, and `Ctrl+J` did nothing of WebView2's (verified on Windows 10
+  22H2, WebView2 157.0.4341.60, with OS key input, 2026-11-19, `docs/notes/windows-port/real-windows-check-2026-11-19.md`).
+  Still unverified: whether `F6` / `Shift+F6` / `Ctrl+M` sit outside it and need the per-key
+  `IsBrowserAcceleratorKeyEnabled(FALSE)` in an `AcceleratorKeyPressed` handler (the menu spike's `install` shows the
+  wiring: `git show c15f567151:tools/menu-spike/src/win.rs`, deleted with task 63 step 12).
+
 ## Tauri config per platform
 
 `tauri.conf.json` holds what every platform shares; `tauri.macos.conf.json`, `tauri.linux.conf.json`, and
@@ -133,7 +163,16 @@ tauri-utils 2.10.2's config parser and tauri-cli 2.12.4's config loader, source 
 - **Linux**: `bundle.linux` (the `.desktop` template) and `bundle.targets` `deb`, `rpm`, `appimage`.
 - **Windows**: `bundle.targets` `nsis`, an NSIS install per user (`currentUser`, no admin), and the WebView2 bootstrapper
   embedded in the installer (`embedBootstrapper`, about 1.8 MB). MSI waits until an enterprise asks. Rationale:
-  `docs/notes/windows-port/frontend-build-audit.md` § 2.
+  `docs/notes/windows-port/frontend-build-audit.md` § 2. `createUpdaterArtifacts` is off there: the updater's signature
+  must name the version (`--app-version`), which the bundler's own signing never writes, so the release signs the
+  installer itself (`docs/guides/releasing.md` § Windows releases), and a key-less local `tauri build` bundles
+  instead of failing at the signing step. `publisher` is the company, since NSIS otherwise derives it from the
+  identifier (`veszelovszki`) for the installer and Apps & features. The Store's MSIX is packed outside Tauri
+  (`apps/desktop/packaging/msix/CLAUDE.md`). Plus the whole CSP, restated with `http://cmdr-media.localhost`
+  where the shared one says `cmdr-media:`: WebView2 serves a custom scheme as `http://<scheme>.localhost` (tauri 2.12.5
+  `protocol::origin`, source read 2026-11-18). Restated rather than shared so the macOS and Linux CSP never name a
+  plain-`http` localhost origin. `tauri_config.rs` fails when the copy drifts or `useHttpsScheme` appears (it would move
+  the origin to `https://`).
 - Each platform's targets are exactly what `"all"` expanded to there (tauri-bundler filters the list by the target OS),
   Windows' minus MSI.
 
@@ -148,8 +187,12 @@ the `[dependencies]` entry, or else every `[target.*]` entry, against the one ta
 match in the same way. Both are inert anyway: the feature has been a no-op since Tauri 2.12.1 (`tauri` 2.12.5 crate
 docs; `tauri-runtime`'s feature is empty, and wry 0.57 uses the private API unconditionally).
 
-**The Windows app manifest** is `windows/app.manifest`. `build.rs` hands it to tauri-build as
-`WindowsAttributes::app_manifest` and reads it only for a Windows target; tauri-build embeds it only there either way.
+**The Windows app manifest** is `windows/app.manifest`, read only for a Windows target. Under MSVC, `build.rs` has the
+linker embed it in every binary (`/MANIFEST:EMBED`, `/MANIFESTINPUT`) and gives tauri-build
+`WindowsAttributes::new_without_app_manifest()`: tauri-build's resource reaches the app's bins only, and a test binary
+without the Common Controls v6 dependency fails to load (`STATUS_ENTRYPOINT_NOT_FOUND`, verified on the Windows 10
+22H2 builder, `cargo nextest run -p cmdr`, 2026-11-18). The GNU target hands it to tauri-build as
+`WindowsAttributes::app_manifest`.
 It replaces tauri-build's default, so it repeats that default's Common Controls v6 dependency (the native dialogs need
 it) and adds `longPathAware` (paths past 260 characters, once the machine's `LongPathsEnabled` policy is on too) and
 per-monitor-v2 DPI awareness (`dpiAwareness` `PerMonitorV2`, with `dpiAware` `true/pm` for an OS that predates it).

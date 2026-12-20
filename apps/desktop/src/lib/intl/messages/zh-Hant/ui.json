@@ -15,6 +15,10 @@
   "@ui.menuBar.label": {
     "sourceHash": "2d9de7e"
   },
+  "ui.mainMenu.label": "主選單",
+  "@ui.mainMenu.label": {
+    "sourceHash": "45c892d"
+  },
   "ui.demoDrop.overBudget": "這個線上展示每次造訪最多容納你 {budgetText} 的檔案，所以有 {countText} 個{count, plural, other {項目}}沒放進來。",
   "@ui.demoDrop.overBudget": {
     "sourceHash": "9a11992"
@@ -22,6 +26,34 @@
   "ui.demoArchive.notBrowsable": "這個線上展示無法進入封存檔。在真正的 App 裡，你可以瀏覽、編輯和解壓縮封存檔，還能把檔案壓縮起來。",
   "@ui.demoArchive.notBrowsable": {
     "sourceHash": "760091f"
+  },
+  "ui.demoDesktopOnly.filePicker": "這個線上展示無法打開你電腦上的檔案選擇器。在真正的 App 裡，這裡會打開一個，讓你選擇檔案或資料夾。",
+  "@ui.demoDesktopOnly.filePicker": {
+    "sourceHash": "8a28292"
+  },
+  "ui.demoDesktopOnly.revealFolder": "這個線上展示無法打開你電腦上的資料夾。在真正的 App 裡，這會在你的檔案管理程式中顯示該資料夾。",
+  "@ui.demoDesktopOnly.revealFolder": {
+    "sourceHash": "27ef83e"
+  },
+  "ui.demoDesktopOnly.quit": "這個線上展示在瀏覽器分頁中執行，所以無法結束。完成後關閉這個分頁就好。",
+  "@ui.demoDesktopOnly.quit": {
+    "sourceHash": "c971af5"
+  },
+  "ui.demoQuestion.no": "否",
+  "@ui.demoQuestion.no": {
+    "sourceHash": "1ea442a"
+  },
+  "ui.demoQuestion.yes": "是",
+  "@ui.demoQuestion.yes": {
+    "sourceHash": "85a39ab"
+  },
+  "ui.demoWindow.maximize": "最大化",
+  "@ui.demoWindow.maximize": {
+    "sourceHash": "fba6c2c"
+  },
+  "ui.demoWindow.restore": "還原",
+  "@ui.demoWindow.restore": {
+    "sourceHash": "a76e13b"
   },
   "ui.popover.defaultAriaLabel": "選項",
   "@ui.popover.defaultAriaLabel": {

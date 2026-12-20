@@ -19,7 +19,7 @@ const m = vi.hoisted(() => ({
 
 /** The typed refusal `openInEditor` throws, as much of it as this suite reads. */
 interface EditorRefusal {
-  type: 'launchRefused' | 'timedOut'
+  type: 'launchRefused' | 'timedOut' | 'noPlainPath'
   errno?: number | null
 }
 
@@ -244,6 +244,18 @@ describe('openFileInEditor: a launch that never started', () => {
 
     expect(addToast).toHaveBeenCalledWith(
       'fileExplorer.edit.launchRefused',
+      expect.objectContaining({ id: TOAST_ID, level: 'error' }),
+    )
+  })
+
+  // Windows: a path no editor reads as this file (too long, a trailing dot, `CON`).
+  it('words a path with no plain spelling as Enter does', async () => {
+    openInEditor.mockRejectedValue(new FakeOpenInEditorFailure({ type: 'noPlainPath' }))
+
+    await expect(openFileInEditor(FILE)).resolves.toBe(false)
+
+    expect(addToast).toHaveBeenCalledWith(
+      `fileExplorer.open.noPlainPath ${JSON.stringify({ fileName: 'notes.txt' })}`,
       expect.objectContaining({ id: TOAST_ID, level: 'error' }),
     )
   })

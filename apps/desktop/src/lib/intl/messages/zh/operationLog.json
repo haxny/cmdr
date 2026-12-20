@@ -15,9 +15,9 @@
   "@operationLog.dialog.empty": {
     "sourceHash": "2dea414"
   },
-  "operationLog.dialog.recordingOff": "操作日志目前没有在记录，因此新的拷贝、移动、重命名和删除不会显示在这里，也无法撤销。在“设置”中重新开启，就能再次记录。",
+  "operationLog.dialog.recordingOff": "{platform, select, windows {操作日志目前没有在记录，因此新的拷贝、移动、重命名和删除不会显示在这里，也无法撤销。在“设置”中重新开启，就能再次记录。} linuxGnome {操作日志目前没有在记录，因此新的拷贝、移动、重命名和删除不会显示在这里，也无法撤销。在“首选项”中重新开启，就能再次记录。} linuxKde {操作日志目前没有在记录，因此新的拷贝、移动、重命名和删除不会显示在这里，也无法撤销。在“配置 Cmdr”中重新开启，就能再次记录。} other {操作日志目前没有在记录，因此新的拷贝、移动、重命名和删除不会显示在这里，也无法撤销。在“设置”中重新开启，就能再次记录。}}",
   "@operationLog.dialog.recordingOff": {
-    "sourceHash": "0519736"
+    "sourceHash": "8b5c5f2"
   },
   "operationLog.dialog.noItems": "这个操作没有记录任何项目。",
   "@operationLog.dialog.noItems": {
@@ -234,6 +234,10 @@
   "operationLog.skipReason.locked": "这一项被锁定了，只有管理员才能删除，所以 Cmdr 没有动它。",
   "@operationLog.skipReason.locked": {
     "sourceHash": "39e4c78"
+  },
+  "operationLog.skipReason.unreadablePath": "Cmdr 无法从操作日志确定这一项的确切位置，所以没有动它。",
+  "@operationLog.skipReason.unreadablePath": {
+    "sourceHash": "9fc06ef"
   },
   "operationLog.summary.canceled": "{summary}，随后已取消（原计划 {plannedText} 个）",
   "@operationLog.summary.canceled": {

@@ -20,13 +20,14 @@ export type CommandScope =
   | 'Main window/File list' // File list navigation/actions
   | 'Main window/Brief mode' // Brief mode specific
   | 'Main window/Full mode' // Full mode specific
-  | 'Main window/Servers' // The servers hub (the saved-and-nearby list)
+  | 'Main window/Servers' // The Servers list (one row per saved, nearby, or mounted server)
   | 'Main window/Places' // The places under one account (an SMB host's shares)
   | 'Main window/Volume chooser' // Volume dropdown
   | 'Main window/Favorites menu' // The ⌃D favorites menu, the volume dropdown's sibling
   | 'Main window/Error screen' // The full-pane error screen (ErrorPane)
   | 'Main window/Multi-rename' // The ⌃M Multi-rename sheet
   | 'Main window/Operation log' // The ⌥⌘L Operation log dialog
+  | 'Main window/Tell me about this' // The "Tell me about this" card
   | 'Main window/Ask Cmdr' // The Ask Cmdr rail, while it has focus
   | 'Main window/Search dialog' // The Search and Select files dialogs (one shared QueryDialog)
   | 'About window' // About window commands
@@ -288,7 +289,11 @@ export interface Command {
 }
 
 /** What a palette row's `paletteCondition` can ask. One member per question. */
-export type PaletteCondition = 'focusedPaneSharesLinks' | 'trashUndoAvailable' | 'tagEditorOn'
+export type PaletteCondition =
+  | 'focusedPaneSharesLinks'
+  | 'focusedPaneOnSmbShare'
+  | 'trashUndoAvailable'
+  | 'tagEditorOn'
 
 /**
  * Authored form of a command, as written in `command-registry.ts`. Holds i18n

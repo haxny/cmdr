@@ -31,7 +31,7 @@ import { describe, expect, it } from 'vitest'
 
 import { pickPlatformBranch } from '../src/lib/intl/platform-select.ts'
 import {
-  RENDERED_PLATFORMS,
+  distinctReaders,
   loadCatalog,
   isRawKey,
   isSearchKeywordsKey,
@@ -121,7 +121,8 @@ const FORKED_TERMS: readonly { term: string; pattern: RegExp; locales: readonly 
   { term: 'prioritize', pattern: /\bprioritiz(e|es|ed|ing|ation)\b/i, locales: ['en-GB', 'en-AU'] },
   { term: 'canceled', pattern: /\bcancel(ed|ing|ation|ations)\b/i, locales: ['en-GB', 'en-AU'] },
   { term: 'license (noun)', pattern: /\blicens(e|es|ed)\b/i, locales: ['en-GB', 'en-AU'] },
-  { term: 'trash', pattern: /\btrash(es|ed|ing)?\b/i, locales: ['en-GB', 'en-AU'] },
+  // `(?<!\.)` spares `.Trash`, the macOS folder's real name, which copy quotes verbatim.
+  { term: 'trash', pattern: /(?<!\.)\btrash(es|ed|ing)?\b/i, locales: ['en-GB', 'en-AU'] },
   { term: 'gray', pattern: /\bgray(s|ed|ing|scale|ish)?\b/i, locales: ['en-GB', 'en-AU'] },
   { term: 'percent', pattern: /\bpercent(age|ages)?\b/i, locales: ['en-GB', 'en-AU'] },
   { term: 'toward', pattern: /\btoward\b/i, locales: ['en-GB', 'en-AU'] },
@@ -379,7 +380,8 @@ function brokenAriaNames(tag: string, base: Record<string, string>, overlay: Rec
   for (const ariaKey of ariaKeys) {
     for (const labelKey of labelKeys) {
       if (family(labelKey) !== family(ariaKey)) continue
-      for (const platform of RENDERED_PLATFORMS) {
+      const readers = distinctReaders([base[labelKey], base[ariaKey], overlay[labelKey], overlay[ariaKey]])
+      for (const platform of readers) {
         const labelValue = pickPlatformBranch(base[labelKey], platform)
         if (labelValue.length < 4 || !pickPlatformBranch(base[ariaKey], platform).includes(labelValue)) continue
         const ariaValue = overlay[ariaKey] ?? base[ariaKey]
@@ -446,13 +448,14 @@ describe('the rulings the catalogs are supposed to encode', () => {
       ['en-GB', gb],
       ['en-AU', au],
     ] as const) {
-      const leftovers = copyOf(cat.messages).filter(([, v]) => /trash/i.test(v))
+      // `.Trash` is the macOS folder's real name, quoted verbatim, never the American word.
+      const leftovers = copyOf(cat.messages).filter(([, v]) => /(?<!\.)trash/i.test(v))
       expect(leftovers.map(([k]) => k).sort(), tag).toEqual([...icuSelectorOnly].sort())
       for (const [key, value] of leftovers) {
         // The only occurrence is the selector itself, never prose: once per platform branch.
         for (const platform of ['macos', 'windows', 'linux'] as const) {
           const branch = pickPlatformBranch(value, platform)
-          expect(branch.match(/trash/gi)?.length, `${tag}: ${key} (${platform})`).toBe(1)
+          expect(branch.match(/(?<!\.)trash/gi)?.length, `${tag}: ${key} (${platform})`).toBe(1)
           expect(branch, `${tag}: ${key} (${platform})`).toContain(' trash {')
         }
         expect(en.messages[key], `${tag}: ${key}`).toContain(' trash {')

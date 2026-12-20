@@ -28,6 +28,7 @@
 mod claim;
 mod complete;
 mod draft;
+mod overlap;
 mod read;
 mod recovery;
 mod server;
@@ -43,6 +44,7 @@ pub use claim::{
 };
 pub use complete::{CompleteOutcome, mark_group_completed, record_op_outcome};
 pub use draft::{ServerDraft, ServerEdit, ServerProposal};
+pub use overlap::{Retirement, retire_handled_elsewhere};
 pub use read::{
     GroupSummary, ProposalOp, ProposalSweep, count_ops, count_pending, get_group, get_sweep, list_groups, page_ops,
     read_server_proposal, rejected_groups_since,
@@ -57,8 +59,28 @@ pub use write::{
     repropose_group,
 };
 
+use cmdr_fs::app_path::{AppPathBuf, ESCAPES_LIVE, PathFlavor, is_escape};
+
 use crate::agent::types::{ProposalStatus, ProposalVerb, Reversibility};
 use crate::location::Location;
+
+/// The app path a stored destination's text names, as [`WritableDestination::new`] writes it
+/// and [`ProposalGroup::destination`] reads it back: this host's flavor, or a POSIX `/x` (a
+/// share's or a phone's path on Windows). `None` for a `..` (the MCP path door answers those
+/// before a group is built) and for text that's no app path.
+///
+/// Also `None`, while escapes aren't live (`ESCAPES_LIVE`), for text holding an escape-range
+/// code point: its typed spelling escapes it, and the write starts still read the text back
+/// as a `PathBuf`, which would name a different folder. Refused at creation, never a write to
+/// the wrong place; 10f lifts it with the escape gate.
+pub(crate) fn typed_place(text: &str) -> Option<AppPathBuf> {
+    if !ESCAPES_LIVE && text.chars().any(is_escape) {
+        return None;
+    }
+    AppPathBuf::from_wire(text)
+        .or_else(|_| AppPathBuf::parse(text, PathFlavor::Posix))
+        .ok()
+}
 
 /// A place a group may write into: a [`Location`] proven not to be inside an archive.
 ///
@@ -77,19 +99,46 @@ use crate::location::Location;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WritableDestination(Location);
 
+/// Why a place can't be a group's destination ([`WritableDestination::new`]), each its own
+/// refusal for the agent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UnwritableDestination {
+    /// A ROUTE serves it: inside an archive, or inside a repo's virtual `.git` trees.
+    Routed,
+    /// While escapes aren't live, its text holds an escape-range code point ([`typed_place`]).
+    EscapeRangeName,
+    /// Its text names no app path (relative, or holding a `..`).
+    NotAPath,
+}
+
 impl WritableDestination {
-    /// The destination, or `None` when a ROUTE serves it: inside an archive, or
-    /// inside a repo's virtual `.git` trees. Neither takes a write, so a proposal
-    /// aimed there is one the user would approve and the backend would then refuse.
+    /// The destination, or [`UnwritableDestination::Routed`] when a ROUTE serves it: inside
+    /// an archive, or inside a repo's virtual `.git` trees. Neither takes a write, so a
+    /// proposal aimed there is one the user would approve and the backend would then refuse.
     ///
     /// No I/O, and deliberately permissive at the one edge that matters: the
     /// archive FILE itself is a perfectly good compress target and an ordinary file
     /// to copy, so only a path continuing INSIDE one is refused.
     /// `path_routes_over_its_parent` draws that line already.
-    pub fn new(location: Location) -> Option<Self> {
-        let routed =
-            crate::file_system::volume::manager::path_routes_over_its_parent(std::path::Path::new(&location.path));
-        (!routed).then_some(Self(location))
+    ///
+    /// Also refused for a path no app path is made of ([`typed_place`]), so every stored
+    /// destination reads back typed; the path it keeps is that app path's own text.
+    ///
+    /// # Errors
+    ///
+    /// [`UnwritableDestination`].
+    pub fn new(location: Location) -> Result<Self, UnwritableDestination> {
+        if !ESCAPES_LIVE && location.path.chars().any(is_escape) {
+            return Err(UnwritableDestination::EscapeRangeName);
+        }
+        let typed = typed_place(&location.path).ok_or(UnwritableDestination::NotAPath)?;
+        if crate::file_system::volume::manager::app_path_routes_over_its_parent(&typed) {
+            return Err(UnwritableDestination::Routed);
+        }
+        Ok(Self(Location {
+            volume_id: location.volume_id,
+            path: typed.into_string(),
+        }))
     }
 
     /// The location it wraps.
@@ -279,8 +328,10 @@ pub struct ProposalGroup {
     pub verb: ProposalVerb,
     pub status: ProposalStatus,
     pub source_volume_id: String,
-    /// The shared destination dir, rename parent, or archive path; `None` for trash/delete.
-    pub destination: Option<String>,
+    /// The shared destination dir, rename parent, or archive path, typed ([`typed_place`]);
+    /// `None` for trash/delete, and for a row an older build stored untyped (its approval
+    /// refuses as `TargetMissing`).
+    pub destination: Option<AppPathBuf>,
     /// Which volume `destination` lives on. `None` for a rename (the source volume's) and for
     /// the verbs that bind no target at all.
     pub destination_volume_id: Option<String>,
@@ -315,14 +366,17 @@ pub(super) fn decode_token<T>(
 /// whenever a group's op list is (creation, amend), so the review names the folder from one
 /// column instead of streaming 60 000 paths on every refresh.
 pub(super) fn shared_parent<'a>(paths: impl IntoIterator<Item = &'a str>) -> Option<String> {
-    let mut shared: Option<&str> = None;
+    use cmdr_fs::app_path::PathArithmetic;
+    let mut shared: Option<AppPathBuf> = None;
     for path in paths {
-        let parent = std::path::Path::new(path).parent()?.to_str()?;
-        match shared {
-            None => shared = Some(parent),
-            Some(seen) if seen == parent => {}
+        // The app path's own parent: a `Path` parent split a name holding `\` on Windows.
+        let path = crate::commands::wire_path::read_on_volume(path).ok()?;
+        let parent = path.parent()?;
+        match &shared {
+            None => shared = Some(parent.to_owned()),
+            Some(seen) if **seen == *parent => {}
             Some(_) => return None,
         }
     }
-    shared.map(str::to_string)
+    shared.map(AppPathBuf::into_string)
 }

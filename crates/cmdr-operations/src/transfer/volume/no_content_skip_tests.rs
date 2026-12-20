@@ -3,7 +3,9 @@
 //! end of the folder it sits in. A restic backup of a Mac is full of symlinks,
 //! so without this no folder of one would ever copy out.
 
-use std::path::{Path, PathBuf};
+use cmdr_fs::app_path;
+use cmdr_fs::app_path::{AppPath, AppPathBuf, PathFlavor};
+
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -15,16 +17,21 @@ use crate::types::VolumeCopyConfig;
 use cmdr_fs::volume::{InMemoryVolume, Volume, VolumeError};
 
 /// `/tN/keep.txt` for each source, and `/t0/link`, the one with no bytes.
-async fn seeded_source(count: usize) -> (Arc<InMemoryVolume>, Vec<PathBuf>) {
+async fn seeded_source(count: usize) -> (Arc<InMemoryVolume>, Vec<AppPathBuf>) {
     let source = Arc::new(InMemoryVolume::new("Source").with_space_info(10_000_000, 10_000_000));
     let mut paths = Vec::new();
     for n in 0..count {
-        let root = PathBuf::from(format!("/t{n}"));
-        source.create_directory(&root).await.unwrap();
-        source.create_file(&root.join("keep.txt"), b"kept").await.unwrap();
-        paths.push(root);
+        // Spelled as app text: a `std::path` join puts Windows' `\` into it, one name on the double.
+        let top = AppPathBuf::parse(&format!("/t{n}"), PathFlavor::Posix).expect("an app path");
+        let keep = AppPathBuf::parse(&format!("/t{n}/keep.txt"), PathFlavor::Posix).expect("an app path");
+        source.create_directory(&top).await.unwrap();
+        source.create_file(&keep, b"kept").await.unwrap();
+        paths.push(top);
     }
-    source.create_file(Path::new(LINK), b"").await.unwrap();
+    source
+        .create_file(AppPath::from_normalized(LINK).expect("a canonical path"), b"")
+        .await
+        .unwrap();
     (source, paths)
 }
 
@@ -44,7 +51,7 @@ fn without_bytes_at_link(source: Arc<InMemoryVolume>) -> Arc<FaultyVolume<InMemo
 
 async fn empty_dest() -> Arc<InMemoryVolume> {
     let dest = Arc::new(InMemoryVolume::new("Dest").with_space_info(10_000_000, 10_000_000));
-    dest.create_directory(Path::new("/inbox")).await.unwrap();
+    dest.create_directory(app_path!("/inbox")).await.unwrap();
     dest
 }
 
@@ -62,7 +69,7 @@ async fn copy_skips_and_carries_on(sources: usize) {
         Arc::clone(&source) as Arc<dyn Volume>,
         &paths,
         Arc::clone(&dest) as Arc<dyn Volume>,
-        Path::new("/inbox"),
+        app_path!("/inbox"),
         &VolumeCopyConfig::default(),
     )
     .await;
@@ -73,9 +80,12 @@ async fn copy_skips_and_carries_on(sources: usize) {
     );
     assert!(result.is_ok(), "a link doesn't stop the copy: {result:?}");
     for n in 0..sources {
-        assert!(dest.exists(Path::new(&format!("/inbox/t{n}/keep.txt"))).await);
+        assert!(
+            dest.exists(&AppPathBuf::parse(&format!("/inbox/t{n}/keep.txt"), PathFlavor::Posix).expect("an app path"))
+                .await
+        );
     }
-    assert!(!dest.exists(Path::new("/inbox/t0/link")).await);
+    assert!(!dest.exists(app_path!("/inbox/t0/link")).await);
     let complete = events.complete.lock().unwrap();
     assert_eq!(complete[0].files_skipped, 1, "the link is one skipped item");
 }
@@ -106,12 +116,12 @@ async fn a_move_leaves_a_child_with_no_bytes_at_the_source() {
         Arc::clone(&source) as Arc<dyn Volume>,
         &paths,
         Arc::clone(&dest) as Arc<dyn Volume>,
-        Path::new("/inbox"),
+        app_path!("/inbox"),
         &VolumeCopyConfig::default(),
     )
     .await;
 
     assert!(result.is_ok(), "{result:?}");
-    assert!(dest.exists(Path::new("/inbox/t0/keep.txt")).await);
-    assert!(inner.exists(Path::new("/t0/link")).await, "the skipped link stays");
+    assert!(dest.exists(app_path!("/inbox/t0/keep.txt")).await);
+    assert!(inner.exists(app_path!("/t0/link")).await, "the skipped link stays");
 }

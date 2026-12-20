@@ -3,6 +3,8 @@
 //! the end-to-end busy-marking of a non-root volume during the mutation.
 
 use super::*;
+use cmdr_fs::app_path;
+use cmdr_fs::app_path::PathArithmetic;
 use std::fs;
 use std::future::Future;
 use std::path::{Path, PathBuf};
@@ -56,7 +58,7 @@ fn rename_descriptor_marks_only_nonroot_volumes_busy() {
 
 /// An instant rename journals through the real store: its own `rename` row,
 /// finalized `done` and rollbackable, with one item row naming both ends. The
-/// op id isn't returned, so the row is found by the test's unique file name.
+/// op id isn't returned, so the row is found by the test's unique filename.
 #[tokio::test]
 async fn an_instant_rename_journals_its_row_through_the_real_store() {
     use cmdr_operation_log::store::{open_read_connection, read_operation_items, recent_operations};
@@ -70,8 +72,8 @@ async fn an_instant_rename_journals_its_row_through_the_real_store() {
 
     engine
         .rename_managed(
-            tmp.join(&old_name),
-            tmp.join("new.txt"),
+            crate::testing::app_path_of(&tmp.join(&old_name)),
+            crate::testing::rename_target(&crate::testing::app_path_of(&tmp.join("new.txt"))),
             false,
             "root".to_string(),
             Initiator::User,
@@ -104,7 +106,13 @@ async fn rename_managed_local_success() {
     let new = tmp.join("new.txt");
     fs::write(&old, "content").unwrap();
     let result = engine
-        .rename_managed(old.clone(), new.clone(), false, "root".to_string(), Initiator::User)
+        .rename_managed(
+            crate::testing::app_path_of(&old),
+            crate::testing::rename_target(&crate::testing::app_path_of(&new)),
+            false,
+            "root".to_string(),
+            Initiator::User,
+        )
         .await;
     assert!(result.is_ok());
     assert!(!old.exists());
@@ -122,7 +130,13 @@ async fn rename_managed_renames_a_zip_file_itself() {
     let new = tmp.join("renamed.zip");
     fs::write(&old, b"PK\x03\x04rest").unwrap();
     let result = engine
-        .rename_managed(old.clone(), new.clone(), false, "root".to_string(), Initiator::User)
+        .rename_managed(
+            crate::testing::app_path_of(&old),
+            crate::testing::rename_target(&crate::testing::app_path_of(&new)),
+            false,
+            "root".to_string(),
+            Initiator::User,
+        )
         .await;
     assert!(result.is_ok(), "renaming the .zip file itself must succeed: {result:?}");
     assert!(!old.exists());
@@ -139,7 +153,13 @@ async fn rename_managed_local_conflict_without_force_is_transparent() {
     fs::write(&old, "old").unwrap();
     fs::write(&new, "new").unwrap();
     let result = engine
-        .rename_managed(old.clone(), new.clone(), false, "root".to_string(), Initiator::User)
+        .rename_managed(
+            crate::testing::app_path_of(&old),
+            crate::testing::rename_target(&crate::testing::app_path_of(&new)),
+            false,
+            "root".to_string(),
+            Initiator::User,
+        )
         .await;
     assert!(result.is_err());
     assert!(matches!(result.unwrap_err(), MutationError::AlreadyExists { .. }));
@@ -156,7 +176,13 @@ async fn rename_managed_local_force_overwrites() {
     fs::write(&old, "new content").unwrap();
     fs::write(&new, "old content").unwrap();
     let result = engine
-        .rename_managed(old.clone(), new.clone(), true, "root".to_string(), Initiator::User)
+        .rename_managed(
+            crate::testing::app_path_of(&old),
+            crate::testing::rename_target(&crate::testing::app_path_of(&new)),
+            true,
+            "root".to_string(),
+            Initiator::User,
+        )
         .await;
     assert!(result.is_ok());
     assert!(!old.exists());
@@ -172,7 +198,6 @@ async fn rename_managed_local_force_overwrites() {
 /// a test can observe the busy set mid-mutation. Everything else is a stub.
 struct BlockingVolume {
     name: String,
-    root: PathBuf,
     started: Arc<tokio::sync::Notify>,
     release: Arc<tokio::sync::Notify>,
 }
@@ -181,31 +206,31 @@ impl Volume for BlockingVolume {
     fn name(&self) -> &str {
         &self.name
     }
-    fn root(&self) -> &Path {
-        &self.root
+    fn root(&self) -> &AppPath {
+        app_path!("/")
     }
     fn as_any(&self) -> &dyn std::any::Any {
         self
     }
     fn list_directory<'a>(
         &'a self,
-        _path: &'a Path,
+        _path: &'a AppPath,
         _on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
         Box::pin(async { Ok(vec![]) })
     }
     fn get_metadata<'a>(
         &'a self,
-        _path: &'a Path,
+        _path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
         Box::pin(async { Err(VolumeError::NotSupported) })
     }
-    fn exists<'a>(&'a self, _path: &'a Path) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+    fn exists<'a>(&'a self, _path: &'a AppPath) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
         Box::pin(async { false })
     }
     fn is_directory<'a>(
         &'a self,
-        _path: &'a Path,
+        _path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<bool, VolumeError>> + Send + 'a>> {
         Box::pin(async { Err(VolumeError::NotSupported) })
     }
@@ -214,8 +239,8 @@ impl Volume for BlockingVolume {
     }
     fn rename<'a>(
         &'a self,
-        _from: &'a Path,
-        _to: &'a Path,
+        _from: &'a AppPath,
+        _to: &'a AppPath,
         _force: bool,
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         Box::pin(async move {
@@ -233,7 +258,6 @@ async fn rename_managed_marks_nonroot_volume_busy_during_op() {
     let release = Arc::new(tokio::sync::Notify::new());
     let volume = Arc::new(BlockingVolume {
         name: volume_id.clone(),
-        root: PathBuf::from("/"),
         started: Arc::clone(&started),
         release: Arc::clone(&release),
     });
@@ -244,8 +268,8 @@ async fn rename_managed_marks_nonroot_volume_busy_during_op() {
     let ops = Operations::clone(&engine);
     let handle = tokio::spawn(async move {
         ops.rename_managed(
-            PathBuf::from("/old"),
-            PathBuf::from("/new"),
+            app_path!("/old").to_owned(),
+            crate::testing::rename_target(app_path!("/new")),
             false,
             vid,
             Initiator::User,
@@ -335,11 +359,14 @@ async fn copying_store(
             .with_renames_by_copy()
             .with_space_info(10_000_000, 10_000_000),
     );
-    volume.create_directory(Path::new("/a")).await.unwrap();
-    volume.create_directory(Path::new("/a/foo")).await.unwrap();
+    volume.create_directory(app_path!("/a")).await.unwrap();
+    volume.create_directory(app_path!("/a/foo")).await.unwrap();
     for n in 0..files {
         volume
-            .create_file(&PathBuf::from(format!("/a/foo/f{n:03}.txt")), b"xy")
+            .create_file(
+                AppPath::from_normalized(&format!("/a/foo/f{n:03}.txt")).expect("canonical"),
+                b"xy",
+            )
             .await
             .unwrap();
     }
@@ -359,8 +386,8 @@ async fn a_rename_that_copies_starts_a_move_instead_of_calling_rename() {
 
     let result = engine
         .rename_managed(
-            PathBuf::from("/a/foo"),
-            PathBuf::from("/a/bar"),
+            app_path!("/a/foo").to_owned(),
+            crate::testing::rename_target(app_path!("/a/bar")),
             false,
             volume_id,
             Initiator::User,
@@ -371,7 +398,7 @@ async fn a_rename_that_copies_starts_a_move_instead_of_calling_rename() {
         matches!(result, Err(MutationError::Unexpected { .. })),
         "routed to the move starter, never to `rename`: {result:?}"
     );
-    assert!(volume.exists(Path::new("/a/foo/f000.txt")).await, "nothing moved");
+    assert!(volume.exists(app_path!("/a/foo/f000.txt")).await, "nothing moved");
 }
 
 /// F2 hears what a copying rename carries, and whether to confirm it first.
@@ -404,7 +431,7 @@ async fn the_validity_check_reports_the_move_a_copying_rename_runs_as() {
 
     let plain_id = unique("plain-validity");
     let plain = Arc::new(cmdr_fs::volume::InMemoryVolume::new(&plain_id));
-    plain.create_directory(Path::new("/a/foo")).await.unwrap();
+    plain.create_directory(app_path!("/a/foo")).await.unwrap();
     engine.volumes().register(&plain_id, plain as Arc<dyn Volume>);
     let one_call = engine
         .check_rename_validity_impl("/a".into(), "foo".into(), "bar".into(), plain_id)
@@ -463,7 +490,7 @@ async fn a_batch_where_a_rename_copies_runs_as_one_move() {
 
     let engine = TestOperations::new();
     let (volume_id, volume) = copying_store(&engine, "copy-batch", 2).await;
-    volume.create_file(Path::new("/a/note.txt"), b"n").await.unwrap();
+    volume.create_file(app_path!("/a/note.txt"), b"n").await.unwrap();
     let mut rows = Vec::new();
     for (id, from, to) in [("1", "/a/foo", "/a/bar"), ("2", "/a/note.txt", "/a/memo.txt")] {
         rows.push(BulkRenameRow {
@@ -497,10 +524,10 @@ async fn a_batch_where_a_rename_copies_runs_as_one_move() {
         "{:?}",
         events.errors.lock_ignore_poison()
     );
-    assert!(volume.exists(Path::new("/a/bar/f001.txt")).await);
-    assert!(volume.exists(Path::new("/a/memo.txt")).await);
-    assert!(!volume.exists(Path::new("/a/foo")).await);
-    assert!(!volume.exists(Path::new("/a/note.txt")).await);
+    assert!(volume.exists(app_path!("/a/bar/f001.txt")).await);
+    assert!(volume.exists(app_path!("/a/memo.txt")).await);
+    assert!(!volume.exists(app_path!("/a/foo")).await);
+    assert!(!volume.exists(app_path!("/a/note.txt")).await);
 }
 
 /// A swap in a batch that runs as a move stays where it is, and the start
@@ -511,8 +538,8 @@ async fn a_batch_as_a_move_reports_the_swaps_it_left_out() {
 
     let engine = TestOperations::new();
     let (volume_id, volume) = copying_store(&engine, "copy-batch-swap", 1).await;
-    volume.create_directory(Path::new("/a/bar")).await.unwrap();
-    volume.create_file(Path::new("/a/note.txt"), b"n").await.unwrap();
+    volume.create_directory(app_path!("/a/bar")).await.unwrap();
+    volume.create_file(app_path!("/a/note.txt"), b"n").await.unwrap();
     let mut rows = Vec::new();
     for (id, from, to) in [
         ("1", "/a/foo", "/a/bar"),
@@ -584,7 +611,7 @@ impl Volume for CaseFoldingVolume {
     fn name(&self) -> &str {
         self.inner.name()
     }
-    fn root(&self) -> &Path {
+    fn root(&self) -> &AppPath {
         self.inner.root()
     }
     fn as_any(&self) -> &dyn std::any::Any {
@@ -592,24 +619,24 @@ impl Volume for CaseFoldingVolume {
     }
     fn list_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
         self.inner.list_directory(path, on_progress)
     }
     fn get_metadata<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
-            let (Some(dir), Some(asked)) = (path.parent(), path.file_name().and_then(|n| n.to_str())) else {
+            let (Some(dir), Some(asked)) = (path.parent(), path.file_name()) else {
                 return self.inner.get_metadata(path).await;
             };
             let entries = self.inner.list_directory(dir, None).await?;
             let found = entries
                 .into_iter()
                 .find(|entry| entry.name.eq_ignore_ascii_case(asked))
-                .ok_or_else(|| VolumeError::NotFound(path.display().to_string()))?;
+                .ok_or_else(|| VolumeError::NotFound(path.as_str().to_string()))?;
             Ok(FileEntry {
                 name: asked.to_string(),
                 ..found
@@ -630,8 +657,8 @@ impl Volume for CaseFoldingVolume {
 async fn a_case_only_rename_on_a_case_insensitive_volume_is_not_a_conflict() {
     let volume_id = unique("case-folding");
     let inner = cmdr_fs::volume::InMemoryVolume::new(&volume_id);
-    inner.create_directory(Path::new("/share")).await.unwrap();
-    inner.create_file(Path::new("/share/c.txt"), b"abcd").await.unwrap();
+    inner.create_directory(app_path!("/share")).await.unwrap();
+    inner.create_file(app_path!("/share/c.txt"), b"abcd").await.unwrap();
     let engine = TestOperations::new();
     engine
         .volumes()
@@ -655,9 +682,9 @@ async fn a_case_only_rename_on_a_case_insensitive_volume_is_not_a_conflict() {
 async fn a_case_only_rename_onto_a_real_sibling_is_still_a_conflict() {
     let volume_id = unique("case-sensitive");
     let volume = Arc::new(cmdr_fs::volume::InMemoryVolume::new(&volume_id));
-    volume.create_directory(Path::new("/share")).await.unwrap();
-    volume.create_file(Path::new("/share/c.txt"), b"abcd").await.unwrap();
-    volume.create_file(Path::new("/share/C.txt"), b"other!").await.unwrap();
+    volume.create_directory(app_path!("/share")).await.unwrap();
+    volume.create_file(app_path!("/share/c.txt"), b"abcd").await.unwrap();
+    volume.create_file(app_path!("/share/C.txt"), b"other!").await.unwrap();
     let engine = TestOperations::new();
     engine.volumes().register(&volume_id, volume as Arc<dyn Volume>);
 
@@ -669,4 +696,83 @@ async fn a_case_only_rename_onto_a_real_sibling_is_still_a_conflict() {
     assert!(check.has_conflict, "{check:?}");
     assert!(!check.is_case_only_rename, "`C.txt` is a different file: {check:?}");
     assert_eq!(check.conflict.map(|c| c.size), Some(6));
+}
+
+/// The rename itself checks the destination's rules, so a caller that skipped
+/// the validity check (an agent's rename) meets them too: `..` is refused before
+/// any I/O, and `CON` on a share lands (Samba lists it back mangled, which the
+/// editors warn about; nothing is lost).
+#[tokio::test]
+async fn the_rename_itself_applies_the_shares_rules() {
+    use cmdr_fs::validation::ValidationError;
+    use cmdr_fs::volume::{BackendKind, InMemoryVolume};
+
+    let engine = TestOperations::new();
+    let volume_id = unique("reserved-rename");
+    let volume = Arc::new(InMemoryVolume::new(&volume_id).with_backend_kind(BackendKind::Smb));
+    volume.create_directory(app_path!("/docs")).await.unwrap();
+    volume.create_file(app_path!("/docs/notes.txt"), b"hi").await.unwrap();
+    engine
+        .volumes()
+        .register(&volume_id, Arc::clone(&volume) as Arc<dyn Volume>);
+
+    // A `.` or `..` new name has no rename target at all: the one door refuses its text
+    // before a typed reading could fold `/docs/.` into `/docs` (#1229).
+    for text in ["/docs/..", "/docs/."] {
+        let refused = RenameTarget::read(text, |t| {
+            AppPathBuf::parse(t, app_path::PathFlavor::Posix).map_err(|_| MutationError::NameEmpty)
+        });
+        assert!(
+            matches!(
+                refused,
+                Err(MutationError::NameNotAllowed {
+                    reason: ValidationError::DotName
+                })
+            ),
+            "{text}: {refused:?}"
+        );
+    }
+    assert!(volume.exists(app_path!("/docs/notes.txt")).await, "the file stayed put");
+
+    let taken = engine
+        .rename_managed(
+            app_path!("/docs/notes.txt").to_owned(),
+            crate::testing::rename_target(app_path!("/docs/CON")),
+            false,
+            volume_id,
+            Initiator::Agent,
+        )
+        .await;
+    assert!(taken.is_ok(), "{taken:?}");
+    assert!(volume.exists(app_path!("/docs/CON")).await, "the rename landed");
+}
+
+/// F2 on an SMB share takes a Windows device name (the editor warns), and
+/// refuses `.` and `..` everywhere, up front (#1229).
+#[tokio::test]
+async fn the_validity_check_takes_a_reserved_name_and_refuses_dot_names() {
+    use cmdr_fs::validation::ValidationError;
+    use cmdr_fs::volume::{BackendKind, InMemoryVolume};
+
+    let engine = TestOperations::new();
+    for backend in [BackendKind::Smb, BackendKind::Sftp] {
+        let volume_id = unique("reserved-name");
+        let volume = InMemoryVolume::new(&volume_id).with_backend_kind(backend);
+        volume.create_directory(app_path!("/docs")).await.unwrap();
+        volume.create_file(app_path!("/docs/notes.txt"), b"hi").await.unwrap();
+        engine
+            .volumes()
+            .register(&volume_id, Arc::new(volume) as Arc<dyn Volume>);
+
+        let check = |name: &str| {
+            engine.check_rename_validity_impl("/docs".into(), "notes.txt".into(), name.into(), volume_id.clone())
+        };
+        let reserved = check("con.txt").await.priced(|_| false);
+        assert!(reserved.valid, "{backend:?}: {reserved:?}");
+        for dots in [".", ".."] {
+            let refused = check(dots).await.priced(|_| false);
+            assert!(!refused.valid, "{backend:?} {dots:?}: {refused:?}");
+            assert_eq!(refused.error, Some(ValidationError::DotName), "{backend:?}");
+        }
+    }
 }

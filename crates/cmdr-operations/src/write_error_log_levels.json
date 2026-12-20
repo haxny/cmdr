@@ -214,7 +214,7 @@
       "error": {
         "type": "invalid_name",
         "path": "/Volumes/USB-STICK (FAT32)/notes: draft?.md",
-        "message": "FAT32 file names can’t contain : or ?"
+        "message": "FAT32 filenames can’t contain : or ?"
       }
     },
     {
@@ -223,6 +223,13 @@
         "type": "io_error",
         "path": "/Volumes/archive/media/photos/2026",
         "message": "os error 60: Operation timed out"
+      }
+    },
+    {
+      "level": "warn",
+      "error": {
+        "type": "links_not_supported",
+        "path": "/Volumes/USB/projects/current"
       }
     },
     {
@@ -397,6 +404,20 @@
       "error": {
         "type": "source_changed",
         "path": "s3://AKIAIOSFODNN7EXAMPLE@nbg1.your-objectstorage.com:443/team-docs/2026/budget.xlsx"
+      }
+    },
+    {
+      "level": "warn",
+      "error": {
+        "type": "folder_holds_unlisted_items",
+        "path": "s3://AKIAIOSFODNN7EXAMPLE@s3.eu-west-1.amazonaws.com:443/family-photos/2019/exports"
+      }
+    },
+    {
+      "level": "warn",
+      "error": {
+        "type": "cant_tell_if_same_file",
+        "path": "D:/Shared/test_user_1/notes.txt"
       }
     },
     {

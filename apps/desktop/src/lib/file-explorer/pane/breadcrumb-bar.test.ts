@@ -7,7 +7,8 @@
  * - a segment click navigating to that ancestor without surfacing a rejection,
  * - the context menu passing eject info only for an ejectable volume,
  * - the volume switch: the new path is committed and loaded, disk-space watching
- *   follows the NEW volume, network and device-only MTP targets skip the load,
+ *   follows the NEW volume, the Servers list loads like any listing, a
+ *   device-only MTP target skips the load,
  *   and a disk image gets no space poll at all.
  */
 import { describe, it, expect, vi, beforeEach, onTestFinished, type Mock } from 'vitest'
@@ -33,6 +34,13 @@ vi.mock('#lib/shortcuts/index.js', () => ({ boundShortcuts: () => boundCombos })
 vi.mock('../navigation/eject-predicate', () => ({ isVolumeEjectable: eject.isVolumeEjectable }))
 vi.mock('#lib/mtp/index.js', () => ({ getMtpDisplayPath: mtp.getMtpDisplayPath }))
 vi.mock('#lib/stores/volume-store.svelte.js', () => ({ getVolumes: volumeStore.getVolumes }))
+vi.mock('../network/network-store.svelte', () => ({
+  getNetworkHosts: () => [
+    { id: 'testnas-id', name: 'Testnas', hostname: 'testnas.local', port: 445, source: 'discovered' },
+  ],
+  setListedAccount: vi.fn(),
+  getResolvedShareListHost: () => undefined,
+}))
 
 import { breadcrumbDisplayPath, createBreadcrumbHandlers, type BreadcrumbHandlerDeps } from './breadcrumb-bar'
 
@@ -41,16 +49,33 @@ describe('breadcrumbDisplayPath', () => {
     vi.clearAllMocks()
   })
 
-  it('reads a drive or share volume from its root down, on Windows', () => {
+  it("reads a server place's root as its root, its spelling without the root's `/` included", () => {
+    const root = 's3://test_key_1@s3.example.com:443/'
+    const input = { userHomePath: '/Users/test_user_1', isSearchResultsView: false, searchLabel: undefined }
+    const at = (currentPath: string) =>
+      breadcrumbDisplayPath({ ...input, currentPath, volumeId: 's3-x', volumePath: root })
+    expect(at(root)).toBe('/')
+    // The bucket list's `..` once landed here, and the bar read `s3:/s3.example.com:443`.
+    expect(at('s3://test_key_1@s3.example.com:443')).toBe('/')
+    expect(at(`${root}bucket_1`)).toBe('bucket_1')
+  })
+
+  it('reads a drive or share volume like Explorer, from its root down, on Windows', () => {
     onTestFinished(withPlatform('windows'))
     const input = { userHomePath: 'C:/Users/test_user_1', isSearchResultsView: false, searchLabel: undefined }
     expect(
       breadcrumbDisplayPath({ ...input, currentPath: 'C:/Users/test_user_1', volumeId: 'c', volumePath: 'C:/' }),
-    ).toBe('/Users/test_user_1')
-    expect(breadcrumbDisplayPath({ ...input, currentPath: 'C:/', volumeId: 'c', volumePath: 'C:/' })).toBe('/')
+    ).toBe('C:/Users/test_user_1')
+    expect(breadcrumbDisplayPath({ ...input, currentPath: 'C:/', volumeId: 'c', volumePath: 'C:/' })).toBe('C:\\')
+    expect(breadcrumbDisplayPath({ ...input, currentPath: 'C:/Windows', volumeId: 'c', volumePath: 'C:/' })).toBe(
+      'C:/Windows',
+    )
     expect(
       breadcrumbDisplayPath({ ...input, currentPath: '//nas/media/x', volumeId: 'u', volumePath: '//nas/media/' }),
-    ).toBe('/x')
+    ).toBe('\\\\nas\\media/x')
+    expect(
+      breadcrumbDisplayPath({ ...input, currentPath: '//nas/media/', volumeId: 'u', volumePath: '//nas/media/' }),
+    ).toBe('\\\\nas\\media')
   })
 
   it('replaces the home prefix with `~` on the root volume', () => {
@@ -186,6 +211,15 @@ describe('breadcrumbDisplayPath', () => {
       }),
     ).toBe('Search')
   })
+
+  it('names a server’s share list by the server’s friendly name, not its path’s key', () => {
+    const shareList = { volumeId: 'network', volumePath: 'smb://', userHomePath: '', isSearchResultsView: false }
+    expect(breadcrumbDisplayPath({ ...shareList, currentPath: 'smb://testnas', searchLabel: undefined })).toBe(
+      'Testnas',
+    )
+    // A server the discovery state doesn't hold reads as its key.
+    expect(breadcrumbDisplayPath({ ...shareList, currentPath: 'smb://attic', searchLabel: undefined })).toBe('attic')
+  })
 })
 
 describe('createBreadcrumbHandlers', () => {
@@ -268,9 +302,17 @@ describe('createBreadcrumbHandlers', () => {
       expect(calls.loadDirectory).toHaveBeenCalledWith('/Volumes/Ext/photos')
     })
 
-    it('skips the load for the network volume', () => {
-      createBreadcrumbHandlers(deps).handleVolumeChange({ volumeId: 'network', volumePath: '/', targetPath: '/' })
-      expect(calls.loadDirectory).not.toHaveBeenCalled()
+    // Regression: picking Servers in the switcher from a share list left the share's rows
+    // under the Servers columns. The pane commits `smb://` itself, so `path-sync.ts` sees
+    // no change and nothing else loads it.
+    it('loads the Servers list, a listing like any other', () => {
+      createBreadcrumbHandlers(deps).handleVolumeChange({
+        volumeId: 'network',
+        volumePath: 'smb://',
+        targetPath: 'smb://',
+      })
+      expect(calls.setCurrentPath).toHaveBeenCalledWith('smb://')
+      expect(calls.loadDirectory).toHaveBeenCalledWith('smb://')
     })
 
     it('skips the load for a device-only MTP target, which needs connecting first', () => {

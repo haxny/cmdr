@@ -80,12 +80,12 @@ it. The user's review, preflight's live re-check, and apply's re-check are the s
 `plan.rs::check_plan` (behind `build_draft`, which only supplies the app's volume facts, ledger, and volumes) runs, in
 order:
 
-1. **Each row on its own** (`rows.rs::own_problem`, no I/O): a plain full path (`rows.rs::is_plain_path`: no relative
-   path, no empty, `.`, or `..` segment, so one folder can't be spelled two ways past the one-folder check), not inside
+1. **Each row on its own** (`rows.rs::own_problem`, no I/O): a plain full path (`rows.rs::is_plain_path`: `/a/b`, a scheme URL, or
+   on Windows a drive row `C:/a/b` with no `\`; no relative path, no empty, `.`, or `..` segment, so one folder can't be spelled two ways past the one-folder check), not inside
    an archive, a repo's history, or a backup's snapshots, and a valid new name.
 2. **Across rows**: one `volumeId`, one folder, no repeated source, no repeated name. The volume and folder are the ones
    MOST rows name (`rows.rs::most_common`), so one stray row is the one refused, ❌ not the 39 that agree. A repeated
-   source is keyed by the same fold as a repeated name (`destination_key` on the file name): on a case-insensitive disk
+   source is keyed by the same fold as a repeated name (`destination_key` on the filename): on a case-insensitive disk
    `A.png` and `a.png` are one file, and two rows for it would reach the review as two renames, one bound to fail at
    apply (preflight has no file-identity dedupe). The cost, on a case-sensitive disk, is that two files differing only
    in case can't share one plan; the refusal names the row.
@@ -138,6 +138,11 @@ placed, the store isn't there) stay their own shape: there's no row to name.
 
 - **A stopped check answers `PreflightStopped`, ❌ never a partial row list**: everything apply trusts comes from an outcome that saw every allowed row, and an acceptance recorded after a stop could overwrite the newer check's.
 - **`LOCAL_SCANS` bounds the abandoned threads.** A stopped local scan holds its pool thread until its stat returns, so a dead mount could otherwise collect them. A remote scan awaits instead and holds no thread.
+- **The folder's name rules are a preflight check, not a plan one** (#1229). The plan boundary checks POSIX shape only
+  (`validate_destination_name`), since the rules are the destination's; preflight asks `Operations::name_rules_at` once
+  per check (2 s, POSIX past it) and blocks a row the folder refuses (`NameNotAllowed`: too long in its unit, or a
+  character its driver refuses) or warns on one it takes but won't keep portable (`NotPortable`). Apply's engine run
+  checks again (`cmdr-operations`' `rename/bulk.rs::refused_rows`), so a skipped preflight can't land a refused name.
 - **Cmdr's own database not answering is not an expired review.** It surfaces as `StoreUnavailable`, so the review offers Check again rather than telling the user to throw the plan away. The same goes for `ReviseRefusal` and for apply's `Unexpected`.
 
 Frontend half: `apps/desktop/src/lib/ask-cmdr/DETAILS.md` § A check with no time limit.

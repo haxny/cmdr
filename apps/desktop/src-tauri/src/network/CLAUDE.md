@@ -6,14 +6,16 @@ Frontend: `apps/desktop/src/lib/servers/CLAUDE.md` and `apps/desktop/src/lib/fil
 
 ## Module map
 
-SMB (discovery, share listing with CLI fallbacks, mounting through `mod.rs::mount_share`, OS-mount → direct upgrade at
-launch, on mount, and on pane open), SFTP, WebDAV, S3, and NFS (host keys, a saved-server store each, ❗ one entry per
+SMB (discovery, share listing with CLI fallbacks, mounting through `mod.rs::mount_share`, the OS-mount → direct
+upgrade), SFTP, WebDAV, S3, and NFS (host keys, a saved-server store each, ❗ one entry per
 PLACE for S3 and NFS, a `*_volume_wiring.rs` that dials and registers), and their shared seams (`connect_wiring.rs`,
 `server_list_file.rs`, `saved_server_fields.rs`, `one_shot_credentials.rs`, `credential_store.rs`). Every typed event:
-`events.rs`.
+`events.rs`. Share lists: `share_list_volume.rs` (❗ only a pane's open dials, #324); Servers rows:
+`servers_listing.rs`, live via `servers_relist.rs`.
 
 ## Must-knows
 
+- **A share list or a bare mount reads the password via `keychain::read_server_credentials_once`**: once per server.
 - **A secret reaches a dial through `SecretOffer` or the store, ❌ never a `password` param.** `remember: false` writes
   nothing (`one_shot_credentials.rs`).
 - **Key everything by `(host, port, username)`**, ❌ never the host alone; a trusted host KEY keys
@@ -31,14 +33,13 @@ PLACE for S3 and NFS, a `*_volume_wiring.rs` that dials and registers), and thei
   `on_superseded`; ❌ never a bare overwrite or `on_unmount`, which cuts in-flight transfers. An EDIT to a connected
   SFTP/WebDAV place shares its session instead: `live_server_edit.rs` (`DETAILS.md` § "Editing a connected place").
 - **Drop a place's session through `commands::servers::disconnect_place_inner`, ❌ never a wiring's own `disconnect`**:
-  it emits the `VolumeUnmounted` that sends a pane standing on the place home. Eject routes here too, so a server
-  detaches from the chip, the switcher, and MCP the same way.
+  it emits the `VolumeUnmounted` that sends a pane standing on the place home. Eject routes here too.
 - **Decide at ACT time**: re-check `is_already_direct` and the per-share switch (`direct_connection_enabled`) under
   `lock_volume_upgrade`, right before connecting. ❗ Every auto upgrade dials through `register_smb_volume`, or the
   switch does nothing (`DETAILS.md` § "The per-share direct-connection switch"), and passes a `FallbackNotice`:
   `Announce` only when someone is watching the share.
 - **Build every SMB kernel-mount volume through `smb_mount_gate::{mount_volume, os_mount_volume}`**, ❌ never a bare
-  `LocalPosixVolume::on_mount(.., SmbShare, ..)`: under "Always require SMB encryption" that bypass browses an
+  `volumes::local_volume_on_mount(.., SmbShare)`: under "Always require SMB encryption" that bypass browses an
   unencrypted mount (`DETAILS.md` § "Requiring SMB encryption").
 - **A mount's volume ID and anchor come off ONE `statfs` row** (`identity_from_statfs`), ❌ never derived apart. Every
   mount read on an async path is bounded (`MOUNT_READ_LIMIT`).

@@ -183,6 +183,15 @@ history the loop finds purged) the resume bumps `current_epoch`: the rows stay c
 read side renders them stale rather than current. ❌ Never on the walk path — a bump right after a walk would mark rows
 stale that were written a second ago.
 
+**A rebuild watches from now.** `TruncateData` drops `meta.last_event_id` with the rows (`writer/entries.rs`
+`handle_truncate_data`), first, so a death part-way leaves rows without a replay point, ❌ never an empty index with
+one. The position says "these rows are current up to here". Kept, the first branch watch after a phased rebuild on the
+boot disk (which replays any distance, below) replayed 730M ids of FSEvents history into the empty index the walk was
+filling anyway: 7.35M events, the 5M backlog cap, and a forced 675 s full reconcile (dev log, 2026-11-19, #1296). All
+three truncating paths (full scan, network scan, phased rebuild) go through that one handler, so none can carry a stale
+point over, and `replay_point` reads its absence as "from now" and records it. Pinned by
+`writer/tests.rs::truncate_drops_the_replay_point_with_the_rows`.
+
 **How a resume tells purged history apart depends on what the stream sees** (`branch_watch.rs::replay_from`). On the
 boot disk the stream sees every write, so it replays across any id distance and the loop judges the FIRST event
 (`LiveConfig::history_check` → `history_was_purged`, the same test the cold-start replay runs), bumping the epoch before
@@ -239,7 +248,7 @@ branches are exactly as stale as its scanned index, which loads Stale on every l
 change-notify translator (`../transports/smb/`) writes through the volume's writer unfiltered, so a cover walk on a
 share races it the way a local walk used to race the local loop.
 
-## Platform split: why Linux watches branches and macOS watches the volume
+## Platform split: why Linux watches branches and macOS and Windows watch the volume
 
 `DriveWatcher` is one struct over a `WatcherBackend` the OS picks in `watcher/platform/`: `macos.rs` (FSEvents, and a
 test root on the scripted fake journal, `watcher/fake_journal.rs`), and `notify_backend.rs`, which Linux and Windows
@@ -250,13 +259,37 @@ On macOS a branch watch is one FSEvents stream over the VOLUME ROOT plus the sco
 per directory below its root, and rooting it at the volume is what makes `sinceWhen` replay the whole journal — a branch
 added last session would otherwise have no history to replay. `watch_branch` is a no-op.
 
+On Windows a branch watch is one recursive `ReadDirectoryChangesW` over the VOLUME ROOT, and `watch_branch` is a no-op,
+as on macOS (`WATCHES_VOLUME_ROOT` in `watcher/platform/notify_backend.rs`). A recursive watch is one directory handle
+and one pending read for its whole subtree, so the root costs what any branch costs. A watch per branch was the cause of
+#1353: a phased index of `C:` walks thousands of branches, so a second launch on that index armed about 16,000 watches
+(33,000 handles), a change under nested watches was reported by each, every `watch_branch` parked a blocking-pool thread
+on the watcher's lock until the pool hit tokio's 512-thread cap (550 threads in all), and every other blocking read in
+the app (the 2 s volume reads) queued behind them and timed out (verified on Windows 10 22H2, the builder, 2026-11-22).
+The open handles also refuse renaming any folder ABOVE a watched one ("Access is denied", same machine and day, a plain
+`CreateFileW` the way `notify` opens a watch); a handle on the volume root blocks nothing the user can rename.
+
+What the root costs instead: the whole drive's churn reaches the loop, and the scope discards what's outside the
+branches with one map lookup per path component (`BranchWatch::admit`). Cmdr's own database and log writes land inside
+walked ground when the data dir does; the per-file live throttle bounds that loop to one write per file per minute, as
+on macOS (`../reconcile/reconciler/throttle.rs`). An overflow re-walks every branch (§ "When the OS drops events" below;
+the USN journal that would say where is #1364). A read error ends the one watch silently, and its handle vetoes "Safely
+remove" (#1363).
+
 On Linux `notify`'s recursive mode registers ONE inotify watch per directory against `max_user_watches` (8,192 by
 default on many distributions), so `start_branches` watches the covered branches themselves and `watch_branch` adds each
 new one to the RUNNING watcher (which `notify` supports, so no stream restart per walk). The registration walks the
 branch adding watches, slow enough on a big tree to matter, so it runs on a blocking task rather than on the search
-thread holding the registry lock. The window that opens is one the branch is being WALKED across, and its events buffer
+thread holding the registry lock: ONE task, draining every branch asked for while it runs (`PendingWatches`), ❌ never a
+task per branch, which is what filled the blocking pool on Windows. The drain's "running" mark comes down however the
+drain ends (a panic too, through `Drain`'s drop), else every later branch would wait on a drain that's gone; a stopped
+watcher drops what's still queued. The window that opens is one the branch is being WALKED across, and its events buffer
 until the walk ends either way. ❌ Don't unify these by watching the volume root on Linux: it spends the machine's watch
 budget on ground we don't answer for, and fails outright on a big tree.
+
+That registration walk never follows a link (`Config::with_follow_symlinks(false)`; `notify` defaults to following).
+Following would let one link to `/` in a branch (a Wine prefix's `dosdevices/z:`) arm the whole disk and exhaust
+`max_user_watches`, and the scanner doesn't descend links, so the watch matches what the index holds (#1538).
 
 A branch inotify refuses (a path that's gone) is skipped with a warning, and `start_branches` fails only when it watched
 nothing at all. It used to fail on the first refusal, so one stale branch left every live one unwatched: a drive renamed
@@ -278,10 +311,16 @@ storm bounds and its own status, and the first one already has both.
   ones are counted into the drive's tooltip until the next sweep. A branch-watched volume queues each branch on the
   throttled single-flight drain. A burst of overflows merges to one anchor per root per flush, since the loop dedups by
   path. This backend used to skip the event as a non-mutation, so the index drifted with no log line (#1105).
-- **`ReadDirectoryChangesW`**: nothing reaches us. `notify` ignores the completion's byte count, so a notification that
-  overflowed its 16 KiB buffer reads as an empty batch (#1128). The translation handles `Flag::Rescan` from any backend,
-  so it works the day `notify` sets it on Windows. (All three verified against the source of `notify` 8.2.1, the locked
-  version, 2026-11-12.)
+- **`ReadDirectoryChangesW`**: a read that overflowed its buffer completes with zero bytes or `ERROR_NOTIFY_ENUM_DIR`,
+  which the vendored `notify` turns into `Flag::Rescan` (`vendor/notify/CMDR-PATCH.md`, #1128). Its one watch is the
+  volume root, so the anchor is the root, re-anchored onto every branch on a branch-watched volume: one overflow
+  re-walks all walked ground, each branch at most once per its throttle window. The 64 KiB buffer is what keeps that
+  rarer: a burst of about 3,800 files copied and deleted on `C:` overflowed 16 KiB and not 64 KiB, and an idle `C:`
+  carried 0.2 events/s (Windows 10 22H2, the builder, two `FileSystemWatcher`s side by side, 2026-11-22). In the app
+  with an index walk holding both cores, the same burst overflowed 64 KiB three times in 2 s, merged into one round: 25
+  branch reconciles, 172 ms (19 walked branches; it scales with walked ground; same machine and day, debug build of
+  `b5eb63c64f`). The USN journal is the fix that removes it (#1364). (FSEvents and inotify verified against the source
+  of `notify` 8.2.1, 2026-11-12.)
 
 ❌ Don't route an OS overflow through `overflow_flag`. That flag means OUR bridge dropped events (the FSEvents channel);
 the `notify` bridge is unbounded and never sets it. Its recovery is a whole-volume rescan with no window, which a tree
@@ -289,6 +328,65 @@ that overflows during every scan would repeat back to back.
 
 An anchor that arrives DURING a scan is kept, on every OS: see the rescan doc's § "An anchor that arrives during a
 scan".
+
+### When the OS ends the watch
+
+A `ReadDirectoryChangesW` watch can end while its volume stays registered: a read error (a pulled drive, a detached VHD,
+a dropped `subst` target), a re-arm the OS refuses, or the watched root itself going away. The vendored `notify` reports
+each, then unwatches (`vendor/notify/CMDR-PATCH.md`). The index used to log the error at `debug` and keep reading a
+channel nothing would write to again, so the drive's index read live and stopped changing for the session (#1363).
+
+**Decision: a watch the OS ended is the watch's END, said in a typed way, and the lifecycle re-arms it.** **Why**: the
+loop sits below the registry and can't restart its own watcher (§ "A loop needing a rescan SAYS so" in `CLAUDE.md`), and
+re-arming inside the backend races the vendored backend's own queued unwatch of the same path.
+
+- **The backend** (`watcher/platform/notify_backend/forward.rs`): on Windows (`ROOT_LOSS_ENDS_THE_WATCH`) an `Err`, or a
+  `Remove` naming a watched root, raises `ended_flag` and returns, which drops the sender and closes the channel. The
+  flag goes up FIRST, so a loop that sees the close always sees why. ❌ A root's removal is never forwarded: the root of
+  a whole-volume watch is the volume, and its row going would empty the index of a drive that may only be unplugged.
+  Linux keeps logging its errors: inotify's name a subdirectory it couldn't watch, and a removed branch root is an
+  ordinary removal.
+- **The loop** (`event_loop/live.rs`): a close with the flag up returns `LiveLoopEnd::WatchLost`; with it down, a stop.
+- **A watcher that fails to START counts too, on Windows** (`watcher::a_failed_start_is_a_lost_watch`): the vendored
+  `notify` fails `watch` when the first read is refused, `start_scan` hands the loop an already-raised flag, and the
+  loop ends `WatchLost` once its scan does, so a refused restart retries through the backoff instead of leaving the
+  volume unwatched. macOS and Linux keep "scan without a watcher".
+- **The lifecycle** (`../lifecycle/manager/watch_rearm.rs`, through `after_live_loop`) catches up the way a launch
+  would, since nothing watched in between and `notify` keeps no journal:
+  - **It re-arms only the LOST watch.** Each attempt first checks the manager still has no watcher or the dead one (its
+    `ended_flag` up) and that no walk owns the volume. A "Rescan now" or a replugged drive during the wait brings up a
+    healthy watcher, and retiring it would leave the volume unwatched for the session (or rescan it for nothing).
+  - A whole-watched volume rescans through `cover_or_scan` (which starts a fresh watcher); a branch-watched one
+    re-watches its branches with `resuming`, so its rows render stale. Whether it was branch-watched is read once, at
+    the first attempt: retiring the watcher clears the manager's flag.
+  - **A drive that left is the removal notice's, not this timer's.** Windows' device notifications
+    (`apps/desktop/src-tauri/src/volumes/platform/windows/watcher/`) unregister a pulled or safely removed drive, and
+    the shared unmount handler stops its index (`Index::stop_removable_volume`), which cancels the re-arm's wait. A
+    replug doesn't restart it: indexing a non-boot drive again is the user's call (`../lifecycle/DETAILS.md` § "What a
+    launch deliberately does NOT start").
+  - **A root that doesn't answer while its drive is still listed** (`Path::is_dir` is false on any error: a locked
+    BitLocker volume, a transient I/O failure, a `subst` target deleted under its letter) marks the rows stale once and
+    asks again on the next backoff step: no notice comes for any of these.
+  - A rescan refused because a walk holds the ground (`GroundBeingWalked`, `GroundBeingRewritten`), or a branch watch
+    that didn't start, retries the same way.
+  - **Backoff** (`RearmBackoff`, on the manager, so it goes with it): a watch whose live loop ran 10 min or more re-arms
+    at once; otherwise each attempt waits twice the last, from 30 s up to 30 min. ⚠️ Timed from the LOOP's start
+    (`LiveLoopEnd::WatchLost { lived }`), ❌ never from the last re-arm: a loop starts only once its scan ends, so a
+    scan longer than the window made every loss look healthy and rescanned a big drive back to back. One timer per wait,
+    dropped with the volume's work (its cancel token) or the runtime; nothing polls.
+- **macOS** never raises it: an FSEvents stream doesn't end while its volume is mounted, so `ended_flag` defaults to a
+  flag nobody sets.
+
+**Cells**: the classification and the loop end run on every OS (`watcher/platform/notify_backend/forward.rs` tests,
+`event_loop/tests/watch_lost.rs`); one Windows cell deletes a watched folder under a real `ReadDirectoryChangesW` watch
+and expects the end. The vendored refused-read path (`start_read` failing on a re-arm or a first read) has no reliable
+trigger on a hosted runner, so it's checked on real Windows: pull a USB stick or detach a VHD that's being indexed, and
+look for "the watch ended on a read error" and a "Watch re-arm" line; plug it back and look for the re-arm once the root
+answers.
+
+The open root handle no longer vetoes "Safely remove" of a removable drive (#1363 part 2): the app's drive watcher hears
+the removal query and stops the index first (`apps/desktop/src-tauri/src/volumes/DETAILS.md` § "Windows: drive arrival
+and removal").
 
 ## Data flow (live + replay)
 
@@ -472,6 +570,13 @@ onto a freed inode, so the pre-pass would FALSE-MATCH it as a move and re-home t
 unrelated file. Every local write path stores `inode: None` on such a `LocalExternal` volume, making
 `find_entry_by_inode` inert and every change fall back to the safe delete+create. The volume-level trust decision
 (`trust_inode` / `inodes_trustworthy`) is canonical in `../paths/DETAILS.md`.
+
+**Windows stores no inode at all** today: `std::fs::Metadata` carries no file id there (`cmdr_fs::file_identity`,
+`FileId::of` answers `None`; only the handle-opening `FileId::at` does), so the pre-pass is inert on every Windows
+volume, as on FAT. A rename arrives as two typeless events (`RENAMED_OLD_NAME`, `RENAMED_NEW_NAME`): the old path's row
+goes as a SUBTREE because the delete reads the row's own type, not the event's
+(`../reconcile/reconciler/events.rs:delete_for`), and the new folder lands unlisted and queues its walk. Correct, at the
+cost of re-walking a renamed folder; storing a file id from the scanner is what would make it a `MoveEntryV2`.
 
 **A trusted inode can still be RECYCLED.** ext4 and friends reuse a freed inode for a later create, so a stale row (its
 removal not yet applied) can carry the inode of a path that now sits INSIDE that row's own subtree, for example the old

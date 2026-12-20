@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use cmdr_operations::MutationError;
 use tauri::AppHandle;
 
-use super::PasteClipboardReply;
+use super::{ClipboardFiles, ClipboardFilesError, ClipboardIntent, PasteClipboardReply};
 
 #[cfg_attr(target_os = "macos", path = "macos.rs")]
 #[cfg_attr(target_os = "linux", path = "linux.rs")]
@@ -17,9 +17,29 @@ mod imp;
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 mod unsupported;
 
-const _: fn(AppHandle, Vec<PathBuf>) -> Result<(), String> = write_file_urls;
-const _: fn(AppHandle) -> Result<Vec<PathBuf>, String> = read_file_urls;
+#[cfg(any(target_os = "linux", target_os = "windows"))]
+mod arboard_text;
+
+/// A native path as the app path text the frontend works in (`AppPathBuf::from_native_unicode`),
+/// or its lossy text for a name no app path holds without an escape: macOS's and Linux's answer.
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+fn posix_app_text(native: &std::path::Path) -> String {
+    cmdr_fs::app_path::AppPathBuf::from_native_unicode(native)
+        .map(cmdr_fs::app_path::AppPathBuf::into_string)
+        .unwrap_or_else(|_| native.to_string_lossy().into_owned())
+}
+
+// The Windows Shell's file formats as bytes (`CF_HDROP`, `Preferred DropEffect`): pure, so every
+// OS's tests pin them.
+#[cfg(any(target_os = "windows", test))]
+mod shell_formats;
+
+const _: fn(AppHandle, Vec<PathBuf>, ClipboardIntent) -> Result<(), ClipboardFilesError> = write_file_urls;
+const _: fn(AppHandle) -> Result<ClipboardFiles, ClipboardFilesError> = read_file_urls;
 const _: fn(AppHandle) -> Result<Option<String>, String> = read_text;
+const _: fn(Vec<PathBuf>) = after_cut_paste;
+const _: fn(&std::path::Path) -> Option<String> = app_text;
+const _: fn(Vec<PathBuf>) -> Result<(), ClipboardFilesError> = drop_cut_mark;
 // An `async fn` doesn't coerce to a fn pointer, so this pin names its arguments and the output its
 // future resolves to.
 const _: fn(AppHandle) = |app| {
@@ -27,15 +47,32 @@ const _: fn(AppHandle) = |app| {
     resolves_to::<Result<PasteClipboardReply, MutationError>, _>(paste_as_file(app, None, String::new()));
 };
 
-/// Puts `paths` on the clipboard as files, and as their newline-joined text. Blocks until the
-/// OS answers.
+/// Puts `paths` (native, plain form) on the clipboard as files for `intent`, and as their text,
+/// one per line. Blocks until the OS answers, retrying a clipboard another app holds open, so
+/// the command runs it off the async runtime (`spawn_blocking`).
 pub(crate) use imp::write_file_urls;
 
-/// The files on the clipboard. Blocks until the OS answers.
+/// The files on the clipboard, and whether it marks them cut. Blocks as [`write_file_urls`] does.
 pub(crate) use imp::read_file_urls;
 
 /// The plain text on the clipboard, or `None` when there's none. Blocks until the OS answers.
 pub(crate) use imp::read_text;
+
+/// A paste moved every file the clipboard marked cut (`clipboard::cut_paste`): tells the source
+/// app the way it expects, and returns at once (the telling runs on its own thread). A no-op
+/// where the clipboard carries no cut mark (macOS, Linux).
+pub(crate) use imp::after_cut_paste;
+
+/// The app path the frontend works in for a native path the clipboard held, or `None` when it
+/// names no file for certain (Windows: a plain `C:\x\a.` or `C:\x\CON`, a device, `C:foo`).
+/// macOS and Linux keep a name no app path holds without an escape as its lossy text, as before
+/// typed crossings: it still names the file there, and a move refuses it typed.
+pub(crate) use imp::app_text;
+
+/// A cut Cmdr put on the clipboard (`paths`, from `state.rs`) stops reading as a cut, because a
+/// newer cut was refused: the next paste mustn't move the earlier files. Windows empties the
+/// clipboard when it still holds exactly that cut; macOS and Linux have no mark to drop.
+pub(crate) use imp::drop_cut_mark;
 
 /// Writes the clipboard's highest-intent non-file content (image, PDF, text) into `directory`
 /// as a new `pasted.<ext>` file, under the instant-mutation reply deadline.

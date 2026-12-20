@@ -18,6 +18,7 @@
 //! - **The same**: deleted again with the same non-recursive `delete` (a
 //!   folder's `delete_directory`), ❌ never escalated to a recursive one.
 
+use cmdr_fs::app_path::AppPath;
 use std::future::Future;
 use std::path::Path;
 use std::sync::Arc;
@@ -101,19 +102,21 @@ pub(super) async fn delete_entry(
     let volumes = [volume];
     let mut outages = 0;
     let mut pending = cut_off;
+    // The one crossing: `path` is the walk's `std::path` value until the walk is typed.
+    let path_app = AppPath::legacy_unchecked(path);
     loop {
         let (error, started_on) = match pending.take() {
             Some(failure) => failure,
             None => {
                 let started_on = StartedOn::now(&volumes);
-                match attempt(volume, state, path, listed, outages > 0).await {
+                match attempt(volume, state, &path_app, listed, outages > 0).await {
                     Ok(()) => return Ok(Removed::Deleted),
                     Err(AttemptStop::Changed) => return Err(EntryStop::Changed),
                     Err(AttemptStop::Failed(error)) => (error, started_on),
                 }
             }
         };
-        if outages == 0 && matches!(error, VolumeError::NotFound(_)) && is_gone(volume.as_ref(), path).await {
+        if outages == 0 && matches!(error, VolumeError::NotFound(_)) && is_gone(volume.as_ref(), &path_app).await {
             return Ok(Removed::AlreadyGone);
         }
         if matches!(error, VolumeError::Cancelled(_)) {
@@ -134,7 +137,7 @@ pub(super) async fn delete_entry(
 /// probe agrees nothing is there. A backend whose delete follows a link answers
 /// `NotFound` for a dangling one that's still there, and that link must stay
 /// reported, ❌ never counted as done. One request, only on the failure path.
-async fn is_gone(volume: &dyn Volume, path: &Path) -> bool {
+async fn is_gone(volume: &dyn Volume, path: &AppPath) -> bool {
     matches!(volume.entry_kind(path).await, Err(VolumeError::NotFound(_)))
 }
 
@@ -148,7 +151,7 @@ enum AttemptStop {
 async fn attempt(
     volume: &Arc<dyn Volume>,
     state: &Arc<WriteOperationState>,
-    path: &Path,
+    path: &AppPath,
     listed: Listed,
     after_wait: bool,
 ) -> Result<(), AttemptStop> {
@@ -184,7 +187,7 @@ enum Recheck {
 }
 
 /// Whether the entry at `path` is still the one the walk listed.
-async fn still_as_listed(volume: &dyn Volume, path: &Path, listed: Listed) -> Result<Recheck, VolumeError> {
+async fn still_as_listed(volume: &dyn Volume, path: &AppPath, listed: Listed) -> Result<Recheck, VolumeError> {
     let kind = match volume.entry_kind(path).await {
         Ok(kind) => kind,
         Err(VolumeError::NotFound(_)) => return Ok(Recheck::Gone),

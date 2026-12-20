@@ -115,6 +115,23 @@ pub fn parked_listing_arms() -> usize {
     crate::test_mode::parked_listing_arms()
 }
 
+/// How often this session asked for `address`'s share list since the last reset (a hostname or
+/// an IP), the evidence #324's E2E pins read (`network/share_listing_tally.rs`).
+#[cfg(feature = "playwright-e2e")]
+#[tauri::command]
+#[specta::specta]
+pub fn share_listing_asks(address: String) -> crate::network::share_listing_tally::ShareListingAsks {
+    crate::network::share_listing_tally::asks_for(&address)
+}
+
+/// Starts [`share_listing_asks`] from zero.
+#[cfg(feature = "playwright-e2e")]
+#[tauri::command]
+#[specta::specta]
+pub fn reset_share_listing_asks() {
+    crate::network::share_listing_tally::reset();
+}
+
 /// Whether `listing_id` has a live watch, so a spec can wait for the arm to land before
 /// expecting what its reconcile re-read brings in.
 #[cfg(feature = "playwright-e2e")]
@@ -169,6 +186,26 @@ pub fn force_agent_wake(folder: Option<String>, script: Option<String>) -> Resul
     }
     send_control(WakeControl::ForceWake(ForcedWake { only_folder: folder }));
     Ok(())
+}
+
+/// Holds (`true`) or releases (`false`) the "Tell me about this" AI take's E2E fake before its
+/// last delta, under `CMDR_E2E_ABOUT_VERDICT_PACE=<ms>,held`. `about-this-verdict.spec.ts`
+/// releases it to see a take finish, and re-arms it after.
+#[cfg(feature = "playwright-e2e")]
+#[tauri::command]
+#[specta::specta]
+pub fn hold_about_verdict(held: bool) {
+    crate::test_mode::set_about_verdict_held(held);
+}
+
+/// Holds (`true`) or releases (`false`) Ask Cmdr's tool calls before they run, so the i18n
+/// capture can photograph a round's lines in their running words (`i18n-capture-ask-cmdr-turns.ts`).
+/// A capture that holds them releases them in a `finally`.
+#[cfg(feature = "playwright-e2e")]
+#[tauri::command]
+#[specta::specta]
+pub fn hold_tool_calls(held: bool) {
+    crate::agent::chat::runtime::e2e_hold::set_held(held);
 }
 
 /// Stages one folder's activity for the proactive agent WITHOUT waking it.
@@ -307,6 +344,26 @@ pub fn set_test_ipc_answer(command: String, answer: Option<serde_json::Value>, i
             answers.remove(&command);
         }
     }
+}
+
+/// The pseudo-command a test stubs (through [`set_test_ipc_answer`]) to make every server's share
+/// list refuse a person's listing with that `ShareListError`, before any host lookup or dial: a
+/// server wanting an account is a state no fixture outside the SMB Docker stack can produce.
+#[cfg(feature = "playwright-e2e")]
+pub const SHARE_LIST_LISTING_STUB: &str = "share_list_listing";
+
+/// The share-list refusal a test stubbed under [`SHARE_LIST_LISTING_STUB`], if any.
+#[cfg(feature = "playwright-e2e")]
+pub fn stubbed_share_list_refusal() -> Option<cmdr_fs::share_list::ShareListError> {
+    use crate::ignore_poison::IgnorePoison;
+    let stubbed = STUBBED_IPC_ANSWERS
+        .lock_ignore_poison()
+        .get(SHARE_LIST_LISTING_STUB)
+        .cloned()?;
+    let value = match stubbed {
+        Ok(value) | Err(value) => value,
+    };
+    serde_json::from_value(value).ok()
 }
 
 /// Wraps the app's invoke handler so a stubbed command answers from [`set_test_ipc_answer`].

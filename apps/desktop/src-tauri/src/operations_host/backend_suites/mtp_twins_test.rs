@@ -7,15 +7,17 @@
 //! `make_twins` has `report.txt` answer to `notes.txt` too (the virtual device's
 //! real folder can't hold twins), so each twin's bytes tell which one landed.
 
+use cmdr_fs::app_path;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use cmdr_fs::volume::Volume;
-use cmdr_local::LocalPosixVolume;
+use cmdr_local::LocalVolume;
 use cmdr_operations::{ConflictResolution, VolumeCopyConfig};
 
 use super::network_transfer_test_support::start_copy_on;
+use crate::commands::wire_path::as_sent_std_path;
 use crate::mtp::test_support::{connect_virtual_device, device_lock, make_twins, teardown, volume_for};
 use crate::operations_host::app_engine;
 use crate::test_support::TestDir;
@@ -40,7 +42,7 @@ fn notes_landed_in(dir: &Path) -> BTreeSet<String> {
 /// clash, and answers that folder.
 async fn copy_off(label: &str, device_volume: Arc<dyn Volume>, sources: Vec<PathBuf>) -> TestDir {
     let local_dir = TestDir::new(label);
-    let local: Arc<dyn Volume> = Arc::new(LocalPosixVolume::local_folder(
+    let local: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
         "Local",
         &*local_dir,
         crate::volume_host::host(),
@@ -88,12 +90,13 @@ async fn copying_both_selected_twin_rows_off_a_device_keeps_both() {
     let mtp_volume = volume_for(&device, None).await;
     make_twins(&device, "/Documents", "notes.txt", "report.txt").await;
     let rows: Vec<PathBuf> = mtp_volume
-        .list_directory(Path::new("/Documents"), None)
+        .list_directory(app_path!("/Documents"), None)
         .await
         .expect("listing Documents should succeed")
         .into_iter()
         .filter(|entry| entry.name == "notes.txt")
-        .map(|entry| PathBuf::from(entry.path))
+        // The engine's starts take a row's text as a `PathBuf` until they take app paths.
+        .map(|entry| as_sent_std_path(&entry.path))
         .collect();
     assert_eq!(rows.len(), 2, "both twins list");
 
@@ -153,14 +156,14 @@ async fn bulk_rename(volume: Arc<dyn Volume>, rows: Vec<(PathBuf, PathBuf)>) -> 
 /// The rows `/Documents` lists under `notes.txt`: `(the real notes.txt's, report.txt's)`.
 async fn twin_rows(volume: &dyn Volume, handles: (u64, u64)) -> (PathBuf, PathBuf) {
     let entries = volume
-        .list_directory(Path::new("/Documents"), None)
+        .list_directory(app_path!("/Documents"), None)
         .await
         .expect("listing Documents should succeed");
     let row = |handle| {
         entries
             .iter()
             .find(|entry| entry.inode == Some(handle))
-            .map(|entry| PathBuf::from(&entry.path))
+            .map(|entry| as_sent_std_path(&entry.path))
             .expect("each twin lists as its own row")
     };
     (row(handles.0), row(handles.1))
@@ -206,7 +209,7 @@ async fn a_bulk_rename_onto_a_taken_name_under_a_twins_pick_is_skipped() {
     let volume: Arc<dyn Volume> = Arc::new(volume_for(&device, None).await);
     let handles = make_twins(&device, "/Documents", "notes.txt", "report.txt").await;
     volume
-        .create_directory(Path::new("/Documents/taken"))
+        .create_directory(app_path!("/Documents/taken"))
         .await
         .expect("making the clashing folder");
     let (_notes, report) = twin_rows(volume.as_ref(), handles).await;

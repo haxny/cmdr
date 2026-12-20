@@ -15,9 +15,9 @@
   "@operationLog.dialog.empty": {
     "sourceHash": "2dea414"
   },
-  "operationLog.dialog.recordingOff": "「操作記錄」目前沒有在記錄，所以新的複製、移動、重新命名和刪除不會出現在這裡，也無法還原。到「設定」重新開啟，就能再次記錄。",
+  "operationLog.dialog.recordingOff": "{platform, select, windows {「操作記錄」目前沒有在記錄，所以新的複製、移動、重新命名和刪除不會出現在這裡，也無法還原。到「設定」重新開啟，就能再次記錄。} linuxGnome {「操作記錄」目前沒有在記錄，所以新的複製、移動、重新命名和刪除不會出現在這裡，也無法還原。到「偏好設定」重新開啟，就能再次記錄。} linuxKde {「操作記錄」目前沒有在記錄，所以新的複製、移動、重新命名和刪除不會出現在這裡，也無法還原。到「設定 Cmdr」重新開啟，就能再次記錄。} other {「操作記錄」目前沒有在記錄，所以新的複製、移動、重新命名和刪除不會出現在這裡，也無法還原。到「設定」重新開啟，就能再次記錄。}}",
   "@operationLog.dialog.recordingOff": {
-    "sourceHash": "0519736"
+    "sourceHash": "8b5c5f2"
   },
   "operationLog.dialog.noItems": "這項操作沒有記錄任何項目。",
   "@operationLog.dialog.noItems": {
@@ -234,6 +234,10 @@
   "operationLog.skipReason.locked": "這個項目被鎖定了，只有管理者能刪除它，所以 Cmdr 沒有動它。",
   "@operationLog.skipReason.locked": {
     "sourceHash": "39e4c78"
+  },
+  "operationLog.skipReason.unreadablePath": "Cmdr 無法從操作記錄確定這個項目的確切位置，所以讓它維持原樣。",
+  "@operationLog.skipReason.unreadablePath": {
+    "sourceHash": "9fc06ef"
   },
   "operationLog.summary.canceled": "{summary}，隨後已取消（原計畫 {plannedText} 個）",
   "@operationLog.summary.canceled": {

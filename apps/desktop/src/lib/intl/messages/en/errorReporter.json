@@ -146,22 +146,26 @@
   "errorReporter.amend.description": "Cmdr already sent this report. Write a note, or attach your email, and it’ll join what the team already has.",
   "@errorReporter.amend.description": {
     "description": "Main explanation in the add-a-note dialog: the report is already with the team, and whatever the user writes here is attached to that same report (no second report is sent). It also tells them why the button stays disabled until they write a note or attach an email. Reassuring. \"Cmdr\" is the product name (do not translate).",
-    "screenshot": "error-report-amend.png"
+    "screenshot": "error-report-amend.png",
+    "screenshotNote": "Your string isn’t visible in this screenshot. It shows up in another state of this screen, like an open menu or tooltip, a running step, or further down a list. Use the description for the meaning and this image for the context."
   },
   "errorReporter.amend.noteLabel": "Your note",
   "@errorReporter.amend.noteLabel": {
     "description": "Label above the free-text box in the add-a-note dialog. Unlike the send dialog’s label, this one is not marked optional: a note or an email address is needed before the button works.",
-    "screenshot": "error-report-amend.png"
+    "screenshot": "error-report-amend.png",
+    "screenshotNote": "Your string isn’t visible in this screenshot. It shows up in another state of this screen, like an open menu or tooltip, a running step, or further down a list. Use the description for the meaning and this image for the context."
   },
   "errorReporter.amend.detailsToggle": "What was sent",
   "@errorReporter.amend.detailsToggle": {
     "description": "Toggle that expands a panel showing exactly what was already uploaded (manifest and sample log lines). Past tense: it describes the report that has already gone. Preceded by a disclosure triangle; followed by the bundle size in parentheses.",
-    "screenshot": "error-report-amend.png"
+    "screenshot": "error-report-amend.png",
+    "screenshotNote": "Your string isn’t visible in this screenshot. It shows up in another state of this screen, like an open menu or tooltip, a running step, or further down a list. Use the description for the meaning and this image for the context."
   },
   "errorReporter.amend.submit": "Add to report",
   "@errorReporter.amend.submit": {
     "description": "Primary button that attaches the user’s note to the report that was already sent. Keep it short (a tight button).",
-    "screenshot": "error-report-amend.png"
+    "screenshot": "error-report-amend.png",
+    "screenshotNote": "Your string isn’t visible in this screenshot. It shows up in another state of this screen, like an open menu or tooltip, a running step, or further down a list. Use the description for the meaning and this image for the context."
   },
   "errorReporter.amend.submitting": "Adding…",
   "@errorReporter.amend.submitting": {
@@ -212,9 +216,9 @@
   "@errorReporter.bundleSavedToast.dismiss": {
     "description": "Button that dismisses the bundle-saved toast. Keep it short (a tight button)."
   },
-  "errorReporter.bundleSavedToast.reveal": "{platform, select, macos {Reveal in Finder} windows {Show in File Explorer} other {Show in file manager}}",
+  "errorReporter.bundleSavedToast.reveal": "{platform, select, macos {Reveal in Finder} windows {Show in File Explorer} linuxGnome {Show in Files} linuxKde {Show in Dolphin} other {Show in file manager}}",
   "@errorReporter.bundleSavedToast.reveal": {
-    "description": "Button that opens the saved bundle's folder in the OS’s file manager. The macOS branch names Finder, Apple's file browser (do not translate); the Windows branch names File Explorer (use Microsoft's name for it in your language); the Linux branch says \"file manager\"."
+    "description": "Button that opens the saved bundle's folder in the OS’s file manager. The macOS branch names Finder, Apple's file browser (do not translate); the Windows branch names File Explorer (use Microsoft's name for it in your language); the Linux branch says \"file manager\". The `linuxGnome` branch names GNOME’s file manager, Files, and the `linuxKde` branch KDE’s, Dolphin: use the names those desktops give them in your language (GNOME translates “Files”, KDE keeps “Dolphin”)."
   },
   "errorReporter.autoSentToast.title": "Error report sent",
   "@errorReporter.autoSentToast.title": {

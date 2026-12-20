@@ -6,8 +6,9 @@
  */
 
 import type { MessageKey } from '#lib/intl/keys.gen.js'
-import type { MediaField, RowStatus } from '#lib/ipc/bindings.js'
+import type { MediaField, NameFormat, PortabilityWarning, RowStatus } from '#lib/ipc/bindings.js'
 import type { IconName } from '#lib/ui/icons/icon-map.js'
+import { warningReachesLinux } from '#lib/utils/filename-validation.js'
 import { MEDIA_FIELD_LABELS } from './media-fields'
 import { MEDIA_FIELDS } from './media-token'
 
@@ -46,7 +47,33 @@ const INVALID_REASONS = {
   empty: 'multiRename.reason.empty',
   tooLong: 'multiRename.reason.tooLong',
   reserved: 'multiRename.reason.reserved',
+  endsWithSpaceOrPeriod: 'multiRename.reason.endsWithSpaceOrPeriod',
 } as const satisfies Record<string, MessageKey>
+
+/**
+ * A ready row whose new name the folder takes but won't keep portable: not a problem (it
+ * renames), but it shows a warning glyph, its label says where the name won't work, and
+ * its tooltip says why. `format` is the folder's (`MultiRenamePreview.nameFormat`).
+ */
+export function warnedRowView(warning: PortabilityWarning, format: NameFormat): RowStatusView {
+  const alsoLinux = warningReachesLinux(warning, format) ? 'yes' : 'no'
+  const place = format === 'smbShare' ? 'smbShare' : 'drive'
+  const reason: StatusMessage =
+    warning.kind === 'windowsCharacter'
+      ? {
+          key: 'fileOperations.validation.notPortable.windowsCharacter',
+          params: { format: place, character: warning.character },
+        }
+      : warning.kind === 'reservedName'
+        ? { key: 'fileOperations.validation.notPortable.reservedName', params: { format: place, name: warning.name } }
+        : { key: 'fileOperations.validation.notPortable.endsWithSpaceOrPeriod', params: { format: place } }
+  return {
+    isProblem: false,
+    glyph: 'triangle-alert',
+    label: { key: 'multiRename.status.notPortable', params: { alsoLinux } },
+    reason,
+  }
+}
 
 export function rowStatusView(status: RowStatus): RowStatusView {
   const problem = (glyph: IconName, label: StatusMessage, reason: StatusMessage): RowStatusView => ({
@@ -90,6 +117,13 @@ export function rowStatusView(status: RowStatus): RowStatusView {
           'circle-slash',
           { key: 'multiRename.status.disallowedCharacter', params },
           { key: 'multiRename.reason.disallowedCharacter', params },
+        )
+      }
+      if (reason.type === 'reservedDeviceName') {
+        return problem(
+          'circle-slash',
+          { key: 'multiRename.status.reservedDeviceName' },
+          { key: 'multiRename.reason.reservedDeviceName', params: { name: reason.name } },
         )
       }
       return problem('circle-slash', { key: 'multiRename.status.invalidName' }, { key: INVALID_REASONS[reason.type] })

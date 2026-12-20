@@ -7,7 +7,9 @@ import LegalLayout from '../layouts/LegalLayout.astro'
 import DevTodo from '../components/DevTodo.astro'
 import Icon from '../components/icons/Icon.astro'
 import NewsletterForm from '../components/NewsletterForm.astro'
+import TrustWindows from '../components/TrustWindows.astro'
 import { codeRequirement, managedPreferenceKeys } from '../lib/trust-mdm'
+import { offersWindows } from '../lib/release'
 import {
     allowlistHosts,
     complianceBadges,
@@ -31,6 +33,10 @@ import {
 const fmt = (n: number) => n.toLocaleString('en-US')
 const euLabel = { yes: 'In the EU', no: 'Outside the EU', partly: 'Partly outside the EU' } as const
 
+// The Windows section describes an app that isn't out yet. It renders in `pnpm dev` for David's
+// review, and in the built site only once the site offers a Windows download.
+const showWindows = import.meta.env.DEV || offersWindows
+
 const toc = [
     { id: 'summary', label: 'Summary' },
     { id: 'compliance', label: 'Compliance and documents' },
@@ -43,6 +49,7 @@ const toc = [
     { id: 'signing', label: 'Signing, notarization, and updates' },
     { id: 'permissions', label: 'Sandbox and permissions' },
     { id: 'ai', label: 'AI features and your files' },
+    ...(showWindows ? [{ id: 'windows', label: 'Cmdr on Windows' }] : []),
     { id: 'development', label: 'How Cmdr is built' },
     { id: 'accessibility', label: 'Accessibility' },
     { id: 'company', label: 'Company, license, and continuity' },
@@ -568,7 +575,7 @@ const toc = [
         </li>
         <li>
             A security event log, <code>security-events.jsonl</code>: security-relevant changes and refusals (consent
-            given, an update installed or refused, a rejected access attempt), with no file names or secrets. Up to
+            given, an update installed or refused, a rejected access attempt), with no filenames or secrets. Up to
             about 2 MB, never part of an error report. On by default; users can turn it off unless the organization
             sets <code>DisableSecurityLogOptOut</code>. When Cmdr turns something away in the moment (a web page
             trying to reach its MCP server, a network share's reply without the server's signature, or an update that
@@ -580,7 +587,8 @@ const toc = [
         </li>
         <li>
             If the user turns on AI request logging in Settings › Advanced (off by default), a copy of every AI request
-            and answer, in <code>llm-logs/</code>.
+            and answer, in <code>llm-logs/</code>. The one exception is the AI take in "Tell me about this", which is
+            never logged.
         </li>
         <li>Server addresses and usernames for saved network connections, and settings.</li>
         <li>
@@ -815,7 +823,8 @@ const toc = [
             <strong>Ask Cmdr</strong> (the assistant, off by default): file and folder names, paths, sizes, and dates,
             the names of drives, network shares, and favorites, and the assistant's own notes. When the user's question
             needs it, also parts of text files, text from PDF pages, archive listings, photo metadata (which can include
-            GPS location), and text read from images. It can also read Cmdr's own state, its settings with anything
+            GPS location), and text read from images. It can look up what a file or folder is, which sends the same
+            facts as "Tell me about this" (below), without the look inside the file. It can also read Cmdr's own state, its settings with anything
             that looks like a secret masked, and its recent logs with identifying details replaced. When Ask Cmdr is
             on, it also looks at folders that changed recently on its own and suggests what to do, sending the same
             kinds of data; turn that off in Settings › AI. In a chat the user started, the assistant can work the app,
@@ -824,8 +833,21 @@ const toc = [
             approval. A password the user types into the chat to unlock an archive or a backup goes to the provider
             with the message. Some contents never reach the provider, whatever anyone asks: SSH keys, cloud and tool
             credentials, keychains, password manager data (Bitwarden and 1Password), browser data, Mail, Thunderbird,
-            Outlook, Messages, Notes, Cmdr's own data, and any file holding a
-            private key. Their names still can.
+            Outlook, Messages, chat apps (Signal, WhatsApp, Telegram, Slack, Discord, Element, and Microsoft Teams),
+            Contacts, Calendar, Reminders, Notes, Cmdr's own data, and any file holding a private key. Their names still
+            can.
+        </li>
+        <li>
+            <strong>Tell me about this</strong> (the ⌘⇧I card, alpha): each time the user opens the card on a file or
+            folder, an AI take of two or three sentences, on by default once AI is on. Turn it off with "AI take in 'Tell me
+            about this'" in Settings › AI. It sends what the card shows, as the "Allow cloud AI" list names it: the
+            item's name, path, size, and dates, its kind, the website it was recorded as downloaded from (the main
+            address only, and only that it came from Mail or AirDrop, never who sent it), its app and signer, where
+            Cmdr copied it from, its git status, the app it belongs to, for a picture the labels and text Cmdr's image
+            index found in it, and, for a folder, the names and sizes of its biggest items. For a file on a local disk, it adds a short look inside: up to 40 lines or 2,000 characters of text, a PDF's
+            title and first page, 20 names from an archive, or a photo's camera details without its location. An item
+            whose contents stay home (the list above) sends only its name, path, size, dates, and the app it belongs
+            to. The take's text isn't saved to disk.
         </li>
         <li>
             <strong>Folder name suggestions, select-by-description, and natural-language search</strong>: up to 240 file
@@ -843,6 +865,29 @@ const toc = [
         sensitive that they start wait for the user to confirm in Cmdr, and no setting in a release build turns that
         off (<a href="#permissions">details</a>).
     </p>
+
+    {
+        showWindows && (
+            <>
+                <h2 id="windows">Cmdr on Windows</h2>
+                <p>
+                    The rest of this page describes Cmdr for macOS. This section covers what works differently in Cmdr
+                    for Windows.
+                </p>
+                <DevTodo>
+                    Copy approved (2026-11-22), still hidden: the built site shows this section only once the site
+                    offers a Windows download (<code>offersWindows</code> in <code>src/lib/release.ts</code>). Add
+                    once settled: the Microsoft Store install (signing, Store updates, and where an MSIX install keeps
+                    its data; tasks 52 and 57, after the Partner Center identity) and code signing for the getcmdr.com
+                    installer. Before that release, re-check the security notice line, which needs the release to
+                    publish its signed advisory list (task 52). Not covered here yet, and still worded for macOS
+                    elsewhere on the page: proxy settings (WinHTTP is task 46), certificate trust, and system
+                    permissions.
+                </DevTodo>
+                <TrustWindows />
+            </>
+        )
+    }
 
     <h2 id="development">How Cmdr is built</h2>
     <p>
@@ -1029,8 +1074,8 @@ const toc = [
                     that server. Cmdr remembers the answer and warns if it changes.
                 </li>
                 <li>
-                    <strong>Turning on cloud AI</strong>: file names and, when asked, parts of files go to the AI
-                    provider. Text inside a file can try to steer the assistant. It still can't copy, move, delete, or
+                    <strong>Turning on cloud AI</strong>: filenames and parts of the files the user asks about (or
+                    opens "Tell me about this" on) go to the AI provider. Text inside a file can try to steer the assistant. It still can't copy, move, delete, or
                     rename anything without the user's confirmation; on its own it can only create an empty folder or
                     file and change Finder tags, and a tag change can be undone.
                 </li>
@@ -1044,7 +1089,7 @@ const toc = [
                     stay open on that Mac.
                 </li>
                 <li>
-                    <strong>Using a Mac without FileVault</strong>: Cmdr's own data, like the index of file names and
+                    <strong>Using a Mac without FileVault</strong>: Cmdr's own data, like the index of filenames and
                     the log of file operations, sits unencrypted on the disk.
                 </li>
             </ul>

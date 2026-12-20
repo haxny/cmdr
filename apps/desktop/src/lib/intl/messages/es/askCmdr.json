@@ -92,6 +92,22 @@
   "@askCmdr.tool.folderImportance.done": {
     "sourceHash": "c7f397f"
   },
+  "askCmdr.tool.aboutItem.doing": "Consultando qué es un elemento",
+  "@askCmdr.tool.aboutItem.doing": {
+    "sourceHash": "dfc0d31"
+  },
+  "askCmdr.tool.aboutItem.done": "Se ha consultado qué es un elemento",
+  "@askCmdr.tool.aboutItem.done": {
+    "sourceHash": "5370586"
+  },
+  "askCmdr.tool.aboutItem.place.doing": "Consultando qué es <place>{name}</place>",
+  "@askCmdr.tool.aboutItem.place.doing": {
+    "sourceHash": "06dadca"
+  },
+  "askCmdr.tool.aboutItem.place.done": "Se ha consultado qué es <place>{name}</place>",
+  "@askCmdr.tool.aboutItem.place.done": {
+    "sourceHash": "5c635d1"
+  },
   "askCmdr.tool.listVolumes.doing": "Comprobando tus unidades",
   "@askCmdr.tool.listVolumes.doing": {
     "sourceHash": "2ed1808"
@@ -465,6 +481,10 @@
   "@askCmdr.tool.outcome.miss.notFound": {
     "sourceHash": "56ee722"
   },
+  "askCmdr.tool.outcome.miss.notAFolder": "es un archivo",
+  "@askCmdr.tool.outcome.miss.notAFolder": {
+    "sourceHash": "d2f52a3"
+  },
   "askCmdr.tool.outcome.miss.excluded": "una carpeta del sistema omitida",
   "@askCmdr.tool.outcome.miss.excluded": {
     "sourceHash": "8198768"
@@ -689,21 +709,21 @@
   "@askCmdr.turnStats.stopped": {
     "sourceHash": "0f6ea99"
   },
-  "askCmdr.error.noKey": "Añade tu clave de API en Ajustes para empezar a chatear.",
+  "askCmdr.error.noKey": "{platform, select, windows {Añade tu clave de API en Configuración para empezar a chatear.} linuxGnome {Añade tu clave de API en Preferencias para empezar a chatear.} linuxKde {Añade tu clave de API en Configurar Cmdr para empezar a chatear.} other {Añade tu clave de API en Ajustes para empezar a chatear.}}",
   "@askCmdr.error.noKey": {
-    "sourceHash": "0a78f37"
+    "sourceHash": "fcbb328"
   },
-  "askCmdr.error.notConfigured": "Para chatear necesitas un proveedor de IA. Activa uno en Ajustes.",
+  "askCmdr.error.notConfigured": "{platform, select, windows {Para chatear necesitas un proveedor de IA. Activa uno en Configuración.} linuxGnome {Para chatear necesitas un proveedor de IA. Activa uno en Preferencias.} linuxKde {Para chatear necesitas un proveedor de IA. Activa uno en Configurar Cmdr.} other {Para chatear necesitas un proveedor de IA. Activa uno en Ajustes.}}",
   "@askCmdr.error.notConfigured": {
-    "sourceHash": "2d55d2c"
+    "sourceHash": "b0d3e93"
   },
   "askCmdr.error.askCmdrOff": "Ask Cmdr está desactivado.",
   "@askCmdr.error.askCmdrOff": {
     "sourceHash": "6599ee1"
   },
-  "askCmdr.error.noCloudConsent": "La IA en la nube está desactivada. Permítela en Ajustes > IA.",
+  "askCmdr.error.noCloudConsent": "{platform, select, windows {La IA en la nube está desactivada. Permítela en Configuración > IA.} linuxGnome {La IA en la nube está desactivada. Permítela en Preferencias > IA.} linuxKde {La IA en la nube está desactivada. Permítela en Configurar Cmdr > IA.} other {La IA en la nube está desactivada. Permítela en Ajustes > IA.}}",
   "@askCmdr.error.noCloudConsent": {
-    "sourceHash": "cd2af1d"
+    "sourceHash": "85cf9ae"
   },
   "askCmdr.error.managedByOrganization": "Tu organización no permite este servicio de IA. Tu equipo de informática puede decirte cuáles puedes usar.",
   "@askCmdr.error.managedByOrganization": {
@@ -721,29 +741,29 @@
   "@askCmdr.error.timeout": {
     "sourceHash": "22cd775"
   },
-  "askCmdr.error.authFailed": "El proveedor no ha aceptado tu clave de API. Revísala en Ajustes.",
+  "askCmdr.error.authFailed": "{platform, select, windows {El proveedor no ha aceptado tu clave de API. Revísala en Configuración.} linuxGnome {El proveedor no ha aceptado tu clave de API. Revísala en Preferencias.} linuxKde {El proveedor no ha aceptado tu clave de API. Revísala en Configurar Cmdr.} other {El proveedor no ha aceptado tu clave de API. Revísala en Ajustes.}}",
   "@askCmdr.error.authFailed": {
-    "sourceHash": "a2302ca"
+    "sourceHash": "98e4d60"
   },
   "askCmdr.error.rateLimited": "El proveedor está ocupado o se te ha acabado la cuota. Inténtalo de nuevo en un rato.",
   "@askCmdr.error.rateLimited": {
     "sourceHash": "7b441e9"
   },
-  "askCmdr.error.modelNotInPlan.named": "Tu plan de {provider} no incluye este modelo. Elige otro modelo en Ajustes o mejora tu plan.",
+  "askCmdr.error.modelNotInPlan.named": "{platform, select, windows {Tu plan de {provider} no incluye este modelo. Elige otro modelo en Configuración o mejora tu plan.} linuxGnome {Tu plan de {provider} no incluye este modelo. Elige otro modelo en Preferencias o mejora tu plan.} linuxKde {Tu plan de {provider} no incluye este modelo. Elige otro modelo en Configurar Cmdr o mejora tu plan.} other {Tu plan de {provider} no incluye este modelo. Elige otro modelo en Ajustes o mejora tu plan.}}",
   "@askCmdr.error.modelNotInPlan.named": {
-    "sourceHash": "9f2c237"
+    "sourceHash": "72f16d4"
   },
-  "askCmdr.error.modelNotInPlan.unnamed": "Tu plan con este proveedor de IA no incluye este modelo. Elige otro modelo en Ajustes o mejora tu plan.",
+  "askCmdr.error.modelNotInPlan.unnamed": "{platform, select, windows {Tu plan con este proveedor de IA no incluye este modelo. Elige otro modelo en Configuración o mejora tu plan.} linuxGnome {Tu plan con este proveedor de IA no incluye este modelo. Elige otro modelo en Preferencias o mejora tu plan.} linuxKde {Tu plan con este proveedor de IA no incluye este modelo. Elige otro modelo en Configurar Cmdr o mejora tu plan.} other {Tu plan con este proveedor de IA no incluye este modelo. Elige otro modelo en Ajustes o mejora tu plan.}}",
   "@askCmdr.error.modelNotInPlan.unnamed": {
-    "sourceHash": "b90bf30"
+    "sourceHash": "4b84567"
   },
-  "askCmdr.error.requestTooLarge.named": "{provider} ha rechazado esto: el límite de tu plan es menor que una sola solicitud de Cmdr, porque cada solicitud siempre lleva las instrucciones de Cmdr. Un mensaje más corto no servirá. Prueba un plan mayor con {provider} o elige otro proveedor en Ajustes.",
+  "askCmdr.error.requestTooLarge.named": "{platform, select, windows {{provider} ha rechazado esto: el límite de tu plan es menor que una sola solicitud de Cmdr, porque cada solicitud siempre lleva las instrucciones de Cmdr. Un mensaje más corto no servirá. Prueba un plan mayor con {provider} o elige otro proveedor en Configuración.} linuxGnome {{provider} ha rechazado esto: el límite de tu plan es menor que una sola solicitud de Cmdr, porque cada solicitud siempre lleva las instrucciones de Cmdr. Un mensaje más corto no servirá. Prueba un plan mayor con {provider} o elige otro proveedor en Preferencias.} linuxKde {{provider} ha rechazado esto: el límite de tu plan es menor que una sola solicitud de Cmdr, porque cada solicitud siempre lleva las instrucciones de Cmdr. Un mensaje más corto no servirá. Prueba un plan mayor con {provider} o elige otro proveedor en Configurar Cmdr.} other {{provider} ha rechazado esto: el límite de tu plan es menor que una sola solicitud de Cmdr, porque cada solicitud siempre lleva las instrucciones de Cmdr. Un mensaje más corto no servirá. Prueba un plan mayor con {provider} o elige otro proveedor en Ajustes.}}",
   "@askCmdr.error.requestTooLarge.named": {
-    "sourceHash": "f878555"
+    "sourceHash": "956dae8"
   },
-  "askCmdr.error.requestTooLarge.unnamed": "Tu proveedor de IA ha rechazado esto: el límite de tu plan es menor que una sola solicitud de Cmdr, porque cada solicitud siempre lleva las instrucciones de Cmdr. Un mensaje más corto no servirá. Prueba un plan mayor o elige otro proveedor en Ajustes.",
+  "askCmdr.error.requestTooLarge.unnamed": "{platform, select, windows {Tu proveedor de IA ha rechazado esto: el límite de tu plan es menor que una sola solicitud de Cmdr, porque cada solicitud siempre lleva las instrucciones de Cmdr. Un mensaje más corto no servirá. Prueba un plan mayor o elige otro proveedor en Configuración.} linuxGnome {Tu proveedor de IA ha rechazado esto: el límite de tu plan es menor que una sola solicitud de Cmdr, porque cada solicitud siempre lleva las instrucciones de Cmdr. Un mensaje más corto no servirá. Prueba un plan mayor o elige otro proveedor en Preferencias.} linuxKde {Tu proveedor de IA ha rechazado esto: el límite de tu plan es menor que una sola solicitud de Cmdr, porque cada solicitud siempre lleva las instrucciones de Cmdr. Un mensaje más corto no servirá. Prueba un plan mayor o elige otro proveedor en Configurar Cmdr.} other {Tu proveedor de IA ha rechazado esto: el límite de tu plan es menor que una sola solicitud de Cmdr, porque cada solicitud siempre lleva las instrucciones de Cmdr. Un mensaje más corto no servirá. Prueba un plan mayor o elige otro proveedor en Ajustes.}}",
   "@askCmdr.error.requestTooLarge.unnamed": {
-    "sourceHash": "b81536f"
+    "sourceHash": "aace2fc"
   },
   "askCmdr.error.providerBusy.named": "El proveedor {provider} está demasiado ocupado para responder ahora mismo, incluso después de unos cuantos intentos. Espera unos minutos y vuelve a enviar tu mensaje.",
   "@askCmdr.error.providerBusy.named": {
@@ -824,6 +844,10 @@
   "askCmdr.error.unfinishedReply": "La respuesta no ha terminado. ¿Lo intentas de nuevo?",
   "@askCmdr.error.unfinishedReply": {
     "sourceHash": "7cc85f5"
+  },
+  "askCmdr.error.notAnAiApi": "{platform, select, windows {La dirección del punto de conexión que has configurado para tu servicio de IA no responde como un servicio de IA, así que no ha llegado ninguna respuesta. Revisa la URL del punto de conexión en Configuración, en la sección IA.} linuxGnome {La dirección del punto de conexión que has configurado para tu servicio de IA no responde como un servicio de IA, así que no ha llegado ninguna respuesta. Revisa la URL del punto de conexión en Preferencias, en la sección IA.} linuxKde {La dirección del punto de conexión que has configurado para tu servicio de IA no responde como un servicio de IA, así que no ha llegado ninguna respuesta. Revisa la URL del punto de conexión en Configurar Cmdr, en la sección IA.} other {La dirección del punto de conexión que has configurado para tu servicio de IA no responde como un servicio de IA, así que no ha llegado ninguna respuesta. Revisa la URL del punto de conexión en Ajustes, en la sección IA.}}",
+  "@askCmdr.error.notAnAiApi": {
+    "sourceHash": "a38b8c8"
   },
   "askCmdr.error.provider": "Algo ha ido mal por parte del proveedor. ¿Lo intentas de nuevo?",
   "@askCmdr.error.provider": {
@@ -964,25 +988,25 @@
   "@askCmdr.composer.sendNeedsProvider": {
     "sourceHash": "9e6aba3"
   },
-  "askCmdr.providerNotice.off": "Ask Cmdr necesita un proveedor de IA para chatear. Elige uno en Ajustes.",
+  "askCmdr.providerNotice.off": "{platform, select, windows {Ask Cmdr necesita un proveedor de IA para chatear. Elige uno en Configuración.} linuxGnome {Ask Cmdr necesita un proveedor de IA para chatear. Elige uno en Preferencias.} linuxKde {Ask Cmdr necesita un proveedor de IA para chatear. Elige uno en Configurar Cmdr.} other {Ask Cmdr necesita un proveedor de IA para chatear. Elige uno en Ajustes.}}",
   "@askCmdr.providerNotice.off": {
-    "sourceHash": "8696c99"
+    "sourceHash": "5531c7f"
   },
-  "askCmdr.providerNotice.cloudNeedsKey": "Tu proveedor de IA en la nube necesita una clave de API para que Ask Cmdr pueda chatear. Añádela en Ajustes.",
+  "askCmdr.providerNotice.cloudNeedsKey": "{platform, select, windows {Tu proveedor de IA en la nube necesita una clave de API para que Ask Cmdr pueda chatear. Añádela en Configuración.} linuxGnome {Tu proveedor de IA en la nube necesita una clave de API para que Ask Cmdr pueda chatear. Añádela en Preferencias.} linuxKde {Tu proveedor de IA en la nube necesita una clave de API para que Ask Cmdr pueda chatear. Añádela en Configurar Cmdr.} other {Tu proveedor de IA en la nube necesita una clave de API para que Ask Cmdr pueda chatear. Añádela en Ajustes.}}",
   "@askCmdr.providerNotice.cloudNeedsKey": {
-    "sourceHash": "dccf257"
+    "sourceHash": "6e39e10"
   },
-  "askCmdr.providerNotice.cloudNeedsEndpoint": "Tu proveedor de IA en la nube necesita una dirección para que Ask Cmdr pueda chatear. Añádela en Ajustes.",
+  "askCmdr.providerNotice.cloudNeedsEndpoint": "{platform, select, windows {Tu proveedor de IA en la nube necesita una dirección para que Ask Cmdr pueda chatear. Añádela en Configuración.} linuxGnome {Tu proveedor de IA en la nube necesita una dirección para que Ask Cmdr pueda chatear. Añádela en Preferencias.} linuxKde {Tu proveedor de IA en la nube necesita una dirección para que Ask Cmdr pueda chatear. Añádela en Configurar Cmdr.} other {Tu proveedor de IA en la nube necesita una dirección para que Ask Cmdr pueda chatear. Añádela en Ajustes.}}",
   "@askCmdr.providerNotice.cloudNeedsEndpoint": {
-    "sourceHash": "1b1682b"
+    "sourceHash": "feefb7f"
   },
-  "askCmdr.providerNotice.localNotSetUp": "La IA local aún no se ha descargado, así que Ask Cmdr no puede chatear. Configúrala en Ajustes.",
+  "askCmdr.providerNotice.localNotSetUp": "{platform, select, windows {La IA local aún no se ha descargado, así que Ask Cmdr no puede chatear. Prepárala en Configuración.} linuxGnome {La IA local aún no se ha descargado, así que Ask Cmdr no puede chatear. Configúrala en Preferencias.} linuxKde {La IA local aún no se ha descargado, así que Ask Cmdr no puede chatear. Prepárala en Configurar Cmdr.} other {La IA local aún no se ha descargado, así que Ask Cmdr no puede chatear. Configúrala en Ajustes.}}",
   "@askCmdr.providerNotice.localNotSetUp": {
-    "sourceHash": "efaeacd"
+    "sourceHash": "70b6a70"
   },
-  "askCmdr.providerNotice.localNotRunning": "La IA local no está en marcha, así que Ask Cmdr no puede chatear. Iníciala en Ajustes.",
+  "askCmdr.providerNotice.localNotRunning": "{platform, select, windows {La IA local no está en marcha, así que Ask Cmdr no puede chatear. Iníciala en Configuración.} linuxGnome {La IA local no está en marcha, así que Ask Cmdr no puede chatear. Iníciala en Preferencias.} linuxKde {La IA local no está en marcha, así que Ask Cmdr no puede chatear. Iníciala en Configurar Cmdr.} other {La IA local no está en marcha, así que Ask Cmdr no puede chatear. Iníciala en Ajustes.}}",
   "@askCmdr.providerNotice.localNotRunning": {
-    "sourceHash": "786d469"
+    "sourceHash": "81e79c1"
   },
   "askCmdr.providerNotice.openSettings": "Abrir los ajustes de IA",
   "@askCmdr.providerNotice.openSettings": {
@@ -1008,9 +1032,9 @@
   "@askCmdr.gate.cloudOff.title": {
     "sourceHash": "2e56781"
   },
-  "askCmdr.gate.cloudOff.body": "Ask Cmdr habla con el servicio de IA en la nube que has configurado. Permite primero la IA en la nube en Ajustes y ya podrás chatear.",
+  "askCmdr.gate.cloudOff.body": "{platform, select, windows {Ask Cmdr habla con el servicio de IA en la nube que has configurado. Permite primero la IA en la nube en Configuración y ya podrás chatear.} linuxGnome {Ask Cmdr habla con el servicio de IA en la nube que has configurado. Permite primero la IA en la nube en Preferencias y ya podrás chatear.} linuxKde {Ask Cmdr habla con el servicio de IA en la nube que has configurado. Permite primero la IA en la nube en Configurar Cmdr y ya podrás chatear.} other {Ask Cmdr habla con el servicio de IA en la nube que has configurado. Permite primero la IA en la nube en Ajustes y ya podrás chatear.}}",
   "@askCmdr.gate.cloudOff.body": {
-    "sourceHash": "d3d3252"
+    "sourceHash": "c695a94"
   },
   "askCmdr.gate.cloudOff.openSettings": "Abrir los ajustes de IA",
   "@askCmdr.gate.cloudOff.openSettings": {
@@ -1180,6 +1204,23 @@
   "askCmdr.renameReview.sourceMissingTooltip": "Este archivo de origen ya no existe. Puede que se haya eliminado o renombrado fuera de Cmdr.",
   "@askCmdr.renameReview.sourceMissingTooltip": {
     "sourceHash": "acd6306"
+  },
+  "askCmdr.renameReview.nameNotAllowedBadge": "(no se permite aquí)",
+  "@askCmdr.renameReview.nameNotAllowedBadge": {
+    "sourceHash": "b699ad0"
+  },
+  "askCmdr.renameReview.nameNotAllowedTooltip": "Esta unidad no puede almacenar este nombre. Edita el nombre para renombrar este archivo.",
+  "@askCmdr.renameReview.nameNotAllowedTooltip": {
+    "sourceHash": "8cb209e"
+  },
+  "askCmdr.renameReview.notPortableBadge": "(Windows)",
+  "@askCmdr.renameReview.notPortableBadge": {
+    "sourceHash": "dc44dab",
+    "sameAsSourceJustification": "The badge is the OS name Windows in parentheses, kept verbatim in every locale as the description asks; Spanish parentheses are the same."
+  },
+  "askCmdr.renameReview.notPortableTooltip": "Este nombre no funcionará en Windows. Cmdr renombra el archivo igualmente.",
+  "@askCmdr.renameReview.notPortableTooltip": {
+    "sourceHash": "f7ffcc2"
   },
   "askCmdr.renameReview.extensionBadge": "(extensión)",
   "@askCmdr.renameReview.extensionBadge": {
@@ -1381,9 +1422,9 @@
   "@askCmdr.wake.needsFullDiskAccess": {
     "sourceHash": "ae245b9"
   },
-  "askCmdr.wake.needsApiKey": "Las funciones de IA están activadas, pero necesitan un proveedor para funcionar. Haz clic para configurar uno en Ajustes.",
+  "askCmdr.wake.needsApiKey": "{platform, select, windows {Las funciones de IA están activadas, pero necesitan un proveedor para funcionar. Haz clic para configurar uno en Configuración.} linuxGnome {Las funciones de IA están activadas, pero necesitan un proveedor para funcionar. Haz clic para configurar uno en Preferencias.} linuxKde {Las funciones de IA están activadas, pero necesitan un proveedor para funcionar. Haz clic para elegir uno en Configurar Cmdr.} other {Las funciones de IA están activadas, pero necesitan un proveedor para funcionar. Haz clic para configurar uno en Ajustes.}}",
   "@askCmdr.wake.needsApiKey": {
-    "sourceHash": "0f71f75"
+    "sourceHash": "c8908e4"
   },
   "askCmdr.wakeDigest.summary": "Qué ha cambiado en {foldersText} {folders, plural, one {carpeta} many {carpetas} other {carpetas}}",
   "@askCmdr.wakeDigest.summary": {

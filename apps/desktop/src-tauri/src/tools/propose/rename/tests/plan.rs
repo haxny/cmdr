@@ -2,7 +2,7 @@
 //! problem row, the bounded existence check, and the evidence guardrail that refuses a WHOLE
 //! plan rather than staging part of one.
 
-use std::path::Path;
+use cmdr_fs::app_path;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -291,6 +291,34 @@ fn a_plain_path_is_a_full_path_with_no_empty_or_dot_segments() {
     }
 }
 
+/// A Windows drive folder's rows (`C:/x/a.png`, the spelling a pane and `multi_rename` hold)
+/// are plain under the Windows flavor, so a plan over a local Windows folder isn't refused
+/// row by row. A `\` is a separator to Win32, so a drive path holding one isn't plain, and a
+/// drive path means nothing under POSIX. Run on every OS through the flavor.
+#[test]
+fn a_drive_folders_row_is_plain_under_the_windows_flavor_only() {
+    use super::super::rows::is_plain_path_in;
+    use cmdr_fs::app_path::PathFlavor;
+    for plain in ["C:/a.png", "C:/shots/a.png", "/shots/a.png"] {
+        assert!(is_plain_path_in(plain, PathFlavor::Windows), "{plain}");
+    }
+    for not_plain in [
+        "C:/",
+        "C:/shots/",
+        "C:/shots//a.png",
+        "C:/shots/./a.png",
+        "C:/shots/../a.png",
+        "C:/shots\\a.png",
+        "C:/shots/a\\..\\b.png",
+        "c:/shots/a.png",
+        "C:shots/a.png",
+        "C:\\shots\\a.png",
+    ] {
+        assert!(!is_plain_path_in(not_plain, PathFlavor::Windows), "{not_plain}");
+    }
+    assert!(!is_plain_path_in("C:/shots/a.png", PathFlavor::Posix));
+}
+
 /// A volume id Cmdr doesn't know, a path off the named volume, and a share that isn't
 /// connected each refuse in the read tools' miss shape, so the model gets the same next moves
 /// (`list_volumes`, `nearby`) it would from `list_dir`.
@@ -338,7 +366,7 @@ fn a_folder_off_every_connected_volume_refuses_in_the_miss_shape() {
 async fn a_missing_file_on_a_remote_volume_stays_in_the_plan() {
     let share = InMemoryVolume::new("testshare");
     share
-        .create_file(Path::new("/scans/real.pdf"), b"seven!!")
+        .create_file(app_path!("/scans/real.pdf"), b"seven!!")
         .await
         .expect("seed file");
     let mut rows = vec![
@@ -366,11 +394,11 @@ async fn a_missing_file_on_a_remote_volume_stays_in_the_plan() {
 async fn every_source_missing_or_a_folder_refuses_by_row_in_one_answer() {
     let share = InMemoryVolume::new("testshare");
     share
-        .create_directory_all(Path::new("/scans/2026"))
+        .create_directory_all(app_path!("/scans/2026"))
         .await
         .expect("seed folder");
     share
-        .create_file(Path::new("/scans/real.pdf"), b"x")
+        .create_file(app_path!("/scans/real.pdf"), b"x")
         .await
         .expect("seed file");
     let share: Arc<dyn Volume> = Arc::new(share);
@@ -477,7 +505,7 @@ async fn a_dead_share_never_starves_a_plan_on_another_volume() {
     let _ = check_sources("attic", dead, &mut stuck, &Deadline::new(Duration::from_millis(200))).await;
 
     let disk = InMemoryVolume::new("Macintosh HD");
-    disk.create_file(Path::new("/Users/test_user_3/a.pdf"), b"here")
+    disk.create_file(app_path!("/Users/test_user_3/a.pdf"), b"here")
         .await
         .expect("seed file");
     let mut rows = vec![draft_row(
@@ -504,11 +532,11 @@ async fn a_dead_share_never_starves_a_plan_on_another_volume() {
 async fn the_whole_check_stages_a_good_plan_and_refuses_a_bad_one_in_one_answer() {
     let share = InMemoryVolume::new("testshare");
     share
-        .create_file(Path::new("/Volumes/testshare/scans/real.pdf"), b"x")
+        .create_file(app_path!("/Volumes/testshare/scans/real.pdf"), b"x")
         .await
         .expect("seed file");
     share
-        .create_directory_all(Path::new("/Volumes/testshare/scans/2026"))
+        .create_directory_all(app_path!("/Volumes/testshare/scans/2026"))
         .await
         .expect("seed folder");
     let share: Arc<dyn Volume> = Arc::new(share);

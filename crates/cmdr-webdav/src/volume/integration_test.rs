@@ -10,8 +10,8 @@
 //! The servers, the ports, and what each one is for:
 //! `apps/desktop/test/webdav-servers/README.md`.
 
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::ops::ControlFlow;
-use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
@@ -61,29 +61,19 @@ async fn dial(
 }
 
 /// The stock server plus a scratch directory of this cell's own.
-async fn stock_with_scratch() -> (WebdavVolume, PathBuf) {
+async fn stock_with_scratch() -> (WebdavVolume, AppPathBuf) {
     let volume = connect_fixture("APACHE", 13480).await;
-    let dir = scratch_dir(&volume).await;
+    let dir = scratch_dir_at(&volume).await;
     (volume, dir)
 }
 
 /// Removes everything a cell built, deepest first, and the scratch dir itself.
-async fn clean(volume: &WebdavVolume, dir: &Path) {
-    fn remove<'a>(volume: &'a WebdavVolume, path: &'a Path) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
-        Box::pin(async move {
-            if let Ok(entries) = volume.list_directory(path, None).await {
-                for entry in entries {
-                    remove(volume, &path.join(&entry.name)).await;
-                }
-            }
-            let _ = volume.delete(path).await;
-        })
-    }
-    remove(volume, dir).await;
+async fn clean(volume: &WebdavVolume, dir: &AppPath) {
+    remove_recursively(volume, dir).await;
 }
 
 /// Reads a whole file back, the way the copy path does.
-async fn read_whole(volume: &WebdavVolume, path: &Path) -> Vec<u8> {
+async fn read_whole(volume: &WebdavVolume, path: &AppPath) -> Vec<u8> {
     let mut stream = volume.open_read_stream(path).await.expect(FIXTURE);
     let mut out = Vec::new();
     while let Some(chunk) = stream.next_chunk().await {
@@ -173,7 +163,7 @@ fn unhurried_source(bytes: Vec<u8>, chunk: usize, per_piece: Duration) -> Box<dy
 /// ❗ Matched with `is_staging_temp_name`, which looks anywhere in the name: a
 /// staging sibling is `<destination>.cmdr-tmp-<id>`, so a `starts_with` test
 /// passes whatever is in the directory.
-async fn assert_no_staging_leftovers(volume: &WebdavVolume, dir: &Path, what: &str) {
+async fn assert_no_staging_leftovers(volume: &WebdavVolume, dir: &AppPath, what: &str) {
     let names: Vec<String> = volume
         .list_directory(dir, None)
         .await
@@ -187,7 +177,7 @@ async fn assert_no_staging_leftovers(volume: &WebdavVolume, dir: &Path, what: &s
     );
 }
 
-async fn write(volume: &WebdavVolume, path: &Path, bytes: Vec<u8>) -> Result<u64, VolumeError> {
+async fn write(volume: &WebdavVolume, path: &AppPath, bytes: Vec<u8>) -> Result<u64, VolumeError> {
     let size = bytes.len() as u64;
     volume
         .write_from_stream(
@@ -240,15 +230,9 @@ async fn the_root_listing_tells_files_from_directories_and_knows_sizes() {
             .any(|n| n.is_empty() || *n == "." || *n == ".." || *n == "dav")
     );
 
-    let many = volume
-        .list_directory(&volume.root().join("many"), None)
-        .await
-        .expect(FIXTURE);
+    let many = volume.list_directory(&at(&volume, "many"), None).await.expect(FIXTURE);
     assert_eq!(many.len(), 300);
-    let empty = volume
-        .list_directory(&volume.root().join("empty"), None)
-        .await
-        .expect(FIXTURE);
+    let empty = volume.list_directory(&at(&volume, "empty"), None).await.expect(FIXTURE);
     assert!(empty.is_empty());
 }
 
@@ -269,21 +253,18 @@ async fn a_name_with_spaces_and_utf8_round_trips_through_every_verb() {
         "found {:?}",
         root.iter().map(|e| &e.name).collect::<Vec<_>>()
     );
-    assert_eq!(
-        read_whole(&volume, &volume.root().join("naïve name.txt")).await,
-        b"ok\n"
-    );
+    assert_eq!(read_whole(&volume, &at(&volume, "naïve name.txt")).await, b"ok\n");
 
     let summer = volume
-        .list_directory(&volume.root().join("photos/2024 summer"), None)
+        .list_directory(&at(&volume, "photos/2024 summer"), None)
         .await
         .expect(FIXTURE);
     assert!(summer.iter().any(|e| e.name == "beach.txt"));
 
-    let created = dir.join("résumé draft ü.txt");
+    let created = child(&dir, "résumé draft ü.txt");
     volume.create_file(&created, b"mine").await.expect(FIXTURE);
     assert!(volume.exists(&created).await);
-    let renamed = dir.join("final — naïve.txt");
+    let renamed = child(&dir, "final — naïve.txt");
     volume.rename(&created, &renamed, false).await.expect(FIXTURE);
     assert!(!volume.exists(&created).await);
     assert_eq!(read_whole(&volume, &renamed).await, b"mine");
@@ -302,7 +283,7 @@ async fn a_whole_file_stream_is_byte_exact_and_knows_its_size_up_front() {
     let volume = connect_fixture("APACHE", 13480).await;
 
     let mut stream = volume
-        .open_read_stream(&volume.root().join(FIXTURE_LARGE_FILE))
+        .open_read_stream(&at(&volume, FIXTURE_LARGE_FILE))
         .await
         .expect(FIXTURE);
     // The transfer layer draws its progress bar from `total_size()` before the
@@ -333,7 +314,7 @@ async fn a_bounded_range_comes_back_exactly_and_never_over_long() {
 
     let expected = fixture_large_bytes(2 * 1024 * 1024);
     let range = volume
-        .read_range(&volume.root().join(FIXTURE_LARGE_FILE), 1_000_000, 300_000)
+        .read_range(&at(&volume, FIXTURE_LARGE_FILE), 1_000_000, 300_000)
         .await
         .expect(FIXTURE);
     assert_eq!(range.len(), 300_000, "exactly the bytes asked for, never more");
@@ -397,7 +378,7 @@ async fn a_bounded_range_is_exact_even_when_the_server_ignores_the_header() {
     let volume = connect_fixture("NORANGE", 13483).await;
 
     let range = volume
-        .read_range(&volume.root().join(FIXTURE_LARGE_FILE), 1_000_000, 300_000)
+        .read_range(&at(&volume, FIXTURE_LARGE_FILE), 1_000_000, 300_000)
         .await
         .expect(FIXTURE);
 
@@ -435,7 +416,7 @@ async fn a_resumed_stream_skips_locally_when_the_server_ignores_the_header() {
     let whole = 4 * 1024 * 1024;
 
     let mut stream = volume
-        .open_read_stream_at_offset(&volume.root().join(FIXTURE_LARGE_FILE), offset)
+        .open_read_stream_at_offset(&at(&volume, FIXTURE_LARGE_FILE), offset)
         .await
         .expect(FIXTURE);
 
@@ -469,7 +450,7 @@ async fn a_resumed_stream_skips_locally_when_the_server_ignores_the_header() {
 #[ignore = "needs the WebDAV fixture stack: apps/desktop/test/webdav-servers/start.sh (webdav-fixture)"]
 async fn a_streamed_write_lands_byte_exact_and_leaves_no_temp_sibling() {
     let (volume, dir) = stock_with_scratch().await;
-    let path = dir.join("copied.bin");
+    let path = child(&dir, "copied.bin");
     let bytes = fixture_large_bytes(1024 * 1024);
 
     let written = write(&volume, &path, bytes.clone()).await.expect(FIXTURE);
@@ -498,7 +479,7 @@ async fn a_source_that_ends_early_never_reaches_the_users_filename() {
     // What makes this happen in the wild: `size` comes off a stat, and the file
     // shrinks between that stat and the read.
     let (volume, dir) = stock_with_scratch().await;
-    let path = dir.join("short.bin");
+    let path = child(&dir, "short.bin");
     let bytes = fixture_large_bytes(120_000);
     let promised = bytes.len() as u64 + 40_000;
 
@@ -544,7 +525,7 @@ async fn a_source_that_overruns_its_promise_never_reaches_the_users_filename() {
     // What makes this happen in the wild: the file GREW between the stat and
     // the read.
     let (volume, dir) = stock_with_scratch().await;
-    let path = dir.join("overrun.bin");
+    let path = child(&dir, "overrun.bin");
     let bytes = fixture_large_bytes(200_000);
     let promised = 150_000;
 
@@ -585,7 +566,7 @@ async fn a_source_that_overruns_on_a_piece_boundary_never_reaches_the_users_file
     // piece BEFORE yielding the current one, so "the source still had bytes" is
     // known by the time the PUT returns, whoever stopped asking.
     let (volume, dir) = stock_with_scratch().await;
-    let path = dir.join("aligned-overrun.bin");
+    let path = child(&dir, "aligned-overrun.bin");
     let bytes = fixture_large_bytes(200_000);
     let promised = 150_000;
 
@@ -622,7 +603,7 @@ async fn a_cancelled_upload_leaves_neither_the_destination_nor_a_temp() {
     // piece fetched before the cancel was seen must change nothing about what
     // the user is left with.
     let (volume, dir) = stock_with_scratch().await;
-    let path = dir.join("cancelled.bin");
+    let path = child(&dir, "cancelled.bin");
     // 16 pieces at 40 ms each, so the body is still going at the 200 ms tick and
     // the whole cell is a fraction of a second.
     let bytes = fixture_large_bytes(4 * 1024 * 1024);
@@ -664,7 +645,7 @@ async fn create_directory_over_an_existing_one_is_already_exists() {
     // verb it disallows with; only a probe turns it into the typed answer the
     // conflict UI keys on.
     let (volume, dir) = stock_with_scratch().await;
-    let album = dir.join("album");
+    let album = child(&dir, "album");
     volume.create_directory(&album).await.expect(FIXTURE);
 
     let again = volume.create_directory(&album).await;
@@ -677,8 +658,8 @@ async fn create_directory_over_an_existing_one_is_already_exists() {
 #[ignore = "needs the WebDAV fixture stack: apps/desktop/test/webdav-servers/start.sh (webdav-fixture)"]
 async fn a_forceless_rename_onto_an_occupied_name_is_already_exists_and_touches_nothing() {
     let (volume, dir) = stock_with_scratch().await;
-    let source = dir.join("source.txt");
-    let target = dir.join("target.txt");
+    let source = child(&dir, "source.txt");
+    let target = child(&dir, "target.txt");
     volume.create_file(&source, b"source bytes").await.expect(FIXTURE);
     volume.create_file(&target, b"the user's target").await.expect(FIXTURE);
 
@@ -703,8 +684,8 @@ async fn a_forceless_rename_onto_an_occupied_name_is_already_exists_and_touches_
 #[ignore = "needs the WebDAV fixture stack: apps/desktop/test/webdav-servers/start.sh (webdav-fixture)"]
 async fn a_forced_rename_replaces_the_destination() {
     let (volume, dir) = stock_with_scratch().await;
-    let source = dir.join("source.txt");
-    let target = dir.join("target.txt");
+    let source = child(&dir, "source.txt");
+    let target = child(&dir, "target.txt");
     volume.create_file(&source, b"the new bytes").await.expect(FIXTURE);
     volume.create_file(&target, b"old").await.expect(FIXTURE);
 
@@ -723,8 +704,8 @@ async fn delete_refuses_a_directory_that_still_holds_something() {
     // is a leaf-only delete, so a backend that forwards the verb unguarded takes
     // a whole tree down on what the caller meant as one `rmdir`.
     let (volume, dir) = stock_with_scratch().await;
-    let album = dir.join("album");
-    let keep = album.join("keep.txt");
+    let album = child(&dir, "album");
+    let keep = child(&album, "keep.txt");
     volume.create_directory(&album).await.expect(FIXTURE);
     volume.create_file(&keep, b"content").await.expect(FIXTURE);
 
@@ -759,8 +740,8 @@ async fn copy_within_uses_the_servers_copy_verb() {
     // and a same-server copy that streams every byte through the client is the
     // slow path this verb exists to avoid.
     let (volume, dir) = stock_with_scratch().await;
-    let from = dir.join("original.bin");
-    let to = dir.join("duplicate.bin");
+    let from = child(&dir, "original.bin");
+    let to = child(&dir, "duplicate.bin");
     let bytes = fixture_large_bytes(300_000);
     volume.create_file(&from, &bytes).await.expect(FIXTURE);
 
@@ -835,7 +816,7 @@ async fn a_reconnect_against_a_live_server_succeeds_and_keeps_listing() {
 
     volume.attempt_reconnect().await.expect(FIXTURE);
 
-    assert!(volume.exists(&volume.root().join("hello.txt")).await);
+    assert!(volume.exists(&at(&volume, "hello.txt")).await);
     let entries = volume.list_directory(volume.root(), None).await.expect(FIXTURE);
     assert!(entries.iter().any(|e| e.name == "docs" && e.is_directory));
 }
@@ -844,7 +825,7 @@ async fn a_reconnect_against_a_live_server_succeeds_and_keeps_listing() {
 ///
 /// A pane holds what a listing gives it and passes it to the next call, and the
 /// app anchors it against the volume root on the way
-/// (`cmdr_fs::volume::root_anchored`). A bare remote path would be joined ONTO
+/// (`cmdr_fs::volume::anchor_at_root`). A bare remote path would be joined ONTO
 /// the root, arrive doubled, and strip back to a real, wrong collection. This is
 /// the cell that would catch that.
 #[tokio::test]
@@ -859,14 +840,15 @@ async fn a_listings_paths_are_what_the_app_hands_back() {
     let hello = entries.iter().find(|e| e.name == "hello.txt").expect(FIXTURE);
 
     assert_eq!(
-        Path::new(&hello.path),
-        volume.root().join("hello.txt"),
+        hello.path,
+        at(&volume, "hello.txt").as_str(),
         "a listing spells an entry the way the volume root is spelled"
     );
     // The round trip a pane makes: the listed path, anchored the way the app
     // anchors it, back into the volume.
-    let handed_back = cmdr_fs::volume::root_anchored(volume.root(), Path::new(&hello.path));
-    assert_eq!(handed_back, volume.root().join("hello.txt"));
+    let handed_back =
+        cmdr_fs::volume::anchor_at_root(volume.root(), &hello.path).expect("a listed path is on its volume");
+    assert_eq!(handed_back, at(&volume, "hello.txt"));
     assert!(volume.exists(&handed_back).await, "and it still names the same file");
 }
 
@@ -880,7 +862,7 @@ async fn a_listings_paths_are_what_the_app_hands_back() {
 #[ignore = "needs the WebDAV fixture stack: apps/desktop/test/webdav-servers/start.sh (webdav-fixture)"]
 async fn a_read_resumes_on_its_named_file_and_refuses_a_rewritten_one() {
     let (volume, dir) = stock_with_scratch().await;
-    let path = dir.join("resume.bin");
+    let path = child(&dir, "resume.bin");
     let bytes = fixture_large_bytes(300_000);
     volume.create_file(&path, &bytes).await.expect(FIXTURE);
 

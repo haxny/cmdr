@@ -56,6 +56,7 @@ import noUnrenderedLogFields from './eslint-plugins/no-unrendered-log-fields.js'
 import noStringifiedLogValues from './eslint-plugins/no-stringified-log-values.js'
 import webkitFloorDom from './eslint-plugins/webkit-floor-dom.js'
 import noPlatformCopyBranch from './eslint-plugins/no-platform-copy-branch.js'
+import noTrackedFocusInEffect from './eslint-plugins/no-tracked-focus-in-effect.js'
 
 /* global process */
 const noTypecheck = process.env.ESLINT_NO_TYPECHECK === '1'
@@ -111,6 +112,39 @@ const tsBaseConfigs = noTypecheck ? tseslint.configs.strict : tseslint.configs.s
 // (e.g. a Svelte `<Trans>` snippet that ignores its `_children` because a chip
 // replaces the tag's content). Honor the convention everywhere `no-unused-vars`
 // runs.
+/** Tauri folder getters whose native spelling is no app path (see the block that uses it). */
+const nativeFolderGetters = {
+  name: '@tauri-apps/api/path',
+  importNames: [
+    'homeDir',
+    'desktopDir',
+    'documentDir',
+    'downloadDir',
+    'pictureDir',
+    'audioDir',
+    'videoDir',
+    'publicDir',
+  ],
+  message:
+    "These answer the OS's native spelling (`C:\\Users\\…` on Windows), which is no app path. Use `getHomeFolder` from `#lib/tauri-commands` and app-path arithmetic, or a backend command.",
+}
+
+/** Tauri APIs that hand the webview native path text: drops and picker answers (#1311). */
+const nativePathSources = [
+  {
+    name: '@tauri-apps/api/webview',
+    importNames: ['getCurrentWebview'],
+    message:
+      "Its `onDragDropEvent` paths are the OS's native spelling (`C:\\Users\\…` on Windows), which is no app path. Use `onAppPathDragDrop` from `#lib/tauri-commands`.",
+  },
+  {
+    name: '@tauri-apps/plugin-dialog',
+    importNames: ['open', 'save'],
+    message:
+      "A picked path is the OS's native spelling (`C:\\Users\\…` on Windows), which is no app path. Use `pickOneAsAppPath` / `chooseSaveTarget` from `#lib/tauri-commands`; a path only an OS API reads (a binary to run, a key file) may opt out with a reasoned eslint-disable.",
+  },
+]
+
 const unusedVarsRule = ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' }]
 
 // Shared non-type-aware rules used across TS and Svelte-runes file sections.
@@ -268,6 +302,18 @@ export default tseslint.config(
     },
   },
   {
+    // Tauri's folder getters answer the OS's native spelling (`C:\Users\…` on
+    // Windows), which the frontend's app-path grammar refuses (#1292). A folder the
+    // frontend reasons about comes from the backend as an app path. The ones that only
+    // feed an OS API (`tempDir`, `appLogDir`) stay allowed. Drops and pickers hand over
+    // native text too, so they cross at `#lib/tauri-commands`'s door (#1311).
+    files: ['src/**/*.{ts,svelte.ts,svelte}'],
+    ignores: ['src/**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { paths: [nativeFolderGetters, ...nativePathSources] }],
+    },
+  },
+  {
     // A registry-backed text setting goes through `SettingTextInput`, which owns
     // store synchronization. Raw fields in sections may only represent transient
     // filters or a specialized workflow explicitly exempted below.
@@ -277,6 +323,8 @@ export default tseslint.config(
         'error',
         {
           paths: [
+            nativeFolderGetters,
+            ...nativePathSources,
             {
               name: '#lib/ui/TextInput.svelte',
               message:
@@ -356,6 +404,7 @@ export default tseslint.config(
           'no-stringified-log-values': noStringifiedLogValues,
           'webkit-floor-dom': webkitFloorDom,
           'no-platform-copy-branch': noPlatformCopyBranch,
+          'no-tracked-focus-in-effect': noTrackedFocusInEffect,
         },
       },
     },
@@ -368,6 +417,9 @@ export default tseslint.config(
       // unresolved generic) is banned: use a single named object payload instead. Both a
       // dropped-parameter mismatch and a swapped-argument mismatch have shipped as real bugs.
       'cmdr/no-confusable-callback-params': 'error',
+      // A focus or select call inside a `$effect` runs `untrack`ed: the focus handlers it runs
+      // would hand the effect their `$state` reads, and it'd steal focus later (#1464).
+      'cmdr/no-tracked-focus-in-effect': 'error',
       'cmdr/no-raw-tauri-invoke': 'error',
       // Feature code imports typed wrappers from `#lib/tauri-commands`, never the
       // raw `commands`/`events` bindings (type imports from bindings stay fine).
@@ -425,6 +477,14 @@ export default tseslint.config(
         {
           selector: 'Literal[value=/cmdr-media:\\/\\//], TemplateElement[value.raw=/cmdr-media:\\/\\//]',
           message: 'Build a media URL with `mediaUrl(token)` from `routes/viewer/media-view.ts`, never by hand.',
+        },
+        // A drop's paths are the OS's native spelling (`C:\…` on Windows), whichever Tauri handle
+        // (`Webview`, `Window`, `WebviewWindow`) hands them over, so every subscription goes
+        // through the one door that crosses them to app paths (#1311).
+        {
+          selector: "CallExpression[callee.property.name='onDragDropEvent']",
+          message:
+            "Its `paths` are the OS's native spelling (`C:\\Users\\…` on Windows), which is no app path. Use `onAppPathDragDrop` from `#lib/tauri-commands`.",
         },
       ],
       // Catalina's WebKit has no `Intl.ListFormat` (JavaScriptCore installs it only

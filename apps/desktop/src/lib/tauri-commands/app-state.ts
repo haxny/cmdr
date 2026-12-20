@@ -3,7 +3,6 @@
 import { invoke } from '@tauri-apps/api/core'
 import {
   commands,
-  type BarTitleMnemonic,
   type ChildWindowRect,
   type PaneFileEntry,
   type PaneState,
@@ -98,25 +97,6 @@ export async function setFileOperationsBlocked(blocked: boolean): Promise<void> 
 export async function setCommandsRefusedOverDialog(commandIds: string[]): Promise<void> {
   // eslint-disable-next-line cmdr/no-raw-tauri-invoke -- generic over Runtime; not in typed bindings
   await invoke('set_commands_refused_over_dialog', { commandIds })
-}
-
-/**
- * Turns the calling window's menu-bar mnemonics off (`true`) or back on (`false`), so a modal surface
- * gets the `Alt+<letter>` keys GTK would take for a bar title on Linux (`menu/mnemonic_mask/`). A
- * no-op where the bar has no mnemonics. Writers: the main window's dialog gate
- * (`routes/(main)/menu-dialog-gate.svelte.ts`) and Settings' shortcut capture.
- */
-export async function setMenuMnemonicsSuspended(suspended: boolean): Promise<void> {
-  await commands.setMenuMnemonicsSuspended(suspended)
-}
-
-/**
- * The menu bar titles' mnemonics in the active language (`{ letter: 'f', menu: 'File' }`): on Linux
- * GTK opens that menu on `Alt+<letter>` before the page sees the key, unless a modal surface holds
- * the window's mnemonics off. Empty where the bar has none (macOS).
- */
-export async function getMenuBarTitleMnemonics(): Promise<BarTitleMnemonic[]> {
-  return commands.getMenuBarTitleMnemonics()
 }
 
 /**
@@ -251,6 +231,17 @@ export async function activateWindowMenu(kind: 'main' | 'viewer' | 'other' | 'ta
 export async function syncMenuShowHidden(checked: boolean): Promise<void> {
   // eslint-disable-next-line cmdr/no-raw-tauri-invoke -- generic <R: Runtime> command, excluded from specta bindings (see the `ipc.rs` manifest)
   await invoke('sync_menu_show_hidden', { checked })
+}
+
+/**
+ * Mirrors the `appearance.menuBar` setting onto View > Show menu bar's check, which only a
+ * page draws (Windows and Linux). Called from `settings-applier.ts` at startup and on every
+ * change, whoever made it. A pick of the row runs `view.toggleMenuBar`, whose setting write lands
+ * back here; nothing comes back from Rust.
+ */
+export async function syncMenuShowMenuBar(checked: boolean): Promise<void> {
+  // eslint-disable-next-line cmdr/no-raw-tauri-invoke -- generic <R: Runtime> command, excluded from specta bindings (see the `ipc.rs` manifest)
+  await invoke('sync_menu_show_menu_bar', { checked })
 }
 
 /**

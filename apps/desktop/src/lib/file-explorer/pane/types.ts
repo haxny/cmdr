@@ -1,7 +1,6 @@
-import type { FileEntry, FriendlyError, NetworkHost, ShareInfo } from '../types'
+import type { FileEntry, FriendlyError, NetworkHost } from '../types'
 import type { DragAutoScrollFrameResult, DragAutoScrollPointer } from '../drag/drag-auto-scroll'
 import type { Initiator, ListingIndexSizesChanged, Location } from '#lib/tauri-commands/index.js'
-import type { HubRow } from '../network/servers-hub-rows'
 import type { FavoritesMenuOpenTrigger } from '../navigation/favorites-analytics'
 import type { HistoryCursor } from '../navigation/navigation-history'
 import type { PaneRowState } from './pane-row-state'
@@ -82,6 +81,11 @@ export interface VolumeChangePayload {
 export interface LoadDirectoryArgs {
   path: string
   selectName?: string
+  /**
+   * The row to land on by its entry's PATH, where the rows' names aren't what the pane left by
+   * (the Servers list's friendly names over `smb://<key>`). Read when `selectName` is absent.
+   */
+  selectPath?: string
 }
 
 /** A directory load: the volume and path it lists, and the entry it puts under the cursor on landing. */
@@ -153,6 +157,11 @@ export interface OpenDeleteDialogArgs {
   initiator: Initiator
   /** As in `OpenTransferDialogArgs`. */
   guard?: boolean
+  /**
+   * Act on the cursor row alone, whatever is selected, and only while it's this path: a press about one item (the
+   * "Tell me about this" card's Move to Trash). A cursor that moved off it opens nothing.
+   */
+  cursorPath?: string
 }
 
 /** Args for `ExplorerAPI.openNewFolderDialog` and `.openNewFileDialog`. */
@@ -210,14 +219,14 @@ export interface FilePaneAPI {
    * fine to DISPLAY and not fine to ACT on. `null` also when the rows never settled.
    */
   refreshCursorEntry(options?: CursorReadOptions): Promise<FileEntry | null>
-  /** Cursor target inside the network view (host or share), or null. */
-  getNetworkCursorEntry(): NetworkCursorEntry | null
-  /** The host whose share list the network view shows, or null (the Servers list, or not the network view). */
-  getNetworkHost(): NetworkHost | null
   setCursorIndex(index: number): Promise<void>
   getCursorIndex(): number
-  /** Total cursor-addressable rows (incl. the `..` row; snapshot count for snapshot panes). */
+  /** The entry rows (incl. the `..` row; snapshot count for snapshot panes), never a trailing action row. */
   getEffectiveTotalCount(): number
+  /** Every row the cursor reaches: the entry rows plus a kind's trailing action row (`trailing-row-pane.ts`). */
+  getCursorRowCount(): number
+  /** The trailing action row's index when `name` names it (MCP `move_cursor`), else `null`. */
+  trailingRowIndexNamed(name: string): number | null
   /** Awaitable, immediate MCP state push (skips the debounce). See FilePane.svelte. */
   syncStateToMcpNow(): Promise<void>
   /**
@@ -232,7 +241,6 @@ export interface FilePaneAPI {
    * history entry once that entry's rows are on screen (`pane/history-cursor-sync.svelte.ts`).
    */
   restoreHistoryCursor(target: HistoryCursorTarget): void
-  isInNetworkView(): boolean
   hasParentEntry(): boolean
   /**
    * The last `directory-diff` sequence applied: which state of the listing the rows
@@ -258,13 +266,13 @@ export interface FilePaneAPI {
   getSwapState(): SwapState
   adoptListing(state: SwapState): void
 
-  findNetworkItemIndex(name: string): number
-  /** Cursor-addressable rows in the network view (hosts or shares), `0` outside it. */
-  getNetworkItemCount(): number
-  refreshNetworkHosts(): void
-  setNetworkHost(host: NetworkHost | null): void
-  /** Queue a share name to auto-mount once the share browser is ready. */
-  setNetworkAutoMount(shareName: string | undefined): void
+  /**
+   * Opens `host`'s share list in this pane, mounting `arrival.mount` once it lands when
+   * named (`share-list-arrival.svelte.ts`).
+   */
+  openShareList(host: NetworkHost, arrival?: { mount?: string }): void
+  /** On the Servers list: lands the cursor on the row whose id is `rowId`, now or once a re-list brings it. */
+  selectServerRowWhenListed(rowId: string): void
 
   getSelectedIndices(): number[]
   isAllSelected(): boolean
@@ -285,7 +293,7 @@ export interface FilePaneAPI {
    * Open the native context menu on the CURSOR row (`⌃⏎`), anchored just under it
    * rather than at the pointer. Acts on the whole selection when the cursor sits
    * inside it, on that one row otherwise — the same rule a right-click follows,
-   * through the same code. No-op on the servers hub, which has no file rows.
+   * through the same code. No-op on a pane with no file list.
    * Async: it re-reads the cursor row first.
    */
   openContextMenuAtCursor(): Promise<void>
@@ -330,7 +338,7 @@ export interface FilePaneAPI {
   handleKeyUp(e: KeyboardEvent): void
   /**
    * Focuses whichever file list the pane shows (Brief, Full, or search results), without
-   * scrolling. False when it shows none (loading error, servers hub, a connect view): the
+   * scrolling. False when it shows none (loading error, a connect view): the
    * explorer container is the keyboard home then.
    */
   focusList(): boolean
@@ -383,10 +391,30 @@ export interface FilePaneAPI {
 
   /** Debug only: inject a FriendlyError into this pane's error state. */
   injectError(friendly: FriendlyError): void
-  /** Reactive: true when the pane is rendering a full-pane error (FriendlyError or `unreachable` banner). */
-  isInErrorState(): boolean
+  /** Reactive: the full-pane error the pane renders, or `null` when it shows none. */
+  getErrorState(): PaneErrorState | null
   /** Native drag auto-scroll: scrolls one animation frame when the pointer is in this pane's edge band. */
   autoScrollDuringDrag(position: DragAutoScrollPointer, elapsedMs: number): DragAutoScrollFrameResult
+}
+
+/**
+ * A full-pane error, by which retry fits it. `listing-failed`: the listing failed (`ErrorPane`,
+ * a share list's sign-in and refusal screens included), and re-navigating to the same path is
+ * its Try again. `unreachable`: the volume didn't resolve (`VolumeUnreachableBanner`), retried
+ * through the edge flow.
+ */
+export type PaneErrorState = 'listing-failed' | 'unreachable'
+
+/** Typed interface for `ErrorPane`'s exported methods used by FilePane. */
+export interface ErrorPaneAPI {
+  /** Focuses Sign in, where a cancelled share-list sign-in leaves the pane; false when the screen offers none. */
+  focusSignIn: () => Promise<boolean>
+}
+
+/** Typed interface for `RemoteConnectView`'s exported methods used by FilePane. */
+export interface RemoteConnectViewAPI {
+  /** Focuses the sign-in state's Sign in, where a cancelled mount sign-in leaves the pane; false when it shows none. */
+  focusSignIn: () => Promise<boolean>
 }
 
 /** Typed interface for BriefList/FullList exported methods used by FilePane. */
@@ -423,9 +451,11 @@ export interface VolumeBreadcrumbAPI {
   toggleVolumeChooser(): void
   openVolumeChooser(): void
   toggleFavoritesMenu(): void
-  /** Whether EITHER menu is up, which is what suppresses the panes' keys behind it. */
+  /** Whether ANY header menu is up, which is what suppresses the panes' keys behind it. */
   isHeaderMenuOpen(): boolean
   closeHeaderMenu(): void
+  /** A share list's account menu opened or closed (`ShareListAccountChip.svelte`): the header's third menu. */
+  noteAccountMenu(change: { open: boolean; close: () => void }): void
 }
 
 /**
@@ -451,55 +481,13 @@ export interface FavoritesMenuAPI {
   getIsOpen(): boolean
 }
 
-/** Typed interface for ServersHub/PlacesBrowser shared methods. */
-export interface BrowserAPI {
-  /**
-   * No "handled" return: both browsers sit below the document-level dispatcher, so a
-   * claimed key is one that got `preventDefault()` + `stopPropagation()`. `NetworkMountView`
-   * and `pane-key-router` hand the network view every key and return either way.
-   */
-  handleKeyDown(e: KeyboardEvent): void
-  setCursorIndex(index: number): void
-  findItemIndex(name: string): number
-  /** Type-to-jump: moves the cursor to the first row whose name starts with `prefix`; answers that name, or `null`. */
-  jumpToPrefix(prefix: string): string | null
-  openCursorItem(): void
-  /** How many rows the cursor can sit on, so a caller can range-check an index. */
-  getItemCount(): number
-}
-
-/** Typed interface for ServersHub's exported methods (extends BrowserAPI with refresh). */
-export interface ServersHubAPI extends BrowserAPI {
-  refresh(): void
-  /** SMB host under the cursor; `null` on a one-place server or the "Add server…" row. */
-  getHostUnderCursor(): NetworkHost | null
-  /**
-   * The whole row under the cursor; `null` on the "Add server…" row.
-   *
-   * ❗ How a command reaches what the user is looking at: the hub IS a pane, so
-   * "act on the focused pane's volume" would otherwise act on the synthetic hub
-   * row rather than the server the cursor is on.
-   */
-  getRowUnderCursor(): HubRow | null
-  /** Selects a server by its saved id (or a host's discovery id), now or once it's listed. */
-  selectServer(id: string): void
-  /** ⌃⏎: the cursor row's menu, opened from the keyboard just under the row. */
-  openContextMenuAtCursor(): Promise<void>
-}
-
-/** Typed interface for PlacesBrowser. */
-export interface PlacesBrowserAPI extends BrowserAPI {
-  /** Share under cursor; `null` when login form is up or list is empty. */
-  getShareUnderCursor(): ShareInfo | null
-}
-
 /** Typed interface for SearchResultsView's exported methods. */
 /**
  * Which view a pane renders, as a function of its capability KIND. `FilePane`'s
  * alt-view `{#if}` chain branches on it, and `pane-footer.ts` decides the status
  * footer from it.
  */
-export type PaneViewKind = 'network' | 'search-results' | 'normal'
+export type PaneViewKind = 'search-results' | 'normal'
 
 export interface SearchResultsViewAPI {
   /** Focuses the results list without scrolling; false when it isn't mounted. */
@@ -512,38 +500,10 @@ export interface SearchResultsViewAPI {
 }
 
 /**
- * Typed interface for NetworkMountView's exported methods.
- * @public consumed via `import type` from FilePane.svelte; knip's Svelte parser misses type-only imports
+ * What hosts a `network` kind's row menu beside the path: `ShareListAccountChip.svelte` (a
+ * share row on a share list) or `ServersListRowMenu.svelte` (a server on the Servers list).
  */
-export interface NetworkMountViewAPI {
-  handleKeyDown(e: KeyboardEvent): void
-  setCursorIndex(index: number): void
-  findItemIndex(name: string): number
-  /** Type-to-jump in whichever browser is up; answers the name it landed on, or `null`. */
-  jumpToPrefix(prefix: string): string | null
-  openCursorItem(): void
-  /**
-   * Rows the cursor can sit on in whichever browser is up, and `0` while a
-   * mount is running or its failure is on screen (neither browser is mounted then).
-   */
-  getItemCount(): number
-  refreshNetworkHosts(): void
-  setNetworkHost(host: NetworkHost | null): void
-  /**
-   * Returns what the cursor is on inside the network view:
-   * - `'host'` (host list, cursor on a real host),
-   * - `'share'` (share list, cursor on a share),
-   * - `null` (anywhere else: connect row, login form, mounting state, error).
-   */
-  getNetworkCursorEntry(): NetworkCursorEntry | null
-  /** ⌃⏎ in the servers hub: the cursor row's menu. A host's places list has none yet. */
-  openContextMenuAtCursor(): Promise<void>
+export interface RowMenuHostAPI {
+  /** Opens the row's menu at `anchor` (⌃⏎'s), or where the last right-click landed. */
+  openRowMenu(entry: FileEntry, anchor: { x: number; y: number } | null | undefined): void | Promise<void>
 }
-
-/** Cursor target inside the network browser stack, returned by NetworkMountView. */
-export type NetworkCursorEntry =
-  /** An SMB host in the hub, with the hub row it is on (Edit server… acts on the row). */
-  | { kind: 'host'; host: NetworkHost; row: HubRow }
-  | { kind: 'share'; share: ShareInfo }
-  /** A hub row with no SMB host: an SFTP or WebDAV server, or an S3 account or one of its places. */
-  | { kind: 'server'; row: HubRow }

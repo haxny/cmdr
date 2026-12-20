@@ -2,6 +2,7 @@
 //! pre-resolved conflict policies (Rename, conditional overwrite, move-delete
 //! gating), the data-safety handling of unrepresentable source entries
 //! (symlinks / special files), and the remote-parent copy-into path.
+#![cfg(unix)] // POSIX-only cells: `LocalPosixVolume`, POSIX modes, or errnos (windows-port plan, tasks 35 and 36).
 
 use super::test_support::*;
 
@@ -269,8 +270,8 @@ async fn overwrite_older_overwrites_only_a_strictly_older_entry() {
     }
     let old = DateTime::from_date_and_time(2020, 1, 1, 0, 0, 0).expect("2020 date");
     let new = DateTime::from_date_and_time(2024, 1, 1, 0, 0, 0).expect("2024 date");
-    let src_2020 = filetime::FileTime::from_unix_time(1_577_836_800, 0); // 2020-01-01Z
-    let src_2024 = filetime::FileTime::from_unix_time(1_704_067_200, 0); // 2024-01-01Z
+    let src_2020 = std::time::UNIX_EPOCH + Duration::from_secs(1_577_836_800); // 2020-01-01Z
+    let src_2024 = std::time::UNIX_EPOCH + Duration::from_secs(1_704_067_200); // 2024-01-01Z
 
     let tmp = tempfile::tempdir().expect("tempdir");
 
@@ -280,7 +281,7 @@ async fn overwrite_older_overwrites_only_a_strictly_older_entry() {
     let src_a = tmp.path().join("srca");
     std::fs::create_dir_all(src_a.join("d")).expect("mkdir");
     std::fs::write(src_a.join("d/f.txt"), b"INCOMING").expect("w");
-    filetime::set_file_mtime(src_a.join("d/f.txt"), src_2020).expect("mtime");
+    std::fs::set_times(src_a.join("d/f.txt"), std::fs::FileTimes::new().set_modified(src_2020)).expect("mtime");
     let events_a = run_policy_copy_into(
         &engine,
         &archive_a,
@@ -306,7 +307,7 @@ async fn overwrite_older_overwrites_only_a_strictly_older_entry() {
     let src_b = tmp.path().join("srcb");
     std::fs::create_dir_all(src_b.join("d")).expect("mkdir");
     std::fs::write(src_b.join("d/f.txt"), b"INCOMING").expect("w");
-    filetime::set_file_mtime(src_b.join("d/f.txt"), src_2024).expect("mtime");
+    std::fs::set_times(src_b.join("d/f.txt"), std::fs::FileTimes::new().set_modified(src_2024)).expect("mtime");
     let events_b = run_policy_copy_into(
         &engine,
         &archive_b,
@@ -340,9 +341,9 @@ async fn overwrite_older_overwrites_only_a_strictly_older_entry() {
     let src_c = tmp.path().join("srcc");
     std::fs::create_dir_all(src_c.join("d")).expect("mkdir");
     std::fs::write(src_c.join("d/f.txt"), b"INCOMING").expect("w");
-    filetime::set_file_mtime(
+    std::fs::set_times(
         src_c.join("d/f.txt"),
-        filetime::FileTime::from_unix_time(parsed_mtime, 0),
+        std::fs::FileTimes::new().set_modified(std::time::UNIX_EPOCH + Duration::from_secs(parsed_mtime as u64)),
     )
     .expect("mtime");
     let events_c = run_policy_copy_into(
@@ -510,6 +511,58 @@ async fn move_into_a_top_level_symlink_preserves_the_source_and_surfaces_the_ski
         "the skipped symlink must be surfaced on the terminal event, got {}",
         complete[0].files_skipped
     );
+}
+
+/// DATA SAFETY: a POSIX server's `x\a.txt` and `y\a.txt` moved into a zip holding `a.txt`.
+/// On Windows the pull's scratch split each into `a.txt`: under Overwrite it replaced the
+/// zip's own `a.txt`, and both pulled onto one scratch file before the move deleted both
+/// originals. On every host now: the zip's `a.txt` keeps its bytes, and each original either
+/// landed as its own entry (macOS, Linux) or stays where it was (Windows, refused per item).
+#[tokio::test]
+async fn moving_a_backslash_name_into_a_zip_is_refused_and_keeps_both_files() {
+    let engine = TestOperations::new();
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let archive = tmp.path().join("a.zip");
+    write_multi_zip(&archive, &[("a.txt", b"old")]);
+    let (_id, source) = register_remote_source(&engine, &[("x\\a.txt", b"new"), ("y\\a.txt", b"other")]).await;
+    let events = Arc::new(CollectorEventSink::new());
+
+    engine
+        .route_archive_copy_into(
+            Arc::clone(&events) as Arc<dyn OperationEventSink>,
+            Arc::clone(&source) as Arc<dyn Volume>,
+            vec![PathBuf::from("/x\\a.txt"), PathBuf::from("/y\\a.txt")],
+            archive.clone(),
+            unique_lane_id(),
+            ConflictResolution::Overwrite,
+            0,
+            true, // is_move
+            None,
+            None,
+        )
+        .await
+        .expect("start move-into");
+    wait_until_async(Duration::from_secs(5), "the write-complete event", || {
+        !events.complete.lock_ignore_poison().is_empty()
+    })
+    .await;
+
+    assert_eq!(read_entry(&archive, "a.txt").as_deref(), Some(&b"old"[..]));
+    for (name, bytes) in [("x\\a.txt", &b"new"[..]), ("y\\a.txt", &b"other"[..])] {
+        let landed = read_entry(&archive, name);
+        let kept = source
+            .exists(
+                &cmdr_fs::app_path::AppPathBuf::parse(&format!("/{name}"), cmdr_fs::app_path::PathFlavor::Posix)
+                    .expect("one name"),
+            )
+            .await;
+        if cfg!(windows) {
+            assert!(landed.is_none() && kept, "{name}: refused, and its original stays");
+        } else {
+            assert_eq!(landed.as_deref(), Some(bytes), "{name}: lands as its own entry");
+        }
+        assert!(landed.is_some() || kept, "{name}: never lost");
+    }
 }
 
 #[cfg(unix)]

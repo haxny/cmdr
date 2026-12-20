@@ -5,6 +5,10 @@
 //! The git twin is `copy_snapshot_out_tests.rs`. The refusals that need no
 //! repo (a delete, a rename, a copy in) are `restic_guard_tests.rs`.
 
+#![cfg(unix)] // Builds on `restic::test_repo`, which is POSIX (modes, symlinks, a FIFO)
+
+use cmdr_fs::app_path;
+use cmdr_fs::app_path::AppPath;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, UNIX_EPOCH};
@@ -93,7 +97,10 @@ async fn a_copy_out_lands_a_file_and_a_folder_with_their_dates_and_modes() {
 
     let sources = vec![drive.backed_up.join("notes.txt"), drive.backed_up.join("docs")];
     let (source, route) = engine
-        .resolve_source_volume(&drive.volume_id, sources.first())
+        .resolve_source_volume(
+            &drive.volume_id,
+            Some(&cmdr_operations::testing::app_path_of(&sources[0])),
+        )
         .await
         .expect("the source volume");
     assert_eq!(route, Some(RoutedKind::Restic));
@@ -104,9 +111,9 @@ async fn a_copy_out_lands_a_file_and_a_folder_with_their_dates_and_modes() {
         "restic-copy-out-op",
         &Arc::new(new_operation_state(&engine, Duration::from_millis(50))),
         source,
-        &sources,
+        &cmdr_operations::testing::app_paths_of(&sources),
         dest,
-        &dest_root,
+        &cmdr_operations::testing::app_path_of(&dest_root),
         &quick_progress(),
     )
     .await;
@@ -145,7 +152,9 @@ async fn a_move_out_is_refused_before_a_byte_is_written() {
         .start_volume_move(
             Arc::new(CollectorEventSink::new()),
             drive.volume_id.clone(),
-            vec![drive.backed_up.join("notes.txt")],
+            vec![cmdr_operations::testing::app_path_of(
+                &drive.backed_up.join("notes.txt"),
+            )],
             dest_id,
             dest_root.to_string_lossy().into_owned(),
             VolumeCopyConfig::default(),
@@ -184,7 +193,9 @@ async fn cancelling_the_pre_scan_of_a_whole_snapshot_ends_the_copy_with_nothing_
         .start_volume_copy(
             events.clone(),
             drive.volume_id.clone(),
-            vec![drive.repo.join("Browse snapshots/latest")],
+            vec![cmdr_operations::testing::app_path_of(
+                &drive.repo.join("Browse snapshots/latest"),
+            )],
             dest_id,
             dest_root.to_string_lossy().into_owned(),
             VolumeCopyConfig::default(),
@@ -227,7 +238,10 @@ async fn a_copy_out_with_no_password_asks_for_one_and_goes_through_after_the_unl
 
     let copy = || async {
         let (source, _route) = engine
-            .resolve_source_volume(&drive.volume_id, sources.first())
+            .resolve_source_volume(
+                &drive.volume_id,
+                Some(&cmdr_operations::testing::app_path_of(&sources[0])),
+            )
             .await
             .expect("the source volume");
         copy_volumes_with_progress(
@@ -235,9 +249,9 @@ async fn a_copy_out_with_no_password_asks_for_one_and_goes_through_after_the_unl
             "restic-copy-password-op",
             &Arc::new(new_operation_state(&engine, Duration::from_millis(50))),
             source,
-            &sources,
+            &cmdr_operations::testing::app_paths_of(&sources),
             Arc::clone(&dest),
-            &dest_root,
+            &cmdr_operations::testing::app_path_of(&dest_root),
             &quick_progress(),
         )
         .await
@@ -271,11 +285,14 @@ async fn a_special_file_in_a_snapshot_is_skipped_and_its_siblings_land() {
 
     let sources = vec![drive.backed_up.join("docs")];
     let (source, _route) = engine
-        .resolve_source_volume(&drive.volume_id, sources.first())
+        .resolve_source_volume(
+            &drive.volume_id,
+            Some(&cmdr_operations::testing::app_path_of(&sources[0])),
+        )
         .await
         .expect("the source volume");
     let names: Vec<String> = source
-        .list_directory(&sources[0], None)
+        .list_directory(&AppPath::legacy_unchecked(&sources[0]), None)
         .await
         .expect("the folder lists")
         .into_iter()
@@ -292,9 +309,9 @@ async fn a_special_file_in_a_snapshot_is_skipped_and_its_siblings_land() {
         "restic-copy-fifo-op",
         &Arc::new(new_operation_state(&engine, Duration::from_millis(50))),
         source,
-        &sources,
+        &cmdr_operations::testing::app_paths_of(&sources),
         dest,
-        &dest_root,
+        &cmdr_operations::testing::app_path_of(&dest_root),
         &quick_progress(),
     )
     .await;
@@ -329,7 +346,10 @@ async fn a_restore_lands_links_as_links_verbatim_nested_and_selected() {
     let (_dest_dir, dest_root, _dest_id, dest) = dest_drive("restic-restore-links-dest");
     let sources = vec![drive.backed_up.join("docs"), drive.backed_up.join("alone")];
     let (source, _route) = engine
-        .resolve_source_volume(&drive.volume_id, sources.first())
+        .resolve_source_volume(
+            &drive.volume_id,
+            Some(&cmdr_operations::testing::app_path_of(&sources[0])),
+        )
         .await
         .expect("the source volume");
     let events = Arc::new(CollectorEventSink::new());
@@ -339,9 +359,9 @@ async fn a_restore_lands_links_as_links_verbatim_nested_and_selected() {
         "restic-restore-links-op",
         &Arc::new(new_operation_state(&engine, Duration::from_millis(50))),
         source,
-        &sources,
+        &cmdr_operations::testing::app_paths_of(&sources),
         dest,
-        &dest_root,
+        &cmdr_operations::testing::app_path_of(&dest_root),
         &quick_progress(),
     )
     .await;
@@ -372,15 +392,23 @@ async fn a_restore_onto_a_destination_with_no_links_counts_each_as_a_skip() {
     .await;
     drive.unlock().await;
     let dest = Arc::new(cmdr_fs::volume::InMemoryVolume::new("No links").with_space_info(10_000_000, 10_000_000));
-    dest.create_directory(Path::new("/inbox")).await.expect("inbox");
+    dest.create_directory(app_path!("/inbox")).await.expect("inbox");
 
     for (tag, source_path, skips, lands) in [
         ("selected", drive.backed_up.join("alone"), 1, None),
-        ("nested", drive.backed_up.join("docs"), 1, Some("/inbox/docs/a.txt")),
+        (
+            "nested",
+            drive.backed_up.join("docs"),
+            1,
+            Some(app_path!("/inbox/docs/a.txt")),
+        ),
     ] {
         let sources = vec![source_path];
         let (source, _route) = engine
-            .resolve_source_volume(&drive.volume_id, sources.first())
+            .resolve_source_volume(
+                &drive.volume_id,
+                Some(&cmdr_operations::testing::app_path_of(&sources[0])),
+            )
             .await
             .expect("the source volume");
         let events = Arc::new(CollectorEventSink::new());
@@ -389,20 +417,20 @@ async fn a_restore_onto_a_destination_with_no_links_counts_each_as_a_skip() {
             &format!("restic-restore-no-links-{tag}"),
             &Arc::new(new_operation_state(&engine, Duration::from_millis(50))),
             source,
-            &sources,
+            &cmdr_operations::testing::app_paths_of(&sources),
             Arc::clone(&dest) as Arc<dyn Volume>,
-            Path::new("/inbox"),
+            &cmdr_operations::testing::app_path_of(Path::new("/inbox")),
             &quick_progress(),
         )
         .await;
         assert!(result.is_ok(), "{tag}: {result:?}");
         assert_eq!(events.complete.lock().expect("events")[0].files_skipped, skips, "{tag}");
         if let Some(landed) = lands {
-            assert!(dest.exists(Path::new(landed)).await, "{tag}");
+            assert!(dest.exists(landed).await, "{tag}");
         }
     }
-    assert!(!dest.exists(Path::new("/inbox/alone")).await);
-    assert!(!dest.exists(Path::new("/inbox/docs/near")).await);
+    assert!(!dest.exists(app_path!("/inbox/alone")).await);
+    assert!(!dest.exists(app_path!("/inbox/docs/near")).await);
 }
 
 /// A Mac's backup is full of symlinks, and the view never follows one. A folder
@@ -417,7 +445,10 @@ async fn a_symlink_in_a_snapshot_doesnt_stop_its_folder_from_copying_out() {
 
     let sources = vec![drive.backed_up.join("docs")];
     let (source, _route) = engine
-        .resolve_source_volume(&drive.volume_id, sources.first())
+        .resolve_source_volume(
+            &drive.volume_id,
+            Some(&cmdr_operations::testing::app_path_of(&sources[0])),
+        )
         .await
         .expect("the source volume");
     let result = copy_volumes_with_progress(
@@ -425,9 +456,9 @@ async fn a_symlink_in_a_snapshot_doesnt_stop_its_folder_from_copying_out() {
         "restic-copy-link-op",
         &Arc::new(new_operation_state(&engine, Duration::from_millis(50))),
         source,
-        &sources,
+        &cmdr_operations::testing::app_paths_of(&sources),
         dest,
-        &dest_root,
+        &cmdr_operations::testing::app_path_of(&dest_root),
         &quick_progress(),
     )
     .await;

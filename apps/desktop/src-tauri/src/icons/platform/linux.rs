@@ -8,7 +8,7 @@ use rayon::prelude::*;
 
 use super::super::image_to_data_url;
 use super::PathIcons;
-pub(crate) use super::unix::extended_attribute;
+pub(crate) use super::unix::{draws_own_folder_icon, extended_attribute, icon_source_modified};
 use crate::config::ICON_SIZE;
 
 /// Fetches icon for a specific file path via XDG icon theme lookup.
@@ -29,10 +29,15 @@ pub(crate) fn fetch_path_icons(paths: Vec<String>) -> PathIcons {
     paths
         .par_iter()
         .map(|path| {
-            let data_url = fetch_icon_for_path(Path::new(path));
+            let data_url = crate::app_text::native_plain(path).and_then(|native| fetch_icon_for_path(&native));
             (format!("path:{}", path), data_url)
         })
         .collect()
+}
+
+/// The XDG theme answers by type, so asking about any place reads no more than its kind.
+pub(crate) fn may_read_own_icon(_path: &str) -> bool {
+    true
 }
 
 /// Looks the id up directly in the XDG icon theme (no temp files needed).

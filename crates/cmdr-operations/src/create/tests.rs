@@ -7,17 +7,20 @@
 use super::*;
 use crate::host::testing::PaneListings;
 use crate::testing::{TestOperationLog, TestOperations};
+use cmdr_fs::app_path;
+use cmdr_fs::app_path::{AppName, PathArithmetic};
 use std::fs;
 use std::future::Future;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use tempfile::TempDir;
 
 use cmdr_fs::entry::FileEntry;
+use cmdr_fs::validation::ValidationError;
+use cmdr_fs::volume::{BackendKind, InMemoryVolume, Volume, VolumeError};
 use cmdr_fs::volume::{LaneKey, ListingProgress};
-use cmdr_fs::volume::{Volume, VolumeError};
 
 fn unique(label: &str) -> String {
     static N: AtomicU64 = AtomicU64::new(0);
@@ -150,13 +153,119 @@ async fn create_directory_invalid_chars() {
     let engine = TestOperations::new();
     let tmp = create_test_dir("create_invalid");
     let parent = tmp.path().to_string_lossy().to_string();
-    let result = create_directory_core_on(engine.host(), None, &parent, "foo/bar").await;
-    assert!(result.is_err());
-    assert!(matches!(result.unwrap_err(), MutationError::NameHasDisallowedCharacter));
+    for (name, character) in [("foo/bar", "/"), ("foo\0bar", "NUL")] {
+        let result = create_directory_core_on(engine.host(), None, &parent, name).await;
+        assert!(
+            matches!(
+                result,
+                Err(MutationError::NameNotAllowed {
+                    reason: ValidationError::DisallowedCharacter { character: ref c }
+                }) if c == character
+            ),
+            "{name:?}: {result:?}"
+        );
+    }
+}
 
-    let result = create_directory_core_on(engine.host(), None, &parent, "foo\0bar").await;
-    assert!(result.is_err());
-    assert!(matches!(result.unwrap_err(), MutationError::NameHasDisallowedCharacter));
+/// An SMB share TAKES a Windows device name and a `:` (the editors warn that
+/// Windows won't read them as typed: Samba lists `CON` back as `CR23RR~9`,
+/// `docs/notes/windows-port/name-rules-on-a-mac-2026-11-18.md`), but refuses,
+/// before any I/O, what it can't store: a name past its 255 bytes, `.`, `..`.
+#[tokio::test]
+async fn create_on_a_share_takes_a_reserved_name_and_refuses_what_it_cant_store() {
+    let engine = TestOperations::new();
+    let share = InMemoryVolume::new("Share").with_backend_kind(BackendKind::Smb);
+    share.create_directory(app_path!("/docs")).await.expect("seed dir");
+    let share = Arc::new(share);
+    engine
+        .volumes()
+        .register("smb-share", Arc::clone(&share) as Arc<dyn Volume>);
+
+    for name in ["CON", "nul.txt"] {
+        let result = create_file_core_on(engine.host(), Some("smb-share".into()), "/docs", name).await;
+        assert!(result.is_ok(), "{name:?}: {result:?}");
+    }
+    let made = create_directory_core_on(engine.host(), Some("smb-share".into()), "/docs", "12:30").await;
+    assert!(made.is_ok(), "{made:?}");
+
+    let long = "é".repeat(128);
+    for (name, refusal) in [
+        (".", ValidationError::DotName),
+        ("..", ValidationError::DotName),
+        (
+            long.as_str(),
+            ValidationError::NameTooLong {
+                length: 256,
+                max: 255,
+                unit: cmdr_fs::validation::LengthUnit::Bytes,
+            },
+        ),
+    ] {
+        let result = create_directory_core_on(engine.host(), Some("smb-share".into()), "/docs", name).await;
+        assert!(
+            matches!(&result, Err(MutationError::NameNotAllowed { reason }) if *reason == refusal),
+            "{name:?}: {result:?}"
+        );
+    }
+    assert!(
+        !share
+            .exists(
+                &app_path!("/docs")
+                    .join(AppName::from_app_spelling(&long).expect("one name"))
+                    .expect("joins")
+            )
+            .await,
+        "the long name landed"
+    );
+}
+
+/// A backend Cmdr can't see behind (SFTP here) takes what POSIX takes:
+/// `CON` and `a:b` are the server's to refuse, not ours.
+#[tokio::test]
+async fn create_on_an_opaque_backend_takes_posix_names() {
+    let engine = TestOperations::new();
+    let server = InMemoryVolume::new("Server").with_backend_kind(BackendKind::Sftp);
+    server.create_directory(app_path!("/home")).await.expect("seed dir");
+    engine
+        .volumes()
+        .register("sftp-server", Arc::new(server) as Arc<dyn Volume>);
+
+    for name in ["CON", "a:b", "trail."] {
+        let made = create_file_core_on(engine.host(), Some("sftp-server".into()), "/home", name).await;
+        assert!(made.is_ok(), "{name:?}: {made:?}");
+    }
+}
+
+/// Paste-as-file onto a server lands IN its folder, numbered on a clash, joined the app
+/// path's way (`seam_child`, ❌ never `Path::join`, which on Windows makes `/home\pasted.txt`).
+// macOS only: `create_numbered` is, as its one caller (the clipboard's paste) is.
+#[cfg(target_os = "macos")]
+#[tokio::test]
+async fn a_numbered_create_on_a_server_lands_in_its_folder() {
+    let engine = TestOperations::new();
+    let server = Arc::new(InMemoryVolume::new("Server").with_backend_kind(BackendKind::Sftp));
+    server.create_directory(app_path!("/home")).await.expect("seed dir");
+    engine
+        .volumes()
+        .register("sftp-numbered", Arc::clone(&server) as Arc<dyn Volume>);
+
+    for want in ["pasted.txt", "pasted (1).txt"] {
+        let name = engine
+            .create_numbered_file(
+                Some("sftp-numbered".into()),
+                Path::new("/home"),
+                "pasted",
+                "txt",
+                b"x",
+                cmdr_operation_log::types::Initiator::User,
+            )
+            .await
+            .expect("lands");
+        assert_eq!(name, want);
+    }
+    assert!(server.exists(app_path!("/home/pasted.txt")).await);
+    assert!(server.exists(app_path!("/home/pasted (1).txt")).await);
+    assert!(!server.exists(app_path!("/home\\pasted.txt")).await);
 }
 
 #[tokio::test]
@@ -257,13 +366,18 @@ async fn create_file_invalid_chars() {
     let engine = TestOperations::new();
     let tmp = create_test_dir("create_file_invalid");
     let parent = tmp.path().to_string_lossy().to_string();
-    let result = create_file_core_on(engine.host(), None, &parent, "foo/bar.txt").await;
-    assert!(result.is_err());
-    assert!(matches!(result.unwrap_err(), MutationError::NameHasDisallowedCharacter));
-
-    let result = create_file_core_on(engine.host(), None, &parent, "foo\0bar.txt").await;
-    assert!(result.is_err());
-    assert!(matches!(result.unwrap_err(), MutationError::NameHasDisallowedCharacter));
+    for (name, character) in [("foo/bar.txt", "/"), ("foo\0bar.txt", "NUL")] {
+        let result = create_file_core_on(engine.host(), None, &parent, name).await;
+        assert!(
+            matches!(
+                result,
+                Err(MutationError::NameNotAllowed {
+                    reason: ValidationError::DisallowedCharacter { character: ref c }
+                }) if c == character
+            ),
+            "{name:?}: {result:?}"
+        );
+    }
 }
 
 // ============================================================================
@@ -299,6 +413,42 @@ async fn create_directory_managed_creates_folder_and_cleans_up_record() {
     );
 }
 
+/// Windows: a create under a drive folder answers the new row's path spelled exactly as the
+/// listing spells it (`C:/Users/x/new`), since the frontend puts the cursor on that row by
+/// it, `host.announce` keys the listing patch by it, and Rename's target is built the same
+/// way (`wire_paths::seam_child`). `Path::join` answered `C:/Users/x\new`, which matched no
+/// row.
+#[cfg(windows)]
+#[tokio::test]
+async fn a_create_under_a_drive_folder_answers_the_path_the_listing_spells() {
+    use cmdr_fs::app_path::AppPathBuf;
+    let engine = TestOperations::new();
+    let root = crate::local_disk::folder_volume("Test root", "/", crate::host::testing::pane_order_host());
+    engine.volumes().register("root", root.clone());
+    let tmp = create_test_dir("listed_spelling");
+    let parent = AppPathBuf::from_native(tmp.path()).expect("a drive folder's app path");
+    let user = cmdr_operation_log::types::Initiator::User;
+    let folder = engine
+        .create_directory_managed(None, parent.as_str().to_owned(), "new".to_owned(), user)
+        .await
+        .expect("the folder lands");
+    let file = engine
+        .create_file_managed(None, parent.as_str().to_owned(), "new.txt".to_owned(), user)
+        .await
+        .expect("the file lands");
+
+    let rows = root.list_directory(&parent, None).await.expect("the parent lists");
+    let listed: Vec<&str> = rows.iter().map(|row| row.path.as_str()).collect();
+    assert!(
+        listed.contains(&folder.as_str()),
+        "the folder answered {folder:?}; the listing spells {listed:?}"
+    );
+    assert!(
+        listed.contains(&file.as_str()),
+        "the file answered {file:?}; the listing spells {listed:?}"
+    );
+}
+
 // ============================================================================
 // Error mapping: a volume's PermissionDenied surfaces as the friendly message
 // ============================================================================
@@ -308,38 +458,37 @@ async fn create_directory_managed_creates_folder_and_cleans_up_record() {
 /// stub.
 struct DeniedVolume {
     name: String,
-    root: PathBuf,
 }
 
 impl Volume for DeniedVolume {
     fn name(&self) -> &str {
         &self.name
     }
-    fn root(&self) -> &Path {
-        &self.root
+    fn root(&self) -> &AppPath {
+        app_path!("/")
     }
     fn as_any(&self) -> &dyn std::any::Any {
         self
     }
     fn list_directory<'a>(
         &'a self,
-        _path: &'a Path,
+        _path: &'a AppPath,
         _on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
         Box::pin(async { Ok(vec![]) })
     }
     fn get_metadata<'a>(
         &'a self,
-        _path: &'a Path,
+        _path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
         Box::pin(async { Err(VolumeError::NotSupported) })
     }
-    fn exists<'a>(&'a self, _path: &'a Path) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+    fn exists<'a>(&'a self, _path: &'a AppPath) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
         Box::pin(async { false })
     }
     fn is_directory<'a>(
         &'a self,
-        _path: &'a Path,
+        _path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<bool, VolumeError>> + Send + 'a>> {
         Box::pin(async { Err(VolumeError::NotSupported) })
     }
@@ -351,23 +500,23 @@ impl Volume for DeniedVolume {
     // in the path payload pass here.
     fn create_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         Box::pin(async move {
             Err(VolumeError::PermissionDenied {
-                path: path.display().to_string(),
+                path: path.as_str().to_string(),
                 raw_os_error: None,
             })
         })
     }
     fn create_file<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         _content: &'a [u8],
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         Box::pin(async move {
             Err(VolumeError::PermissionDenied {
-                path: path.display().to_string(),
+                path: path.as_str().to_string(),
                 raw_os_error: None,
             })
         })
@@ -378,13 +527,9 @@ impl Volume for DeniedVolume {
 async fn create_directory_core_maps_permission_denied_to_friendly_message() {
     let vid = unique("denied-dir");
     let engine = TestOperations::new();
-    engine.volumes().register(
-        &vid,
-        Arc::new(DeniedVolume {
-            name: vid.clone(),
-            root: PathBuf::from("/"),
-        }),
-    );
+    engine
+        .volumes()
+        .register(&vid, Arc::new(DeniedVolume { name: vid.clone() }));
     let result = create_directory_core_on(engine.host(), Some(vid), "/somewhere", "folder").await;
     assert!(result.is_err());
     // The volume's own refusal rides through untouched, path and all, so the
@@ -400,13 +545,9 @@ async fn create_directory_core_maps_permission_denied_to_friendly_message() {
 async fn create_file_core_maps_permission_denied_to_friendly_message() {
     let vid = unique("denied-file");
     let engine = TestOperations::new();
-    engine.volumes().register(
-        &vid,
-        Arc::new(DeniedVolume {
-            name: vid.clone(),
-            root: PathBuf::from("/"),
-        }),
-    );
+    engine
+        .volumes()
+        .register(&vid, Arc::new(DeniedVolume { name: vid.clone() }));
     let result = create_file_core_on(engine.host(), Some(vid), "/somewhere", "file.txt").await;
     assert!(result.is_err());
     let err = result.unwrap_err();

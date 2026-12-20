@@ -49,14 +49,14 @@ Ranked by what losing them costs a user.
 - **Other processes as the same user.** Out of scope as an attacker (they already hold the user's power), but we still
   avoid handing them anything for free: no unauthenticated control channels, no plaintext secrets on disk.
 - **Other local users and processes on the same Mac.** Can reach loopback ports. In scope for loopback servers.
-- **A malicious file, archive, git repo, or file name.** Arrives by download, USB drive, email, or a shared folder. In
+- **A malicious file, archive, git repo, or filename.** Arrives by download, USB drive, email, or a shared folder. In
   scope: Cmdr lists, previews, indexes, OCRs, and extracts these, often in the background.
 - **A hostile server or device**: an SMB, SFTP, WebDAV, or S3 endpoint, an Android phone over ADB or MTP, or a spoofed
   Bonjour (mDNS) answer on the LAN. In scope: everything such a peer sends is untrusted.
 - **A network attacker**: coffee-shop Wi-Fi, a hostile LAN, or a corporate TLS-inspecting proxy (trusted by the
   organization, but still a party that sees traffic).
 - **A cloud AI provider, or text that steers it.** The provider is chosen and trusted by the user for what they send;
-  prompt injection through file names and contents is in scope.
+  prompt injection through filenames and contents is in scope.
 - **A compromised update channel or maintainer account**: the GitHub account, the release workflow, the website host
   serving `latest.json`, or a signing key.
 - **The backend and its subprocessors** (Cloudflare, PostHog, GitHub, SMTP2Go, Google, Paddle, Hetzner): hold report and
@@ -73,8 +73,8 @@ risk.
 
 - **Entry points**: every Tauri command in `generate_handler![]`, callable from every window; the `cmdr-media:` URI
   scheme; the window's CSP.
-- **Threats**: script injection into a webview (a file name, an error message, or an AI reply rendered as HTML) that
-  then calls privileged commands (elevation of privilege); a command that leaks a secret into the webview (information
+- **Threats**: script injection into a webview (a filename, an error message, or an AI reply rendered as HTML) that then
+  calls privileged commands (elevation of privilege); a command that leaks a secret into the webview (information
   disclosure).
 - **Mitigations**:
   - The CSP allows scripts only from the app bundle (`script-src 'self'`, no `unsafe-inline`), allows no frames, and
@@ -118,6 +118,8 @@ risk.
   - **Drag and drop in** opens the normal transfer confirmation.
   - **Process launches pass paths as argv**, never through a shell string. AppleScript takes paths through `on run argv`
     or `quoted form of`.
+  - **A helper Cmdr finds comes only from folders the user or an administrator controls** (`docs/security.md` § Helper
+    tools).
 - **Residual risk**:
   - With MCP turned on, a holder of the token can work the app and read Cmdr's own views and what it shows, and can open
     dialogs a person confirms. It can't read file contents or confirm a dialog itself. Direct mode, which can, exists
@@ -129,9 +131,12 @@ risk.
 
 ### 3. Untrusted file content
 
-- **Entry points**: listings (file names), the file viewer, Quick Look, `inspect_file` (text, PDF, archive listings,
+- **Entry points**: listings (filenames), the file viewer, Quick Look, `inspect_file` (text, PDF, archive listings,
   EXIF), archive browse and extract (zip, tar, 7z), image dimension and EXIF reads, the media index (ImageIO decode,
-  Vision OCR and tags), the git status columns and the `.git` portal, and the drive indexer walking everything.
+  Vision OCR and tags), the git status columns and the `.git` portal, the drive indexer walking everything, and the
+  "Tell me about this" card's reads: the download-record xattrs (`com.apple.quarantine`, the `kMDItemWhereFroms` binary
+  plist, Linux's `user.xdg.*`), a file's first and last bytes for its real type, a bundle's `Info.plist`, and a code
+  signature's blob. Anyone can write the first three: a zip's `__MACOSX` entries and a USB disk carry them.
 - **Threats**: memory-safety bugs in parsers (tampering, elevation); path traversal or symlink tricks writing outside
   the target folder on extract or copy; decompression bombs and pathological inputs (denial of service); terminal or log
   injection through control characters in names; repository content that makes a git tool run code.
@@ -151,9 +156,15 @@ risk.
   - **Size caps before allocating**: the xz dictionary an archive asks for is capped, and a PDF page whose `Parent`
     chain loops reads as unparseable instead of recursing (`crates/cmdr-archive/src/read/DETAILS.md` § Resource caps,
     `apps/desktop/src-tauri/src/tools/DETAILS.md`).
-  - **Fuzzing**: fuzz targets cover archive names and indexes, PDF, image headers, and the S3, WebDAV, NFS, and ADB wire
-    parsers, on demand (`pnpm check fuzz`) and in the slow CI lane nightly (`fuzz/DETAILS.md`, which also lists the
-    findings and the one open upstream issue).
+  - **The card's decoders** cap their input before parsing (an xattr over 64 KB, more than 16 sources, an `Info.plist`
+    over 1 MB are refused), parse in Rust (`plist`, `url`, `infer`), and treat every string they yield as the item's
+    claim: sanitized (no control or bidi characters, length-capped), shown as text, worded as recorded, and never
+    "verified" (`crates/cmdr-about/DETAILS.md`). The signature is read through the Security framework on a bounded pool
+    thread, and its one check covers the main executable only (`apps/desktop/src-tauri/src/about/DETAILS.md` § The code
+    signature).
+  - **Fuzzing**: fuzz targets cover archive names and indexes, PDF, image headers, the card's quarantine and WhereFroms
+    decoders, and the S3, WebDAV, NFS, and ADB wire parsers, on demand (`pnpm check fuzz`) and in the slow CI lane
+    nightly (`fuzz/DETAILS.md`, which also lists the findings and the one open upstream issue).
 - **Residual risk**:
   - **Parsers run in Cmdr's process, unsandboxed, with Full Disk Access.** A memory-safety bug in a native dependency or
     Apple framework (ImageIO is a classic target) reached through a downloaded file would run with the user's full file
@@ -161,7 +172,7 @@ risk.
     the CRA (2026-10-16): only ImageIO (in the image index, off by default) and the zstd decoder for zip entries parse
     untrusted bytes natively, the rest is Rust, and the viewer renders images and PDFs in WebKit's sandboxed process.
   - **Decompression bombs** are bounded by disk space and cancelation, not by a ratio cap. Low impact.
-  - **File names aren't stripped of control and bidi characters**, so a name can look like something else in a log line
+  - **Filenames aren't stripped of control and bidi characters**, so a name can look like something else in a log line
     or a confirmation. Low.
   - Gaps found in hostile-content handling are tracked privately and reviewed before every release.
 
@@ -171,7 +182,7 @@ risk.
   S3 (in-house SigV4 over `reqwest`), ADB (the ADB server on loopback, which relays the phone), MTP (the in-house
   `mtp-rs` over USB), and Bonjour discovery of SMB servers.
 - **Threats**: credential theft (a spoofed server or a plaintext protocol); malformed protocol messages (memory
-  exhaustion, parser bugs); remote file names that escape the destination folder on copy; a server that lies about sizes
+  exhaustion, parser bugs); remote filenames that escape the destination folder on copy; a server that lies about sizes
   or contents; a hostile device on a USB port.
 - **Mitigations**:
   - **SMB**: NTLMv2 auth, signing whenever the session is authenticated or the server asks, unsigned replies on a signed
@@ -215,7 +226,7 @@ risk.
     and 7).
 - **Residual risk**:
   - **A TLS-inspecting proxy sees everything** that crosses it, by design of the organization: report bundles, usage
-    stats, and cloud AI requests including file names and requested file contents. Organizations that inspect TLS should
+    stats, and cloud AI requests including filenames and requested file contents. Organizations that inspect TLS should
     treat cloud AI as visible to the proxy.
   - **Proxy sign-in is limited to a user name and password in the proxy's address** (`HTTPS_PROXY` / `ALL_PROXY`).
     Routing itself follows macOS: the system proxy settings, PAC files, auto-discovery (WPAD), the bypass list, and
@@ -288,8 +299,10 @@ risk.
     (for example both reachable from one compromised laptop or CI run), the code-signature check passes. Apple can
     revoke the Developer ID certificate, but the updater doesn't force a revocation check (enforcing one would fail
     every install whose network blocks Apple's OCSP responder), so it relies on macOS's default revocation handling.
-  - **Outside macOS the updater trusts minisign alone**: those builds use the Tauri updater plugin, which has no
-    code-signature step.
+  - **Outside macOS the updater trusts minisign alone** (both keys, plus the version the signature names, so an older
+    release can't be replayed as a newer one): Windows has no Authenticode check yet, and Linux has no platform code
+    signature. The managed policy and the signed advisory list run there too; the Tauri plugin only runs the verified
+    installer (`apps/desktop/src-tauri/src/updater/DETAILS.md` § Windows and Linux).
   - Gaps found in the release chain are tracked privately and reviewed before every release.
 
 ### 7. Licensing
@@ -311,9 +324,11 @@ risk.
 
 ### 8. Cloud AI providers and prompt injection
 
-- **Entry points**: the user's configured provider and base URL; every untrusted string that reaches the model (file
-  names, `inspect_file` text, PDF pages, archive entry names, EXIF, OCR text); the model's replies, tool calls, and
-  memory writes.
+- **Entry points**: the user's configured provider and base URL; every untrusted string that reaches the model
+  (filenames, `inspect_file` text, PDF pages, archive entry names, EXIF, OCR text, and a "Tell me about this" card's
+  facts: a download host and the downloading app's name, an `Info.plist`'s name, id, and version, a signer's name and
+  team id, a branch name, a folder's child names, a picture's image index tags and recognized text); the model's
+  replies, tool calls, and memory writes.
 - **Threats**: data sent to a third party (disclosure); a key harvested by a malicious base URL; injected instructions
   steering the agent to start or propose harmful operations, to read and send sensitive content, or to plant persistent
   instructions in its memory.
@@ -322,7 +337,11 @@ risk.
   the user started, but a person finishes anything sensitive through a dialog that arms before a keystroke counts, a
   typed question, or a proposal, and no tool answers for them; a turn Cmdr started only reads and proposes; one gate
   refuses sensitive paths and private keys; the memory folder is jailed, capped, and fenced in the prompt; no tool
-  returns raw file bytes (`docs/security.md` § Cloud AI egress, § AI API keys).
+  returns raw file bytes; a card's facts leave through one projection that keeps a download site's main address only
+  (`github.io`, never `jane.github.io`), drops every raw path, sanitizes every string the item wrote, and for a
+  protected path keeps name-level facts only; the card's AI take calls with no tools, reads the projection and its look
+  inside from ONE fence the content can't close, renders as plain text, and drives no action, so a hostile item can at
+  most make it say something false (`docs/security.md` § Cloud AI egress, § AI API keys).
 - **Residual risk**:
   - **Prompt injection is mitigated, not solved.** Injected text can make the agent read more than the user meant (and
     so send it to the provider), start or propose a harmful operation (which a person still has to confirm), or save a
@@ -393,8 +412,8 @@ risk.
     2026-10-16).
   - **Secrets** are kept apart from all this: SMB, SFTP, WebDAV, and S3 passwords, cloud AI API keys, and the license
     key are in the Keychain (`apps/desktop/src-tauri/src/secrets/CLAUDE.md`,
-    `apps/desktop/src-tauri/src/licensing/DETAILS.md` § Key storage), and the MCP token is an owner-only `0600` file
-    (`apps/desktop/src-tauri/src/mcp/auth.rs`).
+    `apps/desktop/src-tauri/src/licensing/DETAILS.md` § Key storage), and the MCP token is an owner-only file (`0600`,
+    or a user-only DACL on Windows: `docs/security.md` § Files only the user can open).
 - **Mitigations**: as above, and none of this is transmitted (`docs/security.md` § Folder-importance visit signal, §
   Operation log). Time Machine skips `~/Library/Caches`, so the drive index never reaches a backup (verified with
   `tmutil isexcluded`, macOS 27.0.1, 2026-10-16).
@@ -415,12 +434,12 @@ Impact × likelihood, highest first. Gaps tracked privately aren't ranked here.
    key that doesn't live on GitHub.
 2. **A parser bug in a dependency or Apple framework, reached by a downloaded file or a hostile server, runs with Full
    Disk Access** (boundaries 3 and 4). Impact: high. Likelihood: low. Cmdr isn't sandboxed and parses in process.
-3. **Prompt injection through file names or contents steers Ask Cmdr** into reading and sending more than intended,
+3. **Prompt injection through filenames or contents steers Ask Cmdr** into reading and sending more than intended,
    starting or proposing a harmful operation, or saving a persistent note (boundary 8). Impact: medium (writes still
    need a person, apart from a tag or a named folder). Likelihood: medium, and rising as the agent does more.
 4. **Credentials or traffic exposed on a hostile LAN**: user-chosen plaintext WebDAV or S3, optional SMB encryption,
    NTLMv2 to a spoofed Bonjour name (boundary 4). Impact: medium. Likelihood: medium on untrusted networks.
-5. **Personal data in reports**: free-text file names in error reports, opt-out usage stats, data leaving the EU
+5. **Personal data in reports**: free-text filenames in error reports, opt-out usage stats, data leaving the EU
    (boundary 9). Impact: medium (privacy, compliance). Likelihood: medium.
 6. **A proxy that needs more than a user name and password in its address**: Cmdr follows macOS's proxy settings and PAC
    files, but can't sign in to such a proxy, so its calls fail there (boundary 5). Impact: medium (availability). IT can

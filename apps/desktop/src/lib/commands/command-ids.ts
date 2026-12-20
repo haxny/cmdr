@@ -135,6 +135,7 @@ export const COMMAND_IDS = [
 
   // Full screen
   'view.toggleFullScreen',
+  'view.toggleMenuBar',
 
   // Sort commands
   'sort.byName',
@@ -252,6 +253,8 @@ export const COMMAND_IDS = [
   'operationLog.selectAll',
   'operationLog.deselectAll',
   'operationLog.rollBack',
+  // The "Tell me about this" card's key, answered by the card itself
+  'aboutThis.stopVerdict',
   'file.view',
   'file.edit',
   'file.copy',
@@ -282,6 +285,7 @@ export const COMMAND_IDS = [
   'file.copyShareLinkOneDay',
   'file.copyShareLinkOneHour',
   'file.getInfo',
+  'file.tellMeAbout',
   'file.quickLook',
   'file.contextMenu',
   'cloud.makeOffline',
@@ -321,21 +325,19 @@ export const COMMAND_IDS = [
   // By-name selection carried by the MCP `select` tool (names + mode), a round-trip.
   'selection.mcpSelectByNames',
 
-  // Network browser
-  'network.selectHost',
-  'network.refresh',
-
   // Share browser
   'share.back',
-  'share.selectShare',
 
-  // Servers: the hub and the actions on one saved server. Each acts on the
-  // hub's cursor row when the focused pane is the hub, and on the focused
-  // pane's own volume otherwise.
+  // Servers: showing the Servers list and the actions on one saved server. Each
+  // acts on the Servers row under the cursor when the focused pane shows the
+  // Servers list, and on the focused pane's own volume otherwise.
   'servers.show',
   'servers.togglePin',
   'servers.disconnect',
   'servers.forgetSecret',
+  'servers.signInAs',
+  'servers.browseAsGuest',
+  'servers.toggleShareParentRow',
   'servers.edit',
   'servers.connect',
 

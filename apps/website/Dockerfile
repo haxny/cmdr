@@ -5,7 +5,7 @@ ARG DEMO_IMAGE_DIGEST=0000000000000000000000000000000000000000000000000000000000
 FROM ghcr.io/getcmdr/cmdr-demo@sha256:${DEMO_IMAGE_DIGEST} AS demo-bundle
 
 # Build stage
-FROM node:26-alpine@sha256:143494b1da2945f061539253adc65e4f1569ddf07da2d384c022c791a9d90a4a AS builder
+FROM node:26-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS builder
 
 WORKDIR /app
 
@@ -19,6 +19,8 @@ ENV PATH="/opt/pnpm-bootstrap/node_modules/.bin:${PATH}"
 
 # Copy workspace config, lockfile, and root package.json (needed for overrides)
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+# pnpm checks every `patchedDependencies` file exists at install, even under a `--filter` that never installs it.
+COPY patches/ ./patches/
 
 # Copy the website package.json
 COPY apps/website/package.json ./apps/website/
@@ -42,6 +44,13 @@ COPY CHANGELOG.md feature-status.json ./
 # The app's shipped-locale table, which `src/lib/shipped-languages.ts` counts for the "translated
 # into N languages" copy.
 COPY apps/desktop/src-tauri/src/intl/shipped_locales.gen.rs ./apps/desktop/src-tauri/src/intl/
+
+# The app's policy definition, which `src/lib/trust-mdm.ts` lists the managed keys from.
+COPY apps/desktop/src-tauri/src/managed_policy/policies.json ./apps/desktop/src-tauri/src/managed_policy/
+
+# The API server's config, whose `PUBLIC_DOWNLOAD_OSES` decides which OSes the download buttons offer
+# (`src/lib/download-platforms.ts`).
+COPY apps/api-server/wrangler.toml ./apps/api-server/
 
 # The browser demo bundle, which the build copies into dist/demo/ (src/plugins/demo.ts). CI builds
 # it (Rust to WASM, then the desktop frontend) and publishes it as an image, so this box never

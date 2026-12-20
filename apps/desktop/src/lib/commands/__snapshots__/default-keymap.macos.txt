@@ -74,6 +74,7 @@ askCmdr.newChat	⌘N
 askCmdr.find	⌘F
 askCmdr.findNext	⌘G, Enter
 askCmdr.findPrevious	⌘⇧G, ⇧Enter
+aboutThis.stopVerdict	⌥S
 nav.up	↑
 nav.down	↓
 nav.open	Enter, ⌘↓
@@ -120,6 +121,7 @@ file.copyShareLink
 file.copyShareLinkOneDay	
 file.copyShareLinkOneHour	
 file.getInfo	⌘I
+file.tellMeAbout	⌘⇧I
 file.quickLook	⇧Space
 file.contextMenu	⌃Enter
 cloud.makeOffline	
@@ -172,14 +174,14 @@ operationLog.toggleItemAndDown	Insert
 operationLog.selectAll	⌘A
 operationLog.deselectAll	⌘⇧A
 operationLog.rollBack	⌘Enter
-network.selectHost	Enter
-network.refresh	
 share.back	Backspace, Escape, ⌘↑
-share.selectShare	Enter
 servers.show	
 servers.togglePin	
 servers.disconnect	
 servers.forgetSecret	
+servers.signInAs	
+servers.browseAsGuest	
+servers.toggleShareParentRow	
 servers.connect	⌘K
 servers.edit	⌘E
 volume.select	Enter

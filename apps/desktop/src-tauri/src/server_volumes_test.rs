@@ -162,7 +162,7 @@ async fn listing_a_saved_server_nobody_connected_says_it_is_not_connected() {
         &request(
             listing.id(),
             &cmdr_fs::volume::sftp_volume_id(host, 2222, "test_user_1"),
-            std::path::Path::new(&pane_path),
+            &pane_path,
         ),
     )
     .await;
@@ -179,7 +179,7 @@ async fn listing_a_saved_server_nobody_connected_says_it_is_not_connected() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_copy_onto_a_saved_server_nobody_connected_is_refused_as_not_connected() {
     use crate::file_system::volume::manager::get_volume_manager;
-    use cmdr_local::LocalPosixVolume;
+    use cmdr_local::LocalVolume;
     use cmdr_operation_log::types::Initiator;
     use cmdr_operations::testing::CollectorEventSink;
     use cmdr_operations::{VolumeCopyConfig, WriteOperationError};
@@ -191,18 +191,14 @@ async fn a_copy_onto_a_saved_server_nobody_connected_is_refused_as_not_connected
     let source_id = format!("saved-server-copy-source-{}", uuid::Uuid::new_v4());
     get_volume_manager().register(
         &source_id,
-        std::sync::Arc::new(LocalPosixVolume::local_folder(
-            "Local",
-            &*dir,
-            crate::volume_host::host(),
-        )),
+        std::sync::Arc::new(LocalVolume::local_folder("Local", &*dir, crate::volume_host::host())),
     );
 
     let refused = app_engine()
         .start_volume_copy(
             std::sync::Arc::new(CollectorEventSink::new()),
             source_id.clone(),
-            vec![std::path::PathBuf::from("notes.txt")],
+            vec![cmdr_operations::testing::app_path_of(&dir.join("notes.txt"))],
             cmdr_fs::volume::sftp_volume_id(host, 2222, "test_user_1"),
             format!("sftp://test_user_1@{host}:2222/srv/data/photos"),
             VolumeCopyConfig::default(),
@@ -221,7 +217,7 @@ async fn a_copy_onto_a_saved_server_nobody_connected_is_refused_as_not_connected
 
 // ── The rows the switcher gets ───────────────────────────────────────
 
-/// An unnamed server's row carries the derived label, the same one the hub and
+/// An unnamed server's row carries the derived label, the same one the Servers list and
 /// a live volume use.
 #[test]
 fn an_unnamed_saved_server_gets_a_row_named_username_at_host() {
@@ -282,7 +278,7 @@ fn a_saved_servers_row_carries_its_start_folder_as_the_landing() {
 }
 
 /// ❗ **Every saved server gets a row, and the row carries its own pin.** The
-/// list is the app's registry of what a volume id MEANS: a hub Enter and a
+/// list is the app's registry of what a volume id MEANS: a Servers row's Enter and a
 /// restored tab both land on an id, and an id with no row is a volume the app
 /// denies exists. The pin rides along as a field so the SWITCHER can apply the
 /// cap (`navigation/volume-grouping.ts`) without the list hiding identities from
@@ -534,7 +530,7 @@ fn mount_row(id: &str) -> LocationInfo {
 }
 
 /// ❗ **A saved share that isn't mounted is a `saved` row at its last mount path**,
-/// carrying its own pin, so the switcher, a tab, and the hub can all reach it.
+/// carrying its own pin, so the switcher, a tab, and the Servers list can all reach it.
 #[test]
 fn an_unmounted_saved_share_is_a_saved_row_carrying_its_pin() {
     let mut volumes = Vec::new();

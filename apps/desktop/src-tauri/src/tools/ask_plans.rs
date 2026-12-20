@@ -169,7 +169,7 @@ pub(super) fn setting_plan(
     if setting.locked {
         return AskPlan::Refuse(
             ToolError::invalid_params(format!(
-                "'{id}' is managed by the organization's policy on this Mac, so it can't be changed here."
+                "'{id}' is managed by the organization's policy on this computer, so it can't be changed here."
             ))
             .with_data(json!({ "refusal": "managedByOrganization" })),
         );
@@ -231,7 +231,7 @@ fn value_fact(
 }
 
 /// The app a stored app-picker value names, the way Finder shows it. A bundle id resolves through
-/// LaunchServices; a "Choose an app…" path reads its bundle, or its file name once it's gone.
+/// LaunchServices; a "Choose an app…" path reads its bundle, or its filename once it's gone.
 /// `None` when nothing on this Mac answers to it: the question then shows the raw id alone.
 #[cfg(target_os = "macos")]
 fn app_display_name(choice: &str) -> Option<String> {
@@ -297,13 +297,22 @@ pub(super) async fn plan_quit<R: Runtime>(_app: &AppHandle<R>, _ctx: &ToolCtx, _
 
 // ── eject, indexing ─────────────────────────────────────────────────────────
 
-/// What a person calls this volume, else its id: asking without a name beats not asking.
+/// What a person calls this volume: its switcher row's name, else the registered volume's
+/// (a row the snapshot doesn't carry: a Linux drive past `root`, a listing that timed out),
+/// else its id, since asking without a name beats not asking.
 async fn volume_name(volume_id: &str) -> String {
-    let name = snapshot_volumes()
+    let listed = snapshot_volumes()
         .await
         .into_iter()
         .find(|volume| volume.id == volume_id)
-        .map_or_else(|| volume_id.to_string(), |volume| volume.name);
+        .map(|volume| volume.name);
+    let name = listed
+        .or_else(|| {
+            crate::file_system::volume::manager::get_volume_manager()
+                .get(volume_id)
+                .map(|volume| volume.name().to_string())
+        })
+        .unwrap_or_else(|| volume_id.to_string());
     fact_text(&name)
 }
 

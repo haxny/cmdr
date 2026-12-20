@@ -27,6 +27,8 @@
 //! pause (the op's `PauseGate`), and progress (`write-progress` frames).
 
 use crate::rt::Instant;
+use cmdr_fs::app_path::{AppPath, PathArithmetic};
+use std::borrow::Cow;
 use std::future::Future;
 use std::ops::ControlFlow;
 use std::path::Path;
@@ -38,6 +40,7 @@ use cmdr_fs::rt::Runtime as Handle;
 use tokio::sync::oneshot;
 
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::os_error::OsErrorClass;
 use cmdr_fs::volume::{DEFAULT_VOLUME_ID, Volume};
 use cmdr_operation_log::query::RollbackSelection;
 use cmdr_operation_log::rollback::{
@@ -205,10 +208,29 @@ impl RollbackRunner for ReversalRunner {
                             from.rename_work(from_path).await,
                             Ok(cmdr_fs::volume::RenameWork::OneCall)
                         );
-                    if renames_in_one_call {
+                    let renamed = match renames_in_one_call {
                         // A same-FS move / rename-back / trash-restore: one rename,
                         // atomic, nothing to stream.
-                        Ok(from.rename(from_path, to_path, force).await?)
+                        true => match from.rename(from_path, to_path, force).await {
+                            Ok(()) => true,
+                            // `root`'s row onto a drive under it (`/Volumes/USB`): the
+                            // kernel refuses the rename back (`EXDEV`), so it goes back
+                            // the cross-volume way. ❌ Never forced (DETAILS § "Renames
+                            // that run as moves").
+                            Err(err) if !force && err.os_class() == Some(OsErrorClass::CrossDevice) => false,
+                            Err(err) => return Err(err.into()),
+                        },
+                        false => false,
+                    };
+                    if renamed {
+                        // A restore out of Windows' Recycle Bin drops the item's `$I`
+                        // record (a no-op elsewhere). Only on a local disk; the browser
+                        // build has no OS trash (`delete::trash` is gated off there).
+                        #[cfg(not(target_family = "wasm"))]
+                        if from.local_path().is_some() {
+                            crate::delete::trash::forget_restored(&std_seam_path(from_path));
+                        }
+                        Ok(())
                     } else {
                         // Cross-volume, or a rename that copies: the staged per-file move, which is what buys
                         // mid-file cancel, byte progress, a `.cmdr-tmp-*` landing,
@@ -222,11 +244,16 @@ impl RollbackRunner for ReversalRunner {
                             self.frame(written, false);
                             ControlFlow::Continue(())
                         };
-                        Ok(
-                            move_file_across_volumes(from, from_path, to, to_path, &self.state, &on_progress)
-                                .await
-                                .map(|_bytes| ())?,
+                        Ok(move_file_across_volumes(
+                            from,
+                            &std_seam_path(from_path),
+                            to,
+                            &std_seam_path(to_path),
+                            &self.state,
+                            &on_progress,
                         )
+                        .await
+                        .map(|_bytes| ())?)
                     }
                 }
                 // A tag write's undo: one attribute, atomic per attribute on every
@@ -241,6 +268,10 @@ impl RollbackRunner for ReversalRunner {
                     value,
                 } => {
                     volume.write_xattr(path, name, value).await?;
+                    // The listings seam files panes by `std::path`, so the folder is the
+                    // `Path` parent it always was (`sftp://h` for `sftp://h/a`, where the
+                    // app path's own parent is the root `sftp://h/`).
+                    let path = std_seam_path(path);
                     if let Some(parent) = path.parent() {
                         self.state.scope().host().listings().row_xattrs_may_have_changed(
                             volume_id,
@@ -293,15 +324,23 @@ impl RollbackRunner for ReversalRunner {
 async fn delete_clearing_blockers(
     runtime: &Handle,
     volume: &Arc<dyn Volume>,
-    path: &Path,
+    path: &AppPath,
     kind: NodeKind,
 ) -> Result<(), ActRefusal> {
-    super::unblocked_removal::delete_clearing_blockers(runtime, volume, path, kind)
+    super::unblocked_removal::delete_clearing_blockers(runtime, volume, &std_seam_path(path), kind)
         .await
         .map_err(|refused| match refused {
             RemovalRefused::Volume(e) => ActRefusal::Volume(e),
             RemovalRefused::Locked => ActRefusal::Locked,
         })
+}
+
+/// A decided act's path for a callee that still speaks `std::path` (the reversal's blocker
+/// clearing, the staged cross-volume move, and the listings seam): the planner's app path
+/// as the `Path` the journal row held, losslessly. The executor's one crossing; it goes
+/// when those callees take app paths.
+fn std_seam_path(path: &AppPath) -> Cow<'_, Path> {
+    path.as_std_legacy()
 }
 
 impl super::types::OperationSnapshot {
@@ -509,7 +548,7 @@ pub struct OperationUndoOutcome {
     /// forced overwrite.
     pub skipped: u64,
     /// WHICH reason left which file alone, one group per typed reason, each with its
-    /// complete count and one example file name. Lets the UI say what happened to a
+    /// complete count and one example filename. Lets the UI say what happened to a
     /// specific file instead of naming a reason class for the whole batch. Empty on a
     /// refusal (nothing was examined) and on a clean undo.
     pub skips: Vec<SkipBreakdown>,

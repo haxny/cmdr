@@ -28,6 +28,26 @@ pub(crate) fn wait_for_writer_to_settle(writer: &IndexWriter, before: u64) {
     );
 }
 
+/// Flush, then wait for the roll-up slice that flush's iteration ends in. A slice that yields
+/// with roll-ups still owed doesn't tick `idle_epoch`, but every drain with something owed runs at
+/// least one recompute, so the recompute count is the slice's mark.
+///
+/// Why not `flush_blocking` alone: the flush replies before the end-of-iteration settle, which runs
+/// only if the queue is empty at that point. A caller that fires its next flush on the reply's
+/// heels often lands it first, and that iteration skips its slice (seen under load in the Linux
+/// container, where a 40-wide sliced drain ran out of 800 flushes).
+#[track_caller]
+pub(crate) fn flush_and_wait_for_a_drain_slice(writer: &IndexWriter) {
+    let gauges = writer.rollup_gauges();
+    let before = gauges.recomputes.load(Ordering::SeqCst);
+    writer.flush_blocking().expect("flush what the test sent");
+    wait_until(
+        WRITER_SETTLES_WITHIN,
+        "the writer's next roll-up slice: a recompute, or nothing left owed",
+        || gauges.recomputes.load(Ordering::SeqCst) > before || gauges.owed.load(Ordering::SeqCst) == 0,
+    );
+}
+
 /// Block until the writer has committed everything AND run its end-of-iteration hooks, which is
 /// where a burst of subtree aggregates pays for the ancestor roll-ups it queued
 /// (`writer/pending_rollups.rs`).
@@ -597,6 +617,33 @@ fn update_last_event_id_via_writer() {
     writer.shutdown();
 }
 
+/// Regression (#1296): a rebuild kept `last_event_id`, so the next branch watch on the
+/// boot disk (which replays any distance, #751) replayed months of FSEvents history
+/// into the empty index the walk was filling anyway. A truncate takes the replay point
+/// with the rows it described, so the next watch starts from now.
+#[test]
+fn truncate_drops_the_replay_point_with_the_rows() {
+    let (db_path, _dir) = setup_db();
+    let writer = IndexWriter::spawn(&db_path, crate::NoopEventSink::shared()).unwrap();
+
+    writer.send(WriteMessage::UpdateLastEventId(229_356_236)).unwrap();
+    writer.send(WriteMessage::TruncateData).unwrap();
+    writer.flush_blocking().unwrap();
+
+    let store = open_read(&db_path);
+    assert_eq!(store.get_index_status().unwrap().last_event_id, None);
+
+    // A position stored after the truncate (the rebuild's own) stands.
+    writer.send(WriteMessage::UpdateLastEventId(958_880_953)).unwrap();
+    writer.flush_blocking().unwrap();
+    assert_eq!(
+        store.get_index_status().unwrap().last_event_id.as_deref(),
+        Some("958880953")
+    );
+
+    writer.shutdown();
+}
+
 #[test]
 fn db_path_is_available() {
     let (db_path, _dir) = setup_db();
@@ -836,7 +883,7 @@ fn a_fatal_storage_error_stops_the_writer_and_trips_the_signal() {
             Arc::new(MutationTracker::new(true)),
             queue_depth_for_loop,
             Arc::new(AtomicU64::new(0)),
-            Arc::new(AtomicU64::new(0)),
+            Arc::new(RollupGauges::default()),
             signal_for_loop,
             Arc::new(BusyOn::default()),
         );
@@ -914,12 +961,14 @@ fn the_heartbeat_line_carries_the_fields_the_churn_harness_scrapes() {
     probe.time_in_recv = Duration::from_millis(4_312);
     probe.time_in_processing = Duration::from_millis(603);
     probe.time_in_commit = Duration::from_millis(88);
+    probe.time_in_settle = Duration::from_millis(41);
+    probe.rollups_owed = 1_480;
     assert_eq!(
         probe.heartbeat_line(3, Duration::from_millis(5_004), 41_231),
         "heartbeat volume_id=root queue_depth=3 since_last_heartbeat_ms=5004 \
          messages_processed_since_last_heartbeat=271 transaction_commits_since_last_heartbeat=12 \
-         time_in_recv_ms=4312 time_in_processing_ms=603 time_in_commit_ms=88 \
-         writer_cpu_ms_total=41231"
+         time_in_recv_ms=4312 time_in_processing_ms=603 time_in_commit_ms=88 time_in_settle_ms=41 \
+         rollups_owed=1480 writer_cpu_ms_total=41231"
     );
 }
 

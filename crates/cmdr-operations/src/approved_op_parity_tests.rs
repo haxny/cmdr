@@ -17,6 +17,8 @@
 //! ❌ These are not "the agent's tests". Nothing in the engine knows who called
 //! it, and that is exactly the property being pinned.
 
+use cmdr_fs::app_path;
+use cmdr_fs::app_path::AppPath;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -274,8 +276,8 @@ async fn an_approved_move_takes_the_source_exactly_as_a_user_started_one_does() 
         engine
             .move_files_start(
                 events,
-                sources,
-                destination.clone(),
+                crate::testing::app_paths_of(sources),
+                crate::testing::app_path_of(&destination),
                 WriteOperationConfig::default(),
                 vec![],
                 None,
@@ -432,7 +434,7 @@ fn unique_lane(label: &str) -> String {
 }
 
 async fn seed(volume: &dyn cmdr_fs::volume::Volume, path: &str, bytes: &[u8]) {
-    let path = Path::new(path);
+    let path = AppPath::from_normalized(path).expect("a canonical path");
     if volume.exists(path).await {
         volume.delete(path).await.expect("clear");
     }
@@ -460,7 +462,7 @@ async fn a_bound_cross_volume_copy_skips_the_source_that_changed_while_it_waited
             .with_lane_key(unique_lane("dst"))
             .with_space_info(1_000_000, 900_000),
     );
-    dest.create_directory(Path::new("/incoming"))
+    dest.create_directory(app_path!("/incoming"))
         .await
         .expect("seed the destination folder");
     seed(source.as_ref(), "/holiday.jpg", b"as reviewed").await;
@@ -491,10 +493,10 @@ async fn a_bound_cross_volume_copy_skips_the_source_that_changed_while_it_waited
             events,
             "share".to_string(),
             Arc::clone(&source),
-            vec![reviewed.clone(), stale.clone()],
+            crate::testing::app_paths_of(vec![reviewed.clone(), stale.clone()]),
             "phone".to_string(),
             Arc::clone(&dest),
-            PathBuf::from("/incoming"),
+            crate::testing::app_path_of(&PathBuf::from("/incoming")),
             super::types::VolumeCopyConfig::default(),
             Initiator::Agent,
             Some(expected),
@@ -524,12 +526,12 @@ async fn a_bound_cross_volume_copy_skips_the_source_that_changed_while_it_waited
         .map(|e| format!("{:?}", e.error))
         .collect();
     assert!(
-        dest.exists(Path::new("/incoming/holiday.jpg")).await,
+        dest.exists(app_path!("/incoming/holiday.jpg")).await,
         "the untouched source still copies: a binding filters, it does not refuse the batch. \
          verdicts={verdicts:?} errors={errors:?}"
     );
     assert!(
-        !dest.exists(Path::new("/incoming/invoice.pdf")).await,
+        !dest.exists(app_path!("/incoming/invoice.pdf")).await,
         "and the file the user never approved in this state is not written"
     );
 }

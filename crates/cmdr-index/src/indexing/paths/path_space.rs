@@ -7,8 +7,7 @@
 //! (`index_read_path`). Both strip a mount root with the same
 //! `transports::smb::watch::index_relative_path`, never a second copy.
 
-use std::path::Path;
-
+use cmdr_fs::app_path::AppPath;
 use rusqlite::Connection;
 
 use crate::indexing::scanner::ExclusionScope;
@@ -116,9 +115,12 @@ impl IndexPathSpace {
     /// `inodes_trustworthy` is resolved once per scan from the volume's
     /// filesystem (see `local_external_index::classify`); only a FAT/exFAT local
     /// external drive is `false`.
-    pub(crate) fn for_volume(kind: IndexVolumeKind, volume_root: &Path, inodes_trustworthy: bool) -> Self {
-        let base = if kind.mount_rooted() {
-            Self::mount_rooted(volume_root.to_string_lossy().into_owned())
+    pub(crate) fn for_volume(kind: IndexVolumeKind, volume_root: &AppPath, inodes_trustworthy: bool) -> Self {
+        // `root` on Windows is the system drive (`C:/`), mount-rooted like any other drive
+        // (`routing::root_mount_root`); on macOS and Linux it's the pass-through boot disk.
+        let rooted_at_a_drive = super::routing::root_mount_root().is_some();
+        let base = if kind.mount_rooted() || rooted_at_a_drive {
+            Self::mount_rooted(super::app_text::stored_text(volume_root).into_owned())
         } else {
             Self::root()
         };
@@ -213,6 +215,19 @@ impl IndexPathSpace {
 pub(crate) fn join_volume_relative(volume_root: &str, relative: &str) -> String {
     let trimmed_root = volume_root.trim_end_matches('/');
     let trimmed_relative = relative.trim_start_matches('/');
+    // Under the `/` root, a Windows drive's text is already absolute (`D:/src`), and a
+    // `/` in front of it would name no place. The drive alone is its root, `D:/`: a bare
+    // `D:` is that drive's CURRENT directory to Win32.
+    if trimmed_root.is_empty()
+        && let Some(first) = trimmed_relative.split('/').next()
+        && super::path_prefix::is_drive_name(first)
+    {
+        return if trimmed_relative == first {
+            format!("{first}/")
+        } else {
+            trimmed_relative.to_string()
+        };
+    }
     if trimmed_relative.is_empty() {
         // The volume root itself, spelled without a trailing slash like every other
         // absolute path the pipeline hands around.
@@ -237,8 +252,6 @@ mod tests {
     /// unit-tested there; here we pin the root-vs-mount decision the pipeline branches on.
     #[test]
     fn index_path_space_root_vs_mount() {
-        use std::path::Path;
-
         let root = IndexPathSpace::root();
         assert_eq!(root.exclusion_scope().tier(), ExclusionTier::BootDisk);
         assert_eq!(root.volume_root_string(), "/");
@@ -251,17 +264,21 @@ mod tests {
         // A mount-rooted space keeps the raw absolute path (no firmlink normalization).
         assert_eq!(mount.absolute("/Volumes/NONAME/sub"), "/Volumes/NONAME/sub");
 
-        // `for_volume` derives the space from the kind + root.
+        // `for_volume` derives the space from the kind + root: `root` is the `/`-rooted boot
+        // disk on macOS and Linux, and mount-rooted at the system drive on Windows.
+        let local = IndexPathSpace::for_volume(IndexVolumeKind::Local, cmdr_fs::app_path!("/"), true);
+        match super::super::routing::root_mount_root() {
+            None => assert_eq!(local.exclusion_scope().tier(), ExclusionTier::BootDisk),
+            Some(_) => assert_eq!(local.exclusion_scope().tier(), ExclusionTier::MountRooted),
+        }
         assert_eq!(
-            IndexPathSpace::for_volume(IndexVolumeKind::Local, Path::new("/"), true)
-                .exclusion_scope()
-                .tier(),
-            ExclusionTier::BootDisk,
-        );
-        assert_eq!(
-            IndexPathSpace::for_volume(IndexVolumeKind::LocalExternal, Path::new("/Volumes/NONAME"), true)
-                .exclusion_scope()
-                .tier(),
+            IndexPathSpace::for_volume(
+                IndexVolumeKind::LocalExternal,
+                cmdr_fs::app_path!("/Volumes/NONAME"),
+                true
+            )
+            .exclusion_scope()
+            .tier(),
             ExclusionTier::MountRooted,
         );
     }
@@ -271,18 +288,38 @@ mod tests {
     /// paths store `inode: None` there and the rename pre-pass can never match.
     #[test]
     fn index_path_space_trust_inode_nulls_on_untrusted() {
-        use std::path::Path;
-
-        let trusted = IndexPathSpace::for_volume(IndexVolumeKind::LocalExternal, Path::new("/Volumes/USB"), true);
+        let trusted =
+            IndexPathSpace::for_volume(IndexVolumeKind::LocalExternal, cmdr_fs::app_path!("/Volumes/USB"), true);
         assert!(trusted.inodes_trustworthy());
         assert_eq!(trusted.trust_inode(Some(42)), Some(42), "trusted keeps the inode");
 
-        let untrusted = IndexPathSpace::for_volume(IndexVolumeKind::LocalExternal, Path::new("/Volumes/USB"), false);
+        let untrusted = IndexPathSpace::for_volume(
+            IndexVolumeKind::LocalExternal,
+            cmdr_fs::app_path!("/Volumes/USB"),
+            false,
+        );
         assert!(!untrusted.inodes_trustworthy());
         assert_eq!(untrusted.trust_inode(Some(42)), None, "FAT/exFAT nulls the inode");
         assert_eq!(untrusted.trust_inode(None), None);
 
         // The boot disk (APFS) is always trustworthy.
         assert!(IndexPathSpace::root().inodes_trustworthy());
+    }
+
+    /// Under the `/` root a Windows drive's text is absolute already, and the drive alone
+    /// joins to its root `D:/` (a bare `D:` is the drive's current directory to Win32). On
+    /// macOS and Linux a top-level `D:` is a folder, joined like any other.
+    #[test]
+    fn a_drive_under_the_slash_root_joins_to_its_own_root() {
+        let windows = cmdr_fs::app_path::PathFlavor::HOST == cmdr_fs::app_path::PathFlavor::Windows;
+        let (drive, deep) = if windows { ("D:/", "D:/src") } else { ("/D:", "/D:/src") };
+        assert_eq!(join_volume_relative("/", "D:"), drive);
+        if windows {
+            assert_eq!(join_volume_relative("/", "D:/"), "D:/");
+        }
+        assert_eq!(join_volume_relative("/", "D:/src"), deep);
+        assert_eq!(join_volume_relative("/", "/Users/x"), "/Users/x");
+        assert_eq!(join_volume_relative("/", ""), "/");
+        assert_eq!(join_volume_relative("/Volumes/USB/", "/a"), "/Volumes/USB/a");
     }
 }

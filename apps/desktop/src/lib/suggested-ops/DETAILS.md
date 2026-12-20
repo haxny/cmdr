@@ -65,9 +65,10 @@ into what runs, in one place. Approve sends the `runsAs` the review showed, and 
 the drive still agree (`apps/desktop/src-tauri/src/agent/suggested_ops/DETAILS.md` § What the review reads beside the
 agent's words).
 
-**What's about the destination sits beside it.** "Cmdr will create this folder" (after a `folder-plus` glyph), "The
-target isn't connected", and "Cmdr couldn't check the target folder" follow the target path in the `To` row rather than
-crowding the header's pills.
+**What's about the destination sits beside it.** "A link sends the files to another drive: …" (a `link` glyph;
+`destinationLandsOn`, re-checked at every read: `apps/desktop/src-tauri/src/tools/DETAILS.md` § "An agent's path"),
+"Cmdr will create this folder" (after a `folder-plus` glyph), "The target isn't connected", and "Cmdr couldn't check the
+target folder" follow the target path in the `To` row rather than crowding the header's pills.
 
 ## The file list
 
@@ -106,6 +107,24 @@ their panes sees MB here too.
 - **Couldn't check (or not checked yet)**: the creation snapshot in tertiary text behind a clock `StatusGlyph` labelled
   "From when the AI suggested this". No value at all says "Unknown". ❌ Never a zero: it reads as an empty file.
 
+**A row another suggestion took over** (#1524; status `superseded` or `handledElsewhere`, the store's rule in
+`apps/desktop/src-tauri/src/agent/store/proposals/DETAILS.md` § Two groups naming one file): its name cell says why ("A
+newer suggestion covers this file" / "Another suggestion already changed this file"), and its box is unticked and
+disabled. `isRetiredOp` (`suggested-ops-selection.svelte.ts`) is the one test: `flippedOn` answers `false` for it in
+every mode, so the count, the header box, and the wire all leave it out. An `allExcept` counts down from
+`totalOpCount - retiredOpCount`, and a taken-over row the disk also calls gone counts once. The store never moves such a
+row whatever the wire says, so this is about honest counts, not safety. The live-facts re-check never touches a row's
+status (it only fills `liveFacts` / `missing` / `takenNames`; the status comes with the page, so it changes on a
+reload), so a taken-over row whose file comes back stays unticked (test "leaves a taken-over row unticked and counted
+once through every re-check"). That same lag is why the count reads from `review.seenCounts` (the header's counts at
+`seenRevision`) while the group changed under the review: a takeover elsewhere moves the fresh counts at once, but the
+rows on screen still read pending until the reload, and the re-check calls them gone, so counting from the fresh ones
+took them out twice (test "counts files another approval took over once while the change waits for its reload").
+
+**A refused approval whose files are all gone** answers `sourcesGone`, worded apart from `nothingToRun` ("couldn't
+read"): the backend tells the two apart from the stats themselves
+(`../../../src-tauri/src/agent/suggested_ops/DETAILS.md` § The approval bridge).
+
 **Decision: the snapshot is the fallback, not the column.** The columns used to show only the creation snapshot, headed
 "Size when suggested", which was honest but answered the wrong question: the user is deciding about the file as it is
 NOW. The snapshot stays as the comparison point and the fallback, always labelled when it's what's on screen.
@@ -113,6 +132,13 @@ NOW. The snapshot stays as the comparison point and the fallback, always labelle
 ## Scale: windows, live facts, and the wire
 
 A group of 60,000 ops is legitimate, so nothing may grow with it.
+
+**Where it lives.** `suggested-ops-reviews.svelte.ts` holds `suggestedOpsState` and the review registry (`GroupReview`,
+`newGroupReview`, `reviewOf`, `rowSource`) at the bottom of the stack; `suggested-ops-live-facts.svelte.ts` (the rounds
+below) and `suggested-ops-trigger.svelte.ts` (opening, paging, selection, decisions) both import it, never each other
+(`import/no-cycle`). The trigger re-exports the registry, so the dialog, the gallery, and their mocks keep one import
+path. What each approval answer means (`isRefusalToStart`, `isServerRefusal`, `decisionNoticeFor`) sits beside its
+wording in `suggested-ops-refusal.ts`.
 
 **The windows.** Each group has its own `GroupReview` in `suggestedOpsState.reviews`. `COUNT(*)` gives the total and
 only the rows the list draws are fetched (`OP_WINDOW_SIZE`, centred on the request so scrolling either way stays
@@ -124,10 +150,19 @@ page is in flight per group; a scroll made meanwhile is turned away, so a page t
 `opAt` answers `null` rather than a neighbouring row. Opening the dialog reads every group's first page side by side
 (`Promise.all`), so seven groups cost one round trip of latency, not seven.
 
-**Live facts** are read for the drawn rows only, once per op (`ensureLiveFacts` →
+**Live facts** are read for the drawn rows only, once per op per ROUND (`ensureLiveFacts` →
 `liveSuggestedOpFacts(groupId, offset, limit)`, one call per contiguous span of rows not yet asked about): one bounded
 stat per row the user actually sees, through the backend's shared stat budget. A page that lands after the list drew its
-rows still gets them (the review remembers its last `range`). The answer is typed:
+rows still gets them (the review remembers its last `range`).
+
+A new round (`recheckLiveFacts`) starts whenever the held answers may be stale: on every `refreshSuggestions` (an
+approval, a refusal that gave a group back, any `suggestions-changed`), and on every `write-settled` while the dialog is
+open, since an approved group's files only move when its queued write runs, after the claim announced itself, and a pane
+rename moves files too. The last answer stays on screen until the new one lands (no blink back to the snapshot label),
+and an answer from an older round that lands late is dropped: `factsRequested`'s per-group set IS the round. Gotcha/Why
+(#1524, ERR-BD64C): facts were asked once per dialog open, so a group whose files an earlier approval in the same open
+dialog had renamed kept reading ticked, sized, and dated, even under its own "couldn't read any of these files" refusal.
+The answer is typed:
 
 - **A source that can't be asked at all** (`sourceNotConnected`, `sourceGone`) sets the review's `sourceUnreachable`:
   the group stops asking, and one line above the list says why its sizes and dates are from suggestion time, rather than
@@ -240,12 +275,12 @@ Debug > Soft dialogs opens the dialog store-seeded (`dialog-gallery/fixtures/sto
 the patch sets `open`, `sweeps`, and pre-filled `reviews` (windows and live facts), so every row state shows without a
 backend. The invoices move files three of its five under new names, so a move's `old → new` rows show beside ones that
 keep their name. "Server cards" shows an SFTP add at a new address and a NAS host's edit with its shares line; "Server
-cards given back" shows the same two refused. Seeded live facts are never re-read (`ensureLiveFacts` skips ops it
-already holds). Rows past a seeded window (the 60,000-file "Raw camera files") page through the patch's `rowSource`
-(`suggestedOpsState.rowSource`, `null` in the app), which answers `page` and `liveFacts` from the fixture: the real
-store has no fixture group and answers a total of 0, which emptied the list on the first scroll past row 200 (regression
-test in `dialog-gallery/fixtures.test.ts`). Approve and Reject reach the real store, which has no such group, so the
-dialog re-reads and shows what's really waiting; the row says so.
+cards given back" shows the same two refused. Seeded live facts show at once; the first drawn range re-asks them through
+the `rowSource`, which answers the same facts, so nothing changes. Rows past a seeded window (the 60,000-file "Raw
+camera files") page through the patch's `rowSource` (`suggestedOpsState.rowSource`, `null` in the app), which answers
+`page` and `liveFacts` from the fixture: the real store has no fixture group and answers a total of 0, which emptied the
+list on the first scroll past row 200 (regression test in `dialog-gallery/fixtures.test.ts`). Approve and Reject reach
+the real store, which has no such group, so the dialog re-reads and shows what's really waiting; the row says so.
 
 ## A server card
 
@@ -255,12 +290,12 @@ file list. The backend: `apps/desktop/src-tauri/src/agent/suggested_ops/DETAILS.
 - **The header** keeps the server's name as the title, and where a file group shows its count it says "Add a server" or
   "Change server settings". The reversibility pill reads from `serverSettings` (`reversibilityKey`).
 - **The facts are what the click saves** (`SuggestedServerFacts.svelte`, rows inside the group's own `<dl>`, so they
-  read like From / To): Type (the hub's protocol label), then each `fields` row under the servers sheet's own label
-  where it has one. An edit's changed rows show `old → new` (a screen reader hears "changes to"), unchanged rows plain,
-  and an absent value says "Not set". `addressIsNew` puts an "A new address" pill beside the address: a fact Cmdr read
-  now, beside an AI that may call it "your NAS". An SMB edit says under the facts how many saved shares on that host it
-  changes (`sharesAffected`, counted when the card was read). Unlabelled, like every Cmdr fact; only the rationale goes
-  through `AgentReason`.
+  read like From / To): Type (the Servers list's protocol label), then each `fields` row under the servers sheet's own
+  label where it has one. An edit's changed rows show `old → new` (a screen reader hears "changes to"), unchanged rows
+  plain, and an absent value says "Not set". `addressIsNew` puts an "A new address" pill beside the address: a fact Cmdr
+  read now, beside an AI that may call it "your NAS". An SMB edit says under the facts how many saved shares on that
+  host it changes (`sharesAffected`, counted when the card was read). Unlabelled, like every Cmdr fact; only the
+  rationale goes through `AgentReason`.
 - **❌ No input of any kind.** The card is read-only by design, so a password field can't appear, and none of the
   draft's fields could hold one (`agent/store/proposals/DETAILS.md`).
 - **Nothing pages.** The review exists for `seenRevision` and the change notice only; `ensureOpWindow` returns at once

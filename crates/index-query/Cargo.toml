@@ -10,7 +10,7 @@ publish = false
 # visible here; see `importance::tooling` for why it is a feature and not
 # `#[cfg(test)]`.
 cmdr-index = { path = "../cmdr-index", features = ["tooling"] }
-rusqlite = { version = "0.41", features = ["bundled", "collation"] }
+rusqlite = { version = "0.43", features = ["bundled", "collation"] }
 
 [package.metadata.cmdr]
 # A standalone developer CLI, not code linked into the Cmdr app process. That's
@@ -19,5 +19,8 @@ rusqlite = { version = "0.41", features = ["bundled", "collation"] }
 # the first in its own process (so the shared-page-cache factory has nothing to
 # protect here). The check runner reads this key.
 kind = "tool"
-# Not on Windows yet; see `docs/tooling/ci.md` § Windows lane.
-platforms = ["linux", "macos"]
+
+# Deliberately NOT `workspace = true` (the house set denies `print_stdout`, and
+# stdout is this tool's output). The empty table says so to cargo, which warns
+# about a member that doesn't inherit `[workspace.lints]` otherwise.
+[lints]

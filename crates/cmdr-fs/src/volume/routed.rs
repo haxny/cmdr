@@ -7,7 +7,7 @@
 //! name it without reaching into the app.
 
 use super::Volume;
-use std::path::{Path, PathBuf};
+use crate::app_path::{AppPath, AppPathBuf};
 use std::sync::Arc;
 
 /// Which route swapped the volume in, when one did.
@@ -80,7 +80,7 @@ pub struct ResolvedVolume {
     /// unmount race). Sites keep their existing `.ok_or_else(...)?` handling.
     pub volume: Option<Arc<dyn Volume>>,
     /// The path to pass to `volume`'s methods — the input path, verbatim.
-    pub path: PathBuf,
+    pub path: AppPathBuf,
     /// Which route swapped `volume` in, or `None` for a passthrough. Sites use
     /// it to skip drive-index enrich/verify and the read-only write guards.
     pub routed: Option<RoutedKind>,
@@ -94,10 +94,10 @@ pub struct ResolvedVolume {
 
 impl ResolvedVolume {
     /// An unrouted resolve: the requested volume (if any), path unchanged.
-    pub fn passthrough(volume: Option<Arc<dyn Volume>>, path: &Path) -> Self {
+    pub fn passthrough_at(volume: Option<Arc<dyn Volume>>, path: &AppPath) -> Self {
         Self {
             volume,
-            path: path.to_path_buf(),
+            path: path.to_owned(),
             routed: None,
             unconfirmed: None,
         }
@@ -105,10 +105,10 @@ impl ResolvedVolume {
 
     /// A passthrough over a path where the `kind` route couldn't decide: reads
     /// go to the drive, writes refuse ([`unconfirmed`](Self::unconfirmed)).
-    pub fn undecided(volume: Option<Arc<dyn Volume>>, path: &Path, kind: RoutedKind) -> Self {
+    pub fn undecided(volume: Option<Arc<dyn Volume>>, path: &AppPath, kind: RoutedKind) -> Self {
         Self {
             unconfirmed: Some(kind),
-            ..Self::passthrough(volume, path)
+            ..Self::passthrough_at(volume, path)
         }
     }
 

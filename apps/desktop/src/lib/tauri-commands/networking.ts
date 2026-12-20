@@ -10,17 +10,16 @@ import type {
   CredentialSource,
   DirectConnectionSwitch,
   MountResult,
-  NetworkHostContextAction,
+  ShareParent as ShareParentWire,
   SignInShape,
   SignedInReply,
-  SmbCredentials,
   SmbFellBackToOsMount,
   SmbLinkConsent,
   SmbOsMountNoticeWithdrawn,
+  SystemSavedAccount,
   UpgradeResult,
 } from '#lib/ipc/bindings.js'
 import { throwIpcError } from './ipc-types'
-import type { MenuAnchor } from './file-actions'
 import { throwAddServerError } from '#lib/servers/add-server-error.js'
 import type {
   AuthOptions,
@@ -122,69 +121,6 @@ export function onNetworkDiscoveryStateChanged(handler: (state: DiscoveryState) 
 }
 
 // ============================================================================
-// SMB share listing (macOS only)
-// ============================================================================
-
-/**
- * Lists shares available on a network host.
- * Returns cached results if available, otherwise queries the host.
- * Attempts guest access first; returns an error if authentication is required.
- * @param hostId Unique identifier for the host (used for caching)
- * @param hostname Hostname to connect to (for example, "TEST_SERVER.local")
- * @param ipAddress Optional resolved IP address (preferred over hostname for reliability)
- * @param port SMB port (default 445, but Docker containers may use different ports)
- * @param timeoutMs Optional timeout in milliseconds (default: 15000)
- * @param cacheTtlMs Optional cache TTL in milliseconds (default: 30000)
- * @returns The shares and the auth mode
- * @throws ShareListFailure carrying the typed `ShareListError`; `shareListErrorOf` gets it back
- */
-export async function listSharesOnHost(
-  hostId: string,
-  hostname: string,
-  ipAddress: string | undefined,
-  port: number,
-  timeoutMs?: number,
-  cacheTtlMs?: number,
-): Promise<ShareListResult> {
-  const res = await commands.listSharesOnHost(
-    hostId,
-    hostname,
-    ipAddress ?? null,
-    port,
-    timeoutMs ?? null,
-    cacheTtlMs ?? null,
-  )
-  if (res.status === 'error') throwShareListError(res.error)
-  return res.data
-}
-
-/**
- * Prefetches shares for a host (for example, on hover).
- * Same as listSharesOnHost but designed for prefetching - errors are silently ignored.
- * Returns immediately if shares are already cached.
- * @param hostId Unique identifier for the host
- * @param hostname Hostname to connect to
- * @param ipAddress Optional resolved IP address
- * @param port SMB port
- * @param timeoutMs Optional timeout in milliseconds (default: 15000)
- * @param cacheTtlMs Optional cache TTL in milliseconds (default: 30000)
- */
-export async function prefetchShares(
-  hostId: string,
-  hostname: string,
-  ipAddress: string | undefined,
-  port: number,
-  timeoutMs?: number,
-  cacheTtlMs?: number,
-): Promise<void> {
-  try {
-    await commands.prefetchShares(hostId, hostname, ipAddress ?? null, port, timeoutMs ?? null, cacheTtlMs ?? null)
-  } catch {
-    // Silently ignore prefetch errors
-  }
-}
-
-// ============================================================================
 // Known shares store (macOS only)
 // ============================================================================
 
@@ -228,15 +164,14 @@ export async function updateKnownShare(
 }
 
 /**
- * The username to pre-fill for `serverName`, or null if it has never been signed in to.
+ * The username to pre-fill for `host`, or null if it has never been signed in to.
  *
- * Pass whatever name you have (an mDNS instance name, a `.local` hostname, an IP): the
- * backend matches on the server's stable identity, so any name form finds a hint saved
- * under any other. Only available on macOS.
+ * Takes the whole host: the backend looks the account up where the host is DIALED (its
+ * hostname or IP, on its port), which its Bonjour name alone can't say. Only available on macOS.
  */
-export async function getUsernameHint(serverName: string): Promise<string | null> {
+export async function getUsernameHint(host: NetworkHost): Promise<string | null> {
   try {
-    return await commands.getUsernameHint(serverName)
+    return await commands.getUsernameHint(wireHost(host))
   } catch {
     // Command not available (non-macOS) - no hint to offer
     return null
@@ -289,19 +224,6 @@ export async function isUsingCredentialFileFallback(): Promise<boolean> {
 }
 
 /**
- * Retrieves SMB credentials from the Keychain.
- * @param server Server hostname or IP
- * @param share Optional share name (null for server-level credentials)
- * @returns Stored credentials if found
- * @throws KeychainError if credentials not found or access denied
- */
-export async function getSmbCredentials(server: string, share: string | null): Promise<SmbCredentials> {
-  const res = await commands.getSmbCredentials(server, share)
-  if (res.status === 'error') throwIpcError(res.error)
-  return res.data
-}
-
-/**
  * Whether a server-level password was already read this session (a listing or a
  * mount found it). ❗ Cache only: never touches the Keychain, so it costs no prompt.
  */
@@ -321,7 +243,6 @@ export async function deleteSmbCredentials(server: string, share: string | null)
 
 /**
  * Lists shares on a host using provided credentials.
- * This is the authenticated version of listSharesOnHost.
  * @param hostId Unique identifier for the host (used for caching)
  * @param hostname Hostname to connect to
  * @param ipAddress Optional resolved IP address
@@ -441,6 +362,32 @@ export async function upgradeToSmbVolumeUsingSavedPassword(volumeId: string): Pr
   return commands.upgradeToSmbVolumeUsingSavedPassword(volumeId)
 }
 
+/**
+ * The account macOS saved a password under for `host`'s server, and whether that password may
+ * still be tried this run. An attributes-only read: ❌ never a consent dialog, so the sheet may
+ * ask it whenever it opens. `null` off macOS, when nothing is saved, or when the read broke down.
+ */
+export async function systemSavedSmbAccount(host: NetworkHost): Promise<SystemSavedAccount | null> {
+  try {
+    return await commands.systemSavedSmbAccount(wireHost(host))
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Lists `host`'s shares with the password macOS saved for its server. ❗ Raises the macOS
+ * consent dialog, so call it only on a person's action: opening a share list that needs a
+ * sign-in, or "Use the password macOS saved". The backend asks at most once per server per run.
+ * @returns the listing, or `null` when there was nothing to try (none saved, denied, or asked already)
+ * @throws ShareListFailure carrying the typed `ShareListError`; `shareListErrorOf` gets it back
+ */
+export async function listSharesWithSystemSavedPassword(host: NetworkHost): Promise<ShareListResult | null> {
+  const res = await commands.listSharesWithSystemSavedPassword(wireHost(host))
+  if (res.status === 'error') throwShareListError(res.error)
+  return res.data
+}
+
 /** What switching a share's direct connection did. */
 export type { DirectConnectionSwitch }
 
@@ -462,6 +409,41 @@ export async function setSmbDirectConnectionEnabled(
   enabled: boolean,
 ): Promise<DirectConnectionSwitch> {
   return commands.setSmbDirectConnectionEnabled(volumeId, enabled)
+}
+
+/** Where `..` in an SMB share's top folder leads, and the share's own switch. */
+export type ShareParent = Omit<ShareParentWire, 'host'> & { host: NetworkHost }
+
+/**
+ * Where `..` in the top folder of the SMB share behind `volumeId` leads (its server, and
+ * what to call it), plus the share's own "Show “..”" choice (`null` while it follows the
+ * default). `null` when no SMB share is behind it.
+ */
+export async function getSmbShareParent(volumeId: string): Promise<ShareParent | null> {
+  const parent = await commands.getSmbShareParent(volumeId)
+  return parent ? shareParentFromWire(parent) : null
+}
+
+/**
+ * The frontend's `ShareParent` from the wire's, wherever one arrives (the command above, a
+ * top-folder listing's `listing-complete`). The wire spells an unresolved name `null`; the
+ * frontend's `NetworkHost` leaves it out.
+ */
+export function shareParentFromWire(parent: ShareParentWire): ShareParent {
+  const { hostname, ipAddress, ...host } = parent.host
+  return {
+    ...parent,
+    host: { ...host, hostname: hostname ?? undefined, ipAddress: ipAddress ?? undefined },
+  }
+}
+
+/**
+ * Saves the share's "Show “..”" choice against `defaultShow` (the setting): a choice that
+ * matches the default clears the share's override. `false` when no SMB share is behind
+ * `volumeId`, and nothing was saved.
+ */
+export async function setSmbShareParentRow(volumeId: string, show: boolean, defaultShow: boolean): Promise<boolean> {
+  return commands.setSmbShareParentRow(volumeId, show, defaultShow)
 }
 
 /**
@@ -598,12 +580,13 @@ export async function connectToServer(
  * @param serverId The manual server's host ID (like "manual-192-168-1-100-445")
  */
 /**
- * Sets the account the SMB server `serverName` (its discovery name) is used with, the
- * same preference a typed username is: "Sign in as…" in its share list, or `null` for
- * guest. Answers whether the store could be written.
+ * Sets the account the SMB server `host` is used with, the same preference a typed
+ * username is: "Sign in as…" in its share list, or `null` for guest. Answers whether the
+ * store could be written. ❗ The whole host, ❌ never its name: the backend saves it at the
+ * address the host is dialed at, and a Bonjour name (`SMB Test (Auth)`) is no address.
  */
-export async function setSmbAccountPreference(serverName: string, username: string | null): Promise<boolean> {
-  return await commands.setSmbAccountPreference(serverName, username)
+export async function setSmbAccountPreference(host: NetworkHost, username: string | null): Promise<boolean> {
+  return await commands.setSmbAccountPreference(wireHost(host), username)
 }
 
 /**
@@ -653,53 +636,6 @@ export async function setNetworkEnabled(enabled: boolean): Promise<void> {
 // ============================================================================
 
 /**
- * Shows a native context menu for a servers hub row's SMB host (fire-and-forget).
- * It offers only what does something: "Edit server…" for a saved host, "Disconnect"
- * while a share from it is mounted, "Forget saved password" when one is stored, and
- * "Forget server" for a typed-in host. The host goes whole: its mounts are found by
- * where it dials.
- *
- * ❗ `rowId` is the hub row it was raised on, and the answer carries it back
- * (`NetworkHostContextAction.rowId`): the row, not the host, is what the answer
- * acts on. `anchor` places a keyboard-opened menu; `null` uses the pointer.
- */
-export async function showNetworkHostContextMenu(
-  rowId: string,
-  host: NetworkHost,
-  isManual: boolean,
-  isSaved: boolean,
-  hasCredentials: boolean,
-  anchor: MenuAnchor | null = null,
-): Promise<void> {
-  const res = await commands.showNetworkHostContextMenu(
-    rowId,
-    {
-      id: host.id,
-      name: host.name,
-      hostname: host.hostname ?? null,
-      ipAddress: host.ipAddress ?? null,
-      port: host.port,
-      source: host.source,
-    },
-    isManual,
-    isSaved,
-    hasCredentials,
-    anchor,
-  )
-  if (res.status === 'error') throwIpcError(res.error)
-}
-
-/**
- * Listens for the network host context menu action event emitted by `on_menu_event` in Rust.
- * The event fires asynchronously after `popup()` returns.
- */
-export function onNetworkHostContextAction(handler: (payload: NetworkHostContextAction) => void): Promise<UnlistenFn> {
-  return events.networkHostContextAction.listen((event) => {
-    handler(event.payload)
-  })
-}
-
-/**
  * Subscribes to the notice that a share Cmdr tried to take over is staying on the
  * macOS kernel mount (slower, and outside Cmdr's control).
  *
@@ -727,20 +663,33 @@ export function onSmbOsMountNoticeWithdrawn(
   })
 }
 
-/**
- * Unmounts all SMB shares mounted from `host`, answering the mount paths that went.
- * ❗ The whole host: its mounts are found by where it dials (hostname, IP, each on
- * its port), never by a display name.
- */
-export async function disconnectNetworkHost(host: NetworkHost): Promise<string[]> {
-  const res = await commands.disconnectNetworkHost({
+/** A `NetworkHost` as the IPC commands take it. */
+function wireHost(host: NetworkHost) {
+  return {
     id: host.id,
     name: host.name,
     hostname: host.hostname ?? null,
     ipAddress: host.ipAddress ?? null,
     port: host.port,
     source: host.source,
-  })
-  if (res.status === 'error') throwIpcError(res.error)
-  return res.data
+  }
+}
+
+/**
+ * Unmounts all SMB shares mounted from `host`, answering the mount paths that went.
+ * ❗ The whole host: its mounts are found by where it dials (hostname, IP, each on
+ * its port), never by a display name. The backend never refuses: a host with nothing
+ * mounted answers an empty list.
+ */
+export async function disconnectNetworkHost(host: NetworkHost): Promise<string[]> {
+  return commands.disconnectNetworkHost(wireHost(host))
+}
+
+/**
+ * Whether a share from `host` is mounted, found the way `disconnectNetworkHost` finds what
+ * to unmount: the kernel's mount table, matched by where the host dials. What a row menu's
+ * Disconnect asks before it's offered. Reads no password.
+ */
+export async function smbHostHasMounts(host: NetworkHost): Promise<boolean> {
+  return commands.smbHostHasMounts(wireHost(host))
 }

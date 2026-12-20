@@ -365,6 +365,10 @@
   "@licensing.error.server": {
     "sourceHash": "89870f9"
   },
+  "licensing.error.serverBusy": "Der Lizenzserver ist gerade ausgelastet und konnte deinen Code deshalb nicht nachschlagen.",
+  "@licensing.error.serverBusy": {
+    "sourceHash": "947a6e2"
+  },
   "licensing.error.serverHint": "Versuche es bitte später erneut.",
   "@licensing.error.serverHint": {
     "sourceHash": "386b914"
@@ -413,6 +417,30 @@
   "licensing.section.getLicense": "Lizenz erwerben",
   "@licensing.section.getLicense": {
     "sourceHash": "fab19d3"
+  },
+  "licensing.section.includedTitle": "Das ist enthalten",
+  "@licensing.section.includedTitle": {
+    "sourceHash": "a441e05"
+  },
+  "licensing.section.includedFeatures": "Alle Funktionen des Dateimanagers",
+  "@licensing.section.includedFeatures": {
+    "sourceHash": "0a54a41"
+  },
+  "licensing.section.includedMacs": "{platform, select, macos {Alle deine eigenen Macs, zur privaten Nutzung} windows {Alle deine eigenen PCs, zur privaten Nutzung} other {Alle deine eigenen Computer, zur privaten Nutzung}}",
+  "@licensing.section.includedMacs": {
+    "sourceHash": "109bfe5"
+  },
+  "licensing.section.includedUpdates": "Automatische Updates",
+  "@licensing.section.includedUpdates": {
+    "sourceHash": "147b1b6"
+  },
+  "licensing.section.includedAi": "Cmdr AI, kostenlos während der Beta, mit deinem eigenen API-Schlüssel oder lokal",
+  "@licensing.section.includedAi": {
+    "sourceHash": "1fec548"
+  },
+  "licensing.section.commercialNeeded": "Wenn du Cmdr für die Arbeit nutzt, auch im Job, für Auftragsarbeiten oder dein eigenes Unternehmen, brauchst du eine gewerbliche Lizenz. Bei der Arbeit kannst du Cmdr vorher bis zu 14 Tage lang ausprobieren.",
+  "@licensing.section.commercialNeeded": {
+    "sourceHash": "a3d7314"
   },
   "licensing.section.typePersonal": "Privat (kostenlos)",
   "@licensing.section.typePersonal": {

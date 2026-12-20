@@ -1,8 +1,9 @@
 /**
  * Rehype plugin: turn the inline marker `[download](cmdr:download)` in a blog post into the same
  * arch-aware download dropdown the site uses elsewhere (see DownloadButton.astro). The text styles
- * as a normal prose link with a download glyph to its right; clicking it opens a menu of Apple
- * Silicon / Intel / Universal builds. The global arch-detection and dropdown-toggle scripts in
+ * as a normal prose link with a download glyph to its right; clicking it opens a menu of every
+ * offered OS's builds (only the Macs' Apple Silicon / Intel / Universal while macOS is the one
+ * offered, `src/lib/download-platforms.ts`). The global picker and dropdown-toggle scripts in
  * Layout.astro auto-wire any element carrying the `data-download-*` attributes, so no per-post JS is
  * needed; the shared look lives in src/styles/download-button.css.
  *
@@ -10,8 +11,9 @@
  * Astro's config loader, whose `import.meta.env` carries only the built-in `BASE_URL`/`MODE`/`DEV`/
  * `PROD`/`SSR` (no `PUBLIC_*` vars). release.ts derives its URLs from `PUBLIC_DOWNLOAD_BASE_URL`,
  * which is therefore always undefined here, so it can't be the source of truth in this context. The
- * URL/size logic below mirrors release.ts's no-download-base branch: direct links to the EU mirror
- * (`download.getcmdr.com`), so these carry no download telemetry. Keep the two in sync.
+ * links below are release.ts's no-download-base branch: direct links to the EU mirror
+ * (`download.getcmdr.com`), so these carry no download telemetry. Filenames and sizes come from
+ * `src/lib/release-downloads.ts`, which both share.
  *
  * Register this AFTER rehype-external-links in astro.config.ts: that way external-links never sees
  * the mirror option links we create, so it won't add `target="_blank"` (and the prose `↗` arrow) to
@@ -20,42 +22,25 @@
 
 import { readFileSync } from 'node:fs'
 import type { Root, Element, Text, ElementContent, Properties } from 'hast'
-
-interface LatestRelease {
-  version: string
-  dmgSizes?: {
-    aarch64: number
-    x86_64: number
-    universal: number
-  }
-}
+import { offeredPlatforms, parsePublicDownloadOses, type DownloadOption } from '../lib/download-platforms'
+import type { UpdateManifest } from '../lib/release-downloads'
 
 const MARKER = 'cmdr:download'
 
 // `latest.json` is written by our own release pipeline, so the shape is trusted rather than
 // validated; the assertion marks that as a choice instead of an unchecked `any` assignment.
-const latest = JSON.parse(readFileSync(new URL('../../public/latest.json', import.meta.url), 'utf-8')) as LatestRelease
+const latest = JSON.parse(readFileSync(new URL('../../public/latest.json', import.meta.url), 'utf-8')) as UpdateManifest
 const version = latest.version
 
-/** The EU mirror's DMG. Release files spell the Intel arch `x64`, never `x86_64`. */
-function dmgUrl(arch: string): string {
-  const fileArch = arch === 'x86_64' ? 'x64' : arch
-  return `https://download.getcmdr.com/v${version}/Cmdr_${version}_${fileArch}.dmg`
-}
-
-function formatBytes(bytes: number): string {
-  return `${Math.round(bytes / (1024 * 1024))} MB`
-}
-
-const rawSizes = latest.dmgSizes
-const sizes =
-  rawSizes && rawSizes.universal > 0
-    ? {
-        aarch64: formatBytes(rawSizes.aarch64),
-        x86_64: formatBytes(rawSizes.x86_64),
-        universal: formatBytes(rawSizes.universal),
-      }
-    : null
+// The same gate as every other download button (`src/lib/download-platforms.ts`): the OSes the API
+// server serves, read off its `wrangler.toml`, that the release carries. Links go to the EU mirror.
+const publicOses = parsePublicDownloadOses(
+  readFileSync(new URL('../../../api-server/wrangler.toml', import.meta.url), 'utf-8'),
+)
+const platforms = offeredPlatforms(latest, publicOses, (d) => `https://download.getcmdr.com/v${version}/${d.file}`)
+const byOs = Object.fromEntries(
+  platforms.map((p) => [p.os, { name: p.name, defaultArch: p.defaultArch, options: p.options }]),
+)
 
 /** Build a hast element node. */
 function el(tagName: string, properties: Properties, children: ElementContent[] = []): Element {
@@ -82,32 +67,48 @@ function downloadIcon(className: string): Element {
   )
 }
 
-/** One arch row in the dropdown. */
-function option(arch: string, label: string, size: string | undefined): Element {
+/** One file's row in the dropdown. */
+function option(os: string, o: DownloadOption): Element {
   return el(
     'a',
     {
-      href: dmgUrl(arch),
+      href: o.url,
       role: 'menuitem',
       tabIndex: -1,
-      'data-arch': arch,
+      'data-os': os,
+      'data-arch': o.arch,
+      'data-kind': o.kind,
       'data-umami-event': 'download',
       'data-umami-event-version': version,
-      'data-umami-event-arch': arch,
+      'data-umami-event-arch': o.arch,
       className: ['split-btn__option'],
     },
     [
       downloadIcon('split-btn__option-icon'),
-      el('span', { className: ['split-btn__option-name'] }, [text(label)]),
-      ...(size ? [el('span', { className: ['split-btn__option-size'] }, [text(size)])] : []),
+      el('span', { className: ['split-btn__option-name'] }, [text(o.label)]),
+      ...(o.size ? [el('span', { className: ['split-btn__option-size'] }, [text(o.size)])] : []),
     ],
   )
+}
+
+/** Every offered OS's rows, each under its OS's name once there's more than one. */
+function options(): Element[] {
+  const grouped = platforms.length > 1
+  return platforms.flatMap((p) => [
+    ...(grouped ? [el('span', { className: ['split-btn__group'], role: 'presentation' }, [text(p.name)])] : []),
+    ...p.options.map((o) => option(p.os, o)),
+  ])
 }
 
 /** The full inline trigger + dropdown, mirroring DownloadButton.astro's menu in a prose-safe (no
  * block elements inside the host `<p>`) shape: spans throughout, displayed via CSS. */
 function buildDropdown(): Element {
-  return el('span', { className: ['split-btn', 'split-btn--inline'], 'data-download-split-btn': '' }, [
+  const wrapper = {
+    className: ['split-btn', 'split-btn--inline'],
+    'data-download-split-btn': '',
+    'data-downloads': JSON.stringify(byOs),
+  }
+  return el('span', wrapper, [
     el(
       'button',
       {
@@ -122,11 +123,11 @@ function buildDropdown(): Element {
         downloadIcon('split-btn__inline-icon'),
       ],
     ),
-    el('span', { className: ['split-btn__dropdown'], role: 'menu', hidden: true, 'data-download-dropdown': '' }, [
-      option('aarch64', 'Apple Silicon', sizes?.aarch64),
-      option('x86_64', 'Intel', sizes?.x86_64),
-      option('universal', 'Universal', sizes?.universal),
-    ]),
+    el(
+      'span',
+      { className: ['split-btn__dropdown'], role: 'menu', hidden: true, 'data-download-dropdown': '' },
+      options(),
+    ),
   ])
 }
 

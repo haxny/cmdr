@@ -5,6 +5,7 @@
 //! `undo_tests.rs`) share ONE rig instead of growing parallel ones — and so neither
 //! file has to carry 200 lines of scaffolding.
 
+use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use std::path::Path;
 use std::sync::Arc;
 
@@ -19,7 +20,7 @@ use cmdr_operation_log::query::{RollbackSelection, SelectionBase, SelectionToggl
 use cmdr_operation_log::rollback::*;
 use cmdr_operation_log::store::{
     OperationItemRow, OperationRow, open_read_connection, operation_log_db_path, read_operation, read_operation_items,
-    read_rollback_units_page,
+    read_typed_rollback_units,
 };
 use cmdr_operation_log::types::{
     EntryType, ExecutionStatus, Initiator, ItemOutcome, OpKind, RollbackState, RowRole, SearchCoverage,
@@ -190,13 +191,15 @@ impl Rig {
     /// gone leaves this out (`copy_original_tests.rs`).
     pub(super) async fn put_originals(&self, op_id: &str) {
         let conn = open_read_connection(self.writer.db_path()).expect("read conn");
-        let units = read_rollback_units_page(&conn, op_id, i64::MAX, 10_000).expect("read units");
+        let units = read_typed_rollback_units(&conn, op_id, i64::MAX, 10_000).expect("read units");
         for unit in units.iter().filter(|unit| unit.entry_type == EntryType::File) {
             let volume = self
                 .vm
                 .get(&unit.source_volume_id)
                 .expect("the source volume is registered");
-            if let Some(parent) = unit.source_path.parent() {
+            // The journal's row, read as the app path it holds.
+            let source: &AppPath = &unit.source_path;
+            if let Some(parent) = source.parent() {
                 volume
                     .create_directory_all(parent)
                     .await
@@ -204,7 +207,7 @@ impl Rig {
             }
             let size = unit.size.expect("a copy row records its size") as usize;
             volume
-                .create_file(&unit.source_path, &vec![b'o'; size])
+                .create_file(source, &vec![b'o'; size])
                 .await
                 .expect("the original");
         }
@@ -377,12 +380,10 @@ pub(super) fn blank_op_row() -> OperationRow {
 }
 
 pub(super) fn split(path: &str) -> (String, String) {
-    let p = Path::new(path);
+    let p = AppPath::from_normalized(path).expect("a canonical path");
     (
-        p.parent().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default(),
-        p.file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default(),
+        p.parent().map(|d| d.as_str().to_owned()).unwrap_or_default(),
+        p.file_name().map(str::to_owned).unwrap_or_default(),
     )
 }
 
@@ -433,20 +434,28 @@ pub(super) fn dir_unit(seq: i64, vol: &str, path: &str) -> JournalItem {
 }
 
 pub(super) async fn put(vol: &InMemoryVolume, path: &str, content: &[u8]) {
-    vol.create_file(Path::new(path), content).await.expect("create_file");
+    vol.create_file(AppPath::from_normalized(path).expect("a canonical path"), content)
+        .await
+        .expect("create_file");
     vol.set_modified_at(Path::new(path), Some(MT));
 }
 
 pub(super) async fn mkdir(vol: &InMemoryVolume, path: &str) {
-    vol.create_directory(Path::new(path)).await.expect("create_directory");
+    vol.create_directory(AppPath::from_normalized(path).expect("a canonical path"))
+        .await
+        .expect("create_directory");
 }
 
 pub(super) async fn exists(vol: &InMemoryVolume, path: &str) -> bool {
-    vol.exists(Path::new(path)).await
+    vol.exists(AppPath::from_normalized(path).expect("a canonical path"))
+        .await
 }
 
 pub(super) async fn read(vol: &InMemoryVolume, path: &str) -> Vec<u8> {
-    let mut s = vol.open_read_stream(Path::new(path)).await.expect("open stream");
+    let mut s = vol
+        .open_read_stream(AppPath::from_normalized(path).expect("a canonical path"))
+        .await
+        .expect("open stream");
     let mut out = Vec::new();
     while let Some(chunk) = s.next_chunk().await {
         out.extend_from_slice(&chunk.expect("chunk"));
@@ -457,7 +466,6 @@ pub(super) async fn read(vol: &InMemoryVolume, path: &str) -> Vec<u8> {
 // ── A remote place whose root was narrowed ───────────────────────────────────
 
 use std::future::Future;
-use std::path::PathBuf;
 use std::pin::Pin;
 
 use cmdr_fs::volume::ListingProgress;
@@ -469,7 +477,7 @@ use cmdr_fs::volume::ListingProgress;
 /// holds, so on its own it can't stand in for that.
 pub(super) struct RootFenced {
     inner: Arc<InMemoryVolume>,
-    root: PathBuf,
+    root: AppPathBuf,
 }
 
 impl RootFenced {
@@ -477,15 +485,15 @@ impl RootFenced {
     pub(super) fn over(inner: &Arc<InMemoryVolume>, root: &str) -> Arc<dyn Volume> {
         Arc::new(Self {
             inner: Arc::clone(inner),
-            root: PathBuf::from(root),
+            root: AppPath::from_normalized(root).expect("a canonical root").to_owned(),
         })
     }
 
-    fn fence(&self, path: &Path) -> Result<(), VolumeError> {
+    fn fence(&self, path: &AppPath) -> Result<(), VolumeError> {
         if path.starts_with(&self.root) {
             Ok(())
         } else {
-            Err(VolumeError::NotFound(path.to_string_lossy().into_owned()))
+            Err(VolumeError::NotFound(path.as_str().to_owned()))
         }
     }
 }
@@ -495,7 +503,7 @@ impl Volume for RootFenced {
         self.inner.name()
     }
 
-    fn root(&self) -> &Path {
+    fn root(&self) -> &AppPath {
         &self.root
     }
 
@@ -505,7 +513,7 @@ impl Volume for RootFenced {
 
     fn list_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
@@ -516,7 +524,7 @@ impl Volume for RootFenced {
 
     fn get_metadata<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
             self.fence(path)?;
@@ -526,7 +534,7 @@ impl Volume for RootFenced {
 
     fn create_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         Box::pin(async move {
             self.fence(path)?;
@@ -534,7 +542,7 @@ impl Volume for RootFenced {
         })
     }
 
-    fn delete<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
+    fn delete<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         Box::pin(async move {
             self.fence(path)?;
             self.inner.delete(path).await
@@ -543,8 +551,8 @@ impl Volume for RootFenced {
 
     fn rename<'a>(
         &'a self,
-        from: &'a Path,
-        to: &'a Path,
+        from: &'a AppPath,
+        to: &'a AppPath,
         force: bool,
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         Box::pin(async move {

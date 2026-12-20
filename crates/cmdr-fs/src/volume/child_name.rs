@@ -7,8 +7,14 @@
 //! listing into a DESTINATION path takes a [`ChildName`], and the only way to get
 //! one is [`ChildName::new`], which refuses anything but a single plain name.
 //!
+//! ❗ It lives in the `std::path` world: its `OsStr` is a NATIVE name. The app path's name
+//! is `app_path::AppName` (backend spelling, escapes live), and the one way across is
+//! `AppNameBuf::from_native_os(child.as_os_str())`. There's no app-path join here on
+//! purpose: a `ChildName` built from a `FileEntry.name` holds APP text, and reading it
+//! either way would be a guess (`crates/cmdr-fs/DETAILS.md` § "App paths").
+//!
 //! What it refuses: the empty name, `.`, `..`, any `/`, and NUL. An absolute
-//! name starts with `/`, so it's covered. What it keeps:
+//! name starts with `/`, so it's covered. What it keeps, on macOS and Linux:
 //!
 //! - `:` is an ordinary character at the POSIX layer every write goes through.
 //!   Finder shows it as `/` (the old HFS separator swap), but the kernel never
@@ -16,6 +22,12 @@
 //! - `\` is ordinary on macOS too. An SMB destination, where it IS a separator,
 //!   never sees it raw: `smb2` maps it into the private-use area like every other
 //!   character SMB forbids (`VolumeError::InvalidName`'s doc).
+//!
+//! ❗ On Windows the native join splits on `\` and reads `a:b` as a stream of `a`, so there
+//! both are refused too (`is_plain_name`): the item fails as an unusable name, where a
+//! join would have written into a subfolder or a stream. A walk that joins a listed name
+//! onto a remote destination takes the app path's join instead (`AppName`), which keeps
+//! such a name whole.
 //!
 //! A refusal is [`VolumeError::InvalidName`](super::VolumeError::InvalidName)
 //! (through [`NotAChildName`], whose `From` lives beside `VolumeError`), the
@@ -28,6 +40,26 @@ use std::path::{Path, PathBuf};
 
 use crate::log_error::{ErrorLogText, ErrorText, write_plain};
 use crate::log_private::LogPrivate;
+
+/// Whose native `join` a name must survive: POSIX's (`/` separates) or Windows' (`\` too,
+/// and `:` opens a stream). Its own small type, ❌ not `app_path::PathFlavor`: the app path
+/// names `NotAChildName`, so importing it here would tie the two modules in a cycle.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NameFlavor {
+    /// macOS, Linux, the browser build.
+    Posix,
+    /// Windows.
+    Windows,
+}
+
+impl NameFlavor {
+    /// This host's: read off `std`'s own separator, so no platform `cfg` is needed.
+    pub const HOST: NameFlavor = if std::path::MAIN_SEPARATOR == '\\' {
+        NameFlavor::Windows
+    } else {
+        NameFlavor::Posix
+    };
+}
 
 /// One plain path component: never empty, `.`, or `..`, and never holding a
 /// `/` or a NUL. Built only by [`ChildName::new`].
@@ -43,9 +75,7 @@ impl<'a> ChildName<'a> {
     /// `name`, if it's one plain path component.
     pub fn new(name: &'a (impl AsRef<OsStr> + ?Sized)) -> Result<Self, NotAChildName> {
         let name = name.as_ref();
-        let bytes = name.as_encoded_bytes();
-        let plain = !matches!(bytes, b"" | b"." | b"..") && !bytes.iter().any(|&b| b == b'/' || b == 0);
-        if plain {
+        if is_plain_name(name.as_encoded_bytes(), NameFlavor::HOST) {
             Ok(Self(name))
         } else {
             Err(NotAChildName(name.to_string_lossy().into_owned()))
@@ -69,6 +99,18 @@ impl<'a> ChildName<'a> {
     }
 }
 
+/// Whether `bytes` (an `OsStr`'s encoded bytes) are one plain name a native `join` under
+/// `flavor`'s rules keeps a direct child: never empty, `.`, or `..`, never a `/` or a NUL,
+/// and under Windows never a `\` (a separator there, so `dest.join("a\\b")` lands in a
+/// subfolder) or a `:` (`dest.join("a:b")` names an alternate data stream of `a`, or with
+/// a drive letter a drive-relative path). Reserved names and trailing dots and spaces pass:
+/// they're names an NTFS folder can hold, and only the plain-path form refuses them
+/// (`app_path::NotPlainSafe`). Pure, so every OS tests both flavors.
+pub(crate) fn is_plain_name(bytes: &[u8], flavor: NameFlavor) -> bool {
+    let separator = |b: u8| b == b'/' || b == 0 || (flavor == NameFlavor::Windows && (b == b'\\' || b == b':'));
+    !matches!(bytes, b"" | b"." | b"..") && !bytes.iter().any(|&b| separator(b))
+}
+
 impl fmt::Display for NotAChildName {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write_plain(self, f)
@@ -79,7 +121,7 @@ impl fmt::Display for NotAChildName {
 /// its plain spelling keeps.
 impl ErrorLogText for NotAChildName {
     fn write_log_text(&self, out: &mut ErrorText<'_>) -> fmt::Result {
-        fmt::Write::write_str(out, "not a single file name: ")?;
+        fmt::Write::write_str(out, "not a single filename: ")?;
         out.quoted_value(LogPrivate::name(&self.0))
     }
 }
@@ -89,9 +131,59 @@ mod tests {
     use super::*;
     use crate::volume::VolumeError;
 
+    /// The names each host's native join keeps a direct child: `:` and `\` are ordinary on
+    /// POSIX and separators (or a stream) on Windows. Pure, so both flavors run on every OS.
+    #[test]
+    fn a_plain_name_is_one_component_under_each_flavor() {
+        let both = [
+            "photo.jpg",
+            "...",
+            ".hidden",
+            "with space",
+            "ünï",
+            "CON",
+            "trail.",
+            "trail ",
+            "nul.txt",
+        ];
+        for good in both {
+            for flavor in [NameFlavor::Posix, NameFlavor::Windows] {
+                assert!(is_plain_name(good.as_bytes(), flavor), "{good:?} under {flavor:?}");
+            }
+        }
+        for posix_only in ["a:b", "back\\slash", "C:", "x:$DATA", "\\\\server"] {
+            assert!(
+                is_plain_name(posix_only.as_bytes(), NameFlavor::Posix),
+                "{posix_only:?}"
+            );
+            assert!(
+                !is_plain_name(posix_only.as_bytes(), NameFlavor::Windows),
+                "{posix_only:?}"
+            );
+        }
+        for neither in ["", ".", "..", "a/b", "/x", "x\0y"] {
+            for flavor in [NameFlavor::Posix, NameFlavor::Windows] {
+                assert!(
+                    !is_plain_name(neither.as_bytes(), flavor),
+                    "{neither:?} under {flavor:?}"
+                );
+            }
+        }
+        // Not valid UTF-8 (a Linux name): plain under POSIX.
+        assert!(is_plain_name(b"caf\xe9", NameFlavor::Posix));
+    }
+
     #[test]
     fn a_plain_name_passes_and_joins_as_a_direct_child() {
-        for good in ["photo.jpg", "a:b", "back\\slash", "...", ".hidden", "with space", "ünï"] {
+        let host_only: &[&str] = if NameFlavor::HOST == NameFlavor::Posix {
+            &["a:b", "back\\slash"]
+        } else {
+            &[]
+        };
+        for good in ["photo.jpg", "...", ".hidden", "with space", "ünï"]
+            .iter()
+            .chain(host_only)
+        {
             let name = ChildName::new(good).unwrap_or_else(|e| panic!("{good:?} refused: {e}"));
             assert_eq!(
                 name.under(Path::new("/dest")).parent(),
@@ -116,7 +208,7 @@ mod tests {
         assert!(matches!(err, VolumeError::InvalidName(_)), "{err:?}");
     }
 
-    /// The refused name is someone's file name: a log line marks it, inside the quotes its
+    /// The refused name is someone's filename: a log line marks it, inside the quotes its
     /// plain spelling keeps, so stripped of its markers the line reads as `Display`.
     #[test]
     fn a_refused_name_is_marked_in_a_log_line_through_the_volume_error() {
@@ -132,7 +224,7 @@ mod tests {
         assert_eq!(plain, err.to_string());
         assert_eq!(
             err.to_string(),
-            format!("Name not usable at the destination: not a single file name: {name:?}")
+            format!("Name not usable at the destination: not a single filename: {name:?}")
         );
     }
 }

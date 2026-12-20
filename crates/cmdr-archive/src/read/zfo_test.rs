@@ -3,6 +3,7 @@
 
 use std::sync::Arc;
 
+use cmdr_fs::rt::Runtime;
 use cmdr_zfo::test_fixtures::{FakeFile, Lengths, cms_wrapping, message_xml, receipt_xml};
 
 use crate::read::{ArchiveByteSource, ArchiveError, ArchiveFormat, ArchiveIndex, BytesSource};
@@ -26,7 +27,9 @@ fn two_attachments(style: Lengths) -> Vec<u8> {
 }
 
 async fn read(index: &ArchiveIndex, path: &str, src: &Arc<dyn ArchiveByteSource>) -> Vec<u8> {
-    let mut reader = index.open_read(path, Arc::clone(src), None).expect("opens");
+    let mut reader = index
+        .open_read(path, Arc::clone(src), None, &Runtime::current())
+        .expect("opens");
     let mut out = Vec::new();
     while let Some(chunk) = reader.next_chunk().await {
         out.extend_from_slice(&chunk.expect("chunk"));
@@ -86,11 +89,11 @@ fn a_directory_or_missing_path_is_a_typed_error() {
     let src = source(two_attachments(Lengths::Definite));
     let index = ArchiveIndex::parse(Arc::clone(&src), ArchiveFormat::Zfo, None).expect("parses");
     assert!(matches!(
-        index.open_read("", Arc::clone(&src), None),
+        index.open_read("", Arc::clone(&src), None, &Runtime::current()),
         Err(ArchiveError::IsADirectory(_))
     ));
     assert!(matches!(
-        index.open_read("nope.txt", src, None),
+        index.open_read("nope.txt", src, None, &Runtime::current()),
         Err(ArchiveError::NotFound(_))
     ));
 }

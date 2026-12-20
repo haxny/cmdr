@@ -2,6 +2,7 @@
 //! `Volume`), with the fresh-listing oracle in front of the backend's own
 //! batch scan. The contract it owes: the parent module.
 
+use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -14,12 +15,13 @@ use super::super::scan_cache::ScanOutcome;
 use super::super::scan_oracle::{SubtreeTotals, scan_subtree_with_oracle};
 use super::super::scan_watchdog::{ScanTally, ScanWatchdog};
 use super::super::state::{CachedScanResult, ScanPreviewState};
-use super::super::transfer::volume::{PathRole, map_volume_error};
+use super::super::transfer::volume::{PathRole, label_of, listed_path, map_volume_error, on_volume, std_of};
 use super::super::transfer_tree::{TreeOrder, TreeRecorder};
 use super::super::types::{
     ScanPreviewCancelledEvent, ScanPreviewCompleteEvent, ScanPreviewProgressEvent, ScanPreviewPurpose,
     WriteOperationError,
 };
+use super::name_tally::NameTally;
 use super::settle_failed_preview;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -141,9 +143,18 @@ pub(crate) async fn run_volume_scan_preview(
     let pause_for_cancel = Arc::clone(&pause);
     let is_cancelled = move || pause_for_cancel.told_to_stop();
 
-    // A transfer's walk also records every entry for the operation's live tree.
+    // A transfer's walk also records every entry for the operation's live tree,
+    // and counts the names Windows can't use (`name_tally.rs`), forwarding each
+    // entry on to the tree.
     let recorder = (purpose == ScanPreviewPurpose::Transfer)
         .then(|| Arc::new(TreeRecorder::new(&sources, TreeOrder::active(host))));
+    let names = (purpose == ScanPreviewPurpose::Transfer).then(|| {
+        Arc::new(NameTally::forwarding_to(
+            recorder
+                .as_ref()
+                .map(|recorder| Arc::clone(recorder) as Arc<dyn ScanRecorder>),
+        ))
+    });
 
     let result: Result<BatchScanResult, WriteOperationError> = async {
         if pause.told_to_stop() {
@@ -160,10 +171,8 @@ pub(crate) async fn run_volume_scan_preview(
             &is_cancelled,
             Some(&pause),
             &on_progress,
-            recorder
-                .as_ref()
-                .map(|recorder| Arc::clone(recorder) as Arc<dyn ScanRecorder>),
-            state.mac_only,
+            names.as_ref().map(|names| Arc::clone(names) as Arc<dyn ScanRecorder>),
+            state.os_junk,
         )
         .await
         // The backend's typed error, kept typed: a `NotFound` names its own
@@ -222,6 +231,7 @@ pub(crate) async fn run_volume_scan_preview(
             // the cache stores aggregate stats AND per-path scan results so
             // copy_between_volumes can reuse both without re-statting.
             let tree = recorder.and_then(|recorder| recorder.finish());
+            let name_portability = names.map(|names| names.finish());
             engine.stores().previews().settle_preview(
                 &preview_id,
                 ScanOutcome::Complete,
@@ -232,11 +242,16 @@ pub(crate) async fn run_volume_scan_preview(
                         total_files,
                         total_bytes,
                         dedup_bytes,
-                        batch.per_path,
+                        batch
+                            .per_path
+                            .into_iter()
+                            .map(|(path, scan)| (path.as_std_legacy().into_owned(), scan))
+                            .collect(),
                     )
                     .keeping_files(batch.files)
                     .with_tree(tree)
-                    .leaving_out(state.mac_only),
+                    .with_name_portability(name_portability.clone())
+                    .leaving_out(state.os_junk),
                 ),
             );
 
@@ -251,6 +266,7 @@ pub(crate) async fn run_volume_scan_preview(
                 // `~/Library/CloudStorage` is local; a volume scan is MTP, SMB,
                 // or an archive, where nothing is evicted to a File Provider.
                 online_only_found: false,
+                name_portability,
             });
         }
         Err(error) => settle_failed_preview(engine.stores().previews(), &*events, &watchdog, preview_id, error),
@@ -278,7 +294,7 @@ pub(crate) async fn run_oracle_aware_batch_scan(
     pause: Option<&Arc<ScanPause>>,
     on_progress: &(dyn Fn(cmdr_fs::volume::ListingProgress) + Sync),
     recorder: Option<Arc<dyn ScanRecorder>>,
-    mac_only: cmdr_fs::mac_only_files::MacOnlyFiles,
+    os_junk: cmdr_fs::os_junk_files::OsJunkFiles,
 ) -> Result<BatchScanResult, cmdr_fs::volume::VolumeError> {
     use cmdr_fs::entry::FileEntry;
     use cmdr_fs::volume::ListingProgress;
@@ -288,17 +304,26 @@ pub(crate) async fn run_oracle_aware_batch_scan(
     // each group. The merged result puts the per-path entries back in original
     // input order (callers downstream don't currently depend on order, but it
     // matches `BatchScanResult::per_path`'s documented contract).
-    let mut groups: HashMap<PathBuf, Vec<PathBuf>> = HashMap::new();
+    // Each source's app path, for the volume calls and the result, crossed once. A group
+    // holds its sources' indices into both.
+    let sources_app: Vec<AppPathBuf> = sources
+        .iter()
+        .map(|source| AppPath::legacy_unchecked(source).into_owned())
+        .collect();
+    let mut groups: HashMap<PathBuf, Vec<usize>> = HashMap::new();
     let mut group_order: Vec<PathBuf> = Vec::new();
-    for source in sources {
-        let parent = source
+    // Grouped by the app path's parent: on Windows `Path` read a POSIX volume's
+    // `/share/a\b.txt` as `b.txt` in `/share/a`, so a pane showing `/share/a`
+    // answered for it with `/share/a/b.txt`, another entry's kind and size.
+    for (index, source_app) in sources_app.iter().enumerate() {
+        let parent = source_app
             .parent()
-            .map(|p| p.to_path_buf())
+            .map(|p| std_of(p).into_owned())
             .unwrap_or_else(|| PathBuf::from("/"));
         if !groups.contains_key(&parent) {
             group_order.push(parent.clone());
         }
-        groups.entry(parent).or_default().push(source.clone());
+        groups.entry(parent).or_default().push(index);
     }
 
     let mut aggregate = CopyScanResult {
@@ -311,7 +336,7 @@ pub(crate) async fn run_oracle_aware_batch_scan(
         top_level_modified_at: None,
         top_level_created_at: None,
     };
-    let mut per_path_unordered: HashMap<PathBuf, CopyScanResult> = HashMap::new();
+    let mut per_path_unordered: HashMap<AppPathBuf, CopyScanResult> = HashMap::new();
     // Every file's size and date, for a cost estimate, while every group came
     // back with them (a backend that keeps files, walked cold). One group that
     // didn't makes the whole list partial, and a partial list would price low.
@@ -349,27 +374,23 @@ pub(crate) async fn run_oracle_aware_batch_scan(
             );
             // Index cached entries by their last path component so we can resolve
             // selected paths without a per-path linear search. `path` on a cached
-            // FileEntry is the absolute path string, so the file name component
-            // is the disambiguator within this parent.
+            // FileEntry is the absolute path string, so the filename component
+            // is the disambiguator within this parent. Both sides are the app path's
+            // last name (a POSIX volume's `a\b.txt` is one), read as the lossy text
+            // `Path` read.
             let by_name: HashMap<String, &FileEntry> = cached_entries
                 .iter()
-                .filter_map(|e| {
-                    PathBuf::from(&e.path)
-                        .file_name()
-                        .map(|n| (n.to_string_lossy().to_string(), e))
-                })
+                .filter_map(|e| Some((label_of(&listed_path(e).ok()?)?, e)))
                 .collect();
 
-            for source in paths_in_group {
-                let name = source
-                    .file_name()
-                    .map(|n| n.to_string_lossy().to_string())
-                    .unwrap_or_default();
+            for &index in paths_in_group {
+                let (source, source_app) = (&sources[index], &sources_app[index]);
+                let name = label_of(source_app).unwrap_or_default();
                 let Some(entry) = by_name.get(&name) else {
                     // Cache doesn't know this child. Could be a stale selection
                     // (entry deleted out-of-band) or a name encoding mismatch.
                     // Either way, fall through to a real stat for safety.
-                    let scan = volume.scan_for_copy(source).await?;
+                    let scan = volume.scan_for_copy(source_app).await?;
                     if let Some(recorder) = &recorder {
                         recorder.subtree(source, &scan);
                     }
@@ -377,7 +398,7 @@ pub(crate) async fn run_oracle_aware_batch_scan(
                     aggregate.dir_count += scan.dir_count;
                     aggregate.total_bytes += scan.total_bytes;
                     aggregate.dedup_bytes += scan.dedup_bytes;
-                    per_path_unordered.insert(source.clone(), scan);
+                    per_path_unordered.insert(source_app.clone(), scan);
                     on_progress(ListingProgress {
                         files: aggregate.file_count,
                         dirs: aggregate.dir_count,
@@ -419,7 +440,7 @@ pub(crate) async fn run_oracle_aware_batch_scan(
                         Some(&shifted),
                         recorder.as_deref(),
                         &mut seen_inodes,
-                        mac_only,
+                        os_junk,
                     )
                     .await?;
                     aggregate.file_count += subtree.file_count;
@@ -430,7 +451,7 @@ pub(crate) async fn run_oracle_aware_batch_scan(
                     aggregate.total_bytes += subtree.total_bytes;
                     aggregate.dedup_bytes += subtree.dedup_bytes;
                     per_path_unordered.insert(
-                        source.clone(),
+                        source_app.clone(),
                         CopyScanResult {
                             file_count: subtree.file_count,
                             dir_count: subtree.dir_count,
@@ -457,7 +478,7 @@ pub(crate) async fn run_oracle_aware_batch_scan(
                     aggregate.total_bytes += size;
                     aggregate.dedup_bytes += dedup_contribution;
                     per_path_unordered.insert(
-                        source.clone(),
+                        source_app.clone(),
                         CopyScanResult {
                             file_count: 1,
                             dir_count: 0,
@@ -518,9 +539,15 @@ pub(crate) async fn run_oracle_aware_batch_scan(
             if let Some(recorder) = &recorder {
                 group_boundary = group_boundary.recording_to(Arc::clone(recorder));
             }
-            group_boundary = group_boundary.leaving_out(mac_only);
+            group_boundary = group_boundary.leaving_out(os_junk);
             let group_result = volume
-                .scan_for_copy_batch_with_boundary(paths_in_group, &group_boundary)
+                .scan_for_copy_batch_with_boundary(
+                    &paths_in_group
+                        .iter()
+                        .map(|&index| sources_app[index].clone())
+                        .collect::<Vec<_>>(),
+                    &group_boundary,
+                )
                 .await?;
             aggregate.file_count += group_result.aggregate.file_count;
             aggregate.dir_count += group_result.aggregate.dir_count;
@@ -541,9 +568,9 @@ pub(crate) async fn run_oracle_aware_batch_scan(
 
     // Rebuild per_path in caller's original source order. Missing entries
     // (shouldn't happen, but be defensive) are skipped silently.
-    let per_path: Vec<(PathBuf, CopyScanResult)> = sources
-        .iter()
-        .filter_map(|src| per_path_unordered.remove(src).map(|scan| (src.clone(), scan)))
+    let per_path: Vec<_> = sources_app
+        .into_iter()
+        .filter_map(|src| per_path_unordered.remove(&src).map(|scan| (src, scan)))
         .collect();
 
     Ok(BatchScanResult {
@@ -576,11 +603,14 @@ pub(crate) fn entry_in_parent_listing(
     volume_id: &str,
     source: &Path,
 ) -> Option<FileEntry> {
-    let entries = listings.authoritative_listing(volume_id, source.parent()?)?;
+    // The app path's split: on Windows `Path` read a POSIX volume's `/share/a\b.txt` as
+    // `b.txt` in `/share/a`, and a listed `/share/x\b.txt` as `b.txt` too.
+    let source = on_volume(source);
+    let entries = listings.authoritative_listing(volume_id, &std_of(source.parent()?))?;
     let name = source.file_name()?;
     entries
         .iter()
-        .find(|entry| Path::new(&entry.path).file_name() == Some(name))
+        .find(|entry| on_volume(Path::new(&entry.path)).file_name() == Some(name))
         .filter(|entry| !crate::hidden_links::listed_folder_may_be_a_link(volume, entry))
         .cloned()
 }
@@ -601,7 +631,7 @@ pub(crate) async fn count_selected_links_as_links(
         if !scan.top_level_is_directory {
             continue;
         }
-        let kind = match kind_in_parent_listing(listings, volume, volume_id, source) {
+        let kind = match kind_in_parent_listing(listings, volume, volume_id, &source.as_std_legacy()) {
             Some(kind) => Some(kind),
             None => volume.entry_kind(source).await.ok(),
         };

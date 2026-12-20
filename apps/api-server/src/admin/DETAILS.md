@@ -12,10 +12,10 @@ Read this before any non-trivial work here: editing, planning, reorganizing, or 
   raw `count` plus deduped `uniqueCount`), `/admin/active-users`, `/admin/update-activity` (per-day distinct
   update-enabled installs, the retained aggregate ∪ today's raw), `/admin/crashes` (by day/crash site/signal),
   `/admin/heartbeat-dau` (§ below), `/admin/config-shape` (settings values per app version, § below), `/admin/feedback`
-  (full text, reply-to email, `answeredAt`, and the linked logs' `errorReportId`, newest first),
-  `PUT /admin/feedback/:id/answered` (§ below), `/admin/error-reports` (per-bundle R2 metadata via `list` + custom
-  metadata, newest first; `.amend.json` sidecars share the prefix and are skipped, since an amendment is part of its
-  report rather than a second one).
+  (full text, reply-to email, `answeredAt`, and the linked logs' `errorReportId`, newest first; `answeredAt` is the
+  cron's copy of the board card, `../../DETAILS.md` § Feedback replies), `/admin/error-reports` (per-bundle R2 metadata
+  via `list` + custom metadata, newest first; `.amend.json` sidecars share the prefix and are skipped, since an
+  amendment is part of its report rather than a second one).
 - **`funnel.ts`**: `/admin/funnel`, its queries (`queryFunnelRows`), and the pure `buildDateList` / `shiftDate` /
   `parseDays` helpers. **`funnel-assemble.ts`**: the contract (`FunnelDay`, `CountryDay`), the row sets the queries
   return (`FunnelRows`), `normalizeCountry`, and the pure `assembleFunnel` (`funnel.ts` re-exports the public names).
@@ -23,43 +23,39 @@ Read this before any non-trivial work here: editing, planning, reorganizing, or 
   those helpers.
 - **`feature-usage.ts`**: `/admin/feature-usage` and `featureUsageDefinitions`, the feature → event mapping (§ Feature
   usage). Tested by `feature-usage.test.ts` (real SQLite, the mapping's invariants, the route).
+- **`active-installs.ts`**: `/admin/active-installs`, its two queries, `compareVersions`, and the pure
+  `assembleActiveInstalls` (§ Active installs). Tested by `active-installs.test.ts` (the pure rules, the SQL on real
+  SQLite against `/admin/heartbeat-dau` and `/admin/funnel`, the route).
 - Tests: `admin-stats.test.ts`, `admin-endpoints.test.ts`, `funnel.test.ts` (route auth/validation plus the pure date
   math, zero-fill, channel, D7/D28-knowability, retention-so-far, and `byCountry` rules), `funnel-sql.test.ts` (both
   funnels' SQL on real SQLite, seeded through the `/heartbeat` INSERTs, including the country slices summing to the
-  day), `heartbeat-dau-sql.test.ts` (the DAU and app-hours query on real SQLite), `feedback-answered.test.ts` (the
-  feedback list and the mark-answered toggle through the app on real SQLite).
+  day), `heartbeat-dau-sql.test.ts` (the DAU and app-hours query on real SQLite), `feedback-list.test.ts` (the feedback
+  list through the app on real SQLite).
 
 Consumer: the private SvelteKit dashboard in `apps/analytics-dashboard/`.
 
 ## Heartbeat DAU and app hours
 
-`/admin/heartbeat-dau?range=7d|30d|90d|all` returns one row per UTC day: `{ date, dau, appHours }`.
+`/admin/heartbeat-dau?range=7d|30d|90d|all` returns one row per UTC day: `{ date, dau, appHours }`. The dashboard reads
+`dau` and `appHours` from `/admin/active-installs`; this endpoint is the reference `active-installs.test.ts` checks
+those against.
 
 - `dau`: `COUNT(DISTINCT anal_id)` that beat that day.
-- `appHours`: `SUM(COALESCE(uptime_seconds, 3600)) / 3600.0`, how long the app ran that day summed over installs. A beat
-  reports the runtime it accounts for; a beat from a client older than `uptime_seconds` stores NULL and counts as one
-  hour, because those clients beat hourly. That's what lets rows from before and after the three-hour cadence join in
-  one series. ❌ Don't go back to counting rows: a row count measures the beat cadence, so it drops by two thirds the
-  day a release changes it, with no change in use.
+- `appHours`: `SUM(COALESCE(uptime_seconds, 3600)) / 3600.0` (`beatSecondsSql`, shared with § Active installs), how long
+  the app ran that day summed over installs. A beat reports the runtime it accounts for; a beat from a client older than
+  `uptime_seconds` stores NULL and counts as one hour, because those clients beat hourly. That's what lets rows from
+  before and after the three-hour cadence join in one series. ❌ Don't go back to counting rows: a row count measures
+  the beat cadence, so it drops by two thirds the day a release changes it, with no change in use.
 
 The whole beat counts on the day it ARRIVED, so runtime that spans midnight lands on the later day. At a three-hour
 cadence that shifts a little runtime across a day boundary and changes no weekly or monthly total.
 
-## Marking feedback answered (`PUT /admin/feedback/:id/answered`)
+## Feedback's `answeredAt`
 
-David replies to feedback from his own mailbox, which this Worker never sees, so a reply leaves no trace here. This
-toggle is the only signal, and the dashboard's "Awaiting reply" count (reply-to email AND `answered_at IS NULL`) reads
-it. Body `{ "answered": true }` stamps `feedback.answered_at` (migration `0025`), `false` clears it. Marking an
-already-answered row keeps its first timestamp (`COALESCE`), so a double click doesn't move the date. Returns
-`{ id, answeredAt }`, 404 for an unknown id, 400 for a bad id or a non-boolean flag.
-
-By hand, with the admin token:
-
-```sh
-curl -X PUT https://api.getcmdr.com/admin/feedback/<id>/answered \
-  -H "Authorization: Bearer $(secret CMDR_ADMIN_API_TOKEN)" -H 'Content-Type: application/json' \
-  -d '{"answered": true}'
-```
+The dashboard's "Awaiting reply" count is reply-to email AND `answeredAt` null. Nothing here writes it: the cron copies
+it from the feedback's board card, up to three hours behind (`../../DETAILS.md` § Feedback replies). A hand toggle
+(`PUT /admin/feedback/:id/answered`) existed and went unused, because David closes the card instead, so the count read
+14 while the real number was zero; ❌ don't bring a second writer back, it would fight the sync.
 
 ## Auth
 
@@ -98,11 +94,14 @@ Per-day columns and how each is derived:
   already sanitized at write time, so the grouping is on the stored value as-is.
 - `downloadsByReferer`: the same rows grouped by the stored `Referer` host, the breakdown that illuminates the large
   `(none)` `ref` bucket.
+- `downloadsByOs` (`{ macos: n, windows: n, … }`, only OSes with downloads, summing to `downloads`): the file's OS, read
+  off the same rows as the UA split (`queryDownloadsByUa` groups by `os` too), so it costs no query of its own. Every
+  row before migration `0033` is `macos`. Also on each `CountryDay` (optional, like the other breakdowns).
 - `downloadsByUaFamily` (`{ human, bot, unknown }`) + `humanInstalls`: per-row family via `resolveUaFamily`
-  (`../user-agent.ts`), which prefers the stored `ua_family` and falls back to classifying the raw UA for pre-`0013`
-  rows. `humanInstalls = human + unknown`: it drops only the provably-impossible downloads and keeps every ambiguous
-  one, so it never overclaims. The classification rules and why `human` is NOT a clean count: `../telemetry/DETAILS.md`
-  § Download tracking.
+  (`../user-agent.ts`), which prefers the stored `ua_family` and falls back to classifying the raw UA against the row's
+  `os` for pre-`0013` rows. `humanInstalls = human + unknown`: it drops only the provably-impossible downloads and keeps
+  every ambiguous one, so it never overclaims. The classification rules and why `human` is NOT a clean count:
+  `../telemetry/DETAILS.md` § Download tracking.
 - `newInstalls` + `newInstallsByChannel` (`{ homebrew, direct, unknown }`, summing to `newInstalls`): installs whose
   **first-ever** beat (`install_summary.first_beat_at`) fell on that UTC day, so an install that first beat months ago
   never counts as "new" inside the window. The channel is the install's first non-NULL `install_channel`; NULL (clients
@@ -236,6 +235,20 @@ versions here would make every adoption number silently wrong for older installs
 event count over the window, plus an optional breakdown, against the window's active installs. The per-release
 feature-status review reads it through the dashboard's `/api/report` (§ "Feature usage" there).
 
+- **The window.** Without `end`, it rolls back `range` days from now (today partial included), and the response is
+  `{ range, since, activeInstalls, features }`, byte-identical for callers that never pass `end`. With `?end=YYYY-MM-DD`
+  (inclusive, no later than today UTC; malformed or future is a 400, parsed by `parseEndDate` as on
+  `/admin/funnel/countries`), it is the `range` complete UTC days ending `end`: `[end − days + 1 00:00, end + 1 00:00)`.
+  The response then also carries `until` (the exclusive end, RFC 3339) and a per-feature `firstSeenAt`. An older Worker
+  ignores `end`, and the missing `until` is how the dashboard tells.
+- **`firstSeenAt`** is the earliest stored `occurred_at` among the feature's events, or `null` if none was ever stored.
+  It's what keeps a previous-period change honest: a previous window that starts before the feature's events existed
+  reads `0`, which isn't a real zero, so the dashboard prints `–` for that change. It's a lower bound for a
+  prop-filtered match (`pane_navigated` predates `volume_kind=archive`), which is fine for that purpose. `seenEventsSql`
+  answers both it and `everSeen`: a `MIN(occurred_at)` per event name with the event pinned, which reads the first entry
+  of `idx_analytics_event_event_occurred` for it (about three rows per event on production, 2026-11-17, against two for
+  the `EXISTS` probe it replaced).
+
 - **The mapping is `featureUsageDefinitions` in `feature-usage.ts`, the one place it lives.** Each entry is a feature
   id, its name, the events that count (`{ event }`, or `{ event, prop, values }` for "only these property values", like
   `pane_navigated` with `volume_kind=archive`), and an optional `split` (`'event'`, or a property such as `outcome`). A
@@ -244,14 +257,16 @@ feature-status review reads it through the dashboard's `/api/report` (§ "Featur
 - **AI rename vs AI file organization** split the `suggestion_group_*` events on `verb`: `rename` is `ai-rename`, the
   other file verbs `ai-batch`; the server verbs belong to neither.
 - **"Never stored" is not zero.** `everSeen` says whether any of the feature's events exists in the table at all
-  (`seenEventsSql`, an `EXISTS` probe per event name). The dashboard prints "no data yet" for `false`, so a mapping can
+  (`seenEventsSql`, one indexed lookup per event name). The dashboard prints "no data yet" for `false`, so a mapping can
   land before the release that ships its event without reading as 0% adoption.
 - **Denominator**: `COUNT(DISTINCT anal_id)` over `heartbeat` in the window, the `/admin/heartbeat-dau` population.
   Suppressed and tooling installs never send (`apps/desktop/src-tauri/src/analytics/DETAILS.md` § The suppression gate)
   and the synthetic sweep deletes the leftovers from both tables, so no query-side exclusion is needed, same as every
   other admin endpoint.
 - **The window is on `occurred_at`** (the client's clock, RFC 3339), compared as a string against `Date.toISOString()`;
-  the heartbeat side compares `created_at` in SQLite's `YYYY-MM-DD HH:MM:SS`.
+  the heartbeat side compares `created_at` in SQLite's `YYYY-MM-DD HH:MM:SS`. Both bounds go in each side's own format:
+  `occurred_at >= '<start>T00:00:00.000Z' AND occurred_at < '<end+1>T00:00:00.000Z'`, and
+  `created_at >= '<start> 00:00:00' AND created_at < '<end+1> 00:00:00'`.
 - **Install ids never leave the Worker.** The query returns one row per (feature, part, install), and
   `assembleFeatureUsage` folds those into counts before responding.
 
@@ -264,13 +279,50 @@ at 100 bound parameters; every token passes `assertSafeToken` first. `seenEvents
 list because D1 rejects a `UNION ALL` of 30 probes ("too many terms in compound SELECT", production, 2026-11-11), which
 plain SQLite accepts.
 
+## Active installs (`GET /admin/active-installs`)
+
+`?days=N` (an integer 1..400, default 181, else 400; `parseDays`). Returns `{ days, windows }`, both built from the
+heartbeat population of `/admin/heartbeat-dau`. Install ids are folded into counts in `assembleActiveInstalls` and never
+leave the Worker.
+
+- `days`: `ActiveInstallsDay[]`, the last N UTC days oldest first, **today (partial) included**, a day with no beats
+  zero-filled. Per day: `dau` (distinct installs that beat), `newInstalls` (first-ever beat that day, from
+  `install_summary.first_beat_at`, so it equals `/admin/funnel`'s), `appHours` (`beatSecondsSql`, so it equals
+  `/admin/heartbeat-dau`'s), `wau` / `mau` (distinct installs with a beat in [day − 6, day] / [day − 27, day]), and
+  `byVersion` (installs by the version they ran that day; an install on two versions counts under the higher, so the
+  values sum to `dau`), and `byOs` (installs by OS, also summing to `dau`: the beat's `os`, or for a beat from a client
+  older than the field, what its `os_version` says, through `osOfRow` in `../client-os.ts`).
+- `windows`: `VersionWindow[]` for 7, 30, and 90 days, each `{ days, since, until, installs, byVersion }` over complete
+  days ending yesterday (`since` = today − days, `until` = yesterday, both inclusive). Here `byVersion[v]` counts the
+  installs with ANY beat on `v` in the window, the "installs exposed to v" denominator an errors-per-100 rate needs, so
+  an install that upgraded counts under both and the values can sum past `installs`.
+- **WAU and MAU** come from per-install interval coverage: each beat day `a` covers `[a, a + 6]` (or `+ 27`),
+  overlapping intervals merge per install, each is clipped to the output range (a beat yesterday covers today, never a
+  day past it), and a +1/−1 difference array sums them. The beat query reads back to `min(first day − 27, today − 90)`
+  (`readSinceFor`), so the first day's MAU and the 90-day window are whole even when N is short.
+- **Version order is `compareVersions`**: numeric per dot-separated part; a part that isn't all digits (`0-beta` in
+  `0.62.0-beta.1`) sorts below any number, so a pre-release sits below its release; then a string compare, so it's a
+  total order. ❌ Never SQL `MAX(app_version)` (string order puts `0.9.0` above `0.10.0`), and not the dashboard's
+  `compareSemverDesc`, which returns `NaN` for a non-numeric part and breaks a sort.
+- **Synthetic installs**: the synthetic sweep deletes an install's beats only after seven quiet days (`../../DETAILS.md`
+  § Synthetic heartbeats), so the last week's `dau` and `wau` can still hold installs that later vanish, the same as
+  `/admin/heartbeat-dau`. Not corrected here; the dashboard notes it.
+
+**Decision: one row per beat, folded in TypeScript, ❌ no SQL `GROUP BY`.** D1 bills the grouping's sorter as rows read.
+Measured with `wrangler d1 execute --remote` on production, 2026-11-17, window from 2026-04-24 (a 181-day response):
+`GROUP BY date, anal_id, app_version` returned 12,574 rows but read 132,126 for 66,063 beats in 537 ms; the raw per-beat
+select reads 66,063 (each beat once) in 199 ms and returns 66,063 rows. The same split showed locally under
+`wrangler dev` (wrangler 4.151.0) on a 160,009-beat seed: 320,018 grouped vs 160,009 raw. The new-installs query reads
+`install_summary` (2,110 rows read on production for 1,055 installs in the window), not `heartbeat`.
+
 ## Rollup-versus-live union
 
 Two endpoints read a summary table that the retention sweep or the daily cron fills, unioned with live rows for the days
 the summary doesn't cover yet:
 
 - `/admin/downloads` prefers `downloads_daily_unique` (migration `0014`, written by the retention sweep BEFORE it clears
-  `hashed_ip`) and falls back to `COUNT(DISTINCT hashed_ip)` over live rows inside the 90-day window.
+  `hashed_ip`; keyed by `os` too since `0033`, so a Mac and a Windows `x86_64` count of one day never merge) and falls
+  back to `COUNT(DISTINCT hashed_ip)` over live rows inside the 90-day window.
 - `/admin/update-activity` prefers `daily_active_users` (written by the daily aggregation job) and falls back to raw
   `update_checks` for the seven days before pruning.
 

@@ -122,6 +122,9 @@ const LISTING_REASONS: ListingErrorReason[] = [
   { reason: 'smbEncryptionRequired', path: PATH },
   { reason: 'smbNegotiationInvalid', path: PATH },
   { reason: 'smbEncryptionUnavailable', path: PATH },
+  { reason: 'shareListSignIn', refusal: { type: 'auth_required', message: 'diagnostic' }, server: 'Testnas' },
+  { reason: 'shareListSignIn', refusal: { type: 'auth_failed', message: 'diagnostic' }, server: 'Testnas' },
+  { reason: 'shareListUnavailable', refusal: { type: 'host_unreachable', message: 'diagnostic' }, server: 'Testnas' },
   { reason: 'readOnly' },
   { reason: 'storageFull' },
   { reason: 'connectionTimedOut' },
@@ -134,6 +137,7 @@ const LISTING_REASONS: ListingErrorReason[] = [
   { reason: 'ioSerious', path: PATH, osMessage: 'something went wrong' },
   { reason: 'isADirectory', path: PATH },
   { reason: 'archiveUnreadable' },
+  { reason: 'nestedArchive', path: PATH },
   { reason: 'archiveNeedsPassword', container: 'archive', wrongAttempt: false },
   { reason: 'emptyRootICloud' },
 ]

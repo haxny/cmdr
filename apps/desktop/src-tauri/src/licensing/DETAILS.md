@@ -53,7 +53,7 @@ the Keychain on macOS (service `Cmdr`), Secret Service or the encrypted file on 
   probe, so a Personal install still never touches the Keychain outside a recovery. The recovery notice keeps its
   conditional "If Cmdr shows as unlicensed now" copy, since the probe can come back empty.
 - **Can that probe prompt on a fresh install? No, for a shipped build** (reasoned, not run: read
-  `security-framework` 3.7.0 `passwords.rs` and `secrets/keychain_macos.rs`, macOS 26 headless box with no Keychain
+  `security-framework` 3.7.0 `passwords.rs` and `secrets/platform/macos/keychain.rs`, macOS 26 headless box with no Keychain
   to test against, 2026-10-20). `set_generic_password` is a plain `SecItemAdd` with no `kSecUseDataProtectionKeychain`
   and no `kSecAttrAccess`, so the item lands in the login keychain with the default ACL: the creating app, by its
   designated requirement (bundle id plus Developer ID team), is trusted to read it. A reinstall or update of the
@@ -149,6 +149,12 @@ Network error / unverified   → commitLicense(fullKey, shortCode) → persist +
 
 Pasting the full key (from the license email) skips `/activate`, so with no server at all the key verifies, commits on
 the network-error path, and the offline policy carries it from there.
+
+A non-2xx `/activate` answer reads by its status alone (`validation_client.rs::activation_refusal`), since a proxy
+answers with an HTML body: 404 is `ShortCodeNotFound`, 400 `InvalidFormat`, 429 (the limiter) and every 5xx (the worker,
+or Cloudflare's 502, 503, and 52x in front of it) `ServerBusy`, which the dialog words as "busy right now, try again
+later", and any other status `ServerError`. **Why**: reading every non-2xx as "not found" told a paying person during an
+outage that their code doesn't exist.
 
 `commit_license` (in `app_status.rs`) does: `license_key::store_license` stores the key in the secret store
 (`StorageError` and nothing stored if that fails) and updates `LICENSE_CACHE`, then it writes the initial
@@ -272,12 +278,14 @@ Mission Control, and the Window menu saying "Personal use only" for the rest of 
 licence (reported by a beta user, 2026-09-17). Sitting in the writers means a new activation or expiry path can't
 forget it; `setup` calls the same function, so there's one way to set this title.
 
-**Decision**: the fair-use device id hashes `IOPlatformUUID` on macOS and `/etc/machine-id` on Linux (falling back to
-`/var/lib/dbus/machine-id`; empty or `uninitialized` means none), through the same `cmdr:` salt and `v1:` SHA-256.
+**Decision**: the fair-use device id hashes `IOPlatformUUID` on macOS, `/etc/machine-id` on Linux (falling back to
+`/var/lib/dbus/machine-id`; empty or `uninitialized` means none), and `MachineGuid` on Windows
+(`HKLM\SOFTWARE\Microsoft\Cryptography`, read from the 64-bit registry view), through the same `cmdr:` salt and `v1:`
+SHA-256. Each read is an arm of `device_id/platform/`.
 **Why**: the server tracks devices per seat without caring about the OS (`apps/api-server/src/licensing/DETAILS.md` §
 Device tracking), so one hash shape keeps the fair-use alert platform-blind. A machine id changes on reinstall and is
 shared by cloned VMs, so Linux may count devices a bit differently than macOS; David accepted that (2026-11-05, #980).
-Windows (`MachineGuid`) has no arm yet: `docs/specs/windows-port-plan.md` task 38.
+`MachineGuid` has the same trade (Setup writes it once per install; a clone that skipped `sysprep` shares it).
 
 ## Gotchas
 
@@ -326,6 +334,6 @@ the title reads the license just committed.
 
 ## Dependencies
 
-- External: `ed25519-dalek`, `base64`, `reqwest`, `tauri_plugin_store`, `sha2`, `chrono` (date parsing), `rand`
+- External: `ed25519-dalek`, `base64`, `reqwest`, `tauri_plugin_store`, `sha2`, `jiff` (date parsing), `rand`
   (nonces), `core-foundation` (macOS).
 - Internal: `crate::secrets` (the key's storage).

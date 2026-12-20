@@ -41,7 +41,7 @@ fn register_in_flight(engine: &TestOperations, preview_id: &str) {
         Arc::new(ScanPreviewState {
             cancelled: std::sync::atomic::AtomicBool::new(false),
             progress_interval: Duration::from_millis(50),
-            mac_only: cmdr_fs::mac_only_files::MacOnlyFiles::Include,
+            os_junk: cmdr_fs::os_junk_files::OsJunkFiles::Include,
         }),
     );
 }
@@ -630,7 +630,7 @@ async fn a_trash_frees_its_preview_instead_of_waiting_on_it() {
     let start = engine
         .trash_files_start(
             Arc::clone(&events) as Arc<dyn OperationEventSink>,
-            vec![never_created],
+            vec![crate::testing::app_path_of(&never_created)],
             None,
             WriteOperationConfig {
                 preview_id: Some(preview_id.clone()),
@@ -682,14 +682,14 @@ async fn a_trash_frees_its_preview_instead_of_waiting_on_it() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_compress_confirmed_mid_scan_awaits_its_preview() {
     use cmdr_fs::volume::Volume;
-    use cmdr_local::LocalPosixVolume;
+    use cmdr_local::LocalVolume;
 
     let engine = TestOperations::new();
     let dir = TestDir::new("scanwait-compress");
     let src_root = dir.join("src");
     std::fs::create_dir_all(&src_root).expect("mkdir src");
     std::fs::write(src_root.join("one.txt"), b"first").expect("w1");
-    let source_volume: Arc<dyn Volume> = Arc::new(LocalPosixVolume::local_folder(
+    let source_volume: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
         "src",
         src_root.clone(),
         crate::host::testing::pane_order_host(),

@@ -65,11 +65,12 @@ import { isVirtualResticPath, resticViewComponentIndex } from '../restic/path-de
 import { getShowVirtualGitPortal } from '#lib/settings/reactive-settings.svelte.js'
 import { isPlainFilesystemPath } from '#lib/path/canonical.js'
 import { hasSupportedArchiveExtension, isWritableArchiveName, pathInsideArchive } from './archive-paths'
+import { isShareListLocation } from '#lib/servers/share-list-path.js'
 
 /**
  * The closed set of volume kinds. The discriminant — every capability lookup
- * goes kind → record. No `'other'` member: the two virtual kinds plus the six
- * real kinds plus the three routed ones, nothing else.
+ * goes kind → record. No `'other'` member: the two virtual kinds, the real
+ * kinds, the three routed ones, and the share list, nothing else.
  *
  * ❗ **Nothing switches exhaustively over this union.** Every consumer is a
  * positive-list comparison (`kind === 'mtp' || kind === 'adb'`,
@@ -88,6 +89,9 @@ import { hasSupportedArchiveExtension, isWritableArchiveName, pathInsideArchive 
  * is DELIBERATELY WIDER than the tint union in `volume-tint.svelte.ts`: every
  * routed pane shows the PARENT drive's tint (it lives on that drive), so the
  * three are capability kinds only, never tint kinds.
+ *
+ * `share-list` is kind-from-path too, on the `network` volume only: `smb://<server>`
+ * is a server's share list, `smb://` the Servers list (`capabilitiesForPane`).
  */
 export type VolumeKind =
   | 'local' // real filesystem volume (root, attached, cloud_drive, main_volume)
@@ -98,7 +102,8 @@ export type VolumeKind =
   | 'nfs' // an NFS export Cmdr dials itself (real backend listing, nfs:// scheme, no system clipboard, no terminal)
   | 'mtp' // connected MTP storage (real backend listing, mtp:// scheme, no system clipboard)
   | 'adb' // an Android device over ADB (real backend listing, adb:// scheme, no system clipboard)
-  | 'network' // the synthetic SMB browser virtual volume (host/share list, smb:// namespace)
+  | 'network' // the Servers list, the `network` volume at `smb://` (one row per server, read-only)
+  | 'share-list' // a server's shares, the `network` volume at `smb://<server>` (kind-from-path, read-only)
   | 'search-results' // the snapshot virtual volume (search-results:// namespace, flat result set)
   | 'archive' // a pane inside a supported archive (kind-from-path; zip is writable, see the row)
   | 'git-portal' // a pane inside one of the virtual `.git` category trees (kind-from-path, read-only)
@@ -137,11 +142,11 @@ export interface VolumeCapabilities {
    */
   hasParentRow: boolean
   /**
-   * FilePane mirrors this pane's state to the MCP `PaneState` store. False only
-   * for `network`, where `ServersHub` owns the push and FilePane's would
-   * clobber its host list. Every other kind mirrors, the search-results snapshot
-   * included: it's a real pane an agent moves the cursor in and deletes from, and
-   * a pane that pushes nothing leaves the store describing wherever it came from.
+   * FilePane mirrors this pane's state to the MCP `PaneState` store. Every kind
+   * mirrors, the search-results snapshot included: it's a real pane an agent moves
+   * the cursor in and deletes from, and a pane that pushes nothing leaves the store
+   * describing wherever it came from. Kept as a cell so a kind with nothing to
+   * mirror could say so.
    */
   syncsToMcp: boolean
   /**
@@ -316,15 +321,35 @@ const CAPABILITY_TABLE: Readonly<Record<VolumeKind, VolumeCapabilities>> = Objec
   }),
   network: Object.freeze({
     kind: 'network',
-    // The strictest kind: no listing, no source ops (the host/share list isn't
-    // files), no MCP sync (ServersHub owns that push). The write/source
-    // `false`s are structurally-true-no-guard cells (a network pane renders
-    // NetworkMountView and never reaches the file-list `{#if}`).
-    hasBackendListing: false,
+    // The Servers list (`SmbServerVolume` lists `smb://` in Rust): a real listing of one
+    // folder row per server, the volume's root, so no `..`. Like `share-list`, no row is a
+    // file: every write and source cell is off, and each verb refuses or takes its
+    // Servers meaning at its own per-kind seam (F7 Add server, F8 Forget, Enter opens).
+    hasBackendListing: true,
     canWrite: false,
     canBeSource: false,
     hasParentRow: false,
-    syncsToMcp: false,
+    syncsToMcp: true,
+    canBeIndexed: false,
+    pollsForDeletedFolder: false,
+    canShareLinks: false,
+    renamesCanCopy: false,
+    canStoreXattrs: false,
+  }),
+  'share-list': Object.freeze({
+    kind: 'share-list',
+    // A server's shares on the `network` volume (`SmbServerVolume` in Rust): a real
+    // listing of one folder row per share, with a `..` back to the Servers list. A share is
+    // MOUNTED, never entered, written into, or copied out of, so every write and
+    // source cell is off, and each verb refuses at its own per-kind seam
+    // (`file-operation-commands.ts::readOnlyRefusal`, `transfer-entry.ts`'s two
+    // guards): `canBeSource: false` alone enforces nothing. Not indexed, polled, or
+    // tagged: there's no folder on any disk behind it.
+    hasBackendListing: true,
+    canWrite: false,
+    canBeSource: false,
+    hasParentRow: true,
+    syncsToMcp: true,
     canBeIndexed: false,
     pollsForDeletedFolder: false,
     canShareLinks: false,
@@ -513,6 +538,7 @@ export function kindCanBeFavorited(kind: VolumeKind): boolean {
     case 'adb':
       return true
     case 'network':
+    case 'share-list':
     case 'search-results':
     case 'archive':
     case 'git-portal':
@@ -714,9 +740,17 @@ export function paneFolderIsPolledForDeletion(volumeId: string, path: string): b
  * The backend also confirms each boundary and this can't, so a real folder
  * named `photos.zip` or `Browse snapshots` reads as routed here: the accepted
  * lexical edge.
+ *
+ * The fourth is a server's share list: the `network` volume at `smb://<server>`
+ * (exactly one authority, no share). ❗ This is the ONE place that reads such a path
+ * as a share list (`isShareListLocation` is its rule); `smb://` stays the Servers list, and a
+ * share's own `smb://<server>/<share>` is no listing at all (it's mounted).
  */
 export function capabilitiesForPane(volumeId: string, path: string | undefined): VolumeCapabilities {
   if (path === undefined) return capabilitiesFor(volumeId)
+  if (volumeId === 'network') {
+    return isShareListLocation(volumeId, path) ? CAPABILITY_TABLE['share-list'] : capabilitiesFor(volumeId)
+  }
   // eslint-disable-next-line cmdr/no-raw-path-arithmetic -- routed boundaries are folder NAMES; a drive or share root splits to a first component no boundary names
   return routedCapabilities(path.split('/')) ?? capabilitiesFor(volumeId)
 }

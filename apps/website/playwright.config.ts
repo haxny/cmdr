@@ -1,5 +1,12 @@
 import { defineConfig, devices } from '@playwright/test'
 
+// One port per run, so two worktrees running the suites at once never share one. The
+// `website-e2e` and `website-demo-e2e` checks pass a free port they probed in 10000–29999
+// (`scripts/check/checks/website-e2e.go`); a direct `playwright test` picks one in the same range.
+// Set on `process.env` so the workers, which re-read this file, inherit the same port.
+const port = (process.env.CMDR_WEBSITE_E2E_PORT ??= String(10000 + Math.floor(Math.random() * 20000)))
+const baseURL = `http://127.0.0.1:${port}`
+
 export default defineConfig({
   testDir: './e2e',
   // VISUAL_FULL=1 (see e2e/visual.spec.ts) captures throwaway full-page shots for diffing an Astro
@@ -15,16 +22,16 @@ export default defineConfig({
   workers: process.env.CI ? 1 : undefined,
   reporter: process.env.CI ? 'github' : 'html',
   use: {
-    baseURL: 'http://localhost:18473',
+    baseURL,
     trace: 'on-first-retry',
   },
   // Two suites (the `website-e2e` and `website-demo-e2e` checks each pick theirs): `chromium` is
-  // every spec but the full browser demo suite, so it passes against an older released demo; `demo`
-  // and `demo-mac` are that suite plus its smoke, for a demo built from the same sources. The demo
-  // answers for the visitor's own OS, read off the user agent, so its keys and copy differ per
-  // visitor: `demo` is a Windows visitor (Desktop Chrome's user agent), `demo-mac` a Mac one.
-  // Running with no `--project` runs all three, the smoke three times. `e2e/demo-support.ts` says
-  // where each runs.
+  // every spec but the full browser demo suite, so it passes against an older released demo; `demo`,
+  // `demo-mac`, and `demo-linux` are that suite plus its smoke, for a demo built from the same
+  // sources. The demo answers for the visitor's own OS, read off the user agent, so its keys, copy,
+  // and window chrome differ per visitor: `demo` is a Windows visitor (Desktop Chrome's user agent),
+  // `demo-mac` a Mac one, `demo-linux` a Linux one. Running with no `--project` runs all four, the
+  // smoke four times. `e2e/demo-support.ts` says where each runs.
   projects: [
     {
       name: 'chromium',
@@ -44,14 +51,23 @@ export default defineConfig({
         userAgent: devices['Desktop Chrome'].userAgent.replace(/\([^)]*\)/, '(Macintosh; Intel Mac OS X 10_15_7)'),
       },
     },
+    {
+      name: 'demo-linux',
+      testMatch: ['**/demo-smoke.spec.ts', '**/demo.spec.ts'],
+      use: {
+        ...devices['Desktop Chrome'],
+        userAgent: devices['Desktop Chrome'].userAgent.replace(/\([^)]*\)/, '(X11; Linux x86_64)'),
+      },
+    },
   ],
   webServer: {
     // ❗ The bin shim, never `pnpm exec serve`: pnpm 11.27 starts an exec'd child in its own process
     // group, so Playwright's stop signal misses `serve`, which keeps the output pipe open and hangs
     // the run after the last test until CI's timeout (verified on pnpm 11.27.1, macOS and the CI
     // container, 2026-09-24). The shim `exec`s node, so `serve` stays the process Playwright started.
-    command: './node_modules/.bin/serve dist -l 18473',
-    url: 'http://localhost:18473',
+    // Bound to 127.0.0.1 only, never every interface.
+    command: `./node_modules/.bin/serve dist -l tcp://127.0.0.1:${port}`,
+    url: baseURL,
     // ❗ Never reuse a server already on the port: anything listening there (a stray `astro dev`, a
     // desktop E2E app) would get tested in place of `dist`, and the run fails on a dozen unrelated
     // assertions. With this off, a taken port stops the run at startup and names the port. `serve`

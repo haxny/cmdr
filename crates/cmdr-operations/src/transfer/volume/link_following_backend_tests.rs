@@ -1,18 +1,16 @@
 //! The volume engines (the moves, and the merge walk every copy runs) on a
 //! backend whose `is_directory` FOLLOWS a link.
 //!
-//! `LocalPosixVolume` answers `is_directory` with an `lstat`, so a suite on it
+//! `LocalVolume` answers `is_directory` with an `lstat`, so a suite on it
 //! can't see what an ADB phone or an SFTP server does: their stat follows the
 //! link, and a link to a folder answers "directory". Anything that recursed on
 //! that answer walked into the link's target and deleted or wrote there, a
 //! folder the user never selected (#140). `Volume::entry_kind` is the question
 //! that can't be fooled, and these cells pin that every recursing site asks it.
 //!
-//! The rig is a real `LocalPosixVolume` over a tempdir (real links, real
+//! The rig is a real `LocalVolume` over a tempdir (real links, real
 //! `rename`), behind a wrapper that keeps the trait's DEFAULT `is_directory` and
 //! `entry_kind`, the two answers a stat-following backend gets.
-
-#![cfg(unix)]
 
 use super::super::conflict_responder_test_support::ConflictResponderSink;
 use super::copy::copy_volumes_with_progress;
@@ -24,6 +22,9 @@ use crate::state::WriteOperationState;
 use crate::testing::TestOperations;
 use crate::transfer_tree::test_support::row_states;
 use crate::types::{ConflictResolution, VolumeCopyConfig};
+use cmdr_fs::app_path;
+use cmdr_fs::app_path::AppPath;
+use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::scan_walk::{self, ScanSource, Walking};
@@ -31,18 +32,18 @@ use cmdr_fs::volume::{
     BatchScanResult, CopyScanResult, InMemoryVolume, ListingProgress, ScanBoundary, SpaceInfo, StreamLength,
     StreamWriteProgress, StreamWritten, Volume, VolumeError, VolumeReadStream, WriteMode,
 };
-use cmdr_local::LocalPosixVolume;
+use cmdr_local::LocalVolume;
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::Arc;
 use tempfile::TempDir;
 
-/// A `LocalPosixVolume` minus its `lstat`-based `is_directory` and `entry_kind`
+/// A `LocalVolume` minus its `lstat`-based `is_directory` and `entry_kind`
 /// overrides: both fall to the trait defaults, which read `get_metadata`, whose
 /// `is_directory` is true for a link to a folder (with `is_symlink` beside it).
 struct LinkFollowingVolume {
-    inner: LocalPosixVolume,
+    inner: LocalVolume,
     /// `Some((name, target))` stages a race: the moment `name` is renamed away
     /// (a conflict resolution setting it aside), a link to `target` takes the
     /// freed name, as another writer could between the resolver and the landing.
@@ -53,11 +54,11 @@ struct LinkFollowingVolume {
 }
 
 impl ScanSource for LinkFollowingVolume {
-    fn scan_stat<'a>(&'a self, path: &'a Path) -> Walking<'a, FileEntry> {
+    fn scan_stat<'a>(&'a self, path: &'a AppPath) -> Walking<'a, FileEntry> {
         self.inner.get_metadata(path)
     }
 
-    fn scan_list<'a>(&'a self, path: &'a Path) -> Walking<'a, Vec<FileEntry>> {
+    fn scan_list<'a>(&'a self, path: &'a AppPath) -> Walking<'a, Vec<FileEntry>> {
         self.inner.list_directory(path, None)
     }
 }
@@ -66,7 +67,7 @@ impl Volume for LinkFollowingVolume {
     fn name(&self) -> &str {
         self.inner.name()
     }
-    fn root(&self) -> &Path {
+    fn root(&self) -> &AppPath {
         self.inner.root()
     }
     fn as_any(&self) -> &dyn std::any::Any {
@@ -77,71 +78,79 @@ impl Volume for LinkFollowingVolume {
     }
     fn list_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
         self.inner.list_directory(path, on_progress)
     }
     fn get_metadata<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
         self.inner.get_metadata(path)
     }
-    fn exists<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+    fn exists<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
         self.inner.exists(path)
     }
-    fn delete<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
+    fn delete<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         self.inner.delete(path)
     }
     fn rename<'a>(
         &'a self,
-        from: &'a Path,
-        to: &'a Path,
+        from: &'a AppPath,
+        to: &'a AppPath,
         force: bool,
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         Box::pin(async move {
-            self.inner.rename(from, to, force).await?;
+            let from_app = from;
+            let from_std = from.as_std_legacy();
+            let from: &Path = &from_std;
+            self.inner.rename(from_app, to, force).await?;
             if let Some((name, target)) = &self.link_takes_freed_name
                 && from == name
             {
-                cmdr_fs::testing::symlink(target, self.inner.root().join(name)).expect("racing symlink");
+                cmdr_fs::testing::symlink(target, self.inner.root().as_std_legacy().join(name))
+                    .expect("racing symlink");
             }
             Ok(())
         })
     }
     fn create_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         self.inner.create_directory(path)
     }
     fn scan_for_copy<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<CopyScanResult, VolumeError>> + Send + 'a>> {
         self.inner.scan_for_copy(path)
     }
     fn scan_for_copy_batch_with_boundary<'a>(
         &'a self,
-        paths: &'a [PathBuf],
+        paths: &'a [AppPathBuf],
         boundary: &'a ScanBoundary<'a>,
     ) -> Pin<Box<dyn Future<Output = Result<BatchScanResult, VolumeError>> + Send + 'a>> {
         if self.shared_scan_walk {
-            scan_walk::scan_trees(self, paths, boundary)
+            Box::pin(async move {
+                let paths_std: Vec<PathBuf> = paths.iter().map(|p| p.as_std_legacy().into_owned()).collect();
+                let paths: &[PathBuf] = &paths_std;
+                scan_walk::scan_trees(self, paths, boundary).await
+            })
         } else {
             self.inner.scan_for_copy_batch_with_boundary(paths, boundary)
         }
     }
     fn open_read_stream<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
         self.inner.open_read_stream(path)
     }
     fn write_from_stream<'a>(
         &'a self,
-        dest: &'a Path,
+        dest: &'a AppPath,
         mode: WriteMode,
         length: StreamLength,
         stream: Box<dyn VolumeReadStream>,
@@ -154,10 +163,23 @@ impl Volume for LinkFollowingVolume {
     }
 }
 
-fn following_volume() -> (Arc<dyn Volume>, TempDir) {
+/// The same rig over `root`, scanning through the shared `scan_walk` the way an
+/// ADB, NFS, S3, SFTP, or WebDAV source does: what `deep_tree_tests.rs` copies
+/// a deep tree off.
+pub(super) fn scan_walking_volume(root: &Path) -> Arc<dyn Volume> {
+    Arc::new(LinkFollowingVolume {
+        inner: LocalVolume::local_folder("V", root.to_path_buf(), crate::host::testing::pane_order_host()),
+        link_takes_freed_name: None,
+        shared_scan_walk: true,
+    })
+}
+
+/// A real local folder behind the trait's defaults, so it can name no node either
+/// (`Volume::reached_node`): the rig `link_cycle_tests.rs` plays an SFTP source on.
+pub(super) fn following_volume() -> (Arc<dyn Volume>, TempDir) {
     let dir = TempDir::new().unwrap();
     let volume: Arc<dyn Volume> = Arc::new(LinkFollowingVolume {
-        inner: LocalPosixVolume::local_folder("V", dir.path().to_path_buf(), crate::host::testing::pane_order_host()),
+        inner: LocalVolume::local_folder("V", dir.path().to_path_buf(), crate::host::testing::pane_order_host()),
         link_takes_freed_name: None,
         shared_scan_walk: false,
     });
@@ -175,7 +197,7 @@ async fn a_copied_folder_holding_a_dir_link_ends_with_every_tree_row_done() {
     let dir = TempDir::new().unwrap();
     let root = dir.path();
     let source: Arc<dyn Volume> = Arc::new(LinkFollowingVolume {
-        inner: LocalPosixVolume::local_folder("V", root.to_path_buf(), crate::host::testing::pane_order_host()),
+        inner: LocalVolume::local_folder("V", root.to_path_buf(), crate::host::testing::pane_order_host()),
         link_takes_freed_name: None,
         shared_scan_walk: true,
     });
@@ -190,9 +212,9 @@ async fn a_copied_folder_holding_a_dir_link_ends_with_every_tree_row_done() {
         "op-follow-tree-rows",
         &state,
         source,
-        &[PathBuf::from("src/album")],
+        &crate::testing::app_paths_of(&[PathBuf::from("src/album")]),
         dest,
-        Path::new("/"),
+        &crate::testing::app_path_of(Path::new("/")),
         &config(ConflictResolution::Stop),
     )
     .await;
@@ -217,7 +239,7 @@ async fn a_link_racing_into_a_freed_name_is_never_merged_into() {
     let dir = TempDir::new().unwrap();
     let root = dir.path();
     let volume: Arc<dyn Volume> = Arc::new(LinkFollowingVolume {
-        inner: LocalPosixVolume::local_folder("V", root.to_path_buf(), crate::host::testing::pane_order_host()),
+        inner: LocalVolume::local_folder("V", root.to_path_buf(), crate::host::testing::pane_order_host()),
         link_takes_freed_name: Some((PathBuf::from("dst/album/thing"), root.join("outside/target"))),
         shared_scan_walk: false,
     });
@@ -293,9 +315,9 @@ async fn move_across(
         op_id,
         &make_state(engine),
         Arc::clone(source),
-        sources,
+        &crate::testing::app_paths_of(sources),
         Arc::clone(&dest),
-        Path::new("/"),
+        &crate::testing::app_path_of(Path::new("/")),
         &config(ConflictResolution::Skip),
     )
     .await;
@@ -333,7 +355,7 @@ async fn a_cross_volume_move_of_a_dir_link_removes_the_link_never_the_target() {
         "the moved link is gone"
     );
     assert!(
-        dest.exists(Path::new("/album/inside.txt")).await,
+        dest.exists(app_path!("/album/inside.txt")).await,
         "the destination got the copy"
     );
 }
@@ -358,7 +380,7 @@ async fn a_cross_volume_move_of_a_folder_holding_a_dir_link_spares_the_target() 
 
     assert_eq!(read(root, "outside/target/inside.txt"), b"OUTSIDE THE SELECTION");
     assert!(!exists(root, "src/album"), "the moved folder is gone, link and all");
-    assert!(dest.exists(Path::new("/album/plain.txt")).await);
+    assert!(dest.exists(app_path!("/album/plain.txt")).await);
 }
 
 /// A same-volume move of a real folder onto a same-named LINK to a folder: the
@@ -398,14 +420,14 @@ async fn a_same_volume_move_onto_a_dir_link_never_lands_in_the_target() {
     assert!(is_link(root, "dst/album"), "the destination link is untouched");
 }
 
-// The same two moves on a PLAIN `LocalPosixVolume` (an `lstat` backend), plus
+// The same two moves on a PLAIN `LocalVolume` (an `lstat` backend), plus
 // the stamp-then-sweep pair an into-zip move uses, on both kinds of backend. A
 // move's source sweep deletes a LEDGER (`source_sweep.rs`), and a link in it is a
 // leaf: the link goes, nothing under it is re-listed or deleted.
 
 fn plain_volume() -> (Arc<dyn Volume>, TempDir) {
     let dir = TempDir::new().unwrap();
-    let volume: Arc<dyn Volume> = Arc::new(LocalPosixVolume::local_folder(
+    let volume: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
         "V",
         dir.path().to_path_buf(),
         crate::host::testing::pane_order_host(),
@@ -433,7 +455,7 @@ async fn on_an_lstat_backend_a_moved_dir_link_goes_as_the_link() {
     assert_eq!(read(root, "outside/target/inside.txt"), b"OUTSIDE THE SELECTION");
     assert!(!is_link(root, "src/album"), "the moved link is gone");
     assert!(
-        dest.exists(Path::new("/album/inside.txt")).await,
+        dest.exists(app_path!("/album/inside.txt")).await,
         "the destination holds what the link pointed at (#570)"
     );
 }
@@ -514,14 +536,20 @@ async fn stamp_then_sweep_spares_a_link_target_on_a_following_backend() {
 async fn incoming_album() -> Arc<dyn Volume> {
     let source: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("Source").with_space_info(10_000_000, 10_000_000));
     for dir in ["/album", "/album/link"] {
-        source.create_directory(Path::new(dir)).await.expect("source dir");
+        source
+            .create_directory(AppPath::from_normalized(dir).expect("a canonical path"))
+            .await
+            .expect("source dir");
     }
     for (path, content) in [
         ("/album/plain.txt", b"PLAIN".as_slice()),
         ("/album/link/inside.txt", b"INCOMING"),
         ("/album/link/new.txt", b"NEW"),
     ] {
-        source.create_file(Path::new(path), content).await.expect("source file");
+        source
+            .create_file(AppPath::from_normalized(path).expect("a canonical path"), content)
+            .await
+            .expect("source file");
     }
     source
 }
@@ -561,9 +589,9 @@ async fn copy_album_onto(
         op_id,
         state,
         source,
-        &[PathBuf::from("/album")],
+        &crate::testing::app_paths_of(&[PathBuf::from("/album")]),
         Arc::clone(dest),
-        Path::new("dst"),
+        &crate::testing::app_path_of(Path::new("dst")),
         &config(resolution),
     )
     .await;
@@ -733,9 +761,9 @@ async fn a_blanket_overwrite_copy_leaves_a_top_level_dest_link_alone() {
         "op-top-dest-link-copy",
         &make_state(&engine),
         source,
-        &[PathBuf::from("/album/link")],
+        &crate::testing::app_paths_of(&[PathBuf::from("/album/link")]),
         Arc::clone(&dest),
-        Path::new("dst"),
+        &crate::testing::app_path_of(Path::new("dst")),
         &config(ConflictResolution::Overwrite),
     )
     .await;
@@ -760,10 +788,13 @@ async fn a_policy_free_pull_refuses_a_deep_dest_link_instead_of_walking_through_
     // refuse this: a same-named file would be turned away as an occupied name.
     let source: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("Source").with_space_info(10_000_000, 10_000_000));
     for dir in ["/album", "/album/link"] {
-        source.create_directory(Path::new(dir)).await.expect("source dir");
+        source
+            .create_directory(AppPath::from_normalized(dir).expect("a canonical path"))
+            .await
+            .expect("source dir");
     }
     source
-        .create_file(Path::new("/album/link/new.txt"), b"NEW")
+        .create_file(app_path!("/album/link/new.txt"), b"NEW")
         .await
         .expect("source file");
 
@@ -800,9 +831,9 @@ async fn a_cross_volume_move_onto_a_deep_dest_link_keeps_the_target_and_the_unla
         "op-deep-dest-link-move",
         &make_state(&engine),
         Arc::clone(&source),
-        &[PathBuf::from("/album")],
+        &crate::testing::app_paths_of(&[PathBuf::from("/album")]),
         Arc::clone(&dest),
-        Path::new("dst"),
+        &crate::testing::app_path_of(Path::new("dst")),
         &config(ConflictResolution::Overwrite),
     )
     .await;
@@ -812,12 +843,14 @@ async fn a_cross_volume_move_onto_a_deep_dest_link_keeps_the_target_and_the_unla
     assert!(is_link(root, "dst/album/link"), "the link is still the link");
     assert_eq!(read(root, "dst/album/plain.txt"), b"PLAIN", "the rest moved");
     assert!(
-        !source.exists(Path::new("/album/plain.txt")).await,
+        !source.exists(app_path!("/album/plain.txt")).await,
         "the carried file left the source"
     );
     for kept in ["/album/link/inside.txt", "/album/link/new.txt"] {
         assert!(
-            source.exists(Path::new(kept)).await,
+            source
+                .exists(AppPath::from_normalized(kept).expect("a canonical path"))
+                .await,
             "{kept} never landed, so the move must leave it in the source"
         );
     }

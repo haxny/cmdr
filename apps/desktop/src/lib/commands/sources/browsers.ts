@@ -1,5 +1,5 @@
 /**
- * Network, share, and volume browsers (main window) command sources. Pure data (i18n message keys, not English); see
+ * Share, server, and volume browsers (main window) command sources. Pure data (i18n message keys, not English); see
  * `../command-registry.ts` for how the scope arrays are concatenated into the
  * registry and resolved into `Command`s.
  */
@@ -9,39 +9,17 @@ import { BLOCKED_BY_DIALOGS } from '../while-dialog-open'
 
 export const browsersCommands: CommandSource[] = [
   // ============================================================================
-  // Network browser
+  // A share's mount, on a server's share list
   // ============================================================================
   {
-    id: 'network.selectHost',
-    nameKey: 'commands.networkSelectHost.label',
-    scope: 'Main window/Servers',
-    showInPalette: false,
-    shortcuts: sameOnAll('Enter'),
-    whileDialogOpen: BLOCKED_BY_DIALOGS,
-    fixedKey: true,
-  },
-  {
-    // No combo of its own: ⌘R is `pane.refresh`, which re-scans hosts when the
-    // focused pane shows the network browser. This entry stays for the palette,
-    // where "Refresh network hosts" says what it does.
-    id: 'network.refresh',
-    nameKey: 'commands.networkRefresh.label',
-    scope: 'Main window/Servers',
-    showInPalette: true,
-    shortcuts: sameOnAll(),
-    whileDialogOpen: BLOCKED_BY_DIALOGS,
-  },
-
-  // ============================================================================
-  // Share browser
-  // ============================================================================
-  {
+    // Escape cancels a running mount; Backspace and `⌘↑` (the file list's parent key)
+    // step back from a refused one to the share list. Only while the mount's state is up
+    // (`pane/share-mount.svelte.ts`); the share list itself goes back with `..`, so this
+    // is off the palette. Display-only — `fixedKey` handling is in the controller.
     id: 'share.back',
-    nameKey: 'commands.shareBack.label',
+    nameKey: 'commands.shareMountBack.label',
     scope: 'Main window/Places',
-    showInPalette: true,
-    // `⌘↑` mirrors the file list's `⌘↑` = parent; PlacesBrowser handles all three
-    // keys (`handleBackToHostKey`). Display-only — `fixedKey` handling is in-component.
+    showInPalette: false,
     shortcuts: {
       macos: ['Backspace', 'Escape', '⌘↑'],
       windows: ['Backspace', 'Escape', 'Alt+↑'],
@@ -50,21 +28,12 @@ export const browsersCommands: CommandSource[] = [
     whileDialogOpen: BLOCKED_BY_DIALOGS,
     fixedKey: true,
   },
-  {
-    id: 'share.selectShare',
-    nameKey: 'commands.shareSelectShare.label',
-    scope: 'Main window/Places',
-    showInPalette: true,
-    shortcuts: sameOnAll('Enter'),
-    whileDialogOpen: BLOCKED_BY_DIALOGS,
-    fixedKey: true,
-  },
 
   // ============================================================================
   // Servers
   // ============================================================================
   {
-    // Takes the focused pane to the servers hub, wherever it is. The one command
+    // Takes the focused pane to the Servers list, wherever it is. The one command
     // here that needs no server under the cursor.
     id: 'servers.show',
     nameKey: 'commands.serversShow.label',
@@ -98,9 +67,38 @@ export const browsersCommands: CommandSource[] = [
     whileDialogOpen: BLOCKED_BY_DIALOGS,
   },
   {
-    // ⌘K, Finder's binding for the same thing. ❗ Window-wide, ❌ not the hub's
+    // An SMB server's account, as its Servers row menu and its share list's account menu offer
+    // it: the Servers row under the cursor, else the server whose share list is up.
+    id: 'servers.signInAs',
+    nameKey: 'commands.serversSignInAs.label',
+    scope: 'Main window',
+    showInPalette: true,
+    shortcuts: sameOnAll(),
+    whileDialogOpen: BLOCKED_BY_DIALOGS,
+  },
+  {
+    id: 'servers.browseAsGuest',
+    nameKey: 'commands.serversBrowseAsGuest.label',
+    scope: 'Main window',
+    showInPalette: true,
+    shortcuts: sameOnAll(),
+    whileDialogOpen: BLOCKED_BY_DIALOGS,
+  },
+  {
+    // The focused pane's SMB share's "Show “..” in the top folder" (#1238), the same switch
+    // its row menu in the volume switcher carries. Offered only on an SMB share.
+    id: 'servers.toggleShareParentRow',
+    nameKey: 'commands.serversToggleShareParentRow.label',
+    scope: 'Main window',
+    showInPalette: true,
+    shortcuts: sameOnAll(),
+    whileDialogOpen: BLOCKED_BY_DIALOGS,
+    paletteCondition: 'focusedPaneOnSmbShare',
+  },
+  {
+    // ⌘K, Finder's binding for the same thing. ❗ Window-wide, ❌ not the Servers
     // scope: adding a server is about no server in particular, so it works from
-    // a file list as readily as from the hub.
+    // a file list as readily as from the Servers list.
     id: 'servers.connect',
     nameKey: 'commands.serversConnect.label',
     scope: 'Main window',
@@ -109,7 +107,7 @@ export const browsersCommands: CommandSource[] = [
     whileDialogOpen: BLOCKED_BY_DIALOGS,
   },
   {
-    // ⌘E lives in the hub's own scope, a sibling of the file list's, so it can
+    // ⌘E lives in the Servers scope, a sibling of the file list's, so it can
     // never meet a file-list binding.
     id: 'servers.edit',
     nameKey: 'commands.serversEdit.label',

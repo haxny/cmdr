@@ -18,7 +18,7 @@
 //! selects the app crate's Docker cells by name, so a cell without it never
 //! runs in CI. `fixture-lane-coverage` fails on one that lacks it.
 
-use std::path::PathBuf;
+use cmdr_fs::app_path::AppPath;
 use std::sync::Arc;
 
 use crate::file_system::volume::Volume;
@@ -96,9 +96,13 @@ async fn smb_integration_scan_uses_oracle_on_hit_skips_stat_pipeline() {
     // all for served paths, so it survives.
     vol.detach_session_for_test().await;
 
-    let paths = vec![
-        PathBuf::from(format!("{}/a.bin", parent)),
-        PathBuf::from(format!("{}/b.bin", parent)),
+    let paths = [
+        AppPath::from_normalized(&format!("{parent}/a.bin"))
+            .expect("a canonical path")
+            .to_owned(),
+        AppPath::from_normalized(&format!("{parent}/b.bin"))
+            .expect("a canonical path")
+            .to_owned(),
     ];
 
     let result = vol

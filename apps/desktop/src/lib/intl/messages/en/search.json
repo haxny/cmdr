@@ -7,7 +7,8 @@
   "search.runHint": "Press Enter to search",
   "@search.runHint": {
     "description": "Subtle hint in the right side of the search input, shown when auto-apply is off and the typed query hasn't run yet. Tells the user the search runs on Enter.",
-    "screenshot": "search-dialog.png"
+    "screenshot": "search-dialog.png",
+    "screenshotNote": "Search results and the messages around them (image-text matches, index coverage, and the toasts search raises). This shows the search dialog where the query is typed and the results appear."
   },
   "search.action.showAll.label": "Show all in main window",
   "@search.action.showAll.label": {
@@ -17,7 +18,8 @@
   "search.action.showAll.tooltip": "Open the search results in the active pane",
   "@search.action.showAll.tooltip": {
     "description": "Hover tooltip for the 'Show all in main window' button in the Search dialog.",
-    "screenshot": "search-dialog.png"
+    "screenshot": "search-dialog.png",
+    "visibility": "tooltip"
   },
   "search.action.goToFile.label": "Go to file",
   "@search.action.goToFile.label": {
@@ -27,7 +29,8 @@
   "search.action.goToFile.tooltip": "Open the file in the active pane",
   "@search.action.goToFile.tooltip": {
     "description": "Hover tooltip for the 'Go to file' button in the Search dialog.",
-    "screenshot": "search-dialog.png"
+    "screenshot": "search-dialog.png",
+    "visibility": "tooltip"
   },
   "search.recent.runAria": "Run recent {mode} search: {query}",
   "@search.recent.runAria": {
@@ -37,17 +40,20 @@
       "query": "the text the user searched for, shown verbatim and not translated"
     },
     "screenshot": "search-dialog.png",
-    "screenshotNote": "Search results and the messages around them (image-text matches, index coverage, and the toasts search raises). This shows the search dialog where the query is typed and the results appear."
+    "screenshotNote": "Search results and the messages around them (image-text matches, index coverage, and the toasts search raises). This shows the search dialog where the query is typed and the results appear.",
+    "visibility": "screenReader"
   },
   "search.systemDirExclude.default": "Excludes common system and build folders",
   "@search.systemDirExclude.default": {
     "description": "Placeholder tooltip on the 'Hide boring folders' option in the Search dialog's scope popover, shown briefly before the full folder list loads. 'build folders' are folders like node_modules that hold generated or downloaded code.",
-    "screenshot": "search-dialog.png"
+    "screenshot": "search-dialog.png",
+    "visibility": "tooltip"
   },
   "search.systemDirExclude.heading": "These folders are hidden:",
   "@search.systemDirExclude.heading": {
     "description": "Heading inside the 'Hide boring folders' tooltip in the Search dialog's scope popover. Introduces the list of folder names that the search skips. The folder names themselves are not translated.",
-    "screenshot": "search-dialog.png"
+    "screenshot": "search-dialog.png",
+    "visibility": "tooltip"
   },
   "search.notAFolderToast": "Search results aren’t a folder. Paste into a real folder instead.",
   "@search.notAFolderToast": {
@@ -59,7 +65,8 @@
   "@search.searchableFolder.disabledTooltip": {
     "description": "Tooltip on the disabled 'Use current folder' button in the Search dialog's scope popover. Explains that the active pane is showing search results (a read-only view), so there's no real folder to search inside.",
     "screenshot": "search-dialog.png",
-    "screenshotNote": "Search results and the messages around them (image-text matches, index coverage, and the toasts search raises). This shows the search dialog where the query is typed and the results appear."
+    "screenshotNote": "Search results and the messages around them (image-text matches, index coverage, and the toasts search raises). This shows the search dialog where the query is typed and the results appear.",
+    "visibility": "tooltip"
   },
   "search.imageResults.title": "Text in images",
   "@search.imageResults.title": {
@@ -104,9 +111,12 @@
     "screenshot": "search-dialog.png",
     "screenshotNote": "Search results and the messages around them (image-text matches, index coverage, and the toasts search raises). This shows the search dialog where the query is typed and the results appear."
   },
-  "search.imageResults.networkOff": "Turn on image indexing for this network drive in Settings to search the text inside its photos.",
+  "search.imageResults.networkOff": "{platform, select, windows {Turn on image indexing for this network drive in Settings to search the text inside its photos.} linuxGnome {Turn on image indexing for this network drive in Preferences to search the text inside its photos.} linuxKde {Turn on image indexing for this network drive in Configure Cmdr to search the text inside its photos.} other {Turn on image indexing for this network drive in Settings to search the text inside its photos.}}",
   "@search.imageResults.networkOff": {
-    "description": "Shown in the \"Text in images\" section when searching a network (SMB) drive that hasn’t been opted into image indexing. Points the user to the per-drive opt-in in Settings > Behavior > File system watching > Image search.",
+    "description": "Shown in the \"Text in images\" section when searching a network (SMB) drive that hasn’t been opted into image indexing. Points the user to the per-drive opt-in in Settings > Behavior > File system watching > Image search. The `linuxGnome` and `linuxKde` branches name Cmdr’s settings window the way that desktop titles it (settings.window.title): “Preferences” on GNOME, “Configure Cmdr” on KDE. The `windows` branch repeats the English on purpose: give it the word Windows uses for an app’s settings in your language (Microsoft’s, which can differ from Apple’s), the same word settings.window.title’s `windows` branch uses.",
+    "identicalBranches": {
+      "windows": "Microsoft’s word for an app’s settings can differ from Apple’s in a translation (French Paramètres, Réglages), so Windows needs its own branch to translate."
+    },
     "screenshot": "search-dialog.png",
     "screenshotNote": "Search results and the messages around them (image-text matches, index coverage, and the toasts search raises). This shows the search dialog where the query is typed and the results appear."
   },
@@ -132,7 +142,7 @@
   "@search.imageResults.similarTo": {
     "description": "Heading shown above the grid when it's showing images similar to a chosen one, instead of text-match results.",
     "placeholders": {
-      "name": "the file name of the image the results are similar to, shown verbatim (for example beach.jpg)"
+      "name": "the filename of the image the results are similar to, shown verbatim (for example beach.jpg)"
     },
     "screenshot": "search-dialog.png",
     "screenshotNote": "Search results and the messages around them (image-text matches, index coverage, and the toasts search raises). This shows the search dialog where the query is typed and the results appear."
@@ -189,7 +199,8 @@
     "description": "Tooltip on the still-searching toast's close (X) button, making clear that dismissing the toast doesn't stop the search (the toast has its own Stop button for that).",
     "placeholders": {},
     "screenshot": "search-dialog.png",
-    "screenshotNote": "Search results and the messages around them (image-text matches, index coverage, and the toasts search raises). This shows the search dialog where the query is typed and the results appear."
+    "screenshotNote": "Search results and the messages around them (image-text matches, index coverage, and the toasts search raises). This shows the search dialog where the query is typed and the results appear.",
+    "visibility": "tooltip"
   },
   "search.walkHandoff.finished": "{count, plural, one {Found # match} other {Found # matches}} for {label}.",
   "@search.walkHandoff.finished": {
@@ -328,7 +339,8 @@
   "@search.coverage.list.show": {
     "description": "Screen-reader name of the small icon at the start of a coverage-note line (a warning triangle or an info circle). Focusing or hovering it shows a numbered list of the folders that line is about. Short; it's never shown as visible text.",
     "screenshot": "search-dialog.png",
-    "screenshotNote": "Search results and the messages around them (image-text matches, index coverage, and the toasts search raises). This shows the search dialog where the query is typed and the results appear."
+    "screenshotNote": "Search results and the messages around them (image-text matches, index coverage, and the toasts search raises). This shows the search dialog where the query is typed and the results appear.",
+    "visibility": "screenReader"
   },
   "search.coverage.list.more": "{count, plural, one {+{countText} more} other {+{countText} more}}",
   "@search.coverage.list.more": {
@@ -338,13 +350,15 @@
       "countText": "the same number, already formatted with thousands separators"
     },
     "screenshot": "search-dialog.png",
-    "screenshotNote": "Search results and the messages around them (image-text matches, index coverage, and the toasts search raises). This shows the search dialog where the query is typed and the results appear."
+    "screenshotNote": "Search results and the messages around them (image-text matches, index coverage, and the toasts search raises). This shows the search dialog where the query is typed and the results appear.",
+    "visibility": "tooltip"
   },
   "search.coverage.list.copy": "Copy the full list of folders",
   "@search.coverage.list.copy": {
     "description": "Hover hint and screen-reader name of the small copy button at the end of a coverage-note line. Pressing it copies every folder path that line is about, one per line, including the ones the tooltip leaves out.",
     "screenshot": "search-dialog.png",
-    "screenshotNote": "Search results and the messages around them (image-text matches, index coverage, and the toasts search raises). This shows the search dialog where the query is typed and the results appear."
+    "screenshotNote": "Search results and the messages around them (image-text matches, index coverage, and the toasts search raises). This shows the search dialog where the query is typed and the results appear.",
+    "visibility": "tooltip"
   },
   "search.coverage.walk.cancelled": "You stopped this search, so it shows what Cmdr had found by then. Everything it read on the way is saved, so searching again picks up from there.",
   "@search.coverage.walk.cancelled": {
@@ -423,9 +437,12 @@
     "screenshot": "search-dialog.png",
     "screenshotNote": "Search results and the messages around them (image-text matches, index coverage, and the toasts search raises). This shows the search dialog where the query is typed and the results appear."
   },
-  "search.coverage.toast.indexingOff": "Drive indexing is off in Settings, so nothing indexes. Turn it on under Indexing > Drive indexing.",
+  "search.coverage.toast.indexingOff": "{platform, select, windows {Drive indexing is off in Settings, so nothing indexes. Turn it on under Indexing > Drive indexing.} linuxGnome {Drive indexing is off in Preferences, so nothing indexes. Turn it on under Indexing > Drive indexing.} linuxKde {Drive indexing is off in Configure Cmdr, so nothing indexes. Turn it on under Indexing > Drive indexing.} other {Drive indexing is off in Settings, so nothing indexes. Turn it on under Indexing > Drive indexing.}}",
   "@search.coverage.toast.indexingOff": {
-    "description": "Toast shown when the coverage note's Index this drive button can't act because the master drive-indexing switch is off. Points at the settings page that owns the switch. Sentence case; avoid the words 'error' and 'failed'.",
+    "description": "Toast shown when the coverage note's Index this drive button can't act because the master drive-indexing switch is off. Points at the settings page that owns the switch. Sentence case; avoid the words 'error' and 'failed'. The `linuxGnome` and `linuxKde` branches name Cmdr’s settings window the way that desktop titles it (settings.window.title): “Preferences” on GNOME, “Configure Cmdr” on KDE. The `windows` branch repeats the English on purpose: give it the word Windows uses for an app’s settings in your language (Microsoft’s, which can differ from Apple’s), the same word settings.window.title’s `windows` branch uses.",
+    "identicalBranches": {
+      "windows": "Microsoft’s word for an app’s settings can differ from Apple’s in a translation (French Paramètres, Réglages), so Windows needs its own branch to translate."
+    },
     "placeholders": {},
     "screenshot": "search-dialog.png",
     "screenshotNote": "Search results and the messages around them (image-text matches, index coverage, and the toasts search raises). This shows the search dialog where the query is typed and the results appear."
@@ -469,7 +486,8 @@
   "@search.runTitle": {
     "description": "Tooltip and accessibility label for the run button next to the search input, in filename and regex modes. It names what pressing it does that typing alone doesn't: the app searches beyond its index, reading folders it hasn't indexed, which can take a while and so only happens when the user asks for it.",
     "placeholders": {},
-    "screenshot": "search-dialog.png"
+    "screenshot": "search-dialog.png",
+    "visibility": "tooltip"
   },
   "search.coverage.pressEnter": "Press Enter and Cmdr will look through it now.",
   "@search.coverage.pressEnter": {

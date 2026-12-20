@@ -47,7 +47,7 @@ SMB mounts are automatically upgraded to `SmbVolume` (direct smb2 connection) in
    is on (default `true`), it starts the browse — that's when the macOS prompt fires, once per app per data dir. Without
    this, dev profiles with auto-reconnected SMB shares would stay on the slow OS-mount path forever.
 
-2. **Mount detection** (`volumes/platform/macos/lifecycle.rs::try_upgrade_smb_mount`): When FSEvents detects a new volume in `/Volumes/`
+2. **Mount detection** (`volumes/platform/lifecycle.rs::try_upgrade_smb_mount`): When FSEvents detects a new volume in `/Volumes/`
    and it's `smbfs`, spawns a background upgrade attempt, which holds the mDNS browse through `discover_server`.
 
 3. **Pane open** (`network::smb_pane_upgrade::upgrade_on_pane_open`, from `list_directory_start_streaming`): a pane
@@ -100,6 +100,14 @@ writes the copy from the catalog (`src/lib/file-explorer/network/upgrade-message
 where it's a diagnostic. Before this, `try_smb_upgrade` built an English sentence in Rust, the toast wrapped it in
 "Direct connection failed: " (the style guide forbids "failed" outright), and the two catch-block call sites pasted a
 raw `String(e)` in the same slot.
+
+**Each share gets ONE try from the pass per app run** (`smb_upgrade::AdopterTries`, keyed by volume id). The pass
+runs on every networking intent, every Servers visit included, and re-dialing each share whose try failed re-read its
+Keychain entry every time: 24 rounds, 123 guest refusals, and 276 Keychain lookups in one QA session. The pre-gate asks
+`untried` (spending nothing, so a pass that returns before its scan keeps the try); the act-time scan `claim`s. Retries
+come from paths where someone is looking at the share: the pane-open upgrade (its 60 s cooldown), the mount watcher on a
+remount, "Connect directly", and the per-share switch. A share mounted later in the run is new to the pass and gets its
+try.
 
 **Only one pass runs at a time** (`smb_upgrade::UpgradePass`, an RAII guard over a process-global flag).
 `note_network_action` calls `upgrade_existing_smb_mounts` on every user networking action, so without the
@@ -198,7 +206,7 @@ Resolving the id instead would answer with the SUCCESSOR after a swap and mark a
 ## Where the shared conformance assertions live
 
 `cmdr_fs::volume::conformance` holds the promises no backend may quietly opt out of, and each backend runs the ones it
-can: `crates/cmdr-local/src/local_posix_conformance_test.rs`, and every other crate backend's own
+can: `crates/cmdr-local/src/local_conformance_test.rs`, and every other crate backend's own
 `volume/conformance_test.rs`. MTP's
 `volume/delete_test.rs` stays separate from its conformance file because the non-recursion contract is the one MTP has
 to IMPLEMENT rather than inherit (`MtpDeleteScope`), with enough scaffolding to earn its own file. The roster and what

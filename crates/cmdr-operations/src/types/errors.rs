@@ -240,6 +240,17 @@ pub enum WriteOperationError {
     SymlinkLoop {
         path: String,
     },
+    /// The destination's file system refused to hold a symlink the copy carries
+    /// (a share or file system with no link operation: `ENOTSUP`, `ENOSYS`; Windows, which makes none yet).
+    /// The link is made under a temp name first, so whatever held `path` is still
+    /// there, untouched; `path` is the name the link was meant to take.
+    ///
+    /// ❗ Built from the errno at the link's creation
+    /// (`error_classification::classify_link_creation_error`), ❌ never from a
+    /// message.
+    LinksNotSupported {
+        path: String,
+    },
     Cancelled {
         message: cmdr_fs::error_detail::ErrorDetail,
     },
@@ -381,11 +392,11 @@ pub enum WriteOperationError {
         path: String,
         message: cmdr_fs::error_detail::ErrorDetail,
     },
-    /// File name exceeds the destination filesystem's length limit.
+    /// Filename exceeds the destination filesystem's length limit.
     NameTooLong {
         path: String,
     },
-    /// File name contains characters not allowed at the destination.
+    /// Filename contains characters not allowed at the destination.
     InvalidName {
         path: String,
         message: cmdr_fs::error_detail::ErrorDetail,
@@ -408,6 +419,22 @@ pub enum WriteOperationError {
     /// Retrieval or Deep Archive) and can't be read until someone restores it.
     /// Not transient: a retry meets the same archived object.
     SourceInColdStorage {
+        path: String,
+    },
+    /// A folder Cmdr was asked to delete still holds items under names no path
+    /// can address (S3 keys like `p//x`), so it lists as empty yet can't go.
+    /// Cmdr leaves those items alone: they're real, and only another tool can
+    /// name them. Not transient: a retry meets the same keys.
+    FolderHoldsUnlistedItems {
+        path: String,
+    },
+    /// An Overwrite met a file the OS can't tell apart from its source: no node
+    /// identity on one side or both (`cmdr_fs::file_identity::Sameness::Unknown`, a
+    /// filesystem that reports no file id). The two might be one file, and
+    /// overwriting it would truncate the source, so the copy refused before writing
+    /// anything. `path` is the destination file. Not transient: a retry meets the
+    /// same filesystem.
+    CantTellIfSameFile {
         path: String,
     },
     /// The source changed while the copy read it (an S3 server-side copy saw
@@ -534,6 +561,13 @@ pub enum WriteOperationError {
         item_count: usize,
         /// Why, classified at the OS boundary.
         reason: TrashRefusalKind,
+        /// The OS's error codes behind the refusals, each distinct chain once
+        /// (`NSCocoaErrorDomain 513 < NSOSStatusErrorDomain -5000`); `None` where the
+        /// platform gives none. ❗ Its own field, AHEAD of `message`: a report caps a
+        /// `detail=` value at 200 chars, and riding at the end of `message` behind a
+        /// path and the OS's sentence, the codes never made the cut (cmdr-reports#121).
+        #[serde(default)]
+        codes: Option<String>,
         /// The OS's own words, for the technical-details disclosure ONLY.
         message: cmdr_fs::error_detail::ErrorDetail,
         /// At least one refused item is online-only (`SF_DATALESS`): its contents
@@ -586,8 +620,11 @@ macro_rules! item_path_of {
             | WriteOperationError::DeletePending { path }
             | WriteOperationError::FileInUse { path }
             | WriteOperationError::SourceInColdStorage { path }
+            | WriteOperationError::FolderHoldsUnlistedItems { path }
+            | WriteOperationError::CantTellIfSameFile { path }
             | WriteOperationError::SourceChanged { path }
             | WriteOperationError::LandingNotRecorded { path }
+            | WriteOperationError::LinksNotSupported { path }
             | WriteOperationError::SymlinkLoop { path } => Some(path),
             _ => None,
         }

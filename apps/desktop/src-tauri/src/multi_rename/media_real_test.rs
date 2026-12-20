@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use cmdr_listing::testing::{TestListing, TestListingGuard};
-use cmdr_local::LocalPosixVolume;
+use cmdr_local::LocalVolume;
 use cmdr_local::reading::list_directory_core;
 use cmdr_media_meta::MediaField;
 use cmdr_media_meta::test_fixtures::{apple_meta, atom, concat, exif_jpeg, ftyp, id3_mp3_with_cover, mvhd_v0};
@@ -20,13 +20,17 @@ use super::session::MultiRenamePreview;
 use crate::file_system::volume::manager::get_volume_manager;
 use crate::test_support::{TestDir, wait_until_async};
 
-/// Registers the real local disk as `root`, the volume a listing of a scratch dir names.
+/// Registers the real local disk as `root`, the volume a listing of a scratch dir names:
+/// rooted at the scratch folder's filesystem root (`/`, or its drive on Windows, where `/`
+/// is a drive-relative path), as the real `root` volume is.
 fn ensure_root_volume() {
+    let scratch = cmdr_fs::testing::scratch_root();
+    let fs_root = scratch.ancestors().last().expect("an absolute path has a root");
     get_volume_manager().register_if_absent(
         "root",
-        Arc::new(LocalPosixVolume::local_folder(
+        Arc::new(LocalVolume::local_folder(
             "Test root",
-            "/",
+            fs_root,
             crate::volume_host::host(),
         )),
     );
@@ -40,7 +44,7 @@ fn folder(tag: &str, files: &[(&str, Vec<u8>)]) -> (TestDir, TestListingGuard) {
     }
     let listing = TestListing::new()
         .volume("root")
-        .path(dir.to_path_buf())
+        .path(crate::test_support::native_app_path(&dir).as_str())
         .entries(list_directory_core(&dir, &crate::listing_host::backends::AppListings).expect("the dir lists"))
         .insert(crate::listing_host::listings(), tag);
     (dir, listing)

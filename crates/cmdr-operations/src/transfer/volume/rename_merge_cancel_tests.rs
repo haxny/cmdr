@@ -2,7 +2,7 @@
 //! moved, and what hasn't stays at the source.
 //!
 //! The cancel is wired to the merge's own progress rather than a wall clock: a
-//! `LocalPosixVolume` wrapper fires `cancel_write_operation` the instant the
+//! `LocalVolume` wrapper fires `cancel_write_operation` the instant the
 //! first child rename lands, so `rename_merge_directory`'s per-child recheck
 //! bails on the next iteration with the rest of the tree untouched. The merge
 //! semantics these tests assume are in `rename_merge_tests.rs`.
@@ -12,12 +12,13 @@ use super::rename_merge_test_support::{exists, make_state, mkdir, write_file};
 use crate::Operations;
 use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;
+use cmdr_fs::app_path::AppPath;
 use cmdr_operation_log::types::OperationId;
 
 use crate::types::{ConflictResolution, VolumeCopyConfig, WriteOperationError};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::volume::{Volume, VolumeError};
-use cmdr_local::LocalPosixVolume;
+use cmdr_local::LocalVolume;
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
@@ -25,7 +26,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use tempfile::TempDir;
 
-/// A `LocalPosixVolume` wrapper that fires `cancel_write_operation` the instant
+/// A `LocalVolume` wrapper that fires `cancel_write_operation` the instant
 /// the FIRST child rename lands, so the cancel is deterministically wired to the
 /// operation's own progress instead of a wall clock. The first child still moves
 /// (we cancel AFTER its rename returns `Ok`), and `rename_merge_directory`'s
@@ -34,7 +35,7 @@ use tempfile::TempDir;
 /// source. This kills the old 1 ms-sleep flake (a fast run finished the whole
 /// merge before the sleep elapsed, so the op returned `Ok` and the test failed).
 struct CancelOnFirstRenameVolume {
-    inner: Arc<LocalPosixVolume>,
+    inner: Arc<LocalVolume>,
     engine: Operations,
     operation_id: OperationId,
     renames: AtomicUsize,
@@ -44,7 +45,7 @@ impl Volume for CancelOnFirstRenameVolume {
     fn name(&self) -> &str {
         self.inner.name()
     }
-    fn root(&self) -> &Path {
+    fn root(&self) -> &AppPath {
         self.inner.root()
     }
     fn as_any(&self) -> &dyn std::any::Any {
@@ -52,33 +53,33 @@ impl Volume for CancelOnFirstRenameVolume {
     }
     fn list_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
         on_progress: Option<&'a (dyn Fn(cmdr_fs::volume::ListingProgress) + Sync)>,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
         self.inner.list_directory(path, on_progress)
     }
     fn get_metadata<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
         self.inner.get_metadata(path)
     }
-    fn exists<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+    fn exists<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
         self.inner.exists(path)
     }
     fn is_directory<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<bool, VolumeError>> + Send + 'a>> {
         self.inner.is_directory(path)
     }
-    fn delete<'a>(&'a self, path: &'a Path) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
+    fn delete<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         self.inner.delete(path)
     }
     fn rename<'a>(
         &'a self,
-        from: &'a Path,
-        to: &'a Path,
+        from: &'a AppPath,
+        to: &'a AppPath,
         force: bool,
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         Box::pin(async move {
@@ -94,7 +95,7 @@ impl Volume for CancelOnFirstRenameVolume {
     }
     fn scan_for_copy<'a>(
         &'a self,
-        path: &'a Path,
+        path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<cmdr_fs::volume::CopyScanResult, VolumeError>> + Send + 'a>> {
         self.inner.scan_for_copy(path)
     }
@@ -120,7 +121,7 @@ async fn rename_merge_cancel_keeps_moved_children_and_preserves_source() {
     let op = engine.register_state("rename-merge-cancel", make_state(&engine));
     let volume: Arc<dyn Volume> = Arc::new(CancelOnFirstRenameVolume {
         engine: Operations::clone(&engine),
-        inner: Arc::new(LocalPosixVolume::local_folder(
+        inner: Arc::new(LocalVolume::local_folder(
             "V",
             root.to_path_buf(),
             crate::host::testing::pane_order_host(),

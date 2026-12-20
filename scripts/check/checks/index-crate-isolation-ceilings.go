@@ -118,6 +118,12 @@ var surfaceGuardedCrates = []struct {
 		// folding it into `resume_after_reconnect` would make one call mean two things by
 		// volume kind. Why, in the audit doc below under "A drive whose mount point moved".
 		//
+		// Raised on 2026-11-14, `SubsystemItems` 156 -> 157, for ONE item:
+		// `media_index::predicate::MediaKind::enriches_extension`, the index's own list of
+		// formats it enriches, so the About card's "What it shows" row plans from it
+		// rather than a second list that missed camera RAWs. Why, in the audit doc below
+		// under "The ceiling that keeps this honest".
+		//
 		// Raised on 2026-10-26, `HandleMethods` 41 -> 42, for ONE method and no root promise:
 		// `Index::scan_skips`, the scanner's own exclusion policy for a path, so Ask Cmdr's
 		// live `list_dir` never shows ground the index skipped on purpose (#749). Copying the
@@ -133,7 +139,7 @@ var surfaceGuardedCrates = []struct {
 			RootPromises:   53,
 			HandleMethods:  42,
 			PublicModules:  17,
-			SubsystemItems: 156,
+			SubsystemItems: 157,
 		},
 	},
 	{
@@ -283,10 +289,11 @@ var surfaceGuardedCrates = []struct {
 		// post-change listing refresh started matching by CANONICAL worktree root
 		// instead of by string prefix, and this crate keeps no promise nothing reaches.
 		//
+		// Raised 11 -> 13 on 2026-11-14, David's go (#1188): `path_status`, `PathStatus`.
 		// Item-by-item: `crates/cmdr-git/DETAILS.md` § "The public surface is capped".
 		Name: "cmdr-git",
 		Ceilings: surfaceCeilings{
-			RootPromises:   11,
+			RootPromises:   13,
 			PublicModules:  0,
 			SubsystemItems: 0,
 		},
@@ -326,11 +333,13 @@ var surfaceGuardedCrates = []struct {
 		// promise rather than this crate's, so everything counted here exists for one
 		// of exactly three callers, and a new item should name which:
 		//
-		//   - the boundary detector the host routes with (`boundary`, 8 of the root
-		//     promises),
+		//   - the boundary detector the host routes with, parent-aware confirm
+		//     included (`boundary`, 7 of the root promises),
 		//   - the reading core the host's archive-edit driver and file viewer parse
 		//     and stream through (`read`, 23 of them),
-		//   - `ArchiveVolume` itself, plus `mutator` and `active_watch_count`.
+		//   - `ArchiveVolume` itself (with both constructors: `new_at`, the typed one the
+		//     host routes with since 10c, beside `new`, which goes with its last
+		//     `std::path` caller), plus `mutator` and `active_watch_count`.
 		//
 		// Four public modules is the whole module tree a host can name a path into:
 		// `boundary`, `read`, `volume`, `watch`. `mutation` is private and reaches the
@@ -338,9 +347,9 @@ var surfaceGuardedCrates = []struct {
 		// counts apart.
 		Name: "cmdr-archive",
 		Ceilings: surfaceCeilings{
-			RootPromises:   34,
+			RootPromises:   33,
 			PublicModules:  4,
-			SubsystemItems: 35,
+			SubsystemItems: 33,
 		},
 	},
 	{
@@ -469,12 +478,16 @@ var surfaceGuardedCrates = []struct {
 		// on 2026-11-11 for `mounts` (`list`, `is_mount_point`), the one door to the
 		// mount table, so the write engine stops naming the OS; the per-OS modules
 		// stay public while the app's volume code still reads their records.
+		// Raised to 43 items on 2026-11-21 for `reading::watch_os_path` and
+		// `listing_spelling_of` (#1330): the listing watch's path crossing, down and
+		// back up, without which the Windows watch can't open a long path or match an
+		// event to a row. A type holding both counts its methods too, so it's no smaller.
 		// Item-by-item: `crates/cmdr-local/DETAILS.md` § "The public surface is capped".
 		Name: "cmdr-local",
 		Ceilings: surfaceCeilings{
 			RootPromises:   13,
 			PublicModules:  10,
-			SubsystemItems: 41,
+			SubsystemItems: 43,
 		},
 	},
 	{
@@ -520,13 +533,20 @@ var surfaceGuardedCrates = []struct {
 		// which crosses into `bindings.ts`). `rollback_operation` and `execute_rollback`
 		// stay as their `None` wrappers on purpose: about 20 callers across both crates
 		// and the app's backend suites reverse a whole op and stay byte-identical.
+		//
+		// Raised 95 -> 97 on 2026-11-13 for "Tell me about this" (#1104): in `query`,
+		// `landed_at` (which operation put the node now at a path there) and its
+		// answer `LandedAt`. No existing read answers by where an item LANDED
+		// (search matches source names), and the rule that makes the answer honest,
+		// a row speaks only for the node it recorded, belongs beside the schema that
+		// stores the node rather than re-derived by a host from raw rows.
 		Name:       "cmdr-operation-log",
 		HandleType: "OperationLog",
 		Ceilings: surfaceCeilings{
 			RootPromises:   11,
 			HandleMethods:  7,
 			PublicModules:  7,
-			SubsystemItems: 95,
+			SubsystemItems: 97,
 		},
 	},
 	{
@@ -534,6 +554,25 @@ var surfaceGuardedCrates = []struct {
 		// the bench moved in and the test-only verbs left the handle; each time set
 		// to exactly what the crate exposes, with no headroom (David approved the
 		// rule in the #415 plan).
+		//
+		// Raised to 60 handle methods on 2026-11-18 for `name_rules_at` (#942, task
+		// 14): which names a folder's filesystem takes. The engine's create and
+		// rename refuse by it, and the rename editor's and New folder's keystroke
+		// hints, Multi-Rename's preview, and the MCP `multi_rename` tool must ask
+		// the SAME resolver, or a share's `CON` reads fine in the field and is
+		// refused on Enter. No existing verb answers it without starting something.
+		//
+		// Raised to 92 root promises on 2026-11-27 for `SourceUnread`, the typed reason
+		// `SourceFingerprint::read_local` / `read_remote` give for a source with no
+		// fingerprint (gone vs. unreadable, #1524). The approval preflight words a batch
+		// left with nothing by it, and only the binding's own reader sees the errno or the
+		// backend's `NotFound`: a second stat app-side would race and fork the rule.
+		//
+		// Raised to 91 root promises on 2026-11-23 for `RenameTarget`: `rename_managed`
+		// takes it, and its only constructor refuses a `.` or `..` new name on the
+		// sender's TEXT, before a typed reading folds `/docs/.` into `/docs` (#1229).
+		// A guard on the typed target can't fire, and an edge-only check is skipped by
+		// any caller that forgets it (the browser demo did), so the type is the guard.
 		//
 		// Raised to 90 root promises and 59 handle methods on 2026-11-05 for the
 		// home-folder guard: `home_folder_guard` and its `HomeFolderAction` let
@@ -569,8 +608,8 @@ var surfaceGuardedCrates = []struct {
 		Name:       "cmdr-operations",
 		HandleType: "Operations",
 		Ceilings: surfaceCeilings{
-			RootPromises:   90,
-			HandleMethods:  59,
+			RootPromises:   92,
+			HandleMethods:  60,
 			PublicModules:  1,
 			SubsystemItems: 25,
 		},
@@ -658,42 +697,6 @@ var surfaceGuardedCrates = []struct {
 		},
 	},
 	{
-		// Set to exactly what the crate exposes, with no headroom.
-		//
-		// Eight root promises, all of them what the archive backend and the Datovka
-		// database reader call: `read_folder` (a whole `.zfo` in, the folder's entries
-		// out), `looks_like_zfo` (the routing magic check), the three types they
-		// exchange (`Limits`, `ZfoEntry`, `ZfoError`), and the three text helpers the
-		// database reader shares so its folder names and texts follow the same rules
-		// (`safe_names`, `one_line`, `plausible_day`). No handle type and no public
-		// module; the parsed ISDS model is private on purpose. A new item here is
-		// argued in `crates/cmdr-zfo/DETAILS.md` first.
-		Name: "cmdr-zfo",
-		Ceilings: surfaceCeilings{
-			RootPromises:   8,
-			PublicModules:  0,
-			SubsystemItems: 0,
-		},
-	},
-	{
-		// Set to exactly what the crate exposes, with no headroom.
-		//
-		// Nine root promises, all of them what the archive backend calls:
-		// `DatovkaDb` (the open, read-only database; `open`, `list_messages`,
-		// `folder_entries`, `about_text`), `is_message_database`, `looks_like_sqlite`,
-		// and `has_unfinished_journal` (the routing and sidecar checks), the types the calls exchange (`MessageHead`,
-		// `MessageList`, `DbError`), and `Limits` and `ZfoEntry`, re-exported from
-		// `cmdr-zfo` so the host needs no second import. No public module beyond the
-		// `testing`-gated `test_fixtures`. A new item here is argued in
-		// `crates/cmdr-datovka-db/DETAILS.md` first.
-		Name: "cmdr-datovka-db",
-		Ceilings: surfaceCeilings{
-			RootPromises:   9,
-			PublicModules:  0,
-			SubsystemItems: 0,
-		},
-	},
-	{
 		// Measured 2026-11-04, at the extraction, and set to exactly what the crate
 		// exposes, with no headroom.
 		//
@@ -706,6 +709,25 @@ var surfaceGuardedCrates = []struct {
 			RootPromises:   3,
 			PublicModules:  0,
 			SubsystemItems: 0,
+		},
+	},
+	{
+		// Measured 2026-11-18, at the extraction (#942), and set to exactly what the
+		// crate exposes, with no headroom. Argued in
+		// `crates/cmdr-update-manifest/DETAILS.md` § "The public surface".
+		//
+		// Nine root promises: the reader (`parse`, `check_manifest`, `ManifestAnswer`,
+		// `UpdateManifest`, `PlatformEntry`, `UpdateInfo`, `ManifestRefusal`,
+		// `MAX_MANIFEST_BYTES`) and the `history` module, whose six items (`Reader`,
+		// `Reading`, `read`, `gate`, and `Reader`'s `ALL` and `label`) the release gate
+		// binary and the app's plugin mirror test call. Raised from 8 on 2026-11-18 for
+		// `ManifestAnswer` (#1231): a newer release with no build for this install is its
+		// own answer, where an `Option` read it as "up to date".
+		Name: "cmdr-update-manifest",
+		Ceilings: surfaceCeilings{
+			RootPromises:   9,
+			PublicModules:  1,
+			SubsystemItems: 6,
 		},
 	},
 	{
@@ -741,25 +763,84 @@ var surfaceGuardedCrates = []struct {
 		// fills (`Loader`, `FileJob`, `FileReader`, `ProgressEmit`), the
 		// `SessionMedia` calls the MCP tool shares, and the pure engine's tokens,
 		// list ops, and Results file. A wider surface is argued in that DETAILS first.
-		//
-		// Widened for the haxny fork (v0.61.0 merge): 15 root promises, 27 handle
-		// methods, 12 modules, 130 items. Two more modules, `foobar` (the foobar2000
-		// mask engine, a second `MaskSyntax`) and `transliterate`, each with the
-		// types its wire shape names. Nine more handle methods are the Tags window's
-		// held sessions (`hold`, `hold_with_twin`, `release`, `is_held`, `held_twin`,
-		// `files_of`, `set_order`, `reopen_files_only`, `insert_new`, all in
-		// `session/tags.rs` but `insert_new`), plus `on_session_end` on the builder, the
-		// hook that lets the host drop its tag-editor state when a session closes.
-		// None of them has a fold: a held session outlives the sheet that opened it,
-		// so each is its own question to the session table. See the fork notes in
-		// `crates/cmdr-multi-rename/DETAILS.md` § "The public surface".
 		Name:       "cmdr-multi-rename",
 		HandleType: "MultiRename",
 		Ceilings: surfaceCeilings{
-			RootPromises:   15,
-			HandleMethods:  27,
-			PublicModules:  12,
-			SubsystemItems: 130,
+			RootPromises:   13,
+			HandleMethods:  18,
+			PublicModules:  10,
+			SubsystemItems: 113,
+		},
+	},
+	{
+		// Measured 2026-11-13, when the crate was written, and set to exactly what
+		// it exposes, with no headroom. Argued in `crates/cmdr-about/DETAILS.md` §
+		// "The public surface is capped".
+		//
+		// Eleven root promises, one module per concern: the coverage vocabulary
+		// (`fact`), what each fact carries (`payload`, `owner`, `digest`), the pure
+		// rules (`provenance`, `sniff`, `removal`, `headline`, `card`), sanitized
+		// text (`text`), and the gathering engine (`gather`). The module items are
+		// the wire types the card's IPC events and the model's projection carry,
+		// plus the handful of functions a host calls with raw inputs. A new item is
+		// a new thing every surface of the card can say, so it's argued in that
+		// DETAILS first.
+		//
+		// 110 → 113 (2026-11-13, the app host): `OsCaps`, `usage_fact`, and
+		// `AboutPlan::retain_kinds`, argued in that section.
+		//
+		// 113 → 119 (2026-11-13, the owner and importance rows): `OwnerQuestion`,
+		// its `of` and `answer`, `KnownApp`, `OwnerLookups`, and
+		// `ImportanceBand::of_score`, argued in that section.
+		//
+		// 119 → 120 (2026-11-13): `Signature::read`, which settles when a
+		// notarization ticket is news, argued in that section.
+		//
+		// 120 → 129 (2026-11-13, a folder's digest and an app's Library data):
+		// `Children`, `FolderDigest::of`, `FolderClass::of`, `ByteShare::unchanged`,
+		// `AppData::of`, `app_data_place`, `APP_DATA_PLACES`, `SHOWN_CHILDREN`,
+		// and `UNCHANGED_FOR_SECS`, argued in that section.
+		//
+		// 129 → 132 (2026-11-13, items reached through their volume): `GitSnapshot`,
+		// `SnapshotKind`, and `Download::of_archive`, argued in that section.
+		//
+		// 11 → 12 modules and root promises, 132 → 139 items (2026-11-13, the
+		// card's next actions): the `actions` module (`AboutAction`, `Actions`,
+		// `ActionCaps` with `none`, `RemoveBy`, `actions`) and
+		// `OwnerQuestion::app_folder_above`, argued in that section.
+		//
+		// 139 → 140 (2026-11-13): `RecursiveSize::into_fact`, which reads a lower
+		// bound with nothing counted as not indexed, argued in that section.
+		//
+		// 12 → 13 modules and root promises, 140 → 146 items (2026-11-13, the
+		// egress line): the `model` module (`ModelCard`, `model::for_model`,
+		// `ProtectedReason`, `Speak`, `SpokenSize`, `AboutDisclosure`), the one
+		// projection of a card for a model, argued in that section.
+		//
+		// 146 → 147 (2026-11-13): `text::hides_reordering`, whether a name hid a
+		// direction override the sanitizer dropped, so the card can say so once,
+		// argued in that section.
+		//
+		// 147 → 149 (2026-11-14, invisible characters): `text::shown_text`, the one
+		// sanitizer the app's peek, Ask Cmdr's question facts, and the AI take's
+		// words share, and `text::HiddenInName`, the wire answer that replaced
+		// `hides_reordering`'s bool (now `hidden_in_name`), argued in that section.
+		//
+		// 149 → 151 (2026-11-14, a picture's "What it shows" row):
+		// `payload::ImageContents`, a wire type, and `ImageContents::of`, which
+		// tags and lines show, argued in that section.
+		//
+		// 151 → 153 (2026-11-14, the real app's card): `owner::StandardFolder`, a
+		// wire type naming the folders the OS sets up, and `RealType::by_name`, the
+		// Kind row where Cmdr reads no bytes, argued in that section.
+		//
+		// 153 → 154 (2026-11-18, Mac-only standard folders): `owner::DiskLayout`,
+		// whose folder layout the item's disk follows, argued in that section.
+		Name: "cmdr-about",
+		Ceilings: surfaceCeilings{
+			RootPromises:   13,
+			PublicModules:  13,
+			SubsystemItems: 154,
 		},
 	},
 }

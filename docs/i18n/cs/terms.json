@@ -375,7 +375,6 @@
     "exceptions": {
       "settings.appearance.language.opt.system": "System default rendered Podle systému: gender-free across jazyk/formát and matches the theme option Podle systému",
       "settings.appearance.language.opt.systemWithLanguage": "System default rendered Podle systému: gender-free across jazyk/formát and matches the theme option Podle systému",
-      "settings.appearance.language.description": "System default rendered Podle systému: gender-free across jazyk/formát and matches the theme option Podle systému",
       "settings.appearance.dateTimeFormat.opt.system": "System default rendered Podle systému: gender-free across jazyk/formát and matches the theme option Podle systému",
       "settings.behavior.textEditorApp.systemDefault": "System default rendered Podle systému like settings.appearance.language.opt.systemWithLanguage: same English, same translation",
       "settings.behavior.textEditorApp.systemDefaultUnnamed": "System default rendered Podle systému like settings.appearance.language.opt.system: same English, same translation"
@@ -522,7 +521,22 @@
     "confidence": "high",
     "sources": "macOS CoreTypes (Externí disk, Výměnný disk), SystemSettings (hard drive → pevný disk, external drive → externí disk), Finder (Startovací disk); Total Commander (Seznam disků, Název disku)",
     "decision": "Volume is svazek, drive is disk",
-    "note": "loc. pl. discích (o tvých souborech, discích a historii)"
+    "note": "loc. pl. discích (o vašich souborech, discích a historii)",
+    "exceptions": {
+      "search.coverage.unnamedDrive": "the fallback stands for a drive or a server: toto umístění",
+      "commands.handler.openTerminalHere.commandPromptNetworkFolder": "Windows-only toast: names a drive the way Windows does (Map network drive), the ruling's windows form."
+    },
+    "windows": {
+      "chosen": "jednotka",
+      "accept": ["jednotk", "jednotc", "disk"],
+      "note": "Czech Windows names a drive jednotka (MS TBX drive → jednotka; File Explorer's Zařízení a jednotky); loc. na jednotce; an internal disk may stay disk."
+    }
+  },
+  "dropped-file": {
+    "accept": ["přetažen"],
+    "chosen": "přetažený soubor",
+    "confidence": "tentative",
+    "sources": "GNOME Nautilus (Dropped Image → Vložený obrázek; the file that you dropped → který jste pustili); no macOS or Microsoft string; přetažený follows the catalog's drag ruling (přetáhnout)"
   },
   "duplicate": {
     "chosen": "duplikovat",
@@ -706,7 +720,6 @@
       "commands.handler.viewDebugLog.disabled": "disk space limit is the size cap for log files (settings.advanced.maxLogStorageMb.label), not free space: limit místa na disku",
       "settings.mediaIndex.reclaim.deletedSpaceLater": "disk space is the space the deleted entries used, which Cmdr reclaims later, not the drive's free space",
       "settings.advanced.maxLogStorageMb.label": "disk space here is the size cap for log files, not free space: místo na disku",
-      "settings.advanced.maxLogStorageMb.description": "disk space here is the size cap for log files, not free space: místo na disku",
       "settings.operationLog.intro": "disk space the log may USE (místo na disku), not unused capacity",
       "settings.operationLog.maxSize.description": "disk space the log may USE (Maximální místo na disku), matching settings.advanced.maxLogStorageMb.label"
     }
@@ -885,7 +898,7 @@
     "confidence": "high",
     "sources": "macOS NetAuthAgent (Uložit heslo do svazku klíčů), Time Machine (záznam v systémovém svazku klíčů; Zkuste použít Klíčenku), i.e. the store is svazek klíčů and the app Klíčenka",
     "decision": "Keychain: svazek klíčů and Klíčenka",
-    "note": "on non-macOS the generic store (keyring) is systémová klíčenka (ai.secretError.keyringTitle, keyringBody, genericBody); svazek klíčů stays the macOS store"
+    "note": "on non-macOS the generic store (keyring) is systémová klíčenka (ai.secretError.title, body, removeBody, genericBody); svazek klíčů stays the macOS store. KDE Wallet → úschovna KDE, as KDE's own Czech catalog names it (kwalletd6.po: Use the KDE wallet to store sensitive information → K ukládání citlivých údajů použijte úschovnu KDE; KDE Wallet Service → Služba úschovny KDE; read-only from websvn.kde.org trunk/l10n-kf6 cs, 2026-11-18); feminine and declinable: úschovna KDE odepřela přístup, v úschovně KDE, z úschovny KDE. KWalletManager stays a name (v aplikaci KWalletManager)."
   },
   "kind": {
     "chosen": "druh",
@@ -929,7 +942,10 @@
     "forms": "m.: v seznamu",
     "confidence": "high",
     "sources": "macOS Finder/SystemSettings (Seznam), AppKit (Seznam…); MS (seznam)",
-    "note": "Seznam is also the Brief view mode name (TC); context keeps them apart."
+    "note": "Seznam is also the Brief view mode name (TC); context keeps them apart.",
+    "exceptions": {
+      "fileOperations.validation.notPortable.reservedName": "Verb sense: the share may list the item under another name → vypsat; not the noun seznam."
+    }
   },
   "load": {
     "chosen": "načíst",
@@ -951,7 +967,7 @@
     "forms": "f.: in your local network → ve tvé místní síti; the privacy permission → Místní síť (quote the row as macOS shows it); found nearby → nalezeno v okolí",
     "confidence": "high",
     "sources": "macOS CoreTypes (Ikona s grafikou místní sítě), TCC (se zařízeními ve vaší místní síti); Thunar (místní síťová spojení)",
-    "note": "same U+00A0 issue as full-disk-access; settings.network.nearbyServersGroup.label uses poblíž meanwhile"
+    "note": "same U+00A0 issue as full-disk-access"
   },
   "location": {
     "chosen": "umístění",
@@ -1290,11 +1306,12 @@
     "sources": "macOS SystemSettings (Fotky, the Photos app and photos in prose); MS (fotky, Fotografie)"
   },
   "preferences": {
-    "chosen": "předvolby",
-    "accept": ["předvol"],
-    "forms": "f. pl. only: v předvolbách; Android USB Preferences → Předvolby USB (quote what the phone shows)",
+    "chosen": "Předvolby",
+    "accept": ["Předvolb", "předvol"],
+    "forms": "f. pl. only: title Předvolby; in Preferences → v Předvolbách (> AI); button Otevřít Předvolby; sections → Sekce předvoleb",
     "confidence": "high",
-    "sources": "macOS AppKit (Preferences… → Předvolby…), Finder (Předvolby…); MS (Předvolby)"
+    "sources": "GNOME nautilus.po (_Preferences → _Předvolby); macOS AppKit (Preferences… → Předvolby…)",
+    "note": "GNOME's name for Cmdr's settings window in the linuxGnome branch; Android's label is the usb-preferences concept."
   },
   "preview": {
     "chosen": "náhled",
@@ -1582,14 +1599,27 @@
     "forms": "n., indeclinable in sg.: the window → Nastavení; in Settings → v Nastavení; a single setting → nastavení (pl. nastavení), or volba for a switch",
     "confidence": "high",
     "sources": "macOS AppKit (Settings… → Nastavení…), SystemSettings; Double Commander; Dolphin; MS (Nastavení)",
-    "note": "Capitalize when naming Cmdr's Settings window as a place; lowercase for a setting."
+    "note": "Capitalize when naming Cmdr's Settings window as a place; lowercase for a setting.",
+    "other": {
+      "chosen": "Nastavení",
+      "accept": ["nastaven", "Předvolb", "předvoleb", "Nastavit Cmdr", "Nastavit – Cmdr"],
+      "note": "Linux desktop branches name the window the way that desktop does: GNOME → Předvolby (nautilus.po _Preferences → _Předvolby; macOS AppKit also says Předvolby), so v Předvolbách > AI, button Otevřít Předvolby; KDE → window title Nastavit – Cmdr (dolphin.po Configure @title:window → Nastavit), menu Nastavit Cmdr…, pointers v okně Nastavit Cmdr > AI (the head noun okně keeps the verb-shaped name from reading as an instruction), button Nastavit Cmdr. Other Linux desktops keep Nastavení."
+    },
+    "windows": {
+      "chosen": "Nastavení",
+      "accept": ["nastaven"],
+      "note": "Windows names an app's settings Nastavení, the same word as macOS (MS TBX Settings, “The feature in an app that allows users to change its properties or behavior” → Nastavení; the Windows Settings app is Nastavení too), so the windows branch reads like the macOS one: title Nastavení, v Nastavení > AI, button Otevřít Nastavení."
+    }
   },
   "shortcut": {
     "chosen": "klávesová zkratka",
     "accept": ["zkratk", "zkratek", "zkratc"],
     "forms": "f.: Keyboard shortcuts (menu.help.keyboardShortcuts) → Klávesové zkratky; short form in tight labels → zkratka",
     "confidence": "high",
-    "sources": "macOS SystemSettings (Klávesová zkratka, Zkratky); Nautilus, Thunar (Klávesové zkratky); MS (klávesová zkratka); TC (Klávesové zkratky)"
+    "sources": "macOS SystemSettings (Klávesová zkratka, Zkratky); Nautilus, Thunar (Klávesové zkratky); MS (klávesová zkratka); TC (Klávesové zkratky)",
+    "exceptions": {
+      "shortcuts.conflict.systemShortcut": "the macOS text names the key as Kombinace {combo} and its pronoun-free verb needs no second noun, so it stays as it is"
+    }
   },
   "show": {
     "chosen": "zobrazit",
@@ -2050,7 +2080,12 @@
     "accept": ["zápis", "zaps", "zapis", "zapíš"],
     "forms": "noun → zápis; verb → zapsat; written so far → zapsáno",
     "confidence": "high",
-    "sources": "Double Commander (Zápis); MS (zápis, zapisovat); macOS Get Info (Čtení a zápis)"
+    "sources": "Double Commander (Zápis); MS (zápis, zapisovat); macOS Get Info (Čtení a zápis)",
+    "exceptions": {
+      "aboutThis.verdict.writing": "the AI composing text, not data landing on a drive: psát (Píše se krátký komentář…), as people say of writing a text",
+      "aboutThis.verdict.problem.noAnswer": "the AI composing text, not data landing on a drive: napsat (AI tentokrát nic nenapsala)",
+      "settings.aboutThis.aiVerdict.description": "the AI composing text, not data landing on a drive: napsat (AI napíše dvě nebo tři věty)"
+    }
   },
   "zoom": {
     "chosen": "zvětšení",
@@ -2300,7 +2335,7 @@
       "settings.sync.compare.timeTolerance.unit": "unit suffix after a number input; the abbreviation s stays correct for any count",
       "sync.confirm.enterRefused": "a second yes means a second confirmation, not a duration",
       "errors.listing.temporarilyUnavailable.explanation": "the string names seconds (během několika sekund), not hours",
-      "settings.network.customTimeoutUnit": "unit suffix after a number input; the abbreviation s stays correct for any count, where sekund/sekundy would need the number"
+      "settings.network.timeoutUnit": "unit suffix after a number input; the abbreviation s stays correct for any count, where sekund/sekundy would need the number"
     },
     "note": "the concept also matches minutes and seconds"
   },
@@ -3521,7 +3556,7 @@
   "valid": {
     "chosen": "platný",
     "accept": ["platn"],
-    "forms": "adj.: invalid file name → Neplatný název souboru",
+    "forms": "adj.: invalid filename → Neplatný název souboru",
     "confidence": "high",
     "sources": "MS (valid → platný, invalid → neplatný); macOS NetAuthAgent (neplatné uživatelské jméno nebo heslo)"
   },
@@ -3767,7 +3802,10 @@
     "accept": ["poznám", "poznámk"],
     "forms": "f.: Cmdr’s notes → poznámky Cmdru; Your note → Tvoje poznámka",
     "confidence": "high",
-    "sources": "MS terminology (note → poznámka)"
+    "sources": "MS terminology (note → poznámka)",
+    "exceptions": {
+      "settings.securityLog.enabled.description": "English “notes” is the verb (the record notes changes), not the user-written note; rendered zaznamenává"
+    }
   },
   "open-beta": {
     "chosen": "otevřená beta",
@@ -4522,7 +4560,252 @@
     "accept": ["tag"],
     "forms": "m.: pl. tagy, gen. pl. tagů; reading tags → čtou se tagy; the Tags window → okno Tagy; extra tags → tagy navíc; tag editor → editor tagů",
     "confidence": "high",
-    "sources": "Mp3tag cs and the Czech foobar2000/Mp3tag community (tag, tagy, ID3 tag); shipped multiRename.readingTags; fork owner consistency ruling 2026-10-31 (tracks = stopa, audio tags = tag, extra tags = tagy navíc)",
-    "note": "Finder color tags stay značka (tag concept). A track of an album or audiobook is stopa (Číslo stopy, Počet stop)."
+    "sources": "Mp3tag cs and the Czech foobar2000/Mp3tag community (tag, tagy, ID3 tag)",
+    "note": "Finder color tags stay značka (tag concept); the audio or EXIF metadata inside a file is tag, as Czech music software says it."
+  },
+  "backup": {
+    "chosen": "záloha",
+    "accept": ["záloh"],
+    "forms": "f.: gen. zálohy, pl. zálohy, gen. pl. záloh; unlock a backup → odemknout zálohu; restic backup → záloha restic",
+    "confidence": "high",
+    "sources": "macOS Finder BackupVolumeBrowserWindow and LocalizableMerged (záloha); MS terminology backup → záloha; catalog (Odemknout tuto zálohu, fileOperations.resticPassword.title)"
+  },
+  "data": {
+    "chosen": "data",
+    "accept": ["data", "dat", "údaj"],
+    "forms": "n. pl.: gen. dat, loc. datech; your data → vaše data; browser data → data prohlížečů; Cmdr's own data → vlastní data Cmdru",
+    "confidence": "high",
+    "sources": "macOS Finder (Smazat data a nastavení…); MS terminology data → data; catalog (Kam vaše data putují, ai.cloudConsent.whereItGoes)"
+  },
+  "ai-lookup": {
+    "chosen": "vyhledávání",
+    "accept": ["vyhledáv"],
+    "forms": "n.: the same lookup → stejné vyhledávání; rounds of lookups → kola vyhledávání",
+    "confidence": "tentative",
+    "sources": "catalog: every askCmdr.limit.* key says vyhledávání; the pile has no AI tool-call term. Kept apart from search (hledat, hledání) by the vy- verb; review-queue asks a native reader."
+  },
+  "guide": {
+    "chosen": "průvodce",
+    "accept": ["průvod", "příručk"],
+    "forms": "m.: Accessibility guide (commands.helpAccessibility.label) → Průvodce zpřístupněním; the guide to X → průvodce funkcemi X",
+    "confidence": "tentative",
+    "sources": "catalog label commands.helpAccessibility.label; macOS says příručka for a User Guide (Uživatelská příručka pro Mac), queued in review-queue.md"
+  },
+  "signature": {
+    "chosen": "podpis",
+    "accept": ["podpis"],
+    "forms": "m.: no valid signature → neměla platný podpis",
+    "confidence": "high",
+    "sources": "MS terminology (signature → podpis; certifikát podpisu, čas podpisu)"
+  },
+  "focus": {
+    "chosen": "fokus",
+    "accept": ["fokus", "zaměřen", "aktivn"],
+    "forms": "m.: move focus to → přesunout fokus na; keyboard focus → fokus klávesnice; the focused pane → aktivní panel (pane ruling)",
+    "confidence": "tentative",
+    "sources": "catalog labels commands.paneFocusControls.label, commands.appFocusNotifications.label (Přesunout fokus na…); macOS SystemSettings says zaměření klávesnice, queued in review-queue.md"
+  },
+  "include-in-approval": {
+    "chosen": "zahrnout",
+    "accept": ["zahrn"],
+    "forms": "column and option label → Zahrnout; Include {name} → Zahrnout {name}; status including → zahrnují se",
+    "confidence": "high",
+    "sources": "macOS AppKit NSSearchBar (Zahrnout přílohy); Thunar (Zahrnout podsložky); catalog suggestedOps.columnInclude"
+  },
+  "this-pc": {
+    "chosen": "tento počítač",
+    "accept": ["počítač"],
+    "forms": "m.: na tomto počítači",
+    "confidence": "tentative",
+    "sources": "MS terminology PC (the TBX has no “This PC”) → osobní počítač; Windows names This PC Tento počítač; same noun as this-computer"
+  },
+  "recycle-bin": {
+    "chosen": "koš",
+    "accept": ["koš"],
+    "forms": "m.: gen. koše, loc. v koši; the Windows Recycle Bin in prose → do koše, v koši, oprávnění koše; same word as the trash ruling",
+    "avoid": [
+      {
+        "form": "odpadkový koš",
+        "why": "the MS TBX gloss, long and bookish beside the Koš the Windows desktop shows"
+      }
+    ],
+    "confidence": "tentative",
+    "sources": "MS TBX (Recycle Bin → odpadkový koš; SharePoint Koš první fáze, Koš druhé fáze); Czech Windows desktop icon Koš (not in the pile, unverified); trash ruling (koš)"
+  },
+  "exit": {
+    "chosen": "ukončit",
+    "accept": ["ukonč"],
+    "forms": "Exit Cmdr (menu.file.quit, Windows branch) → Ukončit Cmdr",
+    "avoid": [
+      {
+        "form": "Konec",
+        "why": "Windows’ bare File menu row (MS TBX Exit → Konec) carries no object, and the English names Cmdr; matches the quit ruling’s avoid"
+      }
+    ],
+    "confidence": "tentative",
+    "sources": "MS TBX (Exit → Konec as a bare menu row; quit, exit → ukončit); quit ruling (Ukončit Cmdr)"
+  },
+  "task-manager": {
+    "chosen": "Správce úloh",
+    "accept": ["Správce úloh", "Správci úloh", "Správcem úloh"],
+    "forms": "m. anim., capitalized as the Windows app: ve Správci úloh",
+    "confidence": "high",
+    "sources": "MS TBX (Task Manager → Správce úloh)"
+  },
+  "file-explorer": {
+    "chosen": "Průzkumník souborů",
+    "confidence": "high",
+    "accept": ["Průzkumník souborů", "Průzkumníku souborů", "Průzkumníkem souborů"],
+    "forms": "m. anim., app name: použijte Průzkumník souborů; loc. v Průzkumníku souborů (Microsoft's own Czech help writes v Průzkumníku souborů)",
+    "sources": "cs/microsoft-terminology/CZECH.tbx File Explorer → Průzkumník souborů (Průzkumník Windows is the older Windows Explorer name)",
+    "exceptions": {
+      "fileExplorer.pane.fileExplorerAriaLabel": "the English means Cmdr's own file-list pane (a file explorer), not Windows' File Explorer app: Správce souborů"
+    }
+  },
+  "powershell": {
+    "chosen": "PowerShell",
+    "confidence": "high",
+    "accept": ["PowerShell"],
+    "forms": "m., inflects: v PowerShellu",
+    "sources": "Microsoft product name, kept English in Czech Windows"
+  },
+  "user-folder": {
+    "chosen": "uživatelská složka",
+    "confidence": "tentative",
+    "accept": ["uživatelsk"],
+    "forms": "f.: vaši uživatelskou složku, v uživatelské složce",
+    "sources": "no pile hit (the TBX home folder is the admin-assigned server sense); built from Windows' C:\\Users (Uživatelé) and the folder concept složka"
+  },
+  "link": {
+    "chosen": "odkaz",
+    "confidence": "high",
+    "accept": ["odkaz"],
+    "forms": "m.: pl. odkazy; where the links point → kam odkazy vedou",
+    "sources": "macOS cs (odkaz for links); symbolic link → symbolický odkaz in the catalog"
+  },
+  "privacy-permission": {
+    "chosen": "přístup",
+    "confidence": "tentative",
+    "accept": ["přístup", "oprávnění", "povol"],
+    "forms": "an app granted access → aplikace má přístup; the right permissions → potřebná oprávnění (shipped errors.listing.notPermitted.explanation)",
+    "sources": "macOS cs Soukromí a zabezpečení asks for přístup (… žádá o přístup); the shipped macOS branches already read přístup / oprávnění"
+  },
+  "blocked-by": {
+    "chosen": "zablokovat",
+    "confidence": "tentative",
+    "accept": ["blok", "povol", "nedovol", "zabrán"],
+    "forms": "macOS blocked Cmdr → macOS zablokoval Cmdru přístup; wasn't allowed → nemá povolený přístup",
+    "sources": "shipped errors.listing.notPermitted.explanation (macOS branch)"
+  },
+  "credential-manager": {
+    "chosen": "Správce přihlašovacích údajů",
+    "accept": ["Správce přihlašovacích údajů", "Správci přihlašovacích údajů"],
+    "forms": "m. anim., capitalized as the Windows app and store: ze Správce přihlašovacích údajů, ve Správci přihlašovacích údajů; only in a platform select's windows branch (macOS says svazek klíčů, Linux systémová klíčenka)",
+    "confidence": "high",
+    "sources": "ms TBX (Credential Manager → Správce přihlašovacích údajů)"
+  },
+  "lock": {
+    "chosen": "zamknout",
+    "accept": ["zamk", "zamyk"],
+    "forms": "locks the backup again → zálohu znovu zamkne; Cmdr locked → Cmdr zamkl",
+    "confidence": "high",
+    "sources": "catalog (commands.resticForgetPassword.description, fileExplorer.restic.forgetPassword.keychainKeptIt macOS branches)"
+  },
+  "smb-negotiated-security": {
+    "chosen": "nastavení zabezpečení",
+    "accept": ["nastavení zabezpečení"],
+    "forms": "the security settings it agreed on with Cmdr → nastavení zabezpečení, na kterém se s Cmdrem dohodl (one fixed phrase across the family)",
+    "confidence": "high",
+    "sources": "catalog (fileExplorer.network.osMountFallback.negotiationInvalid macOS branch)"
+  },
+  "uninstall": {
+    "chosen": "odinstalovat",
+    "accept": ["odinstal"],
+    "forms": "uninstall it → odinstalujte ji; uninstalled → odinstalovaný",
+    "confidence": "high",
+    "sources": "ms TBX (uninstall → odinstalovat); catalog (settings.cliCommandUninstall)"
+  },
+  "app-closes": {
+    "chosen": "zavřít se",
+    "accept": ["zavře", "zavření", "zavír"],
+    "forms": "then closes → a pak se zavře; Cmdr closes afterwards → Pak se Cmdr zavře; after Cmdr closes → po zavření Cmdru; only in a platform select's windows branch (macOS and Linux say ukončit se)",
+    "confidence": "tentative",
+    "sources": "ms (close → zavřít); no TBX entry for an app closing by itself"
+  },
+  "font": {
+    "chosen": "písmo",
+    "accept": ["písm", "písem"],
+    "forms": "n.: file kind → Písmo; pl. písma, gen. pl. písem",
+    "confidence": "high",
+    "sources": "macOS AppKit FontManager (Font → Písmo); MS TBX (font → písmo); Dolphin (Systémové písmo); DC (Písmo:)"
+  },
+  "video": {
+    "chosen": "video",
+    "accept": ["video", "videa", "videí", "videu"],
+    "forms": "n.: 1 video, 2–4 videa, 5+ videí",
+    "confidence": "high",
+    "sources": "Nautilus and Dolphin (Video); MS TBX (video → video)"
+  },
+  "macos-package": {
+    "chosen": "balíček",
+    "accept": ["balíč"],
+    "forms": "m.: item kind → Balíček; Show Package Contents → Zobrazit obsah balíčku",
+    "confidence": "high",
+    "sources": "macOS Finder LocalizableMerged N158 (Show Package Contents → Zobrazit obsah balíčku)",
+    "exceptions": {
+      "fileExplorer.list.rowKind.package": "shipped screen-reader row kind written as balík before this ruling; Finder's balíček is the ruled form, left for a native reviewer to align (review-queue.md)"
+    }
+  },
+  "generate": {
+    "chosen": "generovat",
+    "accept": ["generov", "vygener"],
+    "forms": "verb → generovat; generated files → generované soubory",
+    "confidence": "tentative",
+    "sources": "MS TBX (generate → generovat, the AI sense); Thunar (bude vygenerován kontrolní součet); DC (generovat název souboru)"
+  },
+  "it-team": {
+    "chosen": "IT oddělení",
+    "accept": ["IT oddělen", "IT tým"],
+    "forms": "n., indeclinable head oddělení: your IT team's policy → zásady vašeho IT oddělení",
+    "confidence": "tentative",
+    "sources": "No pile hit (IT team: none in macOS, MS, Linux, orthodox); IT oddělení is the everyday Czech name for the people who run an employer's or school's computers"
+  },
+  "git-untracked": {
+    "chosen": "nesledovaný",
+    "accept": ["nesledov", "Nesledov"],
+    "forms": "adj.: untracked file → nesledovaný soubor; status keyword → nesledováno",
+    "confidence": "tentative",
+    "sources": "Cmdr catalog already uses nesledovaný/nesledováno (settings.fileExplorer.git.showStatusColumn.*), matching git’s Czech wording; pile has no hit"
+  },
+  "record-operations": {
+    "chosen": "zaznamenávat",
+    "accept": ["zaznamen", "záznam"],
+    "forms": "switch label → Zaznamenávat operace se soubory; prose → Cmdr nové změny nezaznamenává",
+    "confidence": "tentative",
+    "sources": "Cmdr catalog (settings.operationLog.enabled.label; zaznamenává 5×); pile has no hit for the phrase"
+  },
+  "security-event": {
+    "chosen": "bezpečnostní události",
+    "accept": ["bezpečnostní událost", "bezpečnostních událost"],
+    "forms": "f. pl.: card and summary row → Bezpečnostní události; switch → Zaznamenávat bezpečnostní události; gen. → záznam bezpečnostních událostí",
+    "confidence": "tentative",
+    "sources": "Cmdr catalog (settings.updates.card.securityEvents, settings.securityLog.enabled.label); pile has no hit"
+  },
+  "usb-preferences": {
+    "chosen": "Předvolby USB",
+    "accept": ["Předvolby USB"],
+    "confidence": "tentative",
+    "sources": "no Android source in the pile; follows the preferences ruling (Předvolby) as settings.fileOperations.mtpEnabled.description quotes it",
+    "note": "Quote the label the user's phone shows; Czech Android may say Předvolby USB or Nastavení USB."
+  },
+  "mac-os-extended": {
+    "chosen": "Mac OS rozšířený",
+    "confidence": "high",
+    "sources": "Disk Utility format menu: StorageKit Localizable.loctable, key HFS Not Journaled (verified on macOS 27.0.1 (26A434), plutil, 2026-11-19)"
+  },
+  "main-menu": {
+    "chosen": "Hlavní nabídka",
+    "confidence": "high",
+    "sources": "GNOME Nautilus and gnome-control-center (Main Menu)"
   }
 }

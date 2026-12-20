@@ -18,7 +18,7 @@ use crate::file_system::volume::manager::get_volume_manager;
 use crate::file_viewer::materialize::{PREVIEW_CAP_BYTES, extract_if_routed_with};
 use crate::test_support::TestDir;
 use cmdr_archive::test_fixtures::{build_zip, stored};
-use cmdr_local::LocalPosixVolume;
+use cmdr_local::LocalVolume;
 
 // ── Fixtures ──────────────────────────────────────────────────────────────────
 
@@ -106,7 +106,7 @@ fn write_bytes(dir: &TestDir, name: &str, bytes: &[u8]) -> PathBuf {
 
 fn inspect(path: &Path) -> FileRow {
     inspect_path(
-        path.to_str().unwrap(),
+        crate::test_support::native_app_path(path).as_str(),
         &TextAsk::Window(WindowOpts::default()),
         &AtomicBool::new(false),
     )
@@ -273,14 +273,11 @@ fn a_broken_or_truncated_exif_block_is_an_image_row_with_no_exif_key() {
 }
 
 #[test]
+#[cfg(unix)] // Windows: #1225 milestone 10c, a native `C:\…\photos.zip\shot.jpg` path doesn't route into the archive
 fn an_image_inside_a_zip_carries_its_exif() {
     get_volume_manager().register_if_absent(
         "root",
-        Arc::new(LocalPosixVolume::local_folder(
-            "Test root",
-            "/",
-            crate::volume_host::host(),
-        )),
+        Arc::new(LocalVolume::local_folder("Test root", "/", crate::volume_host::host())),
     );
     let dir = TestDir::new("inspect_exif_zip");
     let zip = write_bytes(
@@ -293,7 +290,7 @@ fn an_image_inside_a_zip_carries_its_exif() {
         extract_if_routed_with(requested, volume_id, &extract_dir, PREVIEW_CAP_BYTES)
     };
     let row = inspect_path_with(
-        zip.join("shot.jpg").to_str().unwrap(),
+        crate::test_support::native_app_path(zip.join("shot.jpg")).as_str(),
         &TextAsk::Window(WindowOpts::default()),
         &AtomicBool::new(false),
         &extract,

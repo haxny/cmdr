@@ -91,6 +91,70 @@
   "@ai.cloudConsent.selection": {
     "sourceHash": "1e1c3c3"
   },
+  "ai.cloudConsent.aboutThis.title": "<b>Povězte mi o tom</b> při každém otevření karty souboru nebo složky, bez dalšího dotazu:",
+  "@ai.cloudConsent.aboutThis.title": {
+    "sourceHash": "b60933c"
+  },
+  "ai.cloudConsent.aboutThis.item.identity": "Co to je (soubor, složka, aplikace nebo odkaz), název, cesta, velikost a časové údaje, kolik souborů a složek složka obsahuje, kolik dalších názvů na položku odkazuje, kam vede odkaz a jestli název skrývá znak, který mění pořadí zobrazení písmen",
+  "@ai.cloudConsent.aboutThis.item.identity": {
+    "sourceHash": "f01c726"
+  },
+  "ai.cloudConsent.aboutThis.item.realType": "Jaký druh souboru udávají jeho první bajty, nebo jeho název tam, kde je Cmdr nečetl",
+  "@ai.cloudConsent.aboutThis.item.realType": {
+    "sourceHash": "55e97b9"
+  },
+  "ai.cloudConsent.aboutThis.item.imageIndex": "U obrázku značky, které mu dal index obrázků Cmdru, a první řádky textu, které v něm našel, načtené z indexu Cmdru, nikdy ne samotný obrázek",
+  "@ai.cloudConsent.aboutThis.item.imageIndex": {
+    "sourceHash": "020f807"
+  },
+  "ai.cloudConsent.aboutThis.item.download": "{platform, select, macos {Web, ze kterého byl soubor podle záznamu stažen (jen hlavní adresa webu, třeba github.com, nikdy subdoména ani celý odkaz), kdy a aplikace, která ho stáhla. U přílohy z Mailu nebo souboru z AirDropu jen to, že o ně jde, nikdy ne to, kdo ho poslal} other {Web, ze kterého byl soubor podle záznamu stažen (jen hlavní adresa webu, třeba github.com, nikdy subdoména ani celý odkaz), kdy a aplikace, která ho stáhla}}",
+  "@ai.cloudConsent.aboutThis.item.download": {
+    "sourceHash": "6594500"
+  },
+  "ai.cloudConsent.aboutThis.item.appAndSigner": "{platform, select, macos {U aplikace nebo programu název, ID a verze. U nich i u obrazu disku název a ID týmu toho, kdo je podepsal, jestli kód pořád odpovídá podpisu a jestli je přiložený doklad Applu o notarizaci} windows {Žádné podrobnosti o aplikacích ani podpisy kódu: Cmdr je na tomto počítači nečte} other {Žádné podrobnosti o aplikacích ani podpisy kódu: Cmdr je na tomto počítači nečte}}",
+  "@ai.cloudConsent.aboutThis.item.appAndSigner": {
+    "sourceHash": "d597a97"
+  },
+  "ai.cloudConsent.aboutThis.item.use": "Kdy jste položku naposledy otevřeli, kolikrát a která aplikace ji otevírá",
+  "@ai.cloudConsent.aboutThis.item.use": {
+    "sourceHash": "9664a6e"
+  },
+  "ai.cloudConsent.aboutThis.item.cmdrHistory": "Odkud a kdy ji Cmdr zkopíroval, přesunul nebo rozbalil, včetně této cesty a názvu disku nebo serveru, a jestli to spustili vy, nebo asistent AI",
+  "@ai.cloudConsent.aboutThis.item.cmdrHistory": {
+    "sourceHash": "1d38db2"
+  },
+  "ai.cloudConsent.aboutThis.item.git": "Složka, větev a stav jejího repozitáře gitu, nebo u souboru z historie gitu commit, větev nebo značka, ze které pochází, a kdy se tam naposledy změnil",
+  "@ai.cloudConsent.aboutThis.item.git": {
+    "sourceHash": "a06839e"
+  },
+  "ai.cloudConsent.aboutThis.item.owner": "Aplikace nebo instalační program, ke kterým patří, nebo která standardní složka systému to je, a jak to Cmdr ví",
+  "@ai.cloudConsent.aboutThis.item.owner": {
+    "sourceHash": "f5d95a6"
+  },
+  "ai.cloudConsent.aboutThis.item.importance": "U složky to, jak moc na ní podle hodnocení Cmdru záleží, a jak často ji v Cmdru otevíráte",
+  "@ai.cloudConsent.aboutThis.item.importance": {
+    "sourceHash": "b358d29"
+  },
+  "ai.cloudConsent.aboutThis.item.inside": "U složky to, o jaký druh jde (třeba mezipaměť nebo výstup sestavení), kolik je v ní položek, názvy a velikosti těch největších a jejích největších souborů, jaké druhy souborů obsahuje a kolik se z ní za rok nezměnilo",
+  "@ai.cloudConsent.aboutThis.item.inside": {
+    "sourceHash": "eb93c12"
+  },
+  "ai.cloudConsent.aboutThis.item.appData": "{platform, select, macos {U aplikace názvy a velikosti složek s daty, které si uchovává ve vaší složce Knihovna} other {U aplikace názvy a velikosti složek s daty, které si uchovává}}",
+  "@ai.cloudConsent.aboutThis.item.appData": {
+    "sourceHash": "d61ade2"
+  },
+  "ai.cloudConsent.aboutThis.item.removal": "Co by znamenalo její odstranění, jak to Cmdr odvodí z údajů výše",
+  "@ai.cloudConsent.aboutThis.item.removal": {
+    "sourceHash": "f7ad4bd"
+  },
+  "ai.cloudConsent.aboutThis.item.contentsStayHome": "U položky, jejíž obsah zůstává doma (seznam je níže u Ask Cmdr), jen její název, cesta, velikost, časové údaje a aplikace, ke které patří",
+  "@ai.cloudConsent.aboutThis.item.contentsStayHome": {
+    "sourceHash": "400db48"
+  },
+  "ai.cloudConsent.aboutThis.lookInside": "Krátké nahlédnutí do souboru: kousek textu, první stránka a název PDF, seznam souborů v archivu nebo u fotky údaje z fotoaparátu bez místa pořízení",
+  "@ai.cloudConsent.aboutThis.lookInside": {
+    "sourceHash": "a78e673"
+  },
   "ai.cloudConsent.askCmdr.title": "<b>Ask Cmdr</b>, když chatuješ nebo když sám zahájí konverzaci:",
   "@ai.cloudConsent.askCmdr.title": {
     "sourceHash": "26e139c"
@@ -118,6 +182,10 @@
   "ai.cloudConsent.askCmdr.item.attachments": "Soubory a složky, které přiložíš k otázce, ale jen jejich název a cesta",
   "@ai.cloudConsent.askCmdr.item.attachments": {
     "sourceHash": "b9ad2af"
+  },
+  "ai.cloudConsent.askCmdr.item.aboutThis": "Když Cmdr zjišťuje, co je soubor nebo složka, stejné údaje, jaké odesílá „Povězte mi o tom“, ale bez nahlédnutí dovnitř",
+  "@ai.cloudConsent.askCmdr.item.aboutThis": {
+    "sourceHash": "1c8e78d"
   },
   "ai.cloudConsent.askCmdr.item.mediaFields": "Podrobnosti o fotkách a skladbách, když je přejmenování použije: datum pořízení, fotoaparát, název, interpret, album a podobně",
   "@ai.cloudConsent.askCmdr.item.mediaFields": {
@@ -367,6 +435,14 @@
   "@ai.cloud.providerRefused": {
     "sourceHash": "e3496e5"
   },
+  "ai.cloud.notAnAiApi.webPage": "Na této adrese odpovídá webová stránka, ne služba AI. Zkontrolujte adresu URL koncového bodu: adresa kompatibilní s OpenAI obvykle končí na /v1.",
+  "@ai.cloud.notAnAiApi.webPage": {
+    "sourceHash": "7b3a1ae"
+  },
+  "ai.cloud.notAnAiApi.other": "Tato adresa nereaguje jako služba AI. Zkontrolujte adresu URL koncového bodu: adresa kompatibilní s OpenAI obvykle končí na /v1.",
+  "@ai.cloud.notAnAiApi.other": {
+    "sourceHash": "4d9f40b"
+  },
   "ai.cloud.testConnection": "Otestovat připojení",
   "@ai.cloud.testConnection": {
     "sourceHash": "5bcf311"
@@ -531,13 +607,13 @@
   "@ai.local.deleteButton": {
     "sourceHash": "e2d0a54"
   },
-  "ai.secretError.title": "{platform, select, macos {{op, select, save {Klíč API se nepodařilo uložit: svazek klíčů v macOS odepřel přístup} other {Uložený klíč API se nepodařilo přečíst: svazek klíčů v macOS odepřel přístup}}} windows {{op, select, save {Klíč API se nepodařilo uložit: Správce přihlašovacích údajů odepřel přístup} other {Uložený klíč API se nepodařilo přečíst: Správce přihlašovacích údajů odepřel přístup}}} other {{op, select, save {Klíč API se nepodařilo uložit: systémová klíčenka odepřela přístup} other {Uložený klíč API se nepodařilo přečíst: systémová klíčenka odepřela přístup}}}}",
+  "ai.secretError.title": "{platform, select, macos {{op, select, save {Klíč API se nepodařilo uložit: svazek klíčů v macOS odepřel přístup} other {Uložený klíč API se nepodařilo přečíst: svazek klíčů v macOS odepřel přístup}}} windows {{op, select, save {Klíč API se nepodařilo uložit: Správce přihlašovacích údajů odepřel přístup} other {Uložený klíč API se nepodařilo přečíst: Správce přihlašovacích údajů odepřel přístup}}} linuxKde {{op, select, save {Klíč API se nepodařilo uložit: úschovna KDE odepřela přístup} other {Uložený klíč API se nepodařilo přečíst: úschovna KDE odepřela přístup}}} other {{op, select, save {Klíč API se nepodařilo uložit: systémová klíčenka odepřela přístup} other {Uložený klíč API se nepodařilo přečíst: systémová klíčenka odepřela přístup}}}}",
   "@ai.secretError.title": {
-    "sourceHash": "25b34c4"
+    "sourceHash": "4612cfb"
   },
-  "ai.secretError.body": "{platform, select, macos {{op, select, save {Otevřete Klíčenku a zkontrolujte záznam „Cmdr“, nebo ho smažte a zkuste klíč uložit znovu.} other {Otevřete Klíčenku, najděte záznam „Cmdr“ a udělte přístup, nebo záznam smažte a zadejte klíč znovu.}}} windows {{op, select, save {Otevřete Správce přihlašovacích údajů a zkontrolujte záznam „Cmdr“ v části Přihlašovací údaje systému Windows, nebo ho odstraňte a zkuste klíč uložit znovu.} other {Otevřete Správce přihlašovacích údajů a najděte záznam „Cmdr“ v části Přihlašovací údaje systému Windows, nebo ho odstraňte a zadejte klíč znovu.}}} other {Odemkněte klíčenku (v aplikaci Hesla a klíče nebo podobné) a zkuste to znovu.}}",
+  "ai.secretError.body": "{platform, select, macos {{op, select, save {Otevřete Klíčenku a zkontrolujte záznam „Cmdr“, nebo ho smažte a zkuste klíč uložit znovu.} other {Otevřete Klíčenku, najděte záznam „Cmdr“ a udělte přístup, nebo záznam smažte a zadejte klíč znovu.}}} windows {{op, select, save {Otevřete Správce přihlašovacích údajů a zkontrolujte záznam „Cmdr“ v části Přihlašovací údaje systému Windows, nebo ho odstraňte a zkuste klíč uložit znovu.} other {Otevřete Správce přihlašovacích údajů a najděte záznam „Cmdr“ v části Přihlašovací údaje systému Windows, nebo ho odstraňte a zadejte klíč znovu.}}} linuxGnome {Odemkněte klíčenku v aplikaci Hesla a klíče a zkuste to znovu.} linuxKde {Odemkněte KWallet v aplikaci KWalletManager a zkuste to znovu.} other {Odemkněte klíčenku (v aplikaci Hesla a klíče nebo podobné) a zkuste to znovu.}}",
   "@ai.secretError.body": {
-    "sourceHash": "d65c5e3"
+    "sourceHash": "8a5496f"
   },
   "ai.secretError.genericTitle": "{op, select, save {Klíč API se nepodařilo uložit.} other {Uložený klíč API se nepodařilo přečíst.}}",
   "@ai.secretError.genericTitle": {
@@ -551,9 +627,9 @@
   "@ai.secretError.removeTitle": {
     "sourceHash": "5986628"
   },
-  "ai.secretError.removeBody": "{platform, select, macos {Otevřete Klíčenku, najděte záznam „Cmdr“ a smažte ho tam.} windows {Otevřete Správce přihlašovacích údajů, v části Přihlašovací údaje systému Windows najděte záznam „Cmdr“ a odstraňte ho tam.} other {Odemkněte klíčenku (v aplikaci Hesla a klíče nebo podobné) a zkuste to znovu.}}",
+  "ai.secretError.removeBody": "{platform, select, macos {Otevřete Klíčenku, najděte záznam „Cmdr“ a smažte ho tam.} windows {Otevřete Správce přihlašovacích údajů, v části Přihlašovací údaje systému Windows najděte záznam „Cmdr“ a odstraňte ho tam.} linuxGnome {Odemkněte klíčenku v aplikaci Hesla a klíče a zkuste to znovu.} linuxKde {Odemkněte KWallet v aplikaci KWalletManager a zkuste to znovu.} other {Odemkněte klíčenku (v aplikaci Hesla a klíče nebo podobné) a zkuste to znovu.}}",
   "@ai.secretError.removeBody": {
-    "sourceHash": "3a85511"
+    "sourceHash": "ab0d2ec"
   },
   "ai.managed.aiOff": "Tvoje organizace vypnula AI v Cmdru.",
   "@ai.managed.aiOff": {

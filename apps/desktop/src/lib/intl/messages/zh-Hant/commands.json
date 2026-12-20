@@ -35,9 +35,9 @@
   "@commands.appCommandPalette.label": {
     "sourceHash": "c022b19"
   },
-  "commands.appSettings.label": "開啟設定",
+  "commands.appSettings.label": "{platform, select, windows {開啟設定} linuxGnome {開啟偏好設定} linuxKde {設定 Cmdr} other {開啟設定}}",
   "@commands.appSettings.label": {
-    "sourceHash": "ca381c1"
+    "sourceHash": "a28ffff"
   },
   "commands.appCheckForUpdates.label": "檢查更新⋯",
   "@commands.appCheckForUpdates.label": {
@@ -247,6 +247,10 @@
   "commands.viewToggleFullScreen.label": "{platform, select, macos {切換全螢幕} windows {切換全螢幕} other {切換全螢幕模式}}",
   "@commands.viewToggleFullScreen.label": {
     "sourceHash": "76055d3"
+  },
+  "commands.viewToggleMenuBar.label": "切換選單列",
+  "@commands.viewToggleMenuBar.label": {
+    "sourceHash": "aad33a7"
   },
   "commands.sortByName.label": "依名稱排序",
   "@commands.sortByName.label": {
@@ -932,17 +936,17 @@
   "@commands.fileGoToTrash.label": {
     "sourceHash": "687dada"
   },
-  "commands.fileGoToTrash.description": "{platform, select, windows {開啟你正在瀏覽的磁碟機上的資源回收筒} other {開啟你正在瀏覽的磁碟機上的垃圾桶}}",
+  "commands.fileGoToTrash.description": "{platform, select, windows {在檔案總管中開啟資源回收筒} other {開啟你正在瀏覽的磁碟機上的垃圾桶}}",
   "@commands.fileGoToTrash.description": {
-    "sourceHash": "e4789d0"
+    "sourceHash": "c914053"
   },
   "commands.dialogConfirm.label": "確認畫面上的對話方塊",
   "@commands.dialogConfirm.label": {
     "sourceHash": "fef0684"
   },
-  "commands.fileShowInFileManager.label": "{platform, select, macos {在 Finder 中顯示} windows {在檔案總管中顯示} other {在檔案管理程式中顯示}}",
+  "commands.fileShowInFileManager.label": "{platform, select, macos {在 Finder 中顯示} windows {在檔案總管中顯示} linuxGnome {在「檔案」中顯示} linuxKde {在 Dolphin 中顯示} other {在檔案管理程式中顯示}}",
   "@commands.fileShowInFileManager.label": {
-    "sourceHash": "21f1ff1"
+    "sourceHash": "3b11d71"
   },
   "commands.fileOpenTerminalHere.label": "在此開啟終端機",
   "@commands.fileOpenTerminalHere.label": {
@@ -967,6 +971,18 @@
   "commands.fileGetInfo.label": "{platform, select, macos {取得資訊} windows {內容} other {檔案屬性}}",
   "@commands.fileGetInfo.label": {
     "sourceHash": "da65a65"
+  },
+  "commands.fileTellMeAbout.label": "告訴我這是什麼",
+  "@commands.fileTellMeAbout.label": {
+    "sourceHash": "0d5deaf"
+  },
+  "commands.fileTellMeAbout.description": "顯示這個項目從哪裡來、它是什麼，以及刪除它代表什麼",
+  "@commands.fileTellMeAbout.description": {
+    "sourceHash": "66f0488"
+  },
+  "commands.aboutThisStopVerdict.label": "停止 AI 看法",
+  "@commands.aboutThisStopVerdict.label": {
+    "sourceHash": "0ffd7ae"
   },
   "commands.fileQuickLook.label": "{platform, select, macos {快速查看} other {預覽}}",
   "@commands.fileQuickLook.label": {
@@ -1024,9 +1040,9 @@
   "@commands.resticForgetPassword.label": {
     "sourceHash": "8065fcb"
   },
-  "commands.resticForgetPassword.description": "{platform, select, macos {從鑰匙圈中移除你所在的 restic 備份已儲存的密碼，並再次鎖定這個備份} windows {從認證管理員中移除你所在的 restic 備份已儲存的密碼，並再次鎖定這個備份} other {從你的鑰匙圈中移除你所在的 restic 備份已儲存的密碼，並再次鎖定這個備份}}",
+  "commands.resticForgetPassword.description": "{platform, select, macos {從鑰匙圈中移除你所在的 restic 備份已儲存的密碼，並再次鎖定這個備份} windows {從認證管理員中移除你所在的 restic 備份已儲存的密碼，並再次鎖定這個備份} linuxKde {從 KDE 錢包中移除你所在的 restic 備份已儲存的密碼，並再次鎖定這個備份} other {從你的鑰匙圈中移除你所在的 restic 備份已儲存的密碼，並再次鎖定這個備份}}",
   "@commands.resticForgetPassword.description": {
-    "sourceHash": "0f616ca"
+    "sourceHash": "e7106da"
   },
   "commands.fileCopyShareLink.label": "複製分享連結（7 天）",
   "@commands.fileCopyShareLink.label": {
@@ -1204,10 +1220,6 @@
   "@commands.selectionMcpSelectByNames.label": {
     "sourceHash": "8cfc75d"
   },
-  "commands.networkSelectHost.label": "選取網路主機",
-  "@commands.networkSelectHost.label": {
-    "sourceHash": "4a9ede5"
-  },
   "commands.serversShow.label": "顯示伺服器",
   "@commands.serversShow.label": {
     "sourceHash": "092283a"
@@ -1215,6 +1227,10 @@
   "commands.serversTogglePin.label": "釘選／取消釘選伺服器",
   "@commands.serversTogglePin.label": {
     "sourceHash": "7d800c8"
+  },
+  "commands.serversToggleShareParentRow.label": "顯示或隱藏這個共享資料夾最上層資料夾裡的「..」",
+  "@commands.serversToggleShareParentRow.label": {
+    "sourceHash": "91b0b2e"
   },
   "commands.serversDisconnect.label": "中斷伺服器連線",
   "@commands.serversDisconnect.label": {
@@ -1224,6 +1240,14 @@
   "@commands.serversForgetSecret.label": {
     "sourceHash": "ed68566"
   },
+  "commands.serversSignInAs.label": "以其他身分登入伺服器⋯",
+  "@commands.serversSignInAs.label": {
+    "sourceHash": "ea3b934"
+  },
+  "commands.serversBrowseAsGuest.label": "以訪客身分瀏覽伺服器",
+  "@commands.serversBrowseAsGuest.label": {
+    "sourceHash": "3120e52"
+  },
   "commands.serversEdit.label": "編輯伺服器⋯",
   "@commands.serversEdit.label": {
     "sourceHash": "a3282a7"
@@ -1232,17 +1256,9 @@
   "@commands.serversConnect.label": {
     "sourceHash": "6188f47"
   },
-  "commands.networkRefresh.label": "重新整理網路主機",
-  "@commands.networkRefresh.label": {
-    "sourceHash": "73966bd"
-  },
-  "commands.shareBack.label": "返回主機列表",
-  "@commands.shareBack.label": {
-    "sourceHash": "42c44d5"
-  },
-  "commands.shareSelectShare.label": "連接共享資料夾",
-  "@commands.shareSelectShare.label": {
-    "sourceHash": "6c48c8c"
+  "commands.shareMountBack.label": "取消開啟共享資料夾或返回上一步",
+  "@commands.shareMountBack.label": {
+    "sourceHash": "ae57399"
   },
   "commands.volumeSelect.label": "選取卷宗",
   "@commands.volumeSelect.label": {
@@ -1348,29 +1364,33 @@
   "@commands.handler.shareLinkFailed": {
     "sourceHash": "5ff44b7"
   },
-  "commands.handler.openTerminalHere.hint": "已在你的終端機 App 中開啟這個資料夾。想讓 Cmdr 下次開啟別的 App？在「設定」的「導覽與檔案操作」裡選一個。",
+  "commands.handler.openTerminalHere.hint": "{platform, select, windows {已在你的終端機 App 中開啟這個資料夾。想讓 Cmdr 下次開啟別的 App？在「設定」的「導覽與檔案操作」裡選一個。} linuxGnome {已在你的終端機 App 中開啟這個資料夾。想讓 Cmdr 下次開啟別的 App？在「偏好設定」的「導覽與檔案操作」裡選一個。} linuxKde {已在你的終端機 App 中開啟這個資料夾。想讓 Cmdr 下次開啟別的 App？在「設定 Cmdr」的「導覽與檔案操作」裡選一個。} other {已在你的終端機 App 中開啟這個資料夾。想讓 Cmdr 下次開啟別的 App？在「設定」的「導覽與檔案操作」裡選一個。}}",
   "@commands.handler.openTerminalHere.hint": {
-    "sourceHash": "b29b744"
+    "sourceHash": "5d6063c"
   },
   "commands.handler.openTerminalHere.dismiss": "關閉",
   "@commands.handler.openTerminalHere.dismiss": {
     "sourceHash": "48845bf"
   },
-  "commands.handler.openTerminalHere.openSettings": "開啟設定",
+  "commands.handler.openTerminalHere.openSettings": "{platform, select, windows {開啟設定} linuxGnome {開啟偏好設定} linuxKde {設定 Cmdr} other {開啟設定}}",
   "@commands.handler.openTerminalHere.openSettings": {
-    "sourceHash": "ca381c1"
+    "sourceHash": "a28ffff"
   },
-  "commands.handler.openTerminalHere.appMissing": "{app} 已經解除安裝了，所以這次在「終端機」裡開啟。",
+  "commands.handler.openTerminalHere.appMissing": "{platform, select, windows {{app} 已經解除安裝了，所以 Cmdr 為這個資料夾換了一個終端機 App。} other {{app} 已經解除安裝了，所以這次在「終端機」裡開啟。}}",
   "@commands.handler.openTerminalHere.appMissing": {
-    "sourceHash": "770ded9"
+    "sourceHash": "d0acc66"
   },
-  "commands.handler.openTerminalHere.appMissingUnnamed": "你的終端機 App 已經解除安裝了，所以這次在「終端機」裡開啟。",
+  "commands.handler.openTerminalHere.appMissingUnnamed": "{platform, select, windows {你的終端機 App 已經解除安裝了，所以 Cmdr 為這個資料夾換了一個。} other {你的終端機 App 已經解除安裝了，所以這次在「終端機」裡開啟。}}",
   "@commands.handler.openTerminalHere.appMissingUnnamed": {
-    "sourceHash": "8e40ade"
+    "sourceHash": "e836a9d"
   },
   "commands.handler.openTerminalHere.noPath": "這個資料夾沒有終端機能開啟的路徑。",
   "@commands.handler.openTerminalHere.noPath": {
     "sourceHash": "7851182"
+  },
+  "commands.handler.openTerminalHere.commandPromptNetworkFolder": "命令提示字元無法在網路資料夾中啟動。請在「設定」的「導覽與檔案操作」裡選擇 PowerShell 或 Windows Terminal，或把這個共享資料夾連線成有磁碟機代號的網路磁碟機。",
+  "@commands.handler.openTerminalHere.commandPromptNetworkFolder": {
+    "sourceHash": "5c3fd61"
   },
   "commands.handler.openTerminalHere.launchRefused": "Cmdr 沒能啟動你的終端機 App。先自己開啟一次，然後再試試。",
   "@commands.handler.openTerminalHere.launchRefused": {
@@ -1428,9 +1448,9 @@
   "@commands.helpViewDebugLog.description": {
     "sourceHash": "06f49ab"
   },
-  "commands.handler.viewDebugLog.disabled": "記錄檔儲存已停用。在「設定 > 進階」中把磁碟空間上限設為大於 0，然後重新啟動 Cmdr 來檢視除錯記錄檔。",
+  "commands.handler.viewDebugLog.disabled": "{platform, select, windows {記錄檔儲存已停用。在「設定 > 進階」中把磁碟空間上限設為大於 0，然後重新啟動 Cmdr 來檢視除錯記錄檔。} linuxGnome {記錄檔儲存已停用。在「偏好設定 > 進階」中把磁碟空間上限設為大於 0，然後重新啟動 Cmdr 來檢視除錯記錄檔。} linuxKde {記錄檔儲存已停用。在「設定 Cmdr > 進階」中把磁碟空間上限設為大於 0，然後重新啟動 Cmdr 來檢視除錯記錄檔。} other {記錄檔儲存已停用。在「設定 > 進階」中把磁碟空間上限設為大於 0，然後重新啟動 Cmdr 來檢視除錯記錄檔。}}",
   "@commands.handler.viewDebugLog.disabled": {
-    "sourceHash": "96f16fc"
+    "sourceHash": "1fb0c6a"
   },
   "commands.handler.viewDebugLog.unavailable": "無法開啟除錯記錄檔。再試一次。",
   "@commands.handler.viewDebugLog.unavailable": {

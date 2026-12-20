@@ -1,4 +1,6 @@
-//! Per-file copy: `copy_single_item` plus its progress-milestone helper.
+//! Per-file copy: `copy_single_item`. How each file settles (its progress
+//! milestone, a refused name, the journal row and ledger entry of a landed
+//! leaf) is `settle.rs`.
 //!
 //! Shared by `copy_files_with_progress_inner` (via the sync driver) and
 //! `move_op::move_with_staging` (which calls `copy_single_item` directly).
@@ -21,165 +23,23 @@ use super::dest_chain::leaf_in_the_way;
 use super::folder_metadata::{
     DirMapping, create_dir_like_its_source, create_dirs_like_their_sources, narrow_like_its_source,
 };
+use super::settle::{
+    JournalDestUnder, PerFileCtx, record_file_done, settle_landed_leaf, skip_folder_if_refused, skip_if_refused,
+};
 
 use crate::conflict::{ApplyToAll, IncomingItem, resolve_conflict};
 use crate::error_classification::IoResultExt;
 use crate::event_sinks::OperationEventSink;
-use crate::ledger::{CopyTransaction, WrittenFile};
-use crate::overwrite::{PostLanding, displace_with_directory, safe_overwrite_dir};
-use crate::refused_name::{RefusedItem, RefusedNameAnswer, ask_blocking, refusal_reason};
+use crate::ledger::CopyTransaction;
+use crate::overwrite::{PostLanding, displace_with_directory, safe_overwrite_dir, stage_and_land_link};
 use crate::scan_source_tracker::FileVerdict;
 use crate::state::WriteOperationState;
 use crate::transfer_tree::TreeLeaf;
 use crate::types::{
     WriteOperationConfig, WriteOperationError, WriteOperationPhase, WriteOperationType, WriteProgressEvent,
 };
-use crate::validation::{may_be_same_file, path_exists_or_is_symlink, validate_path_length};
-
-/// Operation-wide context for the per-file milestone emit. Bundled into one
-/// struct so the six emit sites in [`copy_single_item`] don't each restate
-/// ten arguments to [`record_file_done`].
-struct PerFileCtx<'a> {
-    events: &'a dyn OperationEventSink,
-    state: &'a Arc<WriteOperationState>,
-    operation_id: &'a str,
-    operation_type: WriteOperationType,
-    files_total: usize,
-    bytes_total: u64,
-    /// The file's transfer-tree row.
-    row: &'a TreeLeaf,
-}
-
-/// Marks one file as completed: settles its tree row by `verdict`, bumps the
-/// cumulative counters, and emits a `Copying`-phase `WriteProgressEvent`
-/// carrying the bumped values. The row settles first, so a view pulled on
-/// that event already shows it.
-///
-/// Called from every `Ok`-return site in [`copy_single_item`] (regular file
-/// copy, symlink copy, per-file Skip, type-mismatch parent Skip, same-file
-/// no-op). Owning the milestone here — rather than in the driver's
-/// `Transferred` arm — means both `copy_files_with_progress_inner` (which
-/// goes through `drive_transfer_serial_sync`) and `move_with_staging` (which
-/// calls `copy_single_item` directly inside its own copy loop) see the same
-/// per-file milestone shape. Without that, single-file ops never see the FE's
-/// files-done axis cross `0/1` before the dialog closes on the complete
-/// event, because the chunked-copy callback (or an instant clonefile) leaves
-/// the axis snapshotted at the pre-iteration value.
-///
-/// Fires unconditionally (no throttle): per-file milestones are bounded by
-/// file count, and throttle suppression of this specific event is the bug
-/// being fixed. The chunked intra-file emit inside `copy_single_item` keeps
-/// its own throttle for the byte-axis stream.
-fn record_file_done(
-    ctx: &PerFileCtx<'_>,
-    source: &Path,
-    write_weight: u64,
-    files_done: &mut usize,
-    bytes_done: &mut u64,
-    verdict: FileVerdict,
-) {
-    match verdict {
-        FileVerdict::CarriedOut => ctx.row.complete(),
-        FileVerdict::Skipped => ctx.row.skip(),
-    }
-    *files_done += 1;
-    *bytes_done += write_weight;
-    super::super::transfer_driver::emit_progress_and_status(
-        ctx.events,
-        ctx.state,
-        ctx.operation_id,
-        ctx.operation_type,
-        WriteOperationPhase::Copying,
-        source.file_name().map(|n| n.to_string_lossy().to_string()),
-        *files_done,
-        ctx.files_total,
-        *bytes_done,
-        ctx.bytes_total,
-    );
-}
-
-/// A file write that failed with `error`: when the destination refused the
-/// file's NAME, asks the person (`crate::refused_name`), and a Skip counts the
-/// file as skipped. Anything else, a Stop included, is the failure it was.
-///
-/// Nothing of the file is at the destination by then and nothing is in the
-/// ledger, so a cross-FS move's sweep (which deletes the ledger) keeps its
-/// source.
-fn skip_if_refused(
-    error: WriteOperationError,
-    source: &Path,
-    dest: &Path,
-    write_weight: u64,
-    ctx: &PerFileCtx<'_>,
-    files_done: &mut usize,
-    bytes_done: &mut u64,
-) -> Result<FileVerdict, WriteOperationError> {
-    let Some(reason) = refusal_reason(&error) else {
-        return Err(error);
-    };
-    let item = RefusedItem {
-        operation_id: ctx.operation_id,
-        source_path: source,
-        dest_path: dest,
-        source_size: Some(write_weight),
-        source_is_directory: false,
-        reason,
-    };
-    match ask_blocking(ctx.state, ctx.events, &item) {
-        RefusedNameAnswer::Skip => {
-            record_file_done(ctx, source, write_weight, files_done, bytes_done, FileVerdict::Skipped);
-            Ok(FileVerdict::Skipped)
-        }
-        RefusedNameAnswer::Stop => Err(error),
-        RefusedNameAnswer::Cancelled => Err(WriteOperationError::Cancelled {
-            message: "Operation cancelled by user".into(),
-        }),
-    }
-}
-
-/// Where a landed file should be RECORDED when the write goes somewhere else
-/// first.
-///
-/// A cross-FS move copies into `.cmdr-staging-<op_id>/` and renames the tree into
-/// place only afterwards, so a journal row naming the write path names a
-/// directory that is gone moments later: name search points into nothing, and a
-/// reversal reads the item as already gone and counts a phantom success. The
-/// caller hands over the two roots and the record points rebase.
-///
-/// Rebasing rather than taking a ready-made final path is deliberate: it keeps a
-/// landing that DEVIATED inside [`copy_single_item`] (a conflict, a `dir_remap`
-/// redirect) pointing at the matching final path.
-///
-/// It records where the file will live if nothing else moves it. Phase 3 of a
-/// cross-FS move can still resolve a conflict at the real destination and land
-/// the file elsewhere — that operation marks itself not-rollbackable, because no
-/// row written here can be corrected after the fact.
-#[derive(Clone, Copy)]
-pub(in crate::transfer) struct JournalDestUnder<'a> {
-    /// The root the bytes are written under (the staging directory).
-    pub write_root: &'a Path,
-    /// The root the file will live under once the caller renames it into place.
-    pub final_root: &'a Path,
-}
-
-impl JournalDestUnder<'_> {
-    /// The destination to record for a write that landed at `written`.
-    fn rebase(&self, written: &Path) -> PathBuf {
-        match written.strip_prefix(self.write_root) {
-            Ok(rel) => self.final_root.join(rel),
-            // Can't happen (every write lands under `write_root`), and recording
-            // the written path beats dropping the row.
-            Err(_) => written.to_path_buf(),
-        }
-    }
-}
-
-/// The destination `record_local_leaf` should carry for a file that landed at
-/// `written`: the rebased path when the caller staged the write, else the path
-/// itself.
-fn journal_dest(remap: Option<JournalDestUnder<'_>>, written: &Path) -> PathBuf {
-    remap.map_or_else(|| written.to_path_buf(), |r| r.rebase(written))
-}
+use crate::validation::{file_sameness, path_exists_or_is_symlink, validate_path_length};
+use cmdr_fs::file_identity::Sameness;
 
 /// The source folder that lands at `blocking`, the file standing where a
 /// folder→file clash needs a directory.
@@ -202,6 +62,60 @@ fn incoming_folder_for(source: &Path, dest_path: &Path, blocking: &Path) -> Path
             || blocking.to_path_buf(),
             Path::to_path_buf,
         )
+}
+
+/// Refuses `dest_path` when a segment of it below `dest_root` is a name the
+/// destination refuses: the file's own name asks as a file
+/// ([`skip_if_refused`]), a folder's as a folder ([`skip_folder_if_refused`]).
+/// `None` when every segment is one the destination takes.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "The item, where it lands, and the per-file accounting a skip updates."
+)]
+fn refuse_a_refused_segment(
+    source: &Path,
+    dest_path: &Path,
+    dest_root: &Path,
+    write_weight: u64,
+    ctx: &PerFileCtx<'_>,
+    files_done: &mut usize,
+    bytes_done: &mut u64,
+    skipped_subtrees: &mut HashSet<PathBuf>,
+) -> Result<Option<FileVerdict>, WriteOperationError> {
+    let Ok(relative) = dest_path.strip_prefix(dest_root) else {
+        return Ok(None);
+    };
+    let Some(refused) = ctx.state.destination_names.first_refused(relative) else {
+        return Ok(None);
+    };
+    let mut refused_at = dest_root.to_path_buf();
+    for segment in relative {
+        refused_at.push(segment);
+        if segment == refused {
+            break;
+        }
+    }
+    let error = WriteOperationError::InvalidName {
+        path: refused_at.display().to_string(),
+        message: "The destination's filesystem doesn't take this name".into(),
+    };
+    let verdict = if refused_at == dest_path {
+        skip_if_refused(error, source, dest_path, write_weight, ctx, files_done, bytes_done)?
+    } else {
+        let source_folder = incoming_folder_for(source, dest_path, &refused_at);
+        skip_folder_if_refused(
+            error,
+            &source_folder,
+            &refused_at,
+            source,
+            write_weight,
+            ctx,
+            files_done,
+            bytes_done,
+            skipped_subtrees,
+        )?
+    };
+    Ok(Some(verdict))
 }
 
 /// Copies a single file or symlink to its destination.
@@ -313,6 +227,23 @@ pub(in crate::transfer) fn copy_single_item(
             FileVerdict::Skipped,
         );
         return Ok(FileVerdict::Skipped);
+    }
+
+    // A name the destination refuses is refused here, before its folders, its
+    // conflict check, or its write: a driver that strips it (vfat's trailing
+    // period) would otherwise land it on a sibling, or merge a folder into one
+    // (`crate::name_rules::DestinationNames`).
+    if let Some(verdict) = refuse_a_refused_segment(
+        source,
+        &dest_path,
+        dest_root,
+        write_weight,
+        &progress_ctx,
+        files_done,
+        bytes_done,
+        skipped_subtrees,
+    )? {
+        return Ok(verdict);
     }
 
     // Ensure parent directories exist
@@ -512,12 +443,20 @@ pub(in crate::transfer) fn copy_single_item(
         // Validate destination path length limits
         validate_path_length(&actual_dest)?;
 
-        // Materializer closure: create the symlink at the target path.
+        // Materializer closure: create the symlink at the target path. A drive
+        // that holds no links refuses HERE, typed (`LinksNotSupported`), before
+        // anything standing at the destination was touched.
         let source_for_symlink = source.to_path_buf();
         let create_symlink = |target: &Path| -> Result<(), WriteOperationError> {
             // Register the symlink destination with the downloads watcher's
             // ignore set before issuing the syscall; no-ops outside ~/Downloads.
             state.scope().host().announce(target);
+            #[cfg(test)]
+            if let Some(refusal) = state.scope().link_refusal() {
+                return Err(crate::error_classification::classify_link_creation_error(
+                    &refusal, target,
+                ));
+            }
             #[cfg(target_os = "macos")]
             {
                 copy_symlink(&source_for_symlink, target)?;
@@ -528,48 +467,37 @@ pub(in crate::transfer) fn copy_single_item(
                     path: source_for_symlink.display().to_string(),
                     message: format!("Failed to read symlink: {}", e).into(),
                 })?;
-                crate::local_disk::symlink(&link_target, target).map_err(|e| WriteOperationError::IoError {
-                    path: target.display().to_string(),
-                    message: format!("Failed to create symlink: {}", e).into(),
-                })?;
+                crate::local_disk::platform::symlink(&link_target, target)
+                    .map_err(|e| crate::error_classification::classify_link_creation_error(&e, target))?;
             }
             Ok(())
         };
 
         if needs_safe_overwrite && actual_dest.is_dir() {
             // File→folder overwrite for the symlink branch: route the existing
-            // dest folder through `safe_overwrite_dir` so a mid-delete crash
-            // can't lose the folder. Pre-fix this branch did a direct
-            // `fs::remove_dir_all` then created the symlink, which had no
-            // crash-recoverable intermediate state.
+            // dest folder through `safe_overwrite_dir`, which puts the folder
+            // back when the link is refused and keeps it findable across a crash.
             safe_overwrite_dir(state, &actual_dest, create_symlink)?;
+        } else if needs_safe_overwrite {
+            // Over a file or a link: made beside it, then renamed over it, so a
+            // refused link leaves the person's file as it was.
+            stage_and_land_link(state, state.scope().host().announce(&actual_dest), create_symlink)?;
         } else {
-            if needs_safe_overwrite {
-                fs::remove_file(&actual_dest).with_path(&actual_dest)?;
-            }
+            // Nothing there: a link is made in one step, so it can't be partial.
             create_symlink(&actual_dest)?;
         }
 
-        crate::journal::record_local_leaf(
-            state.scope(),
-            cmdr_operation_log::types::EntryType::File,
+        settle_landed_leaf(
+            &progress_ctx,
+            transaction,
+            journal_dest_under,
             source,
-            Some(&journal_dest(journal_dest_under, &actual_dest)),
-            Some(write_weight as i64),
+            actual_dest,
             source_mtime,
             needs_safe_overwrite,
-            cmdr_operation_log::types::ItemOutcome::Done,
-        );
-        // Snapshot the link that landed, so a reversal can tell it apart from
-        // anything that replaced it since. One `lstat` on a path just written.
-        transaction.record_file(WrittenFile::local(actual_dest));
-        record_file_done(
-            &progress_ctx,
-            source,
             write_weight,
             files_done,
             bytes_done,
-            FileVerdict::CarriedOut,
         );
     } else {
         // Handle regular file
@@ -623,8 +551,19 @@ pub(in crate::transfer) fn copy_single_item(
             );
         }
 
-        // Prevent copying a file over itself via symlinks (same inode + device)
-        if may_be_same_file(source, &actual_dest) {
+        // Prevent copying a file over itself via symlinks (same node). Only an
+        // existing destination can be the source, which is an overwrite: one the
+        // OS can't tell apart from the source REFUSES (it might be the source,
+        // and the overwrite would truncate it), ❌ never a silent skip that
+        // reports the person's Overwrite as done (#1291). `cmdr_fs::file_identity`
+        // module docs hold the rule.
+        let sameness = file_sameness(source, &actual_dest);
+        if sameness == Some(Sameness::Unknown) {
+            return Err(WriteOperationError::CantTellIfSameFile {
+                path: actual_dest.display().to_string(),
+            });
+        }
+        if sameness == Some(Sameness::Same) {
             log::warn!(
                 "copy: skipping {}: source and destination resolve to the same file",
                 LogPrivate::file_path(source)
@@ -761,26 +700,17 @@ pub(in crate::transfer) fn copy_single_item(
         // We use `write_weight` rather than the strategy's returned byte count
         // so the per-file milestone matches the scan's `total_bytes` exactly
         // even when a clonefile reports 0 copied bytes.
-        crate::journal::record_local_leaf(
-            state.scope(),
-            cmdr_operation_log::types::EntryType::File,
+        settle_landed_leaf(
+            &progress_ctx,
+            transaction,
+            journal_dest_under,
             source,
-            Some(&journal_dest(journal_dest_under, &actual_dest)),
-            Some(write_weight as i64),
+            actual_dest,
             source_mtime,
             needs_safe_overwrite,
-            cmdr_operation_log::types::ItemOutcome::Done,
-        );
-        // Snapshot the file that landed, so a reversal can tell it apart from
-        // anything that replaced it since. One `lstat` on a path just written.
-        transaction.record_file(WrittenFile::local(actual_dest.clone()));
-        record_file_done(
-            &progress_ctx,
-            source,
             write_weight,
             files_done,
             bytes_done,
-            FileVerdict::CarriedOut,
         );
     }
 

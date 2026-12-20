@@ -52,7 +52,7 @@ async fn refusing(refusal: Refusal) -> (RefusingProxy, Arc<dyn Volume>, PathBuf)
 async fn clean_up_past_the_proxy(dir: &Path) {
     let direct = connect(WebdavFixture::Stock).await;
     let name = dir.file_name().expect("a scratch dir has a name");
-    clean_deep(&direct, &direct.root().join(name)).await;
+    clean_deep(&direct, &direct.root().as_std_legacy().join(name)).await;
 }
 
 fn config(policy: ConflictResolution) -> VolumeCopyConfig {
@@ -100,9 +100,9 @@ async fn copy_album_onto_the_server(
         label,
         &state,
         Arc::clone(&local),
-        &[PathBuf::from("album")],
+        &cmdr_operations::testing::app_paths_of(&[PathBuf::from("album")]),
         Arc::clone(remote),
-        dir,
+        &cmdr_operations::testing::app_path_of(dir),
         &config(ConflictResolution::Skip),
     )
     .await;
@@ -123,7 +123,9 @@ async fn assert_the_album_is_whole(remote: &Arc<dyn Volume>, dir: &Path, files: 
         "❗ the user's file in the folder the copy merged into must survive the refusal"
     );
     assert!(
-        !remote.exists(&album.join(refused)).await,
+        !remote
+            .exists(&cmdr_operations::testing::app_path_of(&album.join(refused)))
+            .await,
         "❗ the file the server had no room for must not appear at its name"
     );
     for (name, bytes) in files.iter().filter(|(name, _)| *name != refused) {
@@ -218,9 +220,9 @@ async fn webdav_integration_a_refused_replace_keeps_the_users_file() {
         "refused-replace",
         &state,
         Arc::clone(&local),
-        &[PathBuf::from("report.txt")],
+        &cmdr_operations::testing::app_paths_of(&[PathBuf::from("report.txt")]),
         Arc::clone(&remote),
-        &dir,
+        &cmdr_operations::testing::app_path_of(&dir),
         &config(ConflictResolution::Overwrite),
     )
     .await;
@@ -277,9 +279,9 @@ async fn webdav_integration_a_refused_upload_over_the_users_file_keeps_it() {
         "refused-upload",
         &state,
         Arc::clone(&local),
-        &[PathBuf::from("report.txt")],
+        &cmdr_operations::testing::app_paths_of(&[PathBuf::from("report.txt")]),
         Arc::clone(&remote),
-        &dir,
+        &cmdr_operations::testing::app_path_of(&dir),
         &config(ConflictResolution::Overwrite),
     )
     .await;
@@ -332,9 +334,9 @@ async fn webdav_integration_a_refused_server_side_copy_falls_back_to_streaming_a
         "server-copy-refused",
         &state,
         Arc::clone(&remote),
-        &[dir.join("from/photo.jpg")],
+        &cmdr_operations::testing::app_paths_of(&[dir.join("from/photo.jpg")]),
         Arc::clone(&remote),
-        &dir.join("to"),
+        &cmdr_operations::testing::app_path_of(&dir.join("to")),
         &config(ConflictResolution::Skip),
     )
     .await;

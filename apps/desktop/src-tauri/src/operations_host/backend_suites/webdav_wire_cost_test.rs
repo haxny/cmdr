@@ -50,9 +50,9 @@ async fn copy_up(
         label,
         &Arc::new(new_operation_state(app_engine(), Duration::from_millis(200))),
         local,
-        &sources.iter().map(PathBuf::from).collect::<Vec<_>>(),
+        &cmdr_operations::testing::app_paths_of(sources.iter().map(PathBuf::from).collect::<Vec<_>>()),
         Arc::clone(remote),
-        dir,
+        &cmdr_operations::testing::app_path_of(dir),
         &VolumeCopyConfig {
             conflict_resolution: policy,
             ..VolumeCopyConfig::default()
@@ -67,7 +67,7 @@ async fn copy_up(
 async fn clean_up_past_the_proxy(dir: &Path) {
     let direct = connect(WebdavFixture::Stock).await;
     let name = dir.file_name().expect("a scratch dir has a name");
-    clean_deep(&direct, &direct.root().join(name)).await;
+    clean_deep(&direct, &direct.root().as_std_legacy().join(name)).await;
 }
 
 /// Three new files in a folder: one `PUT` and one `MOVE` each.

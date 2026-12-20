@@ -15,25 +15,9 @@
   "@servers.pinHint.gotIt": {
     "sourceHash": "5ad3dbd"
   },
-  "servers.hub.colName": "Tên",
-  "@servers.hub.colName": {
-    "sourceHash": "dcd1d52"
-  },
   "servers.hub.colType": "Loại",
   "@servers.hub.colType": {
     "sourceHash": "baaddf7"
-  },
-  "servers.hub.colAddress": "Địa chỉ",
-  "@servers.hub.colAddress": {
-    "sourceHash": "56ef8f2"
-  },
-  "servers.hub.colStatus": "Trạng thái",
-  "@servers.hub.colStatus": {
-    "sourceHash": "920e413"
-  },
-  "servers.hub.colLastUsed": "Dùng cuối",
-  "@servers.hub.colLastUsed": {
-    "sourceHash": "830ec7f"
   },
   "servers.hub.addServer": "Thêm máy chủ…",
   "@servers.hub.addServer": {
@@ -46,6 +30,10 @@
   "servers.hub.status.saved": "Đã lưu",
   "@servers.hub.status.saved": {
     "sourceHash": "b5c120b"
+  },
+  "servers.hub.status.notConnected": "Chưa kết nối",
+  "@servers.hub.status.notConnected": {
+    "sourceHash": "0303e18"
   },
   "servers.hub.status.notConnectedYet": "Chưa kết nối",
   "@servers.hub.status.notConnectedYet": {
@@ -63,10 +51,6 @@
   "@servers.hub.status.waitingForKey": {
     "sourceHash": "f0a43e8"
   },
-  "servers.hub.neverUsed": "Chưa từng dùng",
-  "@servers.hub.neverUsed": {
-    "sourceHash": "24d3236"
-  },
   "servers.hub.shareAccount": "với tư cách {username}",
   "@servers.hub.shareAccount": {
     "sourceHash": "56f57a1"
@@ -79,21 +63,13 @@
   "@servers.hub.editPickHint": {
     "sourceHash": "08e6752"
   },
-  "servers.hub.editShareHint": "Mục chia sẻ không có gì để sửa. Để sửa máy chủ của mục chia sẻ này, hãy chọn hàng của máy chủ đó.",
-  "@servers.hub.editShareHint": {
-    "sourceHash": "8cc5e87"
-  },
   "servers.hub.editNearbyHint": "{name} được tìm thấy ở gần và chưa được lưu, nên không có gì để sửa.",
   "@servers.hub.editNearbyHint": {
     "sourceHash": "64653de"
   },
-  "servers.hub.s3AllBuckets": "Tất cả bộ chứa",
-  "@servers.hub.s3AllBuckets": {
-    "sourceHash": "2a5828a"
-  },
-  "servers.hub.openAccountHint": "{name} không phải là nơi để mở. Hãy mở một trong các bộ chứa bên dưới tài khoản này.",
-  "@servers.hub.openAccountHint": {
-    "sourceHash": "c52ee6f"
+  "servers.hub.browseAsGuestUnavailable": "{name} chưa cho khách nào vào, nên không thể quay lại duyệt với tư cách khách.",
+  "@servers.hub.browseAsGuestUnavailable": {
+    "sourceHash": "e2571cd"
   },
   "servers.hub.forgetAccountConfirm": "Quên {name} và mọi bộ chứa đã lưu bên dưới tài khoản này? Cmdr sẽ ngắt các kết nối và không hiển thị tài khoản cùng các bộ chứa này nữa. Các tệp của bạn vẫn ở trong các bộ chứa.",
   "@servers.hub.forgetAccountConfirm": {
@@ -114,38 +90,6 @@
   "servers.hub.forgetShareConfirm": "Quên {name}? Cmdr sẽ không hiển thị mục chia sẻ này nữa. Nếu đang được gắn kết, mục chia sẻ vẫn được gắn kết. Các tệp của bạn vẫn ở trên máy chủ.",
   "@servers.hub.forgetShareConfirm": {
     "sourceHash": "8c14aaa"
-  },
-  "servers.hub.nearbyGroup": "{count, plural, other {{countText} máy chủ tìm thấy ở gần}}",
-  "@servers.hub.nearbyGroup": {
-    "sourceHash": "cd7a44d"
-  },
-  "servers.hub.discoveryOff": "Việc tìm máy chủ trên mạng cục bộ đang tắt.",
-  "@servers.hub.discoveryOff": {
-    "sourceHash": "cadcceb"
-  },
-  "servers.hub.discoveryOffLink": "Bật trong Cài đặt",
-  "@servers.hub.discoveryOffLink": {
-    "sourceHash": "818571b"
-  },
-  "servers.hub.nfsHint": "Máy chủ NFS không tự thông báo trên mạng, nên không xuất hiện ở đây.",
-  "@servers.hub.nfsHint": {
-    "sourceHash": "40b516d"
-  },
-  "servers.hub.nfsHintLink": "Thêm một máy chủ bằng địa chỉ",
-  "@servers.hub.nfsHintLink": {
-    "sourceHash": "0324564"
-  },
-  "servers.hub.emptyTitle": "Chưa có máy chủ nào",
-  "@servers.hub.emptyTitle": {
-    "sourceHash": "7846930"
-  },
-  "servers.hub.emptyMessage": "{platform, select, macos {Hãy thêm một máy chủ ở bên dưới, hoặc bật một máy Mac hay NAS trên mạng của bạn và Cmdr sẽ tìm thấy nó.} windows {Hãy thêm một máy chủ ở bên dưới, hoặc bật một PC hay NAS trên mạng của bạn và Cmdr sẽ tìm thấy nó.} other {Hãy thêm một máy chủ ở bên dưới, hoặc bật một máy tính hay NAS trên mạng của bạn và Cmdr sẽ tìm thấy nó.}}",
-  "@servers.hub.emptyMessage": {
-    "sourceHash": "7ca97ce"
-  },
-  "servers.hub.rowCount": "{count, plural, other {{countText} máy chủ}}",
-  "@servers.hub.rowCount": {
-    "sourceHash": "7ef87d1"
   },
   "servers.paneState.connecting": "Đang kết nối tới {name}…",
   "@servers.paneState.connecting": {
@@ -251,13 +195,13 @@
   "@servers.refusal.saveUnconfirmed": {
     "sourceHash": "3fb55a6"
   },
-  "servers.refusal.secretNotStored": "{platform, select, macos {Cmdr không thể lưu mật khẩu này vào chuỗi khóa. Hãy thử lại, hoặc tắt “Ghi nhớ trong chuỗi khóa” để đăng nhập mà không lưu mật khẩu.} windows {Cmdr không thể lưu mật khẩu này. Hãy thử lại, hoặc tắt “Ghi nhớ mật khẩu” để đăng nhập mà không lưu mật khẩu.} other {Cmdr không thể lưu mật khẩu này vào kho khóa. Hãy thử lại, hoặc tắt “Ghi nhớ trong kho khóa” để đăng nhập mà không lưu mật khẩu.}}",
+  "servers.refusal.secretNotStored": "{platform, select, macos {Cmdr không thể lưu mật khẩu này vào chuỗi khóa. Hãy thử lại, hoặc tắt “Ghi nhớ trong chuỗi khóa” để đăng nhập mà không lưu mật khẩu.} windows {Cmdr không thể lưu mật khẩu này. Hãy thử lại, hoặc tắt “Ghi nhớ mật khẩu” để đăng nhập mà không lưu mật khẩu.} linuxKde {Cmdr không thể lưu mật khẩu này vào Ví KDE. Hãy thử lại, hoặc tắt “Ghi nhớ trong Ví KDE” để đăng nhập mà không lưu mật khẩu.} other {Cmdr không thể lưu mật khẩu này vào kho khóa. Hãy thử lại, hoặc tắt “Ghi nhớ trong kho khóa” để đăng nhập mà không lưu mật khẩu.}}",
   "@servers.refusal.secretNotStored": {
-    "sourceHash": "8b29064"
+    "sourceHash": "2645206"
   },
-  "servers.refusal.savedSecretNotUpdated": "{platform, select, macos {Cmdr đã lưu các thay đổi của bạn nhưng không thể cập nhật mật khẩu trong chuỗi khóa. Hãy nhấn Lưu lần nữa để thử lại.} windows {Cmdr đã lưu các thay đổi của bạn nhưng không thể cập nhật mật khẩu đã lưu. Hãy nhấn Lưu lần nữa để thử lại.} other {Cmdr đã lưu các thay đổi của bạn nhưng không thể cập nhật mật khẩu trong kho khóa. Hãy nhấn Lưu lần nữa để thử lại.}}",
+  "servers.refusal.savedSecretNotUpdated": "{platform, select, macos {Cmdr đã lưu các thay đổi của bạn nhưng không thể cập nhật mật khẩu trong chuỗi khóa. Hãy nhấn Lưu lần nữa để thử lại.} windows {Cmdr đã lưu các thay đổi của bạn nhưng không thể cập nhật mật khẩu đã lưu. Hãy nhấn Lưu lần nữa để thử lại.} linuxKde {Cmdr đã lưu các thay đổi của bạn nhưng không thể cập nhật mật khẩu trong Ví KDE. Hãy nhấn Lưu lần nữa để thử lại.} other {Cmdr đã lưu các thay đổi của bạn nhưng không thể cập nhật mật khẩu trong kho khóa. Hãy nhấn Lưu lần nữa để thử lại.}}",
   "@servers.refusal.savedSecretNotUpdated": {
-    "sourceHash": "03fbb15"
+    "sourceHash": "cdc32d0"
   },
   "servers.refusal.s3AuthenticationRejected": "Khóa truy cập bí mật đó không dùng được.",
   "@servers.refusal.s3AuthenticationRejected": {
@@ -271,13 +215,13 @@
   "@servers.refusal.s3SecretMissing": {
     "sourceHash": "f1f32f2"
   },
-  "servers.refusal.s3SecretNotStored": "{platform, select, macos {Cmdr không thể lưu khóa truy cập bí mật này vào chuỗi khóa. Hãy thử lại, hoặc tắt “Ghi nhớ trong chuỗi khóa” để đăng nhập mà không lưu khóa.} windows {Cmdr không thể lưu khóa truy cập bí mật này. Hãy thử lại, hoặc tắt “Ghi nhớ mật khẩu” để đăng nhập mà không lưu khóa.} other {Cmdr không thể lưu khóa truy cập bí mật này vào kho khóa. Hãy thử lại, hoặc tắt “Ghi nhớ trong kho khóa” để đăng nhập mà không lưu khóa.}}",
+  "servers.refusal.s3SecretNotStored": "{platform, select, macos {Cmdr không thể lưu khóa truy cập bí mật này vào chuỗi khóa. Hãy thử lại, hoặc tắt “Ghi nhớ trong chuỗi khóa” để đăng nhập mà không lưu khóa.} windows {Cmdr không thể lưu khóa truy cập bí mật này. Hãy thử lại, hoặc tắt “Ghi nhớ mật khẩu” để đăng nhập mà không lưu khóa.} linuxKde {Cmdr không thể lưu khóa truy cập bí mật này vào Ví KDE. Hãy thử lại, hoặc tắt “Ghi nhớ trong Ví KDE” để đăng nhập mà không lưu khóa.} other {Cmdr không thể lưu khóa truy cập bí mật này vào kho khóa. Hãy thử lại, hoặc tắt “Ghi nhớ trong kho khóa” để đăng nhập mà không lưu khóa.}}",
   "@servers.refusal.s3SecretNotStored": {
-    "sourceHash": "6b787ad"
+    "sourceHash": "313e2ae"
   },
-  "servers.refusal.s3SavedSecretNotUpdated": "{platform, select, macos {Cmdr đã lưu các thay đổi của bạn nhưng không thể cập nhật khóa truy cập bí mật trong chuỗi khóa. Hãy nhấn Lưu lần nữa để thử lại.} windows {Cmdr đã lưu các thay đổi của bạn nhưng không thể cập nhật khóa truy cập bí mật đã lưu. Hãy nhấn Lưu lần nữa để thử lại.} other {Cmdr đã lưu các thay đổi của bạn nhưng không thể cập nhật khóa truy cập bí mật trong kho khóa. Hãy nhấn Lưu lần nữa để thử lại.}}",
+  "servers.refusal.s3SavedSecretNotUpdated": "{platform, select, macos {Cmdr đã lưu các thay đổi của bạn nhưng không thể cập nhật khóa truy cập bí mật trong chuỗi khóa. Hãy nhấn Lưu lần nữa để thử lại.} windows {Cmdr đã lưu các thay đổi của bạn nhưng không thể cập nhật khóa truy cập bí mật đã lưu. Hãy nhấn Lưu lần nữa để thử lại.} linuxKde {Cmdr đã lưu các thay đổi của bạn nhưng không thể cập nhật khóa truy cập bí mật trong Ví KDE. Hãy nhấn Lưu lần nữa để thử lại.} other {Cmdr đã lưu các thay đổi của bạn nhưng không thể cập nhật khóa truy cập bí mật trong kho khóa. Hãy nhấn Lưu lần nữa để thử lại.}}",
   "@servers.refusal.s3SavedSecretNotUpdated": {
-    "sourceHash": "5697774"
+    "sourceHash": "bf474d0"
   },
   "servers.refusal.accessDenied": "Khóa này không thể truy cập bộ chứa này. Hãy kiểm tra tên bộ chứa và khóa truy cập bí mật, cũng như xem khóa có quyền đọc bộ chứa không.",
   "@servers.refusal.accessDenied": {
@@ -335,13 +279,13 @@
   "@servers.refusal.addressTaken": {
     "sourceHash": "5a14a92"
   },
-  "servers.refusal.secretNotMoved": "{platform, select, macos {Cmdr không thể mang mật khẩu đã lưu sang địa chỉ mới, nên không có gì thay đổi. Hãy kiểm tra xem chuỗi khóa đã được mở khóa chưa, rồi nhấn Lưu lần nữa.} windows {Cmdr không thể mang mật khẩu đã lưu sang địa chỉ mới, nên không có gì thay đổi. Hãy nhấn Lưu lần nữa để thử lại.} other {Cmdr không thể mang mật khẩu đã lưu sang địa chỉ mới, nên không có gì thay đổi. Hãy kiểm tra xem kho khóa đã được mở khóa chưa, rồi nhấn Lưu lần nữa.}}",
+  "servers.refusal.secretNotMoved": "{platform, select, macos {Cmdr không thể mang mật khẩu đã lưu sang địa chỉ mới, nên không có gì thay đổi. Hãy kiểm tra xem chuỗi khóa đã được mở khóa chưa, rồi nhấn Lưu lần nữa.} windows {Cmdr không thể mang mật khẩu đã lưu sang địa chỉ mới, nên không có gì thay đổi. Hãy nhấn Lưu lần nữa để thử lại.} linuxKde {Cmdr không thể mang mật khẩu đã lưu sang địa chỉ mới, nên không có gì thay đổi. Hãy kiểm tra xem Ví KDE đã được mở chưa, rồi nhấn Lưu lần nữa.} other {Cmdr không thể mang mật khẩu đã lưu sang địa chỉ mới, nên không có gì thay đổi. Hãy kiểm tra xem kho khóa đã được mở khóa chưa, rồi nhấn Lưu lần nữa.}}",
   "@servers.refusal.secretNotMoved": {
-    "sourceHash": "3a8f01c"
+    "sourceHash": "f962555"
   },
-  "servers.refusal.s3SecretNotMoved": "{platform, select, macos {Cmdr không thể mang khóa truy cập bí mật đã lưu sang điểm cuối mới, nên không có gì thay đổi. Hãy kiểm tra xem chuỗi khóa đã được mở khóa chưa, rồi nhấn Lưu lần nữa.} windows {Cmdr không thể mang khóa truy cập bí mật đã lưu sang điểm cuối mới, nên không có gì thay đổi. Hãy nhấn Lưu lần nữa để thử lại.} other {Cmdr không thể mang khóa truy cập bí mật đã lưu sang điểm cuối mới, nên không có gì thay đổi. Hãy kiểm tra xem kho khóa đã được mở khóa chưa, rồi nhấn Lưu lần nữa.}}",
+  "servers.refusal.s3SecretNotMoved": "{platform, select, macos {Cmdr không thể mang khóa truy cập bí mật đã lưu sang điểm cuối mới, nên không có gì thay đổi. Hãy kiểm tra xem chuỗi khóa đã được mở khóa chưa, rồi nhấn Lưu lần nữa.} windows {Cmdr không thể mang khóa truy cập bí mật đã lưu sang điểm cuối mới, nên không có gì thay đổi. Hãy nhấn Lưu lần nữa để thử lại.} linuxKde {Cmdr không thể mang khóa truy cập bí mật đã lưu sang điểm cuối mới, nên không có gì thay đổi. Hãy kiểm tra xem Ví KDE đã được mở chưa, rồi nhấn Lưu lần nữa.} other {Cmdr không thể mang khóa truy cập bí mật đã lưu sang điểm cuối mới, nên không có gì thay đổi. Hãy kiểm tra xem kho khóa đã được mở khóa chưa, rồi nhấn Lưu lần nữa.}}",
   "@servers.refusal.s3SecretNotMoved": {
-    "sourceHash": "d08a1d2"
+    "sourceHash": "e222c5e"
   },
   "servers.refusal.accountChanged": "Một tài khoản khác là một máy chủ khác, nên Cmdr chưa lưu gì. Thay vào đó, hãy thêm tài khoản này thành một máy chủ mới.",
   "@servers.refusal.accountChanged": {
@@ -418,6 +362,10 @@
   "servers.sheet.connecting": "Đang kết nối…",
   "@servers.sheet.connecting": {
     "sourceHash": "72021eb"
+  },
+  "servers.sheet.useMacosSavedPassword": "Dùng mật khẩu macOS đã lưu",
+  "@servers.sheet.useMacosSavedPassword": {
+    "sourceHash": "ef94b27"
   },
   "servers.sheet.protocolLegend": "Giao thức",
   "@servers.sheet.protocolLegend": {
@@ -579,9 +527,9 @@
   "@servers.sheet.password": {
     "sourceHash": "e7cf3ef"
   },
-  "servers.sheet.secretKeptPlaceholder": "{platform, select, macos {Đã lưu trong chuỗi khóa. Để trống để giữ nguyên.} windows {Đã lưu. Để trống để giữ nguyên.} other {Đã lưu trong kho khóa của bạn. Để trống để giữ nguyên.}}",
+  "servers.sheet.secretKeptPlaceholder": "{platform, select, macos {Đã lưu trong chuỗi khóa. Để trống để giữ nguyên.} windows {Đã lưu. Để trống để giữ nguyên.} linuxKde {Đã lưu trong Ví KDE. Để trống để giữ nguyên.} other {Đã lưu trong kho khóa của bạn. Để trống để giữ nguyên.}}",
   "@servers.sheet.secretKeptPlaceholder": {
-    "sourceHash": "9297a2d"
+    "sourceHash": "d9f173a"
   },
   "servers.sheet.smbUsernamePlaceholder": "Không bắt buộc",
   "@servers.sheet.smbUsernamePlaceholder": {
@@ -595,9 +543,9 @@
   "@servers.sheet.passphrase": {
     "sourceHash": "2510031"
   },
-  "servers.sheet.remember": "{platform, select, macos {Ghi nhớ trong chuỗi khóa} windows {Ghi nhớ mật khẩu} other {Ghi nhớ trong kho khóa}}",
+  "servers.sheet.remember": "{platform, select, macos {Ghi nhớ trong chuỗi khóa} windows {Ghi nhớ mật khẩu} linuxKde {Ghi nhớ trong Ví KDE} other {Ghi nhớ trong kho khóa}}",
   "@servers.sheet.remember": {
-    "sourceHash": "42237e1"
+    "sourceHash": "62783bd"
   },
   "servers.sheet.connectionModeLegend": "Cách kết nối",
   "@servers.sheet.connectionModeLegend": {
@@ -784,9 +732,9 @@
   "@servers.sheet.autoReconnectInfoLabel": {
     "sourceHash": "edb9b82"
   },
-  "servers.sheet.needsStoredSecret": "{platform, select, macos {Việc tự kết nối lại cần một mật khẩu đã ghi nhớ. Hãy bật “Ghi nhớ trong chuỗi khóa” rồi đăng nhập một lần.} windows {Việc tự kết nối lại cần một mật khẩu đã lưu. Hãy bật “Ghi nhớ mật khẩu” rồi đăng nhập một lần.} other {Việc tự kết nối lại cần một mật khẩu đã ghi nhớ. Hãy bật “Ghi nhớ trong kho khóa” rồi đăng nhập một lần.}}",
+  "servers.sheet.needsStoredSecret": "{platform, select, macos {Việc tự kết nối lại cần một mật khẩu đã ghi nhớ. Hãy bật “Ghi nhớ trong chuỗi khóa” rồi đăng nhập một lần.} windows {Việc tự kết nối lại cần một mật khẩu đã lưu. Hãy bật “Ghi nhớ mật khẩu” rồi đăng nhập một lần.} linuxKde {Việc tự kết nối lại cần một mật khẩu đã ghi nhớ. Hãy bật “Ghi nhớ trong Ví KDE” rồi đăng nhập một lần.} other {Việc tự kết nối lại cần một mật khẩu đã ghi nhớ. Hãy bật “Ghi nhớ trong kho khóa” rồi đăng nhập một lần.}}",
   "@servers.sheet.needsStoredSecret": {
-    "sourceHash": "ad8e162"
+    "sourceHash": "422f1c5"
   },
   "servers.sheet.tryNextcloudAddress": "Thử địa chỉ Nextcloud",
   "@servers.sheet.tryNextcloudAddress": {

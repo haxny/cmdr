@@ -232,6 +232,9 @@
     "other": {
       "chosen": "инструмент",
       "note": "A desktop's disk tool → инструмент для работы с дисками в вашей среде рабочего стола."
+    },
+    "exceptions": {
+      "settings.fileOperations.adbEnabled.summary": "“the adb tool” is Android developer tooling, not a tool the AI calls; the Windows Tools-tab form «Сервис» doesn't apply, so every branch says «инструмент adb»."
     }
   },
   "alias": {
@@ -1613,8 +1616,7 @@
     ],
     "exceptions": {
       "onboarding.stepAi.bannerBody.denied": "Enabling full disk access is granting it → «предоставлять полный доступ к диску».",
-      "onboarding.stepAi.bannerBody.stuck": "Enabling full disk access is granting it → «предоставить полный доступ к диску».",
-      "settings.network.directSmbConnection.description": "The description states what the on setting does; «When enabled» is implied."
+      "onboarding.stepAi.bannerBody.stuck": "Enabling full disk access is granting it → «предоставить полный доступ к диску»."
     },
     "confidence": "high",
     "sources": "macOS Finder NE100 (Enable → Включить); MS (enable / turn on → включить); macOS live (On → Включено, Вкл.)"
@@ -1823,7 +1825,6 @@
       "errors.git.blobTooLarge.message": "Git blob is named «объект git», the actual object type; it is not an ordinary file operation.",
       "errors.write.readOnlyDevice.source.suggestion": "The original files are expressed as «Оригиналы» after the copy instruction.",
       "fileOperations.transferDialog.hardlinkNote": "The file group is expressed by «Источник»; this note describes aggregate bytes and hardlinks.",
-      "settings.advanced.maxLogStorageMb.description": "Logs are named directly; their file representation is implicit.",
       "settings.advanced.maxLogStorageMb.label": "The setting names logs directly, rather than generic files.",
       "settings.developer.verboseLogging.description": "The saved log is named «Журнал на диске»; the file representation is implicit.",
       "settings.mediaIndex.showFileStatusIcons.label": "The setting targets images specifically, so the image type replaces generic file.",
@@ -1952,7 +1953,8 @@
       "commands.navParent.label": "Navigation uses the conventional spatial label «на уровень выше»; folder is implicit, not renamed.",
       "menu.go.parentFolder": "Native navigation label expresses parent relation as «на уровень выше».",
       "settings.behavior.doubleClickPaneNavigatesToParent.label": "The parent folder is expressed by the spatial navigation phrase «на уровень выше».",
-      "errors.write.archiveEntryNameRefused.message.tooDeep": "Depth is expressed directly; the hierarchy is implicit in an archive entry."
+      "errors.write.archiveEntryNameRefused.message.tooDeep": "Depth is expressed directly; the hierarchy is implicit in an archive entry.",
+      "fileExplorer.errorPane.goUp": "Same spatial phrase as commands.navParent.label: the button repeats the command's words."
     },
     "confidence": "high",
     "sources": "macOS Finder (InfoPlist Folder → Папка); MS; Nautilus"
@@ -2511,7 +2513,7 @@
     "forms": "the Include column → Включить; Include {name} → Включить «{name}»; a settings option meaning keep these files in → Включить (same English, same value); its default as a link → По умолчанию не пропускаются",
     "confidence": "tentative",
     "sources": "macOS ru Finder (RV_SYSTEM_FILES_SLICE_DESCRIPTION Включать системные файлы…); catalog (suggestedOps.columnInclude, suggestedOps.includeFile)",
-    "note": "Under a switch-like label Включить can read as turn on; settings.fileOperations.macOnlyFiles.opt.include keeps it only for term consistency (review-queue.md)."
+    "note": "Under a switch-like label Включить can read as turn on; settings.fileOperations.osJunkFiles.opt.include keeps it only for term consistency (review-queue.md)."
   },
   "incoming-connections": {
     "chosen": "входящие подключения",
@@ -2670,7 +2672,7 @@
     "chosen": "Связка ключей",
     "accept": ["Связк", "хранилищ"],
     "forms": "Remember in Keychain → Запомнить в Связке ключей; the app → приложение «Связка ключей»; a generic system keyring → системное хранилище ключей",
-    "note": "An Apple-localized name, so never kept as the English Keychain.",
+    "note": "An Apple-localized name, so never kept as the English Keychain. KDE Wallet → бумажник KDE, as KDE's own Russian catalog names it (kwalletd6.po: The KDE Wallet System → Бумажник KDE; Use the KDE wallet to store sensitive information → Использовать бумажник KDE для хранения важных данных; read-only from websvn.kde.org trunk/l10n-kf6 ru, 2026-11-18); masculine, declines: бумажник KDE отказал в доступе, в бумажнике KDE, из бумажника KDE. KWalletManager stays a Latin name (в приложении KWalletManager).",
     "confidence": "high",
     "sources": "macOS Keychain Access.app (Localizable Keychain → Связка ключей; Keychain Access → Связка ключей), verified on macOS 27.0 (26A428), 2026-10-02"
   },
@@ -2826,7 +2828,10 @@
     "accept": ["список", "списк"],
     "forms": "your Servers list → список «Серверы»",
     "confidence": "high",
-    "sources": "macOS AppKit (List → Список); Finder ViewOptionsWindow; MS"
+    "sources": "macOS AppKit (List → Список); Finder ViewOptionsWindow; MS",
+    "exceptions": {
+      "fileOperations.validation.notPortable.reservedName": "Verb sense: the share may list the item under another name → показывать; not the noun список."
+    }
   },
   "listing": {
     "chosen": "просмотр",
@@ -3321,7 +3326,10 @@
     "forms": "Ask Cmdr's saved notes → заметки; a note the user adds to an error report → примечание (Add a note → Добавить примечание); the feedback message → отзыв",
     "confidence": "high",
     "sources": "MS note → «заметка»; macOS live annotation Note → «Заметка», Contacts note → «заметка»",
-    "note": "«примечание» is the accepted form for a note attached to a report, where «заметка» would read as a standalone memo."
+    "note": "«примечание» is the accepted form for a note attached to a report, where «заметка» would read as a standalone memo.",
+    "exceptions": {
+      "settings.securityLog.enabled.description": "Here “notes” is the verb (the security record notes changes), not a note someone writes: «В журнал попадают …»."
+    }
   },
   "notification": {
     "chosen": "уведомление",
@@ -3718,12 +3726,12 @@
     "sources": "MS port → «порт» (network and hardware senses); macOS live Port → «Порт», Ports → «Порты»"
   },
   "preferences": {
-    "chosen": "Настройки",
-    "accept": ["настройк"],
-    "forms": "Android's USB Preferences → «Настройки USB» (quote the label as Russian Android shows it)",
+    "chosen": "Параметры",
+    "accept": ["параметр"],
+    "forms": "title «Параметры»; prose «в параметрах»; paths «Параметры > ИИ»; button «Открыть параметры»",
     "confidence": "high",
-    "sources": "macOS live IntentsLocalizable Preferences → «Настройки»; MS Preferences → «Настройки»",
-    "note": "Russian has one word for Preferences and Settings; the concept only exists to quote another OS's label."
+    "sources": "GNOME nautilus.po (_Preferences → _Параметры)",
+    "note": "GNOME's name for Cmdr's settings window in the linuxGnome branch; Android's label is the usb-preferences concept."
   },
   "preset": {
     "chosen": "набор настроек",
@@ -4562,9 +4570,7 @@
       "commands.downloadsGoToLatest.description": "The command puts the cursor on the newest file and marks nothing: «поставить курсор на самый новый файл».",
       "commands.volumeSelect.label": "Picking a volume for the pane is choose: «Выбрать том».",
       "commands.volumeSelectByName.label": "Picking a volume by name is choose: «Выбрать том панели по имени».",
-      "commands.networkSelectHost.label": "Opening a network host is choose: «Выбрать сетевой хост».",
       "servers.hub.editPickHint": "Picking one server in the list to edit is choose.",
-      "servers.hub.editShareHint": "Picking the server's row to edit it is choose.",
       "queue.row.selectAria": "Checkbox picking operation rows to cancel together: choosing items in a list, not marking files in a pane, so «выбрать» stays.",
       "menu.queue.select": "The queue row's right-click Select ticks the same checkbox as `queue.row.selectAria`: list-item choosing, so «Выбрать».",
       "queue.toolbar.cancelSelected": "Cancels the operation rows ticked by checkbox; list-item choosing, so «выбранные».",
@@ -4594,11 +4600,11 @@
       "operationLog.rollback.refusalNothingSelected": "Items ticked by checkbox in the Operation log’s item tree: list-item choosing like the queue, so «выберите хотя бы один объект».",
       "operationLog.tree.togglesCapped": "Items ticked by checkbox in the Operation log’s item tree: list-item choosing like the queue, so «выбрать по одному» / «Выберите папку целиком».",
       "operationLog.rollback.refusalTooManyToggles": "Items ticked by checkbox in the Operation log’s item tree: list-item choosing like the queue, so «выбрать по одному» / «Выберите папку целиком».",
-      "fileExplorer.network.browser.refreshHint": "Windows' select here means pressing a control, the click ruling's нажать, not marking files.",
       "fileExplorer.network.osMountFallback.message": "Windows' select here means pressing a control, the click ruling's нажать, not marking files.",
       "settings.fileOperations.showAlreadyGoneToast.description": "Windows' select here means pressing a control, the click ruling's нажать, not marking files.",
       "settings.search.autoApply.description": "Windows' select here means pressing a control, the click ruling's нажать, not marking files.",
-      "fileOperations.delete.cloudOnlineOnlyHandedBack": "\"Your selection\" is the marked files, «выделенных файлов» (marking stays выделить); no pick from a menu here."
+      "fileOperations.delete.cloudOnlineOnlyHandedBack": "\"Your selection\" is the marked files, «выделенных файлов» (marking stays выделить); no pick from a menu here.",
+      "fileOperations.delete.symlinkNoticeMany": "«В выделенном» refers to the marked files (the base ruling «выделение»), not to picking a menu row, which is what the windows form «выбрать» covers."
     },
     "decision": "Selection: выделение",
     "windows": {
@@ -4619,10 +4625,7 @@
     ],
     "confidence": "high",
     "sources": "Finder LocalizableMerged: Send → Отправить, Sending… → Отправка…; MS: send → отправить / отправлять",
-    "proseAccept": ["направ", "присыл"],
-    "exceptions": {
-      "settings.advanced.maxLogStorageMb.description": "Says reports are «недоступны» without logs; the sending is implicit."
-    }
+    "proseAccept": ["направ", "присыл"]
   },
   "server": {
     "chosen": "сервер",
@@ -4670,7 +4673,7 @@
     "avoid": [
       {
         "form": "Параметры",
-        "why": "the Windows Settings app name (MS, Dolphin); macOS titles the window «Настройки»"
+        "why": "Windows and GNOME name an app's settings «Параметры» (their branches carry it); macOS titles the window «Настройки»"
       }
     ],
     "confidence": "high",
@@ -4680,12 +4683,24 @@
       "settings.listing.directorySortMode.disabledReason": "The single boolean setting is expressed as «параметр», not the Settings window.",
       "settings.mediaIndex.progress.kept": "Broader settings mean indexing coverage, explicitly named «охват».",
       "settings.mediaIndex.reclaim.line": "The indexing setting is described by its resulting coverage, «охват».",
-      "settings.sidebar.searchPlaceholder": "The Settings sidebar supplies the context; «Поиск…» fits the actual input at 125% text size, while «Поиск настроек…» exceeds its available width."
+      "settings.sidebar.searchPlaceholder": "The Settings sidebar supplies the context; «Поиск…» fits the actual input at 125% text size, while «Поиск настроек…» exceeds its available width.",
+      "errors.listing.serverRefused.explanation": "Windows branch: «никакая настройка на этом компьютере» is a setting on the PC in general, not Cmdr's window, so it keeps настройка.",
+      "errors.mount.unsupportedProtocol": "Windows branch: the server's own settings («в настройках сервера»), not Cmdr's window.",
+      "fileExplorer.pane.directConnectionBlockedByThisMacToast": "Windows branch: firewall settings («настройки брандмауэра»), not Cmdr's window.",
+      "servers.refusal.exportRefused": "Windows branch: the server's NFS settings («в настройках NFS на сервере»), not Cmdr's window.",
+      "servers.refusal.hostKeyRevoked": "Windows branch: the PC's SSH settings («в настройках SSH»), not Cmdr's window.",
+      "settings.ai.provider.localUnavailable": "Windows branch: «Your settings» is the user's saved configuration, not a pointer to the window, so it keeps «В настройках».",
+      "settings.dataWipe.description": "Windows branch: settings as stored data in a list of what gets wiped («настройки, сохраненные пароли…»), not the window."
     },
     "windows": {
       "chosen": "Параметры",
-      "accept": ["Параметр", "настро"],
-      "note": "The Windows Settings app is «Параметры» in Russian Windows (MS TBX Network & Internet → Сеть и Интернет, the Settings section); quote its paths as **Параметры > Сеть и Интернет**, **Параметры > Система > Память**. A server's or Cmdr's own settings stay настройки."
+      "accept": ["Параметр"],
+      "note": "Windows names an app's settings «Параметры» (MS TBX Settings, “The feature in an app that allows users to change its properties or behavior” → Параметры), and so does the Windows Settings app (paths **Параметры > Сеть и Интернет**). Cmdr's own window on Windows follows it: title «Параметры», prose «в параметрах», paths «Параметры > ИИ», button «Открыть параметры», sidebar «Разделы параметров». A single setting in prose may still be «настройка»."
+    },
+    "other": {
+      "chosen": "Настройки",
+      "accept": ["настро", "Параметр", "параметр", "Настроить Cmdr", "Настройка – Cmdr"],
+      "note": "Linux desktop branches name the window the way that desktop does: GNOME → Параметры (nautilus.po); KDE → window title «Настройка – Cmdr» (dolphin.po Configure @title:window → Настройка), menu «Настроить Cmdr…» (Configure… → Настроить…), pointers in prose «в окне «Настроить Cmdr»», paths «Настроить Cmdr > ИИ», button «Настроить Cmdr». Title and menu share the root as KDE's own Dolphin does. Other Linux desktops keep Настройки."
     }
   },
   "share-link": {
@@ -4772,8 +4787,6 @@
     "note": "A setting that stays on reads in the imperfective («Показывать …»), a one-off command in the perfective («Показать …»), as TC and Finder's settings do.",
     "proseAccept": ["покаж", "появ", "отображ", "уведомл"],
     "exceptions": {
-      "settings.appearance.tintLocal.description": "Panes showing a drive are «панели с …»; English's participle names no Show action.",
-      "settings.appearance.tintSmb.description": "Panes showing a drive are «панели с …»; English's participle names no Show action.",
       "settings.appearance.tintMtp.description": "Panes showing a drive are «панели с …»; English's participle names no Show action.",
       "settings.fileOperations.adbEnabled.description": "MTP can't show you → «недоступной через MTP»; no Show action.",
       "settings.fileExplorer.git.showStatusColumn.description": "A column showing status → «колонку состояния»; no Show action.",
@@ -5366,7 +5379,8 @@
     "sources": "Finder LocalizableMerged.json GROUP_SYSTEM_PREFS: System Settings → Системные настройки; Finder: Choose Apple menu > System Settings → Выберите меню Apple > «Системные настройки»",
     "note": "Usually a runtime placeholder; Finder quotes the app name in prose, so keep the case-bearing words outside the quotes.",
     "exceptions": {
-      "settings.appearance.themeColorSwatchAria": "The Linux branch names the desktop's own settings generically (настройки системы), not the macOS app."
+      "settings.appearance.themeColorSwatchAria": "The Linux branch names the desktop's own settings generically (настройки системы), not the macOS app.",
+      "shortcuts.conflict.takenByLinuxDesktops": "The linuxKde branch names KDE Plasma's System Settings as KDE ru names it, «Параметры системы» (ru dolphin.po), not the macOS app."
     },
     "other": {
       "chosen": "настройки системы",
@@ -5603,7 +5617,12 @@
       }
     ],
     "confidence": "high",
-    "sources": "Live macOS Photos IPXMain: thumbnails → миниатюры; frameworks: Thumbnail → Миниатюра; MS: thumbnail → эскиз; DC, Thunar: Thumbnails → Эскизы; TC menu: Просмотр эскизов"
+    "sources": "Live macOS Photos IPXMain: thumbnails → миниатюры; frameworks: Thumbnail → Миниатюра; MS: thumbnail → эскиз; DC, Thunar: Thumbnails → Эскизы; TC menu: Просмотр эскизов",
+    "windows": {
+      "chosen": "эскиз",
+      "accept": ["эскиз"],
+      "note": "Windows branch: Microsoft's word (RUSSIAN.tbx thumbnail → эскиз), as in settings.fileOperations.osJunkFiles.label."
+    }
   },
   "time-ago": {
     "chosen": "назад",
@@ -6251,7 +6270,12 @@
       }
     ],
     "confidence": "high",
-    "sources": "MS: write (transfer information to a storage device) → записывать / запись; Thunar: Writing data to device → Запись данных на устройство; DC: Write → Запись; Finder: Writing track ^0 → Запись дорожки ^0"
+    "sources": "MS: write (transfer information to a storage device) → записывать / запись; Thunar: Writing data to device → Запись данных на устройство; DC: Write → Запись; Finder: Writing track ^0 → Запись дорожки ^0",
+    "exceptions": {
+      "aboutThis.verdict.writing": "An AI writing text, not data landing on a drive → писать (ИИ пишет короткий комментарий…).",
+      "aboutThis.verdict.problem.noAnswer": "An AI writing text, not data landing on a drive → написать (ИИ ничего не написал).",
+      "settings.aboutThis.aiVerdict.description": "An AI writing sentences, not data landing on a drive → писать (ИИ пишет два-три предложения)."
+    }
   },
   "zip": {
     "chosen": "zip-архив",
@@ -6480,5 +6504,36 @@
     "accept": ["параметры безопасности", "согласован"],
     "confidence": "high",
     "sources": "the shipped macOS branch of fileExplorer.network.osMountFallback.negotiationInvalid"
+  },
+  "it-team": {
+    "chosen": "ИТ-отдел",
+    "accept": ["ИТ-"],
+    "forms": "your IT team → ваш ИТ-отдел; the IT team's policy → политика вашего ИТ-отдела",
+    "note": "No macOS or MS string names it; «ИТ-отдел» is the everyday Russian name and the catalog already says it (ai.managed.hostNotAllowed, ai.translateError.managed.body).",
+    "confidence": "tentative",
+    "sources": "Catalog: ai.managed.hostNotAllowed, ai.translateError.managed.body (В вашем ИТ-отделе подскажут…); no pile hit for IT team or IT administrator"
+  },
+  "macos-package": {
+    "chosen": "пакет",
+    "accept": ["пакет"],
+    "confidence": "high",
+    "sources": "macOS Finder LocalizableMerged N158 (Show Package Contents → Показать содержимое пакета)"
+  },
+  "usb-preferences": {
+    "chosen": "Параметры USB",
+    "accept": ["Параметры USB", "Настройки USB"],
+    "confidence": "tentative",
+    "sources": "no Android source in the pile; settings.fileOperations.mtpEnabled.description quotes «Параметры USB»",
+    "note": "Quote the label the user's phone shows; Russian Android may say «Настройки USB»."
+  },
+  "mac-os-extended": {
+    "chosen": "Mac OS Extended",
+    "confidence": "high",
+    "sources": "Disk Utility format menu: StorageKit Localizable.loctable, key HFS Not Journaled (verified on macOS 27.0.1 (26A434), plutil, 2026-11-19)"
+  },
+  "main-menu": {
+    "chosen": "Главное меню",
+    "confidence": "high",
+    "sources": "GNOME Nautilus and gnome-control-center (Main Menu)"
   }
 }

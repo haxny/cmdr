@@ -47,7 +47,8 @@ Manifest fields (`BundleManifest`):
   `cfg!(debug_assertions)` via `BuildMode::current()`. Forwarded to the api server so the
   Discord notification embed prefixes the title with `[DEV]` for debug-build reports,
   so triage can keep dev-run reports apart from real production traffic at a glance.
-- `appVersion`, `osVersion`, `arch`: build/platform identifiers.
+- `appVersion`, `osVersion`, `os`, `arch`: build/platform identifiers. `os` is `crate::platform::os_name()` (`macos`,
+  `windows`, `linux`), the api-server's `error_reports.os`; a manifest without it reads as this machine's OS.
 - `activeSettings`: settings snapshot via the `ResolvedSettings` struct, every field
   resolved to its effective value (`null` is never shipped). Includes `indexingEnabled`,
   `aiProvider`, `mcpEnabled`, `mcpPort`, `verboseLogging`, `maxLogStorageMb`,
@@ -60,7 +61,7 @@ Manifest fields (`BundleManifest`):
   (`ResolvedSettings::effective`, through `managed_policy::overlay`), so `aiProvider`,
   `errorReportsEnabled`, and `crashReportsEnabled` say what Cmdr ran with, as the heartbeat's config shape does.
 - `triageSettings`: about 20 hand-picked settings that change what Cmdr does (type-to-jump mode, conflict policy,
-  extension-change policy, SMB direct connection and encryption, network timeout mode, MTP/ADB, operation log, media
+  extension-change policy, SMB direct connection and encryption, network timeout, MTP/ADB, operation log, media
   index, plus language and theme), keyed by setting id, at their effective values: stored value under the
   organization's locks, else the FE-pushed registry default, else left out. Booleans, numbers, and enum tokens only
   (`is_shippable`). Decision/Why: a short list, not the heartbeat's whole config shape, because the same rich snapshot
@@ -146,7 +147,7 @@ recognize. Those older records still ship as-is: early beta, and new logs are wh
 
 ## Files
 
-- **`mod.rs`**: Public surface: types (`BundleKind`, `BundleScope`, `BundleManifest`, `ResolvedSettings`, `BuiltBundle`, `UploadResult`), constants (`FLOW_A_BUNDLE_CAP_MB`, `FLOW_B_BUNDLE_CAP_MB`), `generate_short_id`, `upload`, `save_bundle_to_disk` (debug), the `log_error!` macro, and the `log_level_overrides` + `settings_defaults` submodules. Re-exports `build_bundle` and `cap_bundle_to_mb` from the sibling modules. Also holds the cached-settings + log-level-snapshot helpers that both pipelines need. The OS-version string comes from the shared `crate::platform::os_version()` (also used by the crash reporter and the heartbeat).
+- **`mod.rs`**: Public surface: types (`BundleKind`, `BundleScope`, `BundleManifest`, `ResolvedSettings`, `BuiltBundle`, `UploadResult`), constants (`FLOW_A_BUNDLE_CAP_MB`, `FLOW_B_BUNDLE_CAP_MB`), `generate_short_id`, `upload`, `save_bundle_to_disk` (debug; writes the zip owner-only through `cmdr_fs::private_file`, like the preview), the `log_error!` macro, and the `log_level_overrides` + `settings_defaults` submodules. Re-exports `build_bundle` and `cap_bundle_to_mb` from the sibling modules. Also holds the cached-settings + log-level-snapshot helpers that both pipelines need. The OS-version string comes from the shared `crate::platform::os_version()` (also used by the crash reporter and the heartbeat).
 - **`bundle_builder.rs`**: The two build pipelines. `build_bundle` dispatches on scope; `build_bundle_streaming` (Flow A) tail-walks each log file and streams in-window records through a `CountingCursor`-backed `ZipWriter`, stopping at the cap; `build_bundle_legacy_window` (Flow B) reads each file in full, record-filters, and calls `build_zip`. Owns `PreparedFile`, `CountingCursor`, `zip_dt`, and `load_and_filter_log_file`.
 - **`bundle_capper.rs`**: `cap_bundle_to_mb` plus its helpers (`split_into_lines`, `take_tail`, `pick_tail_within_budget`, `read_entry_with_mtime`). Trims log content from the head of the newest file and preserves at least `MIN_TAIL_LINES_OF_NEWEST_FILE` (50) lines of the newest file even if it pushes ~10% over the cap.
 - **`tail_walker.rs`**: Reads a log file from the END backward in 64 KB chunks, yields lines newest-first, stops at the timestamp cutoff. Handles long lines that span multiple chunks, lines without leading timestamps (panic continuations), and CRLF defensively. Also owns the leading-timestamp parser shared by the walker and the legacy window filter.

@@ -14,18 +14,19 @@
 //! - **The sources are bound** to the fingerprints preflight captured, the way
 //!   every other approved operation is (`source_binding.rs`).
 
-use std::path::{Path, PathBuf};
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use super::plan::{RenamePlanStep, build_execution_plan, spelled_destinations};
-use super::{BulkRenameRow, RenameStartError};
+use super::{BulkRenameRow, RenameStartError, folder_of};
 use crate::event_sinks::OperationEventSink;
 use crate::routed_writes::{first_routed, routed_transfer_refusal};
 use crate::source_binding::ExpectedSources;
+use crate::transfer::volume::label_of;
 use crate::transfer::volume::{PathRole, unregistered_volume_error};
 use crate::types::{ConflictResolution, HomeFolderAction, ReadOnlySide, VolumeCopyConfig, WriteOperationStartResult};
 use cmdr_fs::log_private::LogPrivate;
-use cmdr_fs::twin_path;
 use cmdr_fs::volume::{RenameWork, Volume};
 use cmdr_operation_log::types::Initiator;
 
@@ -57,6 +58,15 @@ impl crate::Operations {
         rows: Vec<BulkRenameRow>,
         initiator: Initiator,
     ) -> Result<RenamesStarted, RenameStartError> {
+        // `x/link/` names the link, ❌ never its target (`wire_paths.rs`).
+        let rows: Vec<BulkRenameRow> = rows
+            .into_iter()
+            .map(|row| BulkRenameRow {
+                source: crate::wire_paths::owned_without_trailing_separators(row.source),
+                destination: crate::wire_paths::owned_without_trailing_separators(row.destination),
+                ..row
+            })
+            .collect();
         // A rename inside a `.zip` or a repo's `.git/<category>/` trees would act on the
         // drive underneath, which the route serves read-only. Source and destination
         // share one folder, so the refusal names the source side.
@@ -67,11 +77,16 @@ impl crate::Operations {
         if let Some(error) = self.home_folder_guard(&volume_id, &sources, HomeFolderAction::Rename) {
             return Err(RenameStartError::Engine { error });
         }
-        let touched: Vec<&Path> = rows
+        let touched: Vec<std::borrow::Cow<'_, AppPath>> = rows
             .iter()
-            .flat_map(|row| [row.source.as_path(), row.destination.as_path()])
+            .flat_map(|row| {
+                [
+                    crate::wire_paths::seam_path(&row.source),
+                    crate::wire_paths::seam_path(&row.destination),
+                ]
+            })
             .collect();
-        if let Some((routed, _)) = first_routed(self.host(), &volume_id, touched).await {
+        if let Some((routed, _)) = first_routed(self.host(), &volume_id, &touched).await {
             return Err(RenameStartError::Engine {
                 error: routed_transfer_refusal(&routed, ReadOnlySide::Source),
             });
@@ -108,7 +123,8 @@ impl crate::Operations {
 /// about is left to the executor, which refuses it on its own terms.
 async fn any_rename_copies(volume: &dyn Volume, rows: &[BulkRenameRow]) -> bool {
     for chunk in rows.chunks(RENAME_WORK_CONCURRENCY) {
-        let answers = futures_util::future::join_all(chunk.iter().map(|row| volume.rename_work(&row.source))).await;
+        let sources: Vec<_> = chunk.iter().map(|row| AppPath::legacy_unchecked(&row.source)).collect();
+        let answers = futures_util::future::join_all(sources.iter().map(|source| volume.rename_work(source))).await;
         if answers
             .iter()
             .any(|work| matches!(work, Ok(RenameWork::CopyThenDelete)))
@@ -132,16 +148,12 @@ impl crate::Operations {
     ) -> Result<RenamesStarted, RenameStartError> {
         if rows
             .iter()
-            .any(|row| twin_path::folder_of(&row.source) != twin_path::folder_of(&row.destination))
+            .any(|row| folder_of(&row.source) != folder_of(&row.destination))
         {
             return Err(RenameStartError::NotInOneFolder);
         }
         let rows = spelled_destinations(volume, rows);
-        let Some(parent) = rows
-            .first()
-            .and_then(|row| twin_path::folder_of(&row.source))
-            .map(Path::to_path_buf)
-        else {
+        let Some(parent) = rows.first().and_then(|row| folder_of(&row.source)) else {
             return Err(RenameStartError::NothingToRename);
         };
         let (renames, left_out) = move_order(&rows);
@@ -182,7 +194,7 @@ impl crate::Operations {
 
 /// What a batch moves, in order, as `(source, new name)`, and which rows a
 /// cycle kept out. No-op rows (a name that doesn't change) move nowhere.
-fn move_order(rows: &[BulkRenameRow]) -> (Vec<(PathBuf, String)>, Vec<usize>) {
+fn move_order(rows: &[BulkRenameRow]) -> (Vec<(AppPathBuf, String)>, Vec<usize>) {
     let active = vec![true; rows.len()];
     let mut moves = Vec::with_capacity(rows.len());
     let mut left_out = Vec::new();
@@ -190,11 +202,15 @@ fn move_order(rows: &[BulkRenameRow]) -> (Vec<(PathBuf, String)>, Vec<usize>) {
         match step {
             RenamePlanStep::Direct(index) | RenamePlanStep::CaseOnly(index) => {
                 let row = &rows[index];
-                let Some(name) = row.destination.file_name() else {
+                // The app path's own last name: a POSIX volume's `a\b.txt` is one name on
+                // every host, where Windows' `Path` read it as `b.txt`.
+                let Some(name) = label_of(&crate::wire_paths::seam_path(&row.destination)) else {
                     left_out.push(index);
                     continue;
                 };
-                moves.push((row.source.clone(), name.to_string_lossy().into_owned()));
+                // The move start's one crossing for a row, until `BulkRenameRow` is typed.
+                let source = crate::wire_paths::seam_path(&row.source).into_owned();
+                moves.push((source, name));
             }
             RenamePlanStep::Cycle(indices) => left_out.extend(indices),
         }
@@ -204,6 +220,8 @@ fn move_order(rows: &[BulkRenameRow]) -> (Vec<(PathBuf, String)>, Vec<usize>) {
 
 #[cfg(test)]
 mod tests {
+    use cmdr_fs::app_path;
+
     use super::*;
     use crate::source_binding::{RemoteContent, SourceFingerprint};
 
@@ -226,8 +244,8 @@ mod tests {
         assert_eq!(
             moves,
             vec![
-                (PathBuf::from("/d/b"), "c".to_string()),
-                (PathBuf::from("/d/a"), "b".to_string()),
+                (app_path!("/d/b").to_owned(), "c".to_string()),
+                (app_path!("/d/a").to_owned(), "b".to_string()),
             ]
         );
         assert!(left_out.is_empty());
@@ -243,8 +261,27 @@ mod tests {
             row("4", "/d/old", "/d/new"),
         ];
         let (moves, mut left_out) = move_order(&rows);
-        assert_eq!(moves, vec![(PathBuf::from("/d/old"), "new".to_string())]);
+        assert_eq!(moves, vec![(app_path!("/d/old").to_owned(), "new".to_string())]);
         left_out.sort_unstable();
         assert_eq!(left_out, vec![0, 1]);
+    }
+
+    /// A POSIX volume's `\` is a name character on every host: the new name is the whole
+    /// `x\b`, and the folder the move lands in is `/d`, where Windows' `Path` read `b` in
+    /// `/d/x`.
+    #[test]
+    fn a_backslash_name_moves_as_one_name_in_its_own_folder() {
+        for name in ["x\\b", "foo\\..", "..\\bar", "a:b", "trail.", "trail ", "C:\\x"] {
+            let rows = vec![row("1", "/d/x\\a", &format!("/d/{name}"))];
+            let (moves, left_out) = move_order(&rows);
+            assert_eq!(
+                moves,
+                vec![(app_path!("/d/x\\a").to_owned(), name.to_string())],
+                "{name:?}"
+            );
+            assert!(left_out.is_empty());
+            assert_eq!(folder_of(&rows[0].source), Some(PathBuf::from("/d")));
+            assert_eq!(folder_of(&rows[0].destination), Some(PathBuf::from("/d")), "{name:?}");
+        }
     }
 }

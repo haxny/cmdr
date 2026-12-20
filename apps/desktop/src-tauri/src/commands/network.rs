@@ -7,8 +7,10 @@ use crate::network::{
 };
 
 use crate::network::os_mount_notice::FallbackNotice;
+use crate::network::smb_account_ladder;
 use crate::network::smb_connect_directly::{self, UpgradeResult};
 use crate::network::smb_direct_switch::{self, DirectConnectionSwitch};
+use crate::network::smb_share_parent::{self, ShareParent};
 use crate::network::smb_upgrade::register_smb_volume;
 
 /// Gets every host discovery knows, including ones a stopped browse found: the
@@ -84,134 +86,6 @@ pub async fn resolve_host(host_id: String) -> Option<NetworkHost> {
     update_host_resolution(&host_id, hostname, ip_address)
 }
 
-/// Lists shares available on a network host.
-///
-/// Returns cached results if available, otherwise queries the host.
-/// Attempts guest access first; returns an error if authentication is required.
-///
-/// # Arguments
-/// * `host_id` - Unique identifier for the host (used for caching)
-/// * `hostname` - Hostname to connect to (for example, "TEST_SERVER.local")
-/// * `ip_address` - Optional resolved IP address (preferred over hostname for reliability)
-/// * `port` - SMB port (default 445, but Docker containers may use different ports)
-/// * `timeout_ms` - Optional timeout in milliseconds (default: 15000)
-/// * `cache_ttl_ms` - Optional cache TTL in milliseconds (default: 30000)
-#[tauri::command]
-#[specta::specta]
-#[allow(
-    clippy::too_many_arguments,
-    reason = "Tauri command requires all parameters to be top-level"
-)]
-pub async fn list_shares_on_host(
-    host_id: String,
-    hostname: String,
-    ip_address: Option<String>,
-    port: u16,
-    timeout_ms: Option<u64>,
-    cache_ttl_ms: Option<u64>,
-    app_handle: tauri::AppHandle,
-) -> Result<ShareListResult, ShareListError> {
-    let (guest, account) = account_listing_for(&app_handle, &hostname, ip_address.as_deref(), port);
-    let credentials = account.as_ref().map(|c| (c.username.as_str(), c.password.as_str()));
-    let result = smb_client::list_shares(
-        &host_id,
-        &hostname,
-        ip_address.as_deref(),
-        port,
-        credentials,
-        guest,
-        timeout_ms,
-        cache_ttl_ms,
-    )
-    .await;
-    // The account's password is this session's copy of a saved entry.
-    log_sign_in_refusal(&hostname, port, credentials, CredentialSource::Saved, &result);
-    result
-}
-
-/// How a listing that got no credentials signs in: guest first, unless the person set
-/// an account for this host, in which case as that account with the password this
-/// session already read (`keychain::cached_credentials`, ❌ never a Keychain read), or
-/// not at all (`AuthRequired`, which the frontend takes to the Keychain and the sheet).
-///
-/// ❗ Without the cached leg, "Sign in as…" didn't stick: the next background listing
-/// had no password to offer and came back as nothing, where it used to come back guest.
-fn account_listing_for(
-    app: &tauri::AppHandle,
-    hostname: &str,
-    ip_address: Option<&str>,
-    port: u16,
-) -> (smb_client::GuestAttempt, Option<SmbCredentials>) {
-    use crate::network::server_identity::{SmbServer, smb_server};
-
-    let typed = manual_servers::typed_username(app, &SmbServer::new(hostname, port))
-        .or_else(|| ip_address.and_then(|ip| manual_servers::typed_username(app, &SmbServer::new(ip, port))));
-    let Some(username) = typed else {
-        return (smb_client::GuestAttempt::Try, None);
-    };
-    let cached = std::iter::once(hostname)
-        .chain(ip_address)
-        .find_map(|name| keychain::cached_credentials(&smb_server(name, port)))
-        .filter(|creds| creds.username == username);
-    (smb_client::GuestAttempt::Skip, cached)
-}
-
-/// Whether a listing of this host may try guest: not when the person typed an
-/// account for it (`manual_servers::typed_username`), by either name it goes by.
-fn guest_attempt_for(
-    app: &tauri::AppHandle,
-    hostname: &str,
-    ip_address: Option<&str>,
-    port: u16,
-) -> smb_client::GuestAttempt {
-    use crate::network::server_identity::SmbServer;
-
-    let typed = manual_servers::typed_username(app, &SmbServer::new(hostname, port))
-        .or_else(|| ip_address.and_then(|ip| manual_servers::typed_username(app, &SmbServer::new(ip, port))));
-    if typed.is_some() {
-        smb_client::GuestAttempt::Skip
-    } else {
-        smb_client::GuestAttempt::Try
-    }
-}
-
-/// Prefetches shares for a host, so its share list is cached by the time someone opens it.
-/// Same as list_shares_on_host but designed for prefetching - errors are silently ignored.
-/// Returns immediately if shares are already cached.
-///
-/// Listing signs in to the host (as a guest, where it lets one in), so the frontend calls
-/// this for servers the user saved, only while a Servers view is on screen, and never for
-/// one that was only discovered.
-#[tauri::command]
-#[specta::specta]
-#[allow(
-    clippy::too_many_arguments,
-    reason = "Tauri command requires all parameters to be top-level"
-)]
-pub async fn prefetch_shares(
-    host_id: String,
-    hostname: String,
-    ip_address: Option<String>,
-    port: u16,
-    timeout_ms: Option<u64>,
-    cache_ttl_ms: Option<u64>,
-    app_handle: tauri::AppHandle,
-) {
-    // Fire and forget - we don't care about the result for prefetching
-    let (guest, account) = account_listing_for(&app_handle, &hostname, ip_address.as_deref(), port);
-    let _ = smb_client::list_shares(
-        &host_id,
-        &hostname,
-        ip_address.as_deref(),
-        port,
-        account.as_ref().map(|c| (c.username.as_str(), c.password.as_str())),
-        guest,
-        timeout_ms,
-        cache_ttl_ms,
-    )
-    .await;
-}
-
 // --- Known Shares Commands ---
 
 use crate::network::known_shares::{
@@ -239,7 +113,7 @@ pub fn update_known_share(
         server_name,
         share_name,
         protocol: "smb".to_string(),
-        last_connected_at: chrono::Utc::now().to_rfc3339(),
+        last_connected_at: crate::timestamps::now_rfc3339(),
         last_connection_mode,
         last_known_auth_options,
         username,
@@ -263,13 +137,17 @@ pub fn update_known_share(
 ///
 /// ❗ The account the person TYPED for this host (the add or edit sheet) wins over the
 /// share history: it is a stated preference, where the history is only who signed in
-/// last, and Edit is where it changes.
+/// last, and Edit is where it changes. It's looked up where the host is dialed
+/// (`dialable_server_of`), where "Sign in as…" saves it, else under its name when that is
+/// an address (a mounted share's upgrade knows only `host` or `host:port`); the share
+/// history by its name.
 #[tauri::command]
 #[specta::specta]
-pub fn get_username_hint(server_name: String, app_handle: tauri::AppHandle) -> Option<String> {
-    // `server_name` is the discovery name, which spells the port off 445 (`localhost:11482`).
-    let server = crate::network::server_identity::SmbServer::from_name(&server_name);
-    manual_servers::typed_username(&app_handle, &server).or_else(|| known_shares::get_username_hint(&server_name))
+pub fn get_username_hint(host: NetworkHost, app_handle: tauri::AppHandle) -> Option<String> {
+    manual_servers::dialable_server_of(&host)
+        .or_else(|| manual_servers::dialable_name(&host.name))
+        .and_then(|server| manual_servers::typed_username(&app_handle, &server))
+        .or_else(|| known_shares::get_username_hint(&host.name))
 }
 
 // --- Keychain Commands ---
@@ -287,14 +165,6 @@ pub fn save_smb_credentials(
     password: String,
 ) -> Result<(), KeychainError> {
     keychain::save_credentials(&server, share.as_deref(), &username, &password)
-}
-
-/// Retrieves SMB credentials from the Keychain.
-/// Returns the stored username and password if found.
-#[tauri::command]
-#[specta::specta]
-pub fn get_smb_credentials(server: String, share: Option<String>) -> Result<SmbCredentials, KeychainError> {
-    keychain::get_credentials(&server, share.as_deref())
 }
 
 /// Whether a server-level password was already read this session, from the
@@ -366,12 +236,31 @@ pub async fn list_shares_with_credentials(
         ip_address.as_deref(),
         port,
         credentials,
-        guest_attempt_for(&app_handle, &hostname, ip_address.as_deref(), port),
+        smb_account_ladder::guest_attempt_for(&app_handle, &hostname, ip_address.as_deref(), port),
         timeout_ms,
         cache_ttl_ms,
     )
     .await;
     log_sign_in_refusal(&hostname, port, credentials, credential_source, &result);
+    // ❗ The account the sheet just proved is the server's session credential, Remember
+    // or not: the pane's re-list and the mount that follows sign in as it.
+    if let (Ok(_), Some((username, password))) = (&result, credentials) {
+        let proved = SmbCredentials {
+            username: username.to_string(),
+            password: password.to_string(),
+        };
+        let hosts = crate::network::share_list_volume::app_known_hosts(&app_handle);
+        let names = crate::network::share_list_sign_in::names_for_sheet_answer(
+            &hosts,
+            &host_id,
+            &hostname,
+            ip_address.as_deref(),
+            port,
+        );
+        for name in names {
+            keychain::remember_for_session(&name, proved.clone());
+        }
+    }
     result
 }
 
@@ -394,8 +283,11 @@ use crate::network::os_mount::{self, MountError, MountResult};
 /// # Arguments
 /// * `server` - Server hostname or IP address
 /// * `share` - Name of the share to mount
-/// * `username` - Optional username for authentication
-/// * `password` - Optional password for authentication
+/// * `username` - Optional username for authentication (a sheet's answer, which
+///   becomes the server's session credential once the mount proves it)
+/// * `password` - Optional password for authentication. With neither, the mount
+///   signs in as the server's session credential, else its stored password, read
+///   at most once per session (`network::share_list_sign_in::mount_with_session`)
 /// * `port` - SMB port (default 445)
 /// * `timeout_ms` - Optional timeout in milliseconds (default: 20000)
 /// * `host_name` - The name the person knows the server by (the discovery list's
@@ -427,22 +319,52 @@ pub async fn mount_network_share(
     timeout_ms: Option<u64>,
     host_name: Option<String>,
     attempt_id: Option<String>,
+    app_handle: tauri::AppHandle,
 ) -> Result<MountResult, MountError> {
     let actual_port = port.unwrap_or(445);
     // ❗ Before the mount: a move of this server landing while the mount is out must
     // keep it from saving the old address again (`remember_mount_since`).
     let set_out = crate::network::connect_wiring::DialTicket::now();
     let (cancel, _filed) = crate::network::file_mount_attempt(attempt_id.as_deref());
-    let result = os_mount::mount_share(
-        server.clone(),
-        share.clone(),
-        username.clone(),
-        password.clone(),
-        actual_port,
-        timeout_ms,
-        &cancel,
-    )
-    .await?;
+    let mount = |credentials: Option<SmbCredentials>| {
+        let (username, password) = credentials.map(|c| (c.username, c.password)).unzip();
+        os_mount::mount_share(
+            server.clone(),
+            share.clone(),
+            username,
+            password,
+            actual_port,
+            timeout_ms,
+            &cancel,
+        )
+    };
+    // No credentials from the frontend: the server's session credential, else its one
+    // stored read (`network::share_list_sign_in`). Sent ones are a sheet's answer, which
+    // becomes the session credential once the mount proves it.
+    let (result, username, password) = match (username, password) {
+        (Some(username), Some(password)) => {
+            let offered = SmbCredentials { username, password };
+            let names =
+                crate::network::share_list_sign_in::mount_session_names(&server, host_name.as_deref(), actual_port);
+            let result = crate::network::share_list_sign_in::mount_with_sheet_answer(offered.clone(), &names, |c| {
+                mount(Some(c))
+            })
+            .await?;
+            (result, Some(offered.username), Some(offered.password))
+        }
+        _ => {
+            let (result, used) = crate::network::share_list_sign_in::mount_with_session(
+                &app_handle,
+                &server,
+                host_name.as_deref(),
+                actual_port,
+                mount,
+            )
+            .await?;
+            let (username, password) = used.map(|c| (c.username, c.password)).unzip();
+            (result, username, password)
+        }
+    };
 
     // Try to establish a direct smb2 connection and register as SmbVolume.
     // If this fails, the FSEvents watcher will register a LocalPosixVolume
@@ -505,6 +427,25 @@ pub async fn set_smb_direct_connection_enabled(volume_id: String, enabled: bool)
     smb_direct_switch::set_direct_connection_for(&volume_id, enabled).await
 }
 
+/// Where `..` in the top folder of the SMB share behind `volume_id` leads (the server
+/// and its name), plus the share's own "Show “..”" choice, or `None` when no SMB
+/// share is behind it. See `network::smb_share_parent`.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_smb_share_parent(volume_id: String) -> Option<ShareParent> {
+    smb_share_parent::share_parent_of(&volume_id)
+}
+
+/// Saves the "Show “..”" choice for the SMB share behind `volume_id`, measured against
+/// `default_show` (the `network.showShareParentRow` setting): a choice matching it
+/// clears the share's override. `false` when no SMB share is behind it, and nothing
+/// was saved.
+#[tauri::command]
+#[specta::specta]
+pub async fn set_smb_share_parent_row(volume_id: String, show: bool, default_show: bool) -> bool {
+    smb_share_parent::set_parent_row_of(&volume_id, show, default_show)
+}
+
 // Per-drive indexing enable/disable/rescan lives in `commands/indexing.rs` as a
 // single drive-type-agnostic surface (`enable_drive_index` / `disable_drive_index`
 // / `rescan_drive_index`), so the freshness UX drives any drive (local or SMB)
@@ -546,6 +487,39 @@ pub async fn upgrade_to_smb_volume_using_saved_password(volume_id: String) -> Up
     smb_connect_directly::connect_directly_with_system_saved_password(&volume_id).await
 }
 
+/// Proof that a person's action sent the call that reads the password macOS saved (the
+/// consent dialog it raises would be a surprise anywhere else). ❗ Its field is private to
+/// this module, so only the commands below can mint one: a background thread, a prefetch,
+/// an upgrade sweep, or a launch path has none to pass to
+/// `network::system_saved_password::read_once`.
+pub struct PersonAsked(());
+
+/// The account macOS saved a password under for `host`'s server, and whether that password
+/// may still be tried this run, for the share list's sign-in sheet: it pre-fills the
+/// username and decides whether to offer "Use the password macOS saved". Attributes only:
+/// ❌ never raises the consent dialog. `None` off macOS, or when nothing is saved.
+#[tauri::command]
+#[specta::specta]
+pub async fn system_saved_smb_account(
+    host: NetworkHost,
+) -> Option<crate::network::system_saved_password::SystemSavedAccount> {
+    crate::network::system_saved_password::account_for(&host).await
+}
+
+/// Lists `host`'s shares with the password macOS saved for its server, for a person who
+/// opened a share list that needs a sign-in Cmdr has none of its own for, or who pressed
+/// "Use the password macOS saved". Raises the consent dialog, at most once per server per
+/// run. `Ok(None)`: nothing to try (none saved, denied, or already asked).
+#[tauri::command]
+#[specta::specta]
+pub async fn list_shares_with_system_saved_password(
+    host: NetworkHost,
+    app_handle: tauri::AppHandle,
+) -> Result<Option<ShareListResult>, ShareListError> {
+    let asked = PersonAsked(());
+    crate::network::share_list_sign_in::list_with_system_saved_password(&app_handle, &asked, &host).await
+}
+
 // --- Disconnect Command ---
 
 /// Unmounts all SMB shares mounted from `host`, answering the mount paths that went.
@@ -558,7 +532,7 @@ pub async fn upgrade_to_smb_volume_using_saved_password(volume_id: String) -> Up
 /// port would take another server's mounts on the same machine.
 #[tauri::command]
 #[specta::specta]
-pub async fn disconnect_network_host(host: NetworkHost) -> Result<Vec<String>, String> {
+pub async fn disconnect_network_host(host: NetworkHost) -> Vec<String> {
     use cmdr_fs::deadline::blocking_with_timeout;
     use std::time::Duration;
 
@@ -568,12 +542,21 @@ pub async fn disconnect_network_host(host: NetworkHost) -> Result<Vec<String>, S
     smb_client::invalidate_cache(&host.id);
 
     let targets = crate::network::server_identity::smb_servers_of(&host);
-    let result = blocking_with_timeout(Duration::from_secs(15), vec![], move || {
+    blocking_with_timeout(Duration::from_secs(15), vec![], move || {
         os_mount::unmount_smb_shares_from_host(&targets)
     })
-    .await;
+    .await
+}
 
-    Ok(result)
+/// Whether a share from `host` is mounted, found the way [`disconnect_network_host`] finds what
+/// to unmount: the kernel's mount table snapshot (`statfs`-free, so it can't stall), matched by
+/// every name the host dials on its port. What a Servers row's menu asks before it offers
+/// Disconnect, so the item never answers "no mounted shares". Reads no password.
+#[tauri::command]
+#[specta::specta]
+pub fn smb_host_has_mounts(host: NetworkHost) -> bool {
+    use crate::network::server_identity::{smb_mounts_from, smb_servers_of};
+    !smb_mounts_from(&smb_servers_of(&host)).is_empty()
 }
 
 /// Disconnects a single SMB volume by tearing down its OS mount.
@@ -624,14 +607,24 @@ pub async fn connect_to_server(
     manual_servers::add_manual_server(&address, &details, reachability, &app_handle).await
 }
 
-/// Sets the account the SMB server `server_name` (its discovery name, `host` or
-/// `host:port`) is used with: "Sign in as…" in its share list, or `None` for guest.
-/// The same preference a typed username is, so the listing stops trying guest and
-/// signs in as it. Answers whether the store could be written.
+/// Sets the account the SMB server `host` is used with: "Sign in as…" in its share
+/// list, or `None` for guest. The same preference a typed username is, so the listing
+/// stops trying guest and signs in as it. Answers whether the store could be written.
+///
+/// ❗ Saved at the address the host is dialed at (`dialable_server_of`: its hostname or
+/// IP, on its port), ❌ never its name: a discovered host's name is its Bonjour display
+/// name (`SMB Test (Auth)`), which no dial can reach. An unresolved host saves nothing.
 #[tauri::command]
 #[specta::specta]
-pub fn set_smb_account_preference(server_name: String, username: Option<String>, app_handle: tauri::AppHandle) -> bool {
-    let server = crate::network::server_identity::SmbServer::from_name(&server_name);
+pub fn set_smb_account_preference(host: NetworkHost, username: Option<String>, app_handle: tauri::AppHandle) -> bool {
+    let Some(server) = manual_servers::dialable_server_of(&host) else {
+        log::warn!(
+            target: "network::manual_servers",
+            "Not saving an account for {:?}: discovery hasn't resolved its address",
+            cmdr_fs::log_private::LogPrivate::host(&host.name)
+        );
+        return false;
+    };
     let set = manual_servers::set_account(&server, username.as_deref(), &app_handle);
     if set {
         crate::volume_broadcast::emit_volumes_changed();

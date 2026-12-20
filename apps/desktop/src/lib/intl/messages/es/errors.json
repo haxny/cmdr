@@ -755,6 +755,18 @@
   "@errors.listing.archiveUnreadable.suggestion": {
     "sourceHash": "67b7e70"
   },
+  "errors.listing.nestedArchive.title": "Cmdr aún no puede abrir archivos comprimidos dentro de otros",
+  "@errors.listing.nestedArchive.title": {
+    "sourceHash": "7ede157"
+  },
+  "errors.listing.nestedArchive.explanation": "Este archivo está dentro de otro archivo comprimido. Cmdr abre los archivos comprimidos que están en una unidad o en un servidor, y abrir los que están dentro de otros archivos comprimidos aún está en la lista de pendientes.",
+  "@errors.listing.nestedArchive.explanation": {
+    "sourceHash": "e838896"
+  },
+  "errors.listing.nestedArchive.suggestion": "Cópialo de este archivo comprimido a una carpeta y luego abre la copia.",
+  "@errors.listing.nestedArchive.suggestion": {
+    "sourceHash": "11d55a6"
+  },
   "errors.listing.archiveNeedsPassword.title": "Este archivo comprimido necesita una contraseña",
   "@errors.listing.archiveNeedsPassword.title": {
     "sourceHash": "d6d0ad4"
@@ -1551,7 +1563,7 @@
   },
   "errors.write.nameTooLong.message": "El nombre del archivo es demasiado largo para el destino.",
   "@errors.write.nameTooLong.message": {
-    "sourceHash": "03258f0"
+    "sourceHash": "91a01a0"
   },
   "errors.write.nameTooLong.suggestion": "Prueba a renombrar el archivo con un nombre más corto.",
   "@errors.write.nameTooLong.suggestion": {
@@ -1631,7 +1643,7 @@
   },
   "errors.write.invalidName.title": "Nombre de archivo no válido",
   "@errors.write.invalidName.title": {
-    "sourceHash": "1fb1e45"
+    "sourceHash": "0af3e69"
   },
   "errors.write.invalidName.message": "{path} tiene un nombre que el destino no puede guardar.",
   "@errors.write.invalidName.message": {
@@ -1669,6 +1681,10 @@
   "@errors.write.trashRefused.message.noTrashForVolume": {
     "sourceHash": "07e7834"
   },
+  "errors.write.trashRefused.message.inUse": "Cmdr ha dejado en su sitio {count} de los elementos que has elegido porque otra app los tiene abiertos.",
+  "@errors.write.trashRefused.message.inUse": {
+    "sourceHash": "133593e"
+  },
   "errors.write.trashRefused.message.other": "{platform, select, macos {macOS no ha movido a la papelera {count} de los elementos que has elegido.} windows {Windows no ha movido a la Papelera de reciclaje {count} de los elementos que has elegido.} other {Cmdr no ha podido mover a la papelera {count} de los elementos que has elegido.}}",
   "@errors.write.trashRefused.message.other": {
     "sourceHash": "cdd735e"
@@ -1689,13 +1705,13 @@
   "@errors.write.trashRefused.suggestion.ownedByAnotherUser": {
     "sourceHash": "b2708c6"
   },
-  "errors.write.trashRefused.suggestion.trashNotWritableWithKey": "{platform, select, macos {Esto puede pasar cuando cambian los permisos de la carpeta de la papelera, por ejemplo, después de pasarte a un Mac nuevo. Aun así puedes eliminar los elementos permanentemente con {deletePermanentlyKey}.} windows {Esto puede pasar cuando cambian los permisos de la Papelera de reciclaje, por ejemplo, después de pasarte a un PC nuevo. Aun así puedes eliminar los elementos permanentemente con {deletePermanentlyKey}.} other {Esto puede pasar cuando cambian los permisos de la carpeta de la papelera, por ejemplo, después de pasarte a un ordenador nuevo. Aun así puedes eliminar los elementos permanentemente con {deletePermanentlyKey}.}}",
+  "errors.write.trashRefused.suggestion.trashNotWritableWithKey": "{platform, select, macos {Esto puede pasar cuando cambian los permisos de la carpeta de la papelera, por ejemplo, después de pasarte a un Mac nuevo. Para arreglarlo, vuelve a hacer que tu cuenta de usuario sea la propietaria de la carpeta de la papelera, con acceso de lectura y escritura. En el disco principal de tu Mac, es la carpeta oculta .Trash de tu carpeta de inicio. Aun así puedes eliminar los elementos permanentemente con {deletePermanentlyKey}.} windows {Esto puede pasar cuando cambian los permisos de la Papelera de reciclaje, por ejemplo, después de pasarte a un PC nuevo. Aun así puedes eliminar los elementos permanentemente con {deletePermanentlyKey}.} other {Esto puede pasar cuando cambian los permisos de la carpeta de la papelera, por ejemplo, después de pasarte a un ordenador nuevo. Para arreglarlo, vuelve a hacer que tu cuenta de usuario sea la propietaria de la carpeta de la papelera, con acceso de lectura y escritura. Aun así puedes eliminar los elementos permanentemente con {deletePermanentlyKey}.}}",
   "@errors.write.trashRefused.suggestion.trashNotWritableWithKey": {
-    "sourceHash": "0025847"
+    "sourceHash": "d7766ac"
   },
-  "errors.write.trashRefused.suggestion.trashNotWritableWithoutKey": "{platform, select, macos {Esto puede pasar cuando cambian los permisos de la carpeta de la papelera, por ejemplo, después de pasarte a un Mac nuevo. Aun así puedes eliminar los elementos con el comando Eliminar permanentemente.} windows {Esto puede pasar cuando cambian los permisos de la Papelera de reciclaje, por ejemplo, después de pasarte a un PC nuevo. Aun así puedes eliminar los elementos con el comando Eliminar permanentemente.} other {Esto puede pasar cuando cambian los permisos de la carpeta de la papelera, por ejemplo, después de pasarte a un ordenador nuevo. Aun así puedes eliminar los elementos con el comando Eliminar permanentemente.}}",
+  "errors.write.trashRefused.suggestion.trashNotWritableWithoutKey": "{platform, select, macos {Esto puede pasar cuando cambian los permisos de la carpeta de la papelera, por ejemplo, después de pasarte a un Mac nuevo. Para arreglarlo, vuelve a hacer que tu cuenta de usuario sea la propietaria de la carpeta de la papelera, con acceso de lectura y escritura. En el disco principal de tu Mac, es la carpeta oculta .Trash de tu carpeta de inicio. Aun así puedes eliminar los elementos con el comando Eliminar permanentemente.} windows {Esto puede pasar cuando cambian los permisos de la Papelera de reciclaje, por ejemplo, después de pasarte a un PC nuevo. Aun así puedes eliminar los elementos con el comando Eliminar permanentemente.} other {Esto puede pasar cuando cambian los permisos de la carpeta de la papelera, por ejemplo, después de pasarte a un ordenador nuevo. Para arreglarlo, vuelve a hacer que tu cuenta de usuario sea la propietaria de la carpeta de la papelera, con acceso de lectura y escritura. Aun así puedes eliminar los elementos con el comando Eliminar permanentemente.}}",
   "@errors.write.trashRefused.suggestion.trashNotWritableWithoutKey": {
-    "sourceHash": "e92ef8a"
+    "sourceHash": "5425b4b"
   },
   "errors.write.trashRefused.suggestion.noTrashForVolumeWithKey": "{platform, select, windows {Algunos sitios no tienen Papelera de reciclaje propia, como las carpetas en la nube y la mayoría de las unidades de red. Aun así puedes eliminar los elementos permanentemente con {deletePermanentlyKey}.} other {Algunos sitios no tienen papelera propia, como las carpetas en la nube y la mayoría de las unidades de red. Aun así puedes eliminar los elementos permanentemente con {deletePermanentlyKey}.}}",
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithKey": {
@@ -1704,6 +1720,10 @@
   "errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": "{platform, select, windows {Algunos sitios no tienen Papelera de reciclaje propia, como las carpetas en la nube y la mayoría de las unidades de red. Aun así puedes eliminar los elementos con el comando Eliminar permanentemente.} other {Algunos sitios no tienen papelera propia, como las carpetas en la nube y la mayoría de las unidades de red. Aun así puedes eliminar los elementos con el comando Eliminar permanentemente.}}",
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": {
     "sourceHash": "d582f73"
+  },
+  "errors.write.trashRefused.suggestion.inUse": "Ciérralos en esa app y vuelve a intentarlo.",
+  "@errors.write.trashRefused.suggestion.inUse": {
+    "sourceHash": "5254176"
   },
   "errors.write.trashRefused.suggestion.other": "{platform, select, macos {Revisa los detalles técnicos de abajo para ver lo que ha informado macOS.} windows {Revisa los detalles técnicos de abajo para ver lo que ha informado Windows.} other {Revisa los detalles técnicos de abajo para ver el motivo exacto.}}",
   "@errors.write.trashRefused.suggestion.other": {
@@ -1764,6 +1784,10 @@
   "errors.write.permissionDenied.message.delete": "No tienes permiso para eliminar archivos aquí.",
   "@errors.write.permissionDenied.message.delete": {
     "sourceHash": "0c03fc4"
+  },
+  "errors.write.permissionDenied.deletedSoFar": "Cmdr ya había eliminado {done} de {total} archivos cuando se detuvo.",
+  "@errors.write.permissionDenied.deletedSoFar": {
+    "sourceHash": "4bee284"
   },
   "errors.write.permissionDenied.message.trash": "{platform, select, windows {No tienes permiso para mover archivos a la Papelera de reciclaje aquí.} other {No tienes permiso para mover archivos a la papelera aquí.}}",
   "@errors.write.permissionDenied.message.trash": {
@@ -1957,6 +1981,30 @@
   "@errors.write.sourceInColdStorage.suggestion": {
     "sourceHash": "f279603"
   },
+  "errors.write.folderHoldsUnlistedItems.title": "Esta carpeta aún contiene elementos ocultos",
+  "@errors.write.folderHoldsUnlistedItems.title": {
+    "sourceHash": "11b4b1f"
+  },
+  "errors.write.folderHoldsUnlistedItems.message": "La carpeta {path} parece vacía, pero el almacenamiento guarda elementos en ella con nombres que Cmdr no puede mostrar, así que la carpeta sigue ahí.",
+  "@errors.write.folderHoldsUnlistedItems.message": {
+    "sourceHash": "2b301e3"
+  },
+  "errors.write.folderHoldsUnlistedItems.suggestion": "Elimina esos elementos en la consola de tu proveedor de almacenamiento o con otra herramienta de S3 y vuelve a intentarlo.",
+  "@errors.write.folderHoldsUnlistedItems.suggestion": {
+    "sourceHash": "b3e259b"
+  },
+  "errors.write.cantTellIfSameFile.title": "Puede que sea el archivo que estás copiando",
+  "@errors.write.cantTellIfSameFile.title": {
+    "sourceHash": "80f2303"
+  },
+  "errors.write.cantTellIfSameFile.message": "Esta unidad no indica si {path} es el mismo archivo que estás copiando, solo que accesible por otra ruta. Reemplazar ese archivo podría haber eliminado tu original, así que Cmdr ha detenido la copia aquí y ha dejado ese archivo como estaba.",
+  "@errors.write.cantTellIfSameFile.message": {
+    "sourceHash": "358ef5a"
+  },
+  "errors.write.cantTellIfSameFile.suggestion": "Si sabes con certeza que son dos archivos distintos, elimina el que está en el destino y vuelve a copiar. También puedes copiar en otra carpeta o conservar ambos archivos con nombres distintos.",
+  "@errors.write.cantTellIfSameFile.suggestion": {
+    "sourceHash": "c5c76a7"
+  },
   "errors.write.mountedVolumeInside.title": "Hay una unidad montada de por medio",
   "@errors.write.mountedVolumeInside.title": {
     "sourceHash": "eedcbbc"
@@ -2072,6 +2120,18 @@
   "errors.write.landingNotRecorded.suggestion": "{platform, select, macos {Inténtalo de nuevo. Si sigue pasando, comprueba que el disco de tu Mac tiene espacio libre y luego reinicia Cmdr.} windows {Inténtalo de nuevo. Si sigue pasando, comprueba que tu PC tiene espacio libre y luego reinicia Cmdr.} other {Inténtalo de nuevo. Si sigue pasando, comprueba que el disco de tu ordenador tiene espacio libre y luego reinicia Cmdr.}}",
   "@errors.write.landingNotRecorded.suggestion": {
     "sourceHash": "98864f9"
+  },
+  "errors.write.linksNotSupported.title": "Esta unidad no puede guardar enlaces",
+  "@errors.write.linksNotSupported.title": {
+    "sourceHash": "d084f5e"
+  },
+  "errors.write.linksNotSupported.message": "El sistema de archivos del destino no puede guardar enlaces simbólicos, así que Cmdr no ha copiado el enlace en {path}. Ahí no ha cambiado nada.",
+  "@errors.write.linksNotSupported.message": {
+    "sourceHash": "bb2d53a"
+  },
+  "errors.write.linksNotSupported.suggestion": "{platform, select, macos {Copia en una unidad con formato APFS o Mac OS Plus, o deja el enlace fuera de lo que copias.} windows {Cmdr todavía no puede crear enlaces en Windows. Deja el enlace fuera de lo que copias, o copia el elemento al que apunta.} other {Copia en una unidad con un sistema de archivos de Linux, como ext4, o deja el enlace fuera de lo que copias.}}",
+  "@errors.write.linksNotSupported.suggestion": {
+    "sourceHash": "8e0a0f7"
   },
   "errors.write.newDataKeptAt.title": "Tu archivo nuevo ha quedado con otro nombre",
   "@errors.write.newDataKeptAt.title": {
@@ -2277,6 +2337,10 @@
   "@errors.volume.isADirectory": {
     "sourceHash": "224ae5e"
   },
+  "errors.volume.nestedArchive": "“{path}” es un archivo comprimido dentro de otro, y Cmdr aún no puede abrir archivos así.",
+  "@errors.volume.nestedArchive": {
+    "sourceHash": "d648960"
+  },
   "errors.volume.notADirectory": "Hay un archivo en “{path}”, donde tiene que haber una carpeta.",
   "@errors.volume.notADirectory": {
     "sourceHash": "2f66bc8"
@@ -2300,6 +2364,10 @@
   "errors.volume.coldStorage": "El archivo “{path}” está archivado. Primero restáuralo en la consola de tu proveedor de almacenamiento.",
   "@errors.volume.coldStorage": {
     "sourceHash": "c742f7c"
+  },
+  "errors.volume.holdsUnlistedItems": "La carpeta “{path}” parece vacía, pero el almacenamiento guarda elementos en ella con nombres que Cmdr no puede mostrar. Elimínalos primero con otra herramienta de S3.",
+  "@errors.volume.holdsUnlistedItems": {
+    "sourceHash": "8cfaa58"
   },
   "errors.volume.sourceChanged": "El archivo “{path}” ha cambiado mientras Cmdr hacía la copia, así que Cmdr no ha guardado nada. Vuelve a intentarlo para copiar la versión nueva.",
   "@errors.volume.sourceChanged": {
@@ -2436,6 +2504,10 @@
   "errors.eject.unmountRefusedByCmdr": "El propio Cmdr todavía está usando algo ahí. Espera un momento y vuelve a intentarlo. Si sigue pasando, envía un informe.",
   "@errors.eject.unmountRefusedByCmdr": {
     "sourceHash": "1f682f4"
+  },
+  "errors.eject.needsAdministrator": "Hacen falta permisos de administrador. Pide a alguien con permisos de administrador que expulse el disco, o inicia sesión con una cuenta de administrador y vuelve a intentarlo.",
+  "@errors.eject.needsAdministrator": {
+    "sourceHash": "0a3d436"
   },
   "errors.eject.timedOut": "El disco aún no ha respondido, así que es posible que sí se expulse por su cuenta.",
   "@errors.eject.timedOut": {
@@ -2645,9 +2717,9 @@
   "@errors.listing.smbEncryptionRequired.explanation": {
     "sourceHash": "5eeef51"
   },
-  "errors.listing.smbEncryptionRequired.suggestion": "Esto es lo que puedes probar:\n- Inicia sesión con una cuenta: las conexiones como invitado no se pueden cifrar\n- Activa el cifrado SMB en el servidor\n- Desactiva “Requerir siempre cifrado SMB” en Ajustes, si no lo necesitas",
+  "errors.listing.smbEncryptionRequired.suggestion": "{platform, select, windows {Esto es lo que puedes probar:\n- Inicia sesión con una cuenta: las conexiones como invitado no se pueden cifrar\n- Activa el cifrado SMB en el servidor\n- Desactiva “Requerir siempre cifrado SMB” en Configuración, si no lo necesitas} linuxGnome {Esto es lo que puedes probar:\n- Inicia sesión con una cuenta: las conexiones como invitado no se pueden cifrar\n- Activa el cifrado SMB en el servidor\n- Desactiva “Requerir siempre cifrado SMB” en Preferencias, si no lo necesitas} linuxKde {Esto es lo que puedes probar:\n- Inicia sesión con una cuenta: las conexiones como invitado no se pueden cifrar\n- Activa el cifrado SMB en el servidor\n- Desactiva “Requerir siempre cifrado SMB” en Configurar Cmdr, si no lo necesitas} other {Esto es lo que puedes probar:\n- Inicia sesión con una cuenta: las conexiones como invitado no se pueden cifrar\n- Activa el cifrado SMB en el servidor\n- Desactiva “Requerir siempre cifrado SMB” en Ajustes, si no lo necesitas}}",
   "@errors.listing.smbEncryptionRequired.suggestion": {
-    "sourceHash": "f16274b"
+    "sourceHash": "c91f084"
   },
   "errors.volume.encryptionRequired": "La conexión a este recurso compartido no se puede cifrar y Cmdr tiene activado “Requerir siempre cifrado SMB”.",
   "@errors.volume.encryptionRequired": {
@@ -2669,9 +2741,9 @@
   "@errors.write.smbEncryptionRequired.message": {
     "sourceHash": "ec53744"
   },
-  "errors.write.smbEncryptionRequired.suggestion": "Inicia sesión con una cuenta en vez de como invitado, o activa el cifrado SMB en el servidor. También puedes desactivar “Requerir siempre cifrado SMB” en Ajustes.",
+  "errors.write.smbEncryptionRequired.suggestion": "{platform, select, windows {Inicia sesión con una cuenta en vez de como invitado, o activa el cifrado SMB en el servidor. También puedes desactivar “Requerir siempre cifrado SMB” en Configuración.} linuxGnome {Inicia sesión con una cuenta en vez de como invitado, o activa el cifrado SMB en el servidor. También puedes desactivar “Requerir siempre cifrado SMB” en Preferencias.} linuxKde {Inicia sesión con una cuenta en vez de como invitado, o activa el cifrado SMB en el servidor. También puedes desactivar “Requerir siempre cifrado SMB” en Configurar Cmdr.} other {Inicia sesión con una cuenta en vez de como invitado, o activa el cifrado SMB en el servidor. También puedes desactivar “Requerir siempre cifrado SMB” en Ajustes.}}",
   "@errors.write.smbEncryptionRequired.suggestion": {
-    "sourceHash": "20a90d4"
+    "sourceHash": "a7fe1d2"
   },
   "errors.listing.smbNegotiationInvalid.title": "El servidor no ha confirmado esta conexión",
   "@errors.listing.smbNegotiationInvalid.title": {

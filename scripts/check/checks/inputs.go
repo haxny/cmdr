@@ -112,6 +112,7 @@ type rustMemberTree struct {
 
 var rustMemberTrees = []rustMemberTree{
 	{Pkg: "cmdr", Kind: KindApp, Glob: "apps/desktop/src-tauri/**"},
+	{Pkg: "cmdr-about", Kind: KindApp, Glob: "crates/cmdr-about/**"},
 	{Pkg: "cmdr-adb", Kind: KindApp, Glob: "crates/cmdr-adb/**"},
 	{Pkg: "cmdr-archive", Kind: KindApp, Glob: "crates/cmdr-archive/**"},
 	{Pkg: "cmdr-brief-columns", Kind: KindApp, Glob: "crates/cmdr-brief-columns/**"},
@@ -141,6 +142,7 @@ var rustMemberTrees = []rustMemberTree{
 	{Pkg: "cmdr-smb", Kind: KindApp, Glob: "crates/cmdr-smb/**"},
 	{Pkg: "cmdr-tags", Kind: KindApp, Glob: "crates/cmdr-tags/**"},
 	{Pkg: "cmdr-sort", Kind: KindApp, Glob: "crates/cmdr-sort/**"},
+	{Pkg: "cmdr-update-manifest", Kind: KindApp, Glob: "crates/cmdr-update-manifest/**"},
 	{Pkg: "cmdr-update-trust", Kind: KindApp, Glob: "crates/cmdr-update-trust/**"},
 	{Pkg: "cmdr-viewer", Kind: KindApp, Glob: "crates/cmdr-viewer/**"},
 	{Pkg: "cmdr-webdav", Kind: KindApp, Glob: "crates/cmdr-webdav/**"},
@@ -193,7 +195,8 @@ var rustWorkspaceConfigInputs = []string{
 // advisory module embeds the committed advisory list (`security_advisories/mod.rs`).
 // The frontend-bridge redaction test reads the marker vocabulary and the shared
 // case table the TS logger is tested against (`redact/fe_bridge_tests.rs`). The browser
-// demo's event drift guard reads the generated bindings (`cmdr-listing-wasm/src/events_test.rs`).
+// demo's event drift guard reads the generated bindings (`cmdr-listing-wasm/src/events_test.rs`), and its
+// engine-command guard the demo's copy of the engines' command lists (`engine_command_names_test.rs`).
 // The app's menu tests read the menu bar's definition and ids from `cmdr-menu`
 // (`menu/menu_items_test.rs`, `menu/context_menu_icons_test.rs`, `menu/macos_appkit.rs`).
 // The space poller's band tests read the free-percent case list the TS formatter shares
@@ -214,10 +217,14 @@ var rustEmbeddedInputs = []string{
 	"CHANGELOG.md",
 	"apps/desktop/src/lib/ask-cmdr/ask-cmdr-tool-label-keys.ts",
 	"apps/desktop/src/lib/commands/command-ids.ts",
+	"apps/desktop/src/lib/demo/engine-command-names.ts",
 	"apps/desktop/src/lib/intl/messages/**",
+	"apps/desktop/src/lib/intl/platform-select-cases.json",
 	"apps/desktop/src/lib/ipc/bindings.ts",
 	"apps/desktop/src/lib/logging/bridge-redaction-cases.json",
 	"apps/desktop/src/lib/logging/log-markers.json",
+	"apps/desktop/src/lib/platform/conventions-on.json",
+	"apps/desktop/src/lib/servers/share-list-path-cases.json",
 	"apps/desktop/src/lib/settings/types.ts",
 	"apps/desktop/src/lib/units/drive-figure-cases.json",
 	"apps/desktop/src/lib/units/free-percent-cases.json",
@@ -230,6 +237,10 @@ var rustEmbeddedInputs = []string{
 	"apps/desktop/src-tauri/Info.plist",
 	"apps/website/public/mdm/**",
 	"apps/website/src/lib/trust-mdm.ts",
+	// `cmdr-update-manifest`'s tests and `updater/manifest.rs` read the release writer's own output
+	// (as published, and as `latest-json` builds it today), so the two sides share one fixture.
+	"scripts/release-assets/testdata/v0.61.0/latest.json",
+	"scripts/release-assets/testdata/v0.61.0/latest.built.json",
 	"crates/cmdr-menu/src/bar.rs",
 	"crates/cmdr-menu/src/ids.rs",
 	// `cmdr-menu`'s `bar.rs` embeds the keys the bar leaves to the page, which the frontend writes.
@@ -349,7 +360,7 @@ var svelteInputs = inputs(treeGlobs(frontendSourceRoots...), []string{
 	"crates/cmdr-multi-rename/src/**/*_token_vectors.json",
 	// The backend's per-OS capability arms, which `capabilities-possible-on.test.ts` reads.
 	"apps/desktop/src-tauri/src/platform/macos.rs",
-	"apps/desktop/src-tauri/src/platform/windows.rs",
+	"apps/desktop/src-tauri/src/platform/windows/mod.rs",
 	"apps/desktop/src-tauri/src/platform/linux/mod.rs",
 	// The menu bar's parity file and its page-owned keys, which `default-keymap.test.ts` writes and checks for staleness.
 	"crates/cmdr-menu/src/registry_default_keys.tsv",
@@ -383,7 +394,8 @@ var websiteInputs = []string{
 	".dockerignore",
 	"CHANGELOG.md",
 	"feature-status.json",
-	"apps/desktop/src-tauri/src/intl/shipped_locales.gen.rs", // the language count (`src/lib/shipped-languages.ts`)
+	"apps/desktop/src-tauri/src/intl/shipped_locales.gen.rs",  // the language count (`src/lib/shipped-languages.ts`)
+	"apps/desktop/src-tauri/src/managed_policy/policies.json", // the policy names `/trust` lists (`src/lib/trust-mdm.ts`)
 	"pnpm-lock.yaml",
 }
 

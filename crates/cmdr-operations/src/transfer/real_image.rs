@@ -14,6 +14,7 @@
 //! registry the drive coming back registers on, which is what wakes the ledger
 //! waiting for it.
 
+use cmdr_fs::app_path::AppPath;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -34,7 +35,7 @@ use crate::types::{ConflictResolution, TransferRole, WriteOperationConfig, Write
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::TestDir;
 use cmdr_fs::volume::Volume;
-use cmdr_local::LocalPosixVolume;
+use cmdr_local::LocalVolume;
 
 /// The bytes of the file already on the drive, which an overwrite displaces.
 /// Deliberately unlike the source's, so "the original survived" can't pass on
@@ -212,7 +213,7 @@ fn aside_records(ledger: &Ledger) -> Vec<std::path::PathBuf> {
 fn drive_is_back(engine: &TestOperations, volume: &MountedVolume) {
     engine.volumes().register(
         "vol-image",
-        Arc::new(LocalPosixVolume::local_folder(
+        Arc::new(LocalVolume::local_folder(
             volume.name.clone(),
             &volume.mount_point,
             pane_order_host(),
@@ -529,7 +530,7 @@ fn a_safe_overwrite_of_a_folder_that_holds_a_mounted_drive_refuses_and_removes_n
     nested.assert_untouched();
 }
 
-/// The cross-volume twin: a `LocalPosixVolume` destination's folder set aside
+/// The cross-volume twin: a `LocalVolume` destination's folder set aside
 /// for an Overwrite goes as a tree (`cleanup::remove_tree`) once the
 /// replacement lands, so the refusal comes before the set-aside.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -540,13 +541,14 @@ async fn a_volume_overwrite_of_a_folder_that_holds_a_mounted_drive_refuses_and_r
 
     let nested = NestedMount::mount();
     let state = Arc::new(TestOperations::new().new_operation_state(Duration::from_millis(50)));
-    let volume: Arc<dyn Volume> = Arc::new(LocalPosixVolume::local_folder(
+    let volume: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
         "V",
         nested.dir.to_path_buf(),
         pane_order_host(),
     ));
 
-    let result = displace_destination(&state, &volume, std::path::Path::new("folder"), true).await;
+    let folder = crate::testing::app_path_of(std::path::Path::new("folder"));
+    let result = displace_destination(&state, &volume, &folder, true).await;
 
     assert_refused_at_the_mount(
         result
@@ -591,7 +593,7 @@ async fn a_move_onto_another_drive_of_a_folder_that_holds_a_mounted_drive_refuse
     }
 }
 
-/// The cross-volume engine's twin: a `LocalPosixVolume` source moving onto a
+/// The cross-volume engine's twin: a `LocalVolume` source moving onto a
 /// volume of another kind copies and deletes per file.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "attaches a real disk image; run via `pnpm check disk-images`"]
@@ -603,7 +605,7 @@ async fn a_volume_move_of_a_folder_that_holds_a_mounted_drive_refuses_and_moves_
 
     let nested = NestedMount::mount();
     let state = Arc::new(TestOperations::new().new_operation_state(Duration::from_millis(50)));
-    let source: Arc<dyn Volume> = Arc::new(LocalPosixVolume::local_folder(
+    let source: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
         "V",
         nested.dir.to_path_buf(),
         pane_order_host(),
@@ -616,9 +618,9 @@ async fn a_volume_move_of_a_folder_that_holds_a_mounted_drive_refuses_and_moves_
             "op-volume-move-nested-mount",
             &state,
             Arc::clone(&source),
-            &[std::path::PathBuf::from(source_path)],
+            &crate::testing::app_paths_of(&[std::path::PathBuf::from(source_path)]),
             Arc::clone(&dest),
-            std::path::Path::new("/"),
+            &crate::testing::app_path_of(std::path::Path::new("/")),
             &VolumeCopyConfig::default(),
         )
         .await;
@@ -627,7 +629,9 @@ async fn a_volume_move_of_a_folder_that_holds_a_mounted_drive_refuses_and_moves_
         nested.assert_untouched();
         for copied in ["/folder", "/mnt", "/mine.txt", "/precious.txt"] {
             assert!(
-                !dest.exists(std::path::Path::new(copied)).await,
+                !dest
+                    .exists(&AppPath::legacy_unchecked(std::path::Path::new(copied)))
+                    .await,
                 "nothing was copied: {copied}"
             );
         }
@@ -657,7 +661,7 @@ async fn a_move_into_a_zip_of_a_folder_that_holds_a_mounted_drive_refuses_and_mo
     let archive_before = std::fs::read(&archive).expect("read the zip");
 
     let engine = TestOperations::new();
-    let source: Arc<dyn Volume> = Arc::new(LocalPosixVolume::local_folder(
+    let source: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
         "V",
         nested.dir.to_path_buf(),
         pane_order_host(),
@@ -698,6 +702,93 @@ async fn a_move_into_a_zip_of_a_folder_that_holds_a_mounted_drive_refuses_and_mo
             "nothing was added to the zip"
         );
     }
+}
+
+/// An undo of a move from the Mac onto a drive puts every item back. The journal
+/// keeps such a row on `root` (whose root holds both ends, as every shipped macOS
+/// row did), so the planner reads it as one volume's move and asks for a rename,
+/// which the kernel refuses across filesystems (`EXDEV`): the undo then moves the
+/// item back the way a cross-volume one goes. Before that fallback every file
+/// skipped as `Failed`, and the undo left only the folders' skeleton on the Mac
+/// (seen in the app on macOS 27.0, 2026-11-22, PR #1378's review).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "attaches a real disk image; run via `pnpm check disk-images`"]
+async fn undoing_a_move_onto_another_drive_puts_every_item_back() {
+    use crate::rollback::Reversal;
+    use crate::testing::TestOperationLog;
+    use crate::types::VolumeCopyConfig;
+    use cmdr_operation_log::rollback::{execute_rollback, rollback_operation};
+    use cmdr_operation_log::types::Initiator;
+
+    let session = DiskImageSession::acquire();
+    let image = DiskImage::attach(&session, ImageSpec::Apfs).expect("attach the image");
+    let drive = image.volumes()[0].mount_point.clone();
+    let log = TestOperationLog::new("cross-device-undo");
+    let engine = TestOperations::journaling_into(&log);
+    engine
+        .volumes()
+        .register("root", crate::host::testing::scratch_disk_root());
+    engine.volumes().register(
+        "vol-image",
+        Arc::new(LocalVolume::local_folder("Image", drive.clone(), pane_order_host())),
+    );
+
+    let (mac, report) = mac_source("cross_device_undo");
+    let folder = mac.join("photos");
+    std::fs::create_dir_all(folder.join("sub")).expect("a source folder");
+    std::fs::write(folder.join("sub/a.jpg"), b"a").expect("a file in it");
+    let dest = drive.join("dst");
+    std::fs::create_dir_all(&dest).expect("the destination folder");
+
+    let events = Arc::new(CollectorEventSink::new());
+    let started = engine
+        .start_volume_move(
+            Arc::clone(&events) as Arc<dyn crate::event_sinks::OperationEventSink>,
+            "root".to_string(),
+            vec![
+                crate::testing::app_path_of(&report),
+                crate::testing::app_path_of(&folder),
+            ],
+            "vol-image".to_string(),
+            dest.display().to_string(),
+            VolumeCopyConfig::default(),
+            Initiator::User,
+            None,
+        )
+        .await
+        .expect("the move starts");
+    wait_until_async(Duration::from_secs(20), "the move to settle", || {
+        !events.settled.lock_ignore_poison().is_empty()
+    })
+    .await;
+    assert!(events.errors.lock_ignore_poison().is_empty(), "{:?}", events.errors);
+    assert!(
+        !report.exists() && dest.join("photos/sub/a.jpg").exists(),
+        "the move landed"
+    );
+
+    let vm = engine.volumes();
+    let op_id = started.operation_id.to_string();
+    let plan = rollback_operation(vm.as_ref(), log.writer(), &op_id, |_plan| Ok(())).expect("the gate passes");
+    let reversal = Reversal::on(&engine, "cross-device-undo");
+    let undone = execute_rollback(
+        vm.as_ref(),
+        log.writer(),
+        &plan.original,
+        &plan.inverse_op_id,
+        Initiator::User,
+        reversal.runner(),
+    )
+    .await;
+
+    assert_eq!(undone.skipped, 0, "nothing skipped: {undone:?}");
+    assert_eq!(std::fs::read(&report).expect("the file is back").len(), SOURCE_SIZE);
+    assert_eq!(
+        std::fs::read(folder.join("sub/a.jpg")).expect("the folder's file is back"),
+        b"a"
+    );
+    assert!(!dest.join("footage.mov").exists(), "nothing stays on the drive");
+    assert!(!dest.join("photos/sub/a.jpg").exists(), "nothing stays on the drive");
 }
 
 /// The many-small-file barrier cells (#1145), a child so the disk-image lane runs them.

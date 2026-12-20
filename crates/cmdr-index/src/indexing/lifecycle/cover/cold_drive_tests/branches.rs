@@ -46,7 +46,6 @@ fn a_walk_leaves_the_ground_it_covered_watched_and_written_down() {
 /// real `DriveWatcher` on a real drive and touches real files, which is the only
 /// way to prove `ensure_branch_watch` starts something that works — the failure it
 /// catches is a walked branch that reads live and is quietly frozen.
-#[cfg(any(target_os = "macos", target_os = "linux"))]
 #[tokio::test(flavor = "multi_thread")]
 #[allow(
     clippy::await_holding_lock,
@@ -105,7 +104,7 @@ fn a_walk_that_finishes_while_the_manager_is_detached_still_releases_its_branch(
     let branch = vec![scope.clone()];
     crate::indexing::lifecycle::state::start_indexing_for(
         drive.volume_id,
-        drive.tree.path().to_path_buf(),
+        cmdr_fs::app_path::AppPathBuf::from_native_unicode(drive.tree.path()).expect("a Unicode tempdir"),
         IndexVolumeKind::LocalExternal,
         true,
         crate::indexing::lifecycle::state::Activation::WriterOnly,
@@ -252,7 +251,7 @@ fn a_branch_comes_back_when_the_volume_does() {
 
     crate::indexing::lifecycle::state::start_indexing_for(
         drive.volume_id,
-        drive.tree.path().to_path_buf(),
+        cmdr_fs::app_path::AppPathBuf::from_native_unicode(drive.tree.path()).expect("a Unicode tempdir"),
         IndexVolumeKind::LocalExternal,
         true,
         crate::indexing::lifecycle::state::Activation::WriterOnly,

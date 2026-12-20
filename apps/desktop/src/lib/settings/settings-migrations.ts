@@ -3,7 +3,7 @@
 
 import type { Store } from '@tauri-apps/plugin-store'
 import type { SettingId } from './types'
-import { getDefaultValue } from './settings-registry'
+import { getDefaultValue, getSettingDefinition } from './settings-registry'
 import { getAppLogger } from '#lib/logging/logger.js'
 import { pluralize } from '#lib/utils/pluralize.js'
 import { ARCHIVE_ENTER_FORMATS, isEnterAction } from '#lib/file-explorer/pane/archive-enter-policy.js'
@@ -27,6 +27,8 @@ const MIGRATIONS: { to: number; run: (store: Store) => Promise<boolean> }[] = [
   // TODO(2027-01-14): delete `dropLeftoverOpenaiApiKey`, keeping this slot as `run: () => Promise.resolve(false)`.
   { to: 8, run: dropLeftoverOpenaiApiKey },
   { to: 9, run: turnOffImageIndexingWithoutAnEngine },
+  { to: 10, run: foldNetworkTimeoutModeIntoOneTimeout },
+  { to: 11, run: moveMacOnlyFilesToOsJunkFiles },
 ]
 
 /** The schema version `settings.json` is at once every migration has run. */
@@ -94,7 +96,7 @@ async function dropLeftoverOpenaiApiKey(store: Store): Promise<boolean> {
 
 /**
  * Migration 9 (#1001): before #943, a Linux install could turn image indexing on, and the test
- * fake that was its backend filled `media.db` with text made up from file names. Without an image
+ * fake that was its backend filled `media.db` with text made up from filenames. Without an image
  * engine the backend now purges those stores and starts nothing, and the Settings page is gone,
  * so a stored "on" would leave the file-list badges and the search grid pointing at nothing, with
  * no switch to turn them off. Dropping the key reads as the default, off.
@@ -103,6 +105,76 @@ async function turnOffImageIndexingWithoutAnEngine(store: Store): Promise<boolea
   if (hasCapability('imageIndexing')) return false
   if ((await store.get<boolean>('mediaIndex.enabled')) !== true) return false
   await store.delete('mediaIndex.enabled')
+  return true
+}
+
+/**
+ * Migration 10: the network timeout's Normal / Slow network / Custom radios (`network.timeoutMode`)
+ * plus the Custom field (`network.customTimeout`, seconds) fold into one stepper,
+ * `network.timeout` (a duration in ms). Everyone keeps the timeout they ran with: Normal was
+ * 15 seconds, which is the new default and so writes nothing; Slow network was 45; Custom was
+ * its own number, clamped into the stepper's range (the registry's `minMs` / `maxMs`). A custom number under Normal
+ * or Slow network was ignored then, so it's ignored here too.
+ *
+ * Idempotent: it only acts while a legacy key is present, and deletes both, which the sparse save
+ * can't prune on its own (they're no longer in the registry). It never overwrites a
+ * `network.timeout` that's already on disk.
+ */
+const LEGACY_NETWORK_TIMEOUT_MODE_KEY = 'network.timeoutMode'
+const LEGACY_NETWORK_CUSTOM_TIMEOUT_KEY = 'network.customTimeout'
+const NETWORK_TIMEOUT_SECONDS_BY_MODE: Record<string, number> = { normal: 15, slow: 45 }
+
+async function foldNetworkTimeoutModeIntoOneTimeout(store: Store): Promise<boolean> {
+  const mode = await store.get<unknown>(LEGACY_NETWORK_TIMEOUT_MODE_KEY)
+  const custom = await store.get<unknown>(LEGACY_NETWORK_CUSTOM_TIMEOUT_KEY)
+  if (mode === undefined && custom === undefined) return false
+
+  const defaultMs = getDefaultValue('network.timeout')
+  const constraints = getSettingDefinition('network.timeout')?.constraints
+  const minMs = constraints?.minMs ?? defaultMs
+  const maxMs = constraints?.maxMs ?? defaultMs
+  const timeoutMs =
+    mode === 'custom'
+      ? typeof custom === 'number' && Number.isFinite(custom)
+        ? Math.min(maxMs, Math.max(minMs, Math.round(custom) * 1000))
+        : defaultMs
+      : (NETWORK_TIMEOUT_SECONDS_BY_MODE[typeof mode === 'string' ? mode : 'normal'] ?? defaultMs / 1000) * 1000
+  const seconds = timeoutMs / 1000
+
+  if (timeoutMs !== defaultMs && (await store.get<unknown>('network.timeout')) === undefined) {
+    await store.set('network.timeout', timeoutMs)
+  }
+  await store.delete(LEGACY_NETWORK_TIMEOUT_MODE_KEY)
+  await store.delete(LEGACY_NETWORK_CUSTOM_TIMEOUT_KEY)
+  log.info('Migration 10: folded the network timeout mode into one {seconds}-second timeout', { seconds })
+  return true
+}
+
+/**
+ * Migration 11 (#1305): "Skip Mac-only hidden files" (`fileOperations.macOnlyFiles`) became
+ * "skip system clutter files" (`fileOperations.osJunkFiles`), one merged set on every OS
+ * (#1416). That set holds the same `.DS_Store` and `._*` the old key skipped, so every machine
+ * keeps the choice it made; `skip` now also leaves out the Windows and Linux names, which the
+ * same value covers without another step. A value the setting never had drops to the
+ * default, and a value already under the new key wins.
+ *
+ * Idempotent: it only acts while the legacy key is present, and deletes it, which the sparse
+ * save can't do on its own (the key is no longer in the registry).
+ */
+const LEGACY_MAC_ONLY_FILES_KEY = 'fileOperations.macOnlyFiles'
+const OS_JUNK_FILES_POLICIES: readonly unknown[] = ['include', 'skip', 'ask']
+
+async function moveMacOnlyFilesToOsJunkFiles(store: Store): Promise<boolean> {
+  const legacy = await store.get<unknown>(LEGACY_MAC_ONLY_FILES_KEY)
+  if (legacy === undefined) return false
+  const isPolicy = OS_JUNK_FILES_POLICIES.includes(legacy)
+  if (isPolicy && (await store.get<unknown>('fileOperations.osJunkFiles')) === undefined) {
+    await store.set('fileOperations.osJunkFiles', legacy)
+  }
+  await store.delete(LEGACY_MAC_ONLY_FILES_KEY)
+  log.info('Migration 11: moved the Mac-only files choice to the OS junk files key (carried: {carried})', {
+    carried: isPolicy,
+  })
   return true
 }
 

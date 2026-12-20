@@ -205,6 +205,7 @@ fn test_store_serialization() {
             },
         ],
         direct_connection_opt_outs: Vec::new(),
+        parent_row_overrides: Vec::new(),
         pending_moves: Vec::new(),
     };
 
@@ -1108,6 +1109,23 @@ fn a_host_move_carries_a_shares_direct_connection_opt_out() {
     ));
 }
 
+/// A share's "Show “..”" override follows the share the same way (#1238).
+#[test]
+fn a_host_move_carries_a_shares_parent_row_override() {
+    use crate::network::share_choices::{choose_parent_row as choose, parent_row_override as shown};
+    let row = mounted("nas", "10.0.0.2", "photos", None, "smb-p");
+    let mut store = store_of(vec![row.clone()]);
+    choose(&mut store.parent_row_overrides, "10.0.0.2", "photos", false, true, &[]);
+    let (from, to) = (SmbServer::new("10.0.0.2", 445), SmbServer::new("10.0.0.3", 445));
+
+    move_host_rows_in(&mut store, &[row], &from, &to, &[]);
+
+    let overrides = &store.parent_row_overrides;
+    assert_eq!(shown(overrides, "10.0.0.3", "photos", &[]), Some(false));
+    assert_eq!(shown(overrides, "10.0.0.2", "photos", &[]), Some(false));
+    assert_eq!(overrides.len(), 2, "one copy for the new address");
+}
+
 // -- a file that doesn't read is never saved over --
 
 const SAVED: &str = r#"{
@@ -1123,15 +1141,19 @@ const SAVED: &str = r#"{
 
 /// The one set-aside copy of `path`, read back whatever its mode.
 fn the_copy(path: &Path) -> Vec<u8> {
-    use std::os::unix::fs::PermissionsExt;
     let kept = crate::state_recovery::testing::kept_copies(path);
     assert_eq!(kept.len(), 1, "one copy of {path:?}: {kept:?}");
-    fs::set_permissions(&kept[0], fs::Permissions::from_mode(0o644)).expect("read the copy");
+    #[cfg(unix)] // A POSIX mode: an unreadable cell's copy keeps its 0000.
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&kept[0], fs::Permissions::from_mode(0o644)).expect("read the copy");
+    }
     fs::read(&kept[0]).expect("read the copy")
 }
 
 /// A store that's there but can't be read (mode 000) is set aside before the next save writes
 /// the empty store over its pins, switches, and pending moves.
+#[cfg(unix)] // A POSIX 0000 mode makes the file unreadable; Windows needs an ACL for that.
 #[test]
 fn an_unreadable_store_survives_the_next_save() {
     use std::os::unix::fs::PermissionsExt;

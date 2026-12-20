@@ -71,7 +71,7 @@ bundle), Microsoft, file managers, the catalog.
   pronoun-free form (`finns inte som verktyg`); a folder insert takes its noun
   (`hur viktig mappen <place>…</place> är`); stopped answer → `Stoppat` (agrees with `svaret`).
 
-## Ask Cmdr names only the chat panel (`askCmdr.wake.needsFullDiskAccess`, `settings.ai.tooltipOff`, `settings.ai.provider.description`, `settings.askCmdr.proactive.description`, `ai.cloudConsent.askCmdr.proactive`)
+## Ask Cmdr names only the chat panel (`askCmdr.wake.needsFullDiskAccess`, `settings.ai.tooltipOff`, `settings.askCmdr.proactive.description`, `ai.cloudConsent.askCmdr.proactive`)
 
 - `Ask Cmdr` only where the key's current English keeps it; else `Cmdr` / `AI:n`. `chatt` / `samtal` follow each key's
   chat / conversation. `needsFullDiskAccess` copies `search.coverage.setUpFullDiskAccess`, as `@key` requires.
@@ -292,7 +292,7 @@ bundle), Microsoft, file managers, the catalog.
 
 - `Sortera efter relevans`, indefinite like its siblings.
 
-## Server hub: connection state, refusals, forget dialogs (`servers.paneState.*`, `servers.refusal.*`, `fileExplorer.navigation.connectionTooltip*`, `fileExplorer.navigation.disconnect*`, `fileExplorer.navigation.forget*`, `fileExplorer.network.browser.*Host*`, `servers.hub.forgetShare*`)
+## Servers: connection state, refusals, forget dialogs (`servers.paneState.*`, `servers.refusal.*`, `fileExplorer.navigation.connectionTooltip*`, `fileExplorer.navigation.disconnect*`, `fileExplorer.navigation.forget*`, `fileExplorer.network.browser.*Host*`, `servers.hub.forgetShare*`)
 
 - trust → `lita på`, `betrodd` / `betrott` / `betrodda` (SecurityInterface). Host key: bare `nyckel`,
   `nyckeln från {host}`. Reconnect loop `arbetar på att …`.
@@ -303,14 +303,14 @@ bundle), Microsoft, file managers, the catalog.
 - `Den här servern använder en nyckel …` (as `authMethodUnsupported`), ❌ `loggar in med`. `retryTotalSeconds` /
   `.retryTotalMinutes` are bare blocks for `retryKeepsTrying`.
 
-## Server hub: table and statuses (`servers.hub.*`, `commands.servers*`, `fileExplorer.navigation.serverPinnedToast`/`.serverUnpinnedToast`/`.pinRefusedToast`/`.networkVolume`, `shortcuts.scope.servers`/`.places`)
+## Servers: table and statuses (`servers.hub.*`, `commands.servers*`, `fileExplorer.navigation.serverPinnedToast`/`.serverUnpinnedToast`/`.pinRefusedToast`/`.networkVolume`, `shortcuts.scope.servers`/`.places`)
 
 - Status cells agree with `servern` (`Ansluten`, `Sparad`, `Hittad i närheten`, `Utloggad`); a gender change rewrites
   the column. `Platser` is broader than `delade mappar` (buckets too). nearby → `i närheten`, ❌ `upptäckt`.
 - `Servern är fortfarande sparad` names the noun (`volymväljaren` is en too). `som {username}` / `som gäst`;
   `Använd gäståtkomst` (❌ `Använd gäst`, a person). Picking a server → `Välj`, ❌ `Markera`.
 
-## Server hub: connect sheet, host key, root and start folder (`servers.sheet.*`, `servers.hostKey.*`, `goToPath.dialog.opensServer`/`.addsServer`, `commands.serversConnect.label`, `servers.refusal.startFolderOutsideRoot`/`.rootNotFound`/`.startFolderNotFound`/`.saveUnconfirmed`, `servers.paneState.reconnecting`/`.signedOutNothingToAsk`)
+## Servers: connect sheet, host key, root and start folder (`servers.sheet.*`, `servers.hostKey.*`, `goToPath.dialog.opensServer`/`.addsServer`, `commands.serversConnect.label`, `servers.refusal.startFolderOutsideRoot`/`.rootNotFound`/`.startFolderNotFound`/`.saveUnconfirmed`, `servers.paneState.reconnecting`/`.signedOutNothingToAsk`)
 
 - `lösenfras` (❌ `lösenordsfras`, an OID name); `Nyckelns lösenfras` / `Nyckelns fingeravtryck` as a pair.
 - `lita på` needs an object: `Lita på nyckeln och anslut`, `Jag har kontrollerat nyckeln`.
@@ -427,3 +427,9 @@ bundle), Microsoft, file managers, the catalog.
 
 - Ordinals are `#:a` / `#:e` from the `selectordinal` category; from the end, `sista` (=1) and `näst sista` (=2), else
   `det 3:e sista tecknet`. Edges `Början` / `Slut`; grandparent `Överordnad mapp` beside the parent's `Mapp`.
+
+## Tell me about this (`aboutThis.*`, `commands.fileTellMeAbout.*`, `ai.cloudConsent.aboutThis.*`)
+
+- `Berätta om det här`, the card `kortet`. AI take → `AI-kommentar` (❌ `bedömning`: never a verdict). "Recorded" →
+  `noterade` / `enligt noteringen`, record → `notering`: a claim, never `registrerad`. `{app}` takes `för` / `från`,
+  never a genitive. User Library → `din Bibliotek-mapp`; Finder folders as `mappen X`; ticket → `notariseringsintyg`.

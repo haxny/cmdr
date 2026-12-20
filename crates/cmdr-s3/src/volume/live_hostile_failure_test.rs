@@ -8,9 +8,10 @@
 //! `apps/desktop/test/s3-servers/live.sh all live_hostile`. Findings:
 //! `docs/notes/s3/live-hostile-2026-10.md`.
 
+use cmdr_fs::app_path::AppPathBuf;
 use std::future::Future;
 use std::ops::ControlFlow;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
@@ -19,6 +20,7 @@ use cmdr_fs::volume::{ServerCopyProgress, StreamLength, Volume, VolumeError, Wri
 
 use super::live_hostile_support::*;
 use super::live_support::*;
+use super::test_support::at;
 use super::testing::read_back;
 
 /// ❗ A Cancel at every point of an upload (before the first part, mid-part,
@@ -364,7 +366,7 @@ async fn live_hostile_crash_recovery() {
         let size = 20 * MIB as u64;
         let task = {
             let uploader = uploader.clone();
-            let path = at(&uploader, &key);
+            let path = at(&*uploader, &key);
             tokio::spawn(async move {
                 uploader
                     .write_from_stream(
@@ -593,12 +595,12 @@ async fn live_hostile_races() {
             live.put(&client, &format!("{prefix}busy/f{n:02}.txt"), b"x", &[]).await;
         }
         let busy = at(&volume, &format!("{prefix}busy"));
-        let listed: Vec<PathBuf> = volume
+        let listed: Vec<AppPathBuf> = volume
             .list_directory(&busy, None)
             .await
             .expect("lists")
             .into_iter()
-            .map(|e| PathBuf::from(e.path))
+            .map(|e| AppPathBuf::from_wire(&e.path).expect("a row's path is an app path"))
             .collect();
         let late = at(&volume, &format!("{prefix}busy/late.txt"));
         let (deleted, added) = tokio::join!(

@@ -36,7 +36,7 @@ use cmdr_listing as _;
 //noinspection RsUnusedImport
 // Test-only dependencies some partial test builds don't reach.
 #[cfg(test)]
-use {libc as _, tempfile as _, uuid as _};
+use {tempfile as _, uuid as _};
 
 mod authoritative;
 mod cached_listing;
@@ -54,13 +54,16 @@ mod mutate;
 mod name_filter;
 mod operations;
 mod orphan_reaper;
+mod patch_log;
 mod path_index;
 mod pipeline;
 mod quick_filter;
+mod read_generation;
 mod refresh;
 mod reread;
 mod rt;
 mod search_rows;
+mod settle;
 mod sorting;
 mod stall;
 mod stalled_on;
@@ -93,8 +96,8 @@ pub use streaming::ListingRequest;
 pub use visible_rows::VisibleRows;
 
 use crate::rt::Instant;
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::collections::HashMap;
-use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, RwLock, Weak};
 
@@ -151,7 +154,7 @@ pub(crate) struct Inner {
     /// Committed diff batches waiting for their coalesced flush.
     diffs: Arc<DiffQueue>,
     /// Per-directory refresh turnstiles (`refresh.rs`).
-    refresh_slots: RwLock<HashMap<(String, PathBuf), RefreshSlot>>,
+    refresh_slots: RwLock<HashMap<(String, AppPathBuf), RefreshSlot>>,
     /// The last read generation handed out (`reread.rs`).
     read_generations: AtomicU64,
     /// Every volume's listing reads, and which of them are hung (`stall.rs`).
@@ -179,7 +182,7 @@ impl Inner {
     /// `path` in the spelling `volume_id`'s volume keys listings under.
     ///
     /// ❗ Call it before taking the cache: it asks the host's volume seam.
-    pub(crate) fn listing_path(&self, volume_id: &str, path: &std::path::Path) -> ListingPath {
+    pub(crate) fn listing_path(&self, volume_id: &str, path: &AppPath) -> ListingPath {
         ListingPath::on_volume(self.volumes.as_ref(), volume_id, path)
     }
 
@@ -285,6 +288,8 @@ mod collation_test;
 #[cfg(test)]
 mod compare_test;
 #[cfg(test)]
+mod cross_scheme_rows_test;
+#[cfg(test)]
 mod diff_emitter_test;
 #[cfg(test)]
 mod diff_test;
@@ -307,6 +312,8 @@ mod lifecycle_order_test;
 #[cfg(test)]
 mod name_filter_test;
 #[cfg(test)]
+mod non_utf8_names_test;
+#[cfg(test)]
 mod operations_test;
 #[cfg(test)]
 mod overlay_read_paths_test;
@@ -320,6 +327,8 @@ mod path_index_test;
 mod probe_test_support;
 #[cfg(test)]
 mod read_generation_test;
+#[cfg(test)]
+mod reread_patch_race_test;
 #[cfg(test)]
 mod row_beside_test;
 #[cfg(test)]

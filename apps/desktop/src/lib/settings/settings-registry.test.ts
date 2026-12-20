@@ -320,13 +320,13 @@ describe('search.recentSearches.maxCount', () => {
 })
 
 describe('appearance.showFunctionKeyBar', () => {
-  it('registers a boolean switch in Appearance > Listing, defaulting to on (current behavior)', () => {
+  it('registers a boolean switch in Appearance > Zoom and density, defaulting to on (current behavior)', () => {
     const def = getSettingDefinition('appearance.showFunctionKeyBar')
     expect(def).toBeDefined()
     expect(def?.type).toBe('boolean')
     expect(def?.component).toBe('switch')
     expect(getDefaultValue('appearance.showFunctionKeyBar')).toBe(true)
-    expect(def?.section).toEqual(['Appearance', 'Listing'])
+    expect(def?.section).toEqual(['Appearance', 'Zoom and density'])
   })
 
   it('is reachable via natural lookup keywords', () => {
@@ -797,24 +797,20 @@ function fileSystemsSubsections(): string[] {
   return (fileSystems?.subsections ?? []).map((section) => section.name)
 }
 
-describe('File systems > Servers (SFTP, WebDAV)', () => {
+describe('File systems > Servers (SFTP, WebDAV, NFS, S3)', () => {
   /**
-   * ❗ The page carries no control at all: its content is the trusted-host-key
-   * list. An anchoring `SearchableRow` is what puts it in the sidebar, and
-   * `section.settings` stays empty because a row is not a setting.
+   * The page's one control is `..` in a server's top folder; the rest is the
+   * trusted-host-key, certificate, and link lists, which are rows, not settings.
    */
-  it('reaches the sidebar through an anchoring row, not a setting', () => {
-    // ❌ No registry entry lives on this page: the deleted `network.trustedHostKeys`
-    // was a `SettingsValues` key nothing read, which is what the row shape replaces.
-    expect(settingsRegistry.filter((setting) => setting.section[1] === 'Servers (SFTP, WebDAV)')).toEqual([])
+  it('reaches the sidebar through its one setting, right after SMB', () => {
+    expect(
+      settingsRegistry
+        .filter((setting) => setting.section[1] === 'Servers (SFTP, WebDAV, NFS, S3)')
+        .map((setting) => setting.id),
+    ).toEqual(['network.showServerParentRow'])
 
-    expect(fileSystemsSubsections()).toContain('Servers (SFTP, WebDAV)')
-
-    const tree = buildSectionTree()
-    const servers = tree
-      .find((section) => section.name === 'File systems')
-      ?.subsections.find((section) => section.name === 'Servers (SFTP, WebDAV)')
-    expect(servers?.settings).toEqual([])
+    const subsections = fileSystemsSubsections()
+    expect(subsections.indexOf('Servers (SFTP, WebDAV, NFS, S3)')).toBe(subsections.indexOf('SMB/Network shares') + 1)
   })
 
   it('is a search hit, so looking for a host key opens the page', () => {
@@ -880,7 +876,7 @@ describe('File systems > Android (ADB)', () => {
   it('puts the network pages together and the phone pages together', () => {
     expect(fileSystemsSubsections()).toEqual([
       'SMB/Network shares',
-      'Servers (SFTP, WebDAV)',
+      'Servers (SFTP, WebDAV, NFS, S3)',
       'MTP (Android/Kindle/cameras)',
       'Android (ADB)',
       'Git',

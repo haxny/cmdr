@@ -1,19 +1,24 @@
-//! Managed preferences: what an organization's MDM profile restricts, read from the forced layer
-//! of the `com.veszelovszki.cmdr` preferences domain. Named after the UI phrase "Managed by your
+//! Managed preferences: what an organization's MDM profile or Group Policy restricts, read from the
+//! forced layer of the `com.veszelovszki.cmdr` preferences domain on macOS and from
+//! `SOFTWARE\Policies\Rymd\Cmdr` in the registry on Windows. Named after the UI phrase "Managed by your
 //! organization".
 //!
 //! Everything downstream asks [`current`] (cached) or [`for_egress`] (fresh, at the point bytes
-//! would leave the Mac) and gets typed answers. Nothing outside this module touches CFPreferences
-//! or spells a key name. The key catalog, parse rules, and refresh triggers: `DETAILS.md`.
+//! would leave the machine) and gets typed answers. Nothing outside this module touches the OS's
+//! policy store or spells a key name. The key catalog, parse rules, and refresh triggers:
+//! `DETAILS.md`.
 
 mod cache;
 mod ceiling;
+#[cfg(test)]
+mod definition;
 mod egress;
 mod hosts;
 pub(crate) mod keys;
 mod locked;
 #[cfg(any(debug_assertions, feature = "playwright-e2e", test))]
 mod override_watch;
+mod platform;
 #[cfg(test)]
 mod pppc_profile_test;
 #[cfg(test)]
@@ -21,8 +26,6 @@ mod public_docs_test;
 mod refusal;
 mod source;
 pub(crate) mod view;
-#[cfg(target_os = "macos")]
-mod watch;
 
 pub use cache::{current, for_egress, init, refresh};
 pub use ceiling::UpdateCeiling;
@@ -88,9 +91,8 @@ pub enum UpdatePolicy {
     },
 }
 
-/// Why the policy refuses an update to a given version. Only the macOS updater asks (elsewhere
-/// the Tauri plugin updates and the policy source is macOS-only), so it exists only there.
-#[cfg(any(target_os = "macos", test))]
+/// Why the policy refuses an update to a given version. The updater asks on every OS (the policy
+/// SOURCE is macOS-only today, so elsewhere it never refuses).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UpdateRefusal {
     /// `DisableUpdates`: no version at all.
@@ -151,7 +153,6 @@ impl ManagedPolicy {
     /// The one version decision: may this Mac download or install `version`? `DisableUpdates`
     /// refuses every version; a ceiling refuses one past it, compared on the release core. The
     /// updater asks it when a check finds a release, and again before the download and the install.
-    #[cfg(any(target_os = "macos", test))]
     pub fn update_to(&self, version: &semver::Version) -> Result<(), UpdateRefusal> {
         match self.updates() {
             UpdatePolicy::Disabled => Err(UpdateRefusal::Disabled),

@@ -138,9 +138,8 @@ export const FIXED_KEY_COMMAND_IDS = [
   'operationLog.selectAll',
   'operationLog.deselectAll',
   'operationLog.rollBack',
-  'network.selectHost',
+  'aboutThis.stopVerdict',
   'share.back',
-  'share.selectShare',
   // The operation queue window's keys, answered by its own keydown.
   'queue.cursorUp',
   'queue.cursorDown',

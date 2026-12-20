@@ -1,4 +1,5 @@
 //! Integration tests for validation functions, safety checks, and filesystem detection.
+#![cfg(unix)] // POSIX-only cells: `LocalPosixVolume`, POSIX modes, or errnos (windows-port plan, tasks 35 and 36).
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -345,6 +346,7 @@ fn test_ensure_destination_dir_surfaces_create_failure() {
     let dest = parent.join("child");
     let result = ensure_destination_dir(&dest);
     assert!(result.is_err(), "a create failure must surface as an error");
+    assert_details_carry_the_os_sentence(&result);
     assert!(!dest.exists());
 
     // Restore perms so cleanup can remove the tree.
@@ -547,9 +549,22 @@ fn test_validate_destination_writable_readonly() {
         matches!(result, Err(WriteOperationError::PermissionDenied { .. })),
         "Should reject read-only destination"
     );
+    assert_details_carry_the_os_sentence(&result);
 
     // Restore for cleanup
     fs::set_permissions(&dest, fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+/// A refusal's `message` is the technical-details text, read on every OS: the OS's own
+/// sentence, ❌ never advice naming one OS's file manager (#1235). The advice is the
+/// catalog's, per OS (`errors.write.permissionDenied.suggestion.*`).
+fn assert_details_carry_the_os_sentence(result: &Result<(), WriteOperationError>) {
+    let Err(WriteOperationError::PermissionDenied { message, .. }) = result else {
+        panic!("expected a permission refusal, got {result:?}");
+    };
+    let text = message.to_string();
+    assert!(!text.contains("Finder"), "no macOS-only advice in the details: {text}");
+    assert!(text.contains("os error 13"), "the OS's own sentence: {text}");
 }
 
 // ============================================================================
@@ -623,6 +638,29 @@ fn test_may_be_same_file_nonexistent_dest() {
     assert!(!may_be_same_file(&file, &missing));
 }
 
+/// The per-file guard's three answers: absent on either side is no answer (the copy
+/// proceeds), two readable nodes compare, and two EXISTING paths with no id are
+/// `Unknown` (the guard refuses), ❌ never `None`, which would let an Overwrite truncate
+/// its own source on a filesystem with no ids.
+#[test]
+fn file_sameness_tells_absent_from_unknown() {
+    use crate::validation::file_sameness;
+    use cmdr_fs::file_identity::Sameness;
+
+    let temp_dir = create_temp_dir("file_sameness");
+    let (a, b, missing) = (temp_dir.join("a"), temp_dir.join("b"), temp_dir.join("missing"));
+    fs::write(&a, "1").unwrap();
+    fs::write(&b, "2").unwrap();
+
+    assert_eq!(file_sameness(&a, &missing), None, "a fresh copy's destination");
+    assert_eq!(file_sameness(&missing, &a), None, "a source that left");
+    assert_eq!(file_sameness(&a, &b), Some(Sameness::Different));
+    assert_eq!(file_sameness(&a, &a), Some(Sameness::Same));
+    let _hidden = cmdr_fs::testing::hide_identity_of(&[&a, &b]);
+    assert_eq!(file_sameness(&a, &b), Some(Sameness::Unknown));
+    assert_eq!(file_sameness(&a, &missing), None, "absent still wins over no id");
+}
+
 // ============================================================================
 // Copy safety: path length validation
 // ============================================================================
@@ -647,7 +685,7 @@ fn test_validate_path_length_name_too_long() {
     let result = validate_path_length(&path);
     assert!(
         matches!(result, Err(WriteOperationError::NameTooLong { ref path }) if path.ends_with(&long_name)),
-        "Should reject file names exceeding 255 bytes, got: {:?}",
+        "Should reject filenames exceeding 255 bytes, got: {:?}",
         result
     );
 }
@@ -656,18 +694,28 @@ fn test_validate_path_length_name_too_long() {
 fn test_validate_path_length_path_too_long() {
     use super::validate_path_length;
 
-    // Build a path longer than 1024 bytes
+    // Build a path past the host's path API limit
     let mut path = PathBuf::from("/tmp");
-    while path.as_os_str().len() < 1025 {
+    while path.as_os_str().len() <= cmdr_fs::validation::HOST_PATH_LIMIT.max {
         path = path.join("a_long_segment_name_here");
     }
 
     let result = validate_path_length(&path);
     assert!(
         matches!(result, Err(WriteOperationError::IoError { ref message, .. }) if message.to_string().contains("Path exceeds")),
-        "Should reject paths exceeding 1024 bytes, got: {:?}",
+        "Should reject paths past the host's limit, got: {:?}",
         result
     );
+}
+
+/// #1228: a name only byte-counting filesystems refuse (400 bytes, 200 UTF-16
+/// units) is the destination's to answer. APFS and exFAT take it.
+#[test]
+fn test_validate_path_length_takes_a_long_name_in_utf16_units() {
+    use super::validate_path_length;
+
+    let path = PathBuf::from("/tmp").join("é".repeat(200));
+    assert!(validate_path_length(&path).is_ok());
 }
 
 #[test]

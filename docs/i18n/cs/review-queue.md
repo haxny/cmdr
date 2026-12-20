@@ -395,3 +395,22 @@ record the outcome in `terms.json` or `decisions.md`).
   check it isn't too long for a toast button.
 - `settings.advanced.resetAllConfirmTitle`: Obnovit výchozí hodnoty pokročilých nastavení (aligned with the Obnovit
   buttons) over Resetovat; confirm the long title reads well.
+- `recycle-bin` (every Windows branch): koš, as the Czech Windows desktop icon reads from memory; the pile's MS TBX only
+  glosses odpadkový koš. Confirm on a Czech Windows.
+- `menu.file.quit` (Windows branch): Ukončit Cmdr, where Czech Windows' bare File row is Konec; confirm a Windows reader
+  accepts it.
+- `shortcuts.scope.searchDialog`: Hledání a výběr souborů names the two dialogs (titles Hledání, Vybrat soubory) as one
+  heading, since Hledání a Vybrat soubory doesn't read.
+- `shortcuts.system.windowMenu`, `shortcuts.system.securityScreen`: systémová nabídka okna (MS TBX system menu) and
+  obrazovka zabezpečení (not in the pile); confirm against Czech Windows.
+- `commands.fileTellMeAbout.label` (and `menu.file.tellMeAbout`, `shortcuts.scope.tellMeAbout`, the draft
+  `aboutThis.continueInAskCmdr.draft`): `Povězte mi o tom`, the user asking Cmdr in the app's vy-plural; confirm it
+  doesn't read stiff next to a tykání `Pověz mi o tom`.
+- `aboutThis.signature.ticket*`, `ai.cloudConsent.aboutThis.item.appAndSigner`: notarization ticket is
+  `doklad o notarizaci`, a plain coinage (no pile hit for Apple's Czech term).
+- AI take is `komentář AI` (`aboutThis.verdict.*`), and `it-team` is `IT oddělení`; both tentative.
+- `fileExplorer.list.rowKind.package` still says `balík` while the new `macos-package` ruling is Finder's `balíček`;
+  align it (it's macOS text, so the fix is a plain translation edit with its reason in the commit) once confirmed.
+- `*.shareParentRow*`, `commands.serversToggleShareParentRow.label`: share’s top folder is
+  `kořenová složka (této) sdílené složky`, the ruled names stacked; `kořen sdílené složky` would read lighter if a
+  reviewer accepts `kořen` in labels.

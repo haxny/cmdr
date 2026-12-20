@@ -64,16 +64,28 @@ mod hardlink_progress_tests;
 /// A volume delete removes a symbolic link and never walks into its target (#505).
 #[cfg(test)]
 mod link_delete_tests;
+/// The local walker removes a folder link as the link and never walks into it (#1386).
+#[cfg(test)]
+mod local_link_delete_tests;
 #[cfg(test)]
 mod preview_binding_tests;
+/// A delete the OS stops partway counts what it already removed.
+#[cfg(test)]
+mod refused_progress_tests;
 // The nested-mount pins (macOS, `#[ignore]`d, run by `pnpm check disk-images`). The
 // `macos` gate is load-bearing: the harness is macOS-only.
+/// The volume delete's scan refuses a climbing row and deletes a `foo\..` file as one name.
+#[cfg(test)]
+mod listed_row_tests;
 #[cfg(all(test, target_os = "macos"))]
 mod real_image;
 #[cfg(test)]
 mod trash_pause_tests;
 #[cfg(test)]
 mod volume_cancel_tests;
+/// A volume delete of a tree of any depth runs on a worker's stack (#1541).
+#[cfg(test)]
+mod volume_deep_tree_tests;
 #[cfg(test)]
 mod volume_hardlink_progress_tests;
 /// A volume delete reports each top-level source as it finishes.
@@ -81,3 +93,5 @@ mod volume_hardlink_progress_tests;
 mod volume_source_done_tests;
 #[cfg(test)]
 mod volume_symlink_tests;
+#[cfg(test)]
+mod wire_path_shape_tests;

@@ -13,9 +13,10 @@
 //! in-flight ledgers record".
 
 use std::fs::Metadata;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::path::PathBuf;
 
-use cmdr_fs::file_identity::FileId;
+use cmdr_fs::file_identity::{FileId, Follow};
 
 use cmdr_fs::volume::LandedModified;
 
@@ -25,18 +26,24 @@ use super::types::RecoveredOriginal;
 /// One destination path this operation put on disk, with the identity a reversal
 /// rechecks before removing it or renaming it back.
 ///
-/// Build one through [`WrittenFile::local`] or [`WrittenFile::volume`]: each
+/// Build one through [`WrittenFile::local_stat`] or [`WrittenFile::volume_at`]: each
 /// names the kind of write it describes, and neither can produce a local entry
 /// missing its node id.
+///
+/// `P` is how the path is held: a `std::path` value for the local engine, an app
+/// path for the volume engine (`transfer/volume/merge_ctx.rs::CreatedPaths`, the
+/// drivers' op-wide ledgers, their rollback, and their journal rows), which
+/// joined it typed: a POSIX server's `a\b` is one name there, which a
+/// `std::path` value would split on Windows.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct WrittenFile {
+pub(crate) struct WrittenFile<P = PathBuf> {
     /// Where it landed. For a move ledger this is the moved-TO path, the one a
     /// reversal has to recognize before renaming it back.
-    pub(crate) path: PathBuf,
+    pub(crate) path: P,
     pub(crate) identity: WrittenIdentity,
     /// The landed modified time the write reported for `path`
     /// ([`LandedModified`]), which the operation log records instead of reading
-    /// it back (`journal::LandedTimes`). ❗ The journal's, never the in-flight
+    /// it back (`journal_landed::LandedReadBack`). ❗ The journal's, never the in-flight
     /// reversal's: that one rechecks [`Self::identity`] alone (see
     /// [`WrittenIdentity`] for why no mtime goes there).
     pub(crate) landed_modified: LandedModified,
@@ -45,7 +52,9 @@ pub(crate) struct WrittenFile {
 impl WrittenFile {
     /// A local entry, snapshotted from the path itself with `symlink_metadata`
     /// (so a symlink describes the LINK, never its target). A stat that fails
-    /// lands [`WrittenIdentity::Unverifiable`].
+    /// lands [`WrittenIdentity::Unverifiable`]. The engine's record points hold
+    /// that `lstat` already and share it with the journal ([`Self::local_stat`]).
+    #[cfg(test)]
     pub(crate) fn local(path: PathBuf) -> Self {
         let identity = WrittenIdentity::at_local_path(&path);
         Self {
@@ -55,21 +64,30 @@ impl WrittenFile {
         }
     }
 
-    /// A local entry whose metadata the caller already holds — the same snapshot
-    /// [`WrittenFile::local`] takes, without the second stat. A same-FS move
-    /// passes the SOURCE's metadata: the rename carries the node id across, so it
-    /// describes the landed entry exactly.
+    /// A local entry from the `symlink_metadata` the caller holds of it (so a
+    /// symlink describes the LINK, never its target); `None`, a stat that failed,
+    /// lands [`WrittenIdentity::Unverifiable`]. A same-FS move passes the SOURCE's
+    /// metadata: the rename carries the node id across, so it describes the landed
+    /// entry exactly.
     pub(crate) fn local_stat(path: PathBuf, meta: Option<&Metadata>) -> Self {
         Self {
+            identity: WrittenIdentity::of_stat(&path, meta),
             path,
-            identity: WrittenIdentity::of_stat(meta),
             landed_modified: LandedModified::Unknown,
         }
     }
 
-    /// A complete file written through a `Volume` backend, with the byte count
-    /// the leaf copier piped into it.
+    /// [`Self::volume_at`] at a `std::path` value, for a test.
+    #[cfg(test)]
     pub(crate) fn volume(path: PathBuf, size: u64) -> Self {
+        WrittenFile::<PathBuf>::volume_at(path, size)
+    }
+}
+
+impl<P> WrittenFile<P> {
+    /// A complete file written through a `Volume` backend, at a path held as `P`, with the byte
+    /// count the leaf copier piped into it.
+    pub(crate) fn volume_at(path: P, size: u64) -> Self {
         Self {
             path,
             identity: WrittenIdentity::VolumeFile { size },
@@ -78,7 +96,7 @@ impl WrittenFile {
     }
 
     /// A symlink landed through a `Volume` backend, holding `target`.
-    pub(crate) fn volume_link(path: PathBuf, target: PathBuf) -> Self {
+    pub(crate) fn volume_link(path: P, target: PathBuf) -> Self {
         Self {
             path,
             identity: WrittenIdentity::VolumeLink { target },
@@ -133,15 +151,15 @@ pub(crate) enum WrittenIdentity {
 }
 
 impl WrittenIdentity {
-    /// The identity of a local entry the caller already stat'd with
-    /// `symlink_metadata`. `None` means the stat failed, which is the only
+    /// The identity of the local entry at `path`, which the caller already stat'd
+    /// with `symlink_metadata`. `None` means the stat failed, which is the only
     /// honest route to [`WrittenIdentity::Unverifiable`].
-    pub(crate) fn of_stat(meta: Option<&Metadata>) -> Self {
+    pub(crate) fn of_stat(path: &Path, meta: Option<&Metadata>) -> Self {
         let Some(meta) = meta else {
             return Self::Unverifiable;
         };
-        // No node id off Unix, and size alone isn't an identity worth deleting on.
-        let Some(node) = Self::node_of_stat(meta) else {
+        // No node id, no identity: size alone isn't one worth deleting on.
+        let Some(node) = Self::node_of_stat(path, meta) else {
             return Self::Unverifiable;
         };
         if meta.is_dir() {
@@ -154,8 +172,9 @@ impl WrittenIdentity {
     /// The identity of the entry at `path`, read with `symlink_metadata` so a
     /// symlink describes itself rather than whatever it points at. The recheck
     /// must stat the same way, or a copied link that dangles reads as absent.
+    #[cfg(test)]
     pub(crate) fn at_local_path(path: &Path) -> Self {
-        Self::of_stat(std::fs::symlink_metadata(path).ok().as_ref())
+        Self::of_stat(path, std::fs::symlink_metadata(path).ok().as_ref())
     }
 
     /// The node id this entry was recorded with, if it carries one. `None`
@@ -168,10 +187,15 @@ impl WrittenIdentity {
         }
     }
 
-    /// The node id of an entry the caller already stat'd. `None` where the OS's
-    /// metadata carries none.
-    pub(crate) fn node_of_stat(meta: &Metadata) -> Option<NodeId> {
-        FileId::of(meta).map(NodeId)
+    /// The node id of the entry at `path`, which the caller already stat'd with
+    /// `symlink_metadata`: off `meta` where the OS's metadata carries one (POSIX's
+    /// `st_dev`/`st_ino`, no extra call), else read through a handle at `path`, the
+    /// link itself (Windows' volume serial and file id, `FileId::at`). `None` where
+    /// neither answers.
+    pub(crate) fn node_of_stat(path: &Path, meta: &Metadata) -> Option<NodeId> {
+        FileId::of(meta)
+            .or_else(|| FileId::at(path, Follow::NotLinks))
+            .map(NodeId)
     }
 
     /// The size this entry was recorded with, for the journal row that mirrors

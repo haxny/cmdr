@@ -187,8 +187,8 @@ RUST_LOG=trace pnpm dev
   `apps/desktop/src-tauri/src/logging/rotating_file.rs`. A writer whose file another process already rotated away
   reopens `cmdr.log` instead of rotating again, so two apps sharing the folder don't rename each other's live file.
 - **Cap**: `Advanced > Maximum disk space for log files (MB)`, default 200 MB, range 0–5000. Set to `0` to disable log
-  storage entirely. Error reports cannot be sent without logs. Lowering the cap at runtime eagerly prunes excess files.
-  `0 ↔ non-zero` transitions (and raising the cap beyond its baked-in value) require an app restart.
+  storage entirely. Error reports cannot be sent without logs. Every change applies right away, off and on included;
+  lowering the cap eagerly prunes excess files.
 - Open the current file read-only from **Help > View debug log** or **View debug log** in the command palette.
 - Accessible from **Settings > Advanced > "Logging and diagnostics" > "Open log file"**, which reveals the log FOLDER in
   Finder rather than opening a file. Also bundled into error reports sent via **Help > Send error report…** (passes
@@ -215,7 +215,7 @@ store `main.db`, so reading one needs no MCP and no running app:
   off), under `{app data dir}/llm-logs/thread-<conversation id>/`. Format:
   `apps/desktop/src-tauri/src/ai/llm_log/CLAUDE.md`.
 - `content_blocks` can hold the provider's opaque reasoning blob: fine to read locally, ❌ never paste it into an issue
-  or a public file, and the same goes for the user's paths and file names (this repo is public).
+  or a public file, and the same goes for the user's paths and filenames (this repo is public).
 
 ## Log format
 

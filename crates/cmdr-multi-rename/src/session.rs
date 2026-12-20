@@ -1,7 +1,7 @@
 //! A Multi-Rename session: the files one open sheet renames, resolved ONCE.
 //!
 //! Opening the sheet turns the pane's selection (row numbers, checked against the
-//! listing's sequence) into file names in that folder, and every preview and the
+//! listing's sequence) into filenames in that folder, and every preview and the
 //! apply work from those names. A file appearing in the folder while the sheet
 //! is open shifts the pane's rows but never the session's files; a session file
 //! that vanished previews as `Missing`, never as another file.
@@ -23,6 +23,7 @@ use unicode_normalization::UnicodeNormalization;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::rt::{self, Instant, Runtime};
+use cmdr_fs::validation::{NameFormat, NameRules};
 use cmdr_listing::{ListingId, ListingLookupError, Listings};
 
 use crate::error::MultiRenameError;
@@ -64,33 +65,8 @@ pub struct MultiRenameOpened {
     pub results_available: bool,
 }
 
-/// How a preview's rows add up, for the footer and the Rename button.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct PreviewCounts {
-    pub ready: usize,
-    pub unchanged: usize,
-    /// Every other row: a bad or taken name, a duplicate, a file that's gone, a
-    /// media field the file doesn't have.
-    pub problems: usize,
-    /// Rows whose media fields are still being read: neither ready nor a problem yet.
-    pub reading: usize,
-}
-
-impl PreviewCounts {
-    fn of(rows: &[PreviewRow]) -> Self {
-        let mut counts = Self::default();
-        for row in rows {
-            match row.status {
-                RowStatus::Ready => counts.ready += 1,
-                RowStatus::Unchanged => counts.unchanged += 1,
-                RowStatus::Reading => counts.reading += 1,
-                _ => counts.problems += 1,
-            }
-        }
-        counts
-    }
-}
+mod counts;
+pub use counts::PreviewCounts;
 
 /// Which rows a page counts through: all of them, or only the problems
 /// (`RowStatus::is_problem`), so the sheet can list those alone without holding
@@ -108,6 +84,8 @@ pub enum PreviewFilter {
 pub struct MultiRenamePreview {
     pub preview_id: u64,
     pub counts: PreviewCounts,
+    /// What the folder is (`NameRules::format`), for the words a row's warning uses.
+    pub name_format: NameFormat,
     /// Rows `0..FIRST_PAGE`; the rest come from `get_multi_rename_preview_rows`.
     pub rows: Vec<PreviewRow>,
 }
@@ -126,6 +104,8 @@ struct Session {
     listing_id: String,
     volume_id: String,
     dir: PathBuf,
+    /// Which names the folder's filesystem takes, read once at open, for every preview and the apply.
+    name_rules: NameRules,
     /// The files, in rename order. A row's `row` is its index here.
     names: Arc<[String]>,
     /// Names the user typed in Results, which every preview from now on takes.
@@ -240,6 +220,7 @@ impl MultiRename {
     /// rename order; `None` for every row the pane shows), read at
     /// `expected_sequence`. Refuses with `SelectionChanged` when the pane's rows
     /// aren't the listing's state any more, rather than reading them in a newer one.
+    /// ❗ Blocks for one local mount probe (`Operations::name_rules_at`): call it off the async workers.
     pub fn open(
         &self,
         listing_id: &str,
@@ -281,6 +262,11 @@ impl MultiRename {
             self.inner.next_session.fetch_add(1, Ordering::Relaxed)
         );
         let media = Arc::new(SessionMedia::seed(&session_id, dir.clone(), &names, entries));
+        // Before the sessions lock: a local folder's answer is one mount probe.
+        let name_rules = self
+            .host()
+            .operations()
+            .map_or(NameRules::POSIX, |engine| engine.name_rules_at(&volume_id, &dir));
         let mut sessions = self.inner.sessions.lock_ignore_poison();
         let evicted = evict_to(&mut sessions, rt::now(), self.inner.max_sessions);
         sessions.insert(
@@ -289,6 +275,7 @@ impl MultiRename {
                 listing_id,
                 volume_id,
                 dir,
+                name_rules,
                 names,
                 edits: Arc::default(),
                 written: None,
@@ -421,7 +408,8 @@ impl MultiRename {
                 listing_id: inputs.listing_id.clone(),
             })?;
         let media = inputs.media.lookup();
-        let rows = preview_names(compiled, &inputs.dir, &inputs.names, &siblings, edits, &media);
+        let rules = inputs.name_rules;
+        let rows = preview_names(compiled, &inputs.dir, rules, &inputs.names, &siblings, edits, &media);
         media.finish();
         Ok(rows)
     }
@@ -438,7 +426,8 @@ impl MultiRename {
         let rows = self.compute(&inputs, &compiled, &inputs.edits)?;
         let answer = MultiRenamePreview {
             preview_id,
-            counts: PreviewCounts::of(&rows),
+            counts: PreviewCounts::of(&rows, inputs.name_rules),
+            name_format: inputs.name_rules.format,
             rows: rows.iter().take(FIRST_PAGE).cloned().collect(),
         };
         self.with_session(session_id, |s| {
@@ -713,6 +702,7 @@ struct Inputs {
     listing_id: String,
     volume_id: String,
     dir: PathBuf,
+    name_rules: NameRules,
     names: Arc<[String]>,
     edits: Arc<NameEdits>,
     media: Arc<SessionMedia>,
@@ -723,6 +713,7 @@ fn inputs_of(s: &Session) -> Inputs {
         listing_id: s.listing_id.clone(),
         volume_id: s.volume_id.clone(),
         dir: s.dir.clone(),
+        name_rules: s.name_rules,
         names: Arc::clone(&s.names),
         edits: Arc::clone(&s.edits),
         media: Arc::clone(&s.media),

@@ -5,15 +5,17 @@ import {
   type PaneFileEntry,
   type PaneState,
 } from '#lib/tauri-commands/index.js'
-import { type CanonicalPath, parentOf } from '#lib/path/canonical.js'
+import type { CanonicalPath } from '#lib/path/canonical.js'
+import { parentRowPath } from './has-parent'
 import type { ViewMode } from '#lib/app-status-store.js'
-import type { PaneListing, SearchResultEntry, SortColumn } from '#lib/ipc/bindings.js'
+import type { MountErrorInfo, PaneListing, SearchResultEntry, SortColumn } from '#lib/ipc/bindings.js'
 import type { SnapshotSort } from '#lib/search/snapshot-store.svelte.js'
 import { getWalkedGround, isVolumeAggregating } from '#lib/indexing/index-state.svelte.js'
 import { isPathAffectedByWalk } from '#lib/indexing/walked-ground.js'
 import { isDirSizeUpdating } from '../views/full-list-utils'
 import { displayedDateColumn } from '../displayed-date'
 import { snapshotMcpRows } from './snapshot-mcp-rows'
+import { mcpRowName } from './mcp-row-name'
 
 /** Whether one mirrored row's folder size can still move. */
 type InFluxAnswer = (entry: { path: string; recursiveSizePending?: boolean | null }) => boolean
@@ -51,10 +53,8 @@ export interface PaneMcpSyncDeps {
   paneId: 'left' | 'right'
   /**
    * Whether this pane's kind mirrors to the MCP `PaneState` store
-   * (`VolumeCapabilities.syncsToMcp`). `false` only for the network kind, whose
-   * push `ServersHub` owns (see `syncPaneStateToMcp`). FilePane supplies this
-   * from its derived caps, so the gate reads the kind capability, not a
-   * `getIsNetworkView()` derivation off a raw `volumeId ===` derived.
+   * (`VolumeCapabilities.syncsToMcp`). FilePane supplies this from its derived
+   * caps, so the gate reads the kind capability, never a raw `volumeId ===`.
    */
   getSyncsToMcp: () => boolean
   getListingId: () => string
@@ -68,6 +68,12 @@ export interface PaneMcpSyncDeps {
    */
   getRowCount: () => number
   /**
+   * The kind's trailing action row as its mirror line when the mirrored window (`visibleEnd`,
+   * exclusive) reaches it, else `null` (`trailing-row-pane.ts`). It's listed last at its screen
+   * index, and `totalFiles` (`getRowCount`) never counts it: it's no file.
+   */
+  getTrailingEntry?: (visibleEnd: number) => PaneFileEntry | null
+  /**
    * The search-results snapshot's entries when this pane is showing one, else
    * `null`. A snapshot pane has no listing to fetch rows from, so its rows come
    * from here instead (`snapshot-mcp-rows.ts`).
@@ -80,6 +86,8 @@ export interface PaneMcpSyncDeps {
    */
   getSnapshotSort: () => SnapshotSort | null
   getHasParent: () => boolean
+  /** Where the `..` row leads out of a server's top folder (`top-folder-parent-pane.svelte.ts`), or `null`. */
+  getParentLeadsTo: () => string | null
   getVisibleRangeStart: () => number
   getVisibleRangeEnd: () => number
   getCanonicalPath: () => CanonicalPath | null
@@ -112,14 +120,16 @@ export interface PaneMcpSyncDeps {
    * a load in flight, or settled. What tells an agent an empty folder from a stuck one.
    */
   getListing: () => PaneListing
+  /**
+   * A share mount that didn't go through on a server's share list (`share-mount.svelte.ts`),
+   * or `null`: what `cmdr://state` says in place of a silent share list.
+   */
+  getMountError?: () => MountErrorInfo | null
 }
 
 /**
  * Mirrors a `FilePane`'s state into the MCP `PaneState` store so `cmdr://state`
  * reflects navigation, selection, and type-to-jump for MCP-driven tests/agents.
- *
- * Only the network pane is skipped: `ServersHub` owns the MCP push for that
- * view, and FilePane's sync would clobber its host list.
  */
 /**
  * How many rows of the visible range `cmdr://state` carries. A cap rather than
@@ -173,8 +183,7 @@ export function createPaneMcpSync(deps: PaneMcpSyncDeps) {
 
   /**
    * Returns true when MCP shouldn't carry a BACKEND-listing file list for this
-   * pane: the network pane (ServersHub owns that push) or no listing yet. A
-   * search-results pane also has no listing id, and its rows come from the
+   * pane: no listing yet. A search-results pane also has no listing id, and its rows come from the
    * snapshot branch in `buildMcpFileList` before this is consulted. Extracted to
    * keep that function under the cyclomatic complexity cap.
    */
@@ -195,7 +204,9 @@ export function createPaneMcpSync(deps: PaneMcpSyncDeps) {
     inFlux: InFluxAnswer,
   ): PaneFileEntry {
     return {
-      name: entry.name,
+      // A share row's description and a saved share's or a Servers row's facts ride as
+      // locale-independent tokens (`mcp-row-name.ts`), so an agent reads what the row shows.
+      name: mcpRowName(entry),
       path: entry.path,
       isDirectory: entry.isDirectory,
       size: entry.size ?? null,
@@ -220,6 +231,21 @@ export function createPaneMcpSync(deps: PaneMcpSyncDeps) {
     }
   }
 
+  /** Appends the kind's trailing action row when `reachesIt` and the mirrored window ends past it. */
+  function withTrailingRow(files: PaneFileEntry[], where: { reachesIt: boolean }): PaneFileEntry[] {
+    const trailing = where.reachesIt ? deps.getTrailingEntry?.(deps.getVisibleRangeEnd()) : null
+    if (trailing) files.push(trailing)
+    return files
+  }
+
+  /**
+   * A listing with no rows (a filter matching nothing) still shows its trailing action row, at
+   * index 0. That branch mirrors no `..`, so only a parentless pane's index matches the screen.
+   */
+  function emptyListingMirrorsTrailingRow(): boolean {
+    return deps.getSyncsToMcp() && deps.getListingId() !== '' && !deps.getHasParent()
+  }
+
   /** Build file list for MCP state sync */
   async function buildMcpFileList(): Promise<PaneFileEntry[]> {
     const files: PaneFileEntry[] = []
@@ -229,7 +255,7 @@ export function createPaneMcpSync(deps: PaneMcpSyncDeps) {
     if (snapshotEntries) {
       return snapshotMcpRows(snapshotEntries, deps.getVisibleRangeStart(), deps.getVisibleRangeEnd(), MAX_MIRRORED_ROWS)
     }
-    if (skipMcpFileSync()) return files
+    if (skipMcpFileSync()) return withTrailingRow(files, { reachesIt: emptyListingMirrorsTrailingRow() })
 
     const listingId = deps.getListingId()
     const hasParent = deps.getHasParent()
@@ -245,7 +271,7 @@ export function createPaneMcpSync(deps: PaneMcpSyncDeps) {
 
     // Include ".." entry if it's in the visible range
     if (hasParent && visibleRangeStart === 0 && canonicalPath) {
-      const parentPath = parentOf(canonicalPath)
+      const parentPath = parentRowPath(deps.getParentLeadsTo(), canonicalPath)
       files.push({
         name: '..',
         path: parentPath,
@@ -270,36 +296,25 @@ export function createPaneMcpSync(deps: PaneMcpSyncDeps) {
     // mid-flight: the listing shrank under the count the frontend is iterating.
     // A short list is the right MCP state for that moment.
     const maxToFetch = Math.max(0, Math.min(backendEnd - backendStart, MAX_MIRRORED_ROWS, totalCount - backendStart))
+    let fetched = 0
     if (maxToFetch > 0) {
       const range = await getFileRange(listingId, backendStart, maxToFetch, includeHidden)
       const inFlux = inFluxAnswerFor(deps.getVolumeId())
       for (const entry of range) files.push(toMcpFileEntry(entry, inFlux))
+      fetched = range.length
     }
-    return files
+    // Last, right after the final entry: only when the window holds every entry up to it, so
+    // its index in the mirror is its index on screen.
+    return withTrailingRow(files, { reachesIt: backendStart + fetched === totalCount })
   }
 
   /**
    * Sync pane state to Rust for MCP context tools.
    * Called when files load, cursor position changes, or view mode changes.
-   *
-   * Skipped entirely on the Network virtual volume: `ServersHub`
-   * (mounted inside `NetworkMountView`) owns the pane-state push for that
-   * view and writes the host list as `files`. Without this guard, FilePane's
-   * own sync races ServersHub's and overwrites it with stale local-pane
-   * data (empty `files`, the old fixture `path`, and a leftover
-   * `totalFiles`/`loadedRange`). That clobber is why three SMB tests
-   * (`guest host shows share count`, `auth host shows share count`,
-   * `50-share host shows correct share count`) used to time out at the 30s
-   * pollUntil deadline — `cmdr://state` never contained the host entries
-   * ServersHub had just pushed.
-   *
-   * MTP volumes are not affected: their file list comes from a normal
-   * `list_directory` against the volume, so FilePane's sync is the right
-   * source of truth there.
    */
   async function syncPaneStateToMcp() {
-    // The network skip folds into the `syncsToMcp` capability, supplied by
-    // FilePane's derived caps. A search-results pane DOES sync: it is a real pane
+    // Gated on the `syncsToMcp` capability, supplied by FilePane's derived caps.
+    // A search-results pane DOES sync: it is a real pane
     // an agent can move the cursor in and delete from, and while it pushed nothing
     // the store went on describing the directory the pane came from.
     if (!deps.getSyncsToMcp()) return
@@ -312,9 +327,11 @@ export function createPaneMcpSync(deps: PaneMcpSyncDeps) {
       // Rows on screen, `..` included. FilePane already folds the parent row and
       // the snapshot's own count into one derived, so this doesn't redo either.
       const effectiveTotal = deps.getRowCount()
-      // Use actual visible range, clamped to valid bounds
+      // Use actual visible range, clamped to valid bounds. A mirrored trailing action row is
+      // one more row on screen past the entries, so the range reaches it too.
+      const mirroredRows = effectiveTotal + (files.some((file) => file.action) ? 1 : 0)
       const loadedStart = Math.max(0, visibleRangeStart)
-      const loadedEnd = Math.min(effectiveTotal, visibleRangeEnd)
+      const loadedEnd = Math.min(mirroredRows, visibleRangeEnd)
       // Surface type-to-jump state so MCP-driven tests can assert it.
       // Only populated while a buffer or visible indicator exists:
       // keeps the YAML clean in the common case (no jump active).
@@ -355,6 +372,7 @@ export function createPaneMcpSync(deps: PaneMcpSyncDeps) {
         typeToJump: typeToJumpInfo,
         quickFilter: deps.getQuickFilterPattern() || null,
         listing: deps.getListing(),
+        mountError: deps.getMountError?.() ?? null,
       }
 
       const updateFn = deps.paneId === 'left' ? updateLeftPaneState : updateRightPaneState

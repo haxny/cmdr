@@ -1,0 +1,154 @@
+#!/bin/bash
+# A stand-in for `gh` that serves one fixture release from disk, for the release pipeline dry run
+# (`pipeline_test.go`). It knows only the calls the release jobs make, and fails loudly on
+# anything else, so a new call shows up as a test failure rather than a silent pass.
+#
+# FIXTURE_RELEASE_DIR holds the release's assets, FIXTURE_RELEASE_JSON the `gh api` view of it,
+# FIXTURE_UPLOADS receives uploads, and FIXTURE_LOG records every call that changes something.
+set -euo pipefail
+
+log() { printf '%s\n' "$*" >> "$FIXTURE_LOG"; }
+die() { echo "fake gh: $*" >&2; exit 1; }
+
+# Drop `-R <repo>` / `--repo <repo>` wherever it is; every call is about the one fixture repo.
+args=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -R | --repo) shift 2 ;;
+    *) args+=("$1"); shift ;;
+  esac
+done
+set -- "${args[@]}"
+
+case "$1 ${2:-}" in
+  "release download")
+    shift 2
+    tag="$1"; shift
+    patterns=() dir=. clobber=false
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        -p | --pattern) patterns+=("$2"); shift 2 ;;
+        -D | --dir) dir="$2"; shift 2 ;;
+        --clobber) clobber=true; shift ;;
+        *) die "release download: unknown argument $1" ;;
+      esac
+    done
+    [ "$tag" = "$FIXTURE_TAG" ] || die "release download: no release $tag"
+    mkdir -p "$dir"
+    matched=0
+    for file in "$FIXTURE_RELEASE_DIR"/*; do
+      name="$(basename "$file")"
+      want=false
+      if [ ${#patterns[@]} -eq 0 ]; then
+        want=true
+      else
+        for p in "${patterns[@]}"; do
+          # shellcheck disable=SC2053 # a glob match on purpose, the way gh matches `-p`
+          if [[ "$name" == $p ]]; then want=true; fi
+        done
+      fi
+      $want || continue
+      if [ -e "$dir/$name" ] && ! $clobber; then
+        die "release download: $dir/$name already exists (gh refuses without --clobber)"
+      fi
+      cp "$file" "$dir/$name"
+      matched=$((matched + 1))
+    done
+    # Real gh errors this way when a pattern matches no asset.
+    [ "$matched" -gt 0 ] || die "no assets match the file pattern"
+    ;;
+  "release upload")
+    shift 2
+    tag="$1"; shift
+    [ "$tag" = "$FIXTURE_TAG" ] || die "release upload: no release $tag"
+    clobber=false
+    for f in "$@"; do
+      [ "$f" = --clobber ] && clobber=true
+    done
+    for f in "$@"; do
+      case "$f" in
+        --clobber) continue ;;
+        -*) die "release upload: unknown flag $f" ;;
+      esac
+      [ -f "$f" ] || die "release upload: no file $f"
+      name="$(basename "$f")"
+      if [ -e "$FIXTURE_RELEASE_DIR/$name" ] && ! $clobber; then
+        die "release upload: $name already exists on the release (gh refuses without --clobber)"
+      fi
+      cp "$f" "$FIXTURE_UPLOADS/$name"
+      # The release now serves the upload, as GitHub does, so a later download reads it back.
+      cp "$f" "$FIXTURE_RELEASE_DIR/$name"
+      # FIXTURE_CORRUPT_UPLOAD names an upload GitHub saves damaged (its digest then differs).
+      if [ "$name" = "${FIXTURE_CORRUPT_UPLOAD:-}" ]; then
+        printf 'damaged in transit\n' >> "$FIXTURE_RELEASE_DIR/$name"
+      fi
+      # And the `gh api` view lists it, fully saved, with its size.
+      size=$(wc -c < "$FIXTURE_RELEASE_DIR/$name" | tr -d ' ')
+      jq --arg n "$name" --argjson s "$size" \
+        '.assets |= (map(select(.name != $n)) + [{name: $n, size: $s, state: "uploaded"}])' \
+        "$FIXTURE_RELEASE_JSON" > "$FIXTURE_RELEASE_JSON.tmp"
+      mv "$FIXTURE_RELEASE_JSON.tmp" "$FIXTURE_RELEASE_JSON"
+      log "gh release upload $name"
+    done
+    ;;
+  "release delete-asset")
+    shift 2
+    tag="$1" name="$2"
+    [ "$tag" = "$FIXTURE_TAG" ] || die "release delete-asset: no release $tag"
+    [ "${3:-}" = -y ] || die "release delete-asset: only -y is faked"
+    [ -e "$FIXTURE_RELEASE_DIR/$name" ] || die "release delete-asset: no asset $name"
+    rm -f "$FIXTURE_RELEASE_DIR/$name" "$FIXTURE_UPLOADS/$name"
+    jq --arg n "$name" '.assets |= map(select(.name != $n))' "$FIXTURE_RELEASE_JSON" > "$FIXTURE_RELEASE_JSON.tmp"
+    mv "$FIXTURE_RELEASE_JSON.tmp" "$FIXTURE_RELEASE_JSON"
+    log "gh release delete-asset $name"
+    ;;
+  "release edit")
+    shift 2
+    log "gh release edit $*"
+    ;;
+  "release view")
+    shift 2
+    tag="$1"; shift
+    [ "$tag" = "$FIXTURE_TAG" ] || die "release view: no release $tag"
+    json="" jqexpr=""
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --json) json="$2"; shift 2 ;;
+        -q | --jq) jqexpr="$2"; shift 2 ;;
+        *) die "release view: unknown argument $1" ;;
+      esac
+    done
+    [ "$json" = assets ] || die "release view: only --json assets is faked"
+    if [ -n "$jqexpr" ]; then jq -r "$jqexpr" "$FIXTURE_RELEASE_JSON"; else cat "$FIXTURE_RELEASE_JSON"; fi
+    ;;
+  "api --paginate")
+    # The release list, as the Windows publish job looks its release up: the fixture's one, id 1.
+    shift 2
+    path="$1"; shift
+    [ "${1:-}" = --jq ] || die "api --paginate: only --jq is faked"
+    case "$path" in
+      */releases\?per_page=100)
+        jq -n --arg tag "$FIXTURE_TAG" --argjson draft "${FIXTURE_DRAFT:-false}" '[{id: 1, tag_name: $tag, draft: $draft}]' | jq -r "$2" ;;
+      *) die "api --paginate: unknown path $path" ;;
+    esac
+    ;;
+  "api repos/"*)
+    path="$2"; shift 2
+    case "$path" in
+      */releases/tags/"$FIXTURE_TAG") cat "$FIXTURE_RELEASE_JSON" ;;
+      */releases/1)
+        # The release by id, with GitHub's digest of each asset as it stands on disk (uploads
+        # included), which `release-upload.sh` checks its uploads against.
+        [ "${1:-}" = --jq ] || die "api releases/1: only --jq is faked"
+        for file in "$FIXTURE_RELEASE_DIR"/*; do
+          jq -n --arg name "$(basename "$file")" --arg digest "sha256:$(shasum -a 256 "$file" | cut -d' ' -f1)" \
+            '{name: $name, digest: $digest}'
+        done | jq -s '{id: 1, assets: .}' | jq -r "$2"
+        ;;
+      *) die "api: unknown path $path" ;;
+    esac
+    ;;
+  *)
+    die "unknown call: gh $*"
+    ;;
+esac

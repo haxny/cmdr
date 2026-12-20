@@ -16,6 +16,44 @@ use tempfile::TempDir;
 // the next copy / rename would silently clobber it. The fix atomically reserves
 // the chosen name via O_EXCL.
 
+/// A POSIX volume's folder keeps its `/` on every host: on Windows `Path::join` made the
+/// rescue `/dest\notes (recovered).txt` and the next pick `/dest\notes (1).txt`, names no
+/// remote or in-memory volume holds. A native `C:\x` folder keeps its own `\`.
+#[test]
+fn a_sibling_joins_with_its_folders_own_separator() {
+    assert_eq!(
+        recovered_sibling(Path::new("/dest/notes.txt")).to_str(),
+        Some("/dest/notes (recovered).txt")
+    );
+    let picks = NameCandidates::for_file(Path::new("sftp://h/srv/a.jpg"));
+    assert_eq!(picks.current().to_str(), Some("sftp://h/srv/a (1).jpg"));
+    assert_eq!(
+        recovered_sibling(Path::new("C:\\x\\notes.txt")).to_str(),
+        Some("C:\\x\\notes (recovered).txt")
+    );
+}
+
+/// A volume rescue splits by the app path: a POSIX server's `a\b.txt` is one name on every
+/// host, where Windows' `Path` rescued it as `b (recovered).txt` inside `/dest/a`.
+#[test]
+fn a_volume_rescue_keeps_a_backslash_name_whole_in_its_folder() {
+    use cmdr_fs::app_path;
+    for (orig, rescued) in [
+        (app_path!("/dest/a\\b.txt"), "/dest/a\\b (recovered).txt"),
+        (app_path!("/dest/foo\\.."), "/dest/foo\\. (recovered)."),
+        (app_path!("/dest/..\\bar"), "/dest/. (recovered).\\bar"),
+        (app_path!("/dest/a:b"), "/dest/a:b (recovered)"),
+        (app_path!("/dest/trail."), "/dest/trail (recovered)."),
+        (app_path!("/dest/C:\\x"), "/dest/C:\\x (recovered)"),
+        (app_path!("/dest/notes.txt"), "/dest/notes (recovered).txt"),
+    ] {
+        let recovered = recovered_sibling_app(orig).expect("a rescue name");
+        assert_eq!(recovered.as_str(), rescued, "{orig:?}");
+        let next = AppNameCandidates::for_file(&recovered).current().expect("a pick");
+        assert_eq!(next.parent(), Some(app_path!("/dest")), "{orig:?}: {next:?}");
+    }
+}
+
 #[test]
 fn reserves_the_chosen_name_on_disk() {
     let temp = TempDir::new().unwrap();
@@ -290,6 +328,10 @@ fn a_directory_continues_its_sequence_past_the_dot() {
 
 #[test]
 fn a_dangling_symlink_counts_as_taken() {
+    // A link needs Developer Mode or elevation on Windows.
+    if cmdr_fs::testing::skip_without_symlinks() {
+        return;
+    }
     // `Path::exists()` follows symlinks and reports `false` for a broken
     // one; handing that name back would let the caller's write follow the
     // symlink to wherever it points.
@@ -300,4 +342,30 @@ fn a_dangling_symlink_counts_as_taken() {
 
     let picked = next_available_name(&target, &ClaimedNames::default());
     assert_eq!(picked.file_name().unwrap().to_string_lossy(), "notes (2).txt");
+}
+
+/// ❗ #1470: the volume namer's candidates split and join by the app path, so a POSIX
+/// server's `a\b.txt` numbers beside itself on every host (Windows' `Path` split it into
+/// `b (1).txt` inside `a`), and a folder keeps its dots whole.
+#[test]
+fn app_name_candidates_number_a_name_holding_a_backslash_beside_it() {
+    let next = |path: &str, is_directory: bool| {
+        let path = AppPath::from_normalized(path).expect("canonical");
+        let candidates = if is_directory {
+            AppNameCandidates::for_directory(path)
+        } else {
+            AppNameCandidates::for_file(path)
+        };
+        candidates.current().map(AppPathBuf::into_string)
+    };
+    assert_eq!(next("/inbox/a\\b.txt", false).as_deref(), Some("/inbox/a\\b (1).txt"));
+    assert_eq!(
+        next("/inbox/photo (1).jpg", false).as_deref(),
+        Some("/inbox/photo (2).jpg")
+    );
+    assert_eq!(next("/inbox/my.dir", true).as_deref(), Some("/inbox/my.dir (1)"));
+    assert_eq!(
+        next("sftp://h/x/notes.txt", false).as_deref(),
+        Some("sftp://h/x/notes (1).txt")
+    );
 }

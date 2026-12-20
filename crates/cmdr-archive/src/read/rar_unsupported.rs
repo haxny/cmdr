@@ -5,6 +5,8 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use cmdr_fs::rt::Runtime;
+
 use super::error::ArchiveError;
 use super::extract::{SubtreeMember, SubtreeTx};
 use super::raw::RawEntry;
@@ -29,6 +31,7 @@ impl RarStore {
         _inner: &str,
         _total: u64,
         _source: Arc<dyn ArchiveByteSource>,
+        _runtime: &Runtime,
     ) -> Result<ArchiveEntryReader, ArchiveError> {
         Err(unsupported())
     }
