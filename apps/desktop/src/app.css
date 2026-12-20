@@ -1,17 +1,18 @@
 /* Design tokens for the Cmdr desktop app.
- * See /.interface-design/system.md for the design system specification.
+ * See `docs/design-system.md` for the design system specification.
  *
  * These variables serve as the single source of truth for all colors, spacing,
  * and typography. They are used in scoped CSS throughout the app.
  *
  * Future: Can be modified at runtime for user theme customization. */
 
-@import './app-palette.css';
 @import './app-menu.css';
 @import './app-controls.css';
 @import './app-controls-windows.css';
 @import './app-controls-windows-contrast.css';
+@import './app-forced-colors.css';
 @import './app-type-motion-windows.css';
+@import './app-window-material.css';
 @import './app-reset.css';
 
 :root {
@@ -50,7 +51,8 @@
      verified manually against busy wallpapers (the `a11y-contrast` matrix
      doesn't synthesize settings-window combos). When reduce-transparency is active
      these flip opaque and the window opens without the material — see the Reduced
-     transparency block near the end of this file. */
+     transparency block near the end of this file. Windows 11 Mica has its own values:
+     `app-window-material.css`. */
   /* Window backdrop tint */
   --color-bg-settings-primary: rgba(255, 255, 255, 0.6);
   /* Sidebar gradient (light): near-white "card" slightly *lighter* than
@@ -130,6 +132,43 @@
      Don't reuse this for anything else without re-checking the light/dark
      symmetry holds. */
   --color-text-quiet: #4d4d4d;
+
+  /* === Pane surfaces ===
+     The file pane's own canvas, text, and chrome bands, each an alias of the house token it
+     paints with today, so the house look is exactly the base tokens. They exist so a custom
+     theme can color the panes apart from the rest of the window (`docs/design-system.md` §
+     Pane surfaces). Always `var()` aliases, never copied hex: every variant block re-points
+     the source token, and the alias follows. The cursor row's text, `--color-cursor-fg`, has
+     no house value at all: only a theme sets it, and the rows read it with each cell's own
+     color as the fallback (`app-file-list.css`). */
+  /* The base the volume tint mixes into (`volume-tint.svelte.ts`, `FilePane`'s `--color-pane-bg`). */
+  --color-pane-base-bg: var(--color-bg-primary);
+  /* File names, and any default-colored text on the pane canvas. */
+  --color-pane-fg: var(--color-text-primary);
+  /* Muted text on the pane: Full's extension, folder size, and date cells, and the size and
+     date tiers under their None palettes. */
+  --color-pane-text-muted: var(--color-text-secondary);
+  /* Hidden and restricted names on the pane (`FullList`, `BriefList`). */
+  --color-pane-text-quiet: var(--color-text-quiet);
+  /* The unfocused pane's cursor fill (`app-file-list.css`). The transfer tree and the
+     queue keep `--color-cursor-inactive`: they sit on the window. */
+  --color-pane-cursor-inactive: var(--color-cursor-inactive);
+  /* Striped rows (`app-file-list.css`). */
+  --color-pane-stripe: var(--color-bg-stripe);
+  /* What the cursor hairlines step to under Increase contrast and Differentiate without
+     color: the stronger accent (the focused pane's) and the control outline (the other
+     pane's). Only a custom theme points the hairlines at these (`app-theme.css`). */
+  --color-pane-accent-pop: var(--color-accent-pop);
+  --color-pane-control-border: var(--color-control-border);
+  /* Column headers (`FullListHeader`, `BriefList`'s header row, `SortableHeader`). */
+  --color-pane-header-bg: var(--color-bg-secondary);
+  --color-pane-header-fg: var(--color-text-secondary);
+  /* The selection summary under each pane (`SelectionInfo`). */
+  --color-pane-footer-bg: var(--color-bg-secondary);
+  --color-pane-footer-fg: var(--color-text-secondary);
+  /* The function-key bar (`FunctionKeyBar`). */
+  --color-function-keys-bg: var(--color-bg-secondary);
+  --color-function-keys-fg: var(--color-text-primary);
 
   /* === macOS system accent colors (for reference / testing) ===
      * These are the fixed colors returned by NSColor.controlAccentColor().
@@ -235,6 +274,8 @@
      `@supports not` fallback blocks below don't need an entry for it. */
   --color-info-bg: #eff6ff;
   --color-info-border: #bfdbfe;
+  /* The informational hue itself, which the info toast's icon fills with (`ToastLevelIcon`). */
+  --color-info: var(--color-toast-info-icon);
   /* Positive/"added" green for text on tinted chip backgrounds. Darker than
      `--color-allow` (#2e7d32 only reaches ~4:1 on a light chip); this meets AA
      on the Keyboard-shortcuts help window's subtle green chip. */
@@ -343,8 +384,17 @@
    * contrast checker's `row_state_matrix.go` synthesizer mirrors it. */
   --color-selection-fg-primary: #cc0000;
   --color-selection-fg-cursor: #a30000;
+  /* A marked row under the OTHER pane's cursor. The house paints the cursor variant there
+     too; a custom theme splits the two, since its solid cursor bar and its unfocused fill
+     need different reds (`app-theme.css`). An alias, so every variant block's re-point of
+     the cursor variant reaches it. */
+  --color-selection-fg-cursor-unfocused: var(--color-selection-fg-cursor);
   --color-selection-fg-fallback: var(--color-text-primary);
   --color-selection-fg: var(--color-selection-fg-primary);
+  /* The file viewer's selected text (`ViewerRow`), on the window's background. An alias:
+     the house paints the same red as the panes; a custom theme may color the panes apart
+     from the window, so it needs a red for each (`app-theme.css`). */
+  --color-viewer-selection-fg: var(--color-selection-fg-primary);
   /* Selection background and hairline border applied to selected rows in
    * both modes. A translucent black (not an opaque hex) so it composites
    * over whatever the row sits on: on a tinted pane the tint hue shows
@@ -366,6 +416,13 @@
   --color-git-portal: #0d7c8a;
   --color-git-portal-text: #0a5d68;
   --color-git-portal-subtle: color-mix(in oklch, var(--color-git-portal), transparent 85%);
+
+  /* === Copy direction ===
+     * Synchronize folders' arrows, as Total Commander colors them: a copy to the right green,
+     * to the left blue (the ≠ glyph takes `--color-error-text`). Text-strength (AA, 4.5:1) on
+     * every surface they sit on: the dialog, a hovered chip, a pressed chip's accent tint. */
+  --color-sync-to-right: #1b6e2a;
+  --color-sync-to-left: #1d4ed8;
 
   /* === Server glyph ===
      * The SMB server row's filled monitor (`network:server-smb`, `#lib/glyph-icons.ts`): its edge
@@ -407,6 +464,22 @@
   /* === Search Highlight === */
   --color-highlight: rgba(255, 213, 0, 0.4);
   --color-highlight-active: rgba(255, 150, 50, 0.6);
+
+  /* === Text diff (compare window) ===
+     Three muted hues that each mean one thing: blue for a modified block, green for an
+     inserted one, gray for a deleted one (never red). `-bg` tints a block's rows and fills
+     its connector ribbon, `-inline-bg` marks the changed characters inside a modified line
+     (only a modified line has them, so only modified has the token),
+     and `-border` draws the ribbon's edges and the line where the other side has no rows; each border
+     clears 3:1 on white (WCAG 1.4.11; 3.14, 3.15, 3.15 here, same hue as the tint, only darker).
+     Opaque, so text on them has a fixed contrast (`docs/design-system.md` § "Text diff colors"). */
+  --color-diff-modified-bg: #dfe8f8;
+  --color-diff-inserted-bg: #d9f2d9;
+  --color-diff-deleted-bg: #e6e6e6;
+  --color-diff-modified-inline-bg: #bccff2;
+  --color-diff-modified-border: #7892c1;
+  --color-diff-inserted-border: #639f63;
+  --color-diff-deleted-border: #919191;
 
   /* === Size tier colors ===
      * Three palettes selectable via the `appearance.sizeColors` setting,
@@ -510,6 +583,9 @@
   --font-system: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   /* Cascadia Mono is Windows 11's own monospace font; Consolas covers Windows 10. */
   --font-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Monaco, 'Cascadia Mono', Consolas, monospace;
+  /* File pane rows (Full and Brief): the UI family unless a theme sets `pane-font`. The width
+     measurers read the resolved value (`lib/font-metrics/pane-font-size.ts`). */
+  --font-pane: var(--font-system);
   --font-scale: 1;
   --font-size-xs: 0.625rem; /* 10px */
   --font-size-sm: 0.75rem; /* 12px */
@@ -528,6 +604,9 @@
   --font-weight-regular: 400;
   --font-weight-medium: 500;
   --font-weight-semibold: 600;
+  /* File pane rows' weight: regular unless a theme sets `pane-font-weight`. Part of the font
+     metrics ID, so a heavier pane gets its own measured widths. */
+  --font-weight-pane: var(--font-weight-regular);
 
   /* === Leading (line height) ===
      Four values, and only one of them is ever a judgment call. Leading is a
@@ -1011,6 +1090,10 @@
     --color-git-portal-text: #80deea;
     --color-git-portal-subtle: color-mix(in oklch, var(--color-git-portal), transparent 85%);
 
+    /* Copy direction (see light mode): lighter, still AA on the pressed chip's accent tint. */
+    --color-sync-to-right: #7cc883;
+    --color-sync-to-left: #7cb4fa;
+
     /* Server glyph (see light mode): the raw accent clears 3:1 on the dark surfaces. */
     --color-server-icon: var(--color-accent);
 
@@ -1035,6 +1118,15 @@
     /* === Search Highlight === */
     --color-highlight: rgba(255, 213, 100, 0.9);
     --color-highlight-active: rgba(255, 150, 100, 0.9);
+
+    /* === Text diff (dark) === */
+    --color-diff-modified-bg: #2e4560;
+    --color-diff-inserted-bg: #2f4a33;
+    --color-diff-deleted-bg: #464646;
+    --color-diff-modified-inline-bg: #3e5f88;
+    --color-diff-modified-border: #5b80b2;
+    --color-diff-inserted-border: #5a8f61;
+    --color-diff-deleted-border: #7a7a7a;
 
     /* === Shadows (dark) === */
     --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3);
@@ -1156,6 +1248,14 @@ html.increase-contrast {
   --shadow-focus-solid: 0 0 0 2px var(--color-focus-ink), 0 0 0 4px var(--color-accent);
   --color-selection-fg-primary: #a80000;
   --color-selection-fg-cursor: #8a0000;
+  /* Stronger diff tints and edges; the compare view also outlines the inline spans. */
+  --color-diff-modified-bg: #ccdbf5;
+  --color-diff-inserted-bg: #c3eac3;
+  --color-diff-deleted-bg: #d9d9d9;
+  --color-diff-modified-inline-bg: #9cb9ec;
+  --color-diff-modified-border: #4a72bd;
+  --color-diff-inserted-border: #3a8f3a;
+  --color-diff-deleted-border: #6e6e6e;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -1175,6 +1275,13 @@ html.increase-contrast {
     --color-text-quiet: #c2c2c2;
     --color-selection-fg-primary: #ffa0a0;
     --color-selection-fg-cursor: #ffb3b3;
+    --color-diff-modified-bg: #33507a;
+    --color-diff-inserted-bg: #34583a;
+    --color-diff-deleted-bg: #525252;
+    --color-diff-modified-inline-bg: #41639a;
+    --color-diff-modified-border: #7fa3d6;
+    --color-diff-inserted-border: #74b07b;
+    --color-diff-deleted-border: #a0a0a0;
   }
 }
 

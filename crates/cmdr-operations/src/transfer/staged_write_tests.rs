@@ -12,8 +12,10 @@ use crate::testing::TestOperations;
 use crate::transfer::volume::forward_volume_methods;
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::AppPathBuf;
+use cmdr_fs::app_path::{Namer, PathArithmetic};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::InMemoryVolume;
+use std::path::Path;
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -37,16 +39,13 @@ fn state(engine: &TestOperations) -> Arc<WriteOperationState> {
 /// once, as `StagedWrite::commit_without_a_wait` does).
 async fn land_unrecorded(
     dest: &Arc<dyn Volume>,
-    temp: &Path,
-    final_path: &Path,
+    temp: &AppPath,
+    final_path: &AppPath,
     landing: LandingName,
 ) -> Result<(), FinalizeFailure> {
     let engine = TestOperations::new();
     let state = state(&engine);
-    let temp = Temp::adopt(cmdr_fs::staging::StagingTemp::adopt(
-        temp.to_path_buf(),
-        state.liveness_token(),
-    ));
+    let temp = Temp::claiming(temp.to_owned(), state.liveness_token());
     let size = dest
         .get_metadata(temp.app())
         .await
@@ -54,7 +53,7 @@ async fn land_unrecorded(
         .and_then(|entry| entry.size)
         .unwrap_or(0);
     let home_volume = state.dest_volume_id().map(str::to_owned);
-    let final_path = Spelled::new(&crate::testing::app_path_of(final_path));
+    let final_path = final_path.to_owned();
     match land(dest, Landing::new(&state, temp, final_path, landing, size, home_volume)).await {
         Ok(()) => Ok(()),
         Err(LandingError::Failed(failure)) => Err(failure),
@@ -77,14 +76,19 @@ fn a_temp_beside_a_backslash_name_is_its_sibling_on_every_host() {
         let final_path = AppPath::from_normalized_as(&text, PathFlavor::Posix).expect("a canonical path");
         let staged = StagedWrite::begin_unannounced(&state, final_path, WriteStaging::Stage);
         let temp = staged.target_app();
-        assert_eq!(temp.parent().map(AppPath::as_str), Some("/dst"), "{name:?}: {temp}");
-        let temp_name = temp.file_name().expect("a temp has a name");
+        assert_eq!(
+            temp.parent().map(AppPath::as_str),
+            Some("/dst"),
+            "{name:?}: {temp}",
+            temp = temp.wire()
+        );
+        let temp_name = temp.file_name().expect("a temp has a name").wire();
         assert!(
             temp_name.starts_with(&format!("{name}.cmdr-tmp-")),
             "{name:?}: {temp_name:?}"
         );
         assert!(
-            cmdr_fs::staging::is_staging_temp_in_flight(temp_name),
+            cmdr_fs::staging::is_staging_temp_in_flight(&temp_name),
             "{name:?}: the pane hides the temp by its listed name"
         );
     }
@@ -97,15 +101,15 @@ fn staging_writes_to_a_recognizable_temp_sibling() {
     let engine = TestOperations::new();
     let state = state(&engine);
     let staged = StagedWrite::begin_unannounced(&state, app_path!("/dir/notes.txt"), WriteStaging::Stage);
-    assert_ne!(staged.target(), Path::new("/dir/notes.txt"));
-    assert_eq!(staged.target().parent(), Some(Path::new("/dir")));
+    assert_ne!(staged.target_app(), app_path!("/dir/notes.txt"));
+    assert_eq!(staged.target_app().parent(), Some(app_path!("/dir")));
     assert!(
-        staged.target().to_string_lossy().contains(".cmdr-tmp-"),
+        staged.target_app().wire().contains(".cmdr-tmp-"),
         "got {}",
-        staged.target().display()
+        staged.target_app().wire()
     );
     assert_eq!(
-        state.in_flight_temps.lock_ignore_poison().len(),
+        state.in_flight_volume_temps.lock_ignore_poison().len(),
         1,
         "the partial must be findable while it is being written"
     );
@@ -123,16 +127,16 @@ fn a_write_over_an_original_stages_and_is_never_single_shot() {
         let staging = resolve_staging(WriteStaging::StageOverOriginal, single_shot);
         assert_eq!(staging, WriteStaging::StageOverOriginal, "single-shot: {single_shot}");
         let staged = StagedWrite::begin_unannounced(&state, app_path!("/dir/notes.txt"), staging);
-        assert_ne!(staged.target(), Path::new("/dir/notes.txt"));
-        assert_eq!(staged.target().parent(), Some(Path::new("/dir")));
-        assert!(staged.target().to_string_lossy().contains(".cmdr-tmp-"));
+        assert_ne!(staged.target_app(), app_path!("/dir/notes.txt"));
+        assert_eq!(staged.target_app().parent(), Some(app_path!("/dir")));
+        assert!(staged.target_app().wire().contains(".cmdr-tmp-"));
         assert_eq!(staged.write_mode(), WriteMode::CreateOrReplace);
         assert!(
             state
-                .in_flight_temps
+                .in_flight_volume_temps
                 .lock_ignore_poison()
                 .iter()
-                .any(|path| path == staged.target())
+                .any(|path| **path == *staged.target_app())
         );
     }
 }
@@ -250,7 +254,7 @@ async fn a_swap_moves_the_original_aside_first_and_never_renames_with_force() {
     );
     assert!(!inner.exists(&temp_app).await);
     assert!(!inner.exists(aside).await, "and the aside is gone");
-    assert!(state.in_flight_temps.lock_ignore_poison().is_empty());
+    assert!(state.in_flight_volume_temps.lock_ignore_poison().is_empty());
 }
 
 /// ❗ Where the destination's forced rename replaces a file in ONE step (a local
@@ -284,7 +288,7 @@ async fn a_swap_on_an_atomic_replace_backend_lands_in_one_replacing_rename() {
         "the new bytes replaced the original"
     );
     assert!(!inner.exists(&temp_app).await);
-    assert!(state.in_flight_temps.lock_ignore_poison().is_empty());
+    assert!(state.in_flight_volume_temps.lock_ignore_poison().is_empty());
 }
 
 /// A replacing rename the destination refused never touched the original (the
@@ -323,7 +327,7 @@ async fn a_refused_replacing_rename_leaves_the_original_and_takes_the_temp_away(
     );
     assert_eq!(size_of(&inner, "/notes.txt").await, Some(3), "the original stays");
     assert!(!inner.exists(&temp_app).await, "the spare temp goes");
-    assert!(state.in_flight_temps.lock_ignore_poison().is_empty());
+    assert!(state.in_flight_volume_temps.lock_ignore_poison().is_empty());
 }
 
 /// A single-shot write goes to the final name with no temp and nothing
@@ -341,8 +345,8 @@ async fn a_single_shot_write_targets_the_final_name_and_needs_no_landing() {
         app_path!("/notes.txt"),
         WriteStaging::SingleShot(LandingName::ExpectedFree),
     );
-    assert_eq!(staged.target(), Path::new("/notes.txt"));
-    assert!(state.in_flight_temps.lock_ignore_poison().is_empty());
+    assert_eq!(staged.target_app(), app_path!("/notes.txt"));
+    assert!(state.in_flight_volume_temps.lock_ignore_poison().is_empty());
 
     // The backend wrote the whole file in one shot; committing is a no-op
     // that must not touch the destination.
@@ -414,7 +418,7 @@ async fn commit_lands_the_bytes_and_stops_tracking_them() {
 
     assert!(inner.exists(app_path!("/notes.txt")).await);
     assert!(!inner.exists(&temp_app).await);
-    assert!(state.in_flight_temps.lock_ignore_poison().is_empty());
+    assert!(state.in_flight_volume_temps.lock_ignore_poison().is_empty());
 }
 
 /// Landing onto a name the CALLER claimed, a `Rename` pick's empty
@@ -429,8 +433,8 @@ async fn landing_clears_a_claimed_name_that_is_genuinely_in_the_way() {
 
     land_unrecorded(
         &dest,
-        Path::new("/temp"),
-        Path::new("/notes.txt"),
+        cmdr_fs::app_path!("/temp"),
+        cmdr_fs::app_path!("/notes.txt"),
         LandingName::ClaimedByTheCaller,
     )
     .await
@@ -459,8 +463,8 @@ async fn landing_onto_a_name_believed_free_leaves_it_alone() {
 
     let outcome = land_unrecorded(
         &dest,
-        Path::new("/temp"),
-        Path::new("/notes.txt"),
+        cmdr_fs::app_path!("/temp"),
+        cmdr_fs::app_path!("/notes.txt"),
         LandingName::ExpectedFree,
     )
     .await;
@@ -581,8 +585,8 @@ async fn land_with_a_rename_that_fails(failure: VolumeError) -> (Arc<InMemoryVol
     // about who owns the name.
     let outcome = land_unrecorded(
         &dest,
-        Path::new("/temp"),
-        Path::new("/notes.txt"),
+        cmdr_fs::app_path!("/temp"),
+        cmdr_fs::app_path!("/notes.txt"),
         LandingName::ClaimedByTheCaller,
     )
     .await;
@@ -610,8 +614,8 @@ async fn a_landing_that_cleared_the_way_and_then_could_not_rename_rescues_the_ne
 
     let failure = land_unrecorded(
         &dest,
-        Path::new("/notes.txt.cmdr-tmp-abc"),
-        Path::new("/notes.txt"),
+        cmdr_fs::app_path!("/notes.txt.cmdr-tmp-abc"),
+        cmdr_fs::app_path!("/notes.txt"),
         LandingName::ClaimedByTheCaller,
     )
     .await
@@ -623,7 +627,9 @@ async fn a_landing_that_cleared_the_way_and_then_could_not_rename_rescues_the_ne
     );
     assert_eq!(
         failure.aftermath,
-        Some(LandingAftermath::NewDataKeptAt(PathBuf::from("/notes (recovered).txt"))),
+        Some(LandingAftermath::NewDataKeptAt(
+            cmdr_fs::app_path!("/notes (recovered).txt").to_owned()
+        )),
         "and the failure has to name where the only copy of the new file is"
     );
     assert_eq!(
@@ -648,7 +654,7 @@ async fn abandon_removes_the_partial() {
     staged.abandon(&dest).await;
 
     assert!(!inner.exists(&temp_app).await);
-    assert!(state.in_flight_temps.lock_ignore_poison().is_empty());
+    assert!(state.in_flight_volume_temps.lock_ignore_poison().is_empty());
 }
 
 /// ❗ On a destination where a cut-off upload may land AFTER the abandon's
@@ -663,13 +669,12 @@ async fn a_cut_off_upload_that_lands_after_the_abandon_is_taken_on_the_recheck()
     let dest: Arc<dyn Volume> = Arc::clone(&inner) as Arc<dyn Volume>;
 
     let staged = StagedWrite::begin_unannounced(&state, app_path!("/notes.txt"), WriteStaging::Stage);
-    let temp = staged.target().to_path_buf();
     let temp_app = staged.target_app().to_owned();
     // Nothing there yet: the server hasn't got to the dropped upload.
     staged.abandon(&dest).await;
     assert_eq!(
-        *state.in_flight_temps.lock_ignore_poison(),
-        vec![temp.clone()],
+        *state.in_flight_volume_temps.lock_ignore_poison(),
+        vec![temp_app.clone()],
         "kept on record until the recheck"
     );
     // The server stores what arrived only now.
@@ -678,7 +683,7 @@ async fn a_cut_off_upload_that_lands_after_the_abandon_is_taken_on_the_recheck()
     engine.leftover_cleanups_settled().await;
 
     assert!(!inner.exists(&temp_app).await, "the recheck takes the late partial");
-    assert!(state.in_flight_temps.lock_ignore_poison().is_empty());
+    assert!(state.in_flight_volume_temps.lock_ignore_poison().is_empty());
 }
 
 /// ❗ An abandon whose delete the destination turns down (a share that's out, a
@@ -693,14 +698,13 @@ async fn an_abandon_the_destination_refuses_keeps_the_temp_listed() {
     let dest: Arc<dyn Volume> = Arc::clone(&inner) as Arc<dyn Volume>;
 
     let staged = StagedWrite::begin_unannounced(&state, app_path!("/notes.txt"), WriteStaging::Stage);
-    let temp = staged.target().to_path_buf();
     let temp_app = staged.target_app().to_owned();
     inner.create_file(&temp_app, b"half").await.unwrap();
 
     staged.abandon(&dest).await;
 
     assert!(inner.exists(&temp_app).await, "the fixture refuses the delete");
-    assert_eq!(*state.in_flight_temps.lock_ignore_poison(), vec![temp]);
+    assert_eq!(*state.in_flight_volume_temps.lock_ignore_poison(), vec![temp_app]);
 }
 
 /// A landing refused over a name nobody resolved takes its temp away AND
@@ -735,7 +739,7 @@ async fn a_refused_landing_takes_its_temp_away_and_stops_tracking_it() {
     );
     assert_eq!(size_of(&inner, "/notes.txt").await, Some(15), "the user's file stays");
     assert!(!inner.exists(&temp_app).await, "our temp goes");
-    assert!(state.in_flight_temps.lock_ignore_poison().is_empty());
+    assert!(state.in_flight_volume_temps.lock_ignore_poison().is_empty());
 }
 
 /// Generated-file replacement first tries to set the old destination aside.
@@ -771,7 +775,7 @@ async fn a_refused_displacement_preserves_the_original_and_cleans_the_generated_
         "the completed but unpublished stage goes"
     );
     assert!(
-        state.in_flight_temps.lock_ignore_poison().is_empty(),
+        state.in_flight_volume_temps.lock_ignore_poison().is_empty(),
         "a stage deleted after displacement refusal must not remain recovery-owned"
     );
 }
@@ -814,7 +818,6 @@ async fn a_landing_dropped_midway_leaves_its_temp_to_the_abandoned_write_sweep()
     });
 
     let staged = StagedWrite::begin_unannounced(&state, app_path!("/notes.txt"), WriteStaging::Stage);
-    let temp = staged.target().to_path_buf();
     let temp_app = staged.target_app().to_owned();
     inner.create_file(&temp_app, b"NEW").await.unwrap();
 
@@ -822,8 +825,8 @@ async fn a_landing_dropped_midway_leaves_its_temp_to_the_abandoned_write_sweep()
 
     assert!(landed.is_err(), "the rename is rigged never to answer");
     assert_eq!(
-        *state.in_flight_temps.lock_ignore_poison(),
-        vec![temp],
+        *state.in_flight_volume_temps.lock_ignore_poison(),
+        vec![temp_app],
         "the abandoned landing's temp must stay findable"
     );
 }
@@ -845,13 +848,13 @@ fn state_recording_into(engine: &TestOperations, ledger: &Ledger) -> Arc<WriteOp
 
 /// Whether `records` hold `temp` as a landing on its way to `/notes.txt` at
 /// `size` bytes.
-fn records_landing(records: &[Record], temp: &Path, size: u64) -> bool {
+fn records_landing(records: &[Record], temp: &AppPath, size: u64) -> bool {
     records.iter().any(|record| {
         matches!(record, Record::Tracked(TrackedItem {
             kind: ItemKind::Landing { destination, expected_size },
             path,
             ..
-        }) if path == temp && destination == Path::new("/notes.txt") && *expected_size == size)
+        }) if path.in_volume(Namer::Bytes).as_deref() == Some(temp) && destination.in_volume(Namer::Bytes).as_deref() == Some(app_path!("/notes.txt")) && *expected_size == size)
     })
 }
 

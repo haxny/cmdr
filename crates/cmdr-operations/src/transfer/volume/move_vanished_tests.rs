@@ -9,6 +9,7 @@
 use cmdr_fs::app_path;
 use std::cell::Cell;
 use std::path::Path;
+use std::path::PathBuf;
 use std::rc::Rc;
 
 use super::*;
@@ -132,7 +133,7 @@ async fn a_destination_that_left_before_the_sweep_keeps_every_source() {
     }
     for path in &sources {
         assert!(
-            source.exists(&AppPath::legacy_unchecked(path)).await,
+            source.exists(&crate::testing::app_path_of(path)).await,
             "{} stays on the phone",
             path.display()
         );
@@ -163,7 +164,7 @@ async fn a_mounted_destination_still_completes() {
 
     for path in &sources {
         assert!(
-            !source.exists(&AppPath::legacy_unchecked(path)).await,
+            !source.exists(&crate::testing::app_path_of(path)).await,
             "{} moved",
             path.display()
         );
@@ -192,7 +193,7 @@ async fn an_unreadable_mount_table_lets_the_sweep_run() {
 
     for path in &sources {
         assert!(
-            !source.exists(&AppPath::legacy_unchecked(path)).await,
+            !source.exists(&crate::testing::app_path_of(path)).await,
             "{} moved",
             path.display()
         );
@@ -221,7 +222,7 @@ async fn a_destination_that_was_never_a_mount_point_is_not_watched() {
 
     for path in &sources {
         assert!(
-            !source.exists(&AppPath::legacy_unchecked(path)).await,
+            !source.exists(&crate::testing::app_path_of(path)).await,
             "{} moved",
             path.display()
         );

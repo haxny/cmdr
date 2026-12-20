@@ -11,7 +11,6 @@
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, RelativeAppPath};
 use std::future::Future;
-use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -370,14 +369,8 @@ pub async fn scratch_dir_at(volume: &WebdavVolume) -> AppPathBuf {
     volume
         .create_directory(&path)
         .await
-        .unwrap_or_else(|e| panic!("creating the scratch dir {path}: {e:?}"));
+        .unwrap_or_else(|e| panic!("creating the scratch dir {path}: {e:?}", path = path.wire()));
     path
-}
-
-/// [`scratch_dir_at`] as the `std::path` value the app's WebDAV suites still hold. Goes
-/// once they take the typed form.
-pub async fn scratch_dir(volume: &WebdavVolume) -> PathBuf {
-    scratch_dir_at(volume).await.as_std_legacy().into_owned()
 }
 
 /// `rel` (names joined by `/`, or `""` / `"."` for `dir` itself) under `dir`.
@@ -391,7 +384,7 @@ pub fn child(dir: &AppPath, rel: &str) -> AppPathBuf {
     }
     let tail = RelativeAppPath::new(rel).unwrap_or_else(|why| panic!("{rel:?} is no relative app path: {why}"));
     dir.join_relative(tail)
-        .unwrap_or_else(|why| panic!("{rel:?} doesn't join under {dir}: {why}"))
+        .unwrap_or_else(|why| panic!("{rel:?} doesn't join under {dir}: {why}", dir = dir.wire()))
 }
 
 /// `rel` under `volume`'s root ([`child`]'s rules).
@@ -432,18 +425,18 @@ pub async fn sweep_stale_scratch_dirs(volume: &WebdavVolume) {
     let ours = format!("{SCRATCH_PREFIX}{}", run_token());
 
     for entry in entries {
-        if !entry.is_directory || !entry.name.starts_with(SCRATCH_PREFIX) {
+        if !entry.is_directory || !entry.name.wire().starts_with(SCRATCH_PREFIX) {
             continue;
         }
         // From this process: `scratch_dir` may already have run.
-        if entry.name.starts_with(&ours) {
+        if entry.name.wire().starts_with(&ours) {
             continue;
         }
         match entry.modified_at {
             Some(modified) if modified < cutoff => {}
             _ => continue,
         }
-        remove_recursively(volume, &at(volume, &entry.name)).await;
+        remove_recursively(volume, &at(volume, &entry.name.wire())).await;
     }
 }
 
@@ -461,7 +454,7 @@ pub fn remove_recursively<'a>(
     Box::pin(async move {
         if let Ok(entries) = volume.list_directory(path, None).await {
             for entry in entries {
-                remove_recursively(volume, &child(path, &entry.name)).await;
+                remove_recursively(volume, &child(path, &entry.name.wire())).await;
             }
         }
         let _ = volume.delete(path).await;

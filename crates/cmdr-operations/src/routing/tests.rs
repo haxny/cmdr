@@ -83,24 +83,13 @@ fn a_climbing_destination_is_refused() {
     assert!(resolve_dest_path(&volume, "/photos/../../etc").is_err());
 }
 
-/// While escapes aren't live, an escape-range code point in the box is literal text, so
-/// the anchored place is the one the bridge spelled from the same text, byte for byte.
+/// With escapes live, an escape in the box is the address the dialog prefilled (its own
+/// spelling), so the anchored place keeps it, byte for byte.
 #[test]
-fn a_literal_escape_range_code_point_anchors_as_the_bridge_spelled_it() {
+fn an_escape_in_the_box_anchors_as_its_own_spelling() {
     let volume = share_at("/Volumes/testshare");
     let text = "/x/caf\u{10FEE9}";
-    // The listed-text door spells a path as the bridge spells it (pinned in `cmdr-fs`).
-    let listed = cmdr_fs::app_path::AppPathBuf::from_listed_text(
-        "/Volumes/testshare/x/caf\u{10FEE9}",
-        cmdr_fs::app_path::PathFlavor::Posix,
-    )
-    .expect("an app path");
-    assert_ne!(
-        listed.as_str(),
-        "/Volumes/testshare/x/caf\u{10FEE9}",
-        "spelled, not as typed"
-    );
-    assert_eq!(anchored(&volume, text), listed.as_str());
+    assert_eq!(anchored(&volume, text), "/Volumes/testshare/x/caf\u{10FEE9}");
 }
 
 /// A local volume's destination spelled as a Windows host's drive path is outside text a
@@ -119,7 +108,7 @@ fn a_native_drive_destination_off_a_local_volume_is_that_drives_place() {
 }
 
 /// A root the typed anchor has no reading for (a relative one, as a Windows suite's native
-/// tempdir root reads on the bridge) keeps the `std::path` anchor's place, as it always did.
+/// tempdir root reads at the row door) keeps the `std::path` anchor's place, as it always did.
 #[test]
 fn a_root_no_typed_reading_answers_keeps_the_path_anchor() {
     let volume = share_at("rel/root");
@@ -185,7 +174,7 @@ async fn a_volume_relative_destination_still_routes_into_its_zip() {
 
     for moves in [false, true] {
         let config = VolumeCopyConfig {
-            leaves: TransferLeaves::per_source([(source.clone(), "renamed.txt".to_string())]),
+            leaves: TransferLeaves::per_source([(crate::testing::app_path_of(&source), "renamed.txt".to_string())]),
             ..VolumeCopyConfig::default()
         };
         let events: Arc<dyn OperationEventSink> = Arc::new(CollectorEventSink::new());

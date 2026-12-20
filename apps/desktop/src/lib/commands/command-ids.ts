@@ -86,6 +86,14 @@ export const COMMAND_IDS = [
   'viewer.toggleSearchRegex',
   'viewer.toggleSearchCase',
 
+  // The compare window's change-navigation keys (`sources/compare-window.ts`), remappable.
+  'compare.nextChange',
+  'compare.prevChange',
+  'compare.toggleIgnoreWhitespace',
+  'compare.toggleIgnoreLineEndings',
+  'compare.toggleShowAll',
+  'compare.toggleAlignChanges',
+
   // Operation log (alpha)
   'log.operationLog',
 
@@ -136,6 +144,9 @@ export const COMMAND_IDS = [
   // Full screen
   'view.toggleFullScreen',
   'view.toggleMenuBar',
+
+  // Themes
+  'view.reloadTheme',
 
   // Sort commands
   'sort.byName',
@@ -190,6 +201,8 @@ export const COMMAND_IDS = [
   'nav.up',
   'nav.down',
   'nav.open',
+  'nav.browseInside',
+  'nav.openInDefaultApp',
   'nav.parent',
   'nav.home',
   'nav.end',
@@ -224,6 +237,7 @@ export const COMMAND_IDS = [
   'file.rename',
   'file.multiRename',
   'file.editTags',
+  'file.synchronizeFolders',
   // Keys the Multi-rename sheet answers itself
   'multiRename.openPresets',
   'multiRename.savePreset',
@@ -243,9 +257,35 @@ export const COMMAND_IDS = [
   'multiRename.moveRowUp',
   'multiRename.moveRowDown',
   'multiRename.rename',
-  // Synchronize folders (⇧F12)
-  'sync.openDialog',
-  'sync.openProfiles',
+  // Keys the Synchronize folders dialog answers itself
+  'synchronizeFolders.copyToRight',
+  'synchronizeFolders.copyToLeft',
+  'synchronizeFolders.delete',
+  'synchronizeFolders.skip',
+  'synchronizeFolders.cycleAction',
+  'synchronizeFolders.resetAction',
+  'synchronizeFolders.reverse',
+  'synchronizeFolders.viewLeft',
+  'synchronizeFolders.viewRight',
+  'synchronizeFolders.compareByContent',
+  'synchronizeFolders.extendUp',
+  'synchronizeFolders.extendDown',
+  'synchronizeFolders.selectAll',
+  'synchronizeFolders.showLeftToRight',
+  'synchronizeFolders.showEqual',
+  'synchronizeFolders.showDiffers',
+  'synchronizeFolders.showRightToLeft',
+  'synchronizeFolders.showDuplicates',
+  'synchronizeFolders.showSingles',
+  'synchronizeFolders.refresh',
+  'synchronizeFolders.swapSides',
+  'synchronizeFolders.cycleCompareBy',
+  'synchronizeFolders.toggleSubfolders',
+  'synchronizeFolders.toggleHiddenFiles',
+  'synchronizeFolders.openPresets',
+  'synchronizeFolders.savePreset',
+  'synchronizeFolders.review',
+  'synchronizeFolders.start',
   // Keys the Operation log dialog answers itself
   'operationLog.goToItems',
   'operationLog.toggleItem',
@@ -256,13 +296,15 @@ export const COMMAND_IDS = [
   // The "Tell me about this" card's key, answered by the card itself
   'aboutThis.stopVerdict',
   'file.view',
+  'file.compareByContent',
   'file.edit',
   'file.copy',
   'file.move',
   'file.duplicate',
   'file.compress',
 
-  // Edit commands (clipboard)
+  // Edit commands (clipboard, and Undo, which opens the operation log outside a text field)
+  'edit.undo',
   'edit.copy',
   'edit.cut',
   'edit.paste',

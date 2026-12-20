@@ -1,20 +1,21 @@
 /**
- * What a pane does when the user opens an entry: Enter, ⌘↓, a double-click, or
- * a choice from the Enter-behavior popup. One decision chain, in order:
+ * What a pane does when the user opens an entry: Enter, a double-click, or a
+ * choice from the Enter-behavior popup. (Browse inside, ⌘↓, and Open in app
+ * (⇧⏎) are the two explicit overrides: `browseInside` / `openInDefaultApp`.)
+ * One decision chain, in order:
  *
  * 1. `redirectToPath` (a backend-marked virtual entry: git worktree / submodule
  *    working dirs) browses to the target instead of the entry's own path;
  * 2. the archive / bundle Enter policy (`browse` / `open` / `ask`), skipped once
  *    the PANE itself is inside an archive;
  * 3. a directory or archive file browses in place;
- * 4. a later part of a multi-volume RAR (`movie.part2.rar`, `backup.r00`) whose
+ * 4. a file inside an archive goes to the viewer (its inner path doesn't exist
+ *    on disk, so the OS open would be a silent no-op);
+ * 5. a later part of a multi-volume RAR (`movie.part2.rar`, `backup.r00`) whose
  *    first part this folder holds opens as that first part would, through step 2;
- * 5. anything else goes to its default app (or the app an open rule pins), with a
- *    short "Opening…" toast, or a toast saying why it didn't (`default-app-open.ts`:
- *    a row with no file another app can open, or macOS saying no). A file inside an
- *    archive has no file on disk, so the backend extracts a read-only copy and
- *    opens that (`archive-entry-open.ts`). F3 (View) is separate and still opens
- *    the viewer.
+ * 6. anything else goes to its default app, with a short "Opening…" toast, or a
+ *    toast saying why it didn't (`default-app-open.ts`: a row with no file another
+ *    app can open, or macOS saying no).
  *
  * On a search-results pane every arm that would browse or launch instead LEAVES
  * the snapshot volume first: `resolveLocationOrToast` resolves the row's real
@@ -33,16 +34,6 @@ import { openFileViewer } from '#lib/file-viewer/open-viewer.js'
 import { resolveLocationOrToast } from '../../navigation/navigate-and-select'
 import type { LoadDirectoryArgs } from '../types'
 import { openWithDefaultAppOrExplain } from './default-app-open'
-import { openArchiveEntryOrExplain } from '../archive-entry-open'
-import { openFileWithApp } from '#lib/tauri-commands/index.js'
-import { rowHasFileOnThisMac } from '../volume/volume-capabilities'
-import { ruleFor } from '../open-rules'
-import { openRulesNow } from '../open-rules-setting'
-import { addToast } from '#lib/ui/toast/index.js'
-import { tString } from '#lib/intl/messages.svelte.js'
-
-/** Extension and app pairs whose "pinned app is gone" toast already showed this session: repointing a rule at another missing app warns again. */
-const missingAppToastShown = new Set<string>()
 
 /**
  * What opening an entry does: the decision chain above, with no side effects. `launch` and `choose`
@@ -73,8 +64,11 @@ export function resolveActivation(
   // An archive file (`.zip`) browses like a folder, same-volume in place. `isDirectory` stays false
   // on an archive, so it's an explicit second arm.
   if (entry.isDirectory || entry.isArchive) return 'browse'
-  // A file inside an archive launches too: `openEntryExternally` has the backend extract a
-  // read-only copy and open that (`archive-entry-open.ts`). F3 still opens the viewer.
+  // The NARROW check: only a path with a real inner part is unopenable. The inner path doesn't exist
+  // on disk, so the OS open would be a silent no-op: the viewer (bounded temp-extract, same as F3) is
+  // the honest interim until extract-then-launch lands (`crates/cmdr-archive/DETAILS.md` § "Left for
+  // later").
+  if (pathInsideArchive(entry.path)) return 'viewer'
   return 'launch'
 }
 
@@ -122,6 +116,14 @@ export interface EntryActivation {
   browseIntoEntry: (entry: FileEntry) => Promise<void>
   /** Hand an entry to its default app, or say why not. Also the popup's Open choice and the context menu's Open. */
   openEntryExternally: (entry: FileEntry) => Promise<void>
+  /**
+   * Browse inside (⌘↓ / ⌃PgDown): step into anything browsable (a folder, an archive, a document
+   * package, a bundle, a redirect), whatever its Enter setting says; anything else opens as Enter
+   * would, so the key still opens a plain file for someone used to Finder's ⌘↓.
+   */
+  browseInside: (entry: FileEntry) => Promise<void>
+  /** Open in app (⇧⏎): launch the entry whatever its Enter setting says. Not the `..` row. */
+  openInDefaultApp: (entry: FileEntry) => Promise<void>
   /** What opening an entry would do, for a tool's question. */
   describe: (entry: FileEntry) => CursorItemDescription
   /** Open an entry for a tool, unless the gate says it isn't what was agreed to. */
@@ -149,60 +151,12 @@ export function createEntryActivation(deps: EntryActivationDeps): EntryActivatio
     await deps.loadDirectory({ path: entry.path, selectName: currentFolderName })
   }
 
-  function tellPinnedAppIsGone(entry: FileEntry, extension: string, appName: string): void {
-    const shown = `${extension}\u0000${appName}`
-    if (missingAppToastShown.has(shown)) return
-    missingAppToastShown.add(shown)
-    addToast(tString('fileExplorer.openRules.appMissing', { appName, fileName: entry.name }), {
-      id: `open-rule-app-missing-${extension}`,
-      dismissal: 'transient',
-      timeoutMs: 8000,
-    })
-  }
-
   /**
-   * Hand an entry to its app: the one pinned by an open rule for its extension (read live), else the
-   * default via LaunchServices. A row no other app can open, or a launch macOS refuses, gets a toast.
+   * Hand an entry to its default app via LaunchServices: a `.zip` opens in the OS
+   * archive tool, a `.app`/`.bundle` launches, any other file opens normally. A row
+   * no other app can open, or a launch macOS refuses, gets a toast saying so.
    */
   async function openEntryExternally(entry: FileEntry): Promise<void> {
-    // A file inside an archive has no path on disk: the backend extracts a read-only copy and
-    // launches it, in the rule's app if one exists, else the default.
-    if (!entry.isDirectory && pathInsideArchive(entry.path)) {
-      const archiveRule = ruleFor(entry.name, openRulesNow())
-      const archiveOutcome = await openArchiveEntryOrExplain(entry, archiveRule?.appChoice ?? null)
-      if (archiveRule && typeof archiveOutcome === 'object' && archiveOutcome !== null) {
-        tellPinnedAppIsGone(entry, archiveRule.extension, archiveOutcome.appMissingOpenedDefault.appLabel)
-      }
-      return
-    }
-    // Fork: the app pinned by an open rule for the extension wins over the default (read live, so
-    // a change applies at once). If nothing launched for it, fall back to the default open so
-    // Enter is never a silent no-op.
-    // Only a row with a real file on this Mac takes the rule: a phone, SFTP, archive-inside, or
-    // dead-mount row has a virtual path, and handing that to the OS could open a different local
-    // file or nothing. Those rows take the default open, which explains itself.
-    const rule =
-      entry.isDirectory || !rowHasFileOnThisMac(deps.getVolumeId(), entry.path)
-        ? null
-        : ruleFor(entry.name, openRulesNow())
-    if (rule) {
-      // No "Opening…" toast here: it would name the system default app, not the pinned one.
-      let outcome: Awaited<ReturnType<typeof openFileWithApp>>
-      try {
-        outcome = await openFileWithApp(entry.path, rule.appChoice)
-      } catch {
-        // The IPC itself failed: nothing launched, so the default open is safe.
-        await openWithDefaultAppOrExplain(deps.getVolumeId(), entry)
-        return
-      }
-      // `timedOut` means the launch may still land, so a second opener would double-open the file.
-      if (outcome === 'notOpened') {
-        await openWithDefaultAppOrExplain(deps.getVolumeId(), entry)
-      } else if (typeof outcome === 'object') {
-        tellPinnedAppIsGone(entry, rule.extension, outcome.appMissingOpenedDefault.appLabel)
-      }
-      return
-    }
     await openWithDefaultAppOrExplain(deps.getVolumeId(), entry)
   }
 
@@ -263,15 +217,39 @@ export function createEntryActivation(deps: EntryActivationDeps): EntryActivatio
         void openFileViewer(entry.path, deps.getVolumeId())
         return
       case 'browse':
-        if (deps.getIsSearchResultsView()) {
-          await goToRealEntry(entry.redirectToPath ?? entry.path)
-        } else if (entry.redirectToPath) {
-          deps.setCurrentPath(entry.redirectToPath)
-          await deps.loadDirectory({ path: entry.redirectToPath })
-        } else {
-          await browseIntoEntry(entry)
-        }
+        await browse(entry)
     }
+  }
+
+  /** The browse arm: leave a search-results pane, follow a redirect, or step in place. */
+  async function browse(entry: FileEntry): Promise<void> {
+    if (deps.getIsSearchResultsView()) {
+      await goToRealEntry(entry.redirectToPath ?? entry.path)
+    } else if (entry.redirectToPath) {
+      deps.setCurrentPath(entry.redirectToPath)
+      await deps.loadDirectory({ path: entry.redirectToPath })
+    } else {
+      await browseIntoEntry(entry)
+    }
+  }
+
+  async function browseInside(entry: FileEntry): Promise<void> {
+    if (canBrowseInside(entry)) {
+      await browse(entry)
+      return
+    }
+    // A later RAR part steps into its set's first part, like Enter opens the set from there.
+    const firstPart = await archiveSetFirstPartOf(entry)
+    if (firstPart) {
+      await browseInside(firstPart)
+      return
+    }
+    await handleNavigate(entry)
+  }
+
+  async function openInDefaultApp(entry: FileEntry): Promise<void> {
+    if (entry.name === '..') return
+    await openEntryExternally(entry)
   }
 
   function describe(entry: FileEntry): CursorItemDescription {
@@ -297,5 +275,22 @@ export function createEntryActivation(deps: EntryActivationDeps): EntryActivatio
     return 'opened'
   }
 
-  return { handleNavigate, browseIntoEntry, openEntryExternally, describe, openForTool }
+  return {
+    handleNavigate,
+    browseIntoEntry,
+    openEntryExternally,
+    browseInside,
+    openInDefaultApp,
+    describe,
+    openForTool,
+  }
+}
+
+/**
+ * Whether Browse inside steps into `entry` rather than opening it: a folder (bundles included), an
+ * archive or document package the backend flags, or a redirect entry. The same facts the browse arm
+ * of `resolveActivation` reads, minus the Enter setting.
+ */
+export function canBrowseInside(entry: FileEntry): boolean {
+  return Boolean(entry.redirectToPath) || entry.isDirectory || entry.isArchive === true
 }

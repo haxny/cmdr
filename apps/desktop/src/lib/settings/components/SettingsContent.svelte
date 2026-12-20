@@ -4,10 +4,10 @@
     import AppearanceSizesSection from '#lib/settings/sections/AppearanceSizesSection.svelte'
     import ListingSection from '#lib/settings/sections/ListingSection.svelte'
     import NavigationAndFileOpsSection from '#lib/settings/sections/NavigationAndFileOpsSection.svelte'
+    import OpeningFilesSection from '#lib/settings/sections/OpeningFilesSection.svelte'
     import ArchivesSection from '#lib/settings/sections/ArchivesSection.svelte'
     import NotificationsSection from '#lib/settings/sections/NotificationsSection.svelte'
     import SearchSection from '#lib/settings/sections/SearchSection.svelte'
-    import SynchronizeFoldersSection from '#lib/settings/sections/SynchronizeFoldersSection.svelte'
     import DriveIndexingSection from '#lib/settings/sections/DriveIndexingSection.svelte'
     import ImageIndexingSection from '#lib/settings/sections/ImageIndexingSection.svelte'
     import AiSection from '#lib/settings/sections/AiSection.svelte'
@@ -113,6 +113,11 @@
                 <NavigationAndFileOpsSection {searchQuery} />
             </section>
         {/if}
+        {#if shouldShowSection(['Behavior', 'Opening files'])}
+            <section data-section-id={sectionDomId(['Behavior', 'Opening files'])}>
+                <OpeningFilesSection {searchQuery} />
+            </section>
+        {/if}
         {#if shouldShowSection(['Behavior', 'Archives'])}
             <section data-section-id={sectionDomId(['Behavior', 'Archives'])}>
                 <ArchivesSection {searchQuery} />
@@ -126,11 +131,6 @@
         {#if shouldShowSection(['Behavior', 'Search'])}
             <section data-section-id={sectionDomId(['Behavior', 'Search'])}>
                 <SearchSection {searchQuery} />
-            </section>
-        {/if}
-        {#if shouldShowSection(['Behavior', 'Synchronize folders'])}
-            <section data-section-id={sectionDomId(['Behavior', 'Synchronize folders'])}>
-                <SynchronizeFoldersSection {searchQuery} />
             </section>
         {/if}
 

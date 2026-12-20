@@ -24,9 +24,10 @@ specific to retrofitting an existing backend:
   `DirectoryChange`, `CancellationToken`, `ListingProgress`), the typed error classification, the staging mint, and the
   host seams. A backend crate needs nothing else from Cmdr. `cargo check -p <crate>` is then the complete verification
   loop, which is the whole payoff.
-- **The host is a constructor argument, kept as a field.** `ArchiveVolume::new(parent, path, format, host)`. Production
-  passes the app's one host; every test passes `VolumeHost::detached()`, which answers everything with a no-op, so
-  nothing needs an `Option<VolumeHost>`, and nothing needs a static of the backend's own (the rule is in `CLAUDE.md`).
+- **The host is a constructor argument, kept as a field.** `ArchiveVolume::new_at(parent, path, format, host)`.
+  Production passes the app's one host; every test passes `VolumeHost::detached()`, which answers everything with a
+  no-op, so nothing needs an `Option<VolumeHost>`, and nothing needs a static of the backend's own (the rule is in
+  `CLAUDE.md`).
 - **A `testing` feature, turned on through a self dev-dependency.** That's what publishes `test_fixtures` to the host's
   tests while keeping it out of every shipped build. `cfg(test)` cannot do this job: it's set only while a crate builds
   its OWN test target.
@@ -65,7 +66,14 @@ volume physically storing the `.zip`), the archive path, the display name, and a
 
 **The namer is the format's, not the kind's**: `Volume::namer` answers `ArchiveFormat::namer` (a 7z stores UTF-16 names,
 a zip or tar bytes), where `BackendKind::Archive` alone would say bytes for all three. The operation log reads a
-pre-escape row on this volume through it.
+pre-escape row on this volume through it, and every row spells through it too: an index name (the text the reading core
+decoded) enters an app path through `AppNameBuf::from_native_text(name, namer)` (`ArchiveVolume::node_row`,
+`volume_paths::entry_path`), and a volume path goes back to the index's key through the exact inverse,
+`AppName::native_text_in(namer)` (`volume_paths::inner_path`). So a literal escape-range code point in an entry name
+stays literal, ❌ never read as a LIVE escape (a different name that an extract would write). A path holding a name with
+no text in that alphabet (a raw byte in a zip, an unpaired surrogate in a 7z) names no entry: `NotFound`, ❌ never a
+lossy look-alike. Pinned by `volume_escape_names_test.rs` (zip, tar, 7z). A tar or zip name the reading core decodes
+lossily (`tar.rs`'s `from_utf8_lossy`, a legacy code page) stays that text; the index keys on it.
 
 **The parent seam.** Two answers a read-only archive can't give itself come from the parent:
 
@@ -84,39 +92,29 @@ way — both already speak `dyn ArchiveByteSource`.
 path's own arithmetic (`src/volume_paths.rs`), so `/path/to/foo.zip/inner` renders transparently (the FE splits on `/`),
 a remote `sftp://…/a.zip` keeps its `//`, and a Windows `C:/x/a.zip` never gains a `\`. `inner_path()` maps a
 volume-namespace path back to the index key: it strips the archive-path prefix (the FE sends full absolute paths), and
-for a bridge caller also accepts an already-inner relative path and an empty path / `.` as the root `""`.
+for a row-spelled caller also accepts an already-inner relative path and an empty path / `.` as the root `""`.
 `node_to_entry` builds each `FileEntry`'s full path as `archive_path/inner`; the root node (`""`) carries the archive's
 own filename and path.
 
-- **Two constructors** (Decision/Why: the wave-B rule, no `pub` signature change while other crates call it):
-  `ArchiveVolume::new_at(parent, AppPathBuf, …)` is the typed one, `pub` since the app's routing seam went typed (10c;
-  the surface ceiling rose by this one item), and `ArchiveVolume::new(parent, PathBuf, …)` stays for the `std::path`
-  callers (`cmdr-operations`' `fresh_validate` and tests, the app's backend suites): it keeps the `PathBuf` as the
-  native backing file exactly as given and takes its app spelling through the bridge, so `root()` and every row keep
-  their text (pinned by `the_std_path_constructor_keeps_its_spelling_and_takes_relative_inner_paths`). It goes when
-  those callers switch (the operations engine, 10d's suites).
+- **One constructor, typed**: `ArchiveVolume::new_at(parent, AppPathBuf, …)`, `pub` since the app's routing seam went
+  typed (the surface ceiling rose by this one item).
 - **The local backing file crosses to the OS once**, at construction (`native`, from `AppPath::to_native` through
   `boundary::native_of`; a browser build answers `NotLocal`): the `std::fs` stat and `pread` source of the local fast
   path and the content watch's `notify` arm read it. A refusal is kept and answered at the first local read, ❌ never a
   fallback to the app text. A remote archive's cache key is its app path (`ArchiveIndexCache::index_for_source`).
-- **Two shapes keep `Path`'s answer, so the wire stays byte-identical on macOS and Linux**: a non-canonical path (only
-  the bridge makes one: `new`'s `PathBuf`, a caller's relative or `//` text) and text holding an escape code point (a
-  name that isn't valid UTF-8, whose row is spelled lossily until escapes go live). `volume_paths.rs` routes both
-  through `std_view` (`volume.rs`), the crate's one `as_std_legacy`; the typed arithmetic answers every canonical,
-  escape-free path. Verified by a differential run of `main`'s bodies against these (3,873,528 generated cases: root
-  rows, entry rows, `NotFound` text, sequential-extract `source_path`s, and `inner_path`; 0 differences, 2026-11-21).
-- **What still bridges, and who takes it** (`app-path-std-bridge` counts six): `new`'s one `legacy_unchecked` (its
-  callers' conversions), `std_view` and its way back `from_std_view` (the bridge shapes above, plus two seams that still
-  speak `std::path`: the transfer engine's `ScanRecorder`, `record_subtree`'s one crossing, and the listing host's
-  `refresh_archive_listings`, which the content watch names the archive to; they go when those seams take app paths and
-  the bridge is deleted), and `volume_test.rs`' two relative-spelling cells (the bridge's deletion turns them into
-  refusal pins). `ArchiveNode::modified` is Unix seconds, matching `FileEntry` (a negative timestamp is dropped), and
-  it's the only date a member carries (`supported_dates` keeps the trait's Modified-only default). `FileEntry` has no
-  `encrypted` field, so `index()` is `pub`: a host caller that must name encryption (the Ask Cmdr `inspect_file` tool)
-  queries the same cached `ArchiveIndex` the listing maps from (`get` / `list` / `has_encrypted_entries`, keyed by the
-  inner path `archive_boundary_candidate` splits off), so the two never disagree. For 7z the per-entry flag is derived
-  from the entry's block: an `AES256_SHA256` coder in its chain (`sevenz.rs`); an entry with no block (a directory, an
-  empty file) is never flagged.
+- **A non-canonical path reads at its canonical twin** (`volume_paths.rs`); one with none (relative text, the root as
+  `""`) names no entry, `NotFound` (pinned by `a_relative_inner_path_names_no_entry`). The typed arithmetic, through the
+  archive's alphabet, answers every canonical path, escapes included. The archive's own entry and a name the typed join
+  doesn't take join as text with a `/`, so a Windows archive never gains a `\`. The crate holds no `std::path` crossing.
+- **The scan recorder takes app paths**: `record_subtree` joins each entry's name typed, and a name no app path joins (a
+  `..` or `/` an archive spelled) is left out of the tree with everything below it. `ArchiveNode::modified` is Unix
+  seconds, matching `FileEntry` (a negative timestamp is dropped), and it's the only date a member carries
+  (`supported_dates` keeps the trait's Modified-only default). `FileEntry` has no `encrypted` field, so `index()` is
+  `pub`: a host caller that must name encryption (the Ask Cmdr `inspect_file` tool) queries the same cached
+  `ArchiveIndex` the listing maps from (`get` / `list` / `has_encrypted_entries`, keyed by the inner path
+  `archive_boundary_candidate` splits off), so the two never disagree. For 7z the per-entry flag is derived from the
+  entry's block: an `AES256_SHA256` coder in its chain (`sevenz.rs`); an entry with no block (a directory, an empty
+  file) is never flagged.
 
 **Streaming reads.** `open_read_stream` / `open_read_stream_at_offset` parse the index (cached) and open the byte source
 on `spawn_blocking`, then wrap `ArchiveEntryReader` as an `ArchiveVolumeReadStream`. A compressed entry has no random
@@ -400,7 +398,7 @@ An `ArchiveVolume` is never constructed here directly in production — it's min
   consumer that switches to it (the operations engine), as its old form goes. The typed split
   (`cmdr_fs::archive_format`'s `archive_boundary_candidate_at`, beside the `std::path` split, so the browser demo asks
   it too) reads the canonical twin's text left to right, root included, as the `std::path` split reads components, and
-  reads each name as its native text (`archive_name_text`: a byte-escaped name is checked by its decoded bytes, so a
+  reads each name as its native text (`AppName::native_text`: a byte-escaped name is checked by its decoded bytes, so a
   name that isn't UTF-8 is never an archive). The local confirm opens the archive through `native_of`. Agreement with
   the `std::path` split is the same differential run's (every canonical generated path, 0 differences), with one
   deliberate exception set aside: a match INSIDE the root (`sftp://box.zip/…`, a POSIX-host `//srv/share.zip/…` read as
@@ -432,7 +430,7 @@ stored archive id — which is what makes LRU eviction safe.
 
 **Archive LRU (cap 16).** `VolumeManager` tracks archive registration recency; resolving past the cap unregisters the
 least-recently-resolved archive (its `ArchiveIndexCache` drops with the volume). Eviction is harmless because every read
-site re-resolves: an evicted archive re-registers lazily on the next navigation (`ArchiveVolume::new` is cheap; the
+site re-resolves: an evicted archive re-registers lazily on the next navigation (`ArchiveVolume::new_at` is cheap; the
 index re-parses on demand). No frontend refcount exists — the FE never holds an archive id, so there's nothing to
 refcount.
 
@@ -497,9 +495,9 @@ declaration against the refusals.
 The enum and its suffix table live one crate down, in `crates/cmdr-fs/src/archive_format.rs`; the reason this variant
 exists is here, because it's the app's write guard that the variant serves.
 
-`.docx`, `.xlsx`, `.pptx`, `.jar`, and `.apk` map to `ArchiveFormat::Ooxml` rather than to `Zip`, even though they are
-zips down to the last byte and read through the identical code path (one shared match arm in the index parser, the same
-`PK\x03\x04` magic confirm).
+`.docx`, `.xlsx`, `.pptx`, `.jar`, `.apk`, `.epub`, `.ipa`, `.xpi`, `.vsix`, and `.whl` map to `ArchiveFormat::Ooxml`
+rather than to `Zip`, even though they are zips down to the last byte and read through the identical code path (one
+shared match arm in the index parser, the same `PK\x03\x04` magic confirm).
 
 **Decision/Why**: the app's write chokepoint is `ensure_zip_writable`, which admits `Some(ArchiveFormat::Zip)` and
 refuses everything else. Every archive-edit route — create, rename, delete, copy-in, move-out — funnels through it. So
@@ -510,8 +508,8 @@ unrepresentable rather than stated, the preference `AGENTS.md` asks for. ❌ Nev
 it to the guard.
 
 `label()` answers `"zip"` for it (the container it genuinely is) and it is deliberately excluded from
-`every_label_round_trips_through_format_for_name`: one variant covers five suffixes, so no single label can round-trip
-to it. It is not a Compress target.
+`every_label_round_trips_through_format_for_name`: one variant covers 10 suffixes, so no single label can round-trip to
+it. It is not a Compress target.
 
 The frontend mirrors the same split with two suffix lists in `pane/volume/volume-capabilities.ts` (browsable vs
 writable), and a test there parses this crate's `SUFFIXES` table and asserts set equality, since drift between the two

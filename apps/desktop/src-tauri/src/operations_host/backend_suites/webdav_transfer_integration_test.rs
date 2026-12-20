@@ -19,7 +19,6 @@
 //! the other. The cells stay here because the integration lane selects them by
 //! the `webdav_integration_` name prefix.
 
-use cmdr_fs::app_path::AppPath;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -107,7 +106,10 @@ async fn webdav_integration_copying_onto_a_server_lands_every_byte() {
         crate::volume_host::host(),
     ));
     local
-        .create_file(&AppPath::legacy_unchecked(Path::new("uploaded.bin")), &content)
+        .create_file(
+            &super::network_transfer_test_support::place_on(local.as_ref(), Path::new("uploaded.bin")),
+            &content,
+        )
         .await
         .expect("seed the local file");
 
@@ -190,9 +192,7 @@ async fn webdav_integration_awkward_names_survive_a_round_trip() {
 #[ignore = "needs the WebDAV fixture stack: apps/desktop/test/webdav-servers/start.sh (webdav-fixture)"]
 async fn webdav_integration_a_copy_off_a_server_keeps_the_source_date() {
     let remote: Arc<dyn Volume> = Arc::new(connect(WebdavFixture::Stock).await);
-    let seeded = remote
-        .root()
-        .as_std_legacy()
-        .join(cmdr_webdav::volume::testing::FIXTURE_DATED_FILE);
+    let seeded =
+        cmdr_operations::testing::std_view(remote.root()).join(cmdr_webdav::volume::testing::FIXTURE_DATED_FILE);
     a_copy_off_the_server_keeps_the_date_it_lists(remote, seeded).await;
 }

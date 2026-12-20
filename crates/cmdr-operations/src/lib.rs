@@ -115,6 +115,8 @@ mod journal_search;
 mod leaf_validation;
 mod local_disk;
 // The local-filesystem copy, move, delete, and trash starters.
+#[cfg(test)]
+mod foreign_escape_move_tests;
 mod ledger;
 #[cfg(not(target_family = "wasm"))]
 mod local_start;
@@ -134,6 +136,10 @@ mod outage_slot;
 #[cfg(not(target_family = "wasm"))]
 mod overwrite;
 mod placed_entries;
+#[cfg(test)]
+mod rename_listing_patch_tests;
+#[cfg(test)]
+mod typed_new_name_tests;
 // The engine half of "paste clipboard content as a file"; its only caller is macOS.
 #[cfg(target_os = "macos")]
 mod create_numbered;
@@ -172,11 +178,14 @@ mod scratch_dir;
 #[cfg(all(test, feature = "shuttle"))]
 mod shuttle_support;
 mod source_binding;
+mod source_keys;
 mod sources_gone_slot;
 mod state;
 mod status_cache;
 mod summary;
 mod sync_primitives;
+mod synchronize;
+mod target_binding;
 mod target_names;
 mod transfer;
 mod transfer_sides;
@@ -237,6 +246,12 @@ pub use conflict_preflight::{SourceItemInput, VolumeScanError};
 pub use rollback::UndoReport;
 pub use scan_cache::ScanCostFacts;
 pub use source_binding::{ExpectedSources, LocalContent, RemoteContent, SourceFingerprint, SourceUnread};
+
+// Synchronizing two folders (`synchronize.rs`): the reviewed plan a run takes,
+// what each landing is expected to hold (`target_binding.rs`), and what a start
+// hands back (the run's id and its parts' ids, for an undo of the whole run).
+pub use synchronize::{SyncDeleteHow, SyncRun, SyncSide, SyncStarted, SyncStep};
+pub use target_binding::TargetExpectation;
 
 // Engine-free helpers the IPC edge asks before or beside an operation: the F8
 // routing question, where a path's trash is, the bare unjournaled trash move
@@ -302,7 +317,7 @@ use state::OperationIntent;
 use transfer::volume::{move_volumes_with_progress, move_within_same_volume_with_progress};
 #[cfg(test)]
 use validation::{
-    ensure_destination_dir, is_same_filesystem, may_be_same_file, validate_destination_not_inside_source,
+    ensure_destination_dir, is_same_filesystem, lands_on_itself, validate_destination_not_inside_source,
     validate_destination_writable, validate_landings_are_distinct, validate_path_length, validate_sources,
 };
 

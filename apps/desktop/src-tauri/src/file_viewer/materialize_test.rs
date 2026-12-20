@@ -1,6 +1,7 @@
 //! Tests for preview-in-zip temp-extraction (`materialize`).
 
 use cmdr_fs::app_path::AppPath;
+use cmdr_fs::testing::{app_path_of_native, app_path_of_wire};
 use std::io::Write as _;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -88,12 +89,12 @@ fn non_archive_path_returns_none() {
     std::fs::write(&plain, b"hi").expect("seed");
     let extract = tempfile::tempdir().expect("extract dir");
 
-    let got = extract_if_routed_with(&plain, "root", extract.path(), PREVIEW_CAP_BYTES).expect("resolve");
+    let got = extract_if_routed_with(&app_path_of_native(&plain), "root", extract.path(), PREVIEW_CAP_BYTES)
+        .expect("resolve");
     assert!(got.is_none(), "a non-archive path must not extract");
 }
 
 #[test]
-#[cfg(unix)] // #1225 milestone 10c: the viewer reads a zip's inner path as `std::path` text (`bundle.zip\notes.txt`), which routes to no archive on Windows yet
 fn the_zip_file_itself_returns_none_so_it_views_as_raw_bytes() {
     ensure_root_volume();
     let src = tempfile::tempdir().expect("src dir");
@@ -104,18 +105,18 @@ fn the_zip_file_itself_returns_none_so_it_views_as_raw_bytes() {
     // The `.zip` FILE itself is NOT temp-extracted — it views as raw bytes like any
     // binary file. (Extracting inner "" would address the archive ROOT, a directory,
     // and error — so pre-fix this would panic here.)
-    let got = extract_if_routed_with(&zip, "root", extract.path(), PREVIEW_CAP_BYTES).expect("resolve the .zip file");
+    let got = extract_if_routed_with(&app_path_of_native(&zip), "root", extract.path(), PREVIEW_CAP_BYTES)
+        .expect("resolve the .zip file");
     assert!(got.is_none(), "the .zip file itself must not extract (raw-bytes view)");
 
     // A path INSIDE the archive DOES extract to a temp.
     let inner = zip.join("inner.txt");
-    let extracted =
-        extract_if_routed_with(&inner, "root", extract.path(), PREVIEW_CAP_BYTES).expect("resolve inner entry");
+    let extracted = extract_if_routed_with(&app_path_of_native(&inner), "root", extract.path(), PREVIEW_CAP_BYTES)
+        .expect("resolve inner entry");
     assert!(extracted.is_some(), "an inner path extracts to a temp");
 }
 
 #[test]
-#[cfg(unix)] // #1225 milestone 10c: the viewer reads a zip's inner path as `std::path` text (`bundle.zip\notes.txt`), which routes to no archive on Windows yet
 fn refuses_oversize_entry_before_extracting() {
     ensure_root_volume();
     let extract = tempfile::tempdir().expect("extract dir");
@@ -130,7 +131,8 @@ fn refuses_oversize_entry_before_extracting() {
     build_zip(&zip, &[("data.bin", &vec![0u8; entry_len])]);
 
     let inner = zip.join("data.bin");
-    let err = extract_if_routed_with(&inner, "root", extract.path(), 10).expect_err("oversize must be refused");
+    let err = extract_if_routed_with(&app_path_of_native(&inner), "root", extract.path(), 10)
+        .expect_err("oversize must be refused");
     assert!(
         matches!(err, ViewerError::TooLargeToPreview { size, cap: 10 } if size == entry_len as u64),
         "expected TooLargeToPreview with the full declared size (refused before extraction), got {err:?}"
@@ -148,7 +150,6 @@ fn refuses_oversize_entry_before_extracting() {
 }
 
 #[test]
-#[cfg(unix)] // #1225 milestone 10c: the viewer reads a zip's inner path as `std::path` text (`bundle.zip\notes.txt`), which routes to no archive on Windows yet
 fn directory_entry_in_zip_is_rejected() {
     ensure_root_volume();
     let extract = tempfile::tempdir().expect("extract dir");
@@ -157,7 +158,7 @@ fn directory_entry_in_zip_is_rejected() {
     build_zip(&zip, &[("sub/", b""), ("sub/f.txt", b"x")]);
 
     let inner = zip.join("sub");
-    let err = extract_if_routed_with(&inner, "root", extract.path(), PREVIEW_CAP_BYTES)
+    let err = extract_if_routed_with(&app_path_of_native(&inner), "root", extract.path(), PREVIEW_CAP_BYTES)
         .expect_err("a directory entry can't be previewed");
     assert!(
         matches!(err, ViewerError::IsDirectory),
@@ -166,7 +167,6 @@ fn directory_entry_in_zip_is_rejected() {
 }
 
 #[test]
-#[cfg(unix)] // #1225 milestone 10c: the viewer reads a zip's inner path as `std::path` text (`bundle.zip\notes.txt`), which routes to no archive on Windows yet
 fn text_file_in_zip_round_trips_and_temp_is_deleted_on_close() {
     let _guard = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
     ensure_root_volume();
@@ -180,7 +180,7 @@ fn text_file_in_zip_round_trips_and_temp_is_deleted_on_close() {
 
     let inner = zip.join("notes.txt");
     let result = viewer()
-        .open_session(inner.to_str().expect("utf8 path"), "root")
+        .open_session(&app_path_of_native(&inner), "root")
         .expect("open preview");
 
     // The viewer shows the entry's basename, not the uuid temp name.
@@ -218,7 +218,6 @@ fn text_file_in_zip_round_trips_and_temp_is_deleted_on_close() {
 }
 
 #[test]
-#[cfg(unix)] // #1225 milestone 10c: the viewer reads a zip's inner path as `std::path` text (`bundle.zip\notes.txt`), which routes to no archive on Windows yet
 fn image_in_zip_opens_as_media_and_temp_is_deleted_on_close() {
     let _guard = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
     ensure_root_volume();
@@ -233,7 +232,7 @@ fn image_in_zip_opens_as_media_and_temp_is_deleted_on_close() {
 
     let inner = zip.join("logo.png");
     let result = viewer()
-        .open_session(inner.to_str().expect("utf8 path"), "root")
+        .open_session(&app_path_of_native(&inner), "root")
         .expect("open image preview");
 
     // The extracted image renders inline (media session): a media token, right title.
@@ -295,7 +294,7 @@ fn a_file_on_a_volume_the_os_cant_open_is_pulled_into_a_temp_and_its_lines_read(
     let path = a_volume_the_os_cant_open("viewer-pull-cell", b"first line\nsecond line\n");
 
     let opened = viewer()
-        .open_session(&path, "viewer-pull-cell")
+        .open_session(&app_path_of_wire(&path), "viewer-pull-cell")
         .expect("the file opens");
     assert_eq!(opened.file_name, "notes.txt");
     assert_eq!(opened.initial_lines.rows[0].text, "first line");
@@ -326,7 +325,7 @@ fn a_file_past_the_cap_on_a_volume_the_os_cant_open_is_refused_before_a_temp_exi
     let path = a_volume_the_os_cant_open("viewer-pull-cap-cell", &vec![b'x'; entry_len]);
 
     let outcome = materialize_for_viewer_with(
-        &crate::app_text::as_std_path_text(&path),
+        &app_path_of_wire(&path),
         "viewer-pull-cap-cell",
         &extract,
         10,
@@ -495,7 +494,7 @@ fn an_inspection_cancel_stops_the_pull_and_removes_its_partial_temp() {
         let dir = extract.to_path_buf();
         std::thread::spawn(move || {
             materialize_cancellable_in(
-                &crate::app_text::as_std_path_text(&path),
+                &app_path_of_wire(&path),
                 "inspect-pull-cancel-cell",
                 &dir,
                 EXTRACT_CAP_FOR_TESTS,
@@ -546,7 +545,7 @@ fn closing_the_window_mid_pull_stops_reading_and_leaves_no_temp() {
         let open = Arc::clone(&open);
         std::thread::spawn(move || {
             viewer().open_for_window(
-                &path,
+                &app_path_of_wire(&path),
                 "viewer-close-mid-pull-cell",
                 window,
                 false,
@@ -598,7 +597,7 @@ fn a_pull_reports_its_progress_against_the_declared_size() {
         let dir = extract.to_path_buf();
         std::thread::spawn(move || {
             materialize_for_viewer_with(
-                &crate::app_text::as_std_path_text(&path),
+                &app_path_of_wire(&path),
                 "viewer-pull-progress-cell",
                 &dir,
                 EXTRACT_CAP_FOR_TESTS,
@@ -654,7 +653,7 @@ fn switching_the_view_mode_reuses_the_windows_temp_and_reads_nothing_from_the_ph
 
     let first = viewer()
         .open_for_window(
-            &path,
+            &app_path_of_wire(&path),
             "viewer-mode-switch-cell",
             window,
             false,
@@ -671,7 +670,7 @@ fn switching_the_view_mode_reuses_the_windows_temp_and_reads_nothing_from_the_ph
 
     let second = viewer()
         .open_for_window(
-            &path,
+            &app_path_of_wire(&path),
             "viewer-mode-switch-cell",
             window,
             true,
@@ -722,7 +721,7 @@ fn another_window_on_the_same_file_pulls_its_own_copy() {
 
     let first = viewer()
         .open_for_window(
-            &path,
+            &app_path_of_wire(&path),
             "viewer-two-windows-cell",
             "viewer-window-one",
             false,
@@ -733,7 +732,7 @@ fn another_window_on_the_same_file_pulls_its_own_copy() {
     let after_first = chunks_served.load(Ordering::SeqCst);
     let second = viewer()
         .open_for_window(
-            &path,
+            &app_path_of_wire(&path),
             "viewer-two-windows-cell",
             "viewer-window-two",
             false,
@@ -897,7 +896,9 @@ fn assert_locked_entry_prompts_then_opens(zip_bytes: Vec<u8>, archive_name: &str
     let inner = zip.join("secret.txt");
     let inner = inner.to_str().expect("utf8 path");
 
-    let first = viewer().open_session(inner, "root").expect_err("no password yet");
+    let first = viewer()
+        .open_session(&app_path_of_wire(inner), "root")
+        .expect_err("no password yet");
     assert!(
         matches!(
             first,
@@ -910,7 +911,9 @@ fn assert_locked_entry_prompts_then_opens(zip_bytes: Vec<u8>, archive_name: &str
     );
 
     unlock_archive_at(inner, "not the password");
-    let wrong = viewer().open_session(inner, "root").expect_err("a wrong password");
+    let wrong = viewer()
+        .open_session(&app_path_of_wire(inner), "root")
+        .expect_err("a wrong password");
     assert!(
         matches!(
             wrong,
@@ -925,7 +928,7 @@ fn assert_locked_entry_prompts_then_opens(zip_bytes: Vec<u8>, archive_name: &str
 
     unlock_archive_at(inner, password);
     let opened = viewer()
-        .open_session(inner, "root")
+        .open_session(&app_path_of_wire(inner), "root")
         .expect("the right password opens it");
     assert_eq!(opened.file_name, "secret.txt");
     let temps = temps_in(extract.path());
@@ -938,8 +941,8 @@ fn assert_locked_entry_prompts_then_opens(zip_bytes: Vec<u8>, archive_name: &str
     viewer().close_session(&opened.session_id).expect("close");
 }
 
+#[cfg(unix)] // Windows: the cell spells a relative wire path, #1899
 #[test]
-#[cfg(unix)] // #1225 milestone 10c: the viewer reads a zip's inner path as `std::path` text, which routes to no archive on Windows yet
 fn an_aes_zip_entry_asks_for_its_password_and_opens_once_given() {
     use cmdr_archive::test_fixtures::{CryptoFixtureFile, build_aes_zip};
 
@@ -958,8 +961,8 @@ fn an_aes_zip_entry_asks_for_its_password_and_opens_once_given() {
 
 /// ZipCrypto's one-byte check can let a wrong password through to the stream, where the
 /// CRC catches it mid-pull: that still reads as a wrong attempt, not a damaged archive.
+#[cfg(unix)] // Windows: the cell spells a relative wire path, #1899
 #[test]
-#[cfg(unix)] // #1225 milestone 10c: as above
 fn a_zipcrypto_entry_asks_for_its_password_and_opens_once_given() {
     use cmdr_archive::test_fixtures::{CryptoFixtureFile, build_zipcrypto_zip};
 

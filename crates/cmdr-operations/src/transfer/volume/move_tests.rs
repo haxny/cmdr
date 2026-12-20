@@ -27,6 +27,7 @@ use cmdr_fs::testing::TestDir;
 use cmdr_fs::volume::{InMemoryVolume, UnwritableReason, WriteAccess};
 use cmdr_local::LocalPosixVolume;
 use std::path::Path;
+use std::path::PathBuf;
 
 /// Happy path: every source lands at dest and is gone from source. Completion
 /// event reports the right totals.
@@ -489,9 +490,12 @@ async fn cross_volume_move_on_real_local_volumes() {
         "op-move-real-fs",
         &state,
         Arc::clone(&source),
-        &crate::testing::app_paths_of(&[PathBuf::from("doc.txt"), PathBuf::from("note.txt")]),
+        &[
+            crate::testing::under_root(&*source, "doc.txt"),
+            crate::testing::under_root(&*source, "note.txt"),
+        ],
         Arc::clone(&dest),
-        &crate::testing::app_path_of(Path::new("")),
+        &crate::testing::under_root(&*dest, ""),
         &VolumeCopyConfig::default(),
     )
     .await;
@@ -548,9 +552,12 @@ async fn a_cross_volume_move_carries_the_executable_bit() {
         "op-move-exec-bit",
         &make_state(&engine),
         Arc::clone(&source),
-        &crate::testing::app_paths_of(&[PathBuf::from("run.sh"), PathBuf::from("scripts")]),
+        &[
+            crate::testing::under_root(&*source, "run.sh"),
+            crate::testing::under_root(&*source, "scripts"),
+        ],
         Arc::clone(&dest),
-        &crate::testing::app_path_of(Path::new("")),
+        &crate::testing::under_root(&*dest, ""),
         &VolumeCopyConfig::default(),
     )
     .await;
@@ -645,11 +652,11 @@ async fn a_move_into_a_directory_reaps_the_stale_temps_a_crash_left_there() {
     let stale = Path::new("/inbox/holiday.jpg.cmdr-tmp-4d1f9c");
     let fresh = Path::new("/inbox/report.pdf.cmdr-tmp-77aa10");
     dest_vol
-        .create_file(&AppPath::legacy_unchecked(stale), b"an abandoned partial")
+        .create_file(&crate::testing::app_path_of(stale), b"an abandoned partial")
         .await
         .unwrap();
     dest_vol
-        .create_file(&AppPath::legacy_unchecked(fresh), b"someone is writing this")
+        .create_file(&crate::testing::app_path_of(fresh), b"someone is writing this")
         .await
         .unwrap();
     let now = std::time::SystemTime::now()
@@ -678,11 +685,11 @@ async fn a_move_into_a_directory_reaps_the_stale_temps_a_crash_left_there() {
     .expect("the move itself succeeds");
 
     assert!(
-        !dest_vol.exists(&AppPath::legacy_unchecked(stale)).await,
+        !dest_vol.exists(&crate::testing::app_path_of(stale)).await,
         "an hours-old partial in the destination goes when a move starts into it"
     );
     assert!(
-        dest_vol.exists(&AppPath::legacy_unchecked(fresh)).await,
+        dest_vol.exists(&crate::testing::app_path_of(fresh)).await,
         "a minutes-old partial may belong to a transfer running right now, so it stays"
     );
     assert!(

@@ -1,114 +1,38 @@
 {
-  "sync.dialog.title": "Synchronise folders",
-  "@sync.dialog.title": {
+  "sync.title": "Synchronise folders",
+  "@sync.title": {
     "sourceHash": "1ff942e"
   },
-  "sync.dialog.synchronize": "Synchronise…",
-  "@sync.dialog.synchronize": {
+  "sync.empty.match": "Both folders match. There’s nothing to synchronise.",
+  "@sync.empty.match": {
+    "sourceHash": "1a96280"
+  },
+  "sync.problem.nothingToDo": "Nothing to synchronise: every row is the same or skipped.",
+  "@sync.problem.nothingToDo": {
+    "sourceHash": "3a8485e"
+  },
+  "sync.review": "Synchronise…",
+  "@sync.review": {
     "sourceHash": "39a4e73"
   },
-  "sync.dialog.synchronizeNeedsCompare": "Compare the folders first, then review the list before you synchronise.",
-  "@sync.dialog.synchronizeNeedsCompare": {
-    "sourceHash": "9ce4882"
+  "sync.review.compareOnlyTip": "“Compare only” changes nothing. Pick a mode that copies to synchronise.",
+  "@sync.review.compareOnlyTip": {
+    "sourceHash": "3409f98"
   },
-  "sync.dialog.staleFolders": "A synchronisation changed these folders since this compare.",
-  "@sync.dialog.staleFolders": {
-    "sourceHash": "122cdad"
+  "sync.review.trash": "{platform, select, windows {Move to the Recycle Bin on the {side, select, left {left} other {right}}} other {Move to the Bin on the {side, select, left {left} other {right}}}}",
+  "@sync.review.trash": {
+    "sourceHash": "a8e7a44"
   },
-  "sync.dialog.optionsNotSaved": "Synchronise folders couldn’t remember the options for these two folders, so they start from the defaults next time.",
-  "@sync.dialog.optionsNotSaved": {
-    "sourceHash": "ed2391a"
+  "sync.review.permanentNote": "{platform, select, windows {{count, plural, one {{countText} item will be deleted. That folder has no Recycle Bin, so it can’t be brought back.} other {{countText} items will be deleted. That folder has no Recycle Bin, so they can’t be brought back.}}} other {{count, plural, one {{countText} item will be deleted. That folder has no Bin, so it can’t be brought back.} other {{countText} items will be deleted. That folder has no Bin, so they can’t be brought back.}}}}",
+  "@sync.review.permanentNote": {
+    "sourceHash": "cbfebf9"
   },
-  "sync.dialog.needsTwoFolders": "Synchronise folders needs a folder in each pane.",
-  "@sync.dialog.needsTwoFolders": {
-    "sourceHash": "21e8d4a"
+  "sync.review.nothing": "Nothing to synchronise: every row is the same or skipped.",
+  "@sync.review.nothing": {
+    "sourceHash": "3a8485e"
   },
-  "sync.error.badSettings": "A Synchronise folders setting is out of range. Check it in Settings.",
-  "@sync.error.badSettings": {
-    "sourceHash": "598edeb"
-  },
-  "sync.error.staleSelectionLeft": "The selection in the left pane changed. Turn off Only selected, or close and open Synchronise folders again.",
-  "@sync.error.staleSelectionLeft": {
-    "sourceHash": "edbd297"
-  },
-  "sync.error.staleSelectionRight": "The selection in the right pane changed. Turn off Only selected, or close and open Synchronise folders again.",
-  "@sync.error.staleSelectionRight": {
-    "sourceHash": "8f11178"
-  },
-  "sync.error.runInProgress": "A synchronisation is running for these folders. Wait for it to finish.",
-  "@sync.error.runInProgress": {
-    "sourceHash": "72fbbc0"
-  },
-  "sync.error.staleCompare": "A synchronisation changed these folders. Compare again.",
-  "@sync.error.staleCompare": {
-    "sourceHash": "4706b22"
-  },
-  "sync.confirm.title": "Synchronise these changes?",
-  "@sync.confirm.title": {
-    "sourceHash": "cbc8a73"
-  },
-  "sync.confirm.keepTrash": "Replaced and removed files go to the Bin.",
-  "@sync.confirm.keepTrash": {
-    "sourceHash": "ddab33c"
-  },
-  "sync.confirm.olderBody": "Each of these files is newer than the copy that replaces it. The newer one is kept in the Bin or the versions folder, but check them before you synchronise.",
-  "@sync.confirm.olderBody": {
-    "sourceHash": "9d77caf"
-  },
-  "sync.confirm.hiddenActions": "{countText} hidden {count, plural, one {action} other {actions}} run too: the show-filters hide those rows, but they still synchronise.",
-  "@sync.confirm.hiddenActions": {
-    "sourceHash": "a159620"
-  },
-  "sync.confirm.planChanged": "The list changed since this confirmation opened. Check it again, then synchronise.",
-  "@sync.confirm.planChanged": {
-    "sourceHash": "167480c"
-  },
-  "sync.confirm.staleCompare": "A synchronisation already changed these folders. Compare again before you synchronise.",
-  "@sync.confirm.staleCompare": {
-    "sourceHash": "9bb1db7"
-  },
-  "sync.confirm.enterRefused": "Press Synchronise to run this: it removes files, replaces newer ones, or needs a second yes.",
-  "@sync.confirm.enterRefused": {
-    "sourceHash": "b4aa1a7"
-  },
-  "sync.confirm.nothingTicked": "Tick at least one group to synchronise.",
-  "@sync.confirm.nothingTicked": {
-    "sourceHash": "836ee01"
-  },
-  "sync.confirm.nothing": "Nothing to synchronise: no row copies or removes anything.",
-  "@sync.confirm.nothing": {
-    "sourceHash": "4892e37"
-  },
-  "sync.confirm.run": "Synchronise",
-  "@sync.confirm.run": {
-    "sourceHash": "1600a20"
-  },
-  "sync.run.title": "Synchronising…",
-  "@sync.run.title": {
-    "sourceHash": "6ab4fbf"
-  },
-  "sync.run.progressLabel": "Synchronisation progress",
-  "@sync.run.progressLabel": {
-    "sourceHash": "9d1d422"
-  },
-  "sync.result.title": "Synchronisation finished",
-  "@sync.result.title": {
-    "sourceHash": "951f187"
-  },
-  "sync.result.titleStopped": "Synchronisation stopped",
-  "@sync.result.titleStopped": {
-    "sourceHash": "abe2c24"
-  },
-  "sync.result.noTrash": "{countText} left alone: that drive has no Bin, and Settings keeps replaced files only in the Bin",
-  "@sync.result.noTrash": {
-    "sourceHash": "839e3c5"
-  },
-  "sync.result.keptNotReplaced": "{countText} kept but not replaced: the old file is in the Bin or the versions folder, and its place is empty",
-  "@sync.result.keptNotReplaced": {
-    "sourceHash": "bbbdafc"
-  },
-  "sync.dialog.runEscape": "Pause or cancel the synchronisation first.",
-  "@sync.dialog.runEscape": {
-    "sourceHash": "5d72261"
+  "sync.noFolderInPane": "The {side, select, left {left} other {right}} pane isn’t showing a folder, so there’s nothing to synchronise.",
+  "@sync.noFolderInPane": {
+    "sourceHash": "70faa0f"
   }
 }

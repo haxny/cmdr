@@ -113,7 +113,7 @@ All of this is `delivery.rs`, which is macOS-only like the rest of the mechanism
 3. Park the requests in `PendingReveals`, and deliver them right away if the frontend has drained at least once.
    Delivery is one task per batch, moving the pane request by request, so two can't race for the same pane.
 4. `resolve_dot_dots` answers any `..` a path holds as the disk does (`go_to_path::AppHost::resolve_typed`, a person's
-   command line: past a symlink, the link TARGET's parent, where `ls` lands; #1225). Only the `cmdr` script sends one
+   command line: past a symlink, the link TARGET's parent, where `ls` lands). Only the `cmdr` script sends one
    (`cli/DETAILS.md`): a `file://` URL can't, since URL parsing removes dot segments first. It runs here, at delivery,
    because a cold-launch URL arrives before `setup` has registered a volume to ask. A `..` no volume answers in time
    drops its path, ❌ never a guess by the text; when nothing is left, one `RevealNotShown` says why. A path with no
@@ -320,8 +320,10 @@ rather than closing it.
   dangling key the gate exists to prevent.
 - **The warning.** The Settings row says "Before you uninstall Cmdr, switch this off" while, and only while, the switch
   is on. Before that it's friction on a decision nobody has made.
-- **The Homebrew cask** removes the key on uninstall: `apps/desktop/packaging/homebrew/cmdr.rb`, and
-  `docs/guides/homebrew-cask.md` § "Why the cask looks the way it does" for what it can and can't cover.
+- **Not the Homebrew cask.** Homebrew declined an `uninstall script` that cleared the key (no cask edits a global
+  preference, and the script would also run on `brew reinstall` and `--greedy` upgrades, switching the setting off for
+  people who want it). So `brew uninstall cmdr` leaves a dangling key when the switch was on; getcmdr/cmdr#1848 tracks
+  what to do about it.
 
 **Decision: no self-heal for a key that's already dangling.** Considered and declined: a Cmdr that notices the key names
 a missing app and clears it would be reaching into machine-wide state on behalf of an app it isn't, for a user who never

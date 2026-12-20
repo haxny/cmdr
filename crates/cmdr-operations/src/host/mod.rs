@@ -89,6 +89,8 @@ pub struct EngineHost {
     /// The person's own home folder on the default volume, which no delete or
     /// trash may remove (`home_folder.rs`). `None` guards nothing.
     home_folder: Option<PathBuf>,
+    /// The same folder as an app path, for a host with no local disk (the browser demo).
+    home_on_volume: Option<cmdr_fs::app_path::AppPathBuf>,
     /// Test seam: the interval every operation's device barriers (and a
     /// cross-volume move's held-source sweep, which runs on their cadence) use
     /// instead of `cmdr_fs::durable::BARRIER_INTERVAL`'s real-clock two seconds.
@@ -115,6 +117,7 @@ impl EngineHost {
             pacing: Arc::new(NoPacing),
             name_order: Arc::new(EnglishNameOrder::new()),
             home_folder: None,
+            home_on_volume: None,
             #[cfg(any(test, feature = "testing"))]
             barrier_interval: None,
         }
@@ -157,6 +160,12 @@ impl EngineHost {
         self
     }
 
+    /// Guards `home`, an app path on the default volume of a host with no local disk.
+    pub(crate) fn with_home_on_volume(mut self, home: cmdr_fs::app_path::AppPathBuf) -> Self {
+        self.home_on_volume = Some(home);
+        self
+    }
+
     /// Builds every operation's device barriers on `interval`. Test seam.
     #[cfg(any(test, feature = "testing"))]
     pub(crate) fn with_barrier_interval(mut self, interval: std::time::Duration) -> Self {
@@ -176,6 +185,11 @@ impl EngineHost {
     /// The person's own home folder, as the host gave it.
     pub(crate) fn home_folder(&self) -> Option<&Path> {
         self.home_folder.as_deref()
+    }
+
+    /// The person's own home folder as an app path, on a host with no local disk.
+    pub(crate) fn home_on_volume(&self) -> Option<&AppPath> {
+        self.home_on_volume.as_deref()
     }
 
     /// A host that answers nothing: no volumes, no events, and `cmdr-fs`'s shared fallback
@@ -230,32 +244,20 @@ impl EngineHost {
         Announced::new(path)
     }
 
-    /// [`Self::announce`] for `path` on `volume`: the host hears its local twin
-    /// when the volume is local-FS-backed, and nothing otherwise (MTP, SMB, and
-    /// in-memory paths never reach a local watcher, and a made-up local path
-    /// would only churn the ignore set). Either way the answer vouches for
-    /// `path`.
-    pub(crate) fn announce_on<'a>(&self, volume: &dyn Volume, path: &'a Path) -> Announced<'a> {
-        if let Some(root) = volume.local_path() {
-            // The same anchoring `LocalPosixVolume::resolve` applies, so the
-            // path announced is the one the write hits.
-            self.own_writes
-                .announce(&cmdr_fs::volume::root_anchored(&root.as_std_legacy(), path));
+    /// [`Self::announce`] for `path` as `volume` addresses it: the host hears its local
+    /// twin when the volume is local-FS-backed, the path anchored under the volume's root as
+    /// the local volume resolves one (`wire_paths::os_key_under`), and nothing otherwise
+    /// (MTP, SMB, and in-memory paths never reach a local watcher, and a made-up local path
+    /// would only churn the ignore set). Either way the answer vouches for the app path the
+    /// volume engine's writers take. A path or root with no native spelling has no local
+    /// twin to hear.
+    pub(crate) fn announce_app_on<'a>(&self, volume: &dyn Volume, path: &'a AppPath) -> AnnouncedOnVolume<'a> {
+        if let Some(native) = volume
+            .local_path()
+            .and_then(|root| crate::wire_paths::os_key_under(&root, path))
+        {
+            self.own_writes.announce(&native);
         }
-        Announced::new(path)
-    }
-
-    /// [`Self::announce_on`] for `path` as `volume` addresses it, whose
-    /// `std::path` spelling (`AppPath::as_std_legacy`, byte for byte) the caller
-    /// already holds as `native`: the host hears the same local twin, and the
-    /// answer vouches for the app path the volume engine's writers take.
-    pub(crate) fn announce_spelled_on<'a>(
-        &self,
-        volume: &dyn Volume,
-        path: &'a AppPath,
-        native: &Path,
-    ) -> AnnouncedOnVolume<'a> {
-        self.announce_on(volume, native);
         AnnouncedOnVolume::new(path)
     }
 

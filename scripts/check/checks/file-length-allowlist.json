@@ -25,6 +25,10 @@
       "lines": 804,
       "reason": "TODO: address parsing (`parse_server_address`, `parse_smb_url`, `extract_protocol`, `validate_host`, `parse_port`, `is_ip_address`) is its own concern. Moved into `manual_server_address.rs`, this file keeps the store and the discovery wiring and falls well under 800."
     },
+    "apps/desktop/src-tauri/src/network/share_list_volume_test.rs": {
+      "lines": 1216,
+      "reason": "TODO: split by concern: the hidden-share listing cells (smb2 0.43.3 `include_hidden`) can move to a sibling `share_list_volume_hidden_test.rs` beside the existing listing, sign-in, and refresh cells"
+    },
     "apps/desktop/src-tauri/src/operations_host/backend_suites/copy_concurrency_bench.rs": {
       "lines": 823,
       "reason": "This is one `#[ignore]`d measurement harness with a single entry point, `concurrency_bench_sweep_window_against_wall_clock`, and the file-length check gives it the 800-line source budget only because its name ends in `_bench.rs` rather than `_tests.rs`. About 90 lines are the runbook module doc (how to run it against Docker or the NAS, the nine environment knobs, and why the numbers are shaped the way they are), and about 100 more are the `Volume` trait boilerplate for `FixedConcurrencySource`, the wrapper that sweeps the window by reporting a fixed `max_concurrent_ops`. The rest is fixtures nothing else uses (`Corpus`, `build_corpus`, `Shape`, `DestMode`, `bench_content`, `timed_copy`, `connect_target`, `serial_precheck_floor`, `median`), so splitting would scatter them for no reader's benefit."
@@ -42,8 +46,8 @@
       "reason": "The one authored tool table: nothing but entries, a new tool is one entry, and its schemas already live in `schemas/`. Cutting it by category would hide the order the wire pins and the single view of every tool's access and load."
     },
     "apps/desktop/src/app.css": {
-      "lines": 1267,
-      "reason": "About 1,060 of the 1,267 lines are custom-property declarations: one semantic token table in `:root` plus the light, dark, high-contrast, Increase contrast, Differentiate without color, size-palette, date-palette, old-WebKit, and reduced-transparency blocks that each redefine the same names, so a split by token group would force every group to carry its own dark and contrast twin and make file load order load-bearing (the file itself flags stacking order where the dark and contrast blocks meet). The raw palette already lives in the imported `app-palette.css`; this is the semantic layer every component's `var()` resolves against. The ~130 lines of base element rules at the end (`.sr-only`, the `:focus-visible` outline, `@layer typography`, the per-surface leading list, `html` / `body` / `#app-root`, the scroll-bounce reset) are the one part that is not tokens and could move to a sibling, though that alone would not bring the file under the limit."
+      "lines": 1413,
+      "reason": "About 1,060 of the 1,267 lines are custom-property declarations: one semantic token table in `:root` plus the light, dark, high-contrast, Increase contrast, Differentiate without color, size-palette, date-palette, old-WebKit, and reduced-transparency blocks that each redefine the same names, so a split by token group would force every group to carry its own dark and contrast twin and make file load order load-bearing (the file itself flags stacking order where the dark and contrast blocks meet). This is the semantic layer every component's `var()` resolves against. The ~130 lines of base element rules at the end (`.sr-only`, the `:focus-visible` outline, `@layer typography`, the per-surface leading list, `html` / `body` / `#app-root`, the scroll-bounce reset) are the one part that is not tokens and could move to a sibling, though that alone would not bring the file under the limit. Bumped 2026-12-03 for the compare window's diff tokens (`--color-diff-{modified,inserted,deleted}-*` and the current-change accent), which, like every token here, need their light, dark, and Increase contrast twins beside the rest."
     },
     "apps/desktop/src/lib/ask-cmdr/BulkRenameReviewDialog.svelte": {
       "lines": 860,
@@ -53,9 +57,17 @@
       "lines": 925,
       "reason": "TODO: split out the stop ledger into `ask-cmdr-stops.svelte.ts`: `PendingStop`, `pendingStops`, `stopsAwaitingId`, `settledRuns`, `matchStopsToTerminals`, `findStopFor`, `withdrawStop`, `settlePendingStop`, and `applyToStoppedTurn` (~200 lines), which decide which turn a terminal or a late event belongs to after a Stop. It needs the reducer's `resolveRound` / `applyToolFinished` / `applyUserPersisted` / `stampAnswer`, so move those round helpers into an `ask-cmdr-rounds-live.ts` both import, leaving this file the send path and the reducer."
     },
+    "apps/desktop/src/lib/commands/sources/file-list.ts": {
+      "lines": 803,
+      "reason": "One `CommandSource` literal per file-list command, each a data row with its comment, no logic. Just over since Synchronize folders' opener (`file.synchronizeFolders`, ⌥⇧F5) joined Multi-rename's (⌃M) here: both are File-list scoped, so they belong in this list, not in their dialogs' key sources. TODO: split by family (selection, operations, openers) if it grows again."
+    },
     "apps/desktop/src/lib/dialog-gallery/gallery-registry.ts": {
       "lines": 890,
       "reason": "a flat registry: one row per soft dialog and its states, so its length tracks the dialog count rather than logic worth splitting"
+    },
+    "apps/desktop/src/lib/file-explorer/drag/drag-drop-controller.svelte.ts": {
+      "lines": 811,
+      "reason": "One factory whose handlers share the drag's live state (the drop-target highlight, the auto-scroll loop, the pushed self-drag op, the overlay, the recorded identity): `handleDragEnter`, `handleDragOver`, and `handleDrop` read and reset the same `$state` and closures, and the pure decisions already live beside it (`drop-operation.ts`, `drop-target-hit-testing.ts`, `drop-target-validation.ts`, `promise-drop-controller.ts`, `#lib/context-menu/drop-choice-menu.ts`). About a third of the lines are the doc comments that carry the hard-won macOS and Windows drag rules next to the code they guard, which a split would scatter."
     },
     "apps/desktop/src/lib/file-explorer/navigation/VolumeBreadcrumb.svelte.test.ts": {
       "lines": 1212,
@@ -78,7 +90,7 @@
       "reason": "TODO: the `onListingError` handler inside `loadDirectory` (the MTP fallback, the archive-password prompt, the not-connected refusal, and the deleted-path existence probe plus walk-up, about 110 lines) is one decision, what a failed listing turns into, and reads only the load's captured `volumeId` / `loadPath` plus a handful of deps. Move it to `listing-error-outcome.ts` as a function taking those, beside `listing-loader.outcomes.test.ts`, which already tests exactly that branch."
     },
     "apps/desktop/src/lib/file-explorer/views/BriefList.svelte": {
-      "lines": 1384,
+      "lines": 1539,
       "reason": "TODO: Brief is the only view that still inlines what Full has already factored out. Its roughly 830-line script holds the prefetch buffer (`cachedEntries`, `cachedRange`, `isFetching`, `parentDirStats`, `fetchVisibleRange`, `visibleColumns`, and the hard-reset/soft-refresh `$effect`, about 220 lines) and the whole `handleMouseDown` drag-payload decision plus `handleClick`, `handleDoubleClick`, and `maybeStartClickToRename` (about 120 lines), while `FullList` reaches the same behavior through `full-list-cache.svelte.ts` and `full-list-mouse.ts`. Mirror those two: a `brief-list-cache.svelte.ts` wrapping the `file-list-utils.ts` helpers it already calls, and a `brief-list-mouse.ts` with a `planRowMouseDown` twin, then move `buildDirTooltip` and `buildNameTooltip` (about 40 lines) beside the `full-list-utils.ts` building blocks they compose. Markup (about 150) and `<style>` (about 170) are already lean and stay put."
     },
     "apps/desktop/src/lib/file-explorer/views/FullList.svelte": {
@@ -90,7 +102,7 @@
       "reason": "One ARIA grid row: every cell (status, the actions and their keyboard exports, the reason, scan, readout, and live-tree lines) reads the same handful of derived facts about the operation (lifecycle status, phase, the bound session, the reversal variant), and the page's keys reach through `show` / `cancelOrDismiss` / `focusControl` into the buttons. A cell component would take most of those as props and give no new boundary. The logic already lives outside (`row-tree.ts`, `failure-reason.ts`, `reversal-wording.ts`, `transfer-stall.ts`, the session, and the drag in `queue-drag.svelte.ts`); what's left is markup plus the dense rationale comments the row's data-safety calls lean on, and the drag-to-reorder look (grip, lifted card, drop line), which styles the row's own box and so can't move out."
     },
     "apps/desktop/src/lib/file-operations/transfer/TransferDialog.svelte": {
-      "lines": 1208,
+      "lines": 1329,
       "reason": "TODO: the script is orchestration only (`transfer-scan-state.svelte.ts`, `transfer-conflict-check.svelte.ts`, `transfer-dest-exists.svelte.ts`, and `transfer-dialog-logic.ts` hold the logic), and the conflicts block already lives in `TransferConflictsSection.svelte`. One presentational block can still follow the `ScanPhaseBody.svelte` and `CompressEstimateLine.svelte` precedent: a `TransferScanTallies.svelte` for the `.scan-stats` row plus the `scan.scanFailure` retry notice (about 45 markup and 50 style). That leaves `handleConfirm` and `handleCancel`, whose dense rationale comments are the part of this file worth protecting."
     },
     "apps/desktop/src/lib/file-operations/transfer/TransferProgressDialog.svelte": {
@@ -98,11 +110,11 @@
       "reason": "TODO: one dialog with three modes (running, a clash, and the done state of #484), and most of its length is the markup's own why-comments. The cleanest split is per mode: the running footer (Pause/Resume, Queue/Background, Cancel, the cancel-time Close, `TransferRollbackControls`, ~70 lines with their comments) into a `TransferRunningActions.svelte` taking `progress` and `rollback`, and the done mode's footer plus its Undo question into a `TransferDoneActions.svelte` taking `progress` and `doneUndo`. Both only render and call methods on the two controllers, so nothing would have to be threaded back."
     },
     "apps/desktop/src/lib/file-operations/transfer/transfer-error-messages.parity.test.ts": {
-      "lines": 1350,
+      "lines": 1494,
       "reason": "One table: every `WriteOperationError` variant's en wording per operation, pinned case by case so a copy edit lands in the catalog AND here. It grows by one case per new refusal wording; splitting by variant would scatter the table a reviewer reads top to bottom."
     },
     "apps/desktop/src/lib/file-operations/transfer/transfer-error-messages.ts": {
-      "lines": 893,
+      "lines": 983,
       "reason": "TODO: the refusals raised before an operation starts are one family with their own way out each, and `archive-edit-error-messages.ts` already shows the shape. Move the builders for `destination_inside_source`, `duplicate_source_names`, `named_leaves_refused`, `sources_span_volumes`, and `mounted_volume_inside` (with `mountedVolumeMessage`) into `refusal-error-messages.ts`, dispatched the way `archiveEditMessage` is, about 90 lines out. What stays is the in-flight failures and the category table."
     },
     "apps/desktop/src/lib/file-operations/transfer/transfer-progress-state.svelte.ts": {
@@ -110,7 +122,7 @@
       "reason": "One closure over shared mutable teardown flags (`operationId`, `backgrounded`, `destroyed`, `closed`, `cancelRequestedBeforeId`, `doneReported`, and the two wind-down timers) that birth, the four outcome effects, the done state's close, and the command handlers all read and write, plus about 100 lines of pass-through getters over `bound.current` that are the dialog's read surface; splitting `beginOperation` out would mean threading eight callbacks back in, and the done state shares the single-shot `closed` latch with every other way out. The plain-`let` staleness hazard and the settle contract that hold the halves together are argued in the module header and in `transfer/CLAUDE.md`."
     },
     "apps/desktop/src/lib/multi-rename/tag-editor/TagsContent.svelte": {
-      "lines": 822,
+      "lines": 836,
       "reason": "Just over: the tag editor's field grid, its per-field boxes and the cover area share one reactive state, and the Values list wiring added a few lines; a split would only pass that state through props."
     },
     "apps/desktop/src/lib/onboarding/StepAi.svelte": {
@@ -130,7 +142,7 @@
       "reason": "TODO: split it, because most of its lines are script and the markup is small. (Bumped for SMB's Eject and save, which joined the edit save path below as `ejectAndSave` / `settleSmbSave` / `cancel`.) The round machinery (`run`, `applyOutcome`, `refuse`, `focusField`, the refusal and hint state, `refusalSubject`) is pure state with no markup dependency beyond the field refs, and belongs in a `sign-in-sheet-rounds.svelte.ts` the component drives, the pattern `sign-in-sheet-state.svelte.ts` already sets beside it. Edit mode's save path (`save`, `saveTarget`, `saveS3Account`, `saveSmbHost`, `ejectAndSave`, `settleSmbSave`, `writeRememberFlip`, `writeTypedSecret`, `s3EditScope` / `storeId`) is the second seam: it reads the form and the opened-with flags and writes through `saved-server-io.ts`, so it fits a `sign-in-sheet-edit.ts` beside it. The sheet then sits near 500 lines."
     },
     "apps/desktop/src/lib/settings/definitions/advanced.ts": {
-      "lines": 820,
+      "lines": 938,
       "reason": "flat registry data, one object literal per Advanced setting in page order (no logic); length tracks how many settings the Advanced page holds, and splitting it would only scatter one page's rows across files"
     },
     "apps/desktop/src/lib/settings/types.ts": {
@@ -138,7 +150,7 @@
       "reason": "TODO: two concerns share the file. Move `SettingsValues` (the stored-value map, one line per setting, about 370 lines) and the value unions it uses (`UiDensity` through `LanguageSetting`) into `settings-values.ts`, re-exported from here, so this file keeps only the registry's definition, constraint, and search shapes."
     },
     "apps/desktop/src/lib/tauri-commands/index.ts": {
-      "lines": 1230,
+      "lines": 1393,
       "reason": "A pure barrel: nothing but `export { … } from './x'` and `export type { … }` across about 40 domain sub-files, one line per re-exported symbol, with zero declarations, imports, or logic anywhere in it. `tauri-commands/CLAUDE.md` makes it the single stable import path precisely so sub-file layout can shift behind it, so its length tracks the IPC surface and cutting it would mean either fewer commands or breaking that contract."
     },
     "apps/desktop/src/lib/ui/Menu.svelte": {
@@ -150,8 +162,16 @@
       "reason": "Platform dialog conventions add the footer's order flip and the access keys' keytip layer and wiring; the allocation, candidate search, and key handling live in `access-keys.ts` and the reading-order Tab in `focus-trap.ts`, so what stays is one prop, the hook-up, and their styles. The `Props` interface is ~130 script lines whose per-prop docs are this primitive's API contract and can't leave, and the `<style>` block (~305 lines) is one primitive's chrome that `ui/CLAUDE.md` pins several rules of. The separable pure part, the edge-and-corner resize geometry, already lives in `modal-resize.ts`; what stays is listener plumbing, focus, the MCP close registry, and the two height effects (parking the user's height while vertical resizing is withdrawn, and taking a caller's remembered one), which read and write the same `resizedSize` state as the drag handlers. The arming guard's logic lives in `started-elsewhere-guard.ts`; what it adds here is the prop's doc, the focus branch, and the unarmed look, none of which can leave."
     },
     "apps/desktop/src/routes/(main)/+page.svelte": {
-      "lines": 1057,
-      "reason": "TODO: Script 661 / markup 134 / style 90, plus ~60 markup lines of one `DialogBoundary` per dialog, which have to sit here, above each dialog's `{#if}`, for a teardown throw to find a live boundary (`apps/desktop/src/DETAILS.md` § \"Error boundaries\"). The route's `CLAUDE.md` is right that `$state` belongs here and logic leaves through setter-and-getter contexts, and most of it already has (`startup-gates.ts`, `window-services.ts`, `command-dispatch.ts`, `listener-setup.ts`, `global-keydown.ts`, `mouse-nav.ts`). Licensing is the holdout: `showExpiredModal`, `expiredOrgName`, `expiredAt`, `showCommercialReminder`, `showAboutWindow`, `showLicenseKeyDialog`, and `licenseIsPersonalUse`, their five `handle*Close` and `handleLicenseKeySuccess` handlers, and the roughly 30-line `loadLicenseStatus` block in `onMount` come to about 110 lines nothing else on the page reads. Move them into a `licensing-dialogs.svelte.ts` trigger module beside the `licensing-store.svelte.ts` they already call, exactly how `whats-new-trigger.svelte.ts`, `acknowledgements-trigger.svelte.ts`, `operation-log-trigger.svelte.ts`, and `suggested-ops-trigger.svelte.ts` already serve four of the dialogs in this same markup; the page then renders off `licensingDialogsState.*` and `windowTitle` reads one getter."
+      "lines": 1169,
+      "reason": "TODO: Script 661 / markup 134 / style 90, plus ~65 markup lines of one `DialogBoundary` per dialog (Synchronize folders added one, its state already in `lib/sync/sync-trigger.svelte.ts`), which have to sit here, above each dialog's `{#if}`, for a teardown throw to find a live boundary (`apps/desktop/src/DETAILS.md` § \"Error boundaries\"). The route's `CLAUDE.md` is right that `$state` belongs here and logic leaves through setter-and-getter contexts, and most of it already has (`startup-gates.ts`, `window-services.ts`, `command-dispatch.ts`, `listener-setup.ts`, `global-keydown.ts`, `mouse-nav.ts`). Licensing is the holdout: `showExpiredModal`, `expiredOrgName`, `expiredAt`, `showCommercialReminder`, `showAboutWindow`, `showLicenseKeyDialog`, and `licenseIsPersonalUse`, their five `handle*Close` and `handleLicenseKeySuccess` handlers, and the roughly 30-line `loadLicenseStatus` block in `onMount` come to about 110 lines nothing else on the page reads. Move them into a `licensing-dialogs.svelte.ts` trigger module beside the `licensing-store.svelte.ts` they already call, exactly how `whats-new-trigger.svelte.ts`, `acknowledgements-trigger.svelte.ts`, `operation-log-trigger.svelte.ts`, and `suggested-ops-trigger.svelte.ts` already serve four of the dialogs in this same markup; the page then renders off `licensingDialogsState.*` and `windowTitle` reads one getter."
+    },
+    "apps/desktop/src/routes/(main)/command-dispatch.test-harness.ts": {
+      "lines": 838,
+      "reason": "Test support the file-length check budgets as source only because its name ends in `.test-harness.ts`: about 130 lines are `EXEMPT_IDS`, the characterization suites' independent copy of every handlerless id (deliberately not derived from the production tuple, so the suites check the code instead of trusting it), which grows with every dialog that answers its own keys (Synchronize folders added 23). The rest is `makeCtx`, `makeExplorerSpy`, and the `DELEGATE_ROWS` table both characterization files share. TODO: move `EXEMPT_IDS` into its own `command-dispatch.exempt-ids.ts` if it grows again. Also one table row per dispatchable command, each pinning what its handler calls on the explorer API; the file grows by about five lines per new command, and splitting the table by family would scatter the one place that proves every id dispatches."
+    },
+    "apps/desktop/src/routes/(main)/mcp-listeners.ts": {
+      "lines": 804,
+      "reason": "TODO: one listener per MCP event, each a validate-parse plus a dispatch, and the parsers they share (`parsePane`, `parseStartedBy`, the rollback facts). The per-event parsers already move out when they grow (`mcp-nav-landing.ts`, `mcp-open-under-cursor.ts`, `#lib/sync/sync-ask.ts`). Split the file-operation listeners (`mcp-copy`, `mcp-move`, `mcp-compress`, `mcp-delete`, `mcp-mkdir`, `mcp-mkfile`, `mcp-sync`, `mcp-rollback-dialog`, and `createOrOpenDialog`) into an `mcp-file-op-listeners.ts` that `setupMcpListeners` calls with the same `dispatch` and `listenTauri`, leaving navigation, selection, and tabs here."
     },
     "apps/desktop/src/routes/debug/DebugSmbDiagnosticsPanel.svelte": {
       "lines": 1040,
@@ -177,13 +197,13 @@
       "lines": 1125,
       "reason": "the one egress projection: each output type sits beside the no-`..` destructuring that stops a new fact field from leaving unread, so splitting types from `for_model` would spread the egress line over files a reviewer has to hold together; its tests already live in `model_tests.rs`"
     },
-    "crates/cmdr-about/src/owner.rs": {
-      "lines": 810,
-      "reason": "TODO: move the standard-folder rules (`StandardFolder`, `DiskLayout`, `HomeFolders`, `standard_folder`, about 170 lines) into their own module beside `owner.rs`; they're one concern `OwnerQuestion::of` asks first"
-    },
     "crates/cmdr-about/src/model_tests.rs": {
       "lines": 1236,
       "reason": "the egress line's tests: `every_field_that_leaves_names_its_disclosure_item` must see every fixture card that reaches a key path, so the fixtures sit beside it; splitting the fixtures out would let a new projection field slip past the one test that files it under a consent line"
+    },
+    "crates/cmdr-about/src/owner.rs": {
+      "lines": 810,
+      "reason": "TODO: move the standard-folder rules (`StandardFolder`, `DiskLayout`, `HomeFolders`, `standard_folder`, about 170 lines) into their own module beside `owner.rs`; they're one concern `OwnerQuestion::of` asks first"
     },
     "crates/cmdr-archive/src/read/index.rs": {
       "lines": 961,
@@ -193,17 +213,9 @@
       "lines": 930,
       "reason": "the archive's one `Volume` impl, one short method per trait call over the cached index; the stream adapters already live in `volume_streams.rs` and the AppleDouble pairing in `read/sidecars.rs`, so a further split would only scatter the trait impl The trait's flip to app paths added a two-line bridge prelude to most methods, which go once this crate speaks app paths internally."
     },
-    "crates/cmdr-fs/src/volume/conformance.rs": {
-      "lines": 808,
-      "reason": "The cross-backend contract suite's shared cases; it crossed the line only through the `Volume` trait's flip to app paths, whose bridge calls (`AppPath::legacy_unchecked` at each `Volume` call) rustfmt spreads over more lines. Those go once `cmdr-fs` speaks app paths internally, which brings it back under."
-    },
-    "crates/cmdr-archive/src/volume_test.rs": {
-      "lines": 1232,
-      "reason": "TODO: the file already runs in tiers (browse, extract-out, `scan_for_copy`, and the RAR cases that arrived with `rar.rs`); moving the tiers that share no fixture with the others into `volume_scan_test.rs` and `volume_rar_test.rs` brings each back under 1,200."
-    },
     "crates/cmdr-fs/src/volume/in_memory.rs": {
-      "lines": 1045,
-      "reason": "Two more knobs for the tag editor's remote-write tests (a rename whose reply is lost after it landed, a delayed range read): each is a field the builder sets, kept beside its siblings. TODO: the 25 knob builders (`with_*`, each a field plus a doc saying which `Volume` method it bends and what real backend it stands in for) are the bulk of the file; move them into `in_memory/knobs.rs` as a second `impl InMemoryVolume` block, beside `volume_impl.rs`. What stays here is the store (`InMemoryEntry`, the struct and its fields), `new`, and the private helpers the impl calls."
+      "lines": 946,
+      "reason": "TODO: the 25 knob builders (`with_*`, each a field plus a doc saying which `Volume` method it bends and what real backend it stands in for) are the bulk of the file; move them into `in_memory/knobs.rs` as a second `impl InMemoryVolume` block, beside `volume_impl.rs`. What stays here is the store (`InMemoryEntry`, the struct and its fields), `new`, and the private helpers the impl calls."
     },
     "crates/cmdr-fs/src/volume/in_memory/volume_impl.rs": {
       "lines": 1065,
@@ -258,8 +270,8 @@
       "reason": "TODO: split along the section banners the file already draws, into the per-concern `*_tests.rs` siblings this directory keeps (`kick_tests.rs`, `live_tests.rs`, `reclaim_tests.rs`, `coalescing_tests.rs`). The CLIP two-part-staleness group (`clip_state`, `clip_pass`, `model_absent_is_vision_only_no_clip_embedding`, `installing_clip_embeds_without_re_running_vision`, `a_clip_model_bump_re_embeds_without_touching_vision`, `delete_clip_model_removes_the_model_and_every_volumes_embeddings`) is roughly 210 lines over a different pass, and the live scoped-walk group (`seed_media`, `touched`, the two `walk_in_dirs_*`, `scoped_gc_spares_rows_in_untouched_dirs`, `whole_store_gc_over_a_scoped_walk_would_wipe_untouched_dirs`, `a_scoped_tick_promotes_a_lone_raw_and_gcs_the_deleted_jpg`) another roughly 205. Move them to `enrich_clip_tests.rs` and `enrich_scoped_tests.rs`, importing `build_index` / `media_writer` / `no_op_hooks` from here the way `live_tests.rs` already imports from `kick_tests.rs`, leaving roughly 850 lines of core-pass, GC, throttle, and progress tests."
     },
     "crates/cmdr-local/src/platform/local_posix.rs": {
-      "lines": 1073,
-      "reason": "TODO: the `impl Volume for LocalPosixVolume` block plus the query and mutation bodies it can't spread across files. `scan` and `streams` already moved to `local_posix/`; the mutation bodies (create, delete, rename, `apply_metadata`) should follow into `local_posix/mutations.rs` as `pub(crate)` inherent methods with one-line delegators here, the shape `cmdr-sftp` and `cmdr-smb` use. (The crate-root `mutation.rs` is the listing patch, a different concern.) Moved here from the crate root when `LocalWindowsVolume` became its sibling under `platform/`."
+      "lines": 1170,
+      "reason": "Grew when every method started refusing a canonical path with no POSIX spelling typed (each body's `os_path` answers a `Result`). TODO: the `impl Volume for LocalPosixVolume` block plus the query and mutation bodies it can't spread across files. `scan` and `streams` already moved to `local_posix/`; the mutation bodies (create, delete, rename, `apply_metadata`) should follow into `local_posix/mutations.rs` as `pub(crate)` inherent methods with one-line delegators here, the shape `cmdr-sftp` and `cmdr-smb` use. (The crate-root `mutation.rs` is the listing patch, a different concern.) Moved here from the crate root when `LocalWindowsVolume` became its sibling under `platform/`."
     },
     "crates/cmdr-local/src/platform/local_windows.rs": {
       "lines": 812,
@@ -282,16 +294,16 @@
       "reason": "TODO: split by theme: the stale-temp reap cells (and their hostile-listing double) into their own `remote_reap_tests.rs` beside the swap and outage cells, sharing the zip fixtures through a small test-support module"
     },
     "crates/cmdr-operations/src/conflict.rs": {
-      "lines": 811,
-      "reason": "Just over: `ResolvedDestination` (what a conflict resolution answers) and the indexed-size lookup moved in from `overwrite.rs` and `durability.rs`, the local landing, so the browser build, which leaves those out, keeps them. Everything here is one conflict's lifecycle (detect, prompt, apply), and no cut between functions reads better than one file."
+      "lines": 894,
+      "reason": "Just over: `ResolvedDestination` (what a conflict resolution answers) and the indexed-size lookup moved in from `overwrite.rs` and `durability.rs`, the local landing, so the browser build, which leaves those out, keeps them; the synchronize run's target-binding gate (`TargetChanged` skips) added a few arms. Everything here is one conflict's lifecycle (detect, prompt, apply), and no cut between functions reads better than one file: the one candidate, the apply-to-all latches (`ApplyToAll`, `ClashKind`, `LatchedResolution`), was tried and doesn't split, because `LatchedResolution::at` calls `resolution_for_clash` and `conflict.rs` reads its fields back, so the two modules would import each other."
     },
     "crates/cmdr-operations/src/manager.rs": {
       "lines": 1108,
       "reason": "TODO: the admission state machine is still buried under code that never touches its lock (the wire types already live in `manager/wire.rs`, and reordering in `manager/reorder.rs`). Move the two RAII guards (`ManagedTaskGuard`, `InstantTaskGuard`, about 85 lines), the retained-failure block (`FAILURE_CAPACITY`, `record_failure`, `dismiss_failure`, `dismiss_all_failures`, about 110 lines, whose out-of-band lifetime is the one piece of manager state that outlives a record), and the thin free-function facade at the bottom (`list_operations` through `dismiss_all_failed_operations`, about 95 lines) into children of the existing `manager/` directory. That leaves roughly 750 lines: `ManagerInner`, `OpRecord`, and the `spawn_managed` / `run_admission_pass` / `on_settled` / `free_and_remove` / `cancel_if_queued` machinery that genuinely has to share one `Mutex`."
     },
-    "crates/cmdr-operations/src/rename/bulk.rs": {
-      "lines": 863,
-      "reason": "Bulk rename's planner and executor; it crossed the line only through the `Volume` trait's flip to app paths, whose bridge calls (`AppPath::legacy_unchecked` at each `Volume` call) rustfmt spreads over more lines. Those go once `cmdr-operations` speaks app paths internally, which brings it back under."
+    "crates/cmdr-operations/src/routing.rs": {
+      "lines": 812,
+      "reason": "TODO: crossed 800 by the own-archive refusal both transfer routes ask. Move the free landing helpers at the top (`landing_parent`, `validate_leaves_for_route`, `transfer_would_land_on_its_source`, about 80 lines with their docs) into a `routing/landing.rs` child beside `destination.rs`, leaving the source-volume resolution and the three routed starts here."
     },
     "crates/cmdr-operations/src/state.rs": {
       "lines": 804,
@@ -300,6 +312,10 @@
     "crates/cmdr-operations/src/transfer/copy/mod.rs": {
       "lines": 802,
       "reason": "TODO: the local copy driver plus the helpers its terminal paths share (committing a transaction with its created dirs journaled, keeping a displaced original on stop or failure). Move `commit_journaling_created_dirs`, `stop_keeping_displaced_aside`, and `fail_keeping_displaced_aside` into `copy/settle.rs`, about 80 lines out."
+    },
+    "crates/cmdr-operations/src/transfer/move_op/cross_fs.rs": {
+      "lines": 800,
+      "reason": "TODO: at the limit after the typed app path crossings and 36d's same-file refusal met in one merge; move the post-move source sweep (the carried-link removal and its helpers) into a `cross_fs/sweep.rs` child next time this file grows"
     },
     "crates/cmdr-operations/src/transfer/transfer_driver_async_tests.rs": {
       "lines": 1289,
@@ -329,6 +345,10 @@
       "lines": 800,
       "reason": "TODO: the engine's wire vocabulary in one file, crossing 800 by the `WriteOperationType::Tag` arm. Move the scan-preview types (`ScanPreviewPurpose`, `ScanPreviewStartResult`, `ScanPreviewRefusal`, `ScanPreviewTotals`, about 80 lines) into `types/scan_preview.rs` and the conflict answers (`ConflictResolution`, `ConflictId`, `ConflictResolutionOutcome`, `LockedSourcesAnswerOutcome`, `SourcesGoneAnswerOutcome`, about 130 lines) into `types/conflict.rs`, leaving the operation, phase, lifecycle, and config types here."
     },
+    "crates/cmdr-operations/src/types/errors.rs": {
+      "lines": 802,
+      "reason": "TODO: `WriteOperationError` is one wire enum (every variant reaches `bindings.ts`), crossing 800 by the `LandsOnItsOwnArchive` variant. Move its accessors (`item_path_of!`, `item_path`, `on_item_instead`, `with_new_files_kept`, and the other `impl WriteOperationError` helpers below the enum, about 150 lines) into `types/errors/accessors.rs` beside `payloads.rs`, leaving the enum and its docs here."
+    },
     "crates/cmdr-operations/src/types/events.rs": {
       "lines": 1057,
       "reason": "Every payload the backend broadcasts about a write operation, plus the enums only those payloads carry, by the rule in its own header: one place to read the whole wire vocabulary the frontend listens to. Splitting by event would scatter that vocabulary without making any one payload easier to find."
@@ -346,7 +366,7 @@
       "reason": "The one `impl Volume for SmbVolume`, which Rust needs in one block: one-line delegators plus the capability answers, whose doc comments are their whole content. Every body already lives in its concern module (`DETAILS.md` § Layout), so a split could only move delegators. The trait's flip to app paths added a two-line bridge prelude to most methods, and moved each lazy delegator into an `async move` block, which go once this crate speaks app paths internally."
     },
     "crates/cmdr-tags/src/write.rs": {
-      "lines": 818,
+      "lines": 865,
       "reason": "Just over: one write's lifecycle (plan, save safely, verify) plus the repair-aware cover handling; the pieces share the safe-save helper and read better in one file."
     },
     "crates/cmdr-viewer/src/rows_test.rs": {
@@ -362,16 +382,12 @@
       "reason": "TODO: split it, because 62 tests in five barely-overlapping groups sit 760 lines over the test budget (1,933 lines on `main` before #264 against a stale 1,777 entry; #264 added 30 when every `session::get_lines` call gained an explicit cancel flag; the viewer becoming a value added ~170 more as rustfmt wrapped each `viewer().` call). Move the search tests (`search_start_and_poll` through `test_regex_search_returns_matches`, including the watchdog and invalid-query ones) to `session_search_test.rs` (~400 lines), the tail-mode and watcher tests (`tail_mode_toggle_persists_on_session` through `test_session_close_stops_watcher`) to `session_tail_test.rs` (~440 lines), and the encoding tests (`get_encoding_options_returns_detected_and_all`, both `set_encoding_*`, `test_append_during_encoding_rebuild_not_dropped`, `test_set_encoding_during_rebuild_serialization`, `test_set_encoding_ascii_compatible_is_instant`) to `session_encoding_test.rs` (~290 lines). The ~70 lines of shared helpers (`create_test_dir`, `write_test_file`, `append_test_file`, `wait_for_watcher_subscribed`, `upgraded_to_line_index`, `literal_mode`) go to a `session_test_support.rs`, the convention the sibling `search_cancel_test_support.rs` already sets, so no fixture scatters."
     },
     "scripts/check/checks/index-crate-isolation-ceilings.go": {
-      "lines": 806,
-      "reason": "data, one entry per isolated crate with its ceilings and the dated reason behind each raise (the audit trail the check asks for); length tracks how often a surface grew, not logic. Splitting by crate would only scatter one table"
+      "lines": 999,
+      "reason": "data, one entry per isolated crate with its ceilings and the dated reason behind each raise (the audit trail the check asks for); length tracks how often a surface grew, not logic. Splitting by crate would only scatter one table. Bumped 2026-12-05 for the compare-by-content raises to `cmdr-viewer`'s ceilings, each with its dated reason line. Bumped 2026-12-09 for `cmdr-theme`'s entry"
     },
     "scripts/check/checks/lock-poison.go": {
       "lines": 890,
       "reason": "TODO: split off the Rust lexer, which carries no lock-poison vocabulary at all. `findBraceBlock`, `nextMeaningful`, `blankLineComment`, `lineCommentStart`, `skipLiteral`, `opensCharLiteral`, `matchArm`, `lockMatchErrArm`, `splitMatchArms`, and the `matchArmSplitter` state machine are roughly 205 lines of generic brace, comment, literal, and match-arm scanning, and `DETAILS.md` already records another scanner modeled on this one and reusing its `#[cfg(test)]`-mod skip, so a sibling `rust-lex.go` gives that reuse a home. Moving the report builders (`appendNonEmpty`, `formatLockPoisonViolations`, `formatLockSwallows`, `formatLockPoisonStaleness`, roughly 90 lines) to `lock-poison-report.go` leaves the two lanes, their patterns, the classifier, and the allowlist at roughly 595 lines."
-    },
-    "apps/desktop/src-tauri/src/network/share_list_volume_test.rs": {
-      "lines": 1216,
-      "reason": "TODO: split by concern: the hidden-share listing cells (smb2 0.43.3 `include_hidden`) can move to a sibling `share_list_volume_hidden_test.rs` beside the existing listing, sign-in, and refresh cells"
     }
   }
 }

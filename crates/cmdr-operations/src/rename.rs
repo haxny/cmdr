@@ -17,8 +17,8 @@
 //!   entry whose rename copies (`Volume::rename_work`) starts a background move
 //!   instead (`start_rename_as_move`).
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf};
-use std::path::{Path, PathBuf};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
+use std::path::Path;
 
 use super::archive_edit::{self, ArchiveEditRequest};
 use super::host::{self, InstantMutationFact, InstantOp, InstantTarget};
@@ -34,6 +34,7 @@ use cmdr_fs::volume::{RenameWork, Volume};
 use cmdr_operation_log::types::{Initiator, OpKind, OperationId};
 
 mod bulk;
+mod preflight;
 mod target;
 mod validity;
 
@@ -65,24 +66,22 @@ impl super::Operations {
         volume_id: String,
         initiator: Initiator,
     ) -> Result<(), MutationError> {
+        // An edited name reads over the source's own, in its volume's alphabet
+        // (`RenameTarget::edited_path`); a `.` or `..` refuses here, before anything runs.
+        let to = to.resolve(&from, self.namer_of_volume(&volume_id))?;
         // `x/link/` names the link, ❌ never its target (`wire_paths.rs`).
-        let typed = RenameEnds {
-            from,
-            to: to.into_app_path(),
-        };
-        let from = super::wire_paths::engine_path(&typed.from);
-        let to = super::wire_paths::engine_path(&typed.to);
+        let typed = RenameEnds { from, to };
         // Kept for the refusal line below: `rename_managed_inner` consumes both, and a
         // refusal nobody can place is a refusal nobody can diagnose.
-        let attempted = from.clone();
+        let attempted = super::wire_paths::start_key(&typed.from);
         let attempted_volume = volume_id.clone();
 
         // The emit wraps the whole driver rather than sitting at its ends: the archive
         // route is an early return, so a per-branch emit would count the filesystem
         // renames and quietly miss every in-zip one.
-        let (result, target) = rename_managed_inner(self, typed, from, to, force, volume_id, initiator).await;
+        let (result, target) = rename_managed_inner(self, typed, force, volume_id, initiator).await;
         if let Err(error) = &result {
-            log_rename_refusal(RenameStage::Rename, &attempted, &attempted_volume, error);
+            log_rename_refusal(RenameStage::Rename, &*attempted.wire(), &attempted_volume, error);
         }
         let fact = InstantMutationFact::of(InstantOp::Rename, initiator, target, &result);
         self.host().events().instant_mutation_settled(fact);
@@ -123,7 +122,12 @@ impl RenameStage {
 /// A name that's taken or empty is an ordinary answer to an ordinary typo, so it
 /// stays at debug; the rest mean something went wrong and carry the detail
 /// (errno included) that says what.
-fn log_rename_refusal(stage: RenameStage, from: &Path, volume_id: &str, error: &MutationError) {
+fn log_rename_refusal(
+    stage: RenameStage,
+    from: &(impl AsRef<std::ffi::OsStr> + ?Sized),
+    volume_id: &str,
+    error: &MutationError,
+) {
     let expected = matches!(
         error,
         MutationError::AlreadyExists { .. }
@@ -151,8 +155,6 @@ struct RenameEnds {
 async fn rename_managed_inner(
     engine: &super::Operations,
     typed: RenameEnds,
-    from: PathBuf,
-    to: PathBuf,
     force: bool,
     volume_id: String,
     initiator: Initiator,
@@ -166,7 +168,7 @@ async fn rename_managed_inner(
     // rename away.
     let host = engine.host();
     // Never the person's own home folder, nor a folder holding it (`home_folder.rs`).
-    if let Err(refusal) = engine.home_folder_rename_guard(&volume_id, &from) {
+    if let Err(refusal) = engine.home_folder_rename_guard(&volume_id, &typed.from) {
         return (Err(refusal), InstantTarget::Volume);
     }
     let manager = host.volumes();
@@ -174,26 +176,26 @@ async fn rename_managed_inner(
         || manager.path_is_inside_archive(&volume_id, &typed.to).await
     {
         return (
-            route_archive_rename(engine, &from, &to, &volume_id).await,
+            route_archive_rename(engine, &typed.from, &typed.to, &volume_id).await,
             InstantTarget::Archive,
         );
     }
     // Inside a repo's `.git/<category>/` trees the portal serves the path read-only;
     // the drive underneath would rename a real entry in the repository's `.git`.
-    for path in [typed.from, typed.to] {
-        if route_serving(host, &volume_id, &path).await.is_some() {
-            return (Err(routed_mutation_refusal(&path)), InstantTarget::Volume);
+    for path in [&typed.from, &typed.to] {
+        if route_serving(host, &volume_id, path).await.is_some() {
+            return (Err(routed_mutation_refusal(path)), InstantTarget::Volume);
         }
     }
 
     // A name the destination doesn't take is refused here too, not only by the
     // editor's validity check: an agent's rename never asked that check. A `.` or
     // `..` new name never gets here: `RenameTarget::read` refused its text (#1229).
-    if let (Some(dir), Some(name)) = (to.parent(), to.file_name()) {
-        let name = name.to_string_lossy();
-        if let Err(refusal) = crate::name_rules::check_new_name(host, &volume_id, dir, &name).await {
-            return (Err(refusal), InstantTarget::Volume);
-        }
+    // Split by the app path: Windows' `Path` read a POSIX server's `c\d.txt` as `d.txt`.
+    if let (Some(dir), Some(name)) = (typed.to.parent(), crate::transfer::volume::label_of(&typed.to))
+        && let Err(refusal) = crate::name_rules::check_new_name(host, &volume_id, dir, &name).await
+    {
+        return (Err(refusal), InstantTarget::Volume);
     }
 
     // The `std::fs` rename runs only on the host's local disk (the capability
@@ -204,20 +206,31 @@ async fn rename_managed_inner(
     // taken when the folder holds it under another Unicode spelling (a byte-exact
     // share would rename a twin in beside it). Settled before the journal and the
     // descriptor, so both record where the entry really lands.
-    let to = if on_local_disk {
-        to
+    // Both ends at their canonical twin (`x/link/` names the link, ❌ never its target).
+    let from_app = super::wire_paths::start_key(&typed.from);
+    let to_app = super::wire_paths::start_key(&typed.to);
+    let to_app = if on_local_disk {
+        to_app
     } else {
         match manager.get(&volume_id) {
-            Some(volume) => match rename_target(host, volume.as_ref(), &volume_id, &from, to, force).await {
+            Some(volume) => match rename_target(host, volume.as_ref(), &volume_id, &from_app, to_app, force).await {
                 Ok(target) => target,
                 Err(refusal) => return (Err(refusal), InstantTarget::Volume),
             },
             // The closure below refuses an unregistered volume in its own words.
-            None => to,
+            None => to_app,
         }
     };
-    // The volume calls' one crossing for `from`, until the rename's paths are typed.
-    let from_app = AppPath::legacy_unchecked(&from).into_owned();
+    // The local rename's one crossing for each end (`wire_paths::start_native`): its syscall,
+    // its stat, and the announce. Every other volume renames through its own calls.
+    let natives = if on_local_disk {
+        match (local_end(&from_app), local_end(&to_app)) {
+            (Ok(from), Ok(to)) => Some((from, to)),
+            (Err(refusal), _) | (_, Err(refusal)) => return (Err(refusal), InstantTarget::Volume),
+        }
+    } else {
+        None
+    };
     // ❗ An entry whose rename isn't one call here (an object store's folder or
     // big file) never reaches `Volume::rename`: it starts a background move,
     // with progress and cancel, and this answers once that has started, the
@@ -227,7 +240,7 @@ async fn rename_managed_inner(
             Ok(RenameWork::OneCall) => {}
             Ok(RenameWork::CopyThenDelete) => {
                 return (
-                    start_rename_as_move(engine, &from_app, &to, force, &volume_id, initiator).await,
+                    start_rename_as_move(engine, &from_app, &to_app, force, &volume_id, initiator).await,
                     InstantTarget::Volume,
                 );
             }
@@ -236,7 +249,7 @@ async fn rename_managed_inner(
             }
         }
     }
-    let descriptor = rename_descriptor(&from, &to, &volume_id, on_local_disk);
+    let descriptor = rename_descriptor(&from_app, &to_app, &volume_id, on_local_disk);
     // Journal the rename as a single-item op under the REAL volume id. Snapshot the
     // source BEFORE the closure moves `from`/`to` and the rename fires: local reads
     // size + mtime from `symlink_metadata`; a volume asks `get_metadata` once (the
@@ -244,14 +257,11 @@ async fn rename_managed_inner(
     // and mtime. The planner verifies an undo against that size and mtime, so
     // without them every volume rename's undo skipped as unverifiable.
     let op_id = descriptor.operation_id.clone();
-    // Cloned so the record after the op (which moves `volume_id` into the closure)
-    // still has the id.
+    // Cloned: the closure takes `volume_id`, and the record after the op needs it.
     let journal_volume_id = volume_id.clone();
-    let local_meta = if on_local_disk {
-        std::fs::symlink_metadata(&from).ok()
-    } else {
-        None
-    };
+    let local_meta = natives
+        .as_ref()
+        .and_then(|(from, _)| std::fs::symlink_metadata(from).ok());
     let volume_snapshot = if on_local_disk {
         None
     } else {
@@ -279,17 +289,23 @@ async fn rename_managed_inner(
         None,
         1,
     );
-    let journal_snapshot = Some((from.clone(), to.clone(), local_meta, volume_snapshot));
+    let journal_snapshot = Some((from_app.clone(), to_app.clone(), local_meta, volume_snapshot));
 
     let result = engine
         .manager()
         .run_instant(descriptor, async move {
             // Register both halves of the rename with the downloads watcher's
-            // ignore set BEFORE the syscall (no-ops outside ~/Downloads).
-            host.announce(&from);
-            host.announce(&to);
+            // ignore set BEFORE the syscall (no-ops outside ~/Downloads, and for a
+            // volume with no local twin).
+            if let Some((from, to)) = &natives {
+                host.announce(from);
+                host.announce(to);
+            } else if let Some(volume) = host.volumes().get(&volume_id) {
+                let _from = host.announce_app_on(volume.as_ref(), &from_app);
+                let _to = host.announce_app_on(volume.as_ref(), &to_app);
+            }
 
-            if !on_local_disk {
+            let Some((from, to)) = natives else {
                 // Volume-aware rename (MTP, SMB, and other non-local volumes).
                 // The volume's `rename` calls `notify_mutation` internally, so
                 // the listing cache updates automatically.
@@ -300,26 +316,23 @@ async fn rename_managed_inner(
                     return Err(super::mutation_error::unregistered_volume_refusal(
                         host.volumes(),
                         volume_id.clone(),
-                        &from,
+                        from_app.wire().into_owned(),
                     )
                     .await);
                 };
                 // A taken name is reported by the NAME, matching the local branch and
                 // the live validation the user just saw; everything else rides as the
                 // volume's own typed answer.
-                volume
-                    .rename(&from_app, &AppPath::legacy_unchecked(&to), force)
-                    .await
-                    .map_err(|e| match e {
-                        cmdr_fs::volume::VolumeError::AlreadyExists(_) => {
-                            MutationError::AlreadyExists { name: name_of(&to) }
-                        }
-                        other => MutationError::Volume { error: other },
-                    })
-            } else {
+                return volume.rename(&from_app, &to_app, force).await.map_err(|e| match e {
+                    cmdr_fs::volume::VolumeError::AlreadyExists(_) => MutationError::AlreadyExists {
+                        name: app_name_of(&to_app),
+                    },
+                    other => MutationError::Volume { error: other },
+                });
+            };
+            {
                 // Local filesystem rename on the blocking pool.
-                let from_syscall = from.clone();
-                let to_syscall = to.clone();
+                let (from_syscall, to_syscall) = (from, to);
                 host.runtime()
                     .spawn_blocking(move || {
                         // The kernel decides whether the name is free, in the same
@@ -361,7 +374,7 @@ async fn rename_managed_inner(
                 // Notify the listing cache about the rename (the volume path does
                 // this itself via `notify_mutation`; the local path must do it
                 // explicitly).
-                notify_rename_in_listing(host, &volume_id, &from, &to).await;
+                notify_rename_in_listing(host, &volume_id, &from_app, &to_app).await;
                 Ok(())
             }
         })
@@ -380,6 +393,7 @@ async fn rename_managed_inner(
                     (None, None) => (false, None, None),
                 };
                 let entry_type = if is_dir { EntryType::Dir } else { EntryType::File };
+                // Split by the app path, so `a\b.txt` journals as one name on Windows (#1381).
                 super::journal::record_volume_leaf(
                     &scope,
                     entry_type,
@@ -415,7 +429,7 @@ struct VolumeSnapshot {
 async fn start_rename_as_move(
     engine: &super::Operations,
     from: &AppPath,
-    to: &Path,
+    to: &AppPath,
     force: bool,
     volume_id: &str,
     initiator: Initiator,
@@ -439,8 +453,8 @@ async fn start_rename_as_move(
         .start_rename_by_move(
             events,
             volume_id.to_string(),
-            vec![(from.to_owned(), name_of(to))],
-            parent.display().to_string(),
+            vec![(from.to_owned(), app_name_of(to))],
+            parent.wire().into_owned(),
             config,
             initiator,
             None,
@@ -450,7 +464,7 @@ async fn start_rename_as_move(
             log::info!(
                 target: "volume",
                 "rename of {} runs as move {} on '{volume_id}'",
-                LogPrivate::path(&*crate::transfer::volume::failed_native(from)),
+                LogPrivate::path(from),
                 started.operation_id
             );
         })
@@ -469,18 +483,18 @@ async fn rename_target(
     host: &host::EngineHost,
     volume: &dyn Volume,
     volume_id: &str,
-    from: &Path,
-    to: PathBuf,
+    from: &AppPath,
+    to: AppPathBuf,
     force: bool,
-) -> Result<PathBuf, MutationError> {
+) -> Result<AppPathBuf, MutationError> {
     match place_new_entry(host.listings(), volume, volume_id, &to, Some(from)).await {
         Ok(NewEntry::Free(target)) => Ok(target),
         // The look-alike's own name, joined typed; one with no typed join stays taken.
         Ok(NewEntry::Taken(entry)) if force => to
             .parent()
-            .and_then(|dir| crate::wire_paths::seam_child(dir, &entry.name).ok())
-            .ok_or_else(|| MutationError::AlreadyExists { name: name_of(&to) }),
-        Ok(NewEntry::Taken(_) | NewEntry::Ambiguous) => Err(MutationError::AlreadyExists { name: name_of(&to) }),
+            .and_then(|dir| crate::wire_paths::app_child(dir, &entry.name.wire()).ok())
+            .ok_or_else(|| MutationError::AlreadyExists { name: app_name_of(&to) }),
+        Ok(NewEntry::Taken(_) | NewEntry::Ambiguous) => Err(MutationError::AlreadyExists { name: app_name_of(&to) }),
         Err(error) => Err(MutationError::Volume { error }),
     }
 }
@@ -495,18 +509,16 @@ async fn rename_target(
 /// completes inline. The op id rides on the `operations-changed` queue snapshot.
 async fn route_archive_rename(
     engine: &super::Operations,
-    from: &Path,
-    to: &Path,
+    from: &AppPath,
+    to: &AppPath,
     volume_id: &str,
 ) -> Result<(), MutationError> {
     // Confirmation happened at the routing site (parent-aware `path_is_inside_archive`),
     // so a pure string split suffices — and it works for a REMOTE zip, where the
     // `std::fs` confirm would wrongly fail. A `to` with no archive component means a
     // rename OUT of the archive (a move), which is refused here.
-    let (from_archive, from_inner) =
-        cmdr_fs::archive_format::archive_boundary_candidate(from).ok_or(MutationError::ArchiveNotEditable)?;
-    let (to_archive, to_inner) =
-        cmdr_fs::archive_format::archive_boundary_candidate(to).ok_or(MutationError::RenameOutOfArchive)?;
+    let (from_archive, from_inner) = archive_edit::archive_and_inner(from).ok_or(MutationError::ArchiveNotEditable)?;
+    let (to_archive, to_inner) = archive_edit::archive_and_inner(to).ok_or(MutationError::RenameOutOfArchive)?;
     if from_archive != to_archive {
         return Err(MutationError::RenameAcrossArchives);
     }
@@ -514,8 +526,14 @@ async fn route_archive_rename(
     archive_edit::ensure_zip_writable(&from_archive, ReadOnlySide::Destination)
         .map_err(|_| MutationError::ArchiveReadOnly)?;
 
-    let from_inner = archive_edit::normalize_inner_path(&from_inner);
-    let to_inner = archive_edit::normalize_inner_path(&to_inner);
+    // An entry name is text: a `from` whose name isn't names no entry, and a typed new name
+    // always is (the crossing decodes it to its own text).
+    let from_inner = archive_edit::normalize_inner_path(&from_inner).ok_or_else(|| MutationError::NotFound {
+        path: crate::transfer::volume::failed_path_text(from),
+    })?;
+    let to_inner = archive_edit::normalize_inner_path(&to_inner).ok_or_else(|| MutationError::NotFound {
+        path: crate::transfer::volume::failed_path_text(to),
+    })?;
     if from_inner.is_empty() || to_inner.is_empty() {
         return Err(MutationError::ArchiveNotEditable);
     }
@@ -569,6 +587,21 @@ fn name_of(path: &Path) -> String {
         .unwrap_or_else(|| path.to_string_lossy().into_owned())
 }
 
+/// [`name_of`] for an app path: its last name as the lossy native text `name_of` showed (the
+/// app path's own split, so a POSIX server's `a\b.txt` is one name on every host), else the
+/// path's text.
+fn app_name_of(path: &AppPath) -> String {
+    crate::transfer::volume::label_of(path).unwrap_or_else(|| crate::transfer::volume::failed_path_text(path))
+}
+
+/// A local rename's end as the OS takes it (`wire_paths::start_native`), refused as the local
+/// volume refuses a path it can't open.
+fn local_end(path: &AppPath) -> Result<std::path::PathBuf, MutationError> {
+    crate::wire_paths::start_native_io(path).map_err(|refusal| MutationError::Volume {
+        error: cmdr_fs::volume::VolumeError::from_io_at(&refusal, &*path.wire()),
+    })
+}
+
 /// The last `/`-separated component of an inner path (for the queue summary).
 fn leaf(inner_path: &str) -> String {
     inner_path.rsplit('/').next().unwrap_or(inner_path).to_string()
@@ -578,12 +611,8 @@ fn leaf(inner_path: &str) -> String {
 /// basename summary, and the volume marked busy for its duration unless it's the
 /// local disk, which is never ejectable, so it marks nothing busy (no eject-menu
 /// churn for local renames).
-fn rename_descriptor(from: &Path, to: &Path, volume_id: &str, on_local_disk: bool) -> OperationDescriptor {
-    fn name(p: &Path) -> String {
-        p.file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_else(|| p.to_string_lossy().into_owned())
-    }
+fn rename_descriptor(from: &AppPath, to: &AppPath, volume_id: &str, on_local_disk: bool) -> OperationDescriptor {
+    let name = app_name_of;
     let volume_ids = if on_local_disk {
         vec![]
     } else {
@@ -608,8 +637,13 @@ fn rename_descriptor(from: &Path, to: &Path, volume_id: &str, on_local_disk: boo
     }
 }
 
-/// Notifies the listing cache about a rename via the volume's `notify_mutation`.
-async fn notify_rename_in_listing(host: &host::EngineHost, volume_id: &str, from: &Path, to: &Path) {
+/// Notifies the listing cache about a rename via the volume's `notify_mutation`, naming each
+/// end by its app spelling (`AppName::wire`), the text a row and the volume's patch read a
+/// name as. ❗ ❌ Never the native name's `to_string_lossy`: the patch re-stats the name it's
+/// handed, so a lossy or re-read spelling (`caf\u{FFFD}.md`, or a literal U+10FEE9 read back
+/// as the byte `E9`) stats another file, finds nothing, and leaves the pane stale until the
+/// watcher re-reads it.
+async fn notify_rename_in_listing(host: &host::EngineHost, volume_id: &str, from: &AppPath, to: &AppPath) {
     use cmdr_fs::volume::MutationEvent;
 
     // Plain `get`, not `resolve`: a rename INSIDE an archive is rejected upstream,
@@ -620,179 +654,33 @@ async fn notify_rename_in_listing(host: &host::EngineHost, volume_id: &str, from
         None => return,
     };
 
-    if let (Some(from_parent), Some(from_name), Some(to_name)) = (from.parent(), from.file_name(), to.file_name()) {
-        let from_parent_app = AppPath::legacy_unchecked(from_parent);
-        if from.parent() == to.parent() {
-            // Same-directory rename
-            volume
-                .notify_mutation(
-                    volume_id,
-                    &from_parent_app,
-                    MutationEvent::Renamed {
-                        from: from_name.to_string_lossy().to_string(),
-                        to: to_name.to_string_lossy().to_string(),
-                    },
-                )
-                .await;
-        } else {
-            // Cross-directory move
-            volume
-                .notify_mutation(
-                    volume_id,
-                    &from_parent_app,
-                    MutationEvent::Deleted(from_name.to_string_lossy().to_string()),
-                )
-                .await;
-            if let Some(to_parent) = to.parent() {
-                volume
-                    .notify_mutation(
-                        volume_id,
-                        &AppPath::legacy_unchecked(to_parent),
-                        MutationEvent::Created(to_name.to_string_lossy().to_string()),
-                    )
-                    .await;
-            }
-        }
-    }
-}
-
-impl crate::Operations {
-    /// The pre-flight the inline editor runs before it opens: may this path be
-    /// renamed at all?
-    ///
-    /// **Whether it applies is the VOLUME's answer, ❌ never the id's spelling.**
-    /// The check below is `lstat` + `access`, so it means something only for a path
-    /// an OS syscall can open by itself. A volume that serves its own I/O spells its
-    /// paths with a scheme (`sftp://root@host:22/srv/data/x.xml`), and handing one to
-    /// `symlink_metadata` doesn't ask a question, it manufactures a `NotFound`:
-    /// ERR-KVERS reached a user as "There's nothing at "sftp://…" any more" on every
-    /// F2, because the rename itself was never reached. Skipping is safe on those
-    /// volumes — `rename_managed` is the authority, and it refuses with the backend's
-    /// own typed answer.
-    ///
-    /// An id that resolves to no volume skips too: it's an unmount race, and the
-    /// rename behind it will say so properly.
-    pub async fn check_rename_permission_for_volume(
-        &self,
-        path: PathBuf,
-        volume_id: String,
-    ) -> Result<(), MutationError> {
-        // The home folder's refusal holds on every volume kind the guard covers,
-        // so it comes before the reach check (`home_folder.rs`).
-        if let Err(refusal) = self.home_folder_rename_guard(&volume_id, &path) {
-            log_rename_refusal(RenameStage::Preflight, &path, &volume_id, &refusal);
-            return Err(refusal);
-        }
-        if !preflight_reaches(self.host(), &volume_id) {
-            log::debug!(
-                target: "volume",
-                "rename pre-flight skipped on '{volume_id}': the volume serves its own I/O ({})",
-                LogPrivate::path(&path)
-            );
-            return Ok(());
-        }
-
-        let attempted = path.clone();
-        let checked = self
-            .host()
-            .runtime()
-            .spawn_blocking(move || check_rename_permission_sync(&path));
-        let result = match checked.await {
-            Ok(result) => result,
-            Err(join_err) => Err(MutationError::Unexpected {
-                detail: format!("the permission check didn't finish: {join_err}").into(),
-            }),
-        };
-        if let Err(error) = &result {
-            log_rename_refusal(RenameStage::Preflight, &attempted, &volume_id, error);
-        }
-        result
-    }
-}
-
-/// Whether a local `lstat` / `access` can answer for a path on this volume.
-fn preflight_reaches(host: &host::EngineHost, volume_id: &str) -> bool {
-    if host.volumes().local_disk(volume_id).is_some() {
-        return true;
-    }
-    host.volumes()
-        .get(volume_id)
-        .is_some_and(|volume| volume.supports_local_fs_access())
-}
-
-/// Synchronous permission check: file exists, parent writable, and (macOS) not
-/// immutable / SIP-protected. Runs on the blocking pool, behind the volume gate
-/// in `Operations::check_rename_permission_for_volume` — ❌ never on a path off
-/// a volume that serves its own I/O.
-fn check_rename_permission_sync(path: &Path) -> Result<(), MutationError> {
-    // Check that the file itself exists
-    if std::fs::symlink_metadata(path).is_err() {
-        return Err(MutationError::NotFound {
-            path: path.display().to_string(),
-        });
-    }
-
-    // Check parent directory is writable
-    let parent = path.parent().ok_or(MutationError::CantRenameVolumeRoot)?;
-    check_dir_writable(parent)?;
-
-    // Check macOS-specific flags (immutable, SIP, locks)
-    #[cfg(target_os = "macos")]
-    check_macos_flags(path)?;
-
-    Ok(())
-}
-
-/// A path the OS call can't take: it holds a NUL byte, which no C string carries.
-fn unrepresentable_name() -> MutationError {
-    MutationError::NameNotAllowed {
-        reason: cmdr_fs::validation::ValidationError::DisallowedCharacter {
-            character: "NUL".to_string(),
-        },
-    }
-}
-
-/// Checks if a directory is writable, by the OS's write probe (`access(W_OK)` on
-/// POSIX). A host with no probe passes, and the rename itself decides.
-fn check_dir_writable(dir: &Path) -> Result<(), MutationError> {
-    match crate::local_disk::write_probe(dir) {
-        crate::local_disk::WriteProbe::Allowed | crate::local_disk::WriteProbe::Unknown => Ok(()),
-        crate::local_disk::WriteProbe::Refused(_) => Err(MutationError::ParentNotWritable {
-            path: dir.display().to_string(),
-        }),
-        crate::local_disk::WriteProbe::Unrepresentable => Err(unrepresentable_name()),
-    }
-}
-
-/// Checks macOS-specific immutable/SIP/lock flags.
-#[cfg(target_os = "macos")]
-fn check_macos_flags(path: &Path) -> Result<(), MutationError> {
-    use crate::local_disk::BsdFlags;
-
-    let flags = match crate::local_disk::bsd_flags(path) {
-        BsdFlags::Read(flags) => flags,
-        // Can't stat; file may have been deleted, let the rename itself fail with a clear error
-        BsdFlags::Unreadable => return Ok(()),
-        BsdFlags::Unrepresentable => return Err(unrepresentable_name()),
+    let (Some(from_parent), Some(from_name), Some(to_parent), Some(to_name)) =
+        (from.parent(), from.file_name(), to.parent(), to.file_name())
+    else {
+        return;
     };
-
-    // UF_IMMUTABLE (user immutable / "uchg" flag)
-    const UF_IMMUTABLE: u32 = 0x00000002;
-    // SF_IMMUTABLE (system immutable, set by SIP)
-    const SF_IMMUTABLE: u32 = 0x00020000;
-
-    if (flags & UF_IMMUTABLE) != 0 {
-        return Err(MutationError::FileLocked {
-            path: path.display().to_string(),
-        });
+    let (from_name, to_name) = (from_name.wire().into_owned(), to_name.wire().into_owned());
+    if from_parent == to_parent {
+        // Same-directory rename
+        volume
+            .notify_mutation(
+                volume_id,
+                from_parent,
+                MutationEvent::Renamed {
+                    from: from_name,
+                    to: to_name,
+                },
+            )
+            .await;
+    } else {
+        // Cross-directory move
+        volume
+            .notify_mutation(volume_id, from_parent, MutationEvent::Deleted(from_name))
+            .await;
+        volume
+            .notify_mutation(volume_id, to_parent, MutationEvent::Created(to_name))
+            .await;
     }
-    if (flags & SF_IMMUTABLE) != 0 {
-        return Err(MutationError::SipProtected {
-            path: path.display().to_string(),
-        });
-    }
-
-    Ok(())
 }
 
 #[cfg(test)]

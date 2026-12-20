@@ -1,43 +1,37 @@
-# Synchronize folders (dialog)
+# Synchronize folders dialog
 
-⇧F12: Total Commander's Synchronize directories. The two panes' folders, compared by the backend (`src-tauri/src/sync/`,
-`crates/cmdr-sync`), shown as an arrow grid you review and override row by row.
+The ⌥⇧F5 dialog (Alt+Shift+F5 off macOS) over the backend session in `src-tauri/src/sync/` (its `CLAUDE.md` is the IPC
+contract) and `crates/cmdr-sync` (verdicts, plans, guards, the view). Opened through `sync-trigger.svelte.ts`, mounted
+in `routes/(main)/+page.svelte`.
 
-## Module map
-
-- `SyncFoldersDialog.svelte` (shell, keys) over `SyncOptionsStrip`, `SyncFilterBar`, `SyncGrid`, `SyncSummaryBar`.
-- `sync-session.svelte.ts`: the backend session (compare, pages, actions, close); `sync-ipc.ts` its app seams.
-- `sync-keys.ts` (what a key means), `sync-grid-controller.svelte.ts` (what it does), `sync-row-menu.ts`.
-- `row-label.ts` (words for a row), `action-refusal.ts`, `sync-errors.ts` (`SyncError` in words), `pane-roots.ts`,
-  `sync-row-files.ts` (F3/F4 paths), `sync-menu-claims.ts`, `sync-options.ts` (defaults mirrored from `cmdr-sync`).
-- `sync-run.svelte.ts` (confirm → run → result) with `SyncConfirmDialog`, `SyncRunPanel`, `confirm-rules.ts`,
-  `run-result.ts`; `profiles.svelte.ts` (F2) with `SyncProfilesControl`, `sync-profile-menu.ts`.
+- `SyncDialog.svelte` the dialog (options, show filters, status, the two steps, footer); `SyncGrid.svelte` the treegrid;
+  `SyncReview.svelte` the review step; `SyncStatusSlot.svelte` the Show row's status; `presets-host.ts` its side of the
+  shared Presets control (`#lib/presets/CLAUDE.md`).
+- `sync-state.svelte.ts` the session; `sync-grid.svelte.ts` the paged rows, cursor, and selection; `sync-options.ts` the
+  defaults and the last settings.
+- Pure: `sync-labels.ts` (every word and glyph), `sync-keys.ts` (keys to intents), `name-filter.ts` (the Filter field's
+  syntax), `sync-request.ts` (⌥⇧F5 to a request), `sync-ask.ts` (the `mcp-sync` payload), `preset-match.ts`,
+  `row-menu.ts`.
 
 ## Must-knows
 
-- **Only the newest compare speaks.** Ignore events of another session or generation; an early one waits for
-  `startSyncCompare` to answer.
-- **Options never re-compare on their own**: they mark the grid stale ("Compare again"). Show-filters never compare;
-  they re-page the same plan.
-- **Hidden rows never change.** Bulk keys send the selection (else the cursor row); the backend keeps only the visible
-  rows. ❌ Never filter that client-side instead: the backend is the guard.
-- **Never silent.** `set_sync_actions` answers the rows it left alone (by `RowSkipReason`) and the hidden ones; the
-  notice says them (`actionsNotice`). ❌ Never re-derive legality here. A refusal shows by variant (`syncProblemText`).
-- **Act only on the current view.** Kept rows draw while a page reloads; selection, keys, and F3/F4 read `currentRow` /
-  `rowAt`. Late answers drop: a lower compare generation, a lower state `revision`. A new compare clears the selection
-  at once, and `set_sync_actions` names the generation of the plan on screen (`planChanged` for another's rows).
-- **Menu accelerators win in AppKit**: a key that is also a menu item's (⌘D ⌘I ⌘U ⌘C ⌘A ⌘⇧E F2 F3 F4 ⇧F4) is claimed
-  while open (`sync-menu-claims.ts`), double fires dropped. ⌘M is Minimize, unclaimable: skip is ⌘N.
-- **Never colour alone.** Every row has an accessible name in words (`rowAccessibleName`, via `ColumnList`'s
-  `rowLabel`); arrows, icons, and marks repeat it.
-- **Nothing runs without the confirm.** `accept()` sends the preview's `revision` and the Settings it was shown with;
-  `planChanged` re-shows the confirm with why, `staleCompare` offers Compare again. ❌ Never retry a run unseen.
-- **Enter accepts only `enterMayConfirm`** (no removal, no older-over-newer, no second yes needed); else the button,
-  itself off (`confirmBlock`) while a ticked group waits for its second yes. Holds mirror the backend's `gate`.
-- **Pause and Cancel land between steps**, and the panel says so. While the confirm or run is up, menu claims swallow.
-- **Esc stops a running compare first, then closes.** Closing remembers the options for the pair and closes the session;
-  a write that didn't land says so.
-- **Keys match whole combos** and read letters off `code` (⌥ composes). Row keys only count on the grid, so the options'
-  fields keep their arrows, `-`, Space, and ⌘⌫.
+- **The backend decides, the dialog asks.** Verdicts, which rows show, folder open state, what each mode may do, and the
+  guards are the session's. A row key sends `sync_set_action` per row and words the typed `ActionRefusal`; ❌ never
+  pre-filter actions by mode in TS. What an arrow click cycles through is the row's `choices`, why it's `?` its
+  `undecidedReason`. A pick never changes the mode; one past its promise shows as the review's `modeDeviation`, worn by
+  the Mode control's segment (a warning sign and its tooltip) and listed on the review.
+- **Every key is a fixed registry command** in `Main window/Synchronize folders`, whose scope chain skips `Main window`
+  (like the Search dialog's): ⌘R, ⌘U, ⌘1–⌘6, ⌘⇧., ⌘→ / ⌘← shadow the panes' keys while the modal is up. `grid` keys
+  (Space, ⌫, R, F3…) only from the list, so a text field keeps its own. ❌ No raw key tests.
+- **F2 and ⌘A are also menu accelerators** (File > Rename, Select all): the dialog claims both menu roads, F2 through a
+  key-road echo so one press acts once. Inside the dialog ⌘S is "save preset", no menu item's key.
+- **A refused press shows on the row, a lasting problem in the status slot.** `act` / `setExpanded` return a refusal's
+  words for the dialog's `refuse` (a transient warning tooltip on the cursor row, said aloud); ❌ never write them to
+  `notice`, which stays until cleared. Inventory: `DETAILS.md` § The session.
+- **Selection is visible indexes**; any new view (filters, a folder opened, a re-compare) clears it.
+- **The knobs are remembered** (mode, options, Filter, show filters; never the folders) in `sync-last.json`, saved on
+  close only once the person changed one: a tool's `propose_sync` merges its mode and options over them and, untouched,
+  saves nothing. Start names `agentEdited` when the person changed an agent's proposal. DETAILS § "Last settings".
+- **Start hands over and closes**: the operation id goes to `foregroundOperation` after the dialog is gone.
 
-Flows, the key map as built, and decisions: `DETAILS.md`.
+Layout, key table, data flow, and decisions: `DETAILS.md`.

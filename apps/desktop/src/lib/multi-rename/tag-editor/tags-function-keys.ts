@@ -7,7 +7,7 @@
 import type { CommandId } from '#lib/commands/index.js'
 import type { MessageKey } from '#lib/intl/keys.gen.js'
 import type { TagEditorView } from '#lib/tauri-commands/index.js'
-import { createKeyRoadEcho } from '../preset-keys'
+import { createKeyRoadEcho } from '#lib/presets/preset-keys.js'
 
 /** The commands the bar offers, in the order their slots read. */
 export const TAGS_BAR_COMMANDS = [

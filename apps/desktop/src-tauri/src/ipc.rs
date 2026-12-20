@@ -60,7 +60,7 @@ use crate::events::index_mapping::{
 use crate::file_system::git::wiring::GitStateChangedPayload;
 use crate::file_system::volume::eject::VolumesEjectingChanged;
 use crate::file_viewer::open_with_extract::{OpenWithCopyLaunched, OpenWithCopyRefused};
-use crate::file_viewer::{ViewerMediaLoad, ViewerPullProgress};
+use crate::file_viewer::{CompareOpenProgress, ViewerMediaLoad, ViewerPullProgress};
 use crate::listing_host::events::{
     DirectoryDiff, ListingCancelledEvent, ListingCompleteEvent, ListingErrorEvent, ListingOpeningEvent,
     ListingProgressEvent, ListingReadCompleteEvent, ListingRespelledEvent, ListingStalledEvent,
@@ -81,18 +81,19 @@ use crate::search::live::events::{SearchCancelledEvent, SearchCompleteEvent, Sea
 use crate::security_notices::SecurityNoticeRaised;
 use crate::space_poller::{LowDiskSpacePayload, VolumeSpaceChanged};
 use crate::state_recovery::StateRecoveryQueued;
+use crate::state_recovery::unsaved::UnsavedListQueued;
 use crate::tools::propose::rename::BulkRenameCheckProgress;
 use crate::volume_broadcast::{
     ServerPlaceMoved, VolumeContextAction, VolumeMounted, VolumeRootChanged, VolumeUnmounted, VolumesChanged,
 };
 // Window-management events: emit_to-targeted window lifecycle.
 use crate::window_events::{
-    CloseAbout, CloseAllFileViewers, CloseConfirmation, CloseFileViewer, ExecuteCommand, FileAssociationPicked,
-    FocusAbout, FocusConfirmation, FocusFileViewer, ForegroundOperation, FunctionKeyBarHideRequested, McpSettingsClose,
-    MouseNav, OpenErrorReport, OpenFavorite, OpenFileViewer, OpenSettings, PersistRestrictedSetting,
-    QueueRowContextAction, QueueSelectAll, RevealPath, ShowSearchResultInFolder, TabContextAction, TagsClipboard,
-    TagsDeselectAll, TagsMenuKey, TagsSelectAll, TagsSkipped, ViewerContextMenuAction, ViewerEditAction,
-    ViewerHistoryAction, ViewerWordWrapToggled,
+    CloseAbout, CloseAllFileViewers, CloseConfirmation, CloseFileViewer, ExecuteCommand, FocusAbout,
+    FocusConfirmation, FocusFileViewer, ForegroundOperation, FunctionKeyBarHideRequested, McpSettingsClose, MouseNav,
+    OpenErrorReport, OpenFavorite, OpenFileViewer, OpenSettings, PersistRestrictedSetting, QueueRowContextAction,
+    QueueSelectAll, RevealPath, ShowSearchResultInFolder, TabContextAction, TagsClipboard, TagsDeselectAll,
+    TagsMenuKey, TagsSelectAll, TagsSkipped, ViewerContextMenuAction, ViewerEditAction, ViewerHistoryAction,
+    ViewerWordWrapToggled,
 };
 // AI + system/misc events.
 use crate::ai::{
@@ -169,6 +170,7 @@ macro_rules! ipc_command_manifest {
                     crate::commands::file_system::destination_exists,
                     crate::commands::file_system::stat_paths_kinds,
                     crate::commands::file_system::stored_spellings,
+                    crate::commands::file_system::edited_destination,
                     crate::commands::file_system::create_directory,
                     crate::commands::file_system::create_file,
                     crate::commands::file_system::unlock_container,
@@ -250,27 +252,6 @@ macro_rules! ipc_command_manifest {
                     crate::commands::multi_rename::update_multi_rename_preset,
                     crate::commands::multi_rename::get_multi_rename_last_settings,
                     crate::commands::multi_rename::save_multi_rename_last_settings,
-                    crate::commands::sync::get_sync_profiles,
-                    crate::commands::sync::save_sync_profile,
-                    crate::commands::sync::delete_sync_profile,
-                    crate::commands::sync::rename_sync_profile,
-                    crate::commands::sync::move_sync_profile,
-                    crate::commands::sync::get_sync_last_options,
-                    crate::commands::sync::save_sync_last_options,
-                    crate::commands::sync::check_sync_keep_policy,
-                    crate::commands::sync::start_sync_compare,
-                    crate::commands::sync::set_sync_compare_paused,
-                    crate::commands::sync::cancel_sync_compare,
-                    crate::commands::sync::get_sync_rows,
-                    crate::commands::sync::get_sync_state,
-                    crate::commands::sync::set_sync_actions,
-                    crate::commands::sync::find_sync_row,
-                    crate::commands::sync::compare_sync_item_content,
-                    crate::commands::sync::get_sync_confirm,
-                    crate::commands::sync::start_sync_run,
-                    crate::commands::sync::set_sync_run_paused,
-                    crate::commands::sync::cancel_sync_run,
-                    crate::commands::sync::close_sync_session,
                     crate::commands::tag_editor::open_tag_editor,
                     crate::commands::tag_editor::edit_tags,
                     crate::commands::tag_editor::undo_tag_edit,
@@ -311,6 +292,26 @@ macro_rules! ipc_command_manifest {
                     crate::commands::tag_editor::tags_native_edit,
                     crate::commands::tag_editor::reopen_for_tags,
                     crate::commands::tag_editor::open_tags_session,
+                    crate::commands::sync::sync_open,
+                    crate::commands::sync::sync_wait_ready,
+                    crate::commands::sync::sync_cancel,
+                    crate::commands::sync::sync_close,
+                    crate::commands::sync::sync_get_rows,
+                    crate::commands::sync::sync_set_expanded,
+                    crate::commands::sync::sync_set_filters,
+                    crate::commands::sync::sync_set_action,
+                    crate::commands::sync::sync_reset_action,
+                    crate::commands::sync::sync_set_options,
+                    crate::commands::sync::sync_compare_contents,
+                    crate::commands::sync::sync_summary,
+                    crate::commands::sync::sync_start,
+                    crate::commands::sync::get_sync_presets,
+                    crate::commands::sync::save_sync_preset,
+                    crate::commands::sync::delete_sync_preset,
+                    crate::commands::sync::rename_sync_preset,
+                    crate::commands::sync::move_sync_preset,
+                    crate::commands::sync::get_sync_last_settings,
+                    crate::commands::sync::save_sync_last_settings,
                     crate::commands::rename::move_to_trash,
                     crate::commands::rename::get_trash_dir,
                     crate::commands::file_actions::open_trash_view,
@@ -332,6 +333,14 @@ macro_rules! ipc_command_manifest {
                     crate::commands::file_viewer::viewer_search_poll,
                     crate::commands::file_viewer::viewer_search_cancel,
                     crate::commands::file_viewer::viewer_close,
+                    crate::commands::file_compare::compare_open,
+                    crate::commands::file_compare::compare_get_lines,
+                    crate::commands::file_compare::compare_get_segments,
+                    crate::commands::file_compare::compare_set_view,
+                    crate::commands::file_compare::compare_get_byte_pair,
+                    crate::commands::file_compare::compare_find_change,
+                    crate::commands::file_compare::compare_row_of_line,
+                    crate::commands::file_compare::compare_close,
                     crate::commands::file_viewer::viewer_read_range,
                     crate::commands::file_viewer::viewer_cancel_read,
                     crate::commands::file_viewer::viewer_write_range_to_file,
@@ -345,6 +354,7 @@ macro_rules! ipc_command_manifest {
                     crate::commands::file_viewer::viewer_reload,
                     // store_font_metrics is generic (<R: tauri::Runtime>): excluded from specta collection
                     crate::commands::font_metrics::has_font_metrics,
+                    crate::commands::font_metrics::prune_font_metrics,
                     crate::commands::icons::get_icons,
                     crate::commands::icons::get_custom_folder_icon_ids,
                     crate::commands::icons::refresh_directory_icons,
@@ -372,7 +382,7 @@ macro_rules! ipc_command_manifest {
                     crate::commands::file_actions::get_info,
                     crate::commands::file_actions::open_in_editor,
                     crate::commands::file_actions::open_path,
-                    crate::commands::file_actions::open_path_with_app,
+                    crate::commands::file_actions::open_path_ignoring_rules,
                     crate::commands::file_actions::open_routed_file,
                     crate::commands::file_actions::google_drive_links,
                     crate::commands::share_link::copy_share_link,
@@ -473,10 +483,13 @@ macro_rules! ipc_command_manifest {
                     crate::commands::settings::set_image_index_enabled,
                     crate::commands::settings::set_operation_log_enabled,
                     crate::commands::settings::set_max_log_storage_mb,
+                    crate::commands::settings::reveal_log_file,
                     crate::commands::settings::set_error_reports_enabled,
                     crate::commands::security_log::set_security_log_enabled,
                     crate::commands::security_log::reveal_security_log,
                     crate::commands::state_recovery::take_state_recoveries,
+                    crate::commands::state_recovery::take_unsaved_lists,
+                    crate::commands::state_recovery::retry_unsaved_list,
                     crate::commands::settings::get_restricted_window_settings,
                     crate::commands::settings::get_restricted_window_shortcuts,
                     crate::commands::settings::persist_restricted_window_setting,
@@ -566,6 +579,8 @@ macro_rules! ipc_command_manifest {
                     crate::quit::commands::quit_cancel,
                     crate::quit::commands::quit_app,
                     crate::quit::commands::relaunch_app,
+                    // Whether a picker that answered nothing was refused by macOS (native_picker.rs).
+                    crate::native_picker::take_empty_pick_reason,
                     crate::commands::operation_log::get_recent_operation_log_entries,
                     crate::commands::operation_log::get_operation_log_detail,
                     crate::commands::operation_log::start_operation_log_tree_backfill,
@@ -884,6 +899,18 @@ macro_rules! ipc_command_manifest {
                 ]
                 dispatch_only: []
             }
+            // Cmdr's own "open with this app" rules (`file_system/open_rules/`). On every OS: off
+            // macOS the seam finds and lists no apps, and `openWithRules` hides the surfaces.
+            cfg(all()) {
+                typed: [
+                    crate::commands::open_rules::open_rules_list,
+                    crate::commands::open_rules::open_rules_save,
+                    crate::commands::open_rules::open_rules_remove,
+                    crate::commands::open_rules::open_rules_apps_for_extensions,
+                    crate::commands::open_rules::open_rules_pick_app,
+                ]
+                dispatch_only: []
+            }
             // The text editors F4 can open a file in: LaunchServices' answer on macOS, the
             // Shell's plain-text handlers on Windows (`file_system/text_editor/`), while
             // `open_in_editor` itself answers on every platform.
@@ -956,15 +983,22 @@ macro_rules! ipc_command_manifest {
                 ]
                 dispatch_only: []
             }
-            // "Reveal in Cmdr": the `NSFileViewer` row plus the cold-launch drain.
-            // macOS only, mechanism and all (`reveal/`); the key exists nowhere else.
+            // "Reveal in Cmdr": the `NSFileViewer` row and the Finder extension's. macOS
+            // only, mechanism and all (`reveal/`); the key exists nowhere else.
             cfg(target_os = "macos") {
                 typed: [
                     crate::reveal::commands::get_reveal_handler_state,
                     crate::reveal::commands::set_reveal_handler_enabled,
-                    crate::reveal::commands::drain_pending_reveals,
                     crate::reveal::commands::get_finder_extension_status,
                     crate::reveal::commands::set_finder_extension_enabled,
+                ]
+                dispatch_only: []
+            }
+            // The cold-launch drain: macOS's reveals, and Windows' "Open in Cmdr" and jump
+            // list (`shell_open/`), park until the main window listens.
+            cfg(any(target_os = "macos", target_os = "windows")) {
+                typed: [
+                    crate::reveal::delivery::drain_pending_reveals,
                 ]
                 dispatch_only: []
             }
@@ -993,6 +1027,19 @@ macro_rules! ipc_command_manifest {
             cfg(all()) {
                 typed: [
                     crate::managed_policy::view::get_managed_policy,
+                ]
+                dispatch_only: []
+            }
+            // Custom themes (`themes/`).
+            cfg(all()) {
+                typed: [
+                    crate::themes::get_active_theme,
+                    crate::themes::list_themes,
+                    crate::themes::reload_theme,
+                    crate::themes::create_starter_theme,
+                    crate::themes::open_themes_folder,
+                    crate::themes::set_theme_support,
+                    crate::themes::set_window_material,
                 ]
                 dispatch_only: []
             }
@@ -1113,6 +1160,14 @@ pub fn builder() -> Builder<tauri::Wry> {
     // `internal::command` takes the handler fn and the type-collector fn pointer.
     let combined_commands = tauri_specta::internal::command(runtime_handler, collect_all_types);
     Builder::<tauri::Wry>::new()
+        // One TS type per Rust type, the shape the backend sends. Phase mode splits any type
+        // carrying a serde codec (`deserialize_with`, `with`) into `X_Serialize` /
+        // `X_Deserialize`, even under a `#[specta(type = …)]` that makes both sides the same
+        // (`specta-serde` 0.0.11's `field_has_local_difference`): `FileEntry.path`'s listed-row
+        // door split `FileEntry`, `DiffChange`, and the `directory-diff` payload. Unified mode
+        // validates instead, so a field whose two directions really differ fails the export
+        // until it names its wire type.
+        .disable_serde_phases()
         .commands(combined_commands)
         // The error type of `start_ai_server` / `start_ai_download`, which are generic and so
         // missing from the collected commands: the frontend branches on its `type`.
@@ -1149,12 +1204,6 @@ pub fn builder() -> Builder<tauri::Wry> {
             wire::ScanConflict,
             wire::DryRunComplete,
             wire::WriteSettled,
-            // Synchronize folders: a compare's and a run's progress and end (sync/wire.rs).
-            crate::sync::wire::SyncCompareProgress,
-            crate::sync::wire::SyncCompareFinished,
-            crate::sync::wire::SyncRowsChanged,
-            crate::sync::wire::SyncRunProgress,
-            crate::sync::wire::SyncRunFinished,
             // An instant mutation (new folder, new file, rename) that outlived its
             // reply deadline (crates/cmdr-operations/src/mutation_reply.rs).
             wire::MutationSettled,
@@ -1176,6 +1225,15 @@ pub fn builder() -> Builder<tauri::Wry> {
             // its paths, so no app launched (file_system/default_app.rs).
             crate::file_system::default_app::OpenWithNotOnThisMac,
             crate::file_system::default_app::OpenWithNoPlainPath,
+            // "Open with > Other…"'s picker never appeared: macOS refused its panel
+            // (native_picker.rs).
+            crate::native_picker::NativePickerRefused,
+            // Cmdr's own open rules changed: Settings and the menu read the new list
+            // (file_system/open_rules/).
+            crate::file_system::open_rules::OpenRulesChanged,
+            // The context menu's "Cmdr rule for .ext files" set or stopped a rule: a toast
+            // (file_system/open_rules/platform/always.rs).
+            crate::file_system::open_rules::OpenRuleSetByMenu,
             // A question for a person, and its withdrawal (tools/ask.rs).
             crate::tools::ask::ToolAskRequested,
             crate::tools::ask::ToolAskDismissed,
@@ -1199,6 +1257,9 @@ pub fn builder() -> Builder<tauri::Wry> {
             // A state file Cmdr couldn't read was set aside; the main window drains the queue
             // (state_recovery/).
             StateRecoveryQueued,
+            // A saved-server list's save didn't land; the main window drains the queue
+            // (state_recovery/unsaved.rs).
+            UnsavedListQueued,
             // The quit gate holding an exit while operations run, and the same quit
             // being called off from a surface that isn't holding the prompt (quit/).
             QuitRequested,
@@ -1367,7 +1428,6 @@ pub fn builder() -> Builder<tauri::Wry> {
             TagsMenuKey,
             TagsClipboard,
             ShowSearchResultInFolder,
-            FileAssociationPicked, // emit_to("main"): the "Always open" pick in "Open with" (menu/open_with.rs)
             OpenSettings,
             OpenFileViewer,
             FocusFileViewer,
@@ -1391,6 +1451,8 @@ pub fn builder() -> Builder<tauri::Wry> {
             ViewerPullProgress,
             // emit_to(viewer label): how a volume-served picture's or PDF's request is going.
             ViewerMediaLoad,
+            // emit_to(compare label): how far a compare window's open has got.
+            CompareOpenProgress,
             TabContextAction,
             // emit_to("main"): a date picked from a file list header's Sort by popup, for its pane.
             DateSortMenuPick,
@@ -1410,8 +1472,13 @@ pub fn builder() -> Builder<tauri::Wry> {
             OpenFavorite,
             // The organization's managed policy changed while Cmdr runs (managed_policy/cache.rs).
             ManagedPolicyChanged,
+            // The active theme changed: a new selection, a save, a policy change (themes/).
+            crate::themes::CmdrThemeChanged,
             // A Multi-Rename session's EXIF and tag read moved on (multi_rename/app_host.rs).
             crate::multi_rename::app_host::MultiRenameMediaProgress,
+            // A Synchronize folders session's walk and content pass moved on (sync/session.rs).
+            crate::sync::wire::SyncWalkProgress,
+            crate::sync::wire::SyncContentProgress,
         ])
 }
 

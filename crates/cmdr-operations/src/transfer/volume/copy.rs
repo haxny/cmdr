@@ -19,7 +19,7 @@ use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::collections::HashSet;
 use std::future::Future;
 
-use crate::summary::volume_items;
+use crate::summary::volume_items_at;
 use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -31,14 +31,14 @@ use super::super::super::event_sinks::OperationEventSink;
 use super::super::super::host::OperationErrorReport;
 use super::super::super::journal;
 use super::super::super::manager;
-use super::super::super::source_binding::{ExpectedSources, retain_bound_app_sources_on};
+use super::super::super::source_binding::{ExpectedSources, retain_bound_sources_on};
 use super::super::super::state::{OperationIntent, WindDown, WriteOperationState};
 use super::super::super::transfer_tree::{TreeLanding, TreeOrder};
 use super::super::super::types::{
     CancelRollback, SpaceShortfall, VolumeCopyConfig, WriteCancelledEvent, WriteCompleteEvent, WriteOperationConfig,
     WriteOperationError, WriteOperationPhase, WriteOperationStartResult, WriteOperationType, WriteProgressEvent,
 };
-use super::super::super::wire_paths::{engine_path, engine_paths};
+use super::super::super::wire_paths::{start_native_on, start_natives};
 use super::super::dest_name_index::DestNameIndex;
 use super::super::transfer_driver::{LeafProgressLedger, build_pre_skip_set};
 use super::super::volume_outage::through_outages;
@@ -53,7 +53,7 @@ use super::super::super::ledger::WrittenFile;
 use super::cleanup::volume_rollback_with_progress;
 use super::displaced_destination::DisplacedLedger;
 use super::item_identity::is_the_same_item;
-use super::listed_name::{TopLevel, std_of, top_level};
+use super::listed_name::{TopLevel, top_level};
 use super::transfer_error::{PathRole, WriteFailure, failed_path_text, write_error_event_from};
 
 /// How long a cancelled or rolled-back operation waits for its in-flight copy
@@ -179,9 +179,6 @@ impl crate::Operations {
         initiator: cmdr_operation_log::types::Initiator,
         expected_sources: Option<ExpectedSources>,
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
-        // The native shortcut and the summary still take `std::path` values: the
-        // start's crossing, made once. The streaming engine takes the app paths.
-        let (source_natives, dest_native) = (engine_paths(&source_paths), engine_path(&dest_path));
         // Optimization: If both volumes are local filesystem paths, use the battle-tested
         // copy.rs implementation which has proper cancellation support via macOS copyfile API.
         #[cfg(not(target_family = "wasm"))]
@@ -192,15 +189,19 @@ impl crate::Operations {
                 LogPrivate::dir_path(&dest_root)
             );
 
-            // Convert relative paths to absolute paths. The dest is ANCHORED, not
-            // joined: the IPC boundary already anchors what the transfer dialog
-            // sends, and a raw join would re-root an absolute dest under itself
-            // (`/Volumes/USB/sub` → `/Volumes/USB/Volumes/USB/sub`).
+            // The native engine takes `std::path` values: the start's crossing, made once
+            // (`wire_paths::start_native`). The streaming engine takes the app paths. The dest is
+            // ANCHORED under its volume's root (`start_native_on`), not joined: the IPC boundary
+            // already anchors what the transfer dialog sends, and a raw join would re-root an
+            // absolute dest under itself (`/Volumes/USB/sub` → `/Volumes/USB/Volumes/USB/sub`).
+            let (source_natives, absolute_dest) = (
+                start_natives(&source_paths)?,
+                start_native_on(dest_volume.as_ref(), &dest_path)?,
+            );
             let absolute_sources: Vec<PathBuf> = source_natives
                 .iter()
                 .map(|p| super::on_local_root(&src_root, p))
                 .collect();
-            let absolute_dest = cmdr_fs::volume::root_anchored(&dest_root, &dest_native);
 
             // Convert VolumeCopyConfig to WriteOperationConfig, preserving preview_id
             // and the pre-flight conflict list so local↔local copies get the same
@@ -264,7 +265,7 @@ impl crate::Operations {
         // first refused every local copy there.
         if !source_volume.supports_export() {
             return Err(WriteOperationError::IoError {
-                path: source_volume.root().as_std_legacy().display().to_string(),
+                path: failed_path_text(source_volume.root()),
                 message: format!("Source volume '{}' does not support export", source_volume.name()).into(),
             });
         }
@@ -276,7 +277,7 @@ impl crate::Operations {
             source_volume_id,
             dest_volume_id,
             source_paths.len(),
-            LogPrivate::dir_path(&dest_native)
+            LogPrivate::dir_path(&dest_path)
         );
 
         // The per-leaf record points inside `copy_volumes_with_progress` journal under
@@ -300,11 +301,11 @@ impl crate::Operations {
         let summary = manager::OperationSummaryText {
             source: Some(source_volume.name().to_string()),
             destination: Some(dest_volume.name().to_string()),
-            items: Some(volume_items(
+            items: Some(volume_items_at(
                 &*source_volume,
-                &source_natives,
+                &source_paths,
                 config.source_kinds,
-                Some((&*dest_volume, &dest_native)),
+                Some((&*dest_volume, &dest_path)),
             )),
         };
         let descriptor = manager::OperationDescriptor {
@@ -371,7 +372,7 @@ impl crate::Operations {
                 // moment there is: an approved operation can sit queued behind a long
                 // transfer, so the check belongs after admission, not at approval.
                 // `../../source_binding.rs`.
-                let bound = retain_bound_app_sources_on(
+                let bound = retain_bound_sources_on(
                     source_volume.as_ref(),
                     &*events,
                     op_id.as_str(),
@@ -680,14 +681,11 @@ pub async fn copy_volumes_with_progress(
     // Cross-DEVICE copies can't hit it (different path spaces), so the guard
     // only runs when source and dest are the same volume.
     if Arc::ptr_eq(&source_volume, &dest_volume) {
-        // Compared as `Path` compares them: a guard refuses at least what it did.
-        let dest_std = std_of(dest_path);
         for source in source_paths {
-            let source_std = std_of(source);
             // The copied item lands under `dest_path` (e.g. `/A/sub/A` for
             // source `/A` into dest dir `/A/sub`), so an overlap means
             // `dest_path` is at or below the source.
-            if *dest_std == *source_std || dest_std.starts_with(&source_std) {
+            if at_or_under(dest_path, source) {
                 super::preflight::refuse_destination_inside_source(state, &dest_volume, source, dest_path).await?;
             }
         }
@@ -703,7 +701,7 @@ pub async fn copy_volumes_with_progress(
     // held to them before its write (`landing.rs::name_at_destination`, the walk).
     state
         .destination_names
-        .resolve_on(state.scope().host(), &dest_volume, &std_of(dest_path))
+        .resolve_on(state.scope().host(), &dest_volume, dest_path)
         .await;
 
     // Phase 0.5: Ensure the destination directory exists, creating it and any
@@ -765,19 +763,7 @@ pub async fn copy_volumes_with_progress(
 
     // Which links land as links here, read before the scan so it counts each
     // selected one as the leaf it is (`link_carry.rs`).
-    let links = Arc::new(
-        LinkCarry::for_copy(
-            state,
-            &source_volume,
-            &source_paths
-                .iter()
-                .map(|path| std_of(path).into_owned())
-                .collect::<Vec<_>>(),
-            &dest_volume,
-            &std_of(dest_path),
-        )
-        .await,
-    );
+    let links = Arc::new(LinkCarry::for_copy(state, &source_volume, source_paths, &dest_volume, dest_path).await);
 
     // Phase 1: Preflight scan (reuses the dialog's cached preview when one is
     // available). Populates `total_files`, `total_bytes`, and per-source
@@ -794,10 +780,9 @@ pub async fn copy_volumes_with_progress(
         &links,
     )
     .await?;
-    state.transfer_tree.install(
-        preflight.tree.take(),
-        TreeLanding::under(&std_of(dest_path), &config.leaves),
-    );
+    state
+        .transfer_tree
+        .install(preflight.tree.take(), TreeLanding::under(dest_path, &config.leaves));
     let total_files = preflight.total_files;
     // Every file of unknown length counts as nothing here, so the space check
     // below asks only for what it can know (`DETAILS.md` § "A source of
@@ -946,7 +931,7 @@ pub async fn copy_volumes_with_progress(
     // these to a free ` (N)` name instead of ever asking. Local twin:
     // `../copy/mod.rs`. `DETAILS.md` § "Self-collision (duplicating in place)".
     pre_skip_paths.retain(|source| {
-        let chosen = config.leaves.chosen_name(&std_of(source));
+        let chosen = chosen_leaf(&config.leaves, source);
         match top_level(dest_path, source, chosen) {
             TopLevel::At(lands_at) => !is_the_same_item(&source_volume, source, &dest_volume, &lands_at),
             TopLevel::Refused(_) => true,
@@ -1429,6 +1414,25 @@ mod tree_rows_tests;
 #[cfg(test)]
 #[path = "copy_wedge_test_support.rs"]
 pub(super) mod wedge_test_support;
+/// Whether `dest` is `source` or sits under it, for the same-volume
+/// dest-inside-source guard (`preflight::refuse_destination_inside_source`), shared by
+/// copy and the same-volume move. Compared name by name under one root, as `Path` compares
+/// components: a guard refuses at least what it did, a volume-relative row-spelled value (a share
+/// suite's `A/sub`) included, which the app path's own `starts_with` places under nothing.
+pub(super) fn at_or_under(dest: &AppPath, source: &AppPath) -> bool {
+    if dest.root() != source.root() {
+        return false;
+    }
+    let mut under = dest.names();
+    source.names().all(|name| under.next() == Some(name))
+}
+
+/// The name `source` lands as when its caller chose one (`TransferLeaves`, keyed by the
+/// start's app paths), for the volume engines, which hold their sources typed.
+pub(super) fn chosen_leaf<'a>(leaves: &'a crate::types::TransferLeaves, source: &AppPath) -> Option<&'a str> {
+    leaves.chosen_name_at(source)
+}
+
 #[cfg(test)]
 #[path = "copy_window_tests.rs"]
 mod window_tests;

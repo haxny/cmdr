@@ -56,6 +56,7 @@ const FRONTEND_EVENTS: &[&str] = &[
     "mcp-sort",
     "mcp-swap-panes",
     "mcp-switch-pane",
+    "mcp-sync",
     "mcp-sync-state",
     "mcp-tab",
     "mcp-volume-select",
@@ -230,6 +231,7 @@ fn play(app: &AppHandle<MockRuntime>, event: &str, payload: &Value, person: &Too
         }
         "mcp-copy" | "mcp-move" | "mcp-compress" => opens("transfer-confirmation"),
         "mcp-delete" => opens("delete-confirmation"),
+        "mcp-sync" => opens("synchronize-folders"),
         "mcp-rename" => opens("rename"),
         "mcp-mkdir" if payload.get("name").is_none() => opens("mkdir-confirmation"),
         "mcp-mkfile" if payload.get("name").is_none() => opens("new-file-confirmation"),
@@ -445,7 +447,7 @@ async fn the_agent_looks_up_what_a_folder_is_either_way() {
     let folder = dir.join("node_modules");
     std::fs::create_dir(&folder).expect("make the folder");
 
-    let params = json!({ "path": crate::test_support::native_app_path(&folder).as_str() });
+    let params = json!({ "path": &*crate::test_support::native_app_path(&folder).wire() });
     for call in both_ways(&ToolId::AboutItem, &params) {
         let answer = FakeFrontend::new().call(call.clone(), TurnOrigin::Text).await;
         assert_eq!(answer["about"]["target"], "folder", "{call:?}: {answer}");

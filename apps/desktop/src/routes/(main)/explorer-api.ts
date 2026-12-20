@@ -3,7 +3,6 @@
  * Used by +page.svelte, command-dispatch.ts, and mcp-listeners.ts.
  */
 
-import type { SyncRoots } from '#lib/sync/pane-roots.js'
 import type { CompareDirectoriesMode } from '#lib/tauri-commands/index.js'
 import type { ViewMode } from '#lib/app-status-store.js'
 import type { McpSelectMode, McpTabAction, ConfirmDialogType } from '#lib/commands/index.js'
@@ -75,6 +74,8 @@ export interface ExplorerAPI {
   resetDivider: () => void
   /** Compare directories (⇧F2): mark what differs between the two panes. */
   compareDirectories: (mode: CompareDirectoriesMode) => Promise<void>
+  /** Compare by content (⇧F3): the two selected files, or the file under each pane's cursor. */
+  compareByContent: () => Promise<void>
   /** Calculate folder sizes in the focused pane (⌥⇧⏎); resolves when the count ends. */
   calculateFolderSizes: () => Promise<void>
   copyPathBetweenPanes: (args: CopyPathBetweenPanesArgs) => void
@@ -190,6 +191,10 @@ export interface ExplorerAPI {
    * shares a code path with.
    */
   openContextMenuAtCursor: () => Promise<void>
+  /** Browse inside the focused pane's cursor entry (⌘↓'s command), else open it like Enter. */
+  browseInsideItemUnderCursor: () => Promise<void>
+  /** Open the focused pane's cursor entry in its default app (⇧⏎'s command). */
+  openItemUnderCursorInDefaultApp: () => Promise<void>
   setSortColumn: (
     column: 'name' | 'extension' | 'size' | 'modified' | 'created' | 'added',
     pane?: 'left' | 'right',
@@ -392,8 +397,6 @@ export interface ExplorerAPI {
   refuseMultiRename: () => boolean
   /** The Multi-Rename Tool's target: the focused pane's listing, selected rows, and their sequence. */
   resolveMultiRenameTarget: () => MultiRenameSelection | null
-  /** Both panes' folders (and selections) as Synchronize folders' sides; `null` when a pane shows no folder. */
-  getSyncRoots: () => SyncRoots | null
   /** Edit tags' target: the focused pane's selection, else its cursor row (none on `..`). */
   getFocusedPaneTagsTarget: () => TagsTarget | null
   /**

@@ -12,9 +12,9 @@
 //! The index rows (a folder's size, what's inside, its importance) read
 //! databases only, so they answer even when the volume doesn't.
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
+use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic};
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{Arc, LazyLock, Mutex};
 
 use cmdr_about::card::{AboutFact, AboutPlan};
@@ -49,7 +49,12 @@ pub(crate) static STUCK: LazyLock<Stuck> = LazyLock::new(Stuck::default);
 impl Stuck {
     /// Whether `volume_id` already holds as many calls as a card may leave out.
     pub(crate) fn is_full(&self, volume_id: &str) -> bool {
-        self.0.lock_ignore_poison().get(volume_id).copied().unwrap_or(0) >= MAX_STUCK_PER_VOLUME
+        self.calls_out(volume_id) >= MAX_STUCK_PER_VOLUME
+    }
+
+    /// How many calls `volume_id` holds right now.
+    pub(crate) fn calls_out(&self, volume_id: &str) -> usize {
+        self.0.lock_ignore_poison().get(volume_id).copied().unwrap_or(0)
     }
 
     /// Counts one call on `volume_id` until the guard drops, which is when the
@@ -138,7 +143,7 @@ pub(crate) struct Through {
 /// What a `.git` portal path names, read off the path alone.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct SnapshotPath {
-    pub(crate) repo_root: PathBuf,
+    pub(crate) repo_root: AppPathBuf,
     pub(crate) kind: cmdr_about::payload::SnapshotKind,
     /// The path's components after the category: the ref's name, then the path
     /// inside its snapshot. Where one ends and the other starts is the portal's
@@ -184,13 +189,13 @@ pub(crate) fn category_segment(kind: cmdr_about::payload::SnapshotKind) -> &'sta
 
 /// Which part of git's history a portal path names, off the path alone:
 /// `<repo>/.git/<category>/<name>/…`. The category words are the portal's own
-/// (`cmdr_git`'s `Cat::as_segment`); a test pins them against a real portal. `path` is
-/// the `std::path` spelling `cmdr_git::portal_route` reads.
-pub(crate) fn snapshot_of(path: &Path) -> Option<SnapshotPath> {
+/// (`cmdr_git`'s `Cat::as_segment`); a test pins them against a real portal.
+pub(crate) fn snapshot_of(path: &AppPath) -> Option<SnapshotPath> {
     use cmdr_about::payload::SnapshotKind;
     let repo_root = cmdr_git::portal_route(path)?;
-    let mut rest = path.strip_prefix(repo_root.join(".git")).ok()?.components();
-    let category = rest.next()?.as_os_str().to_str()?.to_string();
+    // The names past `<repo>/.git`: the portal's split puts `.git` right after the root's.
+    let mut rest = path.names().skip(repo_root.names().count() + 1);
+    let category = rest.next()?.to_string();
     let kind = [
         SnapshotKind::Branch,
         SnapshotKind::Tag,
@@ -200,7 +205,7 @@ pub(crate) fn snapshot_of(path: &Path) -> Option<SnapshotPath> {
     .into_iter()
     .find(|kind| category_segment(*kind) == category)?;
     let after: Vec<String> = rest
-        .map(|component| component.as_os_str().to_string_lossy().into_owned())
+        .map(|name| AppName::from_app_spelling(name).map_or_else(|_| name.to_owned(), |name| name.shown().into_owned()))
         .collect();
     // The category's own folder names no snapshot.
     (!after.is_empty()).then_some(SnapshotPath { repo_root, kind, after })
@@ -290,7 +295,7 @@ fn job(kind: FactKind, through: Through, sub_jobs: SubJobs) -> Option<Job<AboutF
                     Err(error) => Fact::unknown(why_of(&error)),
                     Ok(entry) => match snapshot.ref_name(&through.asked, &through.path) {
                         Some(name) => Fact::Known(GitSnapshot {
-                            repo_root: ItemText::new(&snapshot.repo_root.to_string_lossy()),
+                            repo_root: ItemText::new(&snapshot.repo_root.wire()),
                             kind: snapshot.kind,
                             name: ItemText::new(&name),
                             last_changed: entry.modified_at.and_then(|at| i64::try_from(at).ok()),
@@ -334,8 +339,8 @@ fn job(kind: FactKind, through: Through, sub_jobs: SubJobs) -> Option<Job<AboutF
         // the name's claim, worded as one. The plan has this row only when the
         // name claims a kind.
         FactKind::RealType => Box::new(move || {
-            let extension = through.path.extension();
-            AboutFact::RealType(RealType::by_name(extension, UnknownWhy::VolumeCantTell))
+            let extension = through.path.extension().map(AppName::wire);
+            AboutFact::RealType(RealType::by_name(extension.as_deref(), UnknownWhy::VolumeCantTell))
         }),
         FactKind::Bundle
         | FactKind::Signature
@@ -393,8 +398,8 @@ pub(crate) fn identity_of(entry: &FileEntry) -> Identity {
     let seconds = |at: Option<u64>| at.and_then(|at| i64::try_from(at).ok());
     let is_dir = entry.is_directory;
     Identity {
-        name: ItemText::new(&entry.name),
-        name_hid: cmdr_about::text::hidden_in_name(&entry.name),
+        name: ItemText::new(&entry.listed_name()),
+        name_hid: cmdr_about::text::hidden_in_name(&entry.listed_name()),
         logical_size: if is_dir { None } else { entry.size },
         physical_size: if is_dir { None } else { entry.physical_size },
         created: seconds(entry.created_at),

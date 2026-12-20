@@ -19,13 +19,13 @@
 //! every function takes an `Arc<dyn OperationEventSink>` and the commands are thin
 //! wrappers that build one and pass it in.
 
-use std::borrow::Cow;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
+use super::archive_edit::refuse_landing_on_its_own_archive;
 use super::event_sinks::OperationEventSink;
 use super::host;
-use super::leaf_validation::{LeafIdentity, refuse_per_source_leaves_here, validate_transfer_leaves};
+use super::leaf_validation::{refuse_per_source_leaves_here, validate_transfer_leaves, validate_transfer_leaves_at};
 use super::routed_writes::{first_routed, routed_transfer_refusal};
 use super::source_binding::ExpectedSources;
 use super::target_names::{NotAName, TargetNames};
@@ -34,7 +34,9 @@ use super::types::{
     CompressEncryption, CompressSettings, HomeFolderAction, ReadOnlySide, VolumeCopyConfig, WriteOperationError,
     WriteOperationStartResult,
 };
-use super::wire_paths::{distinct_sources, engine_path, engine_paths, engine_twin, text_without_trailing_separators};
+use super::wire_paths::{
+    distinct_sources, start_key, start_native, start_native_on, start_natives, text_without_trailing_separators,
+};
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::volume::RoutedKind;
 use cmdr_fs::volume::Volume;
@@ -58,33 +60,38 @@ fn landing_parent(
     if into_zip {
         return Ok(dest_path.to_owned());
     }
-    resolve_dest_path(dest_volume, dest_path.as_str()).map_err(|_| no_such_destination(dest_path.as_str()))
+    resolve_dest_path(dest_volume, &dest_path.wire()).map_err(|_| no_such_destination(&dest_path.wire()))
 }
 
 /// The routed start's one check of a transfer's leaves
 /// (`leaf_validation::validate_transfer_leaves`), in the frame the engine that runs
 /// will walk. A both-local transfer runs on the native engines over re-rooted
 /// paths (`transfer::volume::on_local_root`), so its leaves are re-keyed the
-/// same way and checked by `dev+ino` as well as by name; anything else (a zip's
-/// inner path, a remote volume) is checked by name in the paths as given.
+/// same way and checked by `dev+ino` as well as by name, in the native engines' `std::path` values
+/// (`wire_paths::start_native`, crossed here, where only a both-local route needs them); anything else (a zip's inner path, a remote
+/// volume) is checked by name in the typed paths as given
+/// (`leaf_validation::validate_transfer_leaves_at`).
 fn validate_leaves_for_route(
     leaves: &crate::types::TransferLeaves,
     source_volume: &Arc<dyn Volume>,
-    source_paths: &[PathBuf],
+    source_paths: &[AppPathBuf],
     dest_volume: &Arc<dyn Volume>,
-    dest_path: &Path,
+    dest_path: &AppPath,
     into_zip: bool,
 ) -> Result<(), WriteOperationError> {
     let local_roots = native_roots(source_volume.as_ref(), dest_volume.as_ref());
-    let (Some((src_root, dest_root)), false) = (local_roots, into_zip) else {
-        return validate_transfer_leaves(leaves, source_paths, dest_path, LeafIdentity::Names);
+    let (Some((src_root, _)), false) = (local_roots, into_zip) else {
+        return validate_transfer_leaves_at(leaves, source_paths, dest_path);
     };
-    let sources: Vec<PathBuf> = source_paths.iter().map(|p| on_local_root(&src_root, p)).collect();
+    let (native_sources, native_dest) = (
+        start_natives(source_paths)?,
+        start_native_on(dest_volume.as_ref(), dest_path)?,
+    );
+    let sources: Vec<PathBuf> = native_sources.iter().map(|p| on_local_root(&src_root, p)).collect();
     validate_transfer_leaves(
         &leaves.clone().rebased(|p| on_local_root(&src_root, p)),
         &sources,
-        &cmdr_fs::volume::root_anchored(&dest_root, dest_path),
-        LeafIdentity::NamesAndInodes,
+        &native_dest,
     )
 }
 
@@ -95,9 +102,10 @@ fn validate_leaves_for_route(
 /// The pre-flight conflict scan asks this AHEAD of the engines, so it has to
 /// give the answer the engine that will actually run gives, and the two engines
 /// answer identity differently. Same fork as `copy_between_volumes` makes: a
-/// both-local transfer is handed to the local engine, whose rule is `dev+ino`
-/// (`validation::may_be_same_file`, which settles a symlinked parent and a
-/// case- or NFC/NFD-differing route); everything else stays on the cross-volume
+/// both-local transfer is handed to the local engine, whose rule is a proven
+/// file id match (`validation::lands_on_itself`, which settles a symlinked parent
+/// and a case- or NFC/NFD-differing route, and reports a pair it can't tell apart
+/// as the clash the engine asks about); everything else stays on the cross-volume
 /// engine, whose rule is one volume, the same parent, and a folded leaf
 /// (`is_the_same_item`).
 /// Answering it here rather than in each backend's `scan_for_conflicts` is what
@@ -113,13 +121,18 @@ pub(crate) fn transfer_would_land_on_its_source(
     dest_volume: &Arc<dyn Volume>,
     dest_path: &AppPath,
 ) -> bool {
-    match (source_volume.local_path(), dest_volume.local_path()) {
+    match native_roots(source_volume.as_ref(), dest_volume.as_ref()) {
         // Both local: the OS answers by `dev+ino`, on the paths the native engines walk.
-        (Some(source_root), Some(dest_root)) => super::validation::may_be_same_file(
-            &on_local_root(&std_root(&source_root), &engine_path(source_path)),
-            &cmdr_fs::volume::root_anchored(&std_root(&dest_root), &engine_path(dest_path)),
-        ),
-        _ => super::transfer::volume::is_the_same_item(source_volume, source_path, dest_volume, dest_path),
+        Some((source_root, _)) => match (
+            start_native(source_path),
+            start_native_on(dest_volume.as_ref(), dest_path),
+        ) {
+            (Ok(source), Ok(dest)) => super::validation::lands_on_itself(&on_local_root(&source_root, &source), &dest),
+            // A path with no native spelling never reaches the native engines: their start
+            // refuses it (`wire_paths::start_native`), so nothing lands anywhere.
+            _ => false,
+        },
+        None => super::transfer::volume::is_the_same_item(source_volume, source_path, dest_volume, dest_path),
     }
 }
 
@@ -236,16 +249,9 @@ impl crate::Operations {
     }
 }
 
-/// A volume's root as the `Path` this module's `std::path` arithmetic and the native
-/// checks take: the sources and the destination still arrive as `PathBuf`s, so a root
-/// crosses here to meet them, losslessly. The module's one crossing into `std::path`.
-pub(super) fn std_root(root: &AppPath) -> Cow<'_, Path> {
-    root.as_std_legacy()
-}
-
-/// A volume's root as a refusal names it: the `Path::display` text it always gave.
+/// A volume's root as a refusal names it, as the volume engine names a path (`failed_path_text`).
 fn shown_root(root: &AppPath) -> String {
-    root.as_std_legacy().display().to_string()
+    failed_path_text(root)
 }
 
 /// Refuses a MOVE whose sources sit on a read-only routed volume that has no
@@ -343,10 +349,8 @@ impl crate::Operations {
         // batch to its `ArchiveVolume` (extract-out), a snapshot path to the repo's
         // `GitPortalVolume` (copy out of `.git/branches/<name>/…`). Both then read
         // through the cross-volume engine.
-        let (source_volume, _source_route) = self.one_source_volume(&source_volume_id, &source_paths).await?;
+        let (source_volume, source_route) = self.one_source_volume(&source_volume_id, &source_paths).await?;
         let typed_sources = source_paths;
-        // `x/link/` names the link, ❌ never its target (`wire_paths.rs`).
-        let source_paths = engine_paths(&typed_sources);
 
         // A `.zip`-crossing dest routes the whole copy to the managed archive-edit
         // driver (one `{ add }` changeset).
@@ -361,26 +365,34 @@ impl crate::Operations {
             return Err(route_cannot_hold_a_binding("copy into a zip"));
         }
         let dest_app = landing_parent(&dest_volume, &dest_path, into_zip)?;
-        let dest_path = engine_path(&dest_app);
         if into_zip {
-            refuse_per_source_leaves_here(&config.leaves, &dest_path)?;
+            refuse_per_source_leaves_here(&config.leaves, &dest_app)?;
         }
         validate_leaves_for_route(
             &config.leaves,
             &source_volume,
-            &source_paths,
+            &typed_sources,
             &dest_volume,
-            &dest_path,
+            &dest_app,
             into_zip,
         )?;
+        refuse_landing_on_its_own_archive(
+            &source_volume,
+            source_route,
+            &typed_sources,
+            &dest_volume,
+            &dest_app,
+            &config.leaves,
+        )
+        .await?;
 
         if into_zip {
             return self
                 .route_archive_copy_into_with_provenance(
                     events,
                     source_volume,
-                    source_paths,
-                    dest_path,
+                    typed_sources,
+                    dest_app,
                     dest_volume_id,
                     config.conflict_resolution,
                     config.progress_interval_ms,
@@ -427,11 +439,9 @@ impl crate::Operations {
         expected_sources: Option<ExpectedSources>,
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
         let typed_sources = source_paths;
-        // `x/link/` names the link, ❌ never its target (`wire_paths.rs`).
-        let source_paths = engine_paths(&typed_sources);
         // Never the person's own home folder, nor a folder holding it: a move onto
         // another volume is copy-then-delete (`home_folder.rs`).
-        if let Some(refusal) = self.home_folder_guard(&source_volume_id, &source_paths, HomeFolderAction::Move) {
+        if let Some(refusal) = self.home_folder_guard(&source_volume_id, &typed_sources, HomeFolderAction::Move) {
             return Err(refusal);
         }
         // An archive SOURCE routes to the compound move-out op (extract via the copy
@@ -468,29 +478,37 @@ impl crate::Operations {
             return Err(route_cannot_hold_a_binding("move into a zip"));
         }
         let dest_app = landing_parent(&dest_volume, &dest_path, into_zip)?;
-        let dest_path = engine_path(&dest_app);
         if out_of_zip || into_zip {
-            refuse_per_source_leaves_here(&config.leaves, &dest_path)?;
+            refuse_per_source_leaves_here(&config.leaves, &dest_app)?;
         }
         validate_leaves_for_route(
             &config.leaves,
             &source_volume,
-            &source_paths,
+            &typed_sources,
             &dest_volume,
-            &dest_path,
+            &dest_app,
             into_zip,
         )?;
 
         if out_of_zip {
+            refuse_landing_on_its_own_archive(
+                &source_volume,
+                source_route,
+                &typed_sources,
+                &dest_volume,
+                &dest_app,
+                &config.leaves,
+            )
+            .await?;
             return self
                 .route_archive_move_out(
                     events,
                     source_volume_id,
                     source_volume,
-                    source_paths,
+                    typed_sources,
                     dest_volume_id,
                     dest_volume,
-                    dest_path,
+                    dest_app,
                     config,
                 )
                 .await;
@@ -501,8 +519,8 @@ impl crate::Operations {
                 .route_archive_copy_into_with_provenance(
                     events,
                     source_volume,
-                    source_paths,
-                    dest_path,
+                    typed_sources,
+                    dest_app,
                     dest_volume_id,
                     config.conflict_resolution,
                     config.progress_interval_ms,
@@ -649,24 +667,23 @@ impl crate::Operations {
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
         let (typed_sources, names): (Vec<AppPathBuf>, Vec<String>) = renames.into_iter().unzip();
         let dest_path = text_without_trailing_separators(dest_path);
-        // Keyed by the source as the drivers carry it (`engine_twin`: `x/link/` names the
-        // link, so its trailing `/` goes, as `engine_path` trims it for the bodies), each
+        // Keyed by the source as the drivers carry it (`start_key`: `x/link/` names the
+        // link, so its trailing `/` goes, its canonical twin), each
         // name read as ONE name by the app path's rules (a POSIX server's `a\b` too). A raw
         // `/a/x/` keyed as sent missed the driver's `/a/x`, landed under its own name, and
         // reported done having renamed nothing.
         let target_names = TargetNames::new(
             typed_sources
                 .iter()
-                .map(|source| engine_twin(source))
+                .map(|source| start_key(source))
                 .zip(names.iter().cloned()),
         )
         .map_err(|NotAName(name)| WriteOperationError::InvalidName {
             path: name,
             message: "a new name is one name, not a path".into(),
         })?;
-        let sources: Vec<PathBuf> = typed_sources.iter().map(|source| engine_path(source)).collect();
         // Never the person's own home folder, nor a folder holding it (`home_folder.rs`).
-        if let Some(refusal) = self.home_folder_guard(&volume_id, &sources, HomeFolderAction::Rename) {
+        if let Some(refusal) = self.home_folder_guard(&volume_id, &typed_sources, HomeFolderAction::Rename) {
             return Err(refusal);
         }
         // Plain `get`: the route gates below refuse an in-zip or `.git` source or target.
@@ -757,15 +774,15 @@ impl crate::Operations {
             return Err(dest_volume_missing(self.host(), &dest_volume_id, &dest_zip_path).await);
         };
 
-        let dest_zip_path = resolve_dest_path(&dest_volume, anchored.as_str())
-            .map(|anchored| engine_path(&anchored))
-            .map_err(|_| no_such_destination(&dest_zip_path))?;
+        let dest_zip_path =
+            resolve_dest_path(&dest_volume, &anchored.wire()).map_err(|_| no_such_destination(&dest_zip_path))?;
 
         self.compress_start_leaving_out(
             events,
             source_volume,
-            // `x/link/` names the link, ❌ never its target (`wire_paths.rs`).
-            engine_paths(&source_paths),
+            // `x/link/` names the link, ❌ never its target (`wire_paths.rs`): each at its
+            // canonical twin, which drops the trailing `/`.
+            source_paths.iter().map(|path| start_key(path)).collect(),
             dest_zip_path,
             dest_volume_id,
             config.conflict_resolution,

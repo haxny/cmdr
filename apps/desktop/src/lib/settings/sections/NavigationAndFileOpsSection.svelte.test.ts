@@ -5,10 +5,9 @@
  * Labeled cards: "Navigation" (the double-click-to-parent switch, the typing mode, and Space sizing folders), "File
  * operations" (the file-extension-change radio, paste as a file, and the copy/move
  * dialog's starting "files already exist" choice), "Text editor" (which app F4
- * opens files in), "Open rules" (which app each file type opens in) and "Terminal"
- * (which app "Open terminal here" launches), all three macOS-only, and "Operation
- * log" (the retention limits). The conflict-preview/progress tuning settings live
- * in Advanced (their single home), never mirrored here.
+ * opens files in) and "Terminal" (which app "Open terminal here" launches), both
+ * macOS-only, and "Operation log" (the retention limits). The conflict-preview/progress
+ * tuning settings live in Advanced (their single home), never mirrored here.
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -23,7 +22,6 @@ vi.mock('#lib/settings/settings-store.js', () => ({
     if (key === 'fileOperations.defaultConflictPolicy') return 'stop'
     if (key === 'behavior.doubleClickPaneNavigatesToParent') return true
     if (key === 'behavior.textEditorApp') return 'system'
-    if (key === 'behavior.fileAssociations') return { pdf: 'com.apple.Preview' }
     if (key === 'behavior.openTerminalHereApp') return 'com.apple.Terminal'
     if (key === 'operationLog.enabled') return true
     if (key === 'operationLog.maxAge') return 0
@@ -80,22 +78,15 @@ function labelFors(target: HTMLElement): (string | null)[] {
 }
 
 beforeEach(() => {
-  withCapabilities('textEditorChoice', 'openTerminalHere', 'getInfo')
+  withCapabilities('textEditorChoice', 'openTerminalHere')
   // The index drops capability-gated settings without their capability, and it memoizes.
   clearSearchIndex()
 })
 
 describe('NavigationAndFileOpsSection', () => {
-  it('renders Navigation, File operations, Text editor, Open rules, Terminal, and Operation log cards in that order', async () => {
+  it('renders Navigation, File operations, Text editor, Terminal, and Operation log cards in that order', async () => {
     const target = await mountSection()
-    expect(cardLabels(target)).toEqual([
-      'Navigation',
-      'File operations',
-      'Text editor',
-      'Open rules',
-      'Terminal',
-      'Operation log',
-    ])
+    expect(cardLabels(target)).toEqual(['Navigation', 'File operations', 'Text editor', 'Terminal', 'Operation log'])
     target.remove()
   })
 
@@ -149,12 +140,6 @@ describe('NavigationAndFileOpsSection', () => {
   it('surfaces the Text editor card under a search for an editor', async () => {
     const target = await mountSection('Sublime Text')
     expect(cardLabels(target)).toEqual(['Text editor'])
-    target.remove()
-  })
-
-  it('surfaces the Open rules card under a search for a file association', async () => {
-    const target = await mountSection('file association')
-    expect(cardLabels(target)).toEqual(['Open rules'])
     target.remove()
   })
 

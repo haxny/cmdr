@@ -203,7 +203,7 @@ async fn cross_volume_overwrite_preserves_dest_on_midstream_failure() {
     // No temp sibling should be left behind in the dest root.
     let entries = dest_inner.list_directory(app_path!("/"), None).await.unwrap();
     assert!(
-        !entries.iter().any(|e| e.name.contains(".cmdr-tmp-")),
+        !entries.iter().any(|e| e.name.wire().contains(".cmdr-tmp-")),
         "partial cleanup must remove the temp sibling on failure: {:?}",
         entries.iter().map(|e| &e.name).collect::<Vec<_>>()
     );
@@ -248,7 +248,7 @@ async fn cross_volume_overwrite_success_replaces_and_cleans_temp() {
 
     let entries = dest_inner.list_directory(app_path!("/"), None).await.unwrap();
     assert!(
-        !entries.iter().any(|e| e.name.contains(".cmdr-tmp-")),
+        !entries.iter().any(|e| e.name.wire().contains(".cmdr-tmp-")),
         "no temp sibling should remain after a successful overwrite: {:?}",
         entries.iter().map(|e| &e.name).collect::<Vec<_>>()
     );
@@ -300,7 +300,7 @@ async fn cross_volume_overwrite_concurrent_replaces_and_cleans_temp() {
 
     let entries = dest.list_directory(app_path!("/"), None).await.unwrap();
     assert!(
-        !entries.iter().any(|e| e.name.contains(".cmdr-tmp-")),
+        !entries.iter().any(|e| e.name.wire().contains(".cmdr-tmp-")),
         "no temp sibling should remain after a successful concurrent overwrite: {:?}",
         entries.iter().map(|e| &e.name).collect::<Vec<_>>()
     );
@@ -412,7 +412,7 @@ impl Volume for RenameFailsDestVolume {
         force: bool,
     ) -> StdPin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         let to_app = to;
-        let to_std = to.as_std_legacy();
+        let to_std = crate::testing::std_view(to);
         let to: &Path = &to_std;
         if to != self.fails_onto {
             return self.inner.rename(from, to_app, force);
@@ -436,8 +436,8 @@ async fn assert_new_data_survives(dest_inner: &Arc<InMemoryVolume>, expected_new
     // Find any path whose content equals the new bytes.
     let mut found = false;
     for e in &entries {
-        let p = PathBuf::from(&e.path);
-        if let Ok(mut stream) = dest_inner.open_read_stream(&AppPath::legacy_unchecked(&p)).await {
+        let p = e.path.as_app_path();
+        if let Ok(mut stream) = dest_inner.open_read_stream(p).await {
             let mut buf = Vec::new();
             while let Some(Ok(chunk)) = stream.next_chunk().await {
                 buf.extend_from_slice(&chunk);

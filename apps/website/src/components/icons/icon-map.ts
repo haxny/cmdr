@@ -19,8 +19,10 @@ import Copy from '~icons/lucide/copy'
 import Database from '~icons/lucide/database'
 import Eye from '~icons/lucide/eye'
 import FileArchive from '~icons/lucide/file-archive'
+import FileDiff from '~icons/lucide/file-diff'
 import FileText from '~icons/lucide/file-text'
 import Folder from '~icons/lucide/folder'
+import FolderSync from '~icons/lucide/folder-sync'
 import GitBranch from '~icons/lucide/git-branch'
 import Globe from '~icons/lucide/globe'
 import History from '~icons/lucide/history'
@@ -33,6 +35,7 @@ import MessageCircleQuestionMark from '~icons/lucide/message-circle-question-mar
 import MessagesSquare from '~icons/lucide/messages-square'
 import Monitor from '~icons/lucide/monitor'
 import Navigation from '~icons/lucide/navigation'
+import Palette from '~icons/lucide/palette'
 import PartyPopper from '~icons/lucide/party-popper'
 import Pause from '~icons/lucide/pause'
 import Play from '~icons/lucide/play'
@@ -69,8 +72,10 @@ export const ICONS = {
   database: Database,
   eye: Eye,
   'file-archive': FileArchive,
+  'file-diff': FileDiff,
   'file-text': FileText,
   folder: Folder,
+  'folder-sync': FolderSync,
   'git-branch': GitBranch,
   globe: Globe,
   history: History,
@@ -83,6 +88,7 @@ export const ICONS = {
   'messages-square': MessagesSquare,
   monitor: Monitor,
   navigation: Navigation,
+  palette: Palette,
   'party-popper': PartyPopper,
   pause: Pause,
   play: Play,

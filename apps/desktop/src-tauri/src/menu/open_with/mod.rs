@@ -10,9 +10,6 @@
 //! `context_menu_icons.rs`; page rows on Windows, icons as data URLs, with Windows' own "Choose
 //! another app" dialog as "Other…" ([`OpenWithTarget`]).
 //!
-//! Fork, macOS: open rules by file type ("Always open .{ext} files with", `open_rule.rs`), and
-//! "Open with" on folders (a folder is sent as itself, never typed by its dot).
-//!
 //! The launch ([`launch_with`]) is shared: the volume check, the read-only copy for rows only a
 //! route serves, and the toasts that say why nothing launched. A copy held back by a password
 //! parks its launch (`retry.rs`), and `retry::retry_open_with` runs it again once the main
@@ -25,14 +22,8 @@ use tauri::{AppHandle, Runtime};
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 
-#[cfg(target_os = "macos")]
-mod open_rule;
 pub(crate) mod platform;
 pub(crate) mod retry;
-
-/// The open rules (fork): the pin a right-click carries, and the "Always open" submenu's click.
-#[cfg(target_os = "macos")]
-pub(crate) use open_rule::{OpenRulePin, handle_always_click};
 
 /// Menu item ID prefix for "Open with" candidate apps. Followed by the app's bundle ID.
 pub const OPEN_WITH_ID_PREFIX: &str = "open-with:";
@@ -67,6 +58,9 @@ pub(crate) fn handle_pick(app: &AppHandle<tauri::Wry>, id: &str) -> bool {
     use crate::ignore_poison::IgnorePoison;
     use tauri::Manager as _;
 
+    if platform::handle_always_pick(app, id) {
+        return true;
+    }
     let listed = id.strip_prefix(OPEN_WITH_ID_PREFIX);
     if listed.is_none() && id != OPEN_WITH_OTHER_ID {
         return false;
@@ -89,11 +83,27 @@ pub(crate) fn handle_pick(app: &AppHandle<tauri::Wry>, id: &str) -> bool {
         }
         (None, _) => match platform::other_target(app) {
             Some(target) => target,
-            None => return true,
+            None => {
+                announce_if_picker_refused(app);
+                return true;
+            }
         },
     };
     launch_with(app, &rows, target, &listing_id);
     true
+}
+
+/// For "Other…", whose picker no window waits on: when it answered nothing because macOS
+/// refused the panel (a silent update replaced the bundle, CRASH-466RV), tells the main window,
+/// which says a restart fixes it (`NativePickerRefused`). Call it right after the empty answer.
+pub(crate) fn announce_if_picker_refused<R: Runtime>(app: &AppHandle<R>) {
+    use crate::native_picker::{EmptyPickReason, NativePickerRefused, take_reason};
+    use tauri_specta::Event;
+    if take_reason() == EmptyPickReason::PanelRefused
+        && let Err(e) = NativePickerRefused.emit(app)
+    {
+        log::warn!(target: "native_picker", "Couldn't tell the main window the picker was refused: {e}");
+    }
 }
 
 /// Launches `target` on the rows an "Open with" click acts on, for both the listed apps
@@ -229,14 +239,20 @@ fn announce_launch_refused<R: Runtime>(
     if why != OpenWithLaunchError::NoPlainPath {
         return;
     }
-    let file_name = paths
-        .first()
-        .and_then(|path| path.file_name())
-        .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_default();
+    let file_name = paths.first().map(|path| shown_file_name(path)).unwrap_or_default();
     if let Err(e) = (OpenWithNoPlainPath { file_name }).emit(app) {
         log::warn!("Open with: couldn't tell the main window the path is too awkward to hand over: {e}");
     }
+}
+
+/// `path`'s last name as the pane draws it: the app spelling of the native name with every
+/// escape as U+FFFD, one per byte or unit the host's decoder rejects. `to_string_lossy` would
+/// fold a run of them into one, so the label wouldn't match the row. Empty with no name.
+fn shown_file_name(path: &std::path::Path) -> String {
+    path.file_name()
+        .and_then(|name| cmdr_fs::app_path::AppNameBuf::from_native_os(name).ok())
+        .map(|name| name.shown().into_owned())
+        .unwrap_or_default()
 }
 
 /// Tells the main window an "Open with" launch didn't happen, and why. A password refusal
@@ -266,6 +282,10 @@ fn announce_refused_copy<R: Runtime>(
         log::warn!("Open with: couldn't tell the main window the copy was refused: {e}");
     }
 }
+
+#[cfg(test)]
+#[path = "label_test.rs"]
+mod label_test;
 
 #[cfg(test)]
 mod tests {

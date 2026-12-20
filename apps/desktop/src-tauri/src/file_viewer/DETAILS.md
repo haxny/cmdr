@@ -53,7 +53,8 @@ Flow (in `open_session_inner`, before the media/text split):
    target can't disagree. An unrouted path returns `None` and the open flows through unchanged. `volume_id` is threaded
    from `viewer_open` (command → FE `viewerOpen` wrapper → the viewer window's `volume` URL param, sourced from the
    opening pane's DRIVE volume id), so a `.zip` on a REMOTE parent (direct SMB / MTP) is pulled through that parent's
-   `read_range`, not a hardcoded `"root"`. `volume::manager::path_routes_over_its_parent` gates the resolve; the
+   `read_range`, not a hardcoded `"root"`. `requested` is the app path `viewer_open` read at the command edge
+   (`commands::file_viewer::sent_path`), and `volume::manager::app_path_routes_over_its_parent` gates the resolve; the
    confirm inside `resolve` handles a mislabeled or remote-only archive and a `.git` that isn't a repository.
 2. For a routed path it reads the entry's `get_metadata` (from the archive's central directory or the portal's tree
    entry, never a decompression or a blob read). A directory entry → `ViewerError::IsDirectory`. A size over the cap →
@@ -171,9 +172,10 @@ the reasons; the shape:
   under the path is `mount_id_for_path` (else the default volume), since the menu carries paths only and a route rides
   on its parent drive's volume.
 - **A plain open uses the same copy.** `commands/file_actions/platform/macos.rs` (the `open_routed_file` command) serves Enter, double-click and
-  the context menu's Open on an archive entry: `launch_paths` on the blocking pool, then `open_path_with_app` (an open
-  rule's app) or `default_app::open_with_default_app` (the system default) on the copy, so the e2e mock, deadlines and
-  typed refusals stay single-sourced. A refused pull comes back as the typed `OpenWithCopyRefused` instead of an event;
+  the context menu's Open on an archive entry: `launch_paths` on the blocking pool, then `default_app::open_with_default_app` on the copy (an
+  open rule's app, else the system default), so the e2e mock, deadlines and typed refusals stay single-sourced. A
+  refused pull comes back as `OpenRoutedError::CopyRefused` (the typed `OpenWithCopyRefused`) instead of an event, a
+  failed open of the copy as `OpenRoutedError::Open` (the same `OpenPathError` as `open_path`);
   a launch emits `OpenWithCopyLaunched`. F3 (View) is unrelated and keeps the viewer's own temp.
 - **A pull that can't finish launches nothing and says why.** `launch_paths` answers a `RefusedCopy` (the row, plus a
   typed `OpenWithCopyRefusal`: `tooLarge { cap }`, `notEnoughSpace { needed }`, `needsPassword { container, wrongAttempt }`, `archiveUnreadable`, `unreadable`, mapped from the

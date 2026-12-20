@@ -21,7 +21,7 @@
 
 use crate::file_system::volume::manager::get_volume_manager;
 use crate::network::keychain;
-use crate::network::smb_connect_failure::{Refusal, RefusedAt, SignInIdentity, UpgradeError, UpgradeFailure};
+use crate::network::smb_connect_failure::{CredentialsNeededReason, UpgradeError, UpgradeFailure};
 use crate::network::smb_server_address::{
     CredentialLookup, discover_server, friendly_server_name, get_keychain_password,
 };
@@ -58,8 +58,9 @@ pub enum UpgradeResult {
         port: u16,
         /// Friendly display name for the server (mDNS hostname or IP).
         display_name: String,
-        /// Username hint: the account a refused attempt went out as, else the OS
-        /// mount's.
+        /// Username hint: the account a refused attempt went out as, else (on
+        /// `NoCredential`) the username macOS mounted the share with, which the sheet
+        /// pre-fills only when Cmdr remembers no account for the share or server.
         username_hint: Option<String>,
         /// Why a credential is needed, which decides what the sign-in sheet says
         /// first.
@@ -82,36 +83,6 @@ pub enum UpgradeResult {
     /// server went quiet, or the network dropped without the mount noticing yet.
     /// Nothing was dialed, and a later press may work.
     MountNotResponding,
-}
-
-/// Why "Connect directly" needs a credential.
-///
-/// Word-free, like `UpgradeFailure`: the frontend maps it to a `ConnectRefusalKind`
-/// and the catalog words it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub enum CredentialsNeededReason {
-    /// Nothing was offered: no credential is saved for the share, or the attempt
-    /// went out as a guest and was turned away.
-    NoCredential,
-    /// The server didn't accept the account's password at sign-in.
-    CredentialRejected,
-    /// The account signed in, and the share doesn't let it open. The password is
-    /// the one thing known to be right, so the fix is a different account.
-    AccountNotPermitted,
-}
-
-impl From<Refusal> for CredentialsNeededReason {
-    /// A guest turned away at either step offered nothing, and an account is the
-    /// next step either way, so both ask for a sign-in. Only an account's refusal
-    /// says something about the credential it offered.
-    fn from(refusal: Refusal) -> Self {
-        match (refusal.identity, refusal.at) {
-            (SignInIdentity::Guest, _) => Self::NoCredential,
-            (SignInIdentity::Account, RefusedAt::SignIn) => Self::CredentialRejected,
-            (SignInIdentity::Account, RefusedAt::Share) => Self::AccountNotPermitted,
-        }
-    }
 }
 
 /// The OS mount a direct session would take over from.
@@ -163,7 +134,9 @@ async fn find_mounted_share_within(
     if volume.backend_kind() == cmdr_fs::volume::BackendKind::Smb {
         return Err(UpgradeResult::Success);
     }
-    let mount_path = volume.root().as_std_legacy().to_string_lossy().to_string();
+    let Some(mount_path) = crate::volumes::mount_text_of(volume.root()) else {
+        return Err(UpgradeResult::NotSmbMount);
+    };
     let path = mount_path.clone();
     // ❗ Only this read is bounded, ❌ never the whole flow: the saved-password door
     // goes on to wait for the person's answer to the Keychain consent dialog.

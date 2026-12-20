@@ -6,6 +6,16 @@
 import type { EnumOption, SettingDefinitionSource } from '../types'
 import { platformDefault } from '../platform-default'
 import { formatRoundSize } from '#lib/units/byte-size.js'
+import { formatUnitList } from '#lib/intl/list-format.js'
+import { enterFormatExtensions, type ArchiveFormatKey } from '#lib/file-explorer/pane/opening/archive-enter-policy.js'
+
+/**
+ * An archive Enter row's `{extensions}`: its format's extensions from the Enter policy's own
+ * list (`.zip, .7z, .rar, …`), joined the UI language's way. Read at render time.
+ */
+function extensionsParam(key: ArchiveFormatKey): { extensions: string } {
+  return { extensions: formatUnitList(enterFormatExtensions(key).map((extension) => `.${extension}`)) }
+}
 
 /**
  * A preset size option built in base 1024, labelled with its IEC symbol in the UI
@@ -296,20 +306,6 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     // Elsewhere F4 keeps the OS default (`xdg-open` on Linux) and there's no Text editor card.
     needsCapability: 'textEditorChoice',
   },
-  {
-    // Open rules: file type to pinned app. Edited by the Open rules card (a later
-    // task); no registry-rendered row, hidden from search and the section tree.
-    // Read live on Enter / double-click, so a change applies immediately.
-    id: 'behavior.fileAssociations',
-    section: ['Behavior', 'Navigation & file ops'],
-    labelKey: 'settings.behavior.fileAssociations.label',
-    descriptionKey: 'settings.behavior.fileAssociations.description',
-    type: 'string-map',
-    default: {},
-    hidden: true,
-    // Open rules go through macOS's launcher, so they ride the same fact as Get Info: macOS only.
-    needsCapability: 'getInfo',
-  },
 
   // ------------------------------------------------------------------------
   // Terminal, rendered as its own card inside Navigation & file ops.
@@ -425,8 +421,10 @@ export const behaviorSettings: SettingDefinitionSource[] = [
   },
 
   // ========================================================================
-  // Behavior › Archives
-  // What pressing Enter does (Browse | Open | Ask), one setting per format.
+  // Behavior › Opening files
+  // What pressing Enter does (Browse | Open | Ask), one setting per format. The page
+  // also holds the open-with rules card, which isn't a registry setting. Listed
+  // before Archives, so the sidebar puts Opening files first (registry order).
   // ❗ The format list, the matcher for each, and these defaults live in
   // `file-explorer/pane/opening/archive-enter-policy.ts`; a two-way parity test there
   // fails if a format loses its setting or a setting loses its format, so adding
@@ -435,12 +433,13 @@ export const behaviorSettings: SettingDefinitionSource[] = [
   // ========================================================================
   {
     id: 'behavior.archiveEnter.zip',
-    section: ['Behavior', 'Archives'],
-    cardKey: 'settings.archives.card.archives',
+    section: ['Behavior', 'Opening files'],
+    cardKey: 'settings.openingFiles.card.enter',
     labelKey: 'settings.archives.zip.label',
-    descriptionKey: 'settings.archives.zip.description',
+    descriptionKey: 'settings.archives.zip.enterDescription',
+    descriptionParams: () => extensionsParam('zip'),
     keywordsKey: 'settings.behavior.archiveEnter.zip.keywords',
-    terms: ['zip'],
+    terms: [...enterFormatExtensions('zip')],
     type: 'enum',
     default: 'ask',
     component: 'toggle-group',
@@ -454,12 +453,13 @@ export const behaviorSettings: SettingDefinitionSource[] = [
   },
   {
     id: 'behavior.archiveEnter.ooxml',
-    section: ['Behavior', 'Archives'],
-    cardKey: 'settings.archives.card.archives',
+    section: ['Behavior', 'Opening files'],
+    cardKey: 'settings.openingFiles.card.enter',
     labelKey: 'settings.archives.ooxml.label',
-    descriptionKey: 'settings.archives.ooxml.description',
+    descriptionKey: 'settings.archives.ooxml.enterDescription',
+    descriptionParams: () => extensionsParam('ooxml'),
     keywordsKey: 'settings.behavior.archiveEnter.ooxml.keywords',
-    terms: ['docx', 'xlsx', 'pptx', 'jar', 'apk', 'office', 'word', 'excel', 'powerpoint'],
+    terms: [...enterFormatExtensions('ooxml'), 'office', 'word', 'excel', 'powerpoint'],
     type: 'enum',
     default: 'open',
     component: 'toggle-group',
@@ -473,11 +473,13 @@ export const behaviorSettings: SettingDefinitionSource[] = [
   },
   {
     id: 'behavior.archiveEnter.bundle',
-    section: ['Behavior', 'Archives'],
-    cardKey: 'settings.archives.card.bundles',
+    section: ['Behavior', 'Opening files'],
+    cardKey: 'settings.openingFiles.card.enter',
     labelKey: 'settings.archives.bundle.label',
-    descriptionKey: 'settings.archives.bundle.description',
+    descriptionKey: 'settings.archives.bundle.enterDescription',
+    descriptionParams: () => extensionsParam('bundle'),
     keywordsKey: 'settings.behavior.archiveEnter.bundle.keywords',
+    terms: [...enterFormatExtensions('bundle')],
     needsCapability: 'appBundles',
     type: 'enum',
     default: 'ask',
@@ -490,6 +492,11 @@ export const behaviorSettings: SettingDefinitionSource[] = [
       ],
     },
   },
+
+  // ========================================================================
+  // Behavior › Archives
+  // How Cmdr makes archives: the Compress format and level.
+  // ========================================================================
   {
     id: 'behavior.archiveCompressionLevel',
     section: ['Behavior', 'Archives'],
@@ -664,125 +671,5 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     type: 'boolean',
     default: true,
     component: 'switch',
-  },
-
-  // ========================================================================
-  // Behavior › Synchronize folders
-  // Where Synchronize puts files it replaces or removes, how it compares times,
-  // and when Mirror asks before removing. All read by the dialog (FE-owned) at
-  // compare and at run, which hands them to the backend as `SyncDefaults`, so none
-  // needs an applier case. A profile can override each one; the profile editor shows
-  // these as the inherited values. There is deliberately no "don't keep replaced
-  // files" setting: turning it off would destroy the overwritten file.
-  // Rendered by `SynchronizeFoldersSection.svelte`.
-  // ========================================================================
-  {
-    id: 'sync.keep.policy',
-    section: ['Behavior', 'Synchronize folders'],
-    cardKey: 'settings.sync.card.keep',
-    labelKey: 'settings.sync.keep.policy.label',
-    descriptionKey: 'settings.sync.keep.policy.description',
-    keywordsKey: 'settings.sync.keep.policy.keywords',
-    terms: ['trash', 'versions'],
-    type: 'enum',
-    default: 'trashElseVersions',
-    component: 'radio',
-    constraints: {
-      options: [
-        { value: 'trashElseVersions', labelKey: 'settings.sync.keep.policy.opt.trashElseVersions' },
-        { value: 'versionsAlways', labelKey: 'settings.sync.keep.policy.opt.versionsAlways' },
-        { value: 'trashOnly', labelKey: 'settings.sync.keep.policy.opt.trashOnly' },
-      ],
-    },
-  },
-  {
-    id: 'sync.keep.location',
-    section: ['Behavior', 'Synchronize folders'],
-    cardKey: 'settings.sync.card.keep',
-    labelKey: 'settings.sync.keep.location.label',
-    descriptionKey: 'settings.sync.keep.location.description',
-    keywordsKey: 'settings.sync.keep.location.keywords',
-    type: 'enum',
-    default: 'targetRoot',
-    component: 'toggle-group',
-    constraints: {
-      options: [
-        { value: 'targetRoot', labelKey: 'settings.sync.keep.location.opt.targetRoot' },
-        { value: 'customFolder', labelKey: 'settings.sync.keep.location.opt.customFolder' },
-      ],
-    },
-  },
-  {
-    id: 'sync.keep.folderName',
-    section: ['Behavior', 'Synchronize folders'],
-    cardKey: 'settings.sync.card.keep',
-    labelKey: 'settings.sync.keep.folderName.label',
-    descriptionKey: 'settings.sync.keep.folderName.description',
-    keywordsKey: 'settings.sync.keep.folderName.keywords',
-    type: 'string',
-    default: '.cmdr-sync/versions',
-    component: 'text-input',
-  },
-  {
-    id: 'sync.keep.customFolder',
-    section: ['Behavior', 'Synchronize folders'],
-    cardKey: 'settings.sync.card.keep',
-    labelKey: 'settings.sync.keep.customFolder.label',
-    descriptionKey: 'settings.sync.keep.customFolder.description',
-    keywordsKey: 'settings.sync.keep.customFolder.keywords',
-    type: 'string',
-    default: '',
-    component: 'text-input',
-  },
-  {
-    id: 'sync.compare.timeTolerance',
-    section: ['Behavior', 'Synchronize folders'],
-    cardKey: 'settings.sync.card.compare',
-    labelKey: 'settings.sync.compare.timeTolerance.label',
-    descriptionKey: 'settings.sync.compare.timeTolerance.description',
-    keywordsKey: 'settings.sync.compare.timeTolerance.keywords',
-    terms: ['FAT', 'zip'],
-    type: 'number',
-    default: 2,
-    component: 'number-input',
-    constraints: { min: 0, max: 60, step: 1 },
-  },
-  {
-    id: 'sync.compare.ignoreHourShift',
-    section: ['Behavior', 'Synchronize folders'],
-    cardKey: 'settings.sync.card.compare',
-    labelKey: 'settings.sync.compare.ignoreHourShift.label',
-    descriptionKey: 'settings.sync.compare.ignoreHourShift.description',
-    keywordsKey: 'settings.sync.compare.ignoreHourShift.keywords',
-    terms: ['FAT', 'exFAT', 'DST'],
-    type: 'boolean',
-    default: false,
-    component: 'switch',
-  },
-  {
-    id: 'sync.guards.maxRemovePercent',
-    section: ['Behavior', 'Synchronize folders'],
-    cardKey: 'settings.sync.card.guards',
-    labelKey: 'settings.sync.guards.maxRemovePercent.label',
-    descriptionKey: 'settings.sync.guards.maxRemovePercent.description',
-    keywordsKey: 'settings.sync.guards.maxRemovePercent.keywords',
-    terms: ['mirror'],
-    type: 'number',
-    default: 50,
-    component: 'number-input',
-    constraints: { min: 1, max: 99, step: 1 },
-  },
-  {
-    id: 'sync.guards.maxRemoveCount',
-    section: ['Behavior', 'Synchronize folders'],
-    cardKey: 'settings.sync.card.guards',
-    labelKey: 'settings.sync.guards.maxRemoveCount.label',
-    descriptionKey: 'settings.sync.guards.maxRemoveCount.description',
-    keywordsKey: 'settings.sync.guards.maxRemoveCount.keywords',
-    terms: ['mirror'],
-    type: 'number',
-    default: 0,
-    component: 'number-input',
-    constraints: { min: 0, max: 1000000, step: 1 },
   },
 ]

@@ -9,7 +9,7 @@
 
 use cmdr_fs::app_path;
 use std::future::Future;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::Duration;
 
 use super::super::faulty_volume::{FaultyOp, FaultyVolume};
@@ -45,7 +45,7 @@ async fn source_share(lane: &str) -> (Arc<InMemoryVolume>, Arc<OutageVolume>) {
     for n in 0..4 {
         inner
             .create_file(
-                &AppPath::legacy_unchecked(Path::new(&format!("/batch/f{n}.txt"))),
+                &crate::testing::app_path_buf(&format!("/batch/f{n}.txt")),
                 format!("file {n}").as_bytes(),
             )
             .await
@@ -108,9 +108,9 @@ async fn move_from(
         op.id().as_str(),
         state,
         source,
-        &crate::testing::app_paths_of(&[PathBuf::from(path)]),
+        &[crate::testing::app_path_buf(path)],
         Arc::clone(dest) as Arc<dyn Volume>,
-        &crate::testing::app_path_of(Path::new("/")),
+        app_path!("/"),
         &VolumeCopyConfig::default(),
     )
     .await

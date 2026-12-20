@@ -192,15 +192,17 @@ describe.each(['windows', 'linux'] as const)('the %s arm', (platform) => {
   // A decision, not a gap: the browser keeps every key these have, and no stand-in fits
   // (`Alt+T` / `Alt+W` are the in-page bar's mnemonics, `Ctrl+Alt+T` opens a terminal on Linux and
   // types a character under AltGr on some layouts). The Tab menu and the palette still reach them.
-  it('leaves only the tab commands and Ask Cmdr’s new chat with no key', () => {
+  // Browse inside's one key off macOS is `Ctrl+PageDown`; the palette and an archive's right-click
+  // menu still reach it.
+  it('leaves only the tab commands, Browse inside, and Ask Cmdr’s new chat with no key', () => {
     const keyless = demoCommands
       .filter((c) => defaultShortcuts(c.id, platform).length > 0)
       .filter((c) => expected(c.id).length === 0)
       .map((c) => c.id)
     expect(keyless).toEqual(
       platform === 'linux'
-        ? ['tab.new', 'tab.close', 'tab.reopen', 'tab.next', 'tab.prev', 'askCmdr.newChat']
-        : ['tab.new', 'tab.close', 'tab.reopen', 'askCmdr.newChat'],
+        ? ['tab.new', 'tab.close', 'tab.reopen', 'tab.next', 'tab.prev', 'askCmdr.newChat', 'nav.browseInside']
+        : ['tab.new', 'tab.close', 'tab.reopen', 'askCmdr.newChat', 'nav.browseInside'],
     )
   })
 
@@ -213,10 +215,16 @@ describe.each(['windows', 'linux'] as const)('the %s arm', (platform) => {
 describe('the macOS arm', () => {
   beforeAll(() => withPlatform('macos'))
 
-  it("moves the search dialog's ⌘N and ⌘1–⌘3 to Control, as the rest of the arm does", () => {
+  it("moves the search dialog's ⌘N and ⌘1–⌘3, and the sync dialog's ⌘1–⌘6, to Control, as the rest of the arm does", () => {
     expect(browserHostDefaults('macos')).toEqual({
       'search.newQuery': ['⌃N'],
       'search.modeByNumber': ['⌃1', '⌃2', '⌃3'],
+      'synchronizeFolders.showLeftToRight': ['⌃1'],
+      'synchronizeFolders.showEqual': ['⌃2'],
+      'synchronizeFolders.showDiffers': ['⌃3'],
+      'synchronizeFolders.showRightToLeft': ['⌃4'],
+      'synchronizeFolders.showDuplicates': ['⌃5'],
+      'synchronizeFolders.showSingles': ['⌃6'],
     })
   })
 })

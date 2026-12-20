@@ -154,10 +154,6 @@ pub fn show_file_context_menu<R: Runtime>(
     // row this menu is opening over. Computed live by the caller, ❗ never the menu bar's
     // debounced value: a right-click is the one moment a stale label would be read as truth.
     same_kind: Option<SameKindTarget>,
-    // The app choice `behavior.fileAssociations` holds for the right-clicked file's LAST
-    // extension (a bundle ID or an `.app` path), which "Open with" marks "(always)" and its
-    // "Always open" submenu checks. The frontend owns that setting, so it reads it here.
-    open_rule_app: Option<String>,
 ) -> Result<(), String> {
     let app = window.app_handle();
     crate::menu::page_context::note_native_popup(&app.state::<MenuState<R>>());
@@ -178,16 +174,6 @@ pub fn show_file_context_menu<R: Runtime>(
         .iter()
         .filter_map(|row| crate::commands::wire_path::native(row).ok())
         .collect();
-    // Path text only, so cheap on this thread: no disk, no LaunchServices.
-    #[cfg(target_os = "macos")]
-    let open_rule = if is_directory {
-        // A folder is opened with an app one-off: rules are keyed by extension, and a folder's dot is no type.
-        crate::menu::open_with::OpenRulePin::default()
-    } else {
-        crate::menu::open_with::OpenRulePin::for_paths(&services_paths, open_rule_app)
-    };
-    #[cfg(any(target_os = "linux", target_os = "windows"))]
-    let _ = open_rule_app;
     // ❗ Nothing on this thread asks the disk, a provider, or LaunchServices: this is a sync
     // command, so it runs on the MAIN thread, and on a network share every such question is
     // a round trip the whole app waits behind. The slow facts start first, on their own pool,
@@ -221,14 +207,6 @@ pub fn show_file_context_menu<R: Runtime>(
         context_paths,
         &pane.listing_id,
     );
-    // The extension "Always open with" pins a choice to; the page menu has no open rules.
-    #[cfg(target_os = "macos")]
-    {
-        app.state::<MenuState<R>>()
-            .context
-            .lock_ignore_poison()
-            .open_rule_extension = open_rule.extension.clone();
-    }
     let image_index = image_index_menu_state(&path);
 
     // Waits out the grace period at most, then builds with what answered. Every later
@@ -249,7 +227,6 @@ pub fn show_file_context_menu<R: Runtime>(
     let info = {
         let (info, share_offer) =
             context_menu_facts::file_context_info(is_icloud_drive, collected.ready, &collected.pending);
-        let info = context_menu_facts::FileContextInfo { open_rule, ..info };
         // What a `Share` click performs from: this menu's offer, or nothing until the late
         // one lands, so a click can never reach the last menu's. On the main thread, which a
         // sync command always is.
@@ -266,9 +243,18 @@ pub fn show_file_context_menu<R: Runtime>(
     #[cfg(not(target_os = "macos"))]
     let info = FileContextInfo;
 
+    let is_archive = !is_directory && cmdr_fs::archive_format::has_supported_archive_extension(&filename);
+    let rule_app_name = if is_archive {
+        crate::file_system::open_rules::host::rule_app_name_for(&filename)
+    } else {
+        None
+    };
+    let label_name = crate::menu::menu_label_name(&filename);
     let facts = FileMenuFacts {
-        filename: &filename,
+        filename: &label_name,
         is_directory,
+        is_archive,
+        rule_app_name: rule_app_name.as_deref(),
         pane: pane_facts(&pane),
         image_index,
         target: TargetFacts {

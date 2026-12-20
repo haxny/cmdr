@@ -17,16 +17,12 @@
      * (`convention('appFile')`: a `.app` bundle on macOS, an `.exe` on Windows).
      * Cancelling the picker leaves the setting alone.
      *
-     * Two ways to hold the choice. A row with a `settingId` reads and writes that setting
-     * and re-asks when it changes. A row without one is controlled: it shows `choice`,
-     * hands every pick to `onChoose`, and lets the parent own the value (the Open rules
-     * card, whose rows live inside one map setting).
-     *
      * Rationale: `DETAILS.md` § "Rows that pick an app".
      */
     import { onMount } from 'svelte'
     // eslint-disable-next-line no-restricted-imports -- OS-only: an app file (a `.app` bundle, an `.exe`) the OS launches, never an app path a pane or index compares.
     import { open as openAppPicker } from '@tauri-apps/plugin-dialog'
+    import { noticeIfPickerRefused } from '#lib/updates/picker-refused.js'
     import Select from '#lib/ui/Select.svelte'
     import { getSetting, setSetting, onSpecificSettingChange } from '#lib/settings/index.js'
     import { getAppLogger } from '#lib/logging/logger.js'
@@ -36,12 +32,8 @@
     import { CHOOSE_APP_VALUE, appPickerShape, type AppChoiceOption } from './app-choice-options'
 
     interface Props {
-        /** The setting the row reads and writes. Absent for a controlled row (`choice` + `onChoose`). */
-        settingId?: 'behavior.openTerminalHereApp' | 'behavior.textEditorApp'
-        /** A controlled row's current choice ('' for none yet). Ignored when `settingId` is set. */
-        choice?: string
-        /** A controlled row's write. Ignored when `settingId` is set. */
-        onChoose?: (choice: string) => void
+        /** The setting the row reads and writes. */
+        settingId: 'behavior.openTerminalHereApp' | 'behavior.textEditorApp'
         /** The row's accessible name, from the registry label. */
         ariaLabel: string
         /** The disabled control's text until a usable answer lands. */
@@ -58,7 +50,7 @@
         resolvePick?: (picked: string) => Promise<string>
     }
 
-    const { settingId, choice, onChoose, ariaLabel, checkingLabel, pickerTitle, listApps, itemsFor, selectedIn, resolvePick }: Props =
+    const { settingId, ariaLabel, checkingLabel, pickerTitle, listApps, itemsFor, selectedIn, resolvePick }: Props =
         $props()
 
     const log = getAppLogger('settings')
@@ -76,21 +68,10 @@
     // while the control stays usable, so a row picked meanwhile must win over it.
     let latestChange = 0
 
-    /** The choice to ask the backend about: the setting's, or the controlled row's. */
-    function currentChoice(): string {
-        return settingId === undefined ? (choice ?? '') : getSetting(settingId)
-    }
-
-    /** Stores a choice: into the setting, or out to the controlled row's parent. */
-    function commit(next: string): void {
-        if (settingId === undefined) onChoose?.(next)
-        else setSetting(settingId, next)
-    }
-
-    async function refresh(asking: string = currentChoice()): Promise<void> {
+    async function refresh(): Promise<void> {
         const request = ++latestRequest
         try {
-            const next = await listApps(asking)
+            const next = await listApps(getSetting(settingId))
             if (request !== latestRequest) return
             answer = next
             pendingChoice = null
@@ -101,16 +82,9 @@
 
     onMount(() => {
         void refresh()
-        if (settingId === undefined) return
         // Another window can move the choice, and so can the action's missing-app
         // fallback. Re-ask so the row keeps telling the truth.
         return onSpecificSettingChange(settingId, () => void refresh())
-    })
-
-    // A controlled row's parent can move the choice behind its back (adding a rule for an
-    // extension that already has one), so re-ask whenever it does.
-    $effect(() => {
-        if (settingId === undefined) void refresh(choice ?? '')
     })
 
     // Ready once an answer lands that didn't time out, ❌ never "once the app list
@@ -140,8 +114,11 @@
             log.warn('The app picker did not open: {err}', { err })
             return
         }
-        // The user cancelled, or picked something that isn't one path.
-        if (typeof picked !== 'string') return
+        // The user cancelled, or macOS refused the picker.
+        if (typeof picked !== 'string') {
+            await noticeIfPickerRefused()
+            return
+        }
         let choice = picked
         if (resolvePick !== undefined) {
             try {
@@ -154,9 +131,9 @@
         // A row picked while this pick waited is the newer choice; storing this one now
         // would overwrite it.
         if (change !== latestChange) return
-        commit(choice)
+        setSetting(settingId, choice)
         // The pick may not be in the list yet, and only the backend knows its name and icon.
-        await refresh(choice)
+        await refresh()
     }
 
     function handleChange(next: string): void {
@@ -167,7 +144,7 @@
         latestChange++
         // Move the shown row now; the write's own change event re-asks right after.
         pendingChoice = next
-        commit(next)
+        setSetting(settingId, next)
     }
 </script>
 

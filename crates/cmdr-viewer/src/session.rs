@@ -14,8 +14,8 @@ use std::time::Duration;
 
 use super::host::pulls::PreviewTemp;
 use super::pending_open::PendingOpen;
+use cmdr_fs::app_path::AppPath;
 use cmdr_fs::ignore_poison::IgnorePoison;
-use cmdr_fs::tilde::expand_tilde;
 use log::debug;
 use serde::Serialize;
 
@@ -28,7 +28,7 @@ use super::full_load::FullLoadBackend;
 use super::line_index::LineIndexBackend;
 use super::markdown_session;
 use super::media_session;
-use super::origin::{SourceOrigin, open_for_viewer, open_ranged_for_media};
+use super::origin::{SourceOrigin, open_for_viewer, open_local_for_viewer, open_ranged_for_media};
 use super::range_read::{
     RangeEnd, RawSource, RowForm, STREAM_CHUNK_BYTES, Walked, read_range as do_read_range,
     read_range_streamed as stream_range,
@@ -41,7 +41,6 @@ use super::session_store::{
     BackendType, SearchState, SearchStatus, ViewerOpenResult, ViewerSession, ViewerSessionInit, generate_session_id,
 };
 use super::source::{OpenedFile, read_head};
-use super::volume_error::map_volume_error;
 #[cfg(not(target_family = "wasm"))]
 use super::watcher::VIEWER_WATCHER_MANAGER;
 use super::watcher_event::WatcherEvent;
@@ -49,7 +48,6 @@ use super::{
     FULL_LOAD_THRESHOLD, FileViewerBackend, LineChunk, MAX_SEARCH_MATCHES, SearchMatch, SeekTarget, TotalRows,
     ViewerError,
 };
-use cmdr_fs::volume::VolumeError;
 
 /// One row in the encoding dropdown.
 #[derive(Debug, Clone, Serialize, specta::Type)]
@@ -181,7 +179,7 @@ impl Viewer {
     /// file size:
     /// - Under 1 MB: FullLoad (instant, full random access)
     /// - Over 1 MB: ByteSeek first (instant open), then upgrades to LineIndex in background
-    pub fn open_session(&self, path: &str, volume_id: &str) -> Result<ViewerOpenResult, ViewerError> {
+    pub fn open_session(&self, path: &AppPath, volume_id: &str) -> Result<ViewerOpenResult, ViewerError> {
         self.open_session_inner(
             path,
             volume_id,
@@ -195,7 +193,7 @@ impl Viewer {
     /// Opens a fresh, full text session regardless of content kind. Backs the "View as
     /// text" override: a media session isn't upgraded in place; the FE swaps to the
     /// session this returns. Reuses the text path verbatim.
-    pub fn open_session_as_text(&self, path: &str, volume_id: &str) -> Result<ViewerOpenResult, ViewerError> {
+    pub fn open_session_as_text(&self, path: &AppPath, volume_id: &str) -> Result<ViewerOpenResult, ViewerError> {
         self.open_session_inner(
             path,
             volume_id,
@@ -221,7 +219,7 @@ impl Viewer {
     /// and pulls nothing. See `reusable_temp`.
     pub fn open_for_window(
         &self,
-        path: &str,
+        path: &AppPath,
         volume_id: &str,
         window_label: &str,
         force_text: bool,
@@ -242,23 +240,22 @@ impl Viewer {
     /// The temp copy of `path` on `volume_id` that `window_label`'s current session holds,
     /// if it holds one. Scoped to the window on purpose: another window on the same file
     /// pulls its own copy, and a fresh open re-pulls, so only a view switch skips the pull.
-    fn reusable_temp(&self, window_label: &str, path: &str, volume_id: &str) -> Option<Arc<PreviewTemp>> {
+    fn reusable_temp(&self, window_label: &str, path: &AppPath, volume_id: &str) -> Option<Arc<PreviewTemp>> {
         if window_label.is_empty() {
             return None;
         }
         let session_id = self.windows().get(window_label).cloned()?;
-        let requested = PathBuf::from(expand_tilde(path));
         self.sessions()
             .get(&session_id)?
             .temp
             .as_ref()
-            .filter(|temp| temp.is_copy_of(&requested, volume_id))
+            .filter(|temp| temp.is_copy_of(path, volume_id))
             .cloned()
     }
 
     fn open_session_inner(
         &self,
-        path: &str,
+        path: &AppPath,
         volume_id: &str,
         force_text: bool,
         rows: RowText,
@@ -272,8 +269,8 @@ impl Viewer {
         // happened, which is exactly what the failure cases skip. It stays ARCHIVE-only
         // rather than "routed": `from_archive` is a shipped analytics dimension about
         // previewing inside a zip, and a portal open is honestly `false` for it.
-        let from_archive = cmdr_fs::archive_format::archive_boundary_candidate(Path::new(&expand_tilde(path)))
-            .is_some_and(|(_, inner)| !inner.as_os_str().is_empty());
+        let from_archive =
+            cmdr_fs::archive_format::archive_boundary_candidate_at(path).is_some_and(|(_, inner)| !inner.is_empty());
         let result = self.open_session_core(path, volume_id, force_text, rows, open, reuse);
         self.host().analytics.viewer_opened(&result, from_archive, force_text);
         result
@@ -281,7 +278,7 @@ impl Viewer {
 
     fn open_session_core(
         &self,
-        path: &str,
+        requested: &AppPath,
         volume_id: &str,
         force_text: bool,
         rows: RowText,
@@ -289,8 +286,6 @@ impl Viewer {
         reuse: Option<Arc<PreviewTemp>>,
     ) -> Result<ViewerOpenResult, ViewerError> {
         let rows = self.row_view(rows);
-        let expanded = expand_tilde(path);
-        let requested = PathBuf::from(&expanded);
 
         // A path a ROUTE serves (`/…/foo.zip/inner`, `/…/.git/branches/main/src/lib.rs`)
         // or a path on a volume the OS can't open (`adb://<serial>/sdcard/…`) has no
@@ -306,7 +301,7 @@ impl Viewer {
         // `volume_source`.
         let on_volume = match reuse {
             Some(_) => None,
-            None => open_for_viewer(self.host(), self.runtime(), &requested, volume_id)?,
+            None => open_for_viewer(self.host(), self.runtime(), requested, volume_id)?,
         };
 
         // A volume with no held reader and no OS path may still read by position. Sniff
@@ -316,12 +311,11 @@ impl Viewer {
         if !force_text
             && reuse.is_none()
             && on_volume.is_none()
-            && let Some(found) = open_ranged_for_media(self.host(), self.runtime(), &requested, volume_id)?
+            && let Some(found) = open_ranged_for_media(self.host(), self.runtime(), requested, volume_id)?
             && let Some(result) = media_session::try_open_media(
                 self,
                 media_session::MediaOpen {
-                    requested: &requested,
-                    file_path: &requested,
+                    requested,
                     origin: &found.origin,
                     opened: &found.opened,
                     temp: None,
@@ -337,52 +331,45 @@ impl Viewer {
             (None, None) => self
                 .host()
                 .pulls
-                .pull_for_viewer(&requested, volume_id, open)?
+                .pull_for_viewer(requested, volume_id, open)?
                 .map(Arc::new),
         };
-        let file_path = temp
-            .as_ref()
-            .map_or_else(|| requested.clone(), |temp| temp.temp_file.clone());
-
         // Stat and open ONCE: every backend this session builds reads through this handle.
         // A temp is a snapshot of a file the OS can't watch, and a volume-read file is
         // watchable only while its mount is there, so those decide the watcher too.
         let (origin, opened, watchable) = match on_volume {
             Some(found) => (found.origin, found.opened, found.os_visible),
             None => {
-                // A host with no local files (the browser, where `exists()` is always false)
-                // would otherwise call every file missing.
-                if !self.host().local_files {
-                    return Err(map_volume_error(
-                        VolumeError::NotSupported,
-                        None,
-                        &super::volume_source::app_path_of(&requested),
-                    ));
-                }
-                if !file_path.exists() {
-                    return Err(ViewerError::NotFound { path: path.to_string() });
-                }
-                if file_path.is_dir() {
-                    return Err(ViewerError::IsDirectory);
-                }
-                let origin = SourceOrigin::Local(file_path.clone());
-                let opened = origin.open()?;
+                let (origin, opened) = open_local_for_viewer(
+                    self.host(),
+                    requested,
+                    temp.as_deref().map(|temp| temp.temp_file.as_path()),
+                )?;
                 (origin, opened, temp.is_none())
             }
         };
         let file_size = opened.total_bytes;
         let on_a_volume = !matches!(origin, SourceOrigin::Local(_));
+        // The native file a watcher follows: the local file this session opened, or, for a
+        // file read through its volume, its own path while a mount shows it to the OS.
+        let watch_path = if watchable {
+            match &origin {
+                SourceOrigin::Local(path) => Some(path.clone()),
+                SourceOrigin::Volume { .. } => requested.native_if_any(),
+            }
+        } else {
+            None
+        };
 
         // A Markdown file renders. Unlike media it needs no local path to serve, so it renders
         // from a share or a pulled temp too: the render reads through this session's handle.
         // See `markdown_session.rs`.
-        if !force_text && markdown_session::is_markdown(&requested, &opened) {
+        if !force_text && markdown_session::is_markdown(requested, &opened) {
             return Ok(markdown_session::open_markdown_session(
                 self,
                 markdown_session::MarkdownOpen {
-                    requested: cmdr_fs::app_path::AppPathBuf::from_wire(&expanded).ok(),
+                    requested: requested.to_owned(),
                     volume_id: volume_id.to_string(),
-                    file_path,
                     origin,
                     opened,
                     temp,
@@ -400,8 +387,7 @@ impl Viewer {
             && let Some(result) = media_session::try_open_media(
                 self,
                 media_session::MediaOpen {
-                    requested: &requested,
-                    file_path: &file_path,
+                    requested,
                     origin: &origin,
                     opened: &opened,
                     temp: temp.clone(),
@@ -459,7 +445,6 @@ impl Viewer {
             encoding: detected_encoding,
             detected_encoding,
             watcher_stop,
-            path: file_path.clone(),
             origin,
             file: Some(opened.clone()),
             media_token: None,
@@ -485,7 +470,6 @@ impl Viewer {
             media_from_volume: false,
         };
 
-        let session_path = session.path.clone();
         self.sessions().insert(session_id.clone(), session);
 
         // Attach the filesystem watcher off the critical path. The FSEvents
@@ -498,8 +482,10 @@ impl Viewer {
         //
         // Tests can opt out via `CMDR_VIEWER_DISABLE_WATCHER=1`. A materialized temp is a
         // snapshot of a file the OS can't watch, so it gets no watcher (nothing to tail).
-        if watchable && std::env::var("CMDR_VIEWER_DISABLE_WATCHER").is_err() {
-            self.spawn_watcher_manager(session_id.clone(), session_path, watcher_stop_for_thread);
+        if let Some(watch_path) = watch_path
+            && std::env::var("CMDR_VIEWER_DISABLE_WATCHER").is_err()
+        {
+            self.spawn_watcher_manager(session_id.clone(), watch_path, watcher_stop_for_thread);
         }
 
         // If we're using ByteSeek, start background upgrade to LineIndex with timeout
@@ -642,7 +628,7 @@ impl Viewer {
     }
 
     /// Reads a bounded slice of the session's original bytes, without text decoding.
-    /// The session path also points at the shared temp for routed and device files.
+    /// The session's handle reads the shared temp for routed and device files.
     pub fn get_bytes(&self, session_id: &str, offset: u64, count: usize) -> Result<Vec<u8>, ViewerError> {
         const MAX_BYTES: usize = 64 * 1024;
         let file = {
@@ -1452,6 +1438,9 @@ impl Viewer {
         // IPC (the common in-app close path). The map holds one entry per open
         // viewer window, so the linear scan is cheap.
         self.windows().retain(|_, sid| sid != session_id);
+        // A compare window's session is a compare (`compare/`): its sides' temps go with it.
+        #[cfg(not(target_family = "wasm"))]
+        self.close_compare(session_id);
 
         let mut sessions = self.sessions();
         if let Some(session) = sessions.remove(session_id) {

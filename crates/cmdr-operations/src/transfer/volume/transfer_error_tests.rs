@@ -16,6 +16,7 @@
 use super::*;
 use crate::types::PermissionRefusal;
 use cmdr_fs::volume::LockedContainer;
+use std::path::Path;
 
 #[test]
 fn test_map_volume_error_not_found() {
@@ -571,7 +572,7 @@ fn a_reply_refused_for_its_signature_stops_with_its_own_reason() {
 fn lost_at(path: &str) -> PathedVolumeError {
     PathedVolumeError::new(
         PathRole::Destination,
-        Path::new(path),
+        AppPath::from_normalized(path).expect("a canonical path"),
         VolumeError::DeviceDisconnected("session lost".into()),
     )
 }
@@ -619,9 +620,9 @@ fn where_the_new_data_is_outranks_a_lost_connection() {
         volume_name: "Testnas".to_string(),
         gave_up_after: None,
     }));
-    error.aftermath = Some(Box::new(LandingAftermath::NewDataKeptAt(PathBuf::from(
-        "/smb/share/a (recovered).jpg",
-    ))));
+    error.aftermath = Some(Box::new(LandingAftermath::NewDataKeptAt(
+        cmdr_fs::app_path!("/smb/share/a (recovered).jpg").to_owned(),
+    )));
 
     assert!(
         matches!(&WriteFailure::from(error).error, WriteOperationError::NewDataKeptAt { kept_at, .. } if kept_at == "/smb/share/a (recovered).jpg"),
@@ -638,7 +639,7 @@ fn a_refusal_before_any_volume_call_reaches_the_dialog_as_itself() {
         action: crate::types::MountedVolumeAction::Replace,
     };
 
-    let error = PathedVolumeError::refused(Path::new("/Volumes/folder"), refusal);
+    let error = PathedVolumeError::refused(&crate::testing::app_path_buf("/Volumes/folder"), refusal);
 
     assert!(
         matches!(&WriteFailure::from(error).error, WriteOperationError::MountedVolumeInside { mount_point, .. } if mount_point == "/Volumes/folder/Backup"),
@@ -652,13 +653,13 @@ fn a_hard_abort_marks_the_path_it_stopped_waiting_for() {
     use cmdr_fs::log_error::LogError;
     use cmdr_fs::log_private::LogPrivate;
 
-    let path = "Trips/Lake House/IMG 0001.jpg";
-    let error = hard_abort_error(Path::new(path));
+    let path = Path::new("Trips/Lake House/IMG 0001.jpg");
+    let error = hard_abort_error(&crate::testing::app_path_of(path));
     let logged = LogError(&error).to_string();
     assert!(logged.contains(&LogPrivate::path(path).to_string()), "{logged:?}");
     assert_eq!(
         error.to_string(),
-        format!("Cancelled: stopped waiting for {path} so the app can quit")
+        format!("Cancelled: stopped waiting for {} so the app can quit", path.display())
     );
 }
 
@@ -676,7 +677,11 @@ fn a_long_name_refused_at_the_landing_is_too_long() {
         aftermath: None,
     };
 
-    let error = WriteFailure::from(PathedVolumeError::from_landing(failure, &dest)).error;
+    let error = WriteFailure::from(PathedVolumeError::from_landing(
+        failure,
+        &crate::testing::app_path_of(&dest),
+    ))
+    .error;
 
     assert!(
         matches!(&error, WriteOperationError::NameTooLong { path } if path == &dest.display().to_string()),
@@ -696,7 +701,11 @@ fn a_long_backslash_name_is_measured_whole() {
             error: VolumeError::InvalidName("refused".into()),
             aftermath: None,
         };
-        WriteFailure::from(PathedVolumeError::from_landing(failure, dest)).error
+        WriteFailure::from(PathedVolumeError::from_landing(
+            failure,
+            &crate::testing::app_path_of(dest),
+        ))
+        .error
     };
     let error = landing(&dest);
     assert!(
@@ -738,7 +747,11 @@ fn a_short_name_refused_at_the_landing_stays_not_allowed() {
         aftermath: None,
     };
 
-    let error = WriteFailure::from(PathedVolumeError::from_landing(failure, &dest)).error;
+    let error = WriteFailure::from(PathedVolumeError::from_landing(
+        failure,
+        &crate::testing::app_path_of(&dest),
+    ))
+    .error;
 
     assert!(
         matches!(error, WriteOperationError::InvalidName { .. }),
@@ -770,10 +783,11 @@ fn a_destination_refusing_a_name_over_every_limit_says_too_long() {
     );
 }
 
-/// A failure's `std::path` crosses into the error's app path and leaves with its exact bytes,
-/// and the person reads what `Path::display()` read: a Linux name that isn't UTF-8, a real
-/// name holding a LITERAL escape-range code point (the bridge escapes it on the way in, so an
-/// `as_str()` exit would name a different file), and a trailing `/` (`Path ==` ignores it).
+/// A failure at a path the OS spelled (read at the native row door) leaves with its exact bytes,
+/// and its text is the path's wire spelling, escapes and all, as every text exit spells one (a
+/// frontend sink shows an escape as U+FFFD): a Linux name that isn't UTF-8, a real name holding
+/// a LITERAL escape-range code point (the row door escapes it on the way in, so an `as_str()`
+/// exit would name a different file), and a trailing `/` (`Path ==` ignores it).
 #[test]
 fn a_failed_path_leaves_with_the_bytes_it_came_in_with() {
     use std::ffi::OsStr;
@@ -784,13 +798,17 @@ fn a_failed_path_leaves_with_the_bytes_it_came_in_with() {
         &b"/share/dir/"[..],
     ] {
         let native = Path::new(OsStr::from_bytes(bytes));
-        let error = PathedVolumeError::new(PathRole::Source, native, VolumeError::FileInUse("held".into()));
+        let error = PathedVolumeError::new(
+            PathRole::Source,
+            &AppPathBuf::from_native_row(native).expect("a native row"),
+            VolumeError::FileInUse("held".into()),
+        );
         assert_eq!(
-            failed_native(&error.path).as_os_str().as_bytes(),
+            error.path.to_native_bytes().expect("a POSIX host spells it").as_ref(),
             bytes,
             "bytes of {native:?}"
         );
-        let shown = native.display().to_string();
+        let shown = error.path.wire().into_owned();
         assert!(
             matches!(&WriteFailure::from(error).error, WriteOperationError::FileInUse { path } if *path == shown),
             "the person reads {shown:?}"

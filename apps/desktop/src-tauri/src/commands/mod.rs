@@ -17,6 +17,7 @@ pub mod error_reporter;
 pub mod favorites;
 pub mod feedback;
 pub mod file_actions;
+pub mod file_compare;
 pub mod file_system;
 pub mod file_viewer;
 pub mod font_metrics;
@@ -43,6 +44,8 @@ pub mod tag_editor;
 // NFS: the same gate and the same reason as `sftp`. ❌ No stub counterpart.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 pub mod nfs;
+// Cmdr's own "open with this app" rules (`../file_system/open_rules/`).
+pub mod open_rules;
 pub mod operation_log;
 pub mod quick_look;
 pub mod rename;
@@ -64,6 +67,8 @@ pub mod servers;
 pub(crate) mod settled;
 pub mod sftp;
 pub mod smb_diagnostics;
+// Synchronize folders (⌘S): the dialog's sessions and presets.
+pub mod sync;
 pub mod sync_status; // Has both macOS and non-macOS implementations
 pub mod usage;
 pub mod volume_sign_in; // Backend-neutral sign-in commands

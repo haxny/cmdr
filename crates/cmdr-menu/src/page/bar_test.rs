@@ -12,6 +12,7 @@ const WINDOWS_PAGE_BAR: &str = "\
 menu menu_file menu.bar.file
   item open menu.file.open
   item file_view menu.file.view [F3|F3]
+  item file_compare_by_content menu.file.compareByContent [Shift+F3|Shift+F3]
   item edit menu.file.edit [F4|F4]
   separator
   item file_copy menu.file.copy [F5|F5]
@@ -25,13 +26,15 @@ menu menu_file menu.bar.file
   separator
   item rename menu.file.rename [F2|F2]
   item multi_rename menu.file.multiRename [Ctrl+M|Control+M]
+  item synchronize_folders menu.file.synchronizeFolders [Alt+Shift+F5|Alt+Shift+F5]
   separator
   item show_in_finder menu.file.showInFileManager [Ctrl+Shift+E|Control+Shift+E]
   item open_terminal_here menu.file.openTerminalHere [F9|F9]
-  item tell_me_about menu.file.tellMeAbout [Ctrl+Shift+Enter|Control+Shift+Enter]
+  item tell_me_about menu.file.tellMeAbout [Alt+Enter|Alt+Enter]
   separator
   item quit menu.file.quit
 menu menu_edit menu.bar.edit
+  item edit_undo menu.edit.undo [Ctrl+Z|Control+Z]
   item undo_trash menu.edit.undoTrash disabled
   separator
   item edit_cut menu.edit.cut [Ctrl+X|Control+X]

@@ -11,6 +11,11 @@ use crate::file_system::text_editor::{EditorOpenReport, OpenInEditorError};
 #[cfg_attr(target_os = "windows", path = "windows.rs")]
 mod imp;
 
+/// Where Explorer finds what a packaged Cmdr wrote under AppData (#1467). Pure, so it's compiled
+/// (and tested) on every host; only Windows' reveal calls it.
+#[cfg(any(target_os = "windows", test))]
+mod msix_appdata;
+
 const _: fn(&cmdr_fs::app_path::AppPath) -> Result<TrashView, cmdr_operations::MutationError> = open_trash_view;
 
 /// What [`open_trash_view`] did.
@@ -78,6 +83,16 @@ pub(super) use imp::get_info;
 /// Opens `path` in the text editor `app_choice` names, falling back to the OS's default.
 pub(super) use imp::open_in_editor;
 
-/// Opens a file inside an archive (a row only a route serves) in its pinned or default app, off a
-/// read-only copy. Nothing launches where the copy-out isn't built.
+/// Opens a file inside an archive (a row only a route serves) in its default app (or the app an open
+/// rule names), off a read-only copy. Nothing launches where the copy-out isn't built.
 pub(super) use imp::open_routed_file;
+
+/// Why opening a file from inside an archive launched nothing.
+#[derive(Debug, Clone, serde::Serialize, specta::Type)]
+#[serde(tag = "type", content = "detail", rename_all = "camelCase")]
+pub enum OpenRoutedError {
+    /// The copy out of the archive was refused (too big, encrypted, damaged); the frontend words it.
+    CopyRefused(crate::file_viewer::open_with_extract::OpenWithCopyRefused),
+    /// The copy was made, but the open of it failed: the same refusals as `open_path`.
+    Open(crate::file_system::default_app::OpenPathError),
+}

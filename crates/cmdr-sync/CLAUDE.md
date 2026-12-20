@@ -1,54 +1,44 @@
 # cmdr-sync
 
-Synchronize folders, the pure part: what a volume can do, how names pair up across volumes, the one answer to "is this
-copy newer?", and the walk that lists a folder on any `Volume`. No `tauri`, depends on `cmdr-fs` only.
+Synchronize folders (⌥⇧F5, Total Commander's "Synchronize dirs", #871): compare two folder trees on any two volumes,
+plan an action per pair, check the plan, and keep saved presets. Tauri-free. The run itself belongs to the write engine
+(`cmdr-operations`), and the app hosts the dialog's sessions.
 
 ## Module map
 
-- **caps.rs**: `SyncCaps::of(&dyn Volume)` and `backend_facts(BackendKind)` (case sensitivity, mtime precision).
-- **key.rs**: `NameRule` (`FoldCase` / `ExactCase`, NFC always) and `EntryKey`, the path of name keys.
-- **compare.rs**: `EntryFacts`, `CompareRules`, `classify`. Tests sit beside each file as `*_test.rs`.
-- **filter.rs**: `MaskFilter`, TC sync masks. **snapshot.rs**: `Snapshot`, `Entry`. **control.rs**: `SyncControl`.
-- **scan.rs**: `scan()`. **content.rs**: `compare_contents()`, byte-by-byte for equal-size pairs.
-- **plan.rs**: `plan()`, `reclassify()`, the mode table. **overrides.rs**: legal actions, bulk keys. **guards.rs**:
-  `check()`, `gate()`. **view.rs**: show-filters, folder headers, summary; **find.rs**: grid jumps. Laws:
-  `plan_proptests.rs`.
-- **profile.rs**: `SyncProfile`, `effective()` (Settings plus the profile's overrides), `validate()`,
-  `roots_conflict()`, `check_keep_policy()`. The store is the app's.
-- **keep.rs**, **context.rs**: Trash or versions folder paths, `RunContext`. **steps.rs**: plan → ordered steps.
-  **execute.rs** + **runner.rs** (`src/runner/`: `keeping.rs`, `holds.rs`, `tidy.rs`): `execute()` over the `SyncEngine`
-  trait; fake and laws in `execute_fake.rs`, `execute_proptests.rs`.
+- **model.rs**: the shared vocabulary. `SyncTree` (one side's arena) and its builder, `CompareOptions`, `Verdict`,
+  `SyncMode`, `PlanAction`, and `SyncPairs` (the pair rows).
+- Pure: **classify.rs** (pairing and verdicts, which ⇧F2 shares), **plan.rs** (mode to actions), **guards.rs** (refusals
+  and warnings), **presets.rs** (`sync-presets.json`'s types and list ops), **view.rs** (the dialog's treegrid).
+- Host-only (`cmdr_host`): **walk.rs** (both trees at once), **content.rs** (byte for byte).
 
 ## Must-knows
 
-- ❌ **`classify` is shared with ⇧F2** (`cmdr-listing`'s compare). A change here moves Compare folders too; run
-  `cargo nextest run -p cmdr-listing compare` with it.
-- **`classify` never yields `NameClash` or `Unreadable`.** The planner sets those.
-- **A missing time never claims "newer"**: sizes decide.
-- **Names pair by key, operations use each side's own spelling** (`Plan::heads` for folders). `NameRule::key` is for
-  matching, ❌ never for a path handed to a volume.
-- **The scanner never stats a child**: one listing per folder, and the listing's facts are the facts. Excluded folders
-  are pruned before they are listed.
-- **A folder in `Snapshot::unreadable` is unknown, not empty**: nothing beneath it may be removed on this snapshot's
-  word.
-- **`Junk` is not `Out`**: junk entries vanish from the snapshot uncounted; every `Out` entry counts as held back.
-  `.cmdr-sync` is neither: the scanner skips it silently. A folder with nothing admitted stays in
-  `Snapshot::present_folders`, so it heads rows.
-- **Never act on partial knowledge**: rows at or under an unreadable key, name clashes, and type clashes are `Skip` and
-  take no other action; a one-sided folder with anything held back, unreadable, app-owned, or clashing beneath it is
-  split into its children, never copied or removed whole. `?` rows never get an automatic action.
-- **Hiding a row never changes its action**; the summary counts hidden actions.
-- **Removals are always held beside an empty root**, no acknowledgement releases them. `gate` re-runs `check`.
-- **The crate never deletes permanently.** `EngineBatch` has no delete variant (only `rmdir` of empty folders the run
-  made); replaced and removed items go to the Trash or a versions folder, or are left alone (`KeepRefusal`).
-- **Every item is re-observed right before its batch** (a folder by `subtree_now`, digest included); any difference is
-  `ChangedSinceCompare`, never a widened action. A replaced file waits on its own volume until its copy lands, else goes
-  back; a copy that didn't land holds removals beside it or of its old name.
-- **A move back and a keep policy go through `SyncEngine::run_to_end`**, which a cancel never stops (a stranded old
-  file). Every other batch may stop on cancel.
-- **No `cmdr-operations` dependency** (a package cycle through `cmdr-listing`): the app implements `SyncEngine`.
-- **`profile::effective` is the one place "inherit or override" is decided.** `time_offset_secs` is per profile and
-  never inherited. A profile that fails `validate` is shown greyed by the store, never dropped.
-- No `tauri`, enforced by `index-crate-isolation`.
+- **The pure half builds for wasm32**: `cmdr-listing` depends on it for ⇧F2, and the browser demo links that. Host-only
+  code is gated `cmdr_host`, ❌ never `not(target_family = "wasm")`. Check both:
+  `cargo check -p cmdr-listing --target wasm32-unknown-unknown`.
+- **A folder one side couldn't read is UNKNOWN, ❌ never empty** (`ChildState::Unreadable`), and so is its subtree: an
+  empty answer plans a mirror's deletes against files nobody saw.
+- **A run never deletes recursively**: files one by one, each re-checked, then a folder only once it's empty. ❌ No
+  whole-folder delete, ever (a hidden file, a skipped child, or a new file would go with it). A COPY recurses only when
+  `plan::acts_whole` says so. DETAILS § "Decisions".
+- **A mode is a default plan; a person's pick may go past its promise.** Only the row's own rules (`plan::row_allows`)
+  and compare-only refuse a pick, ❌ never the mode; `ModeDeviation` counts what broke the promise. A DEFAULT action
+  outside the promise (`keeps_promise`) is a planner bug the guards refuse (`ActionOutsideMode`). DETAILS § "Picking
+  across modes".
+- **Sized for 1M+ entries per side.** ❌ No `String` path or `FileEntry` per pair: a row is 16 bytes and names its
+  parent row; a folder's children are one contiguous id run, so a folder is listed (`add_children`) exactly once.
+  DETAILS § "Memory layout".
+- **Ids are per tree.** A `NodeId` from the left tree means nothing in the right one.
+- **Wire types derive serde + `specta::Type` in camelCase, and only those**: the arenas never cross IPC. A renamed word
+  is a wire break (`the_wire_words_are_the_frontends`).
+- **Nothing here produces prose.** Refusals and warnings are typed; the frontend words them.
+- **No `std` clock, ambient runtime, or `std::fs::read_dir`**: `clippy.toml` bans what panics in the browser or when a
+  drive leaves.
+- **The host half never drops a read mid-flight** (it wedges MTP): each listing and stream runs in its own task on the
+  host's runtime, and a stall or Cancel detaches it. It lists through `list_directory_with_cancel`, ❌ never `_for_scan`
+  (ADB's scan read believes an empty answer). DETAILS § "The walk".
+- The public surface is capped by `index-crate-isolation`; a new `pub` item is argued in DETAILS § "The public surface"
+  first.
 
-The classify table, the per-backend facts with evidence, and the dependency decision: `DETAILS.md`.
+Data flow, the contracts between the modules, and the decisions: `DETAILS.md`.

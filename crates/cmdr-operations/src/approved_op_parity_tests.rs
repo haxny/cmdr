@@ -50,7 +50,7 @@ struct RunOutcome {
 fn bind_all(sources: &[PathBuf]) -> ExpectedSources {
     ExpectedSources::new(sources.iter().map(|source| {
         (
-            source.clone(),
+            crate::testing::app_path_of(source),
             SourceFingerprint::capture_local(source).expect("the fixture source is stat-able"),
         )
     }))
@@ -476,8 +476,8 @@ async fn a_bound_cross_volume_copy_skips_the_source_that_changed_while_it_waited
     let mut entries = Vec::new();
     for path in [&reviewed, &stale] {
         entries.push((
-            path.clone(),
-            SourceFingerprint::capture_remote(source.as_ref(), path)
+            crate::testing::app_path_of(path),
+            SourceFingerprint::capture_remote(source.as_ref(), &crate::testing::app_path_of(path))
                 .await
                 .expect("capture"),
         ));

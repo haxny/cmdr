@@ -44,8 +44,10 @@ import {
   onOpenWithCopyRefused,
   onOpenWithNoPlainPath,
   onOpenWithNotOnThisMac,
+  onNativePickerRefused,
   retryOpenWith,
 } from '#lib/tauri-commands/index.js'
+import { showPickerRefusedToast } from '#lib/updates/picker-refused.js'
 import type {
   OpenWithCopyLaunched,
   OpenWithCopyRefusal,
@@ -79,12 +81,15 @@ export async function startOpenWithCopyBridge(getExplorer: () => ExplorerAPI | u
   const unlistenLaunched = await onOpenWithCopyLaunched(raiseLaunchedNotice)
   const unlistenNotOnThisMac = await onOpenWithNotOnThisMac(raiseNotOnThisMacNotice)
   const unlistenNoPlainPath = await onOpenWithNoPlainPath(raiseNoPlainPathNotice)
+  // "Other…"'s picker never appeared: a restart onto the installed update fixes it.
+  const unlistenPickerRefused = await onNativePickerRefused(showPickerRefusedToast)
   log.debug('Open-with copy notice bridge mounted')
   return () => {
     unlistenRefused()
     unlistenLaunched()
     unlistenNotOnThisMac()
     unlistenNoPlainPath()
+    unlistenPickerRefused()
   }
 }
 
@@ -137,7 +142,7 @@ function raiseLaunchedNotice({ fileName, appName, copyCount }: OpenWithCopyLaunc
 function handleRefused(payload: OpenWithCopyRefused, getExplorer: () => ExplorerAPI | undefined): void {
   const { reason, unlock } = payload
   if (reason.kind !== 'needsPassword') {
-    raiseWordedNotice({ ...payload, reason })
+    raiseNotice({ ...payload, reason })
     return
   }
   const explorer = getExplorer()
@@ -177,17 +182,7 @@ async function retryLaunch({ retryId, path }: OpenWithUnlock): Promise<void> {
   }
 }
 
-/**
- * Toasts why a copy-out refused. Also what an Enter on an archive entry shows
- * (`pane/archive-entry-open.ts`): that launch parks no retry, so a locked container's
- * refusal has no prompt to raise and is worded like an unreadable archive.
- */
-export function raiseNotice(payload: OpenWithCopyRefused): void {
-  const { reason } = payload
-  raiseWordedNotice({ ...payload, reason: reason.kind === 'needsPassword' ? { kind: 'archiveUnreadable' } : reason })
-}
-
-function raiseWordedNotice(payload: WordedNotice): void {
+function raiseNotice(payload: WordedNotice): void {
   log.info('Open with {appName} didn’t launch: couldn’t copy {fileName} out ({reason})', {
     appName: payload.appName,
     fileName: payload.fileName,

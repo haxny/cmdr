@@ -19,7 +19,8 @@ Per-file inventory for the route. Locate symbols via `codegraph_search`; this is
 - **`ViewerRow.svelte`**: one rendered ROW: the gutter number (only where a line starts), the text split into
   search-highlight and selection spans, and the continuation marker. See § "Rows, not lines".
 - **`RawByteView.svelte` / `raw-byte-view.ts`**: bounded raw-byte window, fixed-width binary and hex formatting, and a
-  scaled scrollbar for huge files. `viewer-view-mode.ts` maps the unmodified `1` / `2` / `3` keys.
+  scaled scrollbar for huge files. It takes a reader, not a session, so the compare window's byte pane reuses it.
+  `viewer-view-mode.ts` maps the unmodified `1` / `2` / `3` keys.
 - Composables: **`viewer-scroll`** (virtual scroll: geometry and the row store), **`viewer-row-fetch`** (the fetch walk
   `viewer-scroll` creates and delegates to), **`viewer-search`** (start/poll/cancel/navigate, regex projection),
   **`viewer-line-heights`** (word-wrap height map via DOM measurement, FullLoad only), **`viewer-text-width`**
@@ -252,6 +253,15 @@ archive and device files; an image/PDF media session can therefore show its orig
 without another pull. Switching from rendered media to Text still uses the existing forced-text reopen, and its matching
 teardown.
 
+`RawByteView` props: `readBytes` (the byte source; the viewer passes `viewerGetBytes` on its session), `fileName`,
+`totalBytes`, `mode`, `initialOffset`, and `onOffsetChange` (user scrolls only). A compare passes `readCompared` in
+`readBytes`' place (one or the other, by type): it answers the bytes plus Rust's `differs` bitmask over them
+(`compare_get_byte_pair`), and the view renders per-byte cells (`formatRawRowCells`), marking each byte the mask sets
+(the other file lacks it or holds another) with the `differs` class (the text diff's modified tint,
+`--color-diff-modified-inline-bg`, plus an underline, never color alone). Without it, rows render as plain strings, with
+no per-byte cost. `scrollToOffset(offset)` is the exported programmatic jump (top row plus scrollbar, scaled-scroll
+aware); it deliberately skips `onOffsetChange`, so two views relaying each other can't echo.
+
 `RawByteView` reads only the visible rows plus 16 rows on either side. A request carries at most 64 KiB; a newer scroll
 or mode change discards its late answer. The last chunk that arrived stays rendered at its own position until the next
 one lands, so a scroll never blanks the view for an IPC round trip. The DOM spacer stops at 8 million pixels, then maps
@@ -410,8 +420,10 @@ logical coordinates, independent of which lines happen to be rendered.
   spans with selection bounds and emits non-overlapping `LineSegment`s tagged `highlight` / `active` / `selected`. The
   template renders each segment as a `<mark>` (search) or `<span class="selected">` or plain text.
 - **Visual collision**: when a search hit and the selection overlap on the same span, search wins on the background
-  (`var(--color-highlight)`) and selection wins on the foreground (`var(--color-selection-fg)`, gold). Matches the
-  "selected = gold" language from the file list (design-system.md § File list).
+  (`var(--color-highlight)`) and selection wins on the foreground (`var(--color-viewer-selection-fg)`, the marked red).
+  Matches the "marked = red" language from the file list (design-system.md § File list). The viewer has its own token
+  because it sits on the window, where a theme with panes colored apart needs a different red
+  (`crates/cmdr-theme/DETAILS.md` § Completion).
 - **Words come from `viewer-word.ts`**, the ONE caller of `Intl.Segmenter`'s word granularity: `findWordBoundsAt` for
   the word under a double-click, `findWordEndAfter` / `findWordStartBefore` for the next boundary in either direction
   (Option+Shift+Arrow). `Intl.Segmenter` gives the boundaries and `isWordSegment()` decides which segments are words, so

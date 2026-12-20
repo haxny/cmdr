@@ -63,8 +63,13 @@ pub const VIEW_ZOOM_150_ID: &str = "view_zoom_150";
 pub const VIEW_ZOOM_IN_ID: &str = "view_zoom_in";
 pub const VIEW_ZOOM_OUT_ID: &str = "view_zoom_out";
 pub const OPEN_ID: &str = "open";
+/// The file context menu's "Browse inside", beside Open on an archive. No menu-bar twin.
+pub const BROWSE_INSIDE_ID: &str = "browse_inside";
+/// The file context menu's "Open in default app", beside Open on an archive. No menu-bar twin.
+pub const OPEN_IN_DEFAULT_APP_ID: &str = "open_in_default_app";
 pub const EDIT_ID: &str = "edit";
 pub const FILE_VIEW_ID: &str = "file_view";
+pub const FILE_COMPARE_BY_CONTENT_ID: &str = "file_compare_by_content";
 pub const FILE_COPY_ID: &str = "file_copy";
 pub const FILE_MOVE_ID: &str = "file_move";
 pub const FILE_DUPLICATE_ID: &str = "file_duplicate";
@@ -100,8 +105,9 @@ pub const RENAME_ID: &str = "rename";
 pub const MULTI_RENAME_ID: &str = "multi_rename";
 /// Menu item ID for Edit tags (File menu, ⌘⇧E; fork, does nothing with the tag editor setting off).
 pub const EDIT_TAGS_ID: &str = "edit_tags";
-/// Menu item ID for Synchronize folders (File menu, ⇧F12): TC's Synchronize dirs, on the key TC users bind it to.
-pub const SYNC_FOLDERS_ID: &str = "sync_folders";
+
+/// Menu item ID for Synchronize folders (File menu, ⌥⇧F5).
+pub const SYNCHRONIZE_FOLDERS_ID: &str = "synchronize_folders";
 pub const SELECT_ALL_ID: &str = "select_all_files";
 pub const DESELECT_ALL_ID: &str = "deselect_all";
 /// "Select all of the same kind". Its label is rewritten from the focused pane's cursor row
@@ -171,6 +177,10 @@ pub const MEDIA_INDEX_REMOVE_FOLDER_ID: &str = "media_index_remove_folder";
 /// `MenuState.context`, not the focused-pane selection a command would use.
 #[cfg(target_os = "macos")]
 pub const TAG_COLOR_ID_PREFIX: &str = "tag-color:";
+
+/// Edit > Undo: a focused text field's own text undo, else the operation log, ❌ never a file
+/// undo by itself (`edit.undo`). Custom, not AppKit's predefined Undo, so ⌘Z can reach the log.
+pub const EDIT_UNDO_ID: &str = "edit_undo";
 
 /// Menu item IDs for clipboard operations (Edit menu).
 pub const EDIT_CUT_ID: &str = "edit_cut";
@@ -452,9 +462,10 @@ pub fn menu_id_to_command(menu_id: &str) -> Option<(&'static str, CommandScope)>
         PIN_TAB_MENU_ID => Some(("tab.togglePin", CommandScope::FileScoped)),
         CLOSE_OTHER_TABS_ID => Some(("tab.closeOthers", CommandScope::FileScoped)),
 
-        // Edit actions: cut/copy/paste (and select_all_files below) are handled specially in
+        // Edit actions: undo/cut/copy/paste (and select_all_files below) are handled specially in
         // on_menu_event (native responder chain for non-main windows, execute-command for the
         // main window). They're still listed here for command_id_to_menu_id reverse lookups.
+        EDIT_UNDO_ID => Some(("edit.undo", CommandScope::App)),
         EDIT_CUT_ID => Some(("edit.cut", CommandScope::App)),
         EDIT_COPY_ID => Some(("edit.copy", CommandScope::App)),
         EDIT_PASTE_ID => Some(("edit.paste", CommandScope::App)),
@@ -462,12 +473,15 @@ pub fn menu_id_to_command(menu_id: &str) -> Option<(&'static str, CommandScope)>
 
         // File operations (file-scoped)
         OPEN_ID => Some(("nav.open", CommandScope::FileScoped)),
+        BROWSE_INSIDE_ID => Some(("nav.browseInside", CommandScope::FileScoped)),
+        OPEN_IN_DEFAULT_APP_ID => Some(("nav.openInDefaultApp", CommandScope::FileScoped)),
         RENAME_ID => Some(("file.rename", CommandScope::FileScoped)),
         MULTI_RENAME_ID => Some(("file.multiRename", CommandScope::FileScoped)),
         EDIT_TAGS_ID => Some(("file.editTags", CommandScope::FileScoped)),
-        SYNC_FOLDERS_ID => Some(("sync.openDialog", CommandScope::FileScoped)),
+        SYNCHRONIZE_FOLDERS_ID => Some(("file.synchronizeFolders", CommandScope::FileScoped)),
         EDIT_ID => Some(("file.edit", CommandScope::FileScoped)),
         FILE_VIEW_ID => Some(("file.view", CommandScope::FileScoped)),
+        FILE_COMPARE_BY_CONTENT_ID => Some(("file.compareByContent", CommandScope::FileScoped)),
         FILE_COPY_ID => Some(("file.copy", CommandScope::FileScoped)),
         FILE_MOVE_ID => Some(("file.move", CommandScope::FileScoped)),
         FILE_DUPLICATE_ID => Some(("file.duplicate", CommandScope::FileScoped)),
@@ -583,9 +597,10 @@ pub fn command_id_to_menu_id(command_id: &str) -> Option<&'static str> {
         "file.rename" => Some(RENAME_ID),
         "file.multiRename" => Some(MULTI_RENAME_ID),
         "file.editTags" => Some(EDIT_TAGS_ID),
-        "sync.openDialog" => Some(SYNC_FOLDERS_ID),
+        "file.synchronizeFolders" => Some(SYNCHRONIZE_FOLDERS_ID),
         "file.edit" => Some(EDIT_ID),
         "file.view" => Some(FILE_VIEW_ID),
+        "file.compareByContent" => Some(FILE_COMPARE_BY_CONTENT_ID),
         "file.copy" => Some(FILE_COPY_ID),
         "file.move" => Some(FILE_MOVE_ID),
         "file.duplicate" => Some(FILE_DUPLICATE_ID),
@@ -616,6 +631,7 @@ pub fn command_id_to_menu_id(command_id: &str) -> Option<&'static str> {
         "view.zoom.set150" => Some(VIEW_ZOOM_150_ID),
         "view.zoom.in" => Some(VIEW_ZOOM_IN_ID),
         "view.zoom.out" => Some(VIEW_ZOOM_OUT_ID),
+        "edit.undo" => Some(EDIT_UNDO_ID),
         "edit.cut" => Some(EDIT_CUT_ID),
         "edit.copy" => Some(EDIT_COPY_ID),
         "edit.paste" => Some(EDIT_PASTE_ID),

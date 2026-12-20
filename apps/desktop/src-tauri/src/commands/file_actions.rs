@@ -13,7 +13,6 @@ use tokio::time::Duration;
 use crate::file_system::default_app::OpenPathError;
 use crate::file_system::get_info::GetInfoError;
 use crate::file_system::google_drive::DriveItemLinks;
-use crate::file_system::open_rules::OpenWithAppOutcome;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 use crate::file_system::terminal::{OpenTerminalError, OpenTerminalOutcome, TerminalAppList};
 #[cfg(any(target_os = "macos", target_os = "windows"))]
@@ -21,10 +20,6 @@ use crate::file_system::text_editor::TextEditorList;
 use crate::file_system::text_editor::{EditorOpenReport, OpenInEditorError};
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 use cmdr_fs::deadline::{TimedOut, blocking_typed_result_with_timeout, blocking_with_timeout_flag};
-
-/// Launching is one LaunchServices lookup plus one hand-off; the wait is for the lookup.
-#[cfg(target_os = "macos")]
-const OPEN_WITH_APP_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// Listing terminals is a handful of installed-app lookups and icon reads.
 /// Generous enough for a custom pick sitting on a slow mount, short enough that the
@@ -58,7 +53,7 @@ pub async fn reveal_in_file_manager(path: String) -> Result<(), RevealError> {
     platform::reveal_in_file_manager(path).await
 }
 
-pub use platform::{RevealError, TrashView};
+pub use platform::{OpenRoutedError, RevealError, TrashView};
 
 /// Opens the trash of `path`'s drive in the OS's own file manager, where that trash is a view
 /// no pane lists (Windows' Recycle Bin, in File Explorer): `NoView` elsewhere and on a drive
@@ -152,62 +147,30 @@ pub async fn open_path(path: String, volume_id: Option<String>) -> Result<(), Op
     crate::file_system::default_app::open_with_default_app(path, volume_id).await
 }
 
-/// Opens a file in the app a person pinned to its file type.
-///
-/// `app_choice` is a bundle id or an absolute `.app` path. A pinned app that is
-/// gone falls back to the system default and answers `AppMissingOpenedDefault`,
-/// so the frontend can say so. A launch error answers `NotOpened`; a missed
-/// deadline answers `TimedOut` (the launch may still land, so no second opener).
-/// The `playwright-e2e` build records the file into `crate::open_mock` instead of launching.
+/// [`open_path`] past Cmdr's open rules: the system's default app, whatever a rule says. Backs
+/// the "Open in {app}" button on the toast that says a rule's app is gone (`ruleAppMissing`).
+/// Off macOS, where no rules apply, it's `open_path`.
 #[tauri::command]
 #[specta::specta]
-#[cfg(target_os = "macos")]
-pub async fn open_path_with_app(path: String, app_choice: String) -> OpenWithAppOutcome {
-    let launched = blocking_with_timeout_flag(OPEN_WITH_APP_TIMEOUT, OpenWithAppOutcome::NotOpened, move || {
-        crate::file_system::open_rules::open_with_pinned_app(&path, &app_choice)
-    })
-    .await;
-    if launched.timed_out {
-        // The launch isn't cancelled and may still fire, so the frontend must not open the file again.
-        log::warn!(target: "file_actions", "open_path_with_app missed its deadline");
-        return OpenWithAppOutcome::TimedOut;
-    }
-    launched.data
+pub async fn open_path_ignoring_rules(path: String, volume_id: Option<String>) -> Result<(), OpenPathError> {
+    crate::file_system::default_app::open_with_default_app_ignoring_rules(path, volume_id).await
 }
 
-/// Opens a file inside an archive (a row only a route serves) in its pinned or default app.
+/// Opens a file inside an archive (a row only a route serves) in its default app.
 ///
 /// The inner path doesn't exist on disk, so this pulls a read-only copy first, with the
-/// "Open with" machinery, and launches the copy: in the app `app_choice` names (an open
-/// rule), else in the system default. A pull that can't finish (too big, an encrypted or
-/// damaged archive) launches nothing and answers the typed `OpenWithCopyRefused` the
-/// frontend words as a toast. macOS only; elsewhere nothing launches (`platform/`).
+/// "Open with" machinery, and opens the copy as `open_path` would (so an open rule's app wins).
+/// A pull that can't finish (too big, an encrypted or damaged archive) launches nothing and answers
+/// `CopyRefused`, which the frontend words as a toast; a failed open answers `Open` with the same
+/// refusals as `open_path`. macOS only; elsewhere nothing launches (`platform/`).
 #[tauri::command]
 #[specta::specta]
-pub async fn open_routed_file(
-    app: AppHandle,
-    path: String,
-    app_choice: Option<String>,
-) -> Result<OpenWithAppOutcome, crate::file_viewer::open_with_extract::OpenWithCopyRefused> {
-    platform::open_routed_file(app, path, app_choice).await
-}
-
-/// Off macOS there are no pinned apps: the system opener decides, as `open_path` does.
-#[tauri::command]
-#[specta::specta]
-#[cfg(any(target_os = "linux", target_os = "windows"))]
-pub fn open_path_with_app(path: String, _app_choice: String) -> OpenWithAppOutcome {
-    match open_path(path) {
-        Ok(()) => OpenWithAppOutcome::Opened,
-        Err(detail) => {
-            log::warn!(target: "file_actions", "open_path_with_app fallback failed: {detail}");
-            OpenWithAppOutcome::NotOpened
-        }
-    }
+pub async fn open_routed_file(app: AppHandle, path: String) -> Result<(), OpenRoutedError> {
+    platform::open_routed_file(app, path).await
 }
 
 /// E2E: the paths `open_path` recorded (oldest first), so a spec can assert that
-/// "Open with default app" launched the right file. Never touches the OS.
+/// the "Open in {app}" button launched the right file. Never touches the OS.
 #[tauri::command]
 #[specta::specta]
 #[cfg(feature = "playwright-e2e")]
@@ -288,23 +251,36 @@ pub fn terminal_app_display_name(app_choice: String) -> Option<String> {
 }
 
 /// The name of the app a file opens in by default, for the "Opening in …" toast that
-/// Enter and double-click raise.
+/// Enter and double-click raise, and the missing-app toast's "Open in …" button.
 ///
-/// Asked by the file's extension only (`macos_icons::default_app_path_for_extension`),
-/// so a file on a slow share answers as fast as a local one. `None` when the file has
-/// no extension, nothing claims it, or the lookup overran: the toast then words its
-/// nameless variant.
+/// Unless `ignore_rules`, an open rule for the file's extension answers first: its app's name,
+/// or `None` when that app is gone (the open then refuses with `ruleAppMissing`, whose toast
+/// replaces this one). With `ignore_rules`, or with no rule, the OS's default answers, asked by
+/// the file's extension only
+/// (`macos_icons::default_app_path_for_extension`), so a file on a slow share answers as fast
+/// as a local one. `None` when the file has no extension, nothing claims it, or the lookup
+/// overran: the toast then words its nameless variant.
 #[tauri::command]
 #[specta::specta]
 #[cfg(target_os = "macos")]
-pub async fn default_app_name(path: String) -> Option<String> {
+pub async fn default_app_name(path: String, ignore_rules: bool) -> Option<String> {
+    use crate::file_system::open_rules::{RuleOpen, host::rule_open_for};
+
     blocking_with_timeout_flag(DEFAULT_APP_NAME_TIMEOUT, None, move || {
-        let ext = crate::commands::wire_path::native(&path)
-            .ok()?
-            .extension()?
-            .to_str()?
-            .to_owned();
-        let app_path = crate::macos_icons::default_app_path_for_extension(&ext)?;
+        let rule = if ignore_rules {
+            RuleOpen::NoRule
+        } else {
+            rule_open_for(&path)
+        };
+        let app_path = match rule {
+            RuleOpen::App(app_path) => app_path,
+            RuleOpen::Missing { .. } => return None,
+            RuleOpen::NoRule => {
+                let native = crate::commands::wire_path::native(&path).ok()?;
+                let ext = native.extension()?.to_str()?.to_owned();
+                crate::macos_icons::default_app_path_for_extension(&ext)?
+            }
+        };
         Some(crate::file_system::open_with::read_app_display_name(&app_path))
     })
     .await

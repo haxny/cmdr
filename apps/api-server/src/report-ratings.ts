@@ -17,7 +17,8 @@
  *     Rating: Severity=<Critical|High|Medium|Low|none> Impact=<High|Medium|Low> Size=<XS|S|M|L|XL>
  *
  * Fixed order, single spaces, case-sensitive, nothing before or after. `Severity=none` clears the
- * field (cards that aren't bugs). Anything else is rejected, never guessed at.
+ * field (cards that aren't bugs). `Size=done` (or `none`) sets Severity and Impact and leaves Size
+ * unset: the work was already finished when triaged. The triage prompt asks for a real size anyway. Anything else is rejected, never guessed at.
  *
  * ## Which comments count
  *
@@ -29,12 +30,19 @@
  *
  * ## Failure is loud, and retried
  *
- * A comment that can't be applied (a malformed line, an unknown option, a card not on the board yet)
- * becomes a `board-rating-failed` ops event in the next digest, at most once a day per comment, and
- * is retried every tick. A failed GitHub call throws, so `runCronJob` raises the alarm.
+ * A comment that can't be applied (a malformed line, an unknown option, an OPEN card not on the
+ * board yet) becomes a `board-rating-failed` ops event in the next digest, at most once a day per comment, and
+ * is retried every tick. A card that is closed (or deleted) and not on the board is settled instead:
+ * closed cards leave the board, so there's nothing to rate and nothing to alert about. A failed GitHub call throws, so `runCronJob` raises the alarm.
  */
 
-import { listCommentsUpdatedSince, resolveIssueTarget, type CardComment } from './github-issues'
+import {
+  listCommentsUpdatedSince,
+  readIssueState,
+  resolveIssueTarget,
+  type CardComment,
+  type IssueTarget,
+} from './github-issues'
 import { recordOpsEvent } from './ops-events'
 import {
   listBoardItemsForRepo,
@@ -54,6 +62,8 @@ export const TRIAGE_COMMENT_MARKER = '<!-- cmdr:triage -->'
 export const SEVERITY_OPTIONS = ['Critical', 'High', 'Medium', 'Low'] as const
 export const IMPACT_OPTIONS = ['High', 'Medium', 'Low'] as const
 export const SIZE_OPTIONS = ['XS', 'S', 'M', 'L', 'XL'] as const
+/** Size words meaning "nothing to estimate" (the work was already done), so a closed card still gets its Severity and Impact. */
+export const NO_SIZE_WORDS = ['done', 'none'] as const
 
 export type Severity = (typeof SEVERITY_OPTIONS)[number]
 export type Impact = (typeof IMPACT_OPTIONS)[number]
@@ -63,7 +73,8 @@ export interface CardRating {
   /** Null clears the field: Severity is for bugs and security issues only. */
   severity: Severity | null
   impact: Impact
-  size: Size
+  /** Null leaves the field unset: the triaged work was already done, so there's no size to estimate. */
+  size: Size | null
 }
 
 export type RatingParse =
@@ -81,6 +92,13 @@ const LOOKS_LIKE_RATING = /^[\W_]*rating\b/i
 
 function isOneOf<T extends string>(options: readonly T[], value: string): value is T {
   return (options as readonly string[]).includes(value)
+}
+
+/** A real size, no size (null), or neither. */
+function parseSize(word: string): { size: Size | null } | 'invalid' {
+  if (isOneOf(SIZE_OPTIONS, word)) return { size: word }
+  if (isOneOf(NO_SIZE_WORDS, word)) return { size: null }
+  return 'invalid'
 }
 
 /** Read the `Rating:` line off a triage comment. Strict: see the module comment for the grammar. */
@@ -110,10 +128,18 @@ export function parseRatingLine(body: string): RatingParse {
   if (!isOneOf(IMPACT_OPTIONS, impact)) {
     return { kind: 'invalid', reason: `Impact "${impact}" isn't one of ${IMPACT_OPTIONS.join(', ')}` }
   }
-  if (!isOneOf(SIZE_OPTIONS, size)) {
-    return { kind: 'invalid', reason: `Size "${size}" isn't one of ${SIZE_OPTIONS.join(', ')}` }
+  const parsedSize = parseSize(size)
+  if (parsedSize === 'invalid') {
+    return {
+      kind: 'invalid',
+      reason: `Size "${size}" isn't one of ${SIZE_OPTIONS.join(', ')}, ${NO_SIZE_WORDS.join(', ')}`,
+    }
   }
-  return { kind: 'valid', rating: { severity: severity === 'none' ? null : severity, impact, size }, line }
+  return {
+    kind: 'valid',
+    rating: { severity: severity === 'none' ? null : severity, impact, size: parsedSize.size },
+    line,
+  }
 }
 
 /**
@@ -168,8 +194,10 @@ export async function applyCardRatings(env: Bindings, now = new Date()): Promise
     const layout = await readBoardLayout(board)
     const items = await listBoardItemsForRepo(board, layout, `${issues.owner}/${issues.repo}`)
     for (const entry of due) {
-      const outcome = await applyOne(board, layout, items, entry)
-      if (outcome === 'applied') await recordApplied(db, entry, now.toISOString())
+      const outcome = await applyOne(board, issues, layout, items, entry)
+      if (outcome === 'applied') await recordApplied(db, entry, now.toISOString(), 'is now')
+      else if (outcome === 'settled')
+        await recordApplied(db, entry, now.toISOString(), 'is closed and off the board, so settled as')
       else if (outcome === 'refused') failedWrites++
       else problems.push({ comment: entry.comment, reason: outcome.reason })
     }
@@ -222,12 +250,18 @@ async function sortComments(
 /** Set one card's fields. `refused` is GitHub saying no, which throws later; a problem is ours to report. */
 async function applyOne(
   board: BoardTarget,
+  issues: IssueTarget,
   layout: BoardLayout,
   items: Map<number, string>,
   entry: DueRating,
-): Promise<'applied' | 'refused' | { reason: string }> {
+): Promise<'applied' | 'settled' | 'refused' | { reason: string }> {
   const itemId = items.get(entry.comment.issueNumber)
-  if (!itemId) return { reason: "the card isn't on the board (yet)" }
+  if (!itemId) {
+    // Closed cards leave the board, so only an open card missing from it is a problem.
+    const state = await readIssueState(issues, entry.comment.issueNumber)
+    if (state === 'open') return { reason: "the card isn't on the board (yet)" }
+    return 'settled'
+  }
   const values = fieldValues(layout, entry.rating)
   if (typeof values === 'string') return { reason: values }
   return (await setItemFields(board, itemId, values)) ? 'applied' : 'refused'
@@ -245,7 +279,8 @@ function fieldValues(layout: BoardLayout, rating: CardRating): ItemFieldValue[] 
     const field = layout.fields.get(name)
     if (!field) return `the board has no single-select ${name} field`
     if (option === null) {
-      values.push({ fieldId: field.id, optionId: null })
+      // Severity=none clears; no size leaves whatever is there alone.
+      if (name !== 'Size') values.push({ fieldId: field.id, optionId: null })
       continue
     }
     const optionId = field.options.get(option)
@@ -262,7 +297,7 @@ async function readRow(db: D1Database, commentId: number): Promise<RatingRow | n
     .first<RatingRow>()
 }
 
-async function recordApplied(db: D1Database, entry: DueRating, at: string): Promise<void> {
+async function recordApplied(db: D1Database, entry: DueRating, at: string, verb: string): Promise<void> {
   await db
     .prepare(
       `INSERT INTO card_ratings (comment_id, issue_number, applied_rating, applied_at) VALUES (?1, ?2, ?3, ?4)
@@ -271,7 +306,7 @@ async function recordApplied(db: D1Database, entry: DueRating, at: string): Prom
     )
     .bind(entry.comment.id, entry.comment.issueNumber, entry.line, at)
     .run()
-  console.log(`Card ratings: #${String(entry.comment.issueNumber)} is now ${entry.line}`)
+  console.log(`Card ratings: #${String(entry.comment.issueNumber)} ${verb} ${entry.line}`)
 }
 
 /**

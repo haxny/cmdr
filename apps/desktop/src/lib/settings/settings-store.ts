@@ -234,6 +234,11 @@ async function initializeSettingsRestricted(): Promise<void> {
       'appearance.language': snapshot.appearanceLanguage,
       // The viewer draws its menu bar, or a main-menu button where the user hid it (off macOS).
       'appearance.menuBar': snapshot.appearanceMenuBar,
+      // The compare window opens with its four title-bar options as the person last left them.
+      'compare.ignoreWhitespace': snapshot.compareIgnoreWhitespace,
+      'compare.ignoreLineEndings': snapshot.compareIgnoreLineEndings,
+      'compare.showAllLines': snapshot.compareShowAllLines,
+      'compare.alignChanges': snapshot.compareAlignChanges,
     }
     for (const [id, value] of Object.entries(mapped)) {
       if (value == null) continue // not persisted: registry default applies
@@ -433,21 +438,12 @@ function applyPolicyChange({ previous, next }: ManagedPolicyChange): void {
  * them too. If you add a setting whose shape neither branch settles, narrow the
  * comparison further rather than dropping the guard.
  */
-function isPlainObject(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null && !Array.isArray(v)
-}
-
 function isUnchanged(cached: unknown, value: unknown): boolean {
   if (cached === value) return true
   // Order-sensitive on purpose: these lists render in the order they're stored,
   // so a reorder is a real change.
   if (Array.isArray(cached) && Array.isArray(value)) {
     return cached.length === value.length && cached.every((entry, at) => entry === value[at])
-  }
-  // String maps (open rules) arrive fresh too; order doesn't matter for a map.
-  if (isPlainObject(cached) && isPlainObject(value)) {
-    const keys = Object.keys(cached)
-    return keys.length === Object.keys(value).length && keys.every((k) => cached[k] === value[k])
   }
   return false
 }

@@ -26,7 +26,6 @@
     import { onMount, onDestroy } from 'svelte'
     import { getSetting, onSpecificSettingChange } from '#lib/settings/index.js'
     import { showFileContextMenu, type HistoryEntry, type SearchResultEntry } from '#lib/tauri-commands/index.js'
-    import { contextMenuRuleApp } from '#lib/file-explorer/pane/open-rules-setting.js'
     import { searchDialogRowMenuFacts } from './search-hit-menu'
     import { contextMenuSizeBytes, contextMenuSizeText } from '#lib/file-explorer/selection/context-menu-target.js'
     import { boundShortcuts } from '#lib/shortcuts/index.js'
@@ -243,9 +242,6 @@
             searchDialogRowMenuFacts(entry),
             { sizeText: contextMenuSizeText(contextMenuSizeBytes([entry])) },
             boundShortcuts(),
-            null,
-            null,
-            entry.isDirectory ? null : contextMenuRuleApp(entry.name),
         ).catch(() => {
             // Silent: a missing menu is preferable to a stuck dialog.
         })

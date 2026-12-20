@@ -1,10 +1,9 @@
 //! Tests for the archive kind: the `.zip` itself, a directory inside it, a file inside it
 //! (read through the bounded temp), encryption and cap refusals, and connected remote files.
 
-#![cfg(unix)] // POSIX-only cells: `LocalPosixVolume`, modes, inodes, `libc`, or `std::os::unix` (windows-port plan, task 35 and #1225).
+#![cfg(unix)] // POSIX-only cells: `LocalPosixVolume`, modes, inodes, `libc`, or `std::os::unix` (windows-port plan, task 35).
 
 use cmdr_fs::app_path::AppPath;
-use cmdr_fs::app_path::BridgedPath;
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
@@ -85,7 +84,7 @@ fn use_unsupported_compression_method(bytes: &mut [u8]) {
 fn inspect(path: &Path) -> FileRow {
     ensure_root_volume();
     inspect_path(
-        crate::test_support::native_app_path(path).as_str(),
+        &crate::test_support::native_app_path(path).wire(),
         &TextAsk::Window(WindowOpts::default()),
         &AtomicBool::new(false),
     )
@@ -95,11 +94,11 @@ fn inspect(path: &Path) -> FileRow {
 /// the temp and shrink the cap.
 fn inspect_extracting_to(path: &Path, extract_dir: &Path, cap: u64) -> FileRow {
     ensure_root_volume();
-    let extract = |requested: &Path, volume_id: &str, _cancel: &AtomicBool| {
+    let extract = |requested: &AppPath, volume_id: &str, _cancel: &AtomicBool| {
         extract_if_routed_with(requested, volume_id, extract_dir, cap)
     };
     inspect_path_with(
-        crate::test_support::native_app_path(path).as_str(),
+        &crate::test_support::native_app_path(path).wire(),
         &TextAsk::Window(WindowOpts::default()),
         &AtomicBool::new(false),
         &extract,
@@ -453,7 +452,8 @@ fn a_file_on_a_connected_remote_volume_is_inspected_through_its_stream() {
     .expect("seed remote file");
     let _registration = TestVolumeRegistration::install("inspect-file-remote", Arc::new(volume));
 
-    let row = inspect(&crate::app_text::as_std_path_text(&path));
+    ensure_root_volume();
+    let row = inspect_path(&path, &TextAsk::Window(WindowOpts::default()), &AtomicBool::new(false));
 
     let text = match &file_of(&row).content {
         Content::Text(text) => text,
@@ -466,7 +466,7 @@ fn a_file_on_a_connected_remote_volume_is_inspected_through_its_stream() {
 }
 
 struct OsVisibleRemote {
-    root: BridgedPath,
+    root: cmdr_fs::app_path::AppPathBuf,
 }
 
 impl Volume for OsVisibleRemote {
@@ -475,7 +475,7 @@ impl Volume for OsVisibleRemote {
     }
 
     fn root(&self) -> &AppPath {
-        self.root.app()
+        &self.root
     }
 
     fn as_any(&self) -> &dyn std::any::Any {
@@ -511,7 +511,7 @@ fn an_os_visible_remote_path_reads_directly_even_without_local_fs_access() {
     let dir = TestDir::new("inspect_mounted_smb");
     let path = write_bytes(&dir, "notes.txt", b"through the mount\n");
     let volume = OsVisibleRemote {
-        root: BridgedPath::new(dir.to_path_buf()),
+        root: cmdr_fs::testing::app_path_of_native(&dir),
     };
     let _registration = TestVolumeRegistration::install("inspect-mounted-smb", Arc::new(volume));
 

@@ -43,7 +43,7 @@ const cursorCommands = [
 
 /**
  * Whether this keypress is a cursor move, matched on the WHOLE combo. Without it a
- * bare `e.key === 'ArrowDown'` test also fires for `⌘↓` (open), `⌥↓` (go to end), and
+ * bare `e.key === 'ArrowDown'` test also fires for `⌘↓` (browse inside), `⌥↓` (go to end), and
  * every other modifier superset, so the pane would move the cursor on its way to
  * running a completely different command.
  *
@@ -59,7 +59,6 @@ function isCursorKey(event: KeyboardEvent): boolean {
 const forwardCommands = [
   'nav.down',
   'nav.right',
-  'nav.lastInFull',
   'nav.end',
   'nav.pageDown',
 ] as const satisfies readonly CommandId[]

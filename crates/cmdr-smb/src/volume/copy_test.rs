@@ -14,7 +14,6 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::conformance::{BIRTH_SECS, SOURCE_DATE_SECS};
 use cmdr_fs::volume::{ServerCopyProgress, WriteMode};
 use std::ops::ControlFlow;
-use std::path::Path;
 use std::pin::Pin;
 use std::sync::Mutex;
 use std::sync::atomic::AtomicUsize;
@@ -141,7 +140,7 @@ async fn smb_integration_copy_within_lands_byte_for_byte() {
 
     assert_eq!(copied, PAYLOAD as u64);
     assert_eq!(
-        hash_volume_file_at(&vol, &app_at(vol.root(), &to)).await,
+        hash_volume_file(&vol, &app_at(vol.root(), &to)).await,
         hash_bytes(&bytes),
         "the server-side copy must hold exactly the source's bytes"
     );
@@ -199,7 +198,7 @@ async fn smb_integration_copy_within_cancel_leaves_nothing_behind() {
         "a canceled copy must not leave its partial"
     );
     assert_eq!(
-        hash_volume_file_at(&vol, &app_at(vol.root(), &from)).await,
+        hash_volume_file(&vol, &app_at(vol.root(), &from)).await,
         hash_bytes(&bytes)
     );
     ensure_clean(&vol, &dir).await;
@@ -348,8 +347,8 @@ async fn smb_integration_copy_within_matches_what_is_offered() {
 
     cmdr_fs::volume::conformance::assert_copy_within_matches_what_is_offered(
         &vol,
-        Path::new(&from),
-        Path::new(&format!("{dir}/duplicate.txt")),
+        &app_at(vol.root(), &from),
+        &app_at(vol.root(), &format!("{dir}/duplicate.txt")),
     )
     .await;
     ensure_clean(&vol, &dir).await;

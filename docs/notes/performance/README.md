@@ -145,6 +145,15 @@ Rules canonical elsewhere are one line here plus the pointer; the rest are canon
   on open with no rescan: `dir-children-index-2026-09-27.md`.
 - **Space poll**: `statfs` moves an occasional important-usage reading, cutting the main process from ~0.77% to ~0.14%
   of a core at idle: `space-poll-cost-2026-09-27.md`.
+- **Idle debounced watches**: `notify-debouncer-full`'s thread and notify's Windows server thread wait with no timeout
+  while nothing is pending, so an idle watch (pane listings off macOS, Downloads, `.git`, the viewer) wakes nothing,
+  where each woke 20 times a second (30 on Windows). Eight idle watches: 142 context switches a second before, 1 after
+  (macOS, debug build, 2026-12-07): `vendor/notify-debouncer-full/CMDR-PATCH.md`, `vendor/notify/CMDR-PATCH.md`.
+- **The index writer's longest holds on a first index**: a subtree past 2,000 folders aggregates in steps between
+  messages, and an index that started empty pays its ledger without a full rebuild, where a Windows `C:` held the writer
+  42 s and 51 s in one message each (#1499). A 200,212-folder subtree: 2.49 s in one go before, 0.64 s in steps of at
+  most 192 ms after (release, synthetic): `crates/cmdr-index/src/indexing/writer/DETAILS.md` § "A huge subtree is
+  aggregated in steps".
 - **mDNS browse gating**: the browse runs only while something needs it, saving two threads and ~0.055% of a core at
   idle: `mdns-browse-gating-2026-09-27.md`.
 - **Search loop allocations**: the scan no longer allocates per row, every query is 2–10× faster, and the system
@@ -260,6 +269,10 @@ Items that don't move the targets, each tracked in its own issue:
 
 Newest first.
 
+- `compare-diff-speed.md`: Compare by content at its caps (1,000,000 lines a side): where an open's 1.4–2.7 s went (a
+  decode copy, an unsized SipHash map, `similar`'s patience re-hashing every line), the read, keying, and patience
+  rework that brings realistic edits to ~0.2–0.5 s and the peak heap from ~230–310 to ~135–170 MiB, and the bench that
+  measures it.
 - `clip-compute-units-2026-12-03.md`: the CLIP towers under `All` against `CPUAndNeuralEngine` on real images (predict
   and pass throughput, warm query latency, CPU per image, footprint), and the #232 rule that moved them off the GPU.
 - `spotlight-last-used-sample-2026-12-03.md`: what importance's Spotlight "last used" sample costs per pass at caps 100

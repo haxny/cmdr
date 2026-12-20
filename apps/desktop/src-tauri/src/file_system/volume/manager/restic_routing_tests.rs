@@ -1,7 +1,6 @@
 //! The restic route: what it routes, what it leaves on the parent, what a
 //! confirmation costs, and how it orders against the git and archive routes.
-
-#![cfg(unix)] // Windows: #1225 milestone 10c, POSIX fixture paths read in the host flavor (`WrongFlavor`)
+#![cfg(unix)] // Windows: POSIX fixture paths read in the host flavor (`WrongFlavor`), #1899
 
 use super::*;
 use crate::file_system::volume::{InMemoryVolume, VolumeError};
@@ -71,12 +70,15 @@ impl Volume for CountingParent {
 /// browses snapshots builds a real repo with `FixtureRepo`.
 async fn repo_shaped(volume: &InMemoryVolume, root: &Path) {
     volume
-        .create_file(&AppPath::legacy_unchecked(&root.join("config")), b"encrypted")
+        .create_file(
+            &cmdr_operations::testing::app_path_of(&root.join("config")),
+            b"encrypted",
+        )
         .await
         .expect("config");
     for dir in ["data", "index", "keys", "snapshots", "locks"] {
         volume
-            .create_directory(&AppPath::legacy_unchecked(&root.join(dir)))
+            .create_directory(&cmdr_operations::testing::app_path_of(&root.join(dir)))
             .await
             .expect("repo dir");
     }
@@ -106,9 +108,9 @@ async fn the_row_and_every_path_below_it_route_to_the_view() {
         let resolved = manager.resolve("restic-routes-below", &app(&path)).await;
         assert_eq!(resolved.routed, Some(RoutedKind::Restic), "{}", path.display());
         // The path travels through untouched; the view classifies it itself.
-        assert_eq!(*resolved.path.as_std_legacy(), path);
+        assert_eq!(resolved.path, app(&path));
         assert_eq!(
-            &*resolved.volume.expect("the view").root().as_std_legacy(),
+            &*cmdr_operations::testing::std_view(resolved.volume.expect("the view").root()),
             Path::new(VIEW)
         );
     }
@@ -139,7 +141,7 @@ async fn a_non_repo_browse_snapshots_folder_passes_through_for_one_listing() {
     let inner = InMemoryVolume::new("testshare");
     let real = Path::new("/Volumes/testshare/photos/Browse snapshots");
     inner
-        .create_directory(&AppPath::legacy_unchecked(real))
+        .create_directory(&cmdr_operations::testing::app_path_of(real))
         .await
         .expect("a real folder of that name");
     let parent = Arc::new(CountingParent::new(inner));
@@ -159,7 +161,7 @@ async fn a_non_repo_browse_snapshots_folder_passes_through_for_one_listing() {
 #[tokio::test]
 async fn a_repo_the_overlay_met_routes_with_no_confirm_listing() {
     let (manager, parent) = manager_over_a_repo("restic-overlay-seeded").await;
-    wiring::repos().overlay_row("restic-overlay-seeded", Path::new(REPO));
+    wiring::repos().overlay_row("restic-overlay-seeded", &cmdr_fs::testing::app_path_of_wire(REPO));
 
     let resolved = manager.resolve("restic-overlay-seeded", &app(Path::new(VIEW))).await;
     assert_eq!(resolved.routed, Some(RoutedKind::Restic));
@@ -197,7 +199,7 @@ async fn resolve_local_only_routes_on_the_memo_and_never_lists() {
     );
     assert_eq!(parent.listings(), 0, "no confirm listing on the sync path");
 
-    wiring::repos().overlay_row("restic-local-only", Path::new(REPO));
+    wiring::repos().overlay_row("restic-local-only", &cmdr_fs::testing::app_path_of_wire(REPO));
     assert_eq!(
         manager.resolve_local_only("restic-local-only", &app(&inside)).routed,
         Some(RoutedKind::Restic)
@@ -249,7 +251,7 @@ async fn a_repo_below_a_non_repo_browse_snapshots_folder_still_routes() {
         .await;
     assert_eq!(resolved.routed, Some(RoutedKind::Restic));
     assert_eq!(
-        *resolved.volume.expect("the view").root().as_std_legacy(),
+        *cmdr_operations::testing::std_view(resolved.volume.expect("the view").root()),
         repo.join("Browse snapshots")
     );
 }
@@ -320,7 +322,10 @@ async fn a_restic_path_inside_a_git_snapshot_belongs_to_the_portal() {
     );
     crate::file_system::git::wiring::set_virtual_portal_enabled(true);
     let backed_up_repo = dir.join(".git/branches/main/backup");
-    wiring::repos().overlay_row("restic-inside-git", &backed_up_repo);
+    wiring::repos().overlay_row(
+        "restic-inside-git",
+        &cmdr_fs::testing::app_path_of_native(&backed_up_repo),
+    );
 
     let resolved = manager
         .resolve(
@@ -435,11 +440,14 @@ async fn mount_id_for_path_names_the_parent_not_the_view() {
 /// and none of the repo's real files.
 #[test]
 fn the_cheap_gate_covers_the_view_and_nothing_real() {
-    use super::super::path_routes_over_its_parent;
-    assert!(path_routes_over_its_parent(Path::new(VIEW)));
-    assert!(path_routes_over_its_parent(&Path::new(VIEW).join("latest/a.txt")));
-    assert!(!path_routes_over_its_parent(Path::new(REPO)));
-    assert!(!path_routes_over_its_parent(&Path::new(REPO).join("config")));
+    use super::super::app_path_routes_over_its_parent;
+    let at = |path: &Path| cmdr_operations::testing::app_path_of(path);
+    assert!(app_path_routes_over_its_parent(&at(Path::new(VIEW))));
+    assert!(app_path_routes_over_its_parent(&at(
+        &Path::new(VIEW).join("latest/a.txt")
+    )));
+    assert!(!app_path_routes_over_its_parent(&at(Path::new(REPO))));
+    assert!(!app_path_routes_over_its_parent(&at(&Path::new(REPO).join("config"))));
 }
 
 /// End to end: a real repo on the parent, entered through the route, lists its
@@ -452,7 +460,9 @@ async fn entering_the_row_lists_the_snapshots() {
     let inner = InMemoryVolume::new("testshare");
     let fixture = FixtureRepo::init("pw");
     fixture.add_snapshot(SystemTime::UNIX_EPOCH + Duration::from_secs(1_791_000_000), "test-host");
-    fixture.write_into(&inner, Path::new(REPO)).await;
+    fixture
+        .write_into(&inner, &cmdr_fs::testing::app_path_of_wire(REPO))
+        .await;
     let manager = VolumeManager::new();
     manager.register("restic-end-to-end", Arc::new(inner));
 
@@ -466,11 +476,11 @@ async fn entering_the_row_lists_the_snapshots() {
     assert!(unlock(view, "pw").await);
 
     let names: Vec<String> = volume
-        .list_directory(&AppPath::legacy_unchecked(Path::new(VIEW)), None)
+        .list_directory(&cmdr_operations::testing::app_path_of(Path::new(VIEW)), None)
         .await
         .expect("lists the snapshots")
         .into_iter()
-        .map(|entry| entry.name)
+        .map(|entry| entry.name.wire().into_owned())
         .collect();
     assert_eq!(names.len(), 2, "one snapshot plus latest: {names:?}");
     assert!(names.iter().any(|name| name == "latest"), "{names:?}");
@@ -489,7 +499,9 @@ async fn a_repo_on_a_remote_parent_confirms_and_lists_latest() {
     let inner = InMemoryVolume::new("nas").with_root("sftp://nas/");
     let fixture = FixtureRepo::init("pw");
     fixture.add_snapshot(SystemTime::UNIX_EPOCH + Duration::from_secs(1_791_000_000), "test-host");
-    fixture.write_into(&inner, Path::new(REMOTE_REPO)).await;
+    fixture
+        .write_into(&inner, &cmdr_fs::testing::app_path_of_wire(REMOTE_REPO))
+        .await;
     let manager = VolumeManager::new();
     manager.register("restic-remote-parent", Arc::new(inner));
 
@@ -497,7 +509,7 @@ async fn a_repo_on_a_remote_parent_confirms_and_lists_latest() {
     let resolved = manager.resolve("restic-remote-parent", &view_path).await;
     assert_eq!(resolved.routed, Some(RoutedKind::Restic), "the repo confirms");
     let volume = resolved.volume.expect("the view");
-    assert_eq!(volume.root().as_str(), REMOTE_VIEW);
+    assert_eq!(volume.root().wire(), REMOTE_VIEW);
     let view = volume
         .as_any()
         .downcast_ref::<cmdr_restic::ResticVolume>()
@@ -509,7 +521,7 @@ async fn a_repo_on_a_remote_parent_confirms_and_lists_latest() {
         .await
         .expect("lists the snapshots")
         .into_iter()
-        .map(|entry| entry.name)
+        .map(|entry| entry.name.wire().into_owned())
         .collect();
     assert!(names.iter().any(|name| name == "latest"), "{names:?}");
 }
@@ -534,7 +546,9 @@ async fn a_zip_inside_a_snapshot_browses_as_an_archive_over_the_view() {
     let fixture = FixtureRepo::init("pw");
     fixture.backup(&source, SystemTime::UNIX_EPOCH + Duration::from_secs(1_791_000_000));
     let inner = InMemoryVolume::new("testshare");
-    fixture.write_into(&inner, Path::new(REPO)).await;
+    fixture
+        .write_into(&inner, &cmdr_fs::testing::app_path_of_wire(REPO))
+        .await;
     let manager = VolumeManager::new();
     manager.register("restic-zip-browse", Arc::new(inner));
     let view = manager
@@ -563,7 +577,7 @@ async fn a_zip_inside_a_snapshot_browses_as_an_archive_over_the_view() {
     );
     let file = file.volume.expect("the view");
     let meta = file
-        .get_metadata(&AppPath::legacy_unchecked(&zip))
+        .get_metadata(&cmdr_operations::testing::app_path_of(&zip))
         .await
         .expect("the backed-up zip");
     assert!(!meta.is_directory);
@@ -577,32 +591,28 @@ async fn a_zip_inside_a_snapshot_browses_as_an_archive_over_the_view() {
 
     let inside = manager.resolve("restic-zip-browse", &app(zip.join("docs"))).await;
     assert_eq!(inside.routed, Some(RoutedKind::ArchiveInSnapshot));
-    assert_eq!(
-        *inside.path.as_std_legacy(),
-        zip.join("docs"),
-        "the path travels through untouched"
-    );
+    assert_eq!(inside.path, app(zip.join("docs")), "the path travels through untouched");
     let archive = inside.volume.expect("the archive");
     assert!(
         archive.as_any().downcast_ref::<cmdr_archive::ArchiveVolume>().is_some(),
         "an archive volume serves the inside"
     );
     let mut names: Vec<String> = archive
-        .list_directory(&AppPath::legacy_unchecked(&zip), None)
+        .list_directory(&cmdr_operations::testing::app_path_of(&zip), None)
         .await
         .expect("lists the archive's root")
         .into_iter()
-        .map(|entry| entry.name)
+        .map(|entry| entry.name.wire().into_owned())
         .collect();
     names.sort();
     assert_eq!(names, ["docs", "readme.txt"]);
     let notes = archive
-        .list_directory(&AppPath::legacy_unchecked(&zip.join("docs")), None)
+        .list_directory(&cmdr_operations::testing::app_path_of(&zip.join("docs")), None)
         .await
         .expect("lists a folder inside");
-    assert_eq!(notes.iter().map(|e| e.name.as_str()).collect::<Vec<_>>(), ["notes.txt"]);
+    assert_eq!(notes.iter().map(|e| e.name.wire()).collect::<Vec<_>>(), ["notes.txt"]);
     let mut stream = archive
-        .open_read_stream(&AppPath::legacy_unchecked(&zip.join("readme.txt")))
+        .open_read_stream(&cmdr_operations::testing::app_path_of(&zip.join("readme.txt")))
         .await
         .expect("opens an entry");
     let mut bytes = Vec::new();

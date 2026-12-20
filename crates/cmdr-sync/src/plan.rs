@@ -1,481 +1,620 @@
-//! The planner: what each row of the grid does, per mode. Pure and
-//! deterministic; rules and rationale in `DETAILS.md` § Planner.
-
-use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
+//! Turns verdicts into actions: a [`SyncMode`] gives each pair its default
+//! [`PlanAction`], and the user's changes layer on top (`SyncItem::action`; a row
+//! the user changed is one whose `action` isn't its `default_action`). Pure and
+//! wasm-clean.
+//!
+//! - [`default_action`] / [`plan`]: the mode's choice per verdict, for every row.
+//! - [`set_action`]: a person's change, cascading to a folder's subtree.
+//! - [`replan_keeping_changes`]: a mode change that keeps the person's changes.
+//!   [`choices`]: what a row's arrow cycles through.
+//! - `deviation`: how the person's changes break the mode's promise.
+//! - [`acts_whole`]: whether a folder row's copy covers the folder as one item.
+//! - [`summarize`]: the confirmation's groups.
+//!
+//! A mode is a default plan with a promise (`keeps_promise`, the rule every
+//! DEFAULT action keeps and `guards::check` holds them to): `CompareOnly` writes
+//! nothing; `BothWays` copies either way and never deletes; `UpdateRight` copies
+//! left to right, never deletes, and never changes the left; `MirrorRight` makes
+//! the right an exact copy of the left. A type conflict's copy replaces the other
+//! entry, so it counts as a delete.
+//!
+//! A person's change may go past that promise: only the row's own rules refuse it
+//! (`row_allows`: nothing to copy from a side with no entry, no delete of an entry
+//! the comparison couldn't see), and compare-only refuses every pick, since nothing
+//! runs there. `deviation` counts what broke the promise, for the Mode control
+//! and the review.
+//!
+//! Folders (`DETAILS.md` § "Planning a folder"): a folder row's action is the
+//! folder's intent, and setting it cascades to its subtree. A run never deletes
+//! recursively: it deletes each reviewed file and removes a folder only once it's
+//! empty, so a skipped child keeps its folder. A copy is one recursive item only
+//! when [`acts_whole`] says so. A copy pulls its missing folders along: copying a
+//! file into a one-sided folder sets that folder's copy too (replacing an entry of
+//! another kind there).
 
 use serde::{Deserialize, Serialize};
 
-use crate::overrides::refusal;
-use crate::{
-    Category, CompareBy, CompareRules, ContentJob, ContentState, Entry, EntryKey, EntryKind, Rung, Side, Snapshot,
-    SyncCaps, Verdict, classify,
-};
+use crate::model::{ItemId, NodeId, NodeKind, PlanAction, SyncItem, SyncMode, SyncPairs, SyncSide, SyncTree, Verdict};
 
-/// How the two sides should end up. Left is the source in `Update` and `Mirror`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub enum Mode {
-    /// Show the differences, do nothing by default.
+/// The mode's choice for one row, before the user changes anything: its verdict,
+/// and for update its times too. An unknown or pending pair is never a guess:
+/// `Undecided` where the mode would act on it, `Skip` in a mirror (whose run
+/// leaves it). Update copies a pair that `Differs` (by size or content) only when
+/// the left is newer or the times match (`SyncItem::time_order`): ❌ never an older
+/// file over a newer one by default. A newer right, or no time to tell, stays
+/// `Undecided` for the person.
+pub fn default_action(mode: SyncMode, row: &SyncItem) -> PlanAction {
+    use PlanAction::{CopyToLeft, CopyToRight, DeleteRight, Nothing, Skip, Undecided};
+    use Verdict::{ContentPending, Differs, Equal, LeftNewer, LeftOnly, RightNewer, RightOnly, TypeConflict, Unknown};
+    match (mode, row.verdict) {
+        (SyncMode::CompareOnly, _) | (_, Equal) => Nothing,
+        (SyncMode::BothWays, LeftOnly | LeftNewer) => CopyToRight,
+        (SyncMode::BothWays, RightOnly | RightNewer) => CopyToLeft,
+        (SyncMode::BothWays, Differs | TypeConflict | Unknown | ContentPending) => Undecided,
+        (SyncMode::UpdateRight, LeftOnly | LeftNewer) => CopyToRight,
+        (SyncMode::UpdateRight, Differs) => match row.time_order {
+            Some(std::cmp::Ordering::Greater | std::cmp::Ordering::Equal) => CopyToRight,
+            Some(std::cmp::Ordering::Less) | None => Undecided,
+        },
+        (SyncMode::UpdateRight, RightOnly) => Nothing,
+        (SyncMode::UpdateRight, RightNewer) => Skip,
+        (SyncMode::UpdateRight, TypeConflict | Unknown | ContentPending) => Undecided,
+        (SyncMode::MirrorRight, LeftOnly | LeftNewer | RightNewer | Differs | TypeConflict) => CopyToRight,
+        (SyncMode::MirrorRight, RightOnly) => DeleteRight,
+        (SyncMode::MirrorRight, Unknown) => Skip,
+        (SyncMode::MirrorRight, ContentPending) => Undecided,
+    }
+}
+
+/// Fills `default_action` on every row and resets `action` to it. A row under a
+/// type conflict the mode doesn't replace takes that conflict's action
+/// (`Undecided` or `Skip`): its subtree can't be copied into a place the other
+/// side's entry holds.
+pub fn plan(pairs: &mut SyncPairs, mode: SyncMode) {
+    let ids: Vec<ItemId> = pairs.iter().map(|(id, _)| id).collect();
+    // A row's inherited action, by index: its type-conflict ancestor's.
+    let mut inherited: Vec<Option<PlanAction>> = Vec::with_capacity(ids.len());
+    for id in ids {
+        let row = *pairs.get(id);
+        let from_parent = row.parent.and_then(|parent| {
+            let parent_row = pairs.get(parent);
+            inherited[parent.index()].or_else(|| {
+                (parent_row.verdict == Verdict::TypeConflict && !is_copy(parent_row.default_action))
+                    .then_some(parent_row.default_action)
+            })
+        });
+        let action = from_parent.unwrap_or_else(|| default_action(mode, &row));
+        inherited.push(from_parent);
+        let row = pairs.get_mut(id);
+        row.default_action = action;
+        row.action = action;
+    }
+}
+
+/// Why `set_action` left a row as it was. Typed, so the dialog words it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum ActionRefusal {
+    /// The mode only compares: nothing runs, so there's nothing to pick.
     CompareOnly,
-    /// Copy missing and newer files both ways; never removes.
-    BothWays,
-    /// Copy missing and newer files left to right; never removes.
-    Update,
-    /// Make the right side a copy of the left: copies, replaces, and removes on
-    /// the right.
-    Mirror,
+    /// The side the action reads or deletes has no entry here.
+    NoEntry {
+        /// The side without one.
+        side: SyncSide,
+    },
+    /// A delete of a pair the comparison couldn't see into.
+    UnknownEntry,
+    /// `Nothing` and `Undecided` are the plan's words, not choices; setting a row
+    /// back to its `default_action` is always taken.
+    NotAChoice,
 }
 
-impl Mode {
-    /// Every mode, in the order the dialog lists them.
-    #[cfg(test)]
-    pub(crate) const ALL: [Self; 4] = [Self::CompareOnly, Self::BothWays, Self::Update, Self::Mirror];
+/// A person's change to one row, taken whatever the mode's promise (only the row's
+/// own rules and compare-only refuse it). Setting a row's own `default_action`
+/// resets it and its subtree. Otherwise the action cascades to the subtree, row by
+/// row where the row allows it: a copy to every row with an entry to copy (and,
+/// under a type conflict it replaces, a delete of the other side's entries), a
+/// delete to every row with an entry there, a skip to every row the plan acts on.
+/// Unknown rows keep their action, and equal rows keep `Nothing`. A copy also sets
+/// every folder above the row that the target lacks (or holds as another kind), so
+/// the copy has somewhere to land.
+pub fn set_action(
+    pairs: &mut SyncPairs,
+    mode: SyncMode,
+    item: ItemId,
+    action: PlanAction,
+) -> Result<(), ActionRefusal> {
+    let row = *pairs.get(item);
+    check(mode, &row, action)?;
+    let pulls = if is_copy(action) {
+        ancestors_to_pull(pairs, item, action)
+    } else {
+        Vec::new()
+    };
+    pairs.get_mut(item).action = action;
+    for &id in &pulls {
+        pairs.get_mut(id).action = action;
+    }
+    let subtree = subtree(pairs, item);
+    if action == row.default_action {
+        for id in subtree {
+            let row = pairs.get_mut(id);
+            row.action = row.default_action;
+        }
+        return Ok(());
+    }
+    match action {
+        PlanAction::Skip => {
+            for id in subtree {
+                let row = pairs.get_mut(id);
+                row.action = if row.default_action == PlanAction::Nothing {
+                    PlanAction::Nothing
+                } else {
+                    PlanAction::Skip
+                };
+            }
+        }
+        PlanAction::DeleteLeft | PlanAction::DeleteRight => {
+            for id in subtree {
+                let row = pairs.get_mut(id);
+                if row_allows(row, action).is_ok() {
+                    row.action = action;
+                }
+            }
+        }
+        PlanAction::CopyToRight | PlanAction::CopyToLeft => cascade_copy(pairs, item, &subtree, action),
+        PlanAction::Nothing | PlanAction::Undecided => {}
+    }
+    Ok(())
 }
 
-/// What one row does.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, specta::Type)]
+fn check(mode: SyncMode, row: &SyncItem, action: PlanAction) -> Result<(), ActionRefusal> {
+    if action == row.default_action {
+        return Ok(());
+    }
+    if mode == SyncMode::CompareOnly {
+        return Err(ActionRefusal::CompareOnly);
+    }
+    if matches!(action, PlanAction::Nothing | PlanAction::Undecided) {
+        return Err(ActionRefusal::NotAChoice);
+    }
+    row_allows(row, action)
+}
+
+/// The row's own rules, whatever the mode: a copy needs an entry to copy, and a
+/// delete an entry to delete that the comparison saw. Every row change obeys them
+/// (the person's own, a cascade's, a pulled folder's), and `guards::check` holds a
+/// whole plan to them. `Nothing`, `Undecided`, and `Skip` write nothing, so they
+/// always do.
+pub(crate) fn row_allows(row: &SyncItem, action: PlanAction) -> Result<(), ActionRefusal> {
+    match action {
+        PlanAction::Nothing | PlanAction::Undecided | PlanAction::Skip => Ok(()),
+        PlanAction::CopyToRight | PlanAction::CopyToLeft => {
+            let (from, _) = copy_sides(action);
+            match entry(row, from) {
+                Some(_) => Ok(()),
+                None => Err(ActionRefusal::NoEntry { side: from }),
+            }
+        }
+        PlanAction::DeleteLeft | PlanAction::DeleteRight => {
+            let side = if action == PlanAction::DeleteLeft {
+                SyncSide::Left
+            } else {
+                SyncSide::Right
+            };
+            if entry(row, side).is_none() {
+                return Err(ActionRefusal::NoEntry { side });
+            }
+            if row.verdict == Verdict::Unknown {
+                return Err(ActionRefusal::UnknownEntry);
+            }
+            Ok(())
+        }
+    }
+}
+
+/// Whether `action` on `row` keeps what `mode` promises: compare-only writes
+/// nothing, both ways and update never delete (a type conflict's copy replaces the
+/// other entry, so it counts), and update and a mirror never write the left. Every
+/// DEFAULT action keeps it; a default that doesn't is a planner bug, which
+/// `guards::check` refuses.
+pub(crate) fn keeps_promise(mode: SyncMode, row: &SyncItem, action: PlanAction) -> bool {
+    let replaces = row.verdict == Verdict::TypeConflict;
+    match action {
+        PlanAction::Nothing | PlanAction::Undecided | PlanAction::Skip => true,
+        PlanAction::CopyToRight => match mode {
+            SyncMode::CompareOnly => false,
+            SyncMode::BothWays | SyncMode::UpdateRight => !replaces,
+            SyncMode::MirrorRight => true,
+        },
+        PlanAction::CopyToLeft => mode == SyncMode::BothWays && !replaces,
+        PlanAction::DeleteRight => mode == SyncMode::MirrorRight,
+        PlanAction::DeleteLeft => false,
+    }
+}
+
+fn writes(action: PlanAction) -> bool {
+    matches!(
+        action,
+        PlanAction::CopyToRight | PlanAction::CopyToLeft | PlanAction::DeleteLeft | PlanAction::DeleteRight
+    )
+}
+
+// ── A person's picks across modes ────────────────────────────────────
+
+/// Plans `pairs` for `mode` (as [`plan`]) and puts back every row the person
+/// changed: what the Mode control's switch does. A change is put back as it was,
+/// with no cascade (its cascade already landed). Compare-only keeps none: nothing
+/// runs there, so its plan is the comparison alone.
+pub fn replan_keeping_changes(pairs: &mut SyncPairs, mode: SyncMode) {
+    let changed: Vec<(ItemId, PlanAction)> = pairs
+        .iter()
+        .filter(|(_, row)| row.action != row.default_action)
+        .map(|(id, row)| (id, row.action))
+        .collect();
+    plan(pairs, mode);
+    if mode == SyncMode::CompareOnly {
+        return;
+    }
+    for (id, action) in changed {
+        pairs.get_mut(id).action = action;
+    }
+}
+
+/// How the person's changes break `mode`'s promise, counted. `None` while they
+/// keep it (the mode's own plan always does). Typed, so the frontend words it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
-pub enum Action {
-    /// `→` copy (or replace) left to right.
-    CopyRight,
-    /// `←` copy (or replace) right to left.
-    CopyLeft,
-    /// `×→` remove on the right (to the Trash or the versions folder).
-    RemoveRight,
-    /// `←×` remove on the left (overrides only).
-    RemoveLeft,
-    /// `=` nothing to do, the sides are equal.
-    Equal,
-    /// `·` leave both sides alone.
-    Skip,
-    /// `?` needs a person.
-    Undecided,
+pub struct ModeDeviation {
+    /// The mode whose promise no longer holds.
+    pub mode: SyncMode,
+    /// In both ways and update, the entries the person's changes remove: deletes,
+    /// and copies that replace an entry of another kind.
+    pub removes: u64,
+    /// In update, the person's copies to the left (the left changes too).
+    pub copies_to_left: u64,
+    /// In a mirror, the rows the person changed so that the right won't be an
+    /// exact copy of the left: a skip of a copy or a delete, any write to the left,
+    /// a delete of an entry the left has.
+    pub unmirrored: u64,
 }
 
-impl Action {
-    /// The side this action writes to, if it writes at all.
-    pub fn target(self) -> Option<Side> {
-        match self {
-            Self::CopyRight | Self::RemoveRight => Some(Side::Right),
-            Self::CopyLeft | Self::RemoveLeft => Some(Side::Left),
-            Self::Equal | Self::Skip | Self::Undecided => None,
+/// How the person's changes (the rows whose `action` isn't their
+/// `default_action`) break `mode`'s promise; `None` while they keep it. A change
+/// that writes nothing where the plan wrote nothing either (a skip of an
+/// undecided row) breaks nothing.
+pub(crate) fn deviation(pairs: &SyncPairs, mode: SyncMode) -> Option<ModeDeviation> {
+    let mut out = ModeDeviation {
+        mode,
+        removes: 0,
+        copies_to_left: 0,
+        unmirrored: 0,
+    };
+    for (_, row) in pairs.iter().filter(|(_, row)| row.action != row.default_action) {
+        let action = row.action;
+        let removes = matches!(action, PlanAction::DeleteLeft | PlanAction::DeleteRight)
+            || (row.verdict == Verdict::TypeConflict && is_copy(action));
+        match mode {
+            SyncMode::CompareOnly => {}
+            SyncMode::BothWays => out.removes += u64::from(removes),
+            SyncMode::UpdateRight => {
+                out.removes += u64::from(removes);
+                out.copies_to_left += u64::from(action == PlanAction::CopyToLeft);
+            }
+            SyncMode::MirrorRight => {
+                let unlike = match action {
+                    PlanAction::CopyToRight => row.left.is_none(),
+                    PlanAction::DeleteRight => row.left.is_some(),
+                    _ => writes(action) || writes(row.default_action),
+                };
+                out.unmirrored += u64::from(unlike);
+            }
         }
     }
+    (out.removes + out.copies_to_left + out.unmirrored > 0).then_some(out)
+}
 
-    /// The side whose entry must exist for this action: the copy's source, or
-    /// what a removal removes.
-    pub fn needs(self) -> Option<Side> {
-        match self {
-            Self::CopyRight | Self::RemoveLeft => Some(Side::Left),
-            Self::CopyLeft | Self::RemoveRight => Some(Side::Right),
-            Self::Equal | Self::Skip | Self::Undecided => None,
+/// What a click on `item`'s arrow cycles through: every action the row allows a
+/// person to pick, whatever the mode's promise, starting from the row's own
+/// action, then in the order: the plan's own word (nothing, not decided), copy to
+/// the right, copy to the left, delete on the right, delete on the left, skip. Its
+/// default is always in (picking it resets the row). Compare-only offers only the
+/// row's own action: nothing runs there.
+///
+/// Narrower than what [`set_action`] takes, on purpose: an equal file offers
+/// nothing, and an unknown or pending row only a skip; the keys still reach the
+/// rest.
+pub fn choices(pairs: &SyncPairs, mode: SyncMode, item: ItemId) -> Vec<PlanAction> {
+    let row = pairs.get(item);
+    if mode == SyncMode::CompareOnly {
+        return vec![row.action];
+    }
+    const ALL: [PlanAction; 5] = [
+        PlanAction::CopyToRight,
+        PlanAction::CopyToLeft,
+        PlanAction::DeleteRight,
+        PlanAction::DeleteLeft,
+        PlanAction::Skip,
+    ];
+    let offered: &[PlanAction] = match row.verdict {
+        Verdict::Equal if !has_rows_under(pairs, item) => &[],
+        Verdict::Unknown | Verdict::ContentPending => &[PlanAction::Skip],
+        _ => &ALL,
+    };
+    let mut out = Vec::with_capacity(6);
+    if matches!(row.default_action, PlanAction::Nothing | PlanAction::Undecided) {
+        out.push(row.default_action);
+    }
+    for action in ALL {
+        if action == row.default_action || (offered.contains(&action) && row_allows(row, action).is_ok()) {
+            out.push(action);
         }
     }
+    let at = match out.iter().position(|&a| a == row.action) {
+        Some(at) => at,
+        None => {
+            out.insert(0, row.action);
+            0
+        }
+    };
+    out.rotate_left(at);
+    out
+}
 
-    /// Whether this action removes something.
-    pub fn is_removal(self) -> bool {
-        matches!(self, Self::RemoveRight | Self::RemoveLeft)
-    }
+/// Whether a row sits under `item` (a folder with entries listed).
+fn has_rows_under(pairs: &SyncPairs, item: ItemId) -> bool {
+    ItemId::from_index(item.index() + 1)
+        .is_some_and(|next| next.index() < pairs.item_count() && pairs.get(next).parent == Some(item))
+}
 
-    /// Whether this action copies something.
-    pub fn is_copy(self) -> bool {
-        matches!(self, Self::CopyRight | Self::CopyLeft)
+/// A copy over a subtree: each row with an entry to copy takes it; under a type
+/// conflict the copy replaces, the other side's rows are deleted with it.
+fn cascade_copy(pairs: &mut SyncPairs, item: ItemId, subtree: &[ItemId], action: PlanAction) {
+    let (from, to) = copy_sides(action);
+    let delete_target = delete_on(to);
+    // Whether each row sits under (or is) a conflict the copy replaces, by offset
+    // from `item`.
+    let mut replaced = Vec::with_capacity(subtree.len() + 1);
+    replaced.push(pairs.get(item).verdict == Verdict::TypeConflict);
+    for &id in subtree {
+        let row = pairs.get_mut(id);
+        let above = row.parent.is_some_and(|parent| replaced[parent.index() - item.index()]);
+        let mut here = above;
+        if row.verdict != Verdict::Unknown && row.verdict != Verdict::Equal {
+            if entry(row, from).is_some() {
+                row.action = action;
+                here |= row.verdict == Verdict::TypeConflict;
+            } else if above && row_allows(row, delete_target).is_ok() {
+                row.action = delete_target;
+            }
+        }
+        replaced.push(here);
     }
 }
 
-/// One row of the plan.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PlanItem {
-    /// Its position in `Plan::items`.
-    pub index: u32,
-    /// The pairing key.
-    pub key: EntryKey,
-    /// The left entry, absent when missing or a name clash on the left.
-    pub left: Option<Entry>,
-    /// The right entry, absent when missing or a name clash on the right.
-    pub right: Option<Entry>,
-    /// How the sides relate.
-    pub verdict: Verdict,
-    /// Where a byte compare stands.
-    pub content: ContentState,
-    /// What the mode does with this row.
-    pub default_action: Action,
-    /// What this row will do (the default unless changed by you).
-    pub action: Action,
-    /// The action replaces a newer file with an older one (a warning).
-    pub older_overwrites_newer: bool,
-    /// Bytes the action copies or removes; with no action, the larger side.
+/// The folders above `item` a copy must set too, nearest first: each one the
+/// target lacks (or holds as another kind, which the copy replaces), so the copy
+/// has a folder to land in.
+fn ancestors_to_pull(pairs: &SyncPairs, item: ItemId, action: PlanAction) -> Vec<ItemId> {
+    let (from, to) = copy_sides(action);
+    let mut pulls = Vec::new();
+    let mut next = pairs.get(item).parent;
+    while let Some(id) = next {
+        let row = pairs.get(id);
+        let lands = entry(row, to).is_none() || row.verdict == Verdict::TypeConflict;
+        if !lands || entry(row, from).is_none() {
+            break;
+        }
+        pulls.push(id);
+        next = row.parent;
+    }
+    pulls
+}
+
+/// The rows of `item`'s subtree, in order: the contiguous run after it whose
+/// parents are `item` or later rows.
+fn subtree(pairs: &SyncPairs, item: ItemId) -> Vec<ItemId> {
+    pairs
+        .iter()
+        .skip(item.index() + 1)
+        .take_while(|(_, row)| row.parent.is_some_and(|parent| parent >= item))
+        .map(|(id, _)| id)
+        .collect()
+}
+
+fn is_copy(action: PlanAction) -> bool {
+    matches!(action, PlanAction::CopyToRight | PlanAction::CopyToLeft)
+}
+
+/// A copy's (source, target) sides.
+fn copy_sides(action: PlanAction) -> (SyncSide, SyncSide) {
+    if action == PlanAction::CopyToLeft {
+        (SyncSide::Right, SyncSide::Left)
+    } else {
+        (SyncSide::Left, SyncSide::Right)
+    }
+}
+
+fn delete_on(side: SyncSide) -> PlanAction {
+    match side {
+        SyncSide::Left => PlanAction::DeleteLeft,
+        SyncSide::Right => PlanAction::DeleteRight,
+    }
+}
+
+fn entry(row: &SyncItem, side: SyncSide) -> Option<NodeId> {
+    match side {
+        SyncSide::Left => row.left,
+        SyncSide::Right => row.right,
+    }
+}
+
+/// Whether `item`'s COPY covers its entry as ONE item: a single recursive copy of
+/// a folder, instead of one per row. True for a file row that copies. For a
+/// folder: the copy lands where the target has nothing (or replaces another kind),
+/// every row below carries the same action (a replaced folder's rows its delete),
+/// and those rows cover every entry the trees hold under it, with no folder the
+/// walk left entries out of, so nothing the filter, `include_hidden`, or the junk
+/// rule left out rides along. False otherwise: the run then creates the folder and
+/// copies per row.
+///
+/// ❌ Never true for a delete: a run never deletes recursively. It deletes the
+/// reviewed files one by one and removes a folder only once it's empty
+/// (`DETAILS.md` § "A run never deletes recursively").
+pub fn acts_whole(pairs: &SyncPairs, left: &SyncTree, right: &SyncTree, item: ItemId) -> bool {
+    let row = pairs.get(item);
+    let tree = |side: SyncSide| if side == SyncSide::Left { left } else { right };
+    let (acted, replaced) = match row.action {
+        PlanAction::CopyToRight | PlanAction::CopyToLeft => {
+            let (from, to) = copy_sides(row.action);
+            if entry(row, to).is_some() && row.verdict != Verdict::TypeConflict {
+                return false;
+            }
+            (from, entry(row, to).map(|_| to))
+        }
+        _ => return false,
+    };
+    let Some(node) = entry(row, acted) else {
+        return false;
+    };
+    let rows = subtree(pairs, item);
+    let replaced_delete = replaced.map(delete_on);
+    if !rows.iter().all(|&id| {
+        let action = pairs.get(id).action;
+        action == row.action || Some(action) == replaced_delete
+    }) {
+        return false;
+    }
+    let covers = |side: SyncSide, node: NodeId| {
+        let listed = rows.iter().filter(|&&id| entry(pairs.get(id), side).is_some()).count();
+        descendants(tree(side), node) == Some(listed)
+    };
+    covers(acted, node) && replaced.is_none_or(|side| entry(row, side).is_some_and(|n| covers(side, n)))
+}
+
+/// How many entries `tree` holds under `node`; `None` when a folder in there
+/// wasn't read, or held entries the walk left out (its count is unknown).
+fn descendants(tree: &SyncTree, node: NodeId) -> Option<usize> {
+    if tree.node(node).kind != NodeKind::Dir {
+        return Some(0);
+    }
+    let mut count = 0;
+    let mut stack = vec![node];
+    while let Some(dir) = stack.pop() {
+        if tree.child_state(dir) != crate::model::ChildState::Read || tree.left_out(dir) {
+            return None;
+        }
+        for child in tree.children(dir) {
+            count += 1;
+            if tree.node(child).kind == NodeKind::Dir {
+                stack.push(child);
+            }
+        }
+    }
+    Some(count)
+}
+
+// ── The confirmation's numbers ───────────────────────────────────────
+
+/// One group of the confirmation: how many files (and symlinks), folders, and
+/// bytes it moves or removes.
+// DEFAULT-OK: an empty group is what a plan with nothing of that kind earns.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SummaryGroup {
+    /// Files and symlinks.
+    pub files: u64,
+    /// Folders.
+    pub folders: u64,
+    /// The files' bytes, where known.
     pub bytes: u64,
 }
 
-impl PlanItem {
-    /// The entry on `side`.
-    pub fn entry(&self, side: Side) -> Option<&Entry> {
-        match side {
-            Side::Left => self.left.as_ref(),
-            Side::Right => self.right.as_ref(),
-        }
-    }
-
-    /// The person picked another action than the mode's.
-    pub fn changed_by_you(&self) -> bool {
-        self.action != self.default_action
-    }
-
-    /// Files an action on `side`'s entry covers: a folder's whole subtree, one
-    /// for anything else, none when the side is empty.
-    pub fn files_on(&self, side: Side) -> u64 {
-        self.entry(side).map_or(0, |entry| match entry.subtree {
-            Some(subtree) => subtree.files,
-            None => 1,
-        })
-    }
+/// What a plan does, grouped for the confirmation step. Each row with a copy or a
+/// delete counts in exactly one group.
+// DEFAULT-OK: all-empty groups are what an empty plan earns.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncSummary {
+    /// Copies that replace a NEWER target (the verdict or, for a pair that
+    /// differs by size or content, the times said the target was newer). Shown
+    /// first.
+    pub older_overwrites_newer: SummaryGroup,
+    /// Copies that replace a target that isn't newer, or one of another kind.
+    pub overwrites: SummaryGroup,
+    /// Copies to the right where it has nothing.
+    pub copies_to_right: SummaryGroup,
+    /// Copies to the left where it has nothing.
+    pub copies_to_left: SummaryGroup,
+    /// Deletes on the left that go to its trash.
+    pub trash_left: SummaryGroup,
+    /// Deletes on the right that go to its trash.
+    pub trash_right: SummaryGroup,
+    /// Deletes on the left with no trash to go to.
+    pub permanent_left: SummaryGroup,
+    /// Deletes on the right with no trash to go to.
+    pub permanent_right: SummaryGroup,
+    /// Rows the plan couldn't choose for, which the run leaves alone.
+    pub undecided: u64,
 }
 
-/// A folder that heads rows instead of being one (on both sides, or split
-/// into its children): each side's own spelling of its path, so a copy lands
-/// in the folder the target already has, and a missing one is made first.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct HeadFolder {
-    /// The left `rel_path`, absent when the folder is only on the right.
-    pub left: Option<String>,
-    /// The right `rel_path`, absent when the folder is only on the left.
-    pub right: Option<String>,
-}
-
-impl HeadFolder {
-    /// The spelling on `side`, if the folder is there.
-    pub fn on(&self, side: Side) -> Option<&str> {
-        match side {
-            Side::Left => self.left.as_deref(),
-            Side::Right => self.right.as_deref(),
-        }
-    }
-}
-
-/// Every row, and how they were decided.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Plan {
-    /// The mode.
-    pub mode: Mode,
-    /// The rules used, already widened for both sides' time precision.
-    pub rules: CompareRules,
-    /// What the left volume can do (defaults never write where it can't).
-    pub left_caps: SyncCaps,
-    /// What the right volume can do.
-    pub right_caps: SyncCaps,
-    /// Sorted by key; `index` is the position.
-    pub items: Vec<PlanItem>,
-    /// Every folder that heads rows, by key. Every ancestor of a row is one.
-    pub heads: BTreeMap<EntryKey, HeadFolder>,
-}
-
-/// What the last run left behind (phase 2). Uninhabited, so phase 1 can only
-/// pass `None`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Baseline {}
-
-/// What `plan` needs beyond the snapshots.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct PlanOptions {
-    /// The mode.
-    pub mode: Mode,
-    /// How pairs compare.
-    pub rules: CompareRules,
-}
-
-/// The mode table (spec 6.4): what `mode` does with a `category`, before any
-/// volume's capabilities are considered.
-pub fn default_action(mode: Mode, category: Category) -> Action {
-    use Category as C;
-    match (mode, category) {
-        (_, C::Equal) => Action::Equal,
-        (Mode::BothWays | Mode::Update | Mode::Mirror, C::LeftOnly | C::NewerLeft) => Action::CopyRight,
-        (Mode::BothWays, C::RightOnly | C::NewerRight) => Action::CopyLeft,
-        (Mode::Mirror, C::NewerRight | C::Different) => Action::CopyRight,
-        (Mode::Mirror, C::RightOnly) => Action::RemoveRight,
-        _ => Action::Skip,
-    }
-}
-
-/// The table's action, or `Skip` when it would write to a side that can't take
-/// writes.
-fn default_for(mode: Mode, category: Category, left: &SyncCaps, right: &SyncCaps) -> Action {
-    let action = default_action(mode, category);
-    let writable = match action.target() {
-        Some(Side::Left) => left.can_write,
-        Some(Side::Right) => right.can_write,
-        None => true,
-    };
-    if writable { action } else { Action::Skip }
-}
-
-fn entry_bytes(entry: Option<&Entry>) -> u64 {
-    entry.map_or(0, Entry::bytes)
-}
-
-/// Recomputes what follows from the action: the warning flag and the bytes.
-pub(crate) fn settle(item: PlanItem) -> PlanItem {
-    let older_overwrites_newer = matches!(
-        (item.action, item.verdict.category),
-        (Action::CopyRight, Category::NewerRight) | (Action::CopyLeft, Category::NewerLeft)
-    );
-    let bytes = match item.action.needs() {
-        Some(side) => entry_bytes(item.entry(side)),
-        None => entry_bytes(item.left.as_ref()).max(entry_bytes(item.right.as_ref())),
-    };
-    PlanItem {
-        older_overwrites_newer,
-        bytes,
-        ..item
-    }
-}
-
-fn planner_verdict(category: Category) -> Verdict {
-    Verdict {
-        category,
-        rung: Rung::Presence,
-        same_size: false,
-    }
-}
-
-/// Whether `key` is an unreadable folder of `snap` or lies beneath one.
-fn within_unreadable(key: &EntryKey, snap: &Snapshot) -> bool {
-    let EntryKey::Name(parts) = key;
-    (0..=parts.len()).any(|depth| snap.unreadable.contains_key(&EntryKey::Name(parts[..depth].to_vec())))
-}
-
-/// Whether any key of `map` lies strictly beneath `key`.
-fn any_beneath<V>(map: &BTreeMap<EntryKey, V>, key: &EntryKey) -> bool {
-    map.range(key.clone()..)
-        .take_while(|(k, _)| k.is_within(key))
-        .any(|(k, _)| k != key)
-}
-
-/// A folder the scan knows only partly (held back, unreadable, app-owned, or
-/// clashing entries beneath it): never copied or removed whole. The unreadable
-/// keys are checked directly too, so a miscounted subtree can't hide one.
-fn is_non_atomic(entry: &Entry, snap: &Snapshot) -> bool {
-    let partial = entry
-        .subtree
-        .is_some_and(|subtree| subtree.held_back > 0 || subtree.unreadable > 0 || subtree.app_owned > 0);
-    partial || any_beneath(&snap.clashes, &entry.key) || any_beneath(&snap.unreadable, &entry.key)
-}
-
-/// What a key turns into.
-enum Shape {
-    /// A row; `covers` means everything beneath it belongs to this row.
-    Row { verdict: Verdict, covers: bool },
-    /// No row: a folder on both sides, or a partly known one-sided folder. Its
-    /// children are rows of their own.
-    Heads,
-}
-
-fn shape(key: &EntryKey, left: &Snapshot, right: &Snapshot, rules: &CompareRules, content: ContentState) -> Shape {
-    if within_unreadable(key, left) || within_unreadable(key, right) {
-        return Shape::Row {
-            verdict: planner_verdict(Category::Unreadable),
-            covers: true,
+/// Groups `pairs`' actions for the confirmation. `left_has_trash` and
+/// `right_has_trash` are the host's (`Volume::has_trash`).
+pub fn summarize(
+    pairs: &SyncPairs,
+    left: &SyncTree,
+    right: &SyncTree,
+    left_has_trash: bool,
+    right_has_trash: bool,
+) -> SyncSummary {
+    let mut summary = SyncSummary::default();
+    for (_, row) in pairs.iter() {
+        let node = |side: SyncSide| {
+            let tree = if side == SyncSide::Left { left } else { right };
+            entry(row, side).map(|id| tree.node(id))
         };
-    }
-    if left.clashes.contains_key(key) || right.clashes.contains_key(key) {
-        return Shape::Row {
-            verdict: planner_verdict(Category::NameClash),
-            covers: true,
+        let group = match row.action {
+            PlanAction::Undecided => {
+                summary.undecided += 1;
+                None
+            }
+            PlanAction::CopyToRight | PlanAction::CopyToLeft => {
+                let (from, to) = copy_sides(row.action);
+                let target_newer = row.target_is_newer(to);
+                let group = match (node(to).is_some(), target_newer, to) {
+                    (true, true, _) => &mut summary.older_overwrites_newer,
+                    (true, false, _) => &mut summary.overwrites,
+                    (false, _, SyncSide::Right) => &mut summary.copies_to_right,
+                    (false, _, SyncSide::Left) => &mut summary.copies_to_left,
+                };
+                Some((group, node(from)))
+            }
+            PlanAction::DeleteLeft => {
+                let group = if left_has_trash {
+                    &mut summary.trash_left
+                } else {
+                    &mut summary.permanent_left
+                };
+                Some((group, node(SyncSide::Left)))
+            }
+            PlanAction::DeleteRight => {
+                let group = if right_has_trash {
+                    &mut summary.trash_right
+                } else {
+                    &mut summary.permanent_right
+                };
+                Some((group, node(SyncSide::Right)))
+            }
+            PlanAction::Nothing | PlanAction::Skip => None,
         };
-    }
-    let (l, r) = (left.entries.get(key), right.entries.get(key));
-    let one_sided = |entry: &Entry, own: &Snapshot, other: &Snapshot| {
-        let is_folder = entry.facts.kind == EntryKind::Folder;
-        if other.present_folders.contains_key(key) {
-            // The other side has the folder, only with nothing admitted in it:
-            // a folder heads (its children land inside), anything else clashes.
-            return if is_folder {
-                Shape::Heads
+        if let Some((group, Some(node))) = group {
+            if node.kind == NodeKind::Dir {
+                group.folders += 1;
             } else {
-                Shape::Row {
-                    verdict: planner_verdict(Category::TypeClash),
-                    covers: true,
-                }
-            };
-        }
-        if is_folder && is_non_atomic(entry, own) {
-            Shape::Heads
-        } else {
-            let verdict = classify(l.map(|e| &e.facts), r.map(|e| &e.facts), rules, content);
-            Shape::Row { verdict, covers: true }
-        }
-    };
-    match (l, r) {
-        (Some(l), Some(r)) => {
-            let verdict = classify(Some(&l.facts), Some(&r.facts), rules, content);
-            let both_folders = l.facts.kind == EntryKind::Folder && r.facts.kind == EntryKind::Folder;
-            if both_folders {
-                Shape::Heads
-            } else {
-                Shape::Row { verdict, covers: true }
+                group.files += 1;
+                group.bytes = group.bytes.saturating_add(node.size.unwrap_or(0));
             }
         }
-        (Some(l), None) => one_sided(l, left, right),
-        (None, Some(r)) => one_sided(r, right, left),
-        (None, None) => Shape::Heads,
     }
-}
-
-/// `Pending` for an equal-size file pair under `Content` when both sides can be
-/// read, else `NotAsked`.
-fn initial_content(key: &EntryKey, left: &Snapshot, right: &Snapshot, rules: &CompareRules) -> ContentState {
-    if rules.by != CompareBy::Content || !left.caps.can_read_content || !right.caps.can_read_content {
-        return ContentState::NotAsked;
-    }
-    let (Some(l), Some(r)) = (left.entries.get(key), right.entries.get(key)) else {
-        return ContentState::NotAsked;
-    };
-    let files = l.facts.kind == EntryKind::File && r.facts.kind == EntryKind::File;
-    let same_size = matches!((l.facts.size, r.facts.size), (Some(a), Some(b)) if a == b);
-    if files && same_size {
-        ContentState::Pending
-    } else {
-        ContentState::NotAsked
-    }
-}
-
-/// Plans `mode` over two snapshots. Pure; output sorted by key. Rules beyond
-/// the mode table: `DETAILS.md` § Planner.
-pub fn plan(left: &Snapshot, right: &Snapshot, _baseline: Option<&Baseline>, options: &PlanOptions) -> Plan {
-    let rules = options.rules.widened_for(&left.caps, &right.caps);
-    let keys: BTreeSet<&EntryKey> = left
-        .entries
-        .keys()
-        .chain(right.entries.keys())
-        .chain(left.clashes.keys())
-        .chain(right.clashes.keys())
-        .collect();
-    let mut items = Vec::new();
-    let mut heads = BTreeMap::new();
-    let mut cover: Option<&EntryKey> = None;
-    for key in keys {
-        if cover.is_some_and(|covering| key.is_within(covering)) {
-            continue;
-        }
-        cover = None;
-        let content = initial_content(key, left, right, &rules);
-        let Shape::Row { verdict, covers } = shape(key, left, right, &rules, content) else {
-            let spelling = |snap: &Snapshot| snap.folder_spelling(key).map(str::to_owned);
-            heads.insert(
-                key.clone(),
-                HeadFolder {
-                    left: spelling(left),
-                    right: spelling(right),
-                },
-            );
-            continue;
-        };
-        if covers {
-            cover = Some(key);
-        }
-        let default_action = default_for(options.mode, verdict.category, &left.caps, &right.caps);
-        items.push(settle(PlanItem {
-            index: items.len() as u32,
-            key: key.clone(),
-            left: left.entries.get(key).cloned(),
-            right: right.entries.get(key).cloned(),
-            verdict,
-            content,
-            default_action,
-            action: default_action,
-            older_overwrites_newer: false,
-            bytes: 0,
-        }));
-    }
-    Plan {
-        mode: options.mode,
-        rules,
-        left_caps: left.caps,
-        right_caps: right.caps,
-        items,
-        heads,
-    }
-}
-
-/// A plan with byte-compare answers folded in.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Reclassified {
-    /// The new plan.
-    pub plan: Plan,
-    /// Rows whose action you had changed but the answer made illegal (for
-    /// example `?` on a row that turned out equal): reset to their new default.
-    pub reset: Vec<u32>,
-}
-
-/// One answered row, or `None` when the row wasn't waiting for this answer.
-fn answered(plan: &Plan, item: &PlanItem, content: ContentState) -> Option<(PlanItem, bool)> {
-    let waiting = item.content == ContentState::Pending && item.verdict.category.is_comparable();
-    let (l, r) = (item.left.as_ref()?, item.right.as_ref()?);
-    if !waiting {
-        return None;
-    }
-    let verdict = classify(Some(&l.facts), Some(&r.facts), &plan.rules, content);
-    let default_action = default_for(plan.mode, verdict.category, &plan.left_caps, &plan.right_caps);
-    let answered = PlanItem {
-        verdict,
-        content,
-        default_action,
-        action: default_action,
-        ..item.clone()
-    };
-    let kept = PlanItem {
-        action: item.action,
-        ..answered.clone()
-    };
-    let keep = item.changed_by_you();
-    let legal = refusal(plan.mode, &kept, kept.action, &plan.left_caps, &plan.right_caps).is_none();
-    match (keep, legal) {
-        (true, true) => Some((settle(kept), false)),
-        (true, false) => Some((settle(answered), true)),
-        (false, _) => Some((settle(answered), false)),
-    }
-}
-
-/// Folds byte-compare answers into the plan. Only rows waiting for an answer
-/// (`Pending`) change. A row whose action you changed keeps it while it stays
-/// legal; the rest follow their new default.
-pub fn reclassify(plan: &Plan, results: &[(u32, ContentState)]) -> Reclassified {
-    let mut items = plan.items.clone();
-    let mut reset = Vec::new();
-    for &(index, content) in results {
-        let Some(item) = items.get(index as usize) else {
-            continue;
-        };
-        let Some((next, was_reset)) = answered(plan, item, content) else {
-            continue;
-        };
-        if was_reset {
-            reset.push(index);
-        }
-        items[index as usize] = next;
-    }
-    Reclassified {
-        plan: Plan { items, ..plan.clone() },
-        reset,
-    }
-}
-
-/// The byte compares the plan is waiting for: every row whose content is
-/// `Pending`, with each side's own spelling under its root.
-pub fn content_jobs(plan: &Plan, left_root: &Path, right_root: &Path) -> Vec<ContentJob> {
-    plan.items
-        .iter()
-        .filter(|item| item.content == ContentState::Pending)
-        .filter_map(|item| {
-            let (l, r) = (item.left.as_ref()?, item.right.as_ref()?);
-            Some(ContentJob {
-                item: item.index,
-                left: left_root.join(&l.rel_path),
-                right: right_root.join(&r.rel_path),
-                size: l.facts.size?,
-            })
-        })
-        .collect()
+    summary
 }

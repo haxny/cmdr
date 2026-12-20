@@ -10,9 +10,6 @@ import {
   type OpenInEditorError,
   type OpenPathError,
   type OpenTerminalError,
-  type OpenTerminalOutcome,
-  type OpenWithAppOutcome,
-  type OpenWithCopyRefused,
   type RetryOpenWithError,
   type RevealError,
 } from '#lib/ipc/bindings.js'
@@ -31,7 +28,6 @@ export type {
   OpenPathError,
   OpenTerminalError,
   OpenTerminalOutcome,
-  OpenWithAppOutcome,
   RetryOpenWithError,
   RevealError,
   TerminalApp,
@@ -74,35 +70,17 @@ export const openFile = unwrapVoidIpc(
 )
 
 /**
- * Opens a file in a specific app (an open rule). `appChoice` is a bundle id or an
- * absolute `.app` path, the same format as `behavior.textEditorApp`. When the app is
- * gone the backend opens the file in the default app and says so
- * (`appMissingOpenedDefault`); `notOpened` means nothing launched, so the caller
- * should fall back to `openFile`.
+ * Opens a file with the system's default application past Cmdr's open rules, whatever a rule
+ * says. For the "Open in {app}" button on the toast that says a rule's app is gone
+ * (`ruleAppMissing`); off macOS, where no rules apply, it's {@link openFile}.
+ * @throws OpenPathFailure carrying the typed `OpenPathError`; `asOpenPathError` gets it back.
  */
-export async function openFileWithApp(path: string, appChoice: string): Promise<OpenWithAppOutcome> {
-  return commands.openPathWithApp(path, appChoice)
-}
-
-/** A copy-out for an archive entry's open that couldn't be made; carries the backend's typed reason. */
-export class OpenCopyRefusedFailure extends TypedFailure<OpenWithCopyRefused> {
-  constructor(failure: OpenWithCopyRefused) {
-    super(failure, `open copy refused: ${failure.reason.kind}`)
-    this.name = 'OpenCopyRefusedFailure'
-  }
-}
-
-/**
- * Opens a file inside an archive: the backend pulls a read-only copy and launches it in the app
- * `appChoice` names (an open rule), or in the system default app when `null`. Resolves once the
- * launch answered, which can take seconds for a big file.
- * @throws OpenCopyRefusedFailure when the copy couldn't be made (too big, encrypted, damaged).
- */
-export async function openRoutedFile(path: string, appChoice: string | null): Promise<OpenWithAppOutcome> {
-  const res = await commands.openRoutedFile(path, appChoice)
-  if (res.status === 'error') throw new OpenCopyRefusedFailure(res.error)
-  return res.data
-}
+export const openFileIgnoringRules = unwrapVoidIpc(
+  () => commands.openPathIgnoringRules,
+  (err) => {
+    throw new OpenPathFailure(err)
+  },
+)
 
 /**
  * Opens a URL in the system's default browser.
@@ -243,9 +221,6 @@ function paneFactsForIpc(pane: PaneContextMenuFacts): Required<PaneContextMenuFa
  * @param sameKind - What the `Selection >` submenu's "Select all of the same kind" row would
  *                   select from this row, from `sameKindTargetFor(entry)`. ❗ Compute it as you
  *                   call: ❌ never read the menu bar's debounced value, which is a frame behind.
- * @param openRuleApp - The app choice `behavior.fileAssociations` holds for the right-clicked
- *                      file's last extension, from `contextMenuRuleApp(name)`, so "Open with"
- *                      marks it "(always)" and checks it under "Always open .{ext} files with".
  */
 export async function showFileContextMenu(
   path: string,
@@ -257,7 +232,6 @@ export async function showFileContextMenu(
   shortcuts: Record<string, string> = {},
   anchor: MenuAnchor | null = null,
   sameKind: SameKindTarget | null = null,
-  openRuleApp: string | null = null,
 ): Promise<void> {
   const args = {
     path,
@@ -272,7 +246,6 @@ export async function showFileContextMenu(
     shortcuts,
     anchor,
     sameKind,
-    openRuleApp,
   }
   await popContextMenu({ menu: 'file', ...args }, async () => {
     // eslint-disable-next-line cmdr/no-raw-tauri-invoke -- generic <R: Runtime> command, excluded from specta bindings (see the `ipc.rs` manifest)
@@ -493,13 +466,15 @@ export const listTerminalApps = forwardIpc(() => commands.listTerminalApps)
 
 /**
  * The name of the app `path` opens in by default, looked up by extension alone, so
- * it answers as fast for a file on a slow share as for a local one. `null` when no
- * app claims it, on a platform with no lookup (macOS only), or when it overran.
+ * it answers as fast for a file on a slow share as for a local one. A Cmdr open rule's
+ * app answers first, unless `ignoreRules` asks for the OS's own pick (the app an open
+ * that skips the rules lands in). `null` when no app claims it, on a platform with no
+ * lookup (macOS only), or when it overran.
  * @param path - The file about to be opened.
  */
-export async function defaultAppName(path: string): Promise<string | null> {
+export async function defaultAppName(path: string, options: { ignoreRules: boolean }): Promise<string | null> {
   try {
-    return await commands.defaultAppName(path)
+    return await commands.defaultAppName(path, options.ignoreRules)
   } catch {
     return null
   }

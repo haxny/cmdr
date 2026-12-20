@@ -1,338 +1,243 @@
-// Synchronize folders (⇧F12): saved profiles, the options last used per pair of roots, and the check of the
-// versions folder Settings names. The work is the backend's (`src-tauri/src/sync/`, `crates/cmdr-sync`); these
-// are pass-throughs.
+// Synchronize folders (⌥⇧F5): the dialog's session (the walk, the grid, actions, options, the
+// content pass, the review, and the run), the saved presets, and the last settings. The work, the plan, and the
+// guards are the backend's (`src-tauri/src/sync/`, `crates/cmdr-sync`); these are pass-throughs.
 
-import { type UnlistenFn } from '@tauri-apps/api/event'
 import {
   commands,
   events,
-  type SyncActionsOutcome,
-  type SkippedRows,
-  type RowSkipReason,
-  type RowQuery,
-  type Action,
-  type Category,
+  type ActionRefusal,
   type CompareBy,
-  type GuardBlock,
-  type Mode,
-  type OverrideRefusal,
-  type PlanSummary,
-  type ProfileOverrides,
-  type Rung,
-  type Side,
-  type SideRequest,
-  type ViewRowWire,
-  type SyncMaskError,
-  type ProfileProblem,
-  type BulkAction,
-  type CompareRequest,
-  type CompareStarted,
-  type ConfirmPreview,
-  type WarnedItem,
-  type RunProgress,
-  type RunItemResult,
-  type RunReportWire,
-  type KeepDestinationWire,
-  type ConfirmGroup,
-  type ConfirmGroupKey,
-  type Acknowledgement,
-  type KeepPolicy,
-  type KeepRefusal,
-  type ProfileEditRefusal,
-  type ProfileEntry,
-  type ProfileMove,
-  type ProfileSaveRefusal,
-  type RootRef,
-  type RunRequest,
-  type ShowFilters,
-  type SyncCompareFinished,
-  type SyncCompareProgress,
-  type SyncDefaults,
+  type CompareOptions,
+  type GuardOutcome,
+  type GuardRefusal,
+  type ModeDeviation,
+  type Initiator,
+  type NameFilter,
+  type NodeKind,
+  type PlanAction,
+  type PresetMove,
+  type PresetSaveRefusal,
+  type SummaryGroup,
+  type SyncActionChanged,
+  type SyncContentProgress,
+  type SyncCounts,
+  type SyncDeleteRoutes,
+  type SyncDeleteVia,
+  type SyncEntry,
   type SyncError,
-  type SyncOptions,
-  type SyncProfile,
-  type SyncRowsChanged,
+  type SyncLastSettings,
+  type SyncLocation,
+  type SyncMode,
+  type SyncOpened,
+  type SyncPreset,
+  type SyncReady,
+  type SyncReview,
+  type SyncRoute,
+  type SyncRow,
+  type SyncRowRange,
   type SyncRowsPage,
-  type SyncRunFinished,
-  type SyncRunProgress,
-  type SyncState,
+  type SyncShowFilters,
+  type SyncSide,
+  type SyncStartedAnswer,
+  type SyncSummary,
+  type SyncViewChanged,
+  type SyncWalkProgress,
+  type SyncWarning,
+  type UndecidedReason,
+  type Verdict,
 } from '#lib/ipc/bindings.js'
-import { TypedFailure, failureOf } from '#lib/ipc/typed-failure.js'
+import { forwardIpc, listenEvent } from './ipc-types'
 
 export type {
-  SyncActionsOutcome,
-  SkippedRows,
-  RowSkipReason,
-  RowQuery,
-  Action,
-  Category,
+  ActionRefusal,
   CompareBy,
-  GuardBlock,
-  Mode,
-  OverrideRefusal,
-  PlanSummary,
-  ProfileOverrides,
-  Rung,
-  Side,
-  SideRequest,
-  ViewRowWire,
-  SyncMaskError,
-  ProfileProblem,
-  BulkAction,
-  CompareRequest,
-  CompareStarted,
-  ConfirmPreview,
-  WarnedItem,
-  RunProgress,
-  RunItemResult,
-  RunReportWire,
-  KeepDestinationWire,
-  ConfirmGroup,
-  ConfirmGroupKey,
-  Acknowledgement,
-  KeepPolicy,
-  KeepRefusal,
-  ProfileEditRefusal,
-  ProfileEntry,
-  ProfileMove,
-  ProfileSaveRefusal,
-  RootRef,
-  RunRequest,
-  ShowFilters,
-  SyncCompareFinished,
-  SyncCompareProgress,
-  SyncDefaults,
+  CompareOptions,
+  GuardOutcome,
+  GuardRefusal,
+  ModeDeviation,
+  NameFilter,
+  NodeKind,
+  PlanAction,
+  PresetMove,
+  PresetSaveRefusal,
+  SummaryGroup,
+  SyncActionChanged,
+  SyncContentProgress,
+  SyncCounts,
+  SyncDeleteRoutes,
+  SyncDeleteVia,
+  SyncEntry,
   SyncError,
-  SyncOptions,
-  SyncProfile,
-  SyncRowsChanged,
+  SyncLastSettings,
+  SyncLocation,
+  SyncMode,
+  SyncOpened,
+  SyncPreset,
+  SyncReady,
+  SyncReview,
+  SyncRoute,
+  SyncRow,
+  SyncRowRange,
   SyncRowsPage,
-  SyncRunFinished,
-  SyncRunProgress,
-  SyncState,
+  SyncShowFilters,
+  SyncSide,
+  SyncStartedAnswer,
+  SyncSummary,
+  SyncViewChanged,
+  SyncWalkProgress,
+  SyncWarning,
+  UndecidedReason,
+  Verdict,
 }
 
-/** An `Error` that still carries the backend's typed profile-save refusal. */
-export class SyncProfileSaveFailure extends TypedFailure<ProfileSaveRefusal> {
-  constructor(failure: ProfileSaveRefusal) {
-    super(failure, `sync profile save refused: ${failure.type}`)
-    this.name = 'SyncProfileSaveFailure'
-  }
-}
+/** A typed answer the dialog words itself: the value, or why there is none. */
+export type SyncResult<T, E = SyncError> = { ok: true; value: T } | { ok: false; error: E }
 
-/** The typed refusal behind a caught value, or `null` when it isn't one. */
-export function asProfileSaveRefusal(error: unknown): ProfileSaveRefusal | null {
-  return failureOf(SyncProfileSaveFailure, error)
-}
-
-/** An `Error` that still carries the backend's typed refusal of a rename, delete, move, or remembered-options write. */
-export class SyncProfileEditFailure extends TypedFailure<ProfileEditRefusal> {
-  constructor(failure: ProfileEditRefusal) {
-    super(failure, `sync profile edit refused: ${failure.type}`)
-    this.name = 'SyncProfileEditFailure'
-  }
-}
-
-/** The typed refusal behind a caught value, or `null` when it isn't one. */
-export function asProfileEditRefusal(error: unknown): ProfileEditRefusal | null {
-  return failureOf(SyncProfileEditFailure, error)
-}
-
-function editResult<T>(res: { status: 'ok'; data: T } | { status: 'error'; error: ProfileEditRefusal }): T {
-  if (res.status === 'error') throw new SyncProfileEditFailure(res.error)
-  return res.data
-}
-
-/** The saved profiles, top to bottom. One that can't be used is listed with why, never dropped. */
-export async function getSyncProfiles(): Promise<ProfileEntry[]> {
-  return commands.getSyncProfiles()
+function result<T, E>(res: { status: 'ok'; data: T } | { status: 'error'; error: E }): SyncResult<T, E> {
+  return res.status === 'ok' ? { ok: true, value: res.data } : { ok: false, error: res.error }
 }
 
 /**
- * Saves a profile at the end of the list, or over the one with its name where that stands. Answers the list after.
- * Throws a {@link SyncProfileSaveFailure} (`listFull`, `invalid`) when nothing was saved.
+ * Opens a session comparing two folders and starts walking both trees. Answers its id at once;
+ * `onSyncWalkProgress` reports each side, and {@link syncWaitReady} hears how the walk ended.
  */
-export async function saveSyncProfile(profile: SyncProfile): Promise<ProfileEntry[]> {
-  const res = await commands.saveSyncProfile(profile)
-  if (res.status === 'error') throw new SyncProfileSaveFailure(res.error)
-  return res.data
+export async function syncOpen(
+  left: SyncLocation,
+  right: SyncLocation,
+  mode: SyncMode,
+  options: CompareOptions,
+): Promise<SyncResult<SyncOpened>> {
+  return result(await commands.syncOpen(left, right, mode, options))
 }
 
-/** Deletes a profile. Answers the list after; throws a {@link SyncProfileEditFailure} when the file couldn't be written. */
-export async function deleteSyncProfile(id: string): Promise<ProfileEntry[]> {
-  return editResult(await commands.deleteSyncProfile(id))
+/** Waits for the session's walk or pass, then answers the grid's size, the counts, and the review. */
+export async function syncWaitReady(sessionId: string): Promise<SyncResult<SyncReady>> {
+  return result(await commands.syncWaitReady(sessionId))
 }
 
-/**
- * Renames a profile in place. Throws a {@link SyncProfileEditFailure} (`nameTaken` when another profile has the name:
- * ask, then save over it; `writeFailed`). Answers the list after.
- */
-export async function renameSyncProfile(id: string, name: string): Promise<ProfileEntry[]> {
-  return editResult(await commands.renameSyncProfile(id, name))
+/** Cancels the session's running walk, content pass, or source check; answers whether one ran. */
+export async function syncCancel(sessionId: string): Promise<SyncResult<boolean>> {
+  return result(await commands.syncCancel(sessionId))
 }
 
-/** Move up / Move down: swaps a profile with its neighbor. Answers the list after. */
-export async function moveSyncProfile(id: string, direction: ProfileMove): Promise<ProfileEntry[]> {
-  return editResult(await commands.moveSyncProfile(id, direction))
-}
+/** Ends the session (the dialog closed); answers whether it was open. */
+export const syncClose = forwardIpc(() => commands.syncClose)
 
-/** The options the dialog last ran with for this ordered pair of roots, if it remembers any. */
-export async function getSyncLastOptions(left: RootRef, right: RootRef): Promise<SyncOptions | null> {
-  return commands.getSyncLastOptions(left, right)
-}
-
-/** Remembers the dialog's options for this pair of roots. */
-export async function saveSyncLastOptions(left: RootRef, right: RootRef, options: SyncOptions): Promise<void> {
-  editResult(await commands.saveSyncLastOptions(left, right, options))
-}
-
-/** Why the versions folder `policy` names can't be used, or `null` when it can. */
-export async function checkSyncKeepPolicy(policy: KeepPolicy): Promise<KeepRefusal | null> {
-  return commands.checkSyncKeepPolicy(policy)
-}
-
-// Compare and run sessions: one per open dialog. Every refusal is a typed `SyncError`.
-
-/** An `Error` that still carries the backend's typed refusal of a compare or run command. */
-export class SyncCommandFailure extends TypedFailure<SyncError> {
-  constructor(failure: SyncError) {
-    super(failure, `sync command refused: ${failure.type}`)
-    this.name = 'SyncCommandFailure'
-  }
-}
-
-/** The typed refusal behind a caught value, or `null` when it isn't one. */
-export function asSyncError(error: unknown): SyncError | null {
-  return failureOf(SyncCommandFailure, error)
-}
-
-function syncResult<T>(res: { status: 'ok'; data: T } | { status: 'error'; error: SyncError }): T {
-  if (res.status === 'error') throw new SyncCommandFailure(res.error)
-  return res.data
-}
-
-/**
- * Checks every input and starts a compare (in `request.sessionId`, or a new session). Answers the session and the
- * compare's generation; the rows are ready on the `sync-compare-finished` of that generation (ignore any other).
- * Throws a {@link SyncCommandFailure}.
- */
-export async function startSyncCompare(request: CompareRequest): Promise<CompareStarted> {
-  return syncResult(await commands.startSyncCompare(request))
-}
-
-/** Pauses or resumes the session's compare. */
-export async function setSyncComparePaused(sessionId: string, paused: boolean): Promise<void> {
-  syncResult(await commands.setSyncComparePaused(sessionId, paused))
-}
-
-/** Stops the session's compare. */
-export async function cancelSyncCompare(sessionId: string): Promise<void> {
-  syncResult(await commands.cancelSyncCompare(sessionId))
-}
-
-/** Grid rows `start..end` under the show-filters. */
-export async function getSyncRows(
+/** Visible rows `fromRow..fromRow + count` of the grid (at most 500), and the grid's size. */
+export async function syncGetRows(
   sessionId: string,
-  start: number,
-  end: number,
-  filters: ShowFilters,
-): Promise<SyncRowsPage> {
-  return syncResult(await commands.getSyncRows(sessionId, start, end, filters))
-}
-
-/** The summary bar and the guards of the current plan. */
-export async function getSyncState(sessionId: string, filters: ShowFilters): Promise<SyncState> {
-  return syncResult(await commands.getSyncState(sessionId, filters))
+  fromRow: number,
+  count: number,
+): Promise<SyncResult<SyncRowsPage>> {
+  return result(await commands.syncGetRows(sessionId, fromRow, count))
 }
 
 /**
- * Applies a key's action to the selected rows the person can see; answers the new state and every row it left
- * alone (grouped by why, plus the hidden ones), so the dialog never drops a key silently.
+ * Opens or closes a folder row of comparison `generation` (the page its id came from); answers the
+ * grid's new size, or `staleRows` when the rows were rebuilt since.
  */
-export async function setSyncActions(
+export async function syncSetExpanded(
   sessionId: string,
   generation: number,
-  items: number[],
-  bulk: BulkAction,
-  filters: ShowFilters,
-): Promise<SyncActionsOutcome> {
-  return syncResult(await commands.setSyncActions(sessionId, generation, items, bulk, filters))
+  itemId: number,
+  expanded: boolean,
+): Promise<SyncResult<SyncViewChanged>> {
+  return result(await commands.syncSetExpanded(sessionId, generation, itemId, expanded))
 }
 
-/** The grid row a jump lands on (next or previous folder, a typed name), or `null`. */
-export async function findSyncRow(sessionId: string, filters: ShowFilters, query: RowQuery): Promise<number | null> {
-  return syncResult(await commands.findSyncRow(sessionId, filters, query))
-}
-
-/** Compares one equal-size pair by content; `sync-rows-changed` follows. */
-export async function compareSyncItemContent(sessionId: string, item: number): Promise<void> {
-  syncResult(await commands.compareSyncItemContent(sessionId, item))
-}
-
-/** What the confirm shows for the current plan. */
-export async function getSyncConfirm(
+/** The show filters (`→ = ≠ ←`, duplicates, singles); answers the grid's new size and the counts. */
+export async function syncSetFilters(
   sessionId: string,
-  defaults: SyncDefaults,
-  filters: ShowFilters,
-): Promise<ConfirmPreview> {
-  return syncResult(await commands.getSyncConfirm(sessionId, defaults, filters))
+  filters: SyncShowFilters,
+): Promise<SyncResult<SyncViewChanged>> {
+  return result(await commands.syncSetFilters(sessionId, filters))
 }
 
 /**
- * Runs the accepted groups of the confirm the person saw (`request.revision`, `request.defaults` as passed to
- * {@link getSyncConfirm}); a plan changed since is refused as `planChanged`. `sync-run-progress` and
- * `sync-run-finished` follow.
+ * The person's action for a row of comparison `generation` (the page its id came from), cascading to
+ * a folder's subtree. Answers the visible rows to draw again, `actionRefused` with the plan's typed
+ * reason, or `staleRows` when the rows were rebuilt since.
  */
-export async function startSyncRun(sessionId: string, request: RunRequest): Promise<void> {
-  syncResult(await commands.startSyncRun(sessionId, request))
+export async function syncSetAction(
+  sessionId: string,
+  generation: number,
+  itemId: number,
+  action: PlanAction,
+): Promise<SyncResult<SyncActionChanged>> {
+  return result(await commands.syncSetAction(sessionId, generation, itemId, action))
 }
 
-/** Pauses or resumes the run between steps. */
-export async function setSyncRunPaused(sessionId: string, paused: boolean): Promise<void> {
-  syncResult(await commands.setSyncRunPaused(sessionId, paused))
+/** Puts a row of comparison `generation` (and its subtree) back to the plan's action. */
+export async function syncResetAction(
+  sessionId: string,
+  generation: number,
+  itemId: number,
+): Promise<SyncResult<SyncActionChanged>> {
+  return result(await commands.syncResetAction(sessionId, generation, itemId))
 }
 
-/** Stops the run; what it set aside goes back. */
-export async function cancelSyncRun(sessionId: string): Promise<void> {
-  syncResult(await commands.cancelSyncRun(sessionId))
+/**
+ * New mode and options: re-walks when Subfolders or hidden files changed, else re-classifies (or
+ * only re-plans). Answers as {@link syncWaitReady}; `busy` while a walk or pass runs.
+ */
+export async function syncSetOptions(
+  sessionId: string,
+  mode: SyncMode,
+  options: CompareOptions,
+): Promise<SyncResult<SyncReady>> {
+  return result(await commands.syncSetOptions(sessionId, mode, options))
 }
 
-/** Closes the dialog's session, stopping anything it runs. */
-export async function closeSyncSession(sessionId: string): Promise<void> {
-  await commands.closeSyncSession(sessionId)
+/** Compares the content of every pair whose sizes match; Cancel keeps what it settled. */
+export async function syncCompareContents(sessionId: string): Promise<SyncResult<SyncReady>> {
+  return result(await commands.syncCompareContents(sessionId))
 }
 
-/** Live scan and content-compare counts, at most every 100 ms. */
-export function onSyncCompareProgress(handler: (payload: SyncCompareProgress) => void): Promise<UnlistenFn> {
-  return events.syncCompareProgress.listen((event) => {
-    handler(event.payload)
-  })
+/** The confirmation: the plan in groups, the guards' refusals and warnings, and each side's delete route. */
+export async function syncSummary(sessionId: string): Promise<SyncResult<SyncReview>> {
+  return result(await commands.syncSummary(sessionId))
 }
 
-/** A compare ended: done, stopped, or refused with a typed reason. */
-export function onSyncCompareFinished(handler: (payload: SyncCompareFinished) => void): Promise<UnlistenFn> {
-  return events.syncCompareFinished.listen((event) => {
-    handler(event.payload)
-  })
+/**
+ * Runs the reviewed plan as one Sync operation (queue row, progress, pause, cancel). `guardRefused`
+ * while the guards refuse it; copies whose source changed since the comparison are left out and counted.
+ */
+export async function syncStart(
+  sessionId: string,
+  initiator: Initiator,
+  progressIntervalMs: number,
+): Promise<SyncResult<SyncStartedAnswer>> {
+  return result(await commands.syncStart(sessionId, initiator, progressIntervalMs))
 }
 
-/** Rows changed without a new compare (a row's content compare answered). */
-export function onSyncRowsChanged(handler: (payload: SyncRowsChanged) => void): Promise<UnlistenFn> {
-  return events.syncRowsChanged.listen((event) => {
-    handler(event.payload)
-  })
+/** A session's walk moved on: one side's totals, at most every 100 ms per side. */
+export const onSyncWalkProgress = listenEvent(() => events.syncWalkProgress)
+
+/** A session's content pass moved on: at most every 250 ms, and once with `done`. */
+export const onSyncContentProgress = listenEvent(() => events.syncContentProgress)
+
+/** The saved presets, top to bottom. */
+export const getSyncPresets = forwardIpc(() => commands.getSyncPresets)
+
+/**
+ * Saves a preset at the end of the list, or over the one with its name where that stands. Answers
+ * the list after, or `listFull` past the cap.
+ */
+export async function saveSyncPreset(preset: SyncPreset): Promise<SyncResult<SyncPreset[], PresetSaveRefusal>> {
+  return result(await commands.saveSyncPreset(preset))
 }
 
-/** A run's totals after each step. */
-export function onSyncRunProgress(handler: (payload: SyncRunProgress) => void): Promise<UnlistenFn> {
-  return events.syncRunProgress.listen((event) => {
-    handler(event.payload)
-  })
-}
+/** Deletes a preset. Answers the list after. */
+export const deleteSyncPreset = forwardIpc(() => commands.deleteSyncPreset)
 
-/** A run ended, with its report. */
-export function onSyncRunFinished(handler: (payload: SyncRunFinished) => void): Promise<UnlistenFn> {
-  return events.syncRunFinished.listen((event) => {
-    handler(event.payload)
-  })
-}
+/** Renames a preset in place; a preset already called `name` is replaced. Answers the list after. */
+export const renameSyncPreset = forwardIpc(() => commands.renameSyncPreset)
+
+/** Move up / Move down: swaps a preset with its neighbor. Answers the list after. */
+export const moveSyncPreset = forwardIpc(() => commands.moveSyncPreset)
+
+/** The settings the dialog last had (mode, options, show filters), or `null` before the first save. */
+export const getSyncLastSettings = forwardIpc(() => commands.getSyncLastSettings)
+
+/** Remembers the dialog's settings for the next ⌥⇧F5. */
+export const saveSyncLastSettings = forwardIpc(() => commands.saveSyncLastSettings)

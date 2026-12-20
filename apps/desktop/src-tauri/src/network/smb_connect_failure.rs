@@ -129,6 +129,10 @@ pub enum UpgradeFailure {
     /// here too: the namespace is real, its storage isn't reachable, and both
     /// are worth another attempt once the network or the server changes.
     Unreachable,
+    /// The server's name didn't resolve to an address, so nothing was dialed (ERR-VPGWJ: a
+    /// saved `NUC8`). Not retried at once, but offered: the name may resolve again once the
+    /// server is back on the network.
+    HostNotFound,
     /// It answered, but the handshake ran out of time.
     TooSlow,
     /// The server has no share by that name, and no DFS namespace behind it
@@ -241,6 +245,10 @@ impl UpgradeFailure {
     /// message text.
     pub(crate) fn from_smb_error(err: &smb2::Error) -> Self {
         use std::io::ErrorKind as Io;
+        // A name that didn't resolve dialed nothing (smb2 0.44 types it; it was an `Io`).
+        if err.kind() == ErrorKind::HostLookupFailed {
+            return Self::HostNotFound;
+        }
         if let smb2::Error::Io(io_err) = err {
             return match io_err.kind() {
                 Io::HostUnreachable | Io::NetworkUnreachable | Io::ConnectionRefused | Io::NotConnected => {
@@ -415,6 +423,11 @@ pub(crate) enum SecurityRecord {
 /// separates the four refusals: see [`Refusal::advice`]. `reason` is the caller's
 /// [`UpgradeFailure::of_dial`] reading, the same one it acts on, so the log can't
 /// name a different one.
+///
+/// A refusal that stays on the kernel mount logs at the level of who was refused: a guest is INFO
+/// (macOS mounts shares with accounts Cmdr has no credentials for, so it's refused on every launch
+/// with nothing to fix), an account is WARN (a stale password or missing share access, fixable and
+/// silently costing speed).
 pub(crate) fn log_direct_connect_failure(
     server: &str,
     share: &str,
@@ -464,9 +477,14 @@ pub(crate) fn log_direct_connect_failure(
         RefusedAt::Share => "the share",
     };
     let advice = refusal.advice();
+    let stays_level = match refusal.identity {
+        SignInIdentity::Guest => log::Level::Info,
+        SignInIdentity::Account => log::Level::Warn,
+    };
     match outcome {
-        DirectConnectOutcome::StaysOnKernelMount => log::warn!(
+        DirectConnectOutcome::StaysOnKernelMount => log::log!(
             target: "smb_fallback",
+            stays_level,
             // allowed-log-private: `mount` is this OS's fixed word for its mount, not a user value
             "server={server:?}, share={share:?} turned {who} away at {step} ({err}), so it stays on {mount}: slower, and Cmdr can't manage the connection. {advice}",
             server = LogPrivate::host(server),
@@ -478,6 +496,48 @@ pub(crate) fn log_direct_connect_failure(
             server = LogPrivate::host(server),
             share = LogPrivate::volume(share),
         ),
+    }
+}
+
+/// Why "Connect directly" needs a credential.
+///
+/// Word-free, like `UpgradeFailure`: the frontend maps it to a `ConnectRefusalKind`
+/// and the catalog words it. The kernel-mount notice carries it too
+/// (`SmbFellBackToOsMount::sign_in`), so it says "sign in" where an auto upgrade's
+/// dial was refused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum CredentialsNeededReason {
+    /// Nothing was offered: no credential is saved for the share, or the attempt
+    /// went out as a guest and was turned away.
+    NoCredential,
+    /// The server didn't accept the account's password at sign-in.
+    CredentialRejected,
+    /// The account signed in, and the share doesn't let it open. The password is
+    /// the one thing known to be right, so the fix is a different account.
+    AccountNotPermitted,
+}
+
+impl From<Refusal> for CredentialsNeededReason {
+    /// A guest turned away at either step offered nothing, and an account is the
+    /// next step either way, so both ask for a sign-in. Only an account's refusal
+    /// says something about the credential it offered.
+    fn from(refusal: Refusal) -> Self {
+        match (refusal.identity, refusal.at) {
+            (SignInIdentity::Guest, _) => Self::NoCredential,
+            (SignInIdentity::Account, RefusedAt::SignIn) => Self::CredentialRejected,
+            (SignInIdentity::Account, RefusedAt::Share) => Self::AccountNotPermitted,
+        }
+    }
+}
+
+impl CredentialsNeededReason {
+    /// The sign-in a dial that went out as `username` (`None` is a guest) needs, or
+    /// `None` when `error` is no refusal (the server wasn't reached, or answered
+    /// something else). Read by status and step through [`Refusal::of`], ❌ never the
+    /// message.
+    pub(crate) fn of_refused_dial(error: &smb2::Error, username: Option<&str>) -> Option<Self> {
+        Refusal::of(error, SignInIdentity::from_username(username)).map(Self::from)
     }
 }
 

@@ -22,8 +22,22 @@ pub struct RecoveredOriginal {
 impl RecoveredOriginal {
     pub(crate) fn new(path: &std::path::Path, kept_at: &std::path::Path, reason: KeptAsideReason) -> Self {
         Self {
-            path: path.display().to_string(),
-            kept_at: kept_at.display().to_string(),
+            path: crate::wire_paths::engine_text(path),
+            kept_at: crate::wire_paths::engine_text(kept_at),
+            reason,
+        }
+    }
+
+    /// [`Self::new`] for a volume engine's app paths, each spelled as every text exit
+    /// spells one (its wire text).
+    pub(crate) fn at(
+        path: &cmdr_fs::app_path::AppPath,
+        kept_at: &cmdr_fs::app_path::AppPath,
+        reason: KeptAsideReason,
+    ) -> Self {
+        Self {
+            path: path.wire().into_owned(),
+            kept_at: kept_at.wire().into_owned(),
             reason,
         }
     }

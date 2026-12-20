@@ -33,7 +33,6 @@ use super::validation::{
     ensure_destination_dir, validate_destination_not_inside_source, validate_destination_writable,
     validate_landings_are_distinct, validate_sources,
 };
-use super::wire_paths::seam_path;
 use super::{OperationEventSink, Operations, journal, path_summary, scan_bridge, transfer_sides};
 
 // ============================================================================
@@ -146,7 +145,8 @@ impl Operations {
                 // registration), so a queued op that's canceled before admission
                 // never journals. A local copy/move lands its destination on the
                 // local FS ("root"); a delete/trash has no destination volume.
-                let op_kind = journal::op_kind_of(operation_type);
+                // Only a copy, move, delete, or trash reaches here, and each has its kind.
+                let op_kind = journal::op_kind_of(operation_type).unwrap_or(cmdr_operation_log::types::OpKind::Copy);
                 let dest_volume_id = match operation_type {
                     WriteOperationType::Copy | WriteOperationType::Move => Some(cmdr_fs::volume::DEFAULT_VOLUME_ID),
                     _ => None,
@@ -534,11 +534,11 @@ impl Operations {
 /// alone, and a trash on `D:` journaled under it filed `D:`'s rows under `C:` (#1433).
 pub(crate) fn one_local_side(volumes: &dyn OperationVolumes, source: &Path) -> Option<(String, PathBuf)> {
     let local_root = volumes.get(cmdr_fs::volume::DEFAULT_VOLUME_ID);
-    if local_root.is_some_and(|root| source.starts_with(root.root().as_str())) {
+    if local_root.is_some_and(|root| source.starts_with(&*root.root().wire())) {
         return None;
     }
     source.ancestors().find_map(|ancestor| {
-        let (id, _) = volumes.find_by_root(&seam_path(ancestor))?;
+        let (id, _) = volumes.find_by_root(&crate::wire_paths::engine_app(ancestor).ok()?)?;
         (id != cmdr_fs::volume::DEFAULT_VOLUME_ID).then(|| (id, ancestor.to_path_buf()))
     })
 }
@@ -582,6 +582,7 @@ fn local_rollback_support(operation_type: WriteOperationType) -> RollbackSupport
         | WriteOperationType::CreateFile
         | WriteOperationType::Tag => RollbackSupport::InstantChange,
         WriteOperationType::ArchiveEdit | WriteOperationType::Compress => RollbackSupport::ArchiveRewrite,
+        WriteOperationType::Sync => RollbackSupport::Synchronize,
     }
 }
 

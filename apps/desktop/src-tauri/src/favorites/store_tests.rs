@@ -659,7 +659,7 @@ fn a_claim_is_not_an_analytics_event() {
 /// A favorite's `path` is kept as the person or the app wrote it, trailing `/`
 /// included: a read gives back every spelling byte for byte, and writing that read
 /// back reproduces the file. No migration touches them; the app-path type
-/// normalizes at use time. #1225.
+/// normalizes at use time.
 #[test]
 fn stored_paths_keep_their_bytes_through_a_read_and_a_write() {
     let dir = tempfile::tempdir().expect("tempdir");
@@ -691,7 +691,7 @@ fn stored_paths_keep_their_bytes_through_a_read_and_a_write() {
 /// A stored `/a/` opens what `/a` opens: the pane hands the favorite's path to its
 /// volume as is, and the local listing of the slashed spelling is the same rows,
 /// with the same paths, as the plain one. Today's answer, which the app-path type's
-/// `from_wire` keeps by dropping the slash. #1225.
+/// `from_wire` keeps by dropping the slash.
 #[cfg(unix)] // POSIX-only: `LocalPosixVolume` reads a native temp dir as its app path.
 #[tokio::test]
 async fn a_stored_favorite_with_a_trailing_slash_lists_like_the_plain_path() {
@@ -715,7 +715,7 @@ async fn a_stored_favorite_with_a_trailing_slash_lists_like_the_plain_path() {
                 .await
                 .expect("lists")
                 .into_iter()
-                .map(|e| e.path)
+                .map(|e| e.path.wire().into_owned())
                 .collect();
             rows.sort();
             rows
@@ -744,11 +744,11 @@ fn a_local_favorite_crosses_to_its_plain_native_folder() {
         volume: None,
     };
     assert_eq!(
-        favorite(dir.app_path().as_str().to_owned()).native_path(),
+        favorite(dir.app_path().wire().into_owned()).native_path(),
         Some(plain.clone())
     );
     assert_eq!(
-        favorite(format!("{}/", dir.app_path().as_str())).native_path(),
+        favorite(format!("{}/", dir.app_path().wire())).native_path(),
         Some(plain)
     );
     assert_eq!(favorite("sftp://testnas.local:22/docs".to_string()).native_path(), None);

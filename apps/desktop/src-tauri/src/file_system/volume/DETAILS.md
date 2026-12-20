@@ -162,10 +162,11 @@ and each is capped by an LRU of its own; `ResolvedVolume.routed` says which one 
   `ArchiveVolume::new_at`), so a Windows pane's `C:/…/a.zip/x` routes where its native `C:\…` text never split. The
   restic candidates (`cmdr_fs::restic_view`) read the app path and route typed (`confirm_repo_at`,
   `ResticVolume::new_at`), so a repo root on `sftp://nas/` stays whole (#1308). The git candidate
-  (`cmdr_git::portal_route`) still reads `std::path`, so `routing.rs`'s `lexical_spelling` crosses once for it, and the
-  boundaries' left-to-right order counts that one spelling's components (each restic root's place read off its own). Callers still holding a `std::path` value cross at one named helper each, beside the seam that
+  (`cmdr_git::portal_route`) reads the app path too (Decision: `crates/cmdr-git/DETAILS.md`), and the boundaries'
+  left-to-right order counts the app path's names; a worktree root crosses to the OS (`to_native`) only where gix or a
+  canonicalize opens it. Callers still holding a `std::path` value cross at one named helper each, beside the seam that
   hands it over (the engines' host traits in `listing_host/volumes.rs` and `operations_host/volumes.rs`, the viewer's
-  `requested_on_volume`); the plan's 10c record lists who removes each.
+  `requested_on_volume`).
 - **Most readers ask `is_routed()`, not the kind.** Skipping drive-index enrich/verify follows from being routed at
   all: no kind's paths are real FS paths. A write path asks `RoutedKind::takes_writes` / `can_give_up_files`, which
   match exhaustively, so the next routed kind has to answer them (only an archive takes writes, through its edit
@@ -839,7 +840,10 @@ that one mount left:
 
 **Windows: the drive flight** (task 39b, `eject/platform/drive_flight.rs` + `eject/platform/windows.rs`). Windows has
 no unmount tool, so an ejectable drive's `DiskutilEject` runs a flight of its own over the drive's UNIT: every volume the
-request takes down with it (no `disk_reach`, no Eject all).
+request takes down with it (no `disk_reach`, no Eject all). An SMB share's `DiskutilUnmount` runs Windows' "unmount
+tool", which is `WNetCancelConnection2W` on its drive letter (forced only for `ForceUnmount`), so open files settle as
+`UnmountRefused`; a share with no letter lets go of its UNC root (`volumes::let_go_of_share_root`). ❌ Never a tool that
+"couldn't start": that settled as `Unexpected` (real-Windows check, 2026-12-08).
 
 1. **Which drives, and how** (`cmdr_fs::volume::windows_eject`, pure; the bus read is
    `volumes/platform/windows/storage.rs`): a stick, card, or any `DRIVE_REMOVABLE` drive, and a fixed disk on USB,
@@ -847,7 +851,9 @@ request takes down with it (no `disk_reach`, no Eject all).
    what the tray's "Safely remove" does); a disc comes out with its drive staying (lock, dismount,
    `IOCTL_STORAGE_EJECT_MEDIA`); a mounted VHD, VHDX, or ISO detaches (lock, dismount, `DetachVirtualDisk` on its
    backing file, the lock held until the detach returns), whatever drive type it reports, the parity of a macOS disk
-   image. Never the system drive, an internal disk (a hot-plug SATA port included: Explorer offers no Eject there and a
+   image. An unelevated VHD or VHDX detach answers 1314 (no `SE_MANAGE_VOLUME_NAME`); then the lock and image handles
+   close and File Explorer's own Eject verb runs, which needs no privilege, and only a drive that actually left counts
+   (`eject/platform/windows_shell_eject.rs`). Never the system drive, an internal disk (a hot-plug SATA port included: Explorer offers no Eject there and a
    misclick takes a working disk offline), a share, a `subst`, or a RAM disk. Decision/Why per route and the API
    evidence: the two files' headers.
 2. **The unit** (`volumes/platform/windows/device_tree.rs`, read on the blocking pool under `DISK_RESOLVE_DEADLINE`):
@@ -868,7 +874,12 @@ request takes down with it (no `disk_reach`, no Eject all).
    device or a module, never a process Cmdr could word, and the Restart Manager scan that could isn't wired up. A denied
    open, lock, or detach (a VHD's volume opens for writing, an administrator's right) and `CR_ACCESS_DENIED` /
    `PNP_VetoInsufficientRights` → `NeedsAdministrator` (`errors.eject.needsAdministrator`), ❌ never a veto's "close
-   your files". Anything else (no removable ancestor) → `Unexpected`. On every non-eject the watcher takes back and each
+   your files". Anything else Windows turns down or Cmdr can't ask (no removable ancestor, a dismount refused, no image
+   file named) → `OsDeclined` (`errors.eject.osDeclined`: try again, or eject it from File Explorer), ❌ never the
+   catch-all `Unexpected`, whose words name nothing to do. A VHD's image file comes from
+   `GetStorageDependencyInformation` with `HOST_VOLUMES`, asked after the lock and BEFORE the dismount
+   (`windows.rs::BACKING_FILE_QUERY`; without the flag Windows lists the images stored ON the volume, which is how
+   the real-Windows check of 2026-12-07 found the eject never detaching). On every non-eject the watcher takes back and each
    index the flight stopped resumes through the gate (`DriveResume`), its epoch read at hand-back, ❌ not at the stop: a
    removal query reaching an untracked drive's watcher may have released it again. ❌ Never forced.
 5. **A timeout answers `TimedOut` at once, but the unit LINGERS in the ejecting set** (the ownership
@@ -1128,7 +1139,9 @@ The rules over the set:
   ❌ Not a canonical-twin comparison: on Windows that would also equate `\\?\C:\x` with `C:\x`, which `Path` kept
   apart. The OS-event entry points
   (`remove_root`, `move_root`, `find_by_root`) take the NATIVE mount path an event reported and cross once at
-  `roots::mount_root_from_os`; a root already in hand uses `find_by_app_root`, `mark_root_stale`, and
+  `roots::mount_root_from_os` (the native door, else the native row door registration reads a root at); a root handed
+  back to the OS or the mount table crosses at `AppPath::to_native_row`, the row door's inverse (`volumes::mount_text_of`
+  for the table's text); a root already in hand uses `find_by_app_root`, `mark_root_stale`, and
   `would_keep_incumbent`. `mount_id_for_path` still reads its caller's text with `Path`'s component-wise
   `starts_with` (a `..` included) until its callers pass app paths.
 - **Recording**: a mount event for an already-registered ID at a new root keeps the incumbent ACTIVE (see the next

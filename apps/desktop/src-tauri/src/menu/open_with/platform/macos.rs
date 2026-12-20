@@ -1,12 +1,6 @@
 //! macOS: "Open with" is a native submenu (muda), filled from LaunchServices' candidates, with
 //! "Other…" an `NSOpenPanel` pick of an app. The first candidate, the OS default, reads
 //! "{app} (default)", its words around the name dimmed by `context_menu_icons.rs`.
-//!
-//! Fork: when every selected file shares one extension, an "Always open .{ext} files with" submenu
-//! sits below the candidates, holding the same apps ([`OPEN_WITH_ALWAYS_ID_PREFIX`]) and, when a
-//! rule exists, "Use the macOS default" ([`OPEN_WITH_ALWAYS_SYSTEM_ID`]). The app pinned for that
-//! extension ([`OpenRulePin`]) leads the candidate list and reads "{app} (always)". What a click
-//! on it does is `open_rule.rs`.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -14,8 +8,11 @@ use std::path::{Path, PathBuf};
 use tauri::menu::{CheckMenuItem, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Runtime};
 
-use super::super::open_rule::{OPEN_WITH_ALWAYS_ID_PREFIX, OPEN_WITH_ALWAYS_SYSTEM_ID, OpenRulePin};
 use super::super::{OPEN_WITH_ID_PREFIX, OPEN_WITH_OTHER_ID, OPEN_WITH_SUBMENU_ID};
+use crate::file_system::open_rules::platform::always::{
+    self, ALWAYS_CURRENT_ID, ALWAYS_ID_PREFIX, ALWAYS_OTHER_ID, ALWAYS_STOP_ID, ALWAYS_SUBMENU_ID, AlwaysOpenOffer,
+    AlwaysRow, ListedApp,
+};
 use crate::file_system::open_with::{AppCandidate, OpenWithLaunchError};
 use crate::intl::{menu_t, menu_t_with};
 use crate::menu::context_menu_slots::Placeheld;
@@ -53,27 +50,24 @@ pub(crate) fn other_target(_app: &AppHandle<tauri::Wry>) -> Option<OpenWithTarge
 
 /// Builds the "Open with" submenu and returns it alongside a `bundle_id → app_path`
 /// map that the caller stores in `MenuState` so click events can resolve the launch
-/// target.
+/// target. `always` is the "Cmdr rule for .ext files" offer, when the selection shares one extension.
 pub(crate) fn build_open_with_submenu<R: Runtime>(
     app: &AppHandle<R>,
     candidates: &[AppCandidate],
-    pin: &OpenRulePin,
+    always: Option<&AlwaysOpenOffer>,
 ) -> tauri::Result<(Submenu<R>, HashMap<String, PathBuf>)> {
     let submenu = Submenu::with_id(app, OPEN_WITH_SUBMENU_ID, menu_t("menu.context.openWith"), true)?;
     // An empty intersection (a mixed selection, or no apps registered) still gets "Other…",
     // like Finder, so the user can pick an app by hand.
-    let (items, bundle_to_path) = candidate_items(app, candidates, pin)?;
+    let (items, bundle_to_path) = candidate_items(app, candidates)?;
     for item in &items {
         submenu.append(item)?;
     }
     if !items.is_empty() {
-        if let Some(always) = always_submenu(app, candidates, pin)? {
-            submenu.append(&PredefinedMenuItem::separator(app)?)?;
-            submenu.append(&always)?;
-        }
         submenu.append(&PredefinedMenuItem::separator(app)?)?;
     }
     submenu.append(&other_item(app)?)?;
+    append_always_submenu(app, &submenu, always, candidates)?;
     Ok((submenu, bundle_to_path))
 }
 
@@ -103,9 +97,9 @@ pub(crate) fn fill_open_with_submenu<R: Runtime>(
     app: &AppHandle<R>,
     pending: &Placeheld<R>,
     candidates: &[AppCandidate],
-    pin: &OpenRulePin,
+    always: Option<&AlwaysOpenOffer>,
 ) -> tauri::Result<HashMap<String, PathBuf>> {
-    let (items, bundle_to_path) = candidate_items(app, candidates, pin)?;
+    let (items, bundle_to_path) = candidate_items(app, candidates)?;
     pending.submenu.remove(&pending.placeholder)?;
     if items.is_empty() {
         pending.submenu.remove(&pending.separator)?;
@@ -113,142 +107,101 @@ pub(crate) fn fill_open_with_submenu<R: Runtime>(
     for (position, item) in items.iter().enumerate() {
         pending.submenu.insert(item, position)?;
     }
-    if !items.is_empty()
-        && let Some(always) = always_submenu(app, candidates, pin)?
-    {
-        pending
-            .submenu
-            .insert(&PredefinedMenuItem::separator(app)?, items.len())?;
-        pending.submenu.insert(&always, items.len() + 1)?;
-    }
+    // Appended below "Other…", so nothing the pointer may be over moves.
+    append_always_submenu(app, &pending.submenu, always, candidates)?;
     Ok(bundle_to_path)
+}
+
+/// A separator and the "Cmdr rule for .ext files" submenu at the end of `submenu`, when `always`
+/// says the selection has one extension. The rows are `open_rules::platform::always::rows`: the same
+/// candidates (the rule's app checked), "Other…", and "Stop" when a rule has the extension. A
+/// click's app resolves through the same `bundle_id → app_path` map as the plain list. No app
+/// icons: a check mark takes the image's place.
+fn append_always_submenu<R: Runtime>(
+    app: &AppHandle<R>,
+    submenu: &Submenu<R>,
+    always: Option<&AlwaysOpenOffer>,
+    candidates: &[AppCandidate],
+) -> tauri::Result<()> {
+    let Some(offer) = always else {
+        return Ok(());
+    };
+    let ext = offer.extension.as_str();
+    let always_submenu = Submenu::with_id(
+        app,
+        ALWAYS_SUBMENU_ID,
+        menu_t_with("menu.context.openWithAlways", &[("ext", ext)]),
+        true,
+    )?;
+    let listed: Vec<ListedApp<'_>> = candidates
+        .iter()
+        .map(|candidate| ListedApp {
+            bundle_id: &candidate.bundle_id,
+            name: &candidate.display_name,
+            app_path: &candidate.app_path,
+        })
+        .collect();
+    for row in always::rows(offer, &listed) {
+        match row {
+            AlwaysRow::App {
+                bundle_id,
+                name,
+                checked,
+            } => {
+                let id = format!("{ALWAYS_ID_PREFIX}{bundle_id}");
+                always_submenu.append(&CheckMenuItem::with_id(app, id, name, true, checked, None::<&str>)?)?;
+            }
+            AlwaysRow::Current { name } => always_submenu.append(&CheckMenuItem::with_id(
+                app,
+                ALWAYS_CURRENT_ID,
+                name,
+                true,
+                true,
+                None::<&str>,
+            )?)?,
+            AlwaysRow::Separator => always_submenu.append(&PredefinedMenuItem::separator(app)?)?,
+            AlwaysRow::Other => always_submenu.append(&MenuItem::with_id(
+                app,
+                ALWAYS_OTHER_ID,
+                menu_t("menu.context.openWithAlwaysOther"),
+                true,
+                None::<&str>,
+            )?)?,
+            AlwaysRow::Stop => always_submenu.append(&MenuItem::with_id(
+                app,
+                ALWAYS_STOP_ID,
+                menu_t("menu.context.openWithAlwaysStop"),
+                true,
+                None::<&str>,
+            )?)?,
+        }
+    }
+    submenu.append(&PredefinedMenuItem::separator(app)?)?;
+    submenu.append(&always_submenu)?;
+    Ok(())
 }
 
 /// The candidates' items, and the `bundle_id → app_path` map a click resolves its app through.
 type CandidateItems<R> = (Vec<MenuItem<R>>, HashMap<String, PathBuf>);
 
-/// How a candidate's row in "Open with" is marked.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum CandidateMark {
-    Plain,
-    /// The OS default for the right-clicked file: "{app} (default)".
-    Default,
-    /// The app an open rule pins for this file type: "{app} (always)".
-    Pinned,
-}
-
-/// Whether `candidate` is the app `rule_app` names, by `.app` path or by bundle ID (a rule
-/// may hold either).
-fn is_rule_app(candidate: &AppCandidate, rule_app: &str) -> bool {
-    candidate.bundle_id == rule_app || candidate.app_path == Path::new(rule_app)
-}
-
-/// The candidates in menu order, each with its mark: the pinned app first, then the rest in
-/// LaunchServices' order, the OS default (`is_default`) marked unless it is the pinned one.
-pub(crate) fn candidate_rows<'a>(
-    candidates: &'a [AppCandidate],
-    rule_app: Option<&str>,
-) -> Vec<(&'a AppCandidate, CandidateMark)> {
-    let pinned = rule_app.and_then(|rule| candidates.iter().position(|candidate| is_rule_app(candidate, rule)));
-    let mark = |index: usize| match (Some(index) == pinned, candidates[index].is_default) {
-        (true, _) => CandidateMark::Pinned,
-        (false, true) => CandidateMark::Default,
-        (false, false) => CandidateMark::Plain,
-    };
-    let first = pinned.map(|index| (&candidates[index], CandidateMark::Pinned));
-    let rest = candidates
-        .iter()
-        .enumerate()
-        .filter(|(index, _)| Some(*index) != pinned)
-        .map(|(index, candidate)| (candidate, mark(index)));
-    first.into_iter().chain(rest).collect()
-}
-
-/// A row's label in parts for `mark`, in the active language.
-pub(crate) fn candidate_label(mark: CandidateMark, app: &str) -> Vec<LabelPart> {
-    label_parts_for(
-        mark,
-        &menu_t("menu.context.openWithDefault"),
-        &menu_t("menu.context.openWithPinned"),
-        app,
-    )
-}
-
-/// [`candidate_label`] with its two templates given, so the choice is testable without the
-/// process-wide locale.
-fn label_parts_for(mark: CandidateMark, default_template: &str, pinned_template: &str, app: &str) -> Vec<LabelPart> {
-    match mark {
-        CandidateMark::Plain => vec![LabelPart {
-            text: app.to_string(),
-            dim: false,
-        }],
-        CandidateMark::Default => default_label_parts(default_template, app),
-        CandidateMark::Pinned => default_label_parts(pinned_template, app),
-    }
-}
-
-/// One item per candidate, in [`candidate_rows`] order: the pinned app first, then the OS
-/// default, each marked.
-fn candidate_items<R: Runtime>(
-    app: &AppHandle<R>,
-    candidates: &[AppCandidate],
-    pin: &OpenRulePin,
-) -> tauri::Result<CandidateItems<R>> {
+/// One item per candidate, the OS default first and marked.
+fn candidate_items<R: Runtime>(app: &AppHandle<R>, candidates: &[AppCandidate]) -> tauri::Result<CandidateItems<R>> {
     let mut items = Vec::with_capacity(candidates.len());
     let mut bundle_to_path: HashMap<String, PathBuf> = HashMap::new();
-    for (candidate, mark) in candidate_rows(candidates, pin.rule_app.as_deref()) {
-        let label: String = candidate_label(mark, &candidate.display_name)
-            .into_iter()
-            .map(|part| part.text)
-            .collect();
+    for candidate in candidates {
+        let label = if candidate.is_default {
+            default_label(&candidate.display_name)
+                .into_iter()
+                .map(|part| part.text)
+                .collect()
+        } else {
+            candidate.display_name.clone()
+        };
         let id = format!("{OPEN_WITH_ID_PREFIX}{}", candidate.bundle_id);
         items.push(MenuItem::with_id(app, &id, &label, true, None::<&str>)?);
         bundle_to_path.insert(candidate.bundle_id.clone(), candidate.app_path.clone());
     }
     Ok((items, bundle_to_path))
-}
-
-/// The "Always open .{ext} files with" submenu's own ID.
-const OPEN_WITH_ALWAYS_SUBMENU_ID: &str = "open-with-always-submenu";
-
-/// "Always open .{ext} files with ▸": every candidate, the pinned one checked, then "Use the
-/// macOS default" when a rule exists. `None` when the rows share no extension.
-///
-/// Its apps resolve through the same `bundle_id → app_path` map as the plain items, so it
-/// asks LaunchServices nothing of its own.
-fn always_submenu<R: Runtime>(
-    app: &AppHandle<R>,
-    candidates: &[AppCandidate],
-    pin: &OpenRulePin,
-) -> tauri::Result<Option<Submenu<R>>> {
-    let Some(extension) = pin.extension.as_deref() else {
-        return Ok(None);
-    };
-    let title = menu_t_with("menu.context.openWithAlways", &[("ext", extension)]);
-    let submenu = Submenu::with_id(app, OPEN_WITH_ALWAYS_SUBMENU_ID, title, true)?;
-    for (candidate, mark) in candidate_rows(candidates, pin.rule_app.as_deref()) {
-        let id = format!("{OPEN_WITH_ALWAYS_ID_PREFIX}{}", candidate.bundle_id);
-        let checked = mark == CandidateMark::Pinned;
-        submenu.append(&CheckMenuItem::with_id(
-            app,
-            &id,
-            &candidate.display_name,
-            true,
-            checked,
-            None::<&str>,
-        )?)?;
-    }
-    if pin.rule_app.is_some() {
-        submenu.append(&PredefinedMenuItem::separator(app)?)?;
-        submenu.append(&MenuItem::with_id(
-            app,
-            OPEN_WITH_ALWAYS_SYSTEM_ID,
-            menu_t("menu.context.openWithAlwaysSystem"),
-            true,
-            None::<&str>,
-        )?)?;
-    }
-    Ok(Some(submenu))
 }
 
 /// One stretch of the OS default's label: the app's name, or the words around it that say it's
@@ -257,6 +210,11 @@ fn always_submenu<R: Runtime>(
 pub(crate) struct LabelPart {
     pub text: String,
     pub dim: bool,
+}
+
+/// The OS default's label for `app` in the active language, in parts.
+pub(crate) fn default_label(app: &str) -> Vec<LabelPart> {
+    default_label_parts(&menu_t("menu.context.openWithDefault"), app)
 }
 
 /// `template` with each `{app}` as an undimmed part holding `app`, and the words between them
@@ -307,86 +265,6 @@ mod tests {
             text: text.to_string(),
             dim,
         }
-    }
-
-    fn app(bundle_id: &str, name: &str, is_default: bool) -> AppCandidate {
-        AppCandidate {
-            bundle_id: bundle_id.to_string(),
-            display_name: name.to_string(),
-            app_path: PathBuf::from(format!("/Applications/{name}.app")),
-            icon: None,
-            is_default,
-        }
-    }
-
-    fn marks(candidates: &[AppCandidate], rule_app: Option<&str>) -> Vec<(String, CandidateMark)> {
-        candidate_rows(candidates, rule_app)
-            .into_iter()
-            .map(|(candidate, mark)| (candidate.display_name.clone(), mark))
-            .collect()
-    }
-
-    #[test]
-    fn pinned_candidate_is_listed_first_and_labelled() {
-        let candidates = [
-            app("com.apple.Preview", "Preview", true),
-            app("com.adobe.Acrobat", "Acrobat", false),
-            app("net.sourceforge.skim", "Skim", false),
-        ];
-        let owned = |rows: &[(&str, CandidateMark)]| -> Vec<(String, CandidateMark)> {
-            rows.iter().map(|(name, mark)| ((*name).to_string(), *mark)).collect()
-        };
-        // Nothing pinned: the OS default first and marked, as before.
-        let unpinned = owned(&[
-            ("Preview", CandidateMark::Default),
-            ("Acrobat", CandidateMark::Plain),
-            ("Skim", CandidateMark::Plain),
-        ]);
-        assert_eq!(marks(&candidates, None), unpinned);
-        assert_eq!(marks(&candidates, Some("/Applications/Gone.app")), unpinned);
-        // Pinned by path (what the menu stores) or by bundle id (what a hand edit may hold).
-        assert_eq!(
-            marks(&candidates, Some("/Applications/Skim.app")),
-            owned(&[
-                ("Skim", CandidateMark::Pinned),
-                ("Preview", CandidateMark::Default),
-                ("Acrobat", CandidateMark::Plain),
-            ])
-        );
-        assert_eq!(
-            marks(&candidates, Some("com.adobe.Acrobat")),
-            owned(&[
-                ("Acrobat", CandidateMark::Pinned),
-                ("Preview", CandidateMark::Default),
-                ("Skim", CandidateMark::Plain),
-            ])
-        );
-        // The OS default pinned: one mark, the pin's.
-        assert_eq!(
-            marks(&candidates, Some("/Applications/Preview.app")),
-            owned(&[
-                ("Preview", CandidateMark::Pinned),
-                ("Acrobat", CandidateMark::Plain),
-                ("Skim", CandidateMark::Plain),
-            ])
-        );
-        assert!(marks(&[], Some("com.skim")).is_empty());
-    }
-
-    #[test]
-    fn each_mark_has_its_own_label_and_a_plain_row_none() {
-        assert_eq!(
-            label_parts_for(CandidateMark::Pinned, "{app} (default)", "{app} (always)", "Skim"),
-            vec![part("Skim", false), part(" (always)", true)]
-        );
-        assert_eq!(
-            label_parts_for(CandidateMark::Default, "{app} (default)", "{app} (always)", "Preview"),
-            vec![part("Preview", false), part(" (default)", true)]
-        );
-        assert_eq!(
-            label_parts_for(CandidateMark::Plain, "{app} (default)", "{app} (always)", "Acrobat"),
-            vec![part("Acrobat", false)]
-        );
     }
 
     #[test]

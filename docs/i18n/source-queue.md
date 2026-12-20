@@ -8,6 +8,27 @@ Process feedback (a translator's homemade scripts and workarounds) goes under it
 
 ## Open
 
+- Synchronize folders batch (#1721), English side: `sync.guard.emptySideWouldMirror` says "Check that the right drive is
+  connected", where "right" reads as the right side (hu, cs); `commands.synchronizeFoldersSkip.label` "Skip or plan
+  again" is unclear (hu, cs, nl); `sync.timeOffset` "Right clock offset" reads as "correct" too (cs). David reviews the
+  copy.
+- `sync.warning.s3DatesAreUploadTimes` recommends "Size only", which the Compare by option now calls "Compare size"; and
+  `sync.deviation.removes` names `{mode}` unquoted, where the refusals quote mode names. (zh-Hant)
+- `sync.content.progress` and `sync.guard.tooManyRemovals` have no plural driver for their totals ("of 1 pairs"); add a
+  `{total}` count. `sync.guard.tooManyRemovals` also writes "{limitText} %" spaced and points to "Settings" in a plain
+  value, so Windows and Linux read the macOS word; make it per-OS. (de, es, fr, pt, ru, uk)
+- `sync.column.side`: `{column}` arrives lowercased, wrong for German nouns and odd sentence-initially; pass the header
+  as displayed, or say in the description whether case matters. (de, es, vi)
+- `sync.filter.label` asks for a noun ("Filter"), but `term-consistency` pulls it to the quick filter's verb (de, sv).
+  `sync.refresh` and `sync.mode.updateRight` both come out "Atualizar" in pt; the arrow tells them apart.
+- A key-scoped sense split for `sync.start` (the verb, vs Multi-rename's range and counter start, the noun) would
+  replace the six per-locale "Start" entries in `apps/desktop/scripts/i18n-term-consistency-allowlist.json`. (cs, es,
+  fr, pt, ru, uk)
+- `notMatch` proposals from the sync batch, each carried as a locale exception meanwhile: `network-share` on "this share
+  of the items" (`settings.sync.maxRemovalPercent.description`, a proportion); `ask` on `sync.guard.actionOutsideMode`;
+  `sync` on the folder name `.cmdr-sync` (`sync.review.setAsideNote`); `swap-panes` on `sync.swapSides` (it swaps the
+  folders); `remove` on `settings.sync.noTrashTarget.description` (delete sense); `move` on "Move to the Trash"
+  (`sync.review.trash`); daylight saving and memory cards (`sync.ignoreHourShift.tooltip`). (de, fr, es, sv, uk, vi, zh)
 - Screenshots: `mtp-browse.png` doesn't show the `mtp.readiness.connecting` row, and the AI suggestions dialog keys ship
   without any (the pills and fact lines need them most). Width budgets need pictures too: the Servers list's F-key bar
   (`fileExplorer.network.servers.addServerKey`) and the slot under the progress bars
@@ -55,6 +76,87 @@ Process feedback (a translator's homemade scripts and workarounds) goes under it
   the hint's "Cmdr sends them" points at the heading in another key; every locale wrote "these headers". (all)
 - `onboarding.cloudSetup.headers.problem.authorizationWithApiKey`: "to send your own" leaves "own what" open; every
   locale but es, fr, and pt added "value". "to send your own Authorization value" would settle it. (all)
+- `compare.text.row.removed` / `.added` / `.changed`: say whether they're status words (like git's) or agree with
+  "line"; agreeing (pt `Adicionada`) trips `term-consistency` against `fileExplorer.git.status.added`. (es, fr, pt,
+  zh-Hant)
+- `remove` concept: add a key-scoped `notMatch` for `compare.text.row.removed` and `compare.text.notice.coarse` (deleted
+  text, not a list edit), then drop the exceptions es, fr, and vi carry. (es, fr, vi, zh)
+- `clear` concept: "clear the selection" (`compare.entry.tooMany`) is the deselect sense; add a `notMatch`, then drop
+  the exceptions cs, de, es, fr, and ru carry. (cs, de, es, fr, ru)
+- `compare.window.fallbackTitle`, `compare.window.heading`, `shortcuts.scope.compareWindow`: say whether a title must be
+  byte-identical to the command (a verb in nl, ru, uk) or may take a noun/infinitive. (nl, ru, uk)
+- `settings.compare.*.label` and `compare.entry.directory` / `.unsupportedPane` splice "Compare by content"
+  mid-sentence; "… in the Compare by content window" would give every locale one frame. Most locales quote it. (cs, de,
+  es, pt, ru, sv)
+- `compare.open.compareBytes`: say "instead" may drop, since the message carries it; most locales dropped it. (all)
+- Descriptions: `compare.text.side.left` / `right` don't say the filename follows with no separator (cs, hu);
+  `compare.binary.verdict.firstDifference`'s number is a 0-based offset, not an ordinal (zh-Hant);
+  `compare.binary.mode.hex` / `.binary` say "keep it short" but the viewer's same-English keys are long (fr, uk);
+  `compare.entry.unsupportedPane`'s "the server list" should name the surface (de, fr); whitespace's common "spaces"
+  word is fine (de).
+- New concepts merged from this batch: `compare-by-content`, `whitespace`, `line-ending`, `diff-change`; only cs, de,
+  fr, and zh-Hant have rulings so far. The other locales' choices are in their `decisions.md` § Compare by content:
+  write their rulings. (all)
+- `settings.archives.ooxml.enterDescription` says "app package" (.apk, .ipa) right beside the "App bundles" row; in de,
+  fr, hu, nl, pt, ru, sv, uk it collides with the app-bundle word, so they wrote the row's bare package word. Say
+  "document or package", matching the row label. (all; `app` concept now has a `notMatch` for "app package")
+- `errors.write.cantTellIfArchiveIsASource.message` ends "Cmdr didn’t start the compress": "compress" as a noun reads
+  odd; "didn’t start compressing" is plainer. Translations used each locale's compress noun or verb. (all)
+- Open-with rules batch (#1764), English side: `settings.openRules.editor.appPlaceholder` ("Choose an app") and
+  `.chooseApp` ("Choose an app…") are one term to `term-consistency`, forcing the picker verb onto a dropdown
+  placeholder; give the placeholder its own English ("No app chosen") or say in its description they share words. (zh,
+  ru, es, nl, hu, sv)
+- `{extensions}` in `settings.openRules.editor.editRuleLabel` and `.announce.removed` is a list of one or more with no
+  count, so nothing can agree with it; say so in the descriptions and point at `announce.saved`'s "Files ending in"
+  wording. `refusal.extensionTaken` / `extensionTakenNoApp` start on a bare `.{extension}`, which some locales need a
+  noun before. (cs, ru, vi, nl, uk)
+- `settings.openRules.card.title` "Opening files" reads as a command in most languages; its description could allow "How
+  files open". `fileExplorer.open.ruleAppMissing.message` could say Cmdr CHOSE not to open the file ("didn't", never
+  "couldn't"). `stateRecovery.openWithRules.title` would translate more cleanly as "your rules for opening files". (vi,
+  nl, pt, sv, zh)
+- `menu.context.openWithAlwaysOther` pins the ellipsis to U+2026; say "keep a trailing ellipsis" and leave the glyph to
+  each locale's mechanics (zh-Hant uses ⋯). (zh-Hant)
+- Unrelated, found in passing: es-419 `settings.ai.provider.localUnavailable` (windows) says "esta PC" against 25 uses
+  of "este PC"; zh-Hant `menu.context.openWithChooseAnother` reads 應用程式 against the `App` ruling. (es, zh-Hant)
+- Open-in-app batch (#1778): "Open in app" (`commands.navOpenInDefaultApp.label`) comes out identical to the Open With
+  submenu (`menu.context.openWith`) in several languages; cs ("přiřazené aplikaci") and sv ("tillhörande app") dodged
+  it, ru and pt kept the clash. David's copy review: check both in the real menu. The command id still says
+  `DefaultApp`, which invites the old reading. (ru, pt, cs, sv, zh, fr, uk)
+- `fileExplorer.quickLookHint.enterOpens` still says "default app" though Enter now follows open rules; reword it like
+  the command. The `enter-key` concept's `match` misses "Enter" as a subject ("What Enter does", "Enter browses"), and a
+  German separable verb (`durchsehen` → `siehst … durch`) can't pass the termbase check. (zh-Hant, de)
+- `errors.write.landsOnItsOwnArchive.*` (#881): the descriptions say "a zip archive", but the refusal covers any archive
+  Cmdr edits; say "an archive (zip, tar, 7z)" if so (zh-Hant picks 封存檔 vs 壓縮檔 on it). The suggestion's "for it"
+  has no antecedent on its own line, so most locales wrote "the item"; the message's "here" names no folder. (all)
+- `fileExplorer.fileIcon.sync.alwaysKept` (#942, Windows' pinned OneDrive badge): no termbase concept covers the state;
+  add `always-available` beside `available-offline` and `online-only` once a second key needs it. cs is the weakest.
+  (all)
+- Per-OS menu words (#1638): plain keys now disagree with the split menu rows on Windows and Linux; make them per-OS
+  blocks: `commands.editPaste.label` (de, nl), the undo buttons `fileOperations.trash.undoAction`,
+  `askCmdr.renameUndo.undo`, `fileOperations.transferProgress.undo` (de), and prose quoting a menu title (zh-Hant Help).
+- `@menu.bar.go`: Windows has no Go menu, so translators took each locale's Linux word for the `windows` branch
+  (tentative); say in the description what Windows should read. (all)
+- `fileExplorer.navigation.driveIndex.refusedCloudDrive` is a plain value naming "system drive" (and "this computer"):
+  every locale wrote its macOS startup-disk term, so make it a per-OS block like `lowDiskSpace.toast.message`, then drop
+  the key-scoped `system-drive` notMatch in `docs/i18n/concepts.json` and de's `drive` exception. (all)
+- `updates.pickerRefused.message`: "to use this" leaves "this" without an antecedent in the toast; several locales had
+  to write "this feature". Name the thing ("to open this window") or say "to do that". (fr, vi, zh, zh-Hant)
+- Custom themes (#1632), copy for David: `settings.summary.colorsAndFormats` lists "Theme" but neither the light/dark
+  switch nor Language, both on that page (de, vi); `settings.theme.status.problemCount` ends in a colon right after
+  `{fileName}`, a double colon where the name sits in a colon slot (hu used parentheses; drop the colon?). (de, vi, hu)
+- Custom themes, `settings.theme.problem.reservedKey`: "<code>{key}</code> is reserved" makes a participle agree with a
+  code insert (sv: "the key `{key}`"), and "per-type colors" reads vaguely (pt: "per-file-type"). Proposed rule: name
+  the noun before an insert that a participle or adjective must agree with. (sv, pt, nl)
+- Custom themes, `settings.theme.unsupported`: the `other` branch says "system web view"; naming WebKitGTK (Linux is the
+  only OS that reaches it, per the description) would be concrete, as `main.oldWebkit.title` is. (sv, uk, zh-Hant, hu)
+- Custom themes, concepts: TOML "section" and "key" (`settings.theme.problem.badValue`,
+  `settings.theme.problem.notAllowedInSection`) have none, nor "Cmdr's own look", the house theme
+  (`settings.theme.status.oneMode`, `settings.theme.problem.missingAtStartup`, `settings.theme.option.house`); propose
+  concepts for the TOML section, the TOML key, and the house theme. (zh, zh-Hant, cs)
+- Custom themes, sv: the font keys (`settings.theme.problem.badFontStack`, the fontStack branch of
+  `settings.theme.problem.badValue`, `settings.theme.problem.fontNotInstalled`) are plain values, but sv's OSes split:
+  macOS and GNOME `typsnitt`, Windows and KDE `teckensnitt`. A per-OS block would let Windows read its word. Low
+  priority. (sv)
 
 ## For the next translator pass
 
@@ -66,13 +168,83 @@ Locale-side fixes translators found, beyond the stale and missing keys the check
   or record an exception. (nl)
 - Every locale: other `errors.*` keys outside this batch may still carry the "{count} of the items" subset frame that
   this batch removed from `trashRefused`. Sweep them. (cs, fr)
+- ru: one disk-full message's `macos` branch says "открыть файл в {appName}", a bare name after a preposition; its
+  `windows` and `other` branches rightly say "в приложении {appName}". cs: `fileExplorer.archiveEnterMenu.ariaLabel`
+  says `balíček` for a bundle against the app-bundle ruling (`balík`). de: `decisions.md` sits at its byte budget, so
+  the next entry needs distilling. (ru, cs, de)
+- Per-OS undo and paste sweep (#1638): de `goToPath.dialog.inputPlaceholder`'s `windows`/`other` say `einsetzen` (should
+  be `einfügen`); de `menu.edit.undoTrash*`, `commands.editUndoTrash.*`, `suggestedOps.reversible.trash` keep
+  `widerrufen` on Linux, and nl `Herstel` likewise. Check every locale's undo and paste keys. (de, nl)
+- Per-OS Undo, re-weighed under the align-to-the-pile rule: the pile splits for zh-Hant (Windows `復原`, which this
+  catalog spends on rollback), uk (Windows `Скасувати`, GNOME `Повернути`; `Скасувати` is Cancel here), and zh (Windows
+  and GNOME `撤消`). Decide per OS for `menu.edit.undo` and `commands.editUndo.*` together. (zh-Hant, uk, zh)
+- Linux Minimize and hu Windows `Kis méret` are tentative: the pile has no GTK, libadwaita, or KWin catalog; add them.
+  Native look wanted: cs undo `Vrátit zpět`, uk `Відмінити`, zh `撤销`, zh-Hant `還原` on Windows. (cs, hu, uk, zh)
+- Custom themes (#1632): `commands.handler.themeReloadNoFile` is stale in all 13 locales: its path gained a level
+  (Settings > Appearance > Colors and formats); add it from each locale's `settings.section.colorsAndFormats`, which
+  also clears the `format` termbase drift it raises. Sweep every locale's `theme` ruling for leftover light/dark forms
+  now that `theme-mode` holds them (nl had `Themamodus`, zh accepted `浅色` / `深色`). (all, nl, zh)
 
 ## Process feedback
 
-Translators log here every script they wrote and every workaround they needed (the report's Process feedback section,
-`translator-instructions.md`): one bullet per item, the tool or step that was missing, and the locale. The lead reads it
-after each wave. Two locales logging the same kind of script is a missing tool: build it or fix the brief, then delete
-the entries (`docs/guides/multi-agent-refactors.md` § Fan-out sweeps).
+- Jump list heading batch (`menu.jumpList.recentPaths`): `i18n:apply` takes a comma list of languages, but
+  `i18n:check-locale` takes one tag, so 13 locales meant 13 check calls; a `--lang a,b` (or `all`) form that reads each
+  language's newest run directory would make it one. (all)
+- Open-in-app batch (#1778): the `i18n:*` scripts only run as `pnpm --dir apps/desktop …` (the worktree guard refuses a
+  `cd` chain, and an absolute `--keys-file` path trips it too); the brief should print that form (nl, uk, de). The
+  termbase check read "picks" as the `choose` concept in three locales, costing each an apply round (ru, uk, zh, hu).
+  Adding forms to a ruling means rewriting its whole `forms` string; an `{ add }` merge would be safer (hu, fr).
+- Eject refusal + kept-unsent toast batch (`--lang all`): the brief's "Regional overlays" block names `ordenador`-style
+  forms but not `informe` → `reporte`, so the first es-419 fork failed `i18n-es-overlay.test.ts`; listing every fork
+  pair from `docs/i18n/es-419/style.md` in the brief would save the round trip. `pnpm i18n:*` only runs from
+  `apps/desktop` (`--dir apps/desktop` from the root). No concept exists for "build" (a test or dev build); each
+  language took the Microsoft TBX form in prose, unrecorded. (all)
+- Cloud-drive, SMB1, and picker-refused batch (`--lang all`): `i18n:check-locale` still takes one tag, so 14 check calls
+  (13 + es-419); the 95k-token brief took six ranged reads plus a heading grep; the es-419 fork file again had no slot
+  in a run directory. A plain value whose English names a per-OS term (system drive) has no clean path: the check wants
+  the Windows ruling, the rule wants the macOS term, so a notMatch had to stand in. (all)
+
+- Archive Enter batch (`--lang all`): `i18n:check-locale` stays red on the sync batch's known `term-consistency` splits,
+  so no locale outside that run can finish green; a `--keys-file` scope for `term-consistency` would fix it. The
+  87k-token brief took four ranged reads plus a heading grep; the es-419 forks need their own values file, which the run
+  directory has no slot for (it went beside the es one). (all)
+- Open-with rules batch (#1764): in a parallel wave, `i18n:apply-terms` and `i18n:term` don't see a concept another
+  locale just proposed, so all 13 translators re-proposed the same `open-rule` (fr, zh-Hant, sv, vi); uk held its ruling
+  back for fear the check would call it an orphan. Seed a wave's shared concepts before the fan-out, or let both tools
+  read sibling `concepts-proposed.json` files. `term-consistency` and `termbase` run only after a real apply, so a
+  `--dry-run` that ran them would save a round (hu). The scoped check couldn't go green on a plain-English key whose
+  same-English siblings are per-OS (`fileExplorer.open.ruleSet.settings`, fixed at the source); a brief warning for that
+  shape would help (fr, pt). A ruling's `accept` can't express a form split around a placeholder (zh `用 * 打开`).
+
+- Custom themes (#1632): `pnpm i18n:apply --help` fails while `i18n:apply-terms --help` works (de, nl). `i18n:apply`
+  silently writes a key outside the batch's `keys.txt` (52 written, 51 expected); welcome here, but name each
+  out-of-batch key in the summary and say in the brief that extra keys are fine (de, fr, hu, pt, zh, zh-Hant, sv, uk,
+  vi, nl). The lead's "also recheck" keys, and the option siblings a renamed label forces to agree (ru
+  `settings.theme.mode.opt.light`), belong in `keys.txt` so the scoped check judges them; when a ruling changes, pull in
+  every key its concept matches (vi `settings.summary.colorsAndFormats`). (ru, zh, zh-Hant, vi)
+- Custom themes: `i18n:check-locale` runs 2–3 min, past the Bash tool's 120 s default, and a piped `tail` loses its
+  output once backgrounded; say so in the brief or print progress (de, es). It has no `--keys a,b` form for two extra
+  keys (hu). `i18n:apply-terms` refuses `confidence: "medium"`, and the brief doesn't list `confirmed`, `high`,
+  `tentative` (de). `decisions.md` budget: print the bytes left before an append (pt).
+- Custom themes, values edits: six locales fixed their own `values.json` after a termbase finding with `sed`, `perl`, or
+  `node -e` (perl without `-Mutf8` silently matched nothing); an `i18n:apply --set key=value` would cover it. (fr, ru,
+  vi, zh, zh-Hant, de)
+- Custom themes, matcher: Dutch and German separable verbs (`Werk macOS bij` against accept `werk bij`) need a
+  split-particle form; a word-start anchor in `accept` would stop uk `тем` from also matching `систем` (ru asks the
+  same); an inflected ruling form (de `im dunklen Erscheinungsbild`) drifted from the chosen nominative. (nl, uk, ru,
+  de)
+- Custom themes, es-419: the forks this batch needed (`Ajustes`, `sitio`, `no se ha podido`, `añadir`) surfaced only
+  when `i18n-es-overlay.test.ts` failed; an es `--dry-run` naming the values that need a fork would save the cycle. The
+  overlay run's 45 "not covered" keys read like a warning. (es)
+- Sync batch (#1721): no locale can clear a `term-consistency` split from a parallel run, since the allowlist is shared;
+  a per-locale allowlist under `docs/i18n/<tag>/` would let each translator finish green (fr, es, cs, pt, ru, uk, vi).
+  No tool edits `mechanics.json` (fr hand-edited its `!` pattern for glob negation). Briefs of 290–320 KB took seven or
+  eight ranged reads; a section index or `--section keys` would help (de, fr). Mining a whole dialog's strings from one
+  `.po` context needed a raw grep; an `i18n:pile --context` flag would make it a tool call (es). Translators log here
+  every script they wrote and every workaround they needed (the report's Process feedback section,
+  `translator-instructions.md`): one bullet per item, the tool or step that was missing, and the locale. The lead reads
+  it after each wave. Two locales logging the same kind of script is a missing tool: build it or fix the brief, then
+  delete the entries (`docs/guides/multi-agent-refactors.md` § Fan-out sweeps).
 
 - Brief size: per-OS and new-feature briefs still run 60–160k tokens. A keys-only first read (`--compact`), and no
   Translation memory when every key is a per-OS restale, would fit them in one or two Reads. (cs, hu, de, es, fr, nl,
@@ -86,8 +258,12 @@ the entries (`docs/guides/multi-agent-refactors.md` § Fan-out sweeps).
   `es` values would need a fork for (including tense: `es-419` forks the compound perfect to the preterite), and flag a
   new key whose sibling is forked. A check could also flag an overlay fork with a branch byte-identical to English. (es,
   es-419; the 2026-12-04 damaged-archive batch hit the tense fork only when the es check failed, a second round)
-- `pnpm i18n:check-locale` takes one language per call, so a `--lang all` batch runs it 13 times; give it the
-  `--lang all` that `i18n:apply` has. (all, 2026-12-04 damaged-archive batch)
+- `pnpm i18n:check-locale` takes several tags positionally (`cs de es …`), but not the `--lang all` that `i18n:apply`
+  has, and a `--lang all` brief prints 13 separate check commands; print one. (all, 2026-12-07 count-stopped batch)
+- "count" / "counting" has no concept, and one matching the bare word would hit dozens of unrelated keys ("aren’t
+  counted", "exact count", plural selectors' prose), so the 2026-12-07 count-stopped batch settled it per key from the
+  pile (KDE Dolphin "Counting folders: %1", git "Counting objects") without a ruling. A narrow concept (the pre-delete
+  and pre-copy item count only) would need key-scoped `match`es. (all)
 - The `cut` concept matches "cut short" (a download cut off) and needed a key-scoped `notMatch` on
   `errors.write.archiveEntryDamaged.suggestion`; if the phrase recurs, a pattern-level `notMatch` on "cut short" beats
   one per key. (all)
@@ -122,9 +298,10 @@ the entries (`docs/guides/multi-agent-refactors.md` § Fan-out sweeps).
   (a label that gained a per-OS branch dragged four Windows pointers along), appear nowhere in the brief. List both. A
   register fix pulled seven such keys in through `term-consistency`. (hu, sv, pt, uk, fr, cs, vi)
 - `--help` fails on `i18n:term`, `i18n:values`, and `i18n:apply` (unknown option); `i18n:values --keys` aborts on one
-  unmatched glob and has no `--grep <English text>`; the scoped `check-locale` doesn't print the locale-wide drift count
-  a translator must not grow; the brief doesn't say `i18n:apply` takes keys outside `keys.txt`, nor how to keep an empty
-  per-OS branch. (all, nl, uk, de, cs)
+  unmatched glob (again in the custom-themes wave: cs, hu, zh), `--lang` aborts on one locale without a catalog (sv
+  `nb`, vi `ja`), and it has no `--grep <English text>`; the scoped `check-locale` doesn't print the locale-wide drift
+  count a translator must not grow; the brief doesn't say `i18n:apply` takes keys outside `keys.txt`, nor how to keep an
+  empty per-OS branch. (all, nl, uk, de, cs)
 - Parallel runs: the `--parallel` block doesn't say whether `i18n-term-consistency-allowlist.json` counts as shared;
   this batch let each translator add a reasoned entry for its own locale. (fr)
 - `decisions.md`: no tool edits it, so es, nl, sv, vi, and zh replaced entries with one-off Python or `sed`. An
@@ -138,3 +315,34 @@ the entries (`docs/guides/multi-agent-refactors.md` § Fan-out sweeps).
 - Stem accepts and spelling alternations: fr `replace` accepted `remplace`/`remplacé` but not the imperfect `remplaçait`
   (c → ç before a/o), so the first imperfect in the catalog drifted; added `remplaç`. The matcher could fold `ç`/`c`
   (and similar orthographic alternations) when matching a ruling's stems. (fr, #881 batch)
+- Stem accepts, again: plain inflections of a ruled verb drifted on first use and needed an `apply-terms` accept each:
+  de `komprimierst`, fr `compressez`, ru `сожм` (сожмите), uk `почав` (`start`). Seeding each verb ruling with its
+  second-person and imperative stems would save the round trip. (de, fr, ru, uk; 2026-12-07 cantTell move/archive batch)
+- Parallel runs: say whether `i18n-term-consistency-allowlist.json` is shared (pt edited its own section, es avoided
+  it), and tell translators to check sibling locales' `concepts-proposed.json` for IDs first. No tool appends a
+  `decisions.md` or `review-queue.md` entry (hu, vi used `printf >>`, es hand-wrapped). (pt, es, de, hu, vi; compare
+  batch)
+- Relative `--patch` / `--keys-file` paths resolve from `apps/desktop`; the brief should say so.
+  `apply-terms --proposed` refuses a capitalized `match`. (fr, cs)
+- Pile: `i18n:pile --term "line ending"` misses DC's "end of line" (synonyms), `--target "比對(&"` chokes on the
+  bracket, and the orthodox catalogs need a `--context` to read neighboring IDs. (uk, zh-Hant, sv)
+- Translation memory missed identical-English siblings in other families (`compare.open.progress` vs
+  `viewer.pull.progress`), costing a `term-consistency` round trip. (hu, zh)
+- A key rename leaves `source-queue.md` citing the old key, which fails `i18n-citations` in every translator's
+  `i18n:check-locale` run; a rename could flag or rewrite those citations. (all; compare `toolbar.changes` rename)
+- A 5-key `--lang all` brief was 191 KB: the 13 style digests alone (~43k tokens) overflow one Read, so the digests took
+  two ranged reads. `i18n:check-locale <13 tags> --keys <list>` worked as one call. (all, #881 own-archive batch)
+- The pile has no OneDrive or Windows cloud-file strings, so `alwaysKept` came from Microsoft's machine-translated
+  OneDrive support pages via the web; the OneDrive client's or Windows' localized strings would be stronger. (all, #942)
+- Per-OS menu batch (#1638): `i18n:pile` has no `--help`, and its Linux section reaches KDE's standard menu titles
+  (`kxmlgui6.po`, `kconfigwidgets6.po`) only with a high `--limit`; a `--sources microsoft,linux --exact` filter would
+  replace the hand filters. No tool writes `i18n-term-consistency-allowlist.json`. A new per-OS form in a termbase
+  re-judges every per-OS key of that concept, which the termbase doc could warn about. (all)
+- Milestone-announcement batch (task 64, `--lang all`): the worktree guard refused `i18n:pile --term "complete"` (it
+  reads the word as the shell's `complete` builtin), so the lookup went in as "Completed". Running the 13 scoped checks
+  as parallel calls once reported sv `coverage` as "missing" for a key the catalog held; a lone rerun passed, so the
+  checks likely race on a shared file. The brief could print the one-call `i18n:check-locale <13 tags> --keys-file`
+  form. (all)
+- Host-not-found toast batch (`--lang all`): the brief's overlay block again omitted a fork pair (`no se ha podido` →
+  `no se pudo`), so es failed `i18n-es-overlay.test.ts` until a separate es-419 apply; `i18n:apply` could flag a
+  Spain-only form at write time. The es-419 values file still has no slot in a run directory. (es)

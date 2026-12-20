@@ -52,8 +52,8 @@ async fn a_given_up_rename_onto_a_cleared_name_that_went_through_counts_as_lande
 
     land_unrecorded(
         &dest,
-        Path::new("/notes.txt.cmdr-tmp-abc"),
-        Path::new("/notes.txt"),
+        cmdr_fs::app_path!("/notes.txt.cmdr-tmp-abc"),
+        cmdr_fs::app_path!("/notes.txt"),
         LandingName::ClaimedByTheCaller,
     )
     .await
@@ -132,7 +132,7 @@ async fn a_cancel_during_a_cut_off_landings_byte_compare_stops_it_and_keeps_the_
         cmdr_fs::app_path!("/notes.txt"),
         WriteStaging::StageOntoClaimedName,
     );
-    let temp = staged.target().to_path_buf();
+    let temp = staged.target_app().to_owned();
     inner.create_file(staged.target_app(), b"THE NEW BYTES").await.unwrap();
     let Err(LandingError::CutOff(cut_off)) = staged.commit(&dest, 13).await else {
         panic!("the rename onto the cleared name lost its reply, so the landing is cut off");
@@ -157,7 +157,7 @@ async fn a_cancel_during_a_cut_off_landings_byte_compare_stops_it_and_keeps_the_
             &dest,
             Some(LandingSource {
                 volume: &source,
-                path: Path::new("/notes.txt"),
+                path: cmdr_fs::app_path!("/notes.txt"),
             }),
         ),
     )
@@ -179,7 +179,7 @@ async fn a_cancel_during_a_cut_off_landings_byte_compare_stops_it_and_keeps_the_
     );
     assert_eq!(
         *state.kept_landings.lock_ignore_poison(),
-        vec![PathBuf::from("/notes.txt")],
+        vec![cmdr_fs::app_path!("/notes.txt").to_owned()],
         "and the stop names the file it was on its way to"
     );
     drop(engine);

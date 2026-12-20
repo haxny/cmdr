@@ -14,13 +14,12 @@
 //! Scratch drift is committed before reading; `settled` confirms the requested visibility.
 //! The frontend marks nothing unless its own applied revisions also match.
 
-use std::collections::HashMap;
 use std::sync::atomic::Ordering;
 
 use serde::{Deserialize, Serialize};
 
-use cmdr_fs::name_fold::fold_name;
-use cmdr_sync::{Category, CompareBy, CompareRules, ContentState, EntryFacts, EntryKind, classify};
+use cmdr_sync::classify::{compare_files, pair_names};
+use cmdr_sync::model::{CompareBy, CompareOptions, NodeKind, SyncNode, Verdict};
 
 use crate::Inner;
 use crate::ListingLookupError;
@@ -117,10 +116,7 @@ impl Inner {
 
         let left_rows = left.rows(left_include_hidden);
         let right_rows = right.rows(right_include_hidden);
-        let left_files = Counterparts::of(&left_rows);
-        let right_files = Counterparts::of(&right_rows);
-        let left_marked = rows_to_mark(&left_rows, &left_files, &right_files, mode);
-        let right_marked = rows_to_mark(&right_rows, &right_files, &left_files, mode);
+        let (left_marked, right_marked) = rows_to_mark(&left_rows, &right_rows, mode);
         drop(left_rows);
         drop(right_rows);
         drop(cache);
@@ -135,91 +131,93 @@ impl Inner {
     }
 }
 
-/// The files one pane shows, looked up by name the way the other pane's names
-/// would find them.
-struct Counterparts<'a> {
-    exact: HashMap<&'a str, &'a FileEntry>,
-    /// Folded (case and Unicode form) name → the file, or `None` when two files
-    /// on this side fold to the same key (a case-sensitive volume holding both
-    /// `Report` and `report`): then only an exact name finds either.
-    folded: HashMap<String, Option<&'a FileEntry>>,
-}
-
-impl<'a> Counterparts<'a> {
-    fn of(rows: &VisibleRows<'a>) -> Self {
-        let mut exact = HashMap::new();
-        let mut folded: HashMap<String, Option<&'a FileEntry>> = HashMap::new();
-        for entry in rows.iter().filter(|entry| !entry.is_directory) {
-            exact.insert(entry.name.as_str(), entry);
-            folded
-                .entry(fold_name(&entry.name).into_owned())
-                .and_modify(|slot| *slot = None)
-                .or_insert(Some(entry));
-        }
-        Self { exact, folded }
-    }
-
-    /// Whether exactly one file on this side folds to `key`.
-    fn folds_uniquely(&self, key: &str) -> bool {
-        matches!(self.folded.get(key), Some(Some(_)))
-    }
-
-    /// The counterpart on this side (`self`) of a file named `name` from the side
-    /// `own`: the exact spelling first, else a folded match, which counts only
-    /// when the key is unique on BOTH sides. Mutual, so the two directions always
-    /// agree: with `Report` and `report` on one side and `REPORT` on the other,
-    /// none of the three finds a counterpart by folding.
-    fn find(&self, name: &str, own: &Counterparts<'_>) -> Option<&'a FileEntry> {
-        if let Some(entry) = self.exact.get(name) {
-            return Some(entry);
-        }
-        let key = fold_name(name);
-        if !own.folds_uniquely(&key) {
-            return None;
-        }
-        self.folded.get(key.as_ref()).copied().flatten()
-    }
-}
-
+/// The rows each pane marks. Files pair the way Synchronize folders pairs them
+/// (`cmdr_sync::classify::pair_names`: the exact spelling first, else a fold
+/// unique on BOTH sides, so the two panes always agree), and a pair compares
+/// through `compare_files`, so ⇧F2 and a sync agree on which copy is newer.
 fn rows_to_mark(
-    rows: &VisibleRows<'_>,
-    own: &Counterparts<'_>,
-    other: &Counterparts<'_>,
+    left: &VisibleRows<'_>,
+    right: &VisibleRows<'_>,
     mode: CompareDirectoriesMode,
-) -> Vec<usize> {
+) -> (Vec<usize>, Vec<usize>) {
+    let (left_files, right_files) = (files(left), files(right));
+    let options = options_for(mode);
+    let (mut left_marked, mut right_marked) = (Vec::new(), Vec::new());
+    let (left_names, right_names) = (names(&left_files), names(&right_files));
+    for pair in pair_names(&borrowed(&left_names), &borrowed(&right_names)) {
+        match pair {
+            (Some(l), None) => left_marked.push(left_files[l].0),
+            (None, Some(r)) => right_marked.push(right_files[r].0),
+            (Some(l), Some(r)) => {
+                let Some(options) = &options else { continue };
+                let verdict = compare_files(&node(left_files[l].1), &node(right_files[r].1), options);
+                let (mark_left, mark_right) = marks(mode, verdict);
+                if mark_left {
+                    left_marked.push(left_files[l].0);
+                }
+                if mark_right {
+                    right_marked.push(right_files[r].0);
+                }
+            }
+            (None, None) => {}
+        }
+    }
+    left_marked.sort_unstable();
+    right_marked.sort_unstable();
+    (left_marked, right_marked)
+}
+
+/// A pane's files (folders are left alone), each with its row.
+fn files<'a>(rows: &VisibleRows<'a>) -> Vec<(usize, &'a FileEntry)> {
     rows.iter()
         .enumerate()
         .filter(|(_, entry)| !entry.is_directory)
-        .filter(|(_, entry)| match other.find(&entry.name, own) {
-            None => true,
-            Some(counterpart) => differs(entry, counterpart, mode),
-        })
-        .map(|(row, _)| row)
         .collect()
 }
 
-/// Whether `this` copy is marked against its `other` copy. An unknown time or
-/// size never marks: we only claim a difference we can see.
-fn differs(this: &FileEntry, other: &FileEntry, mode: CompareDirectoriesMode) -> bool {
-    // `this` is the pane being marked (either side) and goes in `classify`'s left
-    // slot, so `NewerLeft` reads "this copy is newer". Kind is forced to File so a
-    // symlink beside a file keeps the date comparison ⇧F2 always did.
-    let facts = |e: &FileEntry| EntryFacts {
-        kind: EntryKind::File,
-        ..EntryFacts::of(e)
+fn names<'a>(files: &[(usize, &'a FileEntry)]) -> Vec<std::borrow::Cow<'a, str>> {
+    files.iter().map(|(_, entry)| entry.listed_name()).collect()
+}
+
+fn borrowed<'a>(names: &'a [std::borrow::Cow<'_, str>]) -> Vec<&'a str> {
+    names.iter().map(|name| &**name).collect()
+}
+
+/// How a mode compares a pair; `None` when it only marks what's missing.
+fn options_for(mode: CompareDirectoriesMode) -> Option<CompareOptions> {
+    let by = match mode {
+        CompareDirectoriesMode::Missing => return None,
+        CompareDirectoriesMode::NewerAndMissing => CompareBy::DateAndSize,
+        CompareDirectoriesMode::SizeAndMissing => CompareBy::SizeOnly,
     };
-    let (l, r) = (facts(this), facts(other));
-    match mode {
-        CompareDirectoriesMode::Missing => false,
-        CompareDirectoriesMode::NewerAndMissing => {
-            classify(Some(&l), Some(&r), &CompareRules::QUICK, ContentState::NotAsked).category == Category::NewerLeft
-        }
-        CompareDirectoriesMode::SizeAndMissing => {
-            let rules = CompareRules {
-                by: CompareBy::SizeOnly,
-                ..CompareRules::QUICK
-            };
-            classify(Some(&l), Some(&r), &rules, ContentState::NotAsked).category == Category::Different
-        }
+    Some(CompareOptions {
+        by,
+        subfolders: false,
+        ..CompareOptions::default()
+    })
+}
+
+/// Which copies of a pair the mode marks, `(left, right)`. An unknown time or
+/// size never marks (`compare_files` says `Unknown`): we only claim a difference
+/// we can see. Newer-and-missing marks the newer copy only, so a same-time pair
+/// whose sizes differ stays unmarked; size-and-missing marks both copies.
+fn marks(mode: CompareDirectoriesMode, verdict: Verdict) -> (bool, bool) {
+    match (mode, verdict) {
+        (CompareDirectoriesMode::NewerAndMissing, Verdict::LeftNewer) => (true, false),
+        (CompareDirectoriesMode::NewerAndMissing, Verdict::RightNewer) => (false, true),
+        (CompareDirectoriesMode::SizeAndMissing, Verdict::Differs) => (true, true),
+        _ => (false, false),
+    }
+}
+
+/// A pane's file as the comparison reads it. Always a file: ⇧F2 compares what
+/// the pane lists as non-folders, a symlink to a file included, as it always has.
+/// The name stays empty (pairing is done), so this allocates nothing.
+fn node(entry: &FileEntry) -> SyncNode {
+    SyncNode {
+        name: String::new(),
+        kind: NodeKind::File,
+        size: entry.size,
+        mtime: entry.modified_at,
     }
 }

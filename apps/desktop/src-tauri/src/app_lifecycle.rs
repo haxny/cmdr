@@ -20,8 +20,8 @@ use crate::{
 #[cfg(target_os = "macos")]
 use crate::{dock, drag_image_detection, mtp, reveal};
 
-/// Stop the services that outlive a window: the local LLM, the MCP server, mDNS, and
-/// the mount watchers.
+/// Stop the services that outlive a window: the local LLM, the MCP server, mDNS, the
+/// mount watchers, and the theme file watch.
 ///
 /// Reached from three places (main window closed, main window destroyed, process
 /// exiting), because none of them implies the others fire: a `CloseRequested` the
@@ -33,6 +33,7 @@ fn stop_background_services() {
     mcp::stop_mcp_server();
     network::discovery_gate::shut_down();
     crate::volumes::stop_volume_watcher();
+    crate::themes::stop_watching();
 }
 
 /// Quits Cmdr the way closing the main window does: ask the quit gate; while it holds, do
@@ -61,6 +62,8 @@ pub fn on_window_event(window: &Window, event: &tauri::WindowEvent) {
         // flipped between blur and focus, register/unregister to
         // match. Idempotent when nothing changed.
         downloads::refresh_global_go_to_latest_shortcut(window.app_handle());
+        // The theme watcher may have missed events while the Mac slept: one stat says.
+        crate::themes::on_app_focused();
     }
     // Closing the main window quits the whole app (settings, debug, and
     // viewer windows included) — but only once the quit gate says so.
@@ -86,6 +89,12 @@ pub fn on_window_event(window: &Window, event: &tauri::WindowEvent) {
         api.prevent_close();
         child_window_lifecycle::close(window.app_handle(), window.label());
     }
+    // The app went light or dark: a theme's native fills follow the new mode.
+    if let tauri::WindowEvent::ThemeChanged(_) = event
+        && window.label() == "main"
+    {
+        crate::themes::on_scheme_changed(window.app_handle());
+    }
     // A viewer's frame persists across launches, shared by every viewer (#1604).
     if let tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_) = event
         && crate::child_window_state::is_viewer_label(window.label())
@@ -102,6 +111,8 @@ pub fn on_window_event(window: &Window, event: &tauri::WindowEvent) {
         && window.label() == "main"
     {
         stop_background_services();
+        // The Synchronize folders dialog lives in the main window; its sessions go with it.
+        crate::sync::app::app_sync().close_all();
     }
     // Free a viewer session when its window is destroyed. Closing a viewer
     // via the titlebar X never fires the FE `viewer_close` IPC (that only
@@ -109,8 +120,9 @@ pub fn on_window_event(window: &Window, event: &tauri::WindowEvent) {
     // (backend, line index, watcher thread) leaked until app quit.
     // `close_session_for_window` is idempotent: if the FE already closed the
     // session via IPC, the lookup is a no-op.
+    // A compare window's compare goes the same way (`close_session` frees both sides' temps).
     if let tauri::WindowEvent::Destroyed = event
-        && window.label().starts_with("viewer-")
+        && (window.label().starts_with("viewer-") || window.label().starts_with("compare-"))
     {
         file_viewer::app_viewer().close_session_for_window(window.label());
     }
@@ -178,6 +190,10 @@ pub fn on_run_event(app: &AppHandle<Wry>, event: tauri::RunEvent) {
             }
         }
         tauri::RunEvent::Exit => {
+            // Take no more launches over Windows' launch pipe: Tauri's restart starts the next
+            // Cmdr before this one is gone, and it must become the Cmdr, not hand off to this one.
+            crate::shell_open::stop_answering();
+
             // Flush window geometry synchronously: the debounced writer
             // may have a pending change the process won't outlive. Not after
             // "Delete all Cmdr data": that would write a fresh state back.

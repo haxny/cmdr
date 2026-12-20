@@ -30,9 +30,9 @@ use cmdr_fs::volume::{MountClass, VolumeError};
 /// parent the way the app opens one on a local disk.
 fn archive_at(path: &Path, format: ArchiveFormat) -> Arc<dyn Volume> {
     let parent: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("Parent").with_local_fs_access());
-    Arc::new(ArchiveVolume::new(
+    Arc::new(ArchiveVolume::new_at(
         parent,
-        path.to_path_buf(),
+        crate::testing::app_path_of(path),
         format,
         VolumeHost::detached(),
     ))
@@ -69,14 +69,14 @@ fn write_tar_gz(path: &Path, files: &[(&str, &[u8])]) {
 /// inside the archive: the shape a reader tells an extract from a copy by.
 fn assert_extracted(log: &TestOperationLog, archive: &Path, landed: &[PathBuf]) {
     let units = units(log, "op");
-    let archive = AppPathBuf::from_native_unicode(archive).expect("a test path is text");
+    let archive = AppPathBuf::from_native(archive).expect("a test path is text");
     for path in landed {
         let unit = unit_landing_at(&units, path);
         assert_eq!(unit.dest_identity, expected_at(path), "{}", path.display());
         assert!(
             unit.source_path.starts_with(&archive) && unit.source_path != archive,
             "the row's source is inside the archive: {}",
-            unit.source_path
+            unit.source_path.wire()
         );
     }
 }
@@ -118,7 +118,7 @@ async fn a_one_pass_extract_out_of_a_compressed_tar_records_each_landed_node() {
     std::fs::create_dir_all(&out).expect("mk out");
     let source = archive_at(&archive, ArchiveFormat::Tar(TarCodec::Gzip));
     assert!(
-        source.extraction_is_sequential(&AppPath::legacy_unchecked(&archive.join("docs"))),
+        source.extraction_is_sequential(&crate::testing::app_path_of(&archive.join("docs"))),
         "the cell walks the one-pass body"
     );
 
@@ -336,7 +336,7 @@ impl Volume for NodeReadFails {
         path: &'a AppPath,
     ) -> std::pin::Pin<Box<dyn Future<Output = Result<Option<NodeIdentity>, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
-            let path_std = path.as_std_legacy();
+            let path_std = crate::testing::std_view(path);
             let path: &Path = &path_std;
             Err(VolumeError::NotFound(path.display().to_string()))
         })

@@ -22,7 +22,6 @@ use cmdr_fs::entry::FileEntry;
 
 use super::super::{AddedAt, ListingDir, ListingTally, Pick, read_dir_entries};
 use super::OsFields;
-use crate::platform::local_windows::host_spelling;
 use crate::platform::local_windows::paths::{app_of, native_of};
 
 /// `FILE_ATTRIBUTE_HIDDEN`, what Explorer's "Hidden" checkbox sets.
@@ -42,7 +41,9 @@ pub(crate) fn text_child(_dir: &Path, _name: &str) -> Option<PathBuf> {
 
 /// `\\?\C:\x` (or `C:\x`) as the app path `C:/x` the listing cache keys on.
 pub(crate) fn app_spelling_of(os: &Path) -> Option<PathBuf> {
-    app_of(os).ok().map(|app| host_spelling(&app))
+    // Handed back at `to_native_row`, the row door's exact inverse: the app path's text with
+    // each escape decoded, as the listing keys a folder.
+    app_of(os).ok().and_then(|app| app.to_native_row().ok())
 }
 
 /// Asks the folder for the entry's own name (`FindFirstFileExW`, which reads the directory
@@ -147,7 +148,9 @@ fn find_data_entries(
     let dir_entries: Vec<_> = read_dir(dir.os())?.collect();
     let mut entries = Vec::with_capacity(dir_entries.len());
     for entry in dir_entries {
-        let file_entry = find_data_row(dir, &entry?, dot_hidden);
+        let Some(file_entry) = find_data_row(dir, &entry?, dot_hidden) else {
+            continue;
+        };
         if let Some(tally) = tally {
             tally.record(&file_entry);
         }
@@ -156,18 +159,22 @@ fn find_data_entries(
     Ok(entries)
 }
 
-/// One entry's row off its find data.
-fn find_data_row(dir: &ListingDir<'_>, entry: &cmdr_fs::dir_read::DirEntry, dot_hidden: &HashSet<String>) -> FileEntry {
-    let (entry_path, row) = dir.child(&entry.file_name());
+/// One entry's row off its find data; `None` for one no row can hold (`ListingDir::child`).
+fn find_data_row(
+    dir: &ListingDir<'_>,
+    entry: &cmdr_fs::dir_read::DirEntry,
+    dot_hidden: &HashSet<String>,
+) -> Option<FileEntry> {
+    let (entry_path, row) = dir.child(&entry.file_name())?;
     // `metadata` can't fail on Windows (it's the find data already read); a failure would
     // still list the entry, through its own `lstat`.
-    match entry.metadata() {
+    Some(match entry.metadata() {
         Ok(metadata) => super::super::entry_from_metadata(&entry_path, row, &metadata, dot_hidden),
         Err(_) => super::super::entry_from_lstat(&entry_path, row, dot_hidden, AddedAt::Skip).unwrap_or_else(|row| {
             let is_symlink = entry.file_type().is_ok_and(|ft| ft.is_symlink());
             super::super::minimal_row(row, is_symlink, dot_hidden)
         }),
-    }
+    })
 }
 
 /// How many entries a refresh re-reads by handle, at most: every entry of a folder up to this
@@ -201,12 +208,15 @@ fn refresh_entries(
         return read_dir_entries(dir, dot_hidden, tally, AddedAt::Skip);
     }
     let dir_entries = read_dir(dir.os())?.collect::<io::Result<Vec<_>>>()?;
-    let mut rows: Vec<FileEntry> = dir_entries
+    // `kept[i]` is the entry `rows[i]` lists: a skipped entry (`find_data_row`'s `None`) leaves both.
+    let (kept, mut rows): (Vec<&cmdr_fs::dir_read::DirEntry>, Vec<FileEntry>) = dir_entries
         .iter()
-        .map(|entry| find_data_row(dir, entry, dot_hidden))
-        .collect();
+        .filter_map(|entry| Some((entry, find_data_row(dir, entry, dot_hidden)?)))
+        .unzip();
     for index in newest_files(&rows, REFRESH_RESTAT_CAP) {
-        let (entry_path, row) = dir.child(&dir_entries[index].file_name());
+        let Some((entry_path, row)) = dir.child(&kept[index].file_name()) else {
+            continue;
+        };
         // A file gone or unreadable since its find data keeps that row.
         if let Ok(fresh) = super::super::entry_from_lstat(&entry_path, row, dot_hidden, AddedAt::Skip) {
             rows[index] = fresh;

@@ -153,7 +153,7 @@ async fn renames_and_new_entries_in_the_view_refuse() {
     let folder = engine
         .create_directory_managed(
             Some(id.clone()),
-            IN_VIEW.to_string(),
+            cmdr_operations::testing::app_path_of(Path::new(IN_VIEW)),
             "new".to_string(),
             Initiator::User,
         )
@@ -163,7 +163,7 @@ async fn renames_and_new_entries_in_the_view_refuse() {
     let file = engine
         .create_file_managed(
             Some(id.clone()),
-            IN_VIEW.to_string(),
+            cmdr_operations::testing::app_path_of(Path::new(IN_VIEW)),
             "new.txt".to_string(),
             Initiator::User,
         )
@@ -175,7 +175,7 @@ async fn renames_and_new_entries_in_the_view_refuse() {
         let numbered = engine
             .create_numbered_file(
                 Some(id.clone()),
-                Path::new(IN_VIEW),
+                &cmdr_operations::testing::app_path_of(Path::new(IN_VIEW)),
                 "pasted",
                 "txt",
                 b"x",
@@ -196,11 +196,14 @@ async fn a_bulk_rename_and_a_rename_as_move_in_the_view_refuse() {
     let (id, drive) = drive("restic-guard-bulk").await;
     let row = BulkRenameRow {
         row_id: "1".to_string(),
-        source: PathBuf::from(IN_VIEW_FILE),
-        destination: Path::new(IN_VIEW).join("b.txt"),
-        expected_fingerprint: SourceFingerprint::capture_remote(drive.as_ref(), Path::new(IN_VIEW_FILE))
-            .await
-            .expect("a fingerprint"),
+        source: cmdr_operations::testing::app_path_of(Path::new(IN_VIEW_FILE)),
+        destination: cmdr_operations::testing::app_path_of(&Path::new(IN_VIEW).join("b.txt")),
+        expected_fingerprint: SourceFingerprint::capture_remote(
+            drive.as_ref(),
+            &cmdr_operations::testing::app_path_of(Path::new(IN_VIEW_FILE)),
+        )
+        .await
+        .expect("a fingerprint"),
     };
 
     let bulk = engine
@@ -339,7 +342,7 @@ async fn a_transfer_whose_sources_span_the_drive_and_the_view_refuses_whole() {
             )
             .await;
         assert!(
-            matches!(&copy, Err(WriteOperationError::SourcesSpanVolumes { path }) if Path::new(path) == odd_one.as_path()),
+            matches!(&copy, Err(WriteOperationError::SourcesSpanVolumes { path }) if crate::native_text::os_path(path) == odd_one.as_path()),
             "{copy:?}"
         );
         let moved = engine
@@ -376,7 +379,7 @@ async fn a_copy_out_resolves_its_source_to_the_view() {
         .await
         .expect("a source volume");
     assert_eq!(route, Some(RoutedKind::Restic));
-    assert_eq!(volume.root().as_str(), format!("{REPO}/Browse snapshots"));
+    assert_eq!(volume.root().wire(), format!("{REPO}/Browse snapshots"));
 
     let (parent, real) = engine
         .resolve_source_volume(&id, Some(&ap(&format!("{REPO}/config"))))
@@ -418,7 +421,7 @@ impl Volume for UndecidedDrive {
         // ❗ By `Path` equality, which reads `\` as a separator on Windows: the restic route's
         // probe spells the repo root through `std::path` there (`\share\…`), so app text equality
         // missed it on the Windows lane. Goes when the route's probe speaks app paths.
-        if *path.as_std_legacy() == *Path::new(REPO) {
+        if path.wire() == REPO {
             return Box::pin(async {
                 Err(VolumeError::IoError {
                     message: "the NAS didn't answer".into(),
@@ -468,7 +471,12 @@ async fn a_write_refuses_when_the_route_cant_decide() {
     assert_eq!(resolved.unconfirmed, Some(RoutedKind::Restic));
 
     let folder = engine
-        .create_directory_managed(Some(id), IN_VIEW.to_string(), "new".to_string(), Initiator::User)
+        .create_directory_managed(
+            Some(id),
+            cmdr_operations::testing::app_path_of(Path::new(IN_VIEW)),
+            "new".to_string(),
+            Initiator::User,
+        )
         .await;
     assert!(refused_read_only(&folder), "{folder:?}");
     assert!(!inner.exists(&ap(&format!("{IN_VIEW}/new"))).await);

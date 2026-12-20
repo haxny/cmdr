@@ -172,13 +172,11 @@ sevenz-rust2 = { version = "0.27.0", default-features = false, features = ["comp
 # Depending on ourselves turns the `testing` feature on for every DEV target and
 # leaves it off for the lib, so a shipped build carries no fixture builders and no
 # 7z encoder.
-cmdr-archive = { path = ".", features = ["testing"] }
+cmdr-archive = { path = ".", features = ["testing", "fuzzing"] }
 # The synthetic `.zfo` builders, for the `.zfo` reading arm's and volume's tests.
 cmdr-zfo = { path = "../cmdr-zfo", features = ["testing"] }
 # The synthetic Datovka databases, for the database reading arm's and volume's tests.
 cmdr-datovka-db = { path = "../cmdr-datovka-db", features = ["testing"] }
-# leaves it off for the lib, so a shipped build carries no fixture builders.
-cmdr-archive = { path = ".", features = ["testing", "fuzzing"] }
 # `wait_until_async`, for the FSEvents-driven watch tests.
 cmdr-fs = { path = "../cmdr-fs", features = ["testing"] }
 # Real archives on disk: the local byte source needs a real path.

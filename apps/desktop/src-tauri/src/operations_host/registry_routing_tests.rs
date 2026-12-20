@@ -8,7 +8,6 @@
 //! beside the code it pins.
 
 use cmdr_fs::app_path;
-use cmdr_fs::app_path::AppPath;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -53,12 +52,15 @@ async fn remote_zip(archive_path: &Path, entries: &[(&str, &[u8])]) -> (String, 
     let parent = InMemoryVolume::new("Remote").with_lane_key(id.clone());
     if let Some(dir) = archive_path.parent() {
         parent
-            .create_directory(&AppPath::legacy_unchecked(dir))
+            .create_directory(&cmdr_operations::testing::app_path_of(dir))
             .await
             .expect("seed parent dir");
     }
     parent
-        .create_file(&AppPath::legacy_unchecked(archive_path), &zip_bytes(entries))
+        .create_file(
+            &cmdr_operations::testing::app_path_of(archive_path),
+            &zip_bytes(entries),
+        )
         .await
         .expect("seed remote zip");
     (id, Arc::new(parent))
@@ -73,7 +75,6 @@ fn create_test_dir(name: &str) -> TestDir {
 // ============================================================================
 
 #[tokio::test]
-#[cfg(unix)] // Windows: #1225 milestone 10c, a native `C:\…\a.zip\entry` path doesn't route into the archive
 async fn resolve_source_treats_the_zip_file_itself_as_a_plain_file() {
     use crate::file_system::volume::manager::test_support::TestVolumeRegistration;
     use cmdr_local::LocalVolume;
@@ -116,7 +117,7 @@ async fn resolve_source_treats_the_zip_file_itself_as_a_plain_file() {
         .expect("inner volume");
     assert_eq!(inner_route, Some(RoutedKind::Archive), "an inner path is archive-inner");
     assert_eq!(
-        *inner_vol.root().as_std_legacy(),
+        *cmdr_operations::testing::std_view(inner_vol.root()),
         zip,
         "the archive volume's root is the .zip"
     );
@@ -262,7 +263,6 @@ async fn a_copy_from_an_id_nothing_knows_reads_as_a_source_no_longer_connected()
 // ============================================================================
 
 #[tokio::test]
-#[cfg(unix)] // Windows: #1225 milestone 10c, a native `C:\…\a.zip\entry` path doesn't route into the archive
 async fn rename_managed_routes_an_in_archive_rename_to_the_edit_driver() {
     // Routing detection is parent-aware (`VolumeManager::path_is_inside_archive`),
     // so it needs a registered local `"root"` volume to confirm the boundary — as
@@ -334,7 +334,6 @@ async fn rename_managed_routes_an_in_archive_rename_to_the_edit_driver() {
 // ============================================================================
 
 #[tokio::test]
-#[cfg(unix)] // Windows: #1225 milestone 10c, a native `C:\…\a.zip\entry` path doesn't route into the archive
 async fn archive_inner_exists_detects_a_duplicate_in_a_remote_archive() {
     // The mkdir/mkfile duplicate pre-check must see entries inside a REMOTE archive
     // (through the parent volume), not fail open by attempting a local file open.
@@ -346,11 +345,23 @@ async fn archive_inner_exists_detects_a_duplicate_in_a_remote_archive() {
     let engine = super::test_engine();
 
     assert!(
-        archive_inner_exists(engine.host(), &parent_id, &archive_path, "existing.txt").await,
+        archive_inner_exists(
+            engine.host(),
+            &parent_id,
+            cmdr_fs::app_path!("/device/bundle.zip"),
+            "existing.txt"
+        )
+        .await,
         "a duplicate inside a remote archive must be detected"
     );
     assert!(
-        !archive_inner_exists(engine.host(), &parent_id, &archive_path, "not_there.txt").await,
+        !archive_inner_exists(
+            engine.host(),
+            &parent_id,
+            cmdr_fs::app_path!("/device/bundle.zip"),
+            "not_there.txt"
+        )
+        .await,
         "a non-existent inner path reports absent"
     );
 
@@ -405,17 +416,12 @@ mod an_open_listing_inside_the_zip {
             let names: Vec<_> = entries
                 .iter()
                 .map(|(name, _)| {
-                    cmdr_fs::entry::FileEntry::new(
-                        (*name).to_string(),
-                        path.join(name).to_string_lossy().into_owned(),
-                        false,
-                        false,
-                    )
+                    cmdr_fs::entry::FileEntry::test_row(*name, path.join(name).to_string_lossy(), false, false)
                 })
                 .collect();
             let listing = TestListing::new()
                 .volume(&parent)
-                .path(crate::test_support::native_app_path(&path).as_str())
+                .path(&*crate::test_support::native_app_path(&path).wire())
                 .entries(names)
                 .insert(crate::listing_host::listings(), tag);
             Self {
@@ -452,7 +458,7 @@ mod an_open_listing_inside_the_zip {
         let zip = OpenZip::new(&engine, "archive-edit-refresh-add", &[("keep.txt", b"keep")]).await;
         let events = Arc::new(CollectorEventSink::new());
         let request = ArchiveEditRequest {
-            archive_path: zip.path.clone(),
+            archive_path: cmdr_operations::testing::app_path_of(&zip.path),
             parent_volume_id: zip.parent.clone(),
             changeset: Changeset {
                 adds: vec![AddEntry {
@@ -480,7 +486,6 @@ mod an_open_listing_inside_the_zip {
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    #[cfg(unix)] // Windows: #1225 milestone 10c, a native `C:\…\a.zip\entry` path doesn't route into the archive
     async fn drops_a_file_deleted_inside_it() {
         let engine = TestOperations::with(|builder| builder.volume_host(crate::volume_host::host()));
         let zip = OpenZip::new(
@@ -494,7 +499,7 @@ mod an_open_listing_inside_the_zip {
         cmdr_operations::testing::route_archive_delete(
             &engine,
             Arc::clone(&events) as Arc<dyn OperationEventSink>,
-            &[zip.path.join("drop.txt")],
+            &[cmdr_operations::testing::app_path_of(&zip.path.join("drop.txt"))],
             &zip.parent,
             0,
             None,

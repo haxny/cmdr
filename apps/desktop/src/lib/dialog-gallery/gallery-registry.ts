@@ -325,6 +325,7 @@ export const DIALOG_GALLERY_ENTRIES: DialogGalleryEntry[] = [
       { id: 'smb_negotiation_invalid', label: 'SMB negotiation not confirmed' },
       { id: 'smb_encryption_unavailable', label: 'SMB share needs encryption' },
       { id: 'destination_inside_source', label: 'Destination inside source' },
+      { id: 'lands_on_its_own_archive', label: 'Item over its own archive' },
       { id: 'duplicate_source_names', label: 'Two sources share a name' },
       { id: 'named_leaves_refused', label: 'Per-item names refused' },
       { id: 'sources_span_volumes', label: 'Sources straddle a view' },
@@ -335,6 +336,7 @@ export const DIALOG_GALLERY_ENTRIES: DialogGalleryEntry[] = [
       { id: 'archive_entry_under_file', label: 'Zip item would go inside a file' },
       { id: 'symlink_loop', label: 'Symlink loop' },
       { id: 'links_not_supported', label: 'Drive can’t hold links' },
+      { id: 'links_need_developer_mode', label: 'Links need Developer Mode' },
       { id: 'cancelled', label: 'Cancelled' },
       { id: 'device_disconnected', label: 'Device disconnected' },
       { id: 'move_not_confirmed', label: 'Move not confirmed, originals kept' },
@@ -357,6 +359,8 @@ export const DIALOG_GALLERY_ENTRIES: DialogGalleryEntry[] = [
       { id: 'source_in_cold_storage', label: 'Archived source (S3 Glacier)' },
       { id: 'folder_holds_unlisted_items', label: 'Folder keeps unlistable keys (S3)' },
       { id: 'cant_tell_if_same_file', label: 'Overwrite that might hit its own source (Windows share)' },
+      { id: 'cant_tell_if_same_file-move', label: 'Move onto what might be its own source (Windows share)' },
+      { id: 'cant_tell_if_same_file-compress', label: 'Compress onto what might be a source file (Windows share)' },
       { id: 'source_changed', label: 'Source changed mid-copy (S3)' },
       { id: 'mounted_volume_inside', label: 'Delete reaches a mounted drive' },
       { id: 'mounted_volume_inside-copy', label: 'Overwrite reaches a mounted drive' },
@@ -520,21 +524,12 @@ export const DIALOG_GALLERY_ENTRIES: DialogGalleryEntry[] = [
     states: [],
   },
   {
-    dialogId: 'sync-folders',
+    dialogId: 'synchronize-folders',
     label: 'Synchronize folders',
     hostWindow: 'main',
     status: 'not-triggerable',
     reason:
-      'Open two folders and press ⇧F12 (or File > Synchronize folders): the grid is the backend’s compare of the two real folders, so a fixture would show nothing they don’t.',
-    states: [],
-  },
-  {
-    dialogId: 'sync-confirm',
-    label: 'Synchronize folders confirm',
-    hostWindow: 'main',
-    status: 'not-triggerable',
-    reason:
-      'Reached only from a real compare: open two folders, press ⇧F12, then ⌘↩ (or Synchronize…). Its groups, guards, and revision are the backend’s plan of those folders, and a run can only name a revision the backend issued, so a fixture couldn’t show or accept anything true. Cancel closes it without writing.',
+      'Open two folders and press ⌥⇧F5 (or File > Synchronize folders…): the list is the backend’s comparison of the two real folders, walked and classified in a session, so a fixture would show nothing two real folders don’t. Compare only (its starting mode) changes nothing, and Cancel closes it.',
     states: [],
   },
   {

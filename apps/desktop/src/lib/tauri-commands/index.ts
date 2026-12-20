@@ -37,12 +37,14 @@ export {
   destinationExists,
   statPathsKinds,
   storedSpellings,
+  editedDestination,
   createDirectory,
   createFile,
   getSyncStatus,
   storeFontMetrics,
   extendFontMetrics,
   hasFontMetrics,
+  pruneFontMetrics,
   onListingOpening,
   onListingStalled,
   onListingProgress,
@@ -57,7 +59,7 @@ export {
 export type { CompareDirectoriesMode, CompareDirectoriesResult } from './file-listing'
 export { getHomeFolder } from './home-folder'
 // Native path text (drops, pickers) crossed to app text: the one door (#1311).
-export { onAppPathDragDrop, pickOneAsAppPath, chooseSaveTarget } from './native-paths'
+export { onAppPathDragDrop, pickOneAsAppPath, chooseSaveTarget, takeEmptyPickReason } from './native-paths'
 export type { AppPathDragDropEvent } from './native-paths'
 export type {
   ListingOpeningEvent,
@@ -127,9 +129,51 @@ export type {
   ViewerError,
 } from './file-viewer'
 
+// Compare window (Compare by content)
+export {
+  asCompareError,
+  compareClose,
+  compareFindChange,
+  compareGetBytePair,
+  compareGetLines,
+  compareGetSegments,
+  compareOpen,
+  compareRowOfLine,
+  compareSetView,
+  DEFAULT_COMPARE_VIEW,
+  onCompareOpenProgress,
+} from './file-compare'
+export type {
+  ByteVerdict,
+  CompareAxis,
+  CompareBytePair,
+  CompareChangeTarget,
+  CompareError,
+  CompareFileInfo,
+  CompareFold,
+  CompareInput,
+  CompareKind,
+  CompareLayout,
+  CompareLine,
+  CompareLinesChunk,
+  CompareMode,
+  CompareOpenResult,
+  CompareProgress,
+  CompareRowOfLine,
+  CompareSegment,
+  CompareSegmentKind,
+  CompareSegmentsChunk,
+  CompareSide,
+  CompareView,
+  InlineRange,
+  LineEnding,
+  RowRange,
+} from './file-compare'
+
 // File actions (open, reveal, preview, context menu)
 export {
   openFile,
+  openFileIgnoringRules,
   openExternalUrl,
   showFileContextMenu,
   showBreadcrumbContextMenu,
@@ -159,7 +203,6 @@ export {
   cloudRemoveDownload,
   googleDriveLinks,
   copyShareLink,
-  openFileWithApp,
 } from './file-actions'
 export type {
   DriveItemLinks,
@@ -543,7 +586,13 @@ export {
   onAgentWakeStaged,
 } from './ask-cmdr'
 export { onSecurityNoticeRaised } from './security-notices'
-export { onStateRecoveryQueued, takeStateRecoveries } from './state-recovery'
+export {
+  onStateRecoveryQueued,
+  onUnsavedListQueued,
+  retryUnsavedList,
+  takeStateRecoveries,
+  takeUnsavedLists,
+} from './state-recovery'
 export type {
   BulkRenameCheckProgress,
   BulkRenameError,
@@ -661,6 +710,18 @@ export {
   onOsLocalesChanged,
 } from './appearance'
 
+// Custom themes: the applied theme, and the reports that gate native fills
+export {
+  getActiveTheme,
+  setThemeSupport,
+  setWindowMaterial,
+  onCmdrThemeChanged,
+  listThemes,
+  reloadTheme,
+  createStarterTheme,
+  openThemesFolder,
+} from './themes'
+
 // Native-menu events
 export {
   onViewModeChanged,
@@ -670,10 +731,10 @@ export {
   onMediaIndexFolderChoice,
   onMenuBarRebuilt,
   onOpenWithCopyRefused,
-  onFileAssociationPicked,
   onOpenWithNoPlainPath,
   onOpenWithNotOnThisMac,
   onOpenWithCopyLaunched,
+  onNativePickerRefused,
 } from './menu-events'
 
 // Directory-watcher events
@@ -881,6 +942,7 @@ export {
   setSecurityLogEnabled,
   setRequireSmbEncryption,
   revealSecurityLog,
+  revealLogFile,
   setShowVirtualGitPortal,
   setIndexingEnabled,
   setImageIndexEnabled,
@@ -1296,33 +1358,83 @@ export type {
   RangeSample,
   RenameExample,
 } from './multi-rename'
-
-// Synchronize folders
 export {
-  getSyncProfiles,
-  saveSyncProfile,
-  deleteSyncProfile,
-  renameSyncProfile,
-  moveSyncProfile,
-  getSyncLastOptions,
-  saveSyncLastOptions,
-  checkSyncKeepPolicy,
-  SyncProfileSaveFailure,
-  asProfileSaveRefusal,
-  SyncProfileEditFailure,
-  asProfileEditRefusal,
+  syncOpen,
+  syncWaitReady,
+  syncCancel,
+  syncClose,
+  syncGetRows,
+  syncSetExpanded,
+  syncSetFilters,
+  syncSetAction,
+  syncResetAction,
+  syncSetOptions,
+  syncCompareContents,
+  syncSummary,
+  syncStart,
+  onSyncWalkProgress,
+  onSyncContentProgress,
+  getSyncPresets,
+  saveSyncPreset,
+  deleteSyncPreset,
+  renameSyncPreset,
+  moveSyncPreset,
+  getSyncLastSettings,
+  saveSyncLastSettings,
 } from './sync'
 export type {
-  KeepPolicy,
-  KeepRefusal,
-  ProfileEditRefusal,
-  ProfileEntry,
-  ProfileMove,
-  ProfileSaveRefusal,
-  RootRef,
-  SyncOptions,
-  SyncProfile,
+  ActionRefusal,
+  CompareBy,
+  CompareOptions,
+  GuardOutcome,
+  GuardRefusal,
+  NameFilter,
+  NodeKind,
+  PlanAction,
+  SummaryGroup,
+  SyncActionChanged,
+  SyncContentProgress,
+  SyncCounts,
+  SyncDeleteRoutes,
+  SyncDeleteVia,
+  SyncEntry,
+  SyncError,
+  SyncLastSettings,
+  SyncLocation,
+  SyncMode,
+  SyncOpened,
+  SyncPreset,
+  SyncReady,
+  SyncResult,
+  SyncReview,
+  SyncRoute,
+  SyncRow,
+  SyncRowRange,
+  SyncRowsPage,
+  SyncShowFilters,
+  SyncSide,
+  SyncStartedAnswer,
+  SyncSummary,
+  SyncViewChanged,
+  SyncWalkProgress,
+  SyncWarning,
+  UndecidedReason,
+  Verdict,
 } from './sync'
+
+// Cmdr's own "open with this app" rules (macOS)
+export {
+  OpenRuleRefused,
+  asOpenRuleRefusal,
+  openRulesList,
+  openRulesSave,
+  openRulesRemove,
+  openRulesAppsForExtensions,
+  openRulesPickApp,
+  onOpenRulesChanged,
+  onOpenRuleSetByMenu,
+} from './open-rules'
+export type { OpenRule, OpenRuleAppChoice, OpenRuleRefusal, OpenRuleView, RuleApp } from './open-rules'
 
 // The Tags window
 export {

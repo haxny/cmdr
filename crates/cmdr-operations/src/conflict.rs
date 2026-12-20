@@ -415,6 +415,11 @@ pub(super) fn resolve_conflict(
     } else {
         resolution
     };
+    // A target binding is the cross-volume engine's only (DETAILS § "Binding the targets").
+    debug_assert!(
+        state.expected_targets.is_none(),
+        "the local engine runs no target binding"
+    );
 
     match resolution {
         ConflictResolution::Stop => {
@@ -563,7 +568,7 @@ fn reduce_with_stats(
         match stat {
             Ok(meta) => Ok(Some(meta)),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-            Err(e) => Err(classify_io_error(e, path.display().to_string())),
+            Err(e) => Err(classify_io_error(e, crate::wire_paths::engine_text(path))),
         }
     }
     Ok(reduce_conditional_resolution(
@@ -651,7 +656,7 @@ fn apply_resolution(
         ConflictResolution::Stop => {
             // Should not happen - Stop waits for user input
             Err(WriteOperationError::DestinationExists {
-                path: dest_path.display().to_string(),
+                path: crate::wire_paths::engine_text(dest_path),
             })
         }
         ConflictResolution::Skip => Ok(None),
@@ -759,8 +764,8 @@ fn build_conflict_event(
     WriteConflictEvent {
         operation_id: operation_id.to_string(),
         conflict_id,
-        source_path: source.path.display().to_string(),
-        destination_path: destination.path.display().to_string(),
+        source_path: crate::wire_paths::engine_text(source.path),
+        destination_path: crate::wire_paths::engine_text(destination.path),
         source_size,
         destination_size,
         source_modified: unix_secs(source_meta),
@@ -787,9 +792,10 @@ pub(super) fn calculate_dest_path(
     // If path is the source root itself, use the filename in dest_root
     if path == source_root {
         let file_name = path.file_name().ok_or_else(|| WriteOperationError::IoError {
-            path: path.display().to_string(),
+            path: crate::wire_paths::engine_text(path),
             message: "Invalid source path".into(),
         })?;
+        // allowed-std-join: the local dry run's native roots
         return Ok(dest_root.join(file_name));
     }
 
@@ -798,10 +804,11 @@ pub(super) fn calculate_dest_path(
     let relative = path
         .strip_prefix(source_parent)
         .map_err(|_| WriteOperationError::IoError {
-            path: path.display().to_string(),
+            path: crate::wire_paths::engine_text(path),
             message: "Failed to calculate relative path".into(),
         })?;
 
+    // allowed-std-join: the local dry run's native roots
     Ok(dest_root.join(relative))
 }
 
@@ -834,8 +841,8 @@ pub(super) fn create_conflict_info(
     };
 
     Ok(Some(ConflictInfo {
-        source_path: source.display().to_string(),
-        destination_path: dest.display().to_string(),
+        source_path: crate::wire_paths::engine_text(source),
+        destination_path: crate::wire_paths::engine_text(dest),
         source_size: source_metadata.len(),
         destination_size: dest_metadata.len(),
         source_modified,

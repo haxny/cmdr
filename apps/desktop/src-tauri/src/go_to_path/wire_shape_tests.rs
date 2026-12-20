@@ -1,5 +1,5 @@
 //! What "Go to path" does with a trailing `/` and a `..` that crosses a symlink
-//! (milestone 1's pins (g), flipped by 10c's typed resolver, #1225). A `..` after a
+//! (the typed resolver flipped the old pins). A `..` after a
 //! name asks the volume, so on a POSIX disk `x/link/../y` lands beside the link's
 //! TARGET, where `ls` (and a stat, a listing, a delete of the same string) lands
 //! (`cmdr-local`'s `wire_path_shape_test.rs`). A relative input's leading `..` keeps
@@ -19,7 +19,7 @@ fn link_tree(name: &str) -> (AppTestDir, String) {
     std::fs::create_dir_all(dir.native().join("real/y")).unwrap();
     std::fs::create_dir_all(dir.native().join("x/y")).unwrap();
     std::os::unix::fs::symlink("../real/inner", dir.native().join("x/link")).unwrap();
-    let root = dir.app_path().as_str().to_string();
+    let root = dir.app_path().wire().into_owned();
     (dir, root)
 }
 

@@ -21,7 +21,6 @@ mod volume_walker;
 #[cfg(not(target_family = "wasm"))]
 mod walker;
 
-#[cfg(any(test, feature = "testing"))]
 pub(crate) use volume_walker::delete_volume_files_with_progress_inner;
 #[cfg(not(target_family = "wasm"))]
 pub(crate) use walker::delete_files_with_progress_inner;
@@ -40,7 +39,7 @@ pub async fn delete_volume_files_for_test(
     events: &dyn super::event_sinks::OperationEventSink,
     operation_id: &str,
     state: &std::sync::Arc<super::state::WriteOperationState>,
-    sources: &[std::path::PathBuf],
+    sources: &[cmdr_fs::app_path::AppPathBuf],
     config: &super::types::WriteOperationConfig,
 ) -> Result<(), super::types::WriteOperationError> {
     delete_volume_files_with_progress_inner(volume, volume_id, events, operation_id, state, sources, config).await

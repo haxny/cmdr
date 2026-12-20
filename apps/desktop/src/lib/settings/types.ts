@@ -5,7 +5,6 @@
 import type { MessageKey } from '#lib/intl/keys.gen.js'
 import type { IconName } from '#lib/ui/icons/icon-map.js'
 import type { EnterAction } from '#lib/file-explorer/pane/opening/archive-enter-policy.js'
-import type { SyncSettingsValues } from './sync-settings-values'
 import type { Capability } from '#lib/platform/index.js'
 import type { CommandId } from '#lib/commands/command-ids.js'
 import type { MenuBarChoice } from '#lib/ui/command-menu/menu-layout.js'
@@ -14,7 +13,7 @@ import type { MenuBarChoice } from '#lib/ui/command-menu/menu-layout.js'
 // Core Types
 // ============================================================================
 
-export type SettingType = 'boolean' | 'number' | 'string' | 'enum' | 'duration' | 'string-array' | 'string-map'
+export type SettingType = 'boolean' | 'number' | 'string' | 'enum' | 'duration' | 'string-array'
 
 export type DurationUnit = 'ms' | 's' | 'min' | 'h' | 'd'
 
@@ -79,6 +78,12 @@ export interface SettingDefinitionSource extends Omit<
   labelKey: MessageKey
   /** Omitted for settings with no description (rendered as an empty string). */
   descriptionKey?: MessageKey
+  /**
+   * The `descriptionKey` message's params, read each time the description resolves: for a
+   * description generated from code (the archive Enter rows list their format's extensions from
+   * `archive-enter-policy.ts`), so it can't drift from what it describes.
+   */
+  descriptionParams?: () => Record<string, string>
   /**
    * A description that names a command's key: `key` with its `{combo}` filled from the command's
    * first LIVE key, in this OS's display form, read reactively. While no key runs the command (the
@@ -422,6 +427,10 @@ export type AiLocalContextSize = '32768' | '65536' | '131072' | '262144'
  * larger than the window Cmdr believes the model has).
  */
 export type AskCmdrToolGroupsOnAnswer = 'collapse' | 'keep'
+
+/** What Synchronize folders does with a delete on a side that has no trash: delete for good, or
+ *  move it into `.cmdr-sync/deleted/<date time>/` on that side. */
+export type SyncNoTrashTarget = 'deletePermanently' | 'keepInDatedFolder'
 export type AskCmdrChatMemorySize = 'auto' | '16000' | '32000' | '60000' | '128000' | '200000'
 
 /** Where one Ask Cmdr answer the user started pauses on its estimated spend and asks to keep going: an
@@ -438,7 +447,7 @@ export type AskCmdrSpendPause = '0.5' | '1' | '2' | '5' | '10' | 'never'
  */
 export type LanguageSetting = 'system' | (string & {})
 
-export interface SettingsValues extends SyncSettingsValues {
+export interface SettingsValues {
   // Appearance
   'appearance.language': LanguageSetting
   'appearance.appColor': AppColor
@@ -541,8 +550,6 @@ export interface SettingsValues extends SyncSettingsValues {
   // an app…" pick. Rust's `parse_choice` tells the three apart.
   'behavior.textEditorApp': string
   'behavior.textEditorHintSeen': boolean
-  // Open rules: extension (no dot, lowercase) to app choice (bundle id or `.app` path).
-  'behavior.fileAssociations': Record<string, string>
 
   // Open terminal here: a known terminal's bundle id, or an absolute `.app` path
   // for a "Choose an app…" pick. Rust's `parse_choice` tells the two apart.
@@ -575,6 +582,11 @@ export interface SettingsValues extends SyncSettingsValues {
   'fileOperations.maxConflictsToShow': number
   /** Whether a delete or trash that found items already gone says so in a short toast. */
   'fileOperations.showAlreadyGoneToast': boolean
+
+  // Synchronize folders (read fresh by the backend at each review and run)
+  'sync.noTrashTarget': SyncNoTrashTarget
+  /** The most of one side's items a sync may delete, in percent; 100 turns the check off. */
+  'sync.maxRemovalPercent': number
 
   // Updates & privacy
   'updates.autoCheck': boolean
@@ -610,6 +622,8 @@ export interface SettingsValues extends SyncSettingsValues {
 
   // Theme
   'theme.mode': ThemeMode
+  /** `cmdr` (the house look), a built-in theme id, or `file:<name>.toml` in the themes folder. */
+  'theme.active': string
 
   // Indexing
   'indexing.enabled': boolean
@@ -747,6 +761,11 @@ export interface SettingsValues extends SyncSettingsValues {
    */
   'viewer.searchCaseSensitive': boolean
   'fileViewer.suppressBinaryWarning': boolean
+  /** The compare window's title-bar toggles: hidden remembered state, written by its chips (through the restricted-window persist command). */
+  'compare.ignoreWhitespace': boolean
+  'compare.ignoreLineEndings': boolean
+  'compare.showAllLines': boolean
+  'compare.alignChanges': boolean
 
   // AI
   'ai.provider': AiProvider

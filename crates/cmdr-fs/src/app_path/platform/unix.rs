@@ -6,7 +6,7 @@ use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 
 use super::super::escape::{self, Namer};
-use super::super::{AppPath, AppPathBuf, NativeRefusal, NotAnAppPath, PathFlavor};
+use super::super::{AppName, AppPath, AppPathBuf, NativeRefusal, NotAnAppPath, PathFlavor};
 
 pub(crate) const HOST_FLAVOR: PathFlavor = PathFlavor::Posix;
 pub(crate) const HOST_NAMER: Namer = Namer::Bytes;
@@ -19,7 +19,7 @@ pub(crate) fn app_to_os(text: &str) -> Cow<'_, OsStr> {
     if !escape::has_escape(text) {
         return Cow::Borrowed(OsStr::new(text));
     }
-    Cow::Owned(OsString::from_vec(bridge_bytes(text)))
+    Cow::Owned(OsString::from_vec(os_bytes(text)))
 }
 
 impl AppPath {
@@ -29,9 +29,29 @@ impl AppPath {
     /// # Errors
     ///
     /// As [`AppPath::to_native_posix`]: a scheme path, a drive or UNC path, a NUL, a unit
-    /// escape, a bridge value.
+    /// escape, a row-spelled value.
     pub fn to_native(&self) -> Result<PathBuf, NativeRefusal> {
         Ok(PathBuf::from(OsStr::from_bytes(&self.to_native_posix()?)))
+    }
+
+    /// The OS path a NATIVE ROW came from: [`AppPathBuf::from_native_row`]'s exact inverse,
+    /// the spelling kept as given (a trailing `/`, a POSIX fixture root on Windows), each
+    /// escape decoded through this host's alphabet. For a path the OS spelled and the app
+    /// holds at the row door (a mount point the registry keys a volume by), handed back to
+    /// the OS or the mount table that spelled it. ❌ Never for app text a person, a row, or a
+    /// server spelled: that crosses at [`AppPath::to_native`], which refuses what this host
+    /// can't open.
+    ///
+    /// # Errors
+    ///
+    /// [`NativeRefusal`] for an escape of the other alphabet or a NUL, which no OS path holds.
+    pub fn to_native_row(&self) -> Result<PathBuf, NativeRefusal> {
+        if self.spelling().contains('\0') {
+            return Err(NativeRefusal::ForbiddenCharacter);
+        }
+        Ok(PathBuf::from(OsString::from_vec(
+            escape::unescape_bytes(self.spelling())?.into_owned(),
+        )))
     }
 
     /// [`AppPath::to_native`]: macOS and Linux have no second, plain form.
@@ -47,6 +67,18 @@ impl AppPath {
     /// that also builds for the browser, where no path has one.
     pub fn native_if_any(&self) -> Option<PathBuf> {
         self.to_native().ok()
+    }
+}
+
+impl AppName {
+    /// The name this OS's file APIs take: its POSIX bytes, each byte escape decoded. The one
+    /// way down for a single name (a listed row's name joined under a native folder).
+    ///
+    /// # Errors
+    ///
+    /// As [`AppName::to_native_posix`]: a NUL, a unit escape.
+    pub fn to_native(&self) -> Result<OsString, NativeRefusal> {
+        Ok(OsString::from_vec(self.to_native_posix()?.into_owned()))
     }
 }
 
@@ -76,9 +108,9 @@ pub fn expand_short_names(path: &Path) -> std::io::Result<PathBuf> {
     Ok(path.to_path_buf())
 }
 
-/// The bytes the transition bridge hands back for `text`: each byte escape as its byte,
+/// The bytes the OS gets for `text`: each byte escape as its byte,
 /// everything else (a unit escape included, which no byte can spell) as its UTF-8.
-fn bridge_bytes(text: &str) -> Vec<u8> {
+fn os_bytes(text: &str) -> Vec<u8> {
     let mut out = Vec::with_capacity(text.len());
     for c in text.chars() {
         match escape::byte_of(c) {

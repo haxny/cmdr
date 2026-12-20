@@ -211,8 +211,9 @@ pub struct WriteOperationState {
     /// at each between-files boundary, right after the `is_cancelled` check.
     /// Pause is orthogonal to `intent` (the cancel/rollback machine); the
     /// manager record's `LifecycleStatus` mirrors the paused bit for the UI.
-    /// See [`PauseGate`].
-    pub pause_gate: PauseGate,
+    /// See [`PauseGate`]. Shared, so a synchronize run's per-part states
+    /// park on the run's own gate (`state/child.rs`).
+    pub pause_gate: Arc<PauseGate>,
     /// The operation-log journal target for a VOLUME (SMB / MTP) transfer: the
     /// `(source_volume_id, dest_volume_id)` the per-leaf record points journal
     /// under (a same-volume move passes the one id as both). Set by the volume
@@ -241,6 +242,10 @@ pub struct WriteOperationState {
     /// [`with_target_names`](Self::with_target_names). Carried here for the
     /// same reason as `journal_volumes`.
     pub(crate) target_names: super::target_names::TargetNames,
+    /// What each landing held when a reviewed batch was confirmed, which every
+    /// conflict resolver holds a clash to before it writes
+    /// (`target_binding.rs`). `None` for every operation started without one.
+    pub(crate) expected_targets: Option<Arc<super::target_binding::ExpectedTargets>>,
     /// The conflict policy this operation runs under now, as the snapshot
     /// reports it: the confirmed one, until a "… all" answer latches another.
     /// Empty for an operation with no policy. [`super::conflict_policy_cell`].
@@ -251,8 +256,19 @@ pub struct WriteOperationState {
     /// moved still holds. `Include` for everything but a copy, move, or
     /// compress the person asked to skip them.
     pub(crate) os_junk: cmdr_fs::os_junk_files::OsJunkFiles,
-    /// Destination `.cmdr-tmp-*` paths this operation is CURRENTLY streaming
-    /// bytes into, so an abandoned transfer's litter can be found and removed.
+    /// The local engine's `.cmdr-tmp-*` paths this operation is CURRENTLY
+    /// streaming bytes into. Local copies register here synchronously, and only
+    /// the startup sweep answers for what they leave. A volume's are
+    /// [`Self::in_flight_volume_temps`].
+    ///
+    /// ❌ Don't push or retain here directly: go through
+    /// [`super::in_flight_temps`], which also keeps the persisted half that
+    /// outlives the process.
+    pub in_flight_temps: std::sync::Mutex<Vec<PathBuf>>,
+    /// Destination `.cmdr-tmp-*` app paths a volume engine is CURRENTLY
+    /// streaming bytes into, so an abandoned transfer's litter can be found and
+    /// removed, by the app path it was written under (a POSIX server's
+    /// `a\b.txt` stays one name on Windows).
     ///
     /// Every cross-volume file write stages on a temp sibling and lands it only
     /// after its last byte (`transfer/staged_write.rs`). An entry is added before
@@ -261,22 +277,20 @@ pub struct WriteOperationState {
     /// listed here is never swept. What remains after the driver's loop is a
     /// task the drain's deadline dropped mid-write, or an abandon whose delete
     /// the destination refused; `volume::cleanup::clean_abandoned_staged_writes`
-    /// takes those. Local copies register here synchronously, and only the
-    /// startup sweep answers for what they leave.
+    /// and an archive edit's `hand_off_temps` take those.
     ///
     /// ❌ Don't push or retain here directly: go through
-    /// [`super::in_flight_temps`], which also keeps the persisted half that
-    /// outlives the process.
-    pub in_flight_temps: std::sync::Mutex<Vec<PathBuf>>,
+    /// [`super::in_flight_temps`].
+    pub(crate) in_flight_volume_temps: std::sync::Mutex<Vec<cmdr_fs::app_path::AppPathBuf>>,
     /// Final names of landings left recorded for the destination's next arrival
     /// (`Landing::keep_landing`): complete files, ❌ never removable, that the
     /// stop's summary names.
-    pub(crate) kept_landings: std::sync::Mutex<Vec<PathBuf>>,
+    pub(crate) kept_landings: std::sync::Mutex<Vec<cmdr_fs::app_path::AppPathBuf>>,
     /// The ` (recovered)` names landings gave the new bytes when they couldn't
     /// take their own after the way was cleared (`staged_write_landing.rs`'s
     /// `rescue`): complete files, possibly the only copy, that the stop's
     /// summary or the failure names, ❌ never just a log line.
-    pub(crate) rescued_landings: std::sync::Mutex<Vec<PathBuf>>,
+    pub(crate) rescued_landings: std::sync::Mutex<Vec<cmdr_fs::app_path::AppPathBuf>>,
     /// Originals a replace set aside and couldn't settle before the operation
     /// stopped (`DisplacedDestination::keep_for_arrival`): the user's file is
     /// whole under a `.cmdr-temp-*` name, recorded for the drive's next
@@ -315,11 +329,10 @@ pub struct WriteOperationState {
     /// their drive still owe: run on an interval while it copies and by the
     /// closing flush (`durability.rs`), never one per file.
     pub(crate) barriers: cmdr_fs::durable::DeviceBarriers,
-    /// The `com.apple.quarantine` of the local archive this operation extracts
-    /// from, keyed by that archive's path and read once per operation. Every file
-    /// and folder the extract creates carries it:
+    /// The download mark (macOS's quarantine, Windows' Mark of the Web) of the
+    /// local archive this operation extracts from, keyed by that archive's path and
+    /// read once per operation. What the extract creates carries it:
     /// `transfer/volume/extract_quarantine.rs`.
-    #[cfg(target_os = "macos")]
     pub(crate) extract_quarantine: std::sync::OnceLock<(PathBuf, Option<Vec<u8>>)>,
     /// A copy's, move's, or compress's live tree, set once its scan is done (never for a delete or trash).
     pub(super) transfer_tree: super::transfer_tree::TransferTreeSlot,
@@ -369,7 +382,7 @@ impl WriteOperationState {
             backend_cancel,
             backend_abort: CancellationToken::new(),
             stop_work,
-            pause_gate: PauseGate::new(Arc::clone(&human_wait)),
+            pause_gate: Arc::new(PauseGate::new(Arc::clone(&human_wait))),
             outage: Arc::new(OutageSlot::new(Arc::clone(&human_wait))),
             outage_policy: OutagePolicy::default(),
             cleanup_policy: CleanupPolicy::default(),
@@ -378,9 +391,11 @@ impl WriteOperationState {
             journal_volumes: None,
             sides: None,
             target_names: super::target_names::TargetNames::default(),
+            expected_targets: None,
             conflict_policy: super::conflict_policy_cell::ConflictPolicyCell::default(),
             os_junk: cmdr_fs::os_junk_files::OsJunkFiles::Include,
             in_flight_temps: std::sync::Mutex::new(Vec::new()),
+            in_flight_volume_temps: std::sync::Mutex::new(Vec::new()),
             kept_landings: std::sync::Mutex::new(Vec::new()),
             rescued_landings: std::sync::Mutex::new(Vec::new()),
             kept_originals: std::sync::Mutex::new(Vec::new()),
@@ -392,7 +407,6 @@ impl WriteOperationState {
             placed: super::placed_entries::PlacedEntries::default(),
             metadata_losses: super::metadata_losses::MetadataLosses::default(),
             barriers,
-            #[cfg(target_os = "macos")]
             extract_quarantine: std::sync::OnceLock::new(),
             transfer_tree: super::transfer_tree::TransferTreeSlot::new(tree_events),
             #[cfg(test)]
@@ -822,6 +836,8 @@ mod controls;
 mod registry;
 // The RAII guard behind every op's one `write-settled`.
 mod settled_guard;
+// A part of a compound operation, run on a state of its own that obeys the whole's controls.
+mod child;
 // What a Rollback-cancelled transfer's own reversal sees of it.
 mod wind_down;
 pub(super) use registry::WriteOperationRegistry;

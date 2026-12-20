@@ -15,7 +15,6 @@ use cmdr_fs::app_path;
 use std::future::Future;
 use std::ops::ControlFlow;
 use std::path::Path;
-use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex as StdMutex};
@@ -289,7 +288,7 @@ impl FlakyDest {
             .await
             .unwrap_or_default()
             .into_iter()
-            .map(|e| e.name)
+            .map(|e| e.name.wire().into_owned())
             .collect()
     }
 
@@ -342,7 +341,7 @@ impl Volume for FlakyDest {
         on_progress: &'a (dyn Fn(StreamWriteProgress) -> ControlFlow<()> + Sync),
     ) -> Pin<Box<dyn Future<Output = Result<StreamWritten, VolumeError>> + Send + 'a>> {
         let dest_app = dest;
-        let dest_std = dest.as_std_legacy();
+        let dest_std = crate::testing::std_view(dest);
         let dest: &Path = &dest_std;
         let Some(size) = length.known() else {
             return Box::pin(async { Err(VolumeError::NotSupported) });
@@ -413,9 +412,9 @@ impl Volume for RecursiveDeleteVolume {
             if self.inner.is_directory(path).await.unwrap_or(false) {
                 let entries = self.inner.list_directory(path, None).await?;
                 for entry in entries {
-                    let child = PathBuf::from(&entry.path);
+                    let child = crate::transfer::volume::listed_path(&entry)?;
                     // Recurse: child might also be a non-empty directory.
-                    Box::pin(self.delete(&AppPath::legacy_unchecked(&child))).await.ok();
+                    Box::pin(self.delete(&child)).await.ok();
                 }
             }
             self.inner.delete(path).await
@@ -491,7 +490,7 @@ impl Volume for UndeletableSource {
     fn delete<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         Box::pin(async move {
             let path_app = path;
-            let path_std = path.as_std_legacy();
+            let path_std = crate::testing::std_view(path);
             let path: &Path = &path_std;
             if path
                 .file_name()
@@ -721,7 +720,7 @@ impl TierOneWitnessDest {
             .await
             .unwrap_or_default()
             .into_iter()
-            .map(|e| e.name)
+            .map(|e| e.name.wire().into_owned())
             .collect()
     }
 
@@ -729,8 +728,8 @@ impl TierOneWitnessDest {
     /// at the write path chunk by chunk (`InMemoryVolume::create_file` refuses to
     /// overwrite an existing entry).
     async fn publish(&self, path: &Path, data: &[u8]) -> Result<(), VolumeError> {
-        let _ = self.inner.delete(&AppPath::legacy_unchecked(path)).await;
-        self.inner.create_file(&AppPath::legacy_unchecked(path), data).await
+        let _ = self.inner.delete(&crate::testing::app_path_of(path)).await;
+        self.inner.create_file(&crate::testing::app_path_of(path), data).await
     }
 }
 
@@ -772,7 +771,7 @@ impl Volume for TierOneWitnessDest {
         };
         Box::pin(async move {
             let dest_app = dest;
-            let dest_std = dest.as_std_legacy();
+            let dest_std = crate::testing::std_view(dest);
             let dest: &Path = &dest_std;
             let mut data: Vec<u8> = Vec::new();
             self.publish(dest, &data).await?;

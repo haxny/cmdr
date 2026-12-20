@@ -54,7 +54,10 @@ async fn source_with(count: usize) -> Arc<dyn Volume> {
                 )
                 .await
                 .unwrap();
-            source.set_modified_at(Path::new(&path), Some(SOURCE_MODIFIED));
+            source.set_modified_at(
+                AppPath::from_normalized(&path).expect("a canonical path"),
+                Some(SOURCE_MODIFIED),
+            );
         }
     }
     source
@@ -254,7 +257,7 @@ async fn a_late_error_from_a_replaced_session_is_run_again_and_every_file_lands(
         .await
         .expect("the destination")
         .into_iter()
-        .map(|entry| entry.name)
+        .map(|entry| entry.name.wire().into_owned())
         .filter(|name| name.contains(".cmdr-tmp-"))
         .collect();
     assert!(leftovers.is_empty(), "no staged partial survives: {leftovers:?}");
@@ -322,7 +325,7 @@ async fn a_copy_that_outlasts_its_outage_says_it_lost_the_connection() {
     assert!(
         listing
             .iter()
-            .filter(|entry| !entry.name.contains(".cmdr-tmp-"))
+            .filter(|entry| !entry.name.wire().contains(".cmdr-tmp-"))
             .all(|entry| entry.size == Some("file 0".len() as u64)),
         "every file under a real name is whole: {listing:?}"
     );
@@ -375,10 +378,7 @@ async fn a_deep_clash_that_outlasts_its_outage_says_it_lost_the_connection() {
     inner.create_directory(app_path!("/batch")).await.unwrap();
     for n in 0..2 {
         inner
-            .create_file(
-                &AppPath::legacy_unchecked(Path::new(&format!("/batch/f{n}.txt"))),
-                b"old",
-            )
+            .create_file(&crate::testing::app_path_buf(&format!("/batch/f{n}.txt")), b"old")
             .await
             .unwrap();
     }
@@ -636,7 +636,7 @@ async fn names_in_batch(inner: &Arc<InMemoryVolume>) -> Vec<String> {
         .await
         .expect("the destination folder")
         .into_iter()
-        .map(|entry| entry.name)
+        .map(|entry| entry.name.wire().into_owned())
         .collect();
     names.sort();
     names

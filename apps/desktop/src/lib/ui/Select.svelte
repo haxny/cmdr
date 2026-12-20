@@ -29,6 +29,12 @@
          * selected, so a screen reader switches voice for it.
          */
         lang?: string
+        /**
+         * Draws a separator line above this item, like an `NSMenu` separator. The items from here
+         * on render as their own unlabelled group, so a screen reader hears the split too (a
+         * listbox may only hold options and groups, never a `role="separator"`).
+         */
+        separatorBefore?: boolean
     }
 </script>
 
@@ -102,19 +108,40 @@
         }),
     )
 
-    // Items render either flat or bucketed under their `group` label. Preserve first-seen group
-    // order; items without a `group` bucket under '' (rendered as an unlabelled group).
-    const groupedItems = $derived.by((): { label: string; items: SelectItem[] }[] | null => {
-        const hasGroups = items.some((item) => item.group)
-        if (!hasGroups) return null
-        const groups: { label: string; items: SelectItem[] }[] = []
+    interface ItemSection {
+        key: string
+        label: string
+        /** Opens with a separator line (its first item asked for one). */
+        separated: boolean
+        items: SelectItem[]
+    }
+
+    // Items render either flat or in sections. A `group` label buckets items under that heading,
+    // in first-seen order (items without one bucket under '', an unlabelled group); a
+    // `separatorBefore` item starts a fresh unlabelled section of its own, opening with a line.
+    const groupedItems = $derived.by((): ItemSection[] | null => {
+        const hasSections = items.some((item) => item.group || item.separatorBefore)
+        if (!hasSections) return null
+        const sections: ItemSection[] = []
+        let current: ItemSection | undefined
         for (const item of items) {
-            const key = item.group ?? ''
-            const existing = groups.find((g) => g.label === key)
+            if (item.separatorBefore) {
+                current = { key: `separator:${item.value}`, label: '', separated: true, items: [item] }
+                sections.push(current)
+                continue
+            }
+            const label = item.group ?? ''
+            // Rows after a separated section stay in it until a group label moves them elsewhere.
+            if (current?.separated && !item.group) {
+                current.items.push(item)
+                continue
+            }
+            const existing = sections.find((s) => !s.separated && s.label === label)
             if (existing) existing.items.push(item)
-            else groups.push({ label: key, items: [item] })
+            else sections.push({ key: `group:${label}`, label, separated: false, items: [item] })
+            current = undefined
         }
-        return groups
+        return sections
     })
 
     // One item with an icon makes the whole list reserve the slot, so labels line up whether or
@@ -123,6 +150,14 @@
     const hasIcons = $derived(items.some((item) => item.iconUrl !== undefined))
     const selectedItem = $derived(items.find((item) => item.value === value))
     const selectedIconUrl = $derived(selectedItem?.iconUrl)
+
+    /**
+     * Fully controlled: the shown value is ONLY the `value` prop. Ark's root writes each pick into
+     * its own `$bindable` value after `onValueChange`; with a plain prop that write sticks as a local
+     * override, so an action row or a pick the parent rejects would stay on the trigger. Binding
+     * through a getter and this no-op setter swallows that write.
+     */
+    function ignoreArkValueWrite(): void {}
 
     function handleValueChange(details: SelectValueChangeDetails<SelectItem>): void {
         if (details.value.length > 0) onChange(details.value[0])
@@ -234,7 +269,7 @@
     <Select.Root
         class="select-inner"
         {collection}
-        value={value ? [value] : []}
+        bind:value={() => (value ? [value] : []), ignoreArkValueWrite}
         onValueChange={handleValueChange}
         onHighlightChange={handleHighlightChange}
         onOpenChange={handleOpenChange}
@@ -265,8 +300,11 @@
                     }}
                 >
                     {#if groupedItems}
-                        {#each groupedItems as group (group.label)}
+                        {#each groupedItems as group (group.key)}
                             <Select.ItemGroup>
+                                {#if group.separated}
+                                    <div class="select-separator" aria-hidden="true"></div>
+                                {/if}
                                 {#if group.label}
                                     <Select.ItemGroupLabel class="select-group-label type-group-heading">
                                         {group.label}
@@ -454,6 +492,13 @@
     :global(.select-group-label) {
         display: block;
         padding: var(--spacing-xs) var(--spacing-sm);
+    }
+
+    /* The context menus' separator (`MenuSurface.svelte`), so both menu kinds draw one line. */
+    :global(.select-separator) {
+        height: 1px;
+        margin: var(--spacing-menu-separator-margin-block) var(--spacing-menu-separator-inset);
+        background: var(--color-menu-separator);
     }
 
     :global(.select-item) {

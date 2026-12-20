@@ -90,7 +90,7 @@ impl Volume for EditSourceAtLanding {
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         Box::pin(async move {
             let to_app = to;
-            let to_std = to.as_std_legacy();
+            let to_std = crate::testing::std_view(to);
             let to: &Path = &to_std;
             self.inner.rename(from, to_app, force).await?;
             let edit = to
@@ -114,18 +114,10 @@ fn save_over(source: &Arc<InMemoryVolume>, path: &'static str, bytes: &'static [
     let source = Arc::clone(source);
     Box::new(move || {
         Box::pin(async move {
-            let path = Path::new(path);
-            let modified = source
-                .get_metadata(&AppPath::legacy_unchecked(path))
-                .await
-                .unwrap()
-                .modified_at
-                .unwrap();
-            source.delete(&AppPath::legacy_unchecked(path)).await.unwrap();
-            source
-                .create_file(&AppPath::legacy_unchecked(path), bytes)
-                .await
-                .unwrap();
+            let path = AppPath::from_normalized(path).expect("a canonical path");
+            let modified = source.get_metadata(path).await.unwrap().modified_at.unwrap();
+            source.delete(path).await.unwrap();
+            source.create_file(path, bytes).await.unwrap();
             source.set_modified_at(path, Some(modified + 5));
         })
     })
@@ -165,15 +157,14 @@ async fn run_move(
     op_id: &str,
 ) -> Arc<CollectorEventSink> {
     let events = Arc::new(CollectorEventSink::new());
-    let sources: Vec<PathBuf> = sources.iter().map(PathBuf::from).collect();
     let result = move_volumes_with_progress(
         events.clone(),
         op_id,
         &make_state(engine),
         Arc::clone(source) as Arc<dyn Volume>,
-        &crate::testing::app_paths_of(&sources),
+        &crate::testing::app_path_bufs(sources),
         Arc::clone(dest) as Arc<dyn Volume>,
-        &crate::testing::app_path_of(Path::new("/")),
+        app_path!("/"),
         &VolumeCopyConfig::default(),
     )
     .await;
@@ -353,7 +344,7 @@ async fn an_original_saved_over_while_its_sweep_is_held_survives() {
         Arc::clone(&source) as Arc<dyn Volume>,
         &crate::testing::app_paths_of(&[PathBuf::from("/a.txt"), PathBuf::from("/b.txt")]),
         Arc::clone(&dest) as Arc<dyn Volume>,
-        &crate::testing::app_path_of(Path::new("/")),
+        app_path!("/"),
         &VolumeCopyConfig::default(),
     )
     .await

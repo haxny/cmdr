@@ -194,17 +194,23 @@ const SHAPES: &[Shape] = &[
 
 /// A shape's path as a pane would hand it over: the app's own text, a drive path on
 /// every host (as a Windows pane names it), and a suite's volume-relative text as the
-/// bridge value the typed starts pass it on as.
+/// row-spelled value the typed starts pass it on as.
 fn typed(text: &str) -> AppPathBuf {
     AppPathBuf::from_wire(text)
         .or_else(|_| AppPathBuf::parse(text, PathFlavor::Windows))
         .unwrap_or_else(|_| crate::testing::app_path_of(std::path::Path::new(text)))
 }
 
-/// The (file rows, directory rows) a transfer of `shape` journaled, each sorted.
-async fn journaled_rows(shape: &Shape, transfer: Transfer) -> (Vec<(String, String)>, Vec<(String, String)>) {
-    let log = TestOperationLog::new("journal-root-shape");
-    let engine = TestOperations::journaling_into(&log);
+/// The (file rows, directory rows) a transfer of `shape` journaled into `log`, each
+/// sorted. Every transfer of the sweep shares one `log` (each journals under its own op
+/// id): a fresh operation-log database per transfer was most of the sweep's cost, 24 of
+/// them pushing it past the 8 s cap on a busy hosted Windows runner (#1661).
+async fn journaled_rows(
+    log: &TestOperationLog,
+    shape: &Shape,
+    transfer: Transfer,
+) -> (Vec<(String, String)>, Vec<(String, String)>) {
+    let engine = TestOperations::journaling_into(log);
     let source = Arc::new(InMemoryVolume::new("Src").with_space_info(1_000_000, 900_000));
     let dest = Arc::new(
         InMemoryVolume::new("Dst")
@@ -292,10 +298,11 @@ fn as_stored(text: &str) -> String {
 /// on both drivers that journal per leaf.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn every_root_shape_journals_each_files_source_and_destination() {
+    let log = TestOperationLog::new("journal-root-shape");
     let mut wrong = Vec::new();
     for transfer in [Transfer::Copy, Transfer::Move] {
         for shape in SHAPES {
-            let (rows, dirs) = journaled_rows(shape, transfer).await;
+            let (rows, dirs) = journaled_rows(&log, shape, transfer).await;
             let stored = |pairs: &[(&str, &str)]| -> Vec<(String, String)> {
                 pairs
                     .iter()

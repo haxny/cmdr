@@ -119,6 +119,14 @@
   "@commands.logOperationLog.description": {
     "sourceHash": "ea2d082"
   },
+  "commands.editUndo.label": "{platform, select, macos {Odvolat akci} windows {Vrátit zpět} other {Vrátit zpět}}",
+  "@commands.editUndo.label": {
+    "sourceHash": "b917377"
+  },
+  "commands.editUndo.description": "{platform, select, macos {Otevře historii operací, kde vyberete, jaké změny chcete vrátit. V textovém poli odvolá vaše psaní.} windows {Otevře historii operací, kde vyberete, jaké změny chcete vrátit. V textovém poli vrátí zpět vaše psaní.} other {Otevře historii operací, kde vyberete, jaké změny chcete vrátit. V textovém poli vrátí zpět vaše psaní.}}",
+  "@commands.editUndo.description": {
+    "sourceHash": "8c4fe95"
+  },
   "commands.askCmdrToggle.label": "Ask Cmdr",
   "@commands.askCmdrToggle.label": {
     "sourceHash": "aafb1ce",
@@ -251,6 +259,22 @@
   "commands.viewToggleMenuBar.label": "Zobrazit nebo skrýt řádek nabídek",
   "@commands.viewToggleMenuBar.label": {
     "sourceHash": "aad33a7"
+  },
+  "commands.viewReloadTheme.label": "Znovu načíst motiv",
+  "@commands.viewReloadTheme.label": {
+    "sourceHash": "51f6bef"
+  },
+  "commands.viewReloadTheme.description": "Znovu načte soubor motivu a použije ho",
+  "@commands.viewReloadTheme.description": {
+    "sourceHash": "5e978f7"
+  },
+  "commands.handler.themeReloadNoFile": "{platform, select, windows {Není vybraný žádný soubor motivu, takže není co znovu načíst. Vyberte ho v Nastavení > Vzhled > Barvy a formáty.} linuxGnome {Není vybraný žádný soubor motivu, takže není co znovu načíst. Vyberte ho v Předvolbách > Vzhled > Barvy a formáty.} linuxKde {Není vybraný žádný soubor motivu, takže není co znovu načíst. Vyberte ho v okně Nastavit Cmdr > Vzhled > Barvy a formáty.} other {Není vybraný žádný soubor motivu, takže není co znovu načíst. Vyberte ho v Nastavení > Vzhled > Barvy a formáty.}}",
+  "@commands.handler.themeReloadNoFile": {
+    "sourceHash": "090bf8a"
+  },
+  "commands.handler.themeReloaded": "Soubor motivu je znovu načtený. Všechno je v pořádku.",
+  "@commands.handler.themeReloaded": {
+    "sourceHash": "5b534ee"
   },
   "commands.sortByName.label": "Seřadit podle názvu",
   "@commands.sortByName.label": {
@@ -436,6 +460,22 @@
   "@commands.navOpen.label": {
     "sourceHash": "ef8d6a5"
   },
+  "commands.navBrowseInside.label": "Procházet obsah",
+  "@commands.navBrowseInside.label": {
+    "sourceHash": "b6bbb73"
+  },
+  "commands.navBrowseInside.description": "Vstoupí do archivu, dokumentu nebo balíku aplikace pod kurzorem bez ohledu na nastavení klávesy Enter. Cokoli jiného otevře stejně jako Enter.",
+  "@commands.navBrowseInside.description": {
+    "sourceHash": "c6bd8ad"
+  },
+  "commands.navOpenInDefaultApp.label": "Otevřít v přiřazené aplikaci",
+  "@commands.navOpenInDefaultApp.label": {
+    "sourceHash": "7100b12"
+  },
+  "commands.navOpenInDefaultApp.description": "Otevře položku pod kurzorem v aplikaci, kterou pro ni vyberou vaše pravidla, jinak ve výchozí aplikaci, a to bez ohledu na nastavení klávesy Enter.",
+  "@commands.navOpenInDefaultApp.description": {
+    "sourceHash": "550096e"
+  },
   "commands.navParent.label": "Přejít do nadřazené složky",
   "@commands.navParent.label": {
     "sourceHash": "7d4c500"
@@ -619,6 +659,14 @@
   "commands.tagsFilter.label": "Filtrovat stopy",
   "@commands.tagsFilter.label": {
     "sourceHash": "29f1004"
+  },
+  "commands.fileSynchronizeFolders.label": "Synchronizovat složky…",
+  "@commands.fileSynchronizeFolders.label": {
+    "sourceHash": "6afcd31"
+  },
+  "commands.fileSynchronizeFolders.description": "Porovná složky v obou panelech a zkopíruje nebo smaže soubory, aby se shodovaly, až posoudíte každou změnu",
+  "@commands.fileSynchronizeFolders.description": {
+    "sourceHash": "a9b47e9"
   },
   "commands.queueCursorUp.label": "Předchozí operace",
   "@commands.queueCursorUp.label": {
@@ -832,6 +880,118 @@
   "@commands.multiRenameRename.label": {
     "sourceHash": "da881fb"
   },
+  "commands.synchronizeFoldersCopyToRight.label": "Kopírovat zleva doprava",
+  "@commands.synchronizeFoldersCopyToRight.label": {
+    "sourceHash": "c25a6e4"
+  },
+  "commands.synchronizeFoldersCopyToLeft.label": "Kopírovat zprava doleva",
+  "@commands.synchronizeFoldersCopyToLeft.label": {
+    "sourceHash": "2d28ad3"
+  },
+  "commands.synchronizeFoldersDelete.label": "Smazat soubor",
+  "@commands.synchronizeFoldersDelete.label": {
+    "sourceHash": "46dabc3"
+  },
+  "commands.synchronizeFoldersSkip.label": "Přeskočit nebo znovu naplánovat",
+  "@commands.synchronizeFoldersSkip.label": {
+    "sourceHash": "0e0567a"
+  },
+  "commands.synchronizeFoldersResetAction.label": "Vrátit se k naplánované akci",
+  "@commands.synchronizeFoldersResetAction.label": {
+    "sourceHash": "b3c8674"
+  },
+  "commands.synchronizeFoldersReverse.label": "Otočit směr",
+  "@commands.synchronizeFoldersReverse.label": {
+    "sourceHash": "daf7b3e"
+  },
+  "commands.synchronizeFoldersCycleAction.label": "Změnit akci",
+  "@commands.synchronizeFoldersCycleAction.label": {
+    "sourceHash": "f479068"
+  },
+  "commands.synchronizeFoldersViewLeft.label": "Zobrazit levý soubor",
+  "@commands.synchronizeFoldersViewLeft.label": {
+    "sourceHash": "870196b"
+  },
+  "commands.synchronizeFoldersViewRight.label": "Zobrazit pravý soubor",
+  "@commands.synchronizeFoldersViewRight.label": {
+    "sourceHash": "453b660"
+  },
+  "commands.synchronizeFoldersCompareByContent.label": "Porovnat podle obsahu…",
+  "@commands.synchronizeFoldersCompareByContent.label": {
+    "sourceHash": "92aac12"
+  },
+  "commands.synchronizeFoldersExtendUp.label": "Rozšířit výběr nahoru",
+  "@commands.synchronizeFoldersExtendUp.label": {
+    "sourceHash": "8df9dcf"
+  },
+  "commands.synchronizeFoldersExtendDown.label": "Rozšířit výběr dolů",
+  "@commands.synchronizeFoldersExtendDown.label": {
+    "sourceHash": "e5cd9c4"
+  },
+  "commands.synchronizeFoldersSelectAll.label": "Vybrat všechny řádky",
+  "@commands.synchronizeFoldersSelectAll.label": {
+    "sourceHash": "9cf6c2b"
+  },
+  "commands.synchronizeFoldersShowLeftToRight.label": "Zobrazit soubory novější vlevo",
+  "@commands.synchronizeFoldersShowLeftToRight.label": {
+    "sourceHash": "de13c40"
+  },
+  "commands.synchronizeFoldersShowEqual.label": "Zobrazit stejné soubory",
+  "@commands.synchronizeFoldersShowEqual.label": {
+    "sourceHash": "41fb5a5"
+  },
+  "commands.synchronizeFoldersShowDiffers.label": "Zobrazit rozdílné soubory",
+  "@commands.synchronizeFoldersShowDiffers.label": {
+    "sourceHash": "99f0ecf"
+  },
+  "commands.synchronizeFoldersShowRightToLeft.label": "Zobrazit soubory novější vpravo",
+  "@commands.synchronizeFoldersShowRightToLeft.label": {
+    "sourceHash": "7e7c78c"
+  },
+  "commands.synchronizeFoldersShowDuplicates.label": "Zobrazit soubory na obou stranách",
+  "@commands.synchronizeFoldersShowDuplicates.label": {
+    "sourceHash": "673d143"
+  },
+  "commands.synchronizeFoldersShowSingles.label": "Zobrazit soubory jen na jedné straně",
+  "@commands.synchronizeFoldersShowSingles.label": {
+    "sourceHash": "2ce86aa"
+  },
+  "commands.synchronizeFoldersRefresh.label": "Znovu načíst porovnání",
+  "@commands.synchronizeFoldersRefresh.label": {
+    "sourceHash": "3b11e2b"
+  },
+  "commands.synchronizeFoldersSwapSides.label": "Prohodit obě strany",
+  "@commands.synchronizeFoldersSwapSides.label": {
+    "sourceHash": "45f23b0"
+  },
+  "commands.synchronizeFoldersCycleCompareBy.label": "Změnit, podle čeho jsou dva soubory stejné",
+  "@commands.synchronizeFoldersCycleCompareBy.label": {
+    "sourceHash": "5db4df5"
+  },
+  "commands.synchronizeFoldersToggleSubfolders.label": "Zapnout nebo vypnout Podsložky",
+  "@commands.synchronizeFoldersToggleSubfolders.label": {
+    "sourceHash": "f2129f5"
+  },
+  "commands.synchronizeFoldersToggleHiddenFiles.label": "Zapnout nebo vypnout Skryté soubory",
+  "@commands.synchronizeFoldersToggleHiddenFiles.label": {
+    "sourceHash": "8ffb1ac"
+  },
+  "commands.synchronizeFoldersOpenPresets.label": "Otevřít nabídku Předvolby",
+  "@commands.synchronizeFoldersOpenPresets.label": {
+    "sourceHash": "ca9ede6"
+  },
+  "commands.synchronizeFoldersSavePreset.label": "Uložit aktuální nastavení jako předvolbu",
+  "@commands.synchronizeFoldersSavePreset.label": {
+    "sourceHash": "f8101a3"
+  },
+  "commands.synchronizeFoldersReview.label": "Posoudit změny",
+  "@commands.synchronizeFoldersReview.label": {
+    "sourceHash": "797fac9"
+  },
+  "commands.synchronizeFoldersStart.label": "Spustit synchronizaci",
+  "@commands.synchronizeFoldersStart.label": {
+    "sourceHash": "683e3b6"
+  },
   "commands.operationLogGoToItems.label": "Přejít na položky operace",
   "@commands.operationLogGoToItems.label": {
     "sourceHash": "495419e"
@@ -859,6 +1019,14 @@
   "commands.fileView.label": "Zobrazit",
   "@commands.fileView.label": {
     "sourceHash": "dcc839a"
+  },
+  "commands.fileCompareByContent.label": "Porovnat podle obsahu…",
+  "@commands.fileCompareByContent.label": {
+    "sourceHash": "92aac12"
+  },
+  "commands.fileCompareByContent.description": "Porovná v novém okně dva vybrané soubory nebo soubory pod kurzorem v obou panelech",
+  "@commands.fileCompareByContent.description": {
+    "sourceHash": "e432e57"
   },
   "commands.fileEdit.label": "Upravit ve výchozím editoru",
   "@commands.fileEdit.label": {
@@ -1459,5 +1627,29 @@
   "commands.syncOpenProfiles.label": "Synchronizovat složky: profily…",
   "@commands.syncOpenProfiles.label": {
     "sourceHash": "0d69ae6"
+  },
+  "commands.compareNextChange.label": "Přejít na další změnu",
+  "@commands.compareNextChange.label": {
+    "sourceHash": "e107d1f"
+  },
+  "commands.comparePrevChange.label": "Přejít na předchozí změnu",
+  "@commands.comparePrevChange.label": {
+    "sourceHash": "9d2e9fd"
+  },
+  "commands.compareToggleIgnoreWhitespace.label": "Zapnout nebo vypnout ignorování mezer",
+  "@commands.compareToggleIgnoreWhitespace.label": {
+    "sourceHash": "7503433"
+  },
+  "commands.compareToggleIgnoreLineEndings.label": "Zapnout nebo vypnout ignorování konců řádků",
+  "@commands.compareToggleIgnoreLineEndings.label": {
+    "sourceHash": "cc5820c"
+  },
+  "commands.compareToggleShowAll.label": "Zapnout nebo vypnout zobrazení všech řádků",
+  "@commands.compareToggleShowAll.label": {
+    "sourceHash": "4808532"
+  },
+  "commands.compareToggleAlignChanges.label": "Zapnout nebo vypnout zarovnání změn",
+  "@commands.compareToggleAlignChanges.label": {
+    "sourceHash": "81e556e"
   }
 }

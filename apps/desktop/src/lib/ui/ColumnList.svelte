@@ -20,6 +20,7 @@
     import { untrack } from 'svelte'
     import { getAppLogger } from '#lib/logging/logger.js'
     import { claimKey } from '#lib/shortcuts/claim-key.js'
+    import { observeResizeDeferred } from '#lib/utils/resize-observer-deferred.js'
     import {
         OVERSCAN_ROWS,
         reachesEnd,
@@ -51,8 +52,6 @@
         hoverMovesCursor = false,
         onKeydown,
         onRowClick,
-        onRowDoubleClick,
-        rowLabel,
         onRowContextMenu,
         onReachEnd,
         isGroupHeading,
@@ -259,14 +258,9 @@
             rowHeightPx = probe.getBoundingClientRect().height
         }
         read()
-        if (typeof ResizeObserver === 'undefined') return
         // The probe resizes with the text size, so a text-size change re-windows on its own.
-        const observer = new ResizeObserver(read)
-        observer.observe(viewport)
-        observer.observe(probe)
-        return () => {
-            observer.disconnect()
-        }
+        // Deferred: re-windowing mounts rows (often with their own observers) mid-round.
+        return observeResizeDeferred([viewport, probe], read)
     })
 
     /**
@@ -506,17 +500,11 @@
                         aria-setsize={isTree ? tree?.setSize : isTable ? undefined : count}
                         aria-posinset={isTree ? tree?.posInSet : isTable ? undefined : index + 1}
                         aria-rowindex={isTable ? index + 2 : undefined}
-                        aria-label={rowLabel?.(row)}
                         data-index={index}
-                        onclick={(event) => {
+                        onclick={() => {
                             onCursorChange?.(index)
-                            onRowClick?.(index, event)
+                            onRowClick?.(index)
                         }}
-                        ondblclick={onRowDoubleClick
-                            ? () => {
-                                  onRowDoubleClick(index)
-                              }
-                            : undefined}
                         oncontextmenu={(event) => {
                             if (!onRowContextMenu) return
                             event.preventDefault()

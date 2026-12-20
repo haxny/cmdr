@@ -239,6 +239,26 @@ fn restricted_window_settings_missing_keys_are_none() {
     // `None` here means `'system'`: follow the OS, which is the registry default.
     assert_eq!(parsed.appearance_language, None);
     assert_eq!(parsed.appearance_menu_bar, None);
+    assert_eq!(parsed.compare_align_changes, None);
+    assert_eq!(parsed.compare_ignore_whitespace, None);
+    assert_eq!(parsed.compare_ignore_line_endings, None);
+    assert_eq!(parsed.compare_show_all_lines, None);
+}
+
+#[test]
+fn restricted_window_settings_carry_the_compare_layout_choice() {
+    let parsed = parse_restricted_window_settings(r#"{ "compare.alignChanges": true }"#);
+    assert_eq!(parsed.compare_align_changes, Some(true));
+}
+
+#[test]
+fn restricted_window_settings_carry_the_compare_toggles() {
+    let parsed = parse_restricted_window_settings(
+        r#"{ "compare.ignoreWhitespace": true, "compare.ignoreLineEndings": false, "compare.showAllLines": true }"#,
+    );
+    assert_eq!(parsed.compare_ignore_whitespace, Some(true));
+    assert_eq!(parsed.compare_ignore_line_endings, Some(false));
+    assert_eq!(parsed.compare_show_all_lines, Some(true));
 }
 
 #[test]
@@ -421,7 +441,7 @@ fn the_security_log_reads_as_on_unless_the_file_says_false() {
 
 /// The folder settings the backend reads hold app paths as the person picked them,
 /// and the loader hands each through byte for byte, trailing `/` included: the
-/// app-path type normalizes at use, ❌ never in the stored settings. #1225.
+/// app-path type normalizes at use, ❌ never in the stored settings.
 #[test]
 fn media_index_folder_settings_keep_their_bytes() {
     let folders = [

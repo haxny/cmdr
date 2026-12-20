@@ -24,7 +24,9 @@ use super::scope::OpScope;
 ///
 /// `metadata` is an `lstat` the caller already holds of the landed entry, or of the
 /// source of a same-filesystem rename, which carries the node across: ❌ never a
-/// stat made for this. `None` (the stat failed) records no identity, as does a
+/// stat made for this. Windows' `Metadata` carries no file id, so there the id is
+/// read through a handle at `landed_at` (`NodeIdentity::of_at`, #1445), one open per
+/// landed item. `None` (the stat failed) records no identity, as does a
 /// destination whose filesystem keeps no lasting one
 /// (`local_disk::keeps_node_identity`, asked once per operation with `landed_at`,
 /// a path on the destination that exists). Either way the row keeps the checks a
@@ -33,7 +35,7 @@ pub(crate) fn landed_node(scope: &OpScope, landed_at: &Path, metadata: Option<&M
     let metadata = metadata?;
     scope
         .records_landed_nodes(|| crate::local_disk::keeps_node_identity(landed_at))
-        .then(|| NodeIdentity::of(metadata))
+        .then(|| NodeIdentity::of_at(metadata, landed_at))
         .flatten()
 }
 
@@ -144,7 +146,7 @@ impl LandedReadBack {
         // Windows). A listed name is only ever matched against these, in the
         // walk's own spelling of a listed name (`AppName::from_listed_text`),
         // never joined onto a path.
-        let mut by_folder: BTreeMap<&AppPath, HashMap<&str, &WrittenFile<AppPathBuf>>> = BTreeMap::new();
+        let mut by_folder: BTreeMap<&AppPath, HashMap<&AppName, &WrittenFile<AppPathBuf>>> = BTreeMap::new();
         for file in files
             .iter()
             .filter(|file| file.landed_modified == LandedModified::Unknown)
@@ -158,10 +160,8 @@ impl LandedReadBack {
                 continue;
             };
             for entry in &entries {
-                let Ok(listed) = AppName::from_listed_text(&entry.name) else {
-                    continue;
-                };
-                let Some(file) = wanted.get(listed.as_str()) else {
+                let listed = entry.name.as_app_name();
+                let Some(file) = wanted.get(listed) else {
                     continue;
                 };
                 // What landed has to be what's listed: a link for a link this
@@ -194,11 +194,9 @@ impl LandedReadBack {
 /// at `landed`, a path that exists on it. `mount_class` answers from what the
 /// volume's registration found, so a share, a server, or a phone is ruled out
 /// with no call to it; only a local disk pays the one `statfs`, on the path the
-/// OS spells (the module's crossing, through the bridge as the root's).
+/// OS spells (`os_key_under` the volume's root, the module's crossing).
 fn volume_keeps_landed_nodes(dest: &dyn Volume, landed: &AppPath) -> bool {
     dest.mount_class() == Some(MountClass::LocalDisk)
-        && crate::local_disk::keeps_node_identity(&cmdr_fs::volume::root_anchored(
-            &dest.root().as_std_legacy(),
-            &landed.as_std_legacy(),
-        ))
+        && crate::wire_paths::os_key_under(dest.root(), landed)
+            .is_some_and(|native| crate::local_disk::keeps_node_identity(&native))
 }

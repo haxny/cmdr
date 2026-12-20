@@ -256,14 +256,6 @@ describe('createPanePointer', () => {
   })
 
   describe('the context menu', () => {
-    it('passes the app pinned for the file’s last extension, so "Open with" can mark it', async () => {
-      settings.getSetting.mockImplementation((id: string) =>
-        id === 'behavior.fileAssociations' ? { txt: '/Applications/BBEdit.app', 'b.txt': 'other' } : true,
-      )
-      await createPanePointer(deps).handleContextMenu(entryOf())
-      expect(ipc.showFileContextMenu.mock.calls[0][9]).toBe('/Applications/BBEdit.app')
-    })
-
     it('acts on the whole selection when the right-clicked row is part of it', async () => {
       state.selected = [1, 2]
       ipc.getSelectionSnapshot.mockResolvedValue(snapshotOf(['/dir/a.txt', '/dir/b.txt']))
@@ -285,7 +277,6 @@ describe('createPanePointer', () => {
         boundCombos,
         null,
         sameKindOfEntry,
-        null,
       )
     })
 
@@ -317,7 +308,6 @@ describe('createPanePointer', () => {
         boundCombos,
         null,
         sameKindOfEntry,
-        null,
       )
     })
 
@@ -381,7 +371,6 @@ describe('createPanePointer', () => {
         boundCombos,
         null,
         sameKindOfEntry,
-        null,
       )
     })
 
@@ -409,7 +398,6 @@ describe('createPanePointer', () => {
         boundCombos,
         null,
         sameKindOfEntry,
-        null,
       )
     })
 
@@ -434,7 +422,6 @@ describe('createPanePointer', () => {
         boundCombos,
         null,
         sameKindOfEntry,
-        null,
       )
     })
 
@@ -446,10 +433,10 @@ describe('createPanePointer', () => {
 
     it('labels the Selection submenu from the ROW the menu opens over, not the pane-wide state', async () => {
       await createPanePointer(deps).handleContextMenu(entryOf({ name: 'Photos', isDirectory: true }))
-      expect(ipc.showFileContextMenu.mock.calls[0][8]).toEqual({ kind: 'allFolders' })
+      expect(ipc.showFileContextMenu.mock.calls[0].at(-1)).toEqual({ kind: 'allFolders' })
 
       await createPanePointer(deps).handleContextMenu(entryOf({ name: 'README' }))
-      expect(ipc.showFileContextMenu.mock.calls[1][8]).toEqual({ kind: 'noExtension' })
+      expect(ipc.showFileContextMenu.mock.calls[1].at(-1)).toEqual({ kind: 'noExtension' })
     })
 
     it('gives the `..` row its own one-item menu', async () => {
@@ -513,7 +500,8 @@ describe('createPanePointer', () => {
     }
 
     it("sends the one row's own size when the click landed outside the selection", async () => {
-      await createPanePointer(deps).handleContextMenu(entryOf({ size: 2_100_000 }))
+      const shownSize = { logical: 2_100_000, physical: 2_101_248, smart: 2_100_000, onDiskDiffers: false }
+      await createPanePointer(deps).handleContextMenu(entryOf({ size: 2_100_000, shownSize }))
       expect(targetArg()).toEqual({ countText: undefined, sizeText: '2.10 MB' })
     })
 

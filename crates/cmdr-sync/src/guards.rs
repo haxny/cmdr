@@ -1,248 +1,355 @@
-//! Safety guards: what a plan may not do without a second yes, or at all.
-//! Semantics in `DETAILS.md` § Guards.
-
-use std::collections::BTreeMap;
+//! The checks a plan passes before the confirmation lets it run. Pure and
+//! wasm-clean: the host reads each side's facts off its volume ([`SideFacts`]) and
+//! hands them in with the plan.
+//!
+//! A [`GuardRefusal`] stops the run; the user changes the plan or the options. A
+//! [`SyncWarning`] lets it run, and the confirmation shows it as its own group
+//! ("Older overwrites newer" first, permanent deletes with their explanation).
+//! Both are typed so the frontend words them; nothing here produces prose.
+//!
+//! These are the PLAN's checks. The run re-checks every item just before it acts
+//! (`ExpectedTargets` in `cmdr-operations`), so a file that changed between the
+//! comparison and the run is skipped, not overwritten.
+//!
+//! The entry point is [`check`].
+//!
+//! What each refusal and warning counts, and over what: `DETAILS.md` § "Guards".
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Action, EntryKey, EntryKind, HOUR_SHIFT_SECS, NameRule, Plan, PlanItem, Side, Snapshot};
+use crate::model::{ChildState, NodeKind, PlanAction, SyncMode, SyncPairs, SyncSide, SyncTree, Verdict};
+use crate::plan::ModeDeviation;
 
-/// Removals above this share of a side's files block (rclone bisync's default).
-pub const DEFAULT_MAX_REMOVE_PERCENT: u8 = 50;
-/// A clock skew is reported when at least this share of pairs agree on it.
-const SKEW_SHARE_PERCENT: u64 = 90;
-/// Clock offsets come in steps of a quarter hour (time zones, DST)…
-const SKEW_STEP_SECS: i64 = 900;
-/// …up to 26 hours (the widest time-zone gap plus DST).
-const SKEW_MAX_SECS: i64 = 26 * 3600;
-/// Fewer comparable pairs than this say nothing about a clock.
-const SKEW_MIN_PAIRS: u64 = 10;
+/// The share of a target's entries a run may delete before it's refused, in
+/// percent: [`GuardLimits::max_removal_percent`]'s default.
+pub const DEFAULT_MAX_REMOVAL_PERCENT: u8 = 50;
 
-/// The guard settings of a run.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct GuardSettings {
-    /// Removals on a side above this percentage of its files block.
-    pub max_remove_percent: u8,
-    /// Removals on a side above this count block; 0 turns it off.
-    pub max_remove_count: u32,
-    /// A file name that must exist in both roots, against unmounted paths.
-    pub sentinel: Option<String>,
+/// The limits a plan is held to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GuardLimits {
+    /// The most a run may delete on one side, as a percentage of that side's
+    /// entries. 100 turns the check off.
+    pub max_removal_percent: u8,
 }
 
-impl Default for GuardSettings {
+impl Default for GuardLimits {
     fn default() -> Self {
         Self {
-            max_remove_percent: DEFAULT_MAX_REMOVE_PERCENT,
-            max_remove_count: 0,
-            sentinel: None,
+            max_removal_percent: DEFAULT_MAX_REMOVAL_PERCENT,
         }
     }
 }
 
-/// A guard that fired.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
-pub enum GuardBlock {
-    /// Too many removals on `side`; "Remove anyway" releases them.
-    MaxRemove {
-        /// The side losing files.
-        side: Side,
-        /// Files the plan removes there.
-        removals: u64,
-        /// Files the side has.
-        target_files: u64,
-    },
-    /// `side`'s root listed empty: every removal is held, and copies into it
-    /// wait for "Copy anyway".
-    EmptyRoot {
-        /// The empty side.
-        side: Side,
-    },
-    /// The sentinel file is missing on `side`: nothing runs.
-    SentinelMissing {
-        /// The side without it.
-        side: Side,
-    },
-}
-
-/// A second yes from the confirm.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+/// A route that serves a root instead of the drive under it. A sync refuses to
+/// write into any of them; the host maps `cmdr_fs`'s `RoutedKind` here (an
+/// archive inside a snapshot is an `Archive`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
-pub enum Acknowledgement {
-    /// Releases `MaxRemove`.
-    RemoveAnyway,
-    /// Releases copies into an empty root.
-    CopyIntoEmpty,
+pub enum SyncRoute {
+    /// Inside a `.zip` or other archive.
+    Archive,
+    /// Inside a repo's virtual `.git` trees.
+    Git,
+    /// Inside a restic repo's snapshots.
+    Restic,
 }
 
-/// The right side's clock seems to run off by a fixed step.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct ClockSkew {
-    /// How far the right side's times run ahead of the left's, in seconds
-    /// (negative: behind). Its negation is the time offset that cancels it.
-    pub offset_secs: i64,
-    /// The share of paired files that show it.
-    pub share_percent: u8,
+/// What the host knows about one side's volume and root, read before the guards
+/// run. Not a wire type.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SideFacts {
+    /// The volume takes no writes.
+    pub read_only: bool,
+    /// Deletes there go to a trash; otherwise they're permanent.
+    pub has_trash: bool,
+    /// The volume reports upload times, not modification times (S3), so dates
+    /// say nothing about which copy is newer.
+    pub dates_are_upload_times: bool,
+    /// The route serving the root, if one does.
+    pub route: Option<SyncRoute>,
+    /// This side's root is the other side's, or a folder above or below it, on
+    /// the same storage: a run would act on its own work (a mirror deletes what it
+    /// just copied, a copy lands inside its own source).
+    pub overlaps_other_root: bool,
 }
 
-/// Everything the confirm must show about a plan.
+/// Why a plan can't run. Typed, so the frontend words it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum GuardRefusal {
+    /// The run would delete more of one side than the limit allows.
+    TooManyRemovals {
+        /// The side losing entries.
+        side: SyncSide,
+        /// How many entries the run deletes there.
+        removing: u64,
+        /// How many entries that side has in the comparison (after the filter).
+        total: u64,
+        /// The limit it passed, in percent.
+        limit_percent: u8,
+    },
+    /// A mirror from an empty root would delete everything on the other side,
+    /// the classic unplugged-drive accident.
+    EmptySideWouldMirror {
+        /// The empty side.
+        side: SyncSide,
+    },
+    /// The run writes to a side that takes no writes.
+    ReadOnlyTarget {
+        /// The side it would write to.
+        side: SyncSide,
+    },
+    /// One root is the other, or holds it, on the same storage. Refused whatever
+    /// the plan: the two sides aren't two trees.
+    RootsOverlap,
+    /// The plan holds actions no plan or pick makes: a row its own rules refuse (a
+    /// copy from a side with no entry, a delete of an unknown entry), a write in
+    /// compare-only, or a DEFAULT action outside the mode's promise (a planner
+    /// bug). A person's change past the promise isn't one: that's
+    /// [`SyncWarning::ModeDeviation`]. `set_action` never makes one; this is the
+    /// plan's last check.
+    ActionOutsideMode {
+        /// How many rows carry one.
+        count: u64,
+    },
+    /// The run writes into an archive or a snapshot.
+    RootInsideRoute {
+        /// The side it would write to.
+        side: SyncSide,
+        /// What serves that root.
+        route: SyncRoute,
+    },
+}
+
+/// Something the confirmation shows before a run, which doesn't stop it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum SyncWarning {
+    /// The person's changes break the mode's promise (deletes in a mode that never
+    /// deletes, copies to the left in update, a mirror that won't be exact). Shown
+    /// first, and on the mode's segment in the Mode control.
+    ModeDeviation(ModeDeviation),
+    /// That side's dates are upload times (S3): date comparisons there mean
+    /// little, and Size only is the safer choice.
+    S3DatesAreUploadTimes {
+        /// The side whose dates are upload times.
+        side: SyncSide,
+    },
+    /// Copies that replace a NEWER target with an older source (a user's override,
+    /// or a mirror). Shown first.
+    OlderOverwritesNewer {
+        /// How many copies do.
+        count: u64,
+    },
+    /// Deletes on a side with no trash, which can't be taken back.
+    PermanentDeletes {
+        /// The side without a trash.
+        side: SyncSide,
+        /// How many entries go.
+        count: u64,
+    },
+    /// Folders the walk couldn't read: their pairs are unknown, and the run
+    /// leaves them alone.
+    UnreadableFolders {
+        /// How many folders, both sides together.
+        count: u64,
+    },
+}
+
+/// What the guards found: the plan runs only with no refusals.
+// DEFAULT-OK: no refusals and no warnings is what an empty plan earns.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
-pub struct GuardReport {
-    /// Guards that hold actions back.
-    pub blocks: Vec<GuardBlock>,
-    /// Rows that replace a newer file with an older one (never a block).
-    pub older_overwrites_newer: u64,
-    /// A uniform clock offset, if one shows.
-    pub skew: Option<ClockSkew>,
+pub struct GuardOutcome {
+    /// What stops the run.
+    pub refusals: Vec<GuardRefusal>,
+    /// What the confirmation shows alongside.
+    pub warnings: Vec<SyncWarning>,
 }
 
-fn sentinel_missing(name: &str, side: &Snapshot, rule: NameRule) -> bool {
-    let key = EntryKey::root().child(rule.key(name));
-    side.entries
-        .get(&key)
-        .is_none_or(|entry| entry.facts.kind == EntryKind::Folder)
-}
+/// Checks a plan before the confirmation lets it run. Refusals, in this order:
+/// roots that overlap; actions the mode never takes; an empty or unreadable
+/// mirror source against a target with entries; a written
+/// side that's read-only or inside a route; a side losing more than the limit
+/// (deletes, plus copies that replace an entry of another kind, against that
+/// side's compared entries). Warnings, in the confirmation's order: the person's
+/// changes past the mode's promise, older copies over newer ones, permanent deletes
+/// per side, unreadable folders, and S3's upload-time
+/// dates (only when a pair was told apart by date).
+pub fn check(
+    pairs: &SyncPairs,
+    left: &SyncTree,
+    right: &SyncTree,
+    mode: SyncMode,
+    left_facts: SideFacts,
+    right_facts: SideFacts,
+    limits: GuardLimits,
+) -> GuardOutcome {
+    let tally = Tally::of(pairs);
+    let mut outcome = GuardOutcome::default();
 
-fn removed_files(plan: &Plan, side: Side) -> u64 {
-    let removal = side.pick(Action::RemoveLeft, Action::RemoveRight);
-    plan.items
-        .iter()
-        .filter(|item| item.action == removal)
-        .map(|item| item.files_on(side))
-        .sum()
-}
-
-fn max_remove(plan: &Plan, side: Side, snap: &Snapshot, settings: &GuardSettings) -> Option<GuardBlock> {
-    let removals = removed_files(plan, side);
-    let target_files = snap.file_count();
-    let over_percent = removals * 100 > u64::from(settings.max_remove_percent) * target_files;
-    let over_count = settings.max_remove_count > 0 && removals > u64::from(settings.max_remove_count);
-    (removals > 0 && (over_percent || over_count)).then_some(GuardBlock::MaxRemove {
-        side,
-        removals,
-        target_files,
-    })
-}
-
-/// Checks a plan against its snapshots. Order: sentinel, empty root, max remove.
-pub fn check(plan: &Plan, left: &Snapshot, right: &Snapshot, settings: &GuardSettings) -> GuardReport {
-    let sides = [Side::Left, Side::Right];
-    let rule = NameRule::for_pair(&left.caps, &right.caps);
-    let sentinel = settings.sentinel.as_deref().into_iter().flat_map(|name| {
-        sides
-            .into_iter()
-            .filter(move |&side| sentinel_missing(name, side.pick(left, right), rule))
-            .map(|side| GuardBlock::SentinelMissing { side })
-    });
-    let empty = sides
-        .into_iter()
-        .filter(|&side| side.pick(left, right).is_empty())
-        .map(|side| GuardBlock::EmptyRoot { side });
-    let removals = sides
-        .into_iter()
-        .filter_map(|side| max_remove(plan, side, side.pick(left, right), settings));
-    GuardReport {
-        blocks: sentinel.chain(empty).chain(removals).collect(),
-        older_overwrites_newer: plan.items.iter().filter(|item| item.older_overwrites_newer).count() as u64,
-        skew: skew(plan),
+    if left_facts.overlaps_other_root || right_facts.overlaps_other_root {
+        outcome.refusals.push(GuardRefusal::RootsOverlap);
     }
-}
-
-/// The nearest quarter-hour step to `gap`, when `gap` sits within `tolerance`
-/// of one (FAT's 2 s steps blur an exact hour).
-fn clock_step(gap: i64, tolerance: u64) -> Option<i64> {
-    let step = (gap + SKEW_STEP_SECS / 2).div_euclid(SKEW_STEP_SECS) * SKEW_STEP_SECS;
-    let near = gap.abs_diff(step) <= tolerance;
-    (near && step != 0 && step.abs() <= SKEW_MAX_SECS).then_some(step)
-}
-
-fn file_gap(item: &PlanItem, right_offset: i64) -> Option<i64> {
-    if !item.verdict.category.is_comparable() {
-        return None;
+    let outside = pairs.iter().filter(|(_, row)| outside_the_plan(mode, row)).count() as u64;
+    if outside > 0 {
+        outcome
+            .refusals
+            .push(GuardRefusal::ActionOutsideMode { count: outside });
     }
-    let (l, r) = (item.left.as_ref()?, item.right.as_ref()?);
-    let files = l.facts.kind != EntryKind::Folder && r.facts.kind != EntryKind::Folder;
-    let (lt, rt) = (i64::try_from(l.facts.mtime?).ok()?, i64::try_from(r.facts.mtime?).ok()?);
-    files.then_some(rt + right_offset - lt)
-}
 
-/// Spec 5.4: with at least ten comparable pairs, ≥ 90% of them differ by one
-/// non-zero quarter-hour step up to 26 h. With the hour-shift option on, pairs
-/// an exact hour apart are already equal, so they don't take part.
-fn skew(plan: &Plan) -> Option<ClockSkew> {
-    let rules = &plan.rules;
-    let is_hour = |gap: i64| gap.unsigned_abs() == HOUR_SHIFT_SECS;
-    let gaps: Vec<i64> = plan
-        .items
-        .iter()
-        .filter_map(|item| file_gap(item, rules.right_offset_secs))
-        .filter(|&gap| !(rules.ignore_hour_shift && is_hour(gap)))
-        .collect();
-    let pairs = gaps.len() as u64;
-    if pairs < SKEW_MIN_PAIRS {
-        return None;
+    if mode == SyncMode::MirrorRight && has_entries(right) && !has_readable_entries(left) {
+        outcome
+            .refusals
+            .push(GuardRefusal::EmptySideWouldMirror { side: SyncSide::Left });
     }
-    let mut tally: BTreeMap<i64, u64> = BTreeMap::new();
-    for step in gaps.iter().filter_map(|&gap| clock_step(gap, rules.tolerance_secs)) {
-        *tally.entry(step).or_insert(0) += 1;
-    }
-    let (&offset_secs, &count) = tally.iter().max_by_key(|&(_, count)| *count)?;
-    let share = count * 100 / pairs;
-    (count * 100 >= SKEW_SHARE_PERCENT * pairs).then_some(ClockSkew {
-        offset_secs,
-        share_percent: u8::try_from(share).unwrap_or(100),
-    })
-}
-
-/// Which rows run and which a guard holds.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct Gated {
-    /// Rows that run, by index.
-    pub run: Vec<u32>,
-    /// Rows held back, with the guard that holds each.
-    pub held: Vec<(u32, GuardBlock)>,
-}
-
-fn hold(item: &PlanItem, blocks: &[GuardBlock], acknowledged: &[Acknowledgement]) -> Option<GuardBlock> {
-    let side = item.action.target()?;
-    let acked = |ack: Acknowledgement| acknowledged.contains(&ack);
-    let found = |wanted: &dyn Fn(&GuardBlock) -> bool| blocks.iter().copied().find(|block| wanted(block));
-    if let Some(block) = found(&|b| matches!(b, GuardBlock::SentinelMissing { .. })) {
-        return Some(block);
-    }
-    if item.action.is_removal() {
-        if let Some(block) = found(&|b| matches!(b, GuardBlock::EmptyRoot { .. })) {
-            return Some(block);
+    for (side, facts) in [(SyncSide::Left, left_facts), (SyncSide::Right, right_facts)] {
+        let at = side_index(side);
+        if !tally.writes[at] {
+            continue;
         }
-        let max = found(&|b| matches!(b, GuardBlock::MaxRemove { side: s, .. } if *s == side));
-        return max.filter(|_| !acked(Acknowledgement::RemoveAnyway));
+        if facts.read_only {
+            outcome.refusals.push(GuardRefusal::ReadOnlyTarget { side });
+        }
+        if let Some(route) = facts.route {
+            outcome.refusals.push(GuardRefusal::RootInsideRoute { side, route });
+        }
+        let total = tally.compared[at];
+        let removing = tally.removals[at];
+        if limits.max_removal_percent < 100
+            && removing > 0
+            && u128::from(removing) * 100 > u128::from(total) * u128::from(limits.max_removal_percent)
+        {
+            outcome.refusals.push(GuardRefusal::TooManyRemovals {
+                side,
+                removing,
+                total,
+                limit_percent: limits.max_removal_percent,
+            });
+        }
     }
-    found(&|b| *b == GuardBlock::EmptyRoot { side }).filter(|_| !acked(Acknowledgement::CopyIntoEmpty))
+
+    if let Some(deviation) = crate::plan::deviation(pairs, mode) {
+        outcome.warnings.push(SyncWarning::ModeDeviation(deviation));
+    }
+    if tally.older_overwrites_newer > 0 {
+        outcome.warnings.push(SyncWarning::OlderOverwritesNewer {
+            count: tally.older_overwrites_newer,
+        });
+    }
+    for (side, facts) in [(SyncSide::Left, left_facts), (SyncSide::Right, right_facts)] {
+        let count = tally.removals[side_index(side)];
+        if count > 0 && !facts.has_trash {
+            outcome.warnings.push(SyncWarning::PermanentDeletes { side, count });
+        }
+    }
+    let unreadable = unreadable_folders(left) + unreadable_folders(right);
+    if unreadable > 0 {
+        outcome
+            .warnings
+            .push(SyncWarning::UnreadableFolders { count: unreadable });
+    }
+    if tally.dated {
+        for (side, facts) in [(SyncSide::Left, left_facts), (SyncSide::Right, right_facts)] {
+            if facts.dates_are_upload_times {
+                outcome.warnings.push(SyncWarning::S3DatesAreUploadTimes { side });
+            }
+        }
+    }
+    outcome
 }
 
-/// Splits the rows that act into those that run and those a guard holds.
-/// Rows that do nothing (`=`, `·`, `?`) are in neither list.
-///
-/// Runs `check` itself on exactly this plan, so a report made before the
-/// person changed actions can never wave new removals through.
-pub fn gate(
-    plan: &Plan,
-    left: &Snapshot,
-    right: &Snapshot,
-    settings: &GuardSettings,
-    acknowledged: &[Acknowledgement],
-) -> Gated {
-    let report = check(plan, left, right, settings);
-    let acting = plan.items.iter().filter(|item| item.action.target().is_some());
-    let (run, held) = acting.fold((Vec::new(), Vec::new()), |(mut run, mut held), item| {
-        match hold(item, &report.blocks, acknowledged) {
-            Some(block) => held.push((item.index, block)),
-            None => run.push(item.index),
+/// A row no plan or pick makes: one the row's own rules refuse, a write in
+/// compare-only, or a DEFAULT action outside the mode's promise (a planner bug). A
+/// person's change past the promise is theirs to make (`plan::deviation` warns).
+fn outside_the_plan(mode: SyncMode, row: &crate::model::SyncItem) -> bool {
+    let writes = !matches!(
+        row.action,
+        PlanAction::Nothing | PlanAction::Skip | PlanAction::Undecided
+    );
+    crate::plan::row_allows(row, row.action).is_err()
+        || (mode == SyncMode::CompareOnly && writes)
+        || (row.action == row.default_action && !crate::plan::keeps_promise(mode, row, row.action))
+}
+
+/// What the plan does to each side, counted once over the rows.
+struct Tally {
+    /// Whether the plan writes each side (`[left, right]`).
+    writes: [bool; 2],
+    /// Entries each side loses: deletes, plus copies that replace another kind.
+    removals: [u64; 2],
+    /// Entries each side has in the rows: what the comparison covered, after the
+    /// name filter and hidden files. The removal limit's denominator, ❌ never the
+    /// whole walked tree: a filter would leave the files it skips counting as
+    /// "kept", and a mirror could delete every file it does match under the limit.
+    compared: [u64; 2],
+    older_overwrites_newer: u64,
+    /// A pair was told apart by date, so the dates mattered.
+    dated: bool,
+}
+
+impl Tally {
+    fn of(pairs: &SyncPairs) -> Self {
+        let mut tally = Self {
+            writes: [false; 2],
+            removals: [0; 2],
+            compared: [0; 2],
+            older_overwrites_newer: 0,
+            dated: false,
+        };
+        for (_, row) in pairs.iter() {
+            tally.compared[0] += u64::from(row.left.is_some());
+            tally.compared[1] += u64::from(row.right.is_some());
+            // Told apart by date: a newer side, or a differing pair whose times
+            // picked update's default (`plan::default_action`).
+            tally.dated |= matches!(row.verdict, Verdict::LeftNewer | Verdict::RightNewer)
+                || (row.verdict == Verdict::Differs && row.time_order.is_some_and(|order| order.is_ne()));
+            let (side, removes) = match row.action {
+                PlanAction::CopyToRight => {
+                    tally.older_overwrites_newer += u64::from(row.target_is_newer(SyncSide::Right));
+                    (SyncSide::Right, row.verdict == Verdict::TypeConflict)
+                }
+                PlanAction::CopyToLeft => {
+                    tally.older_overwrites_newer += u64::from(row.target_is_newer(SyncSide::Left));
+                    (SyncSide::Left, row.verdict == Verdict::TypeConflict)
+                }
+                PlanAction::DeleteLeft => (SyncSide::Left, true),
+                PlanAction::DeleteRight => (SyncSide::Right, true),
+                PlanAction::Nothing | PlanAction::Skip | PlanAction::Undecided => continue,
+            };
+            let at = side_index(side);
+            tally.writes[at] = true;
+            tally.removals[at] += u64::from(removes);
         }
-        (run, held)
-    });
-    Gated { run, held }
+        tally
+    }
+}
+
+fn side_index(side: SyncSide) -> usize {
+    match side {
+        SyncSide::Left => 0,
+        SyncSide::Right => 1,
+    }
+}
+
+fn has_entries(tree: &SyncTree) -> bool {
+    tree.node_count() > 1
+}
+
+/// The root was read and holds something. An unreadable root counts as empty
+/// here: a mirror from it is the unplugged-drive accident too.
+fn has_readable_entries(tree: &SyncTree) -> bool {
+    tree.child_state(tree.root()) == ChildState::Read && has_entries(tree)
+}
+
+fn unreadable_folders(tree: &SyncTree) -> u64 {
+    let mut count = 0;
+    let mut stack = vec![tree.root()];
+    while let Some(dir) = stack.pop() {
+        if tree.child_state(dir) == ChildState::Unreadable {
+            count += 1;
+        }
+        stack.extend(tree.children(dir).filter(|&id| tree.node(id).kind == NodeKind::Dir));
+    }
+    count
 }

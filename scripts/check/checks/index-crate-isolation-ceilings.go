@@ -438,13 +438,15 @@ var surfaceGuardedCrates = []struct {
 		// zip and its error (`widths_from_parallel`, `FontMetricsError`), and the Brief
 		// query (`BriefColumnsQuery`, `compute_brief_column_text_widths`) with its
 		// answer and three error types. The handle is `FontMetricsStore`: `new`,
-		// `insert`, `extend_with`, `contains`. No public module. Item-by-item:
+		// `insert`, `extend_with`, `contains`, and `retain` (raised 2026-12-09 for
+		// custom themes: the app prunes a stale theme font's widths from memory as
+		// well as disk). No public module. Item-by-item:
 		// `crates/cmdr-brief-columns/DETAILS.md` § "The public surface is capped".
 		Name:       "cmdr-brief-columns",
 		HandleType: "FontMetricsStore",
 		Ceilings: surfaceCeilings{
 			RootPromises:   10,
-			HandleMethods:  4,
+			HandleMethods:  5,
 			PublicModules:  0,
 			SubsystemItems: 0,
 		},
@@ -468,13 +470,49 @@ var surfaceGuardedCrates = []struct {
 		//   and the native-only `watcher`.
 		//
 		// Trimming the modules to facades is open work, ❌ not a reason to raise these.
+		//
+		// Raised on 2026-11-28 for ONE new concept, Compare by content (#1135), set to
+		// exactly what it measures:
+		//
+		//   - `RootPromises` 55 → 56 and `PublicModules` 21 → 22: `pub mod compare`.
+		//   - `HandleMethods` 28 → 33: one `Viewer` method per compare command in
+		//     `commands/file_compare.rs` (open, rows, view, bytes, next change); the close
+		//     is the viewer's own `close_session`.
+		//   - `SubsystemItems` 135 → 139: the module's re-exports: its wire types (one
+		//     glob, `bindings.ts` exports them), `CompareRequest` and `CompareOpenWatch`
+		//     (the open), and `first_difference` (the byte scan #778 and #871 reuse).
+		//
+		// Raised on 2026-11-29 for the same concept's v2 wire (segments tying each side's
+		// own rows together, the IntelliJ-style view):
+		//
+		//   - `HandleMethods` 33 → 34: v1's one rows call is now two reads, one side's
+		//     display rows (`compare_lines`) and the segments over an axis's rows
+		//     (`compare_segments`), each its own command in `commands/file_compare.rs`.
+		//
+		// Raised on 2026-12-06 (David's OK) for the compare's one-call answers:
+		//
+		//   - `HandleMethods` 34 → 35: `compare_row_of_line` replaces up to 64
+		//     `compare_lines` probes the window made to find its reading position after
+		//     a toggle, and `compare_byte_pair` (both sides plus a differs mask) replaces
+		//     the retired one-side byte read. Folding the row lookup into
+		//     `set_compare_view` was the alternative; it couples a read to a write.
+		//
+		// Raised on 2026-12-07 (approved for the typed app path work by the lead, per David's note that
+		// day) when a session started opening by app path:
+		//
+		//   - `SubsystemItems` 139 → 141: `ViewerError::not_an_app_path`, the one wording
+		//     both hosts (the app, the demo) answer a refused wire path with, and
+		//     `PreviewTemp::unkeyed`, a temp no view switch reuses (Quick Look's, a
+		//     document's picture), now that a keyed temp's key is a typed path. Folding
+		//     the first into each host repeats the wording; folding the second into `new`
+		//     makes every keyed caller pass an `Option`.
 		Name:       "cmdr-viewer",
 		HandleType: "Viewer",
 		Ceilings: surfaceCeilings{
-			RootPromises:   55,
-			HandleMethods:  28,
-			PublicModules:  21,
-			SubsystemItems: 135,
+			RootPromises:   56,
+			HandleMethods:  35,
+			PublicModules:  22,
+			SubsystemItems: 141,
 		},
 	},
 	{
@@ -577,6 +615,15 @@ var surfaceGuardedCrates = []struct {
 		// the SAME resolver, or a share's `CON` reads fine in the field and is
 		// refused on Enter. No existing verb answers it without starting something.
 		//
+		// Raised to 99 root promises and 61 handle methods on 2026-12-05 for the
+		// synchronize run (#871): `start_sync` and the plan it takes (`SyncRun`,
+		// `SyncStep`, `SyncSide`, `SyncDeleteHow`), what each landing is expected to
+		// hold (`TargetExpectation`), and what a start hands back (`SyncStarted`, the
+		// run's id and its parts' ids for an undo of the whole run). A run is one
+		// managed operation over two folders, which no existing start expresses:
+		// several starts would be several queue rows, pauses, and cancels, and could
+		// not order deletes before copies or re-check each item right before it acts.
+		//
 		// Raised to 93 root promises on 2026-11-28 for `CompressEncryption`, the
 		// password a fresh zip is encrypted with (#1556). It is `compress_files`'
 		// own argument, ❌ never a `VolumeCopyConfig` field: that config is `Debug`,
@@ -629,8 +676,8 @@ var surfaceGuardedCrates = []struct {
 		Name:       "cmdr-operations",
 		HandleType: "Operations",
 		Ceilings: surfaceCeilings{
-			RootPromises:   93,
-			HandleMethods:  60,
+			RootPromises:   99,
+			HandleMethods:  61,
 			PublicModules:  1,
 			SubsystemItems: 25,
 		},
@@ -733,6 +780,50 @@ var surfaceGuardedCrates = []struct {
 		},
 	},
 	{
+		// Measured 2026-12-05, at the skeleton (#871), and set to exactly what the
+		// crate exposes, with no headroom. Argued in `crates/cmdr-sync/DETAILS.md` §
+		// "The public surface".
+		//
+		// Seven root promises, one module per concern (`model`, `classify`, `plan`,
+		// `guards`, `presets`, and the host-only `walk` and `content`), whose wire
+		// types keep their paths for the app's `bindings.ts`. The 53 module items are
+		// the shared vocabulary and its arenas' accessors. The classify, plan, guard,
+		// walk, and content entry points join as they land, each raise argued in that
+		// DETAILS first.
+		//
+		// Raised 2026-12-05 by six for the host half (#871): `walk_pair` with its
+		// `WalkProgress` and `WalkError`, and `compare_contents` with its
+		// `ContentPair` and `ContentEvent`. The one-pair comparison stays private.
+		//
+		// Raised 2026-12-05 by seventeen for the pure half (#871): `classify`'s four
+		// entry points (`pair_names` and `compare_files`, which ⇧F2 shares, plus
+		// `classify` and `apply_content`), `plan`'s five (`default_action`, `plan`,
+		// `set_action`, `acts_whole`, `summarize`) with their wire types
+		// (`ActionRefusal`, `SyncSummary`, `SummaryGroup`), `guards::check`, and the
+		// four preset list ops.
+		//
+		// Raised 2026-12-05 by one module and sixteen items for the dialog's grid
+		// (#871): `view`, a concern of its own (which rows show under the show
+		// filters and open folders, and a window of them), with its five wire types
+		// (`SyncShowFilters`, `SyncCounts`, `SyncEntry`, `SyncRow`, `SyncRowRange`),
+		// `SyncView`, and its ten methods the app's session calls.
+		//
+		// Raised 2026-12-06 by four for a person's picks across modes (#871):
+		// `plan`'s `replan_keeping_changes` (the Mode control's switch, which keeps
+		// the person's changes), `choices` (what a row's arrow cycles through), and
+		// `ModeDeviation` (the wire type saying how the person's changes break the
+		// mode's promise, which the guards' warning carries), and `view`'s
+		// `UndecidedReason`, the wire type that says why a row shows `?`. The
+		// deviation's count itself (`plan::deviation`) stays crate-private: the
+		// guards are its one caller.
+		Name: "cmdr-sync",
+		Ceilings: surfaceCeilings{
+			RootPromises:   8,
+			PublicModules:  8,
+			SubsystemItems: 96,
+		},
+	},
+	{
 		// Measured 2026-11-18, at the extraction (#942), and set to exactly what the
 		// crate exposes, with no headroom. Argued in
 		// `crates/cmdr-update-manifest/DETAILS.md` § "The public surface".
@@ -763,6 +854,23 @@ var surfaceGuardedCrates = []struct {
 		Name: "cmdr-recents",
 		Ceilings: surfaceCeilings{
 			RootPromises:   5,
+			PublicModules:  0,
+			SubsystemItems: 0,
+		},
+	},
+	{
+		// Measured 2026-12-07, at the extraction, and set to exactly what the crate
+		// exposes, with no headroom.
+		//
+		// Nine root promises, the rules of a named presets list: the `Preset` trait an
+		// entry implements, `name_key`, the cap (`MAX_PRESETS`), the two wire types
+		// (`PresetSaveRefusal`, `PresetMove`), and the four list verbs (`save_in`,
+		// `move_in`, `rename_in`, `delete_in`). No public module. A preset's payload
+		// and file are each feature's, so anything more here is argued in
+		// `crates/cmdr-presets/DETAILS.md` first.
+		Name: "cmdr-presets",
+		Ceilings: surfaceCeilings{
+			RootPromises:   9,
 			PublicModules:  0,
 			SubsystemItems: 0,
 		},
@@ -869,6 +977,26 @@ var surfaceGuardedCrates = []struct {
 			RootPromises:   13,
 			PublicModules:  13,
 			SubsystemItems: 158,
+		},
+	},
+	{
+		// Measured 2026-12-09, at the crate's creation (#1632), and set to exactly
+		// what it exposes, with no headroom. Argued item by item in
+		// `crates/cmdr-theme/DETAILS.md` § "The public surface".
+		//
+		// 26 root promises, all flat re-exports (every module is private): the key
+		// table (`THEME_KEYS`, `theme_key`, `ThemeKey`, `KeyGroup`, `ValueKind`,
+		// `HouseDefault`), the value vocabulary (`Rgba`, `FontStack`, `FontFamily`,
+		// `ThemeValue`, `ThemeValues`, `Appearance`), the parse (`parse_theme`,
+		// `ParsedTheme`, `ThemeMetadata`, `KeyStatus`, `KeyOutcome`), the problems
+		// (`ThemeProblem`, `ThemeProblemKind`, `TextPosition`, `Section`), the merge
+		// (`ResolvedTheme`), `BuiltInTheme`, the completed payload (`ThemePayload`,
+		// `ModePayload`), and the starter file (`starter_theme`).
+		Name: "cmdr-theme",
+		Ceilings: surfaceCeilings{
+			RootPromises:   26,
+			PublicModules:  0,
+			SubsystemItems: 0,
 		},
 	},
 }

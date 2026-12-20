@@ -414,3 +414,6 @@ record the outcome in `terms.json` or `decisions.md`).
 - `*.shareParentRow*`, `commands.serversToggleShareParentRow.label`: share’s top folder is
   `kořenová složka (této) sdílené složky`, the ruled names stacked; `kořen sdílené složky` would read lighter if a
   reviewer accepts `kořen` in labels.
+- `sync.*` (Synchronize folders): `commands.synchronizeFoldersSkip.label` Přeskočit nebo znovu naplánovat,
+  `sync.timeOffset` Posun hodin vpravo, `sync.warning.s3DatesAreUploadTimes` časy odeslání (Finder upload word,
+  tentative), and `sync.problem.reviewChanged` otevřeli změny k posouzení; confirm they read naturally.

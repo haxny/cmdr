@@ -1,1223 +1,668 @@
 {
-  "sync.dialog.title": "Synchronizovat složky",
-  "@sync.dialog.title": {
+  "sync.title": "Synchronizovat složky",
+  "@sync.title": {
     "sourceHash": "1ff942e"
   },
-  "sync.dialog.close": "Zavřít",
-  "@sync.dialog.close": {
-    "sourceHash": "7d9eb7a"
+  "sync.leftFolder": "Vlevo:",
+  "@sync.leftFolder": {
+    "sourceHash": "73f9935"
   },
-  "sync.dialog.compare": "Porovnat",
-  "@sync.dialog.compare": {
-    "sourceHash": "e888155"
+  "sync.rightFolder": "Vpravo:",
+  "@sync.rightFolder": {
+    "sourceHash": "28dcc06"
   },
-  "sync.dialog.compareAgain": "Porovnat znovu",
-  "@sync.dialog.compareAgain": {
-    "sourceHash": "502f6db"
-  },
-  "sync.dialog.synchronize": "Synchronizovat…",
-  "@sync.dialog.synchronize": {
-    "sourceHash": "39a4e73"
-  },
-  "sync.dialog.synchronizeNeedsCompare": "Nejdřív složky porovnej, pak seznam posuď a synchronizuj.",
-  "@sync.dialog.synchronizeNeedsCompare": {
-    "sourceHash": "9ce4882"
-  },
-  "sync.dialog.pause": "Pozastavit",
-  "@sync.dialog.pause": {
-    "sourceHash": "858e4ba"
-  },
-  "sync.dialog.resume": "Pokračovat",
-  "@sync.dialog.resume": {
-    "sourceHash": "d640c74"
-  },
-  "sync.dialog.stop": "Zastavit",
-  "@sync.dialog.stop": {
-    "sourceHash": "cae7d57"
-  },
-  "sync.dialog.stale": "Od posledního porovnání se změnily možnosti, takže seznam může být zastaralý.",
-  "@sync.dialog.stale": {
-    "sourceHash": "f302ca1"
-  },
-  "sync.dialog.staleFolders": "Od tohoto porovnání tyto složky změnila synchronizace.",
-  "@sync.dialog.staleFolders": {
-    "sourceHash": "122cdad"
-  },
-  "sync.dialog.comparing": "Porovnávání… {leftFilesText} {leftFiles, plural, one {soubor} few {soubory} many {souboru} other {souborů}} vlevo, {rightFilesText} {rightFiles, plural, one {soubor} few {soubory} many {souboru} other {souborů}} vpravo",
-  "@sync.dialog.comparing": {
-    "sourceHash": "7aeda14"
-  },
-  "sync.dialog.comparingContent": "Porovnávání obsahu: {doneText} z {totalText} {total, plural, one {dvojice} few {dvojic} many {dvojice} other {dvojic}}",
-  "@sync.dialog.comparingContent": {
-    "sourceHash": "357b725"
-  },
-  "sync.dialog.paused": "Porovnávání pozastaveno",
-  "@sync.dialog.paused": {
-    "sourceHash": "a352b90"
-  },
-  "sync.dialog.stopped": "Porovnávání zastaveno",
-  "@sync.dialog.stopped": {
-    "sourceHash": "71cbf3a"
-  },
-  "sync.dialog.optionsNotSaved": "Synchronizace složek si nezapamatovala možnosti pro tyto dvě složky, takže příště budou výchozí.",
-  "@sync.dialog.optionsNotSaved": {
-    "sourceHash": "ed2391a"
-  },
-  "sync.dialog.needsTwoFolders": "Synchronizace složek potřebuje složku v každém panelu.",
-  "@sync.dialog.needsTwoFolders": {
-    "sourceHash": "21e8d4a"
-  },
-  "sync.dialog.optionsLabel": "Možnosti",
-  "@sync.dialog.optionsLabel": {
-    "sourceHash": "d0db8b5"
-  },
-  "sync.options.left": "Vlevo",
-  "@sync.options.left": {
-    "sourceHash": "58eb903"
-  },
-  "sync.options.right": "Vpravo",
-  "@sync.options.right": {
-    "sourceHash": "883361d"
-  },
-  "sync.options.swap": "Zaměnit strany",
-  "@sync.options.swap": {
+  "sync.swapSides": "Prohodit strany",
+  "@sync.swapSides": {
     "sourceHash": "f2059d5"
   },
-  "sync.options.mode": "Režim",
-  "@sync.options.mode": {
+  "sync.swapSides.tooltip": "Prohodí obě složky, takže levá půjde doprava a pravá doleva, a pak je znovu porovná.",
+  "@sync.swapSides.tooltip": {
+    "sourceHash": "dc51738"
+  },
+  "sync.mode.label": "Režim",
+  "@sync.mode.label": {
     "sourceHash": "5e23ec6"
   },
-  "sync.options.mode.compareOnly": "Jen porovnat",
-  "@sync.options.mode.compareOnly": {
+  "sync.mode.compareOnly": "Jen porovnat",
+  "@sync.mode.compareOnly": {
     "sourceHash": "4216074"
   },
-  "sync.options.mode.bothWays": "Obousměrně",
-  "@sync.options.mode.bothWays": {
+  "sync.mode.bothWays": "Oběma směry",
+  "@sync.mode.bothWays": {
     "sourceHash": "843f1d3"
   },
-  "sync.options.mode.update": "Aktualizovat →",
-  "@sync.options.mode.update": {
+  "sync.mode.updateRight": "Aktualizovat →",
+  "@sync.mode.updateRight": {
     "sourceHash": "3388794"
   },
-  "sync.options.mode.mirror": "Zrcadlit →",
-  "@sync.options.mode.mirror": {
+  "sync.mode.mirrorRight": "Zrcadlit →",
+  "@sync.mode.mirrorRight": {
     "sourceHash": "69024e1"
   },
-  "sync.options.modeHint.compareOnly": "Ukáže rozdíly a nic nezmění, dokud u řádku nenastavíš akci.",
-  "@sync.options.modeHint.compareOnly": {
-    "sourceHash": "24471be"
+  "sync.mode.compareOnly.tooltip": "Zobrazí rozdíly a nic nezmění.",
+  "@sync.mode.compareOnly.tooltip": {
+    "sourceHash": "cf86fef"
   },
-  "sync.options.modeHint.bothWays": "Zkopíruje chybějící a novější soubory oběma směry. Nikdy nic neodstraní.",
-  "@sync.options.modeHint.bothWays": {
-    "sourceHash": "ca2cc1e"
+  "sync.mode.bothWays.tooltip": "Zkopíruje novější a chybějící soubory oběma směry. Nikdy nemaže.",
+  "@sync.mode.bothWays.tooltip": {
+    "sourceHash": "195c6e6"
   },
-  "sync.options.modeHint.update": "Zkopíruje chybějící a novější soubory zleva doprava. Nikdy nic neodstraní.",
-  "@sync.options.modeHint.update": {
-    "sourceHash": "7e25750"
+  "sync.mode.updateRight.tooltip": "Zkopíruje novější a chybějící soubory zleva doprava. Nikdy nemaže a nikdy nemění levou stranu.",
+  "@sync.mode.updateRight.tooltip": {
+    "sourceHash": "3c83c1e"
   },
-  "sync.options.modeHint.mirror": "Upraví pravou složku tak, aby odpovídala levé: vpravo kopíruje, nahrazuje a odstraňuje. Nahrazené a odstraněné soubory se zachovají.",
-  "@sync.options.modeHint.mirror": {
-    "sourceHash": "f227db6"
+  "sync.mode.mirrorRight.tooltip": "Udělá z pravé složky přesnou kopii levé a smaže, co levá nemá.",
+  "@sync.mode.mirrorRight.tooltip": {
+    "sourceHash": "02f320d"
   },
-  "sync.options.compareBy": "Způsob porovnání",
-  "@sync.options.compareBy": {
+  "sync.compareBy.label": "Porovnat podle",
+  "@sync.compareBy.label": {
     "sourceHash": "f551d7e"
   },
-  "sync.options.compareBy.dateAndSize": "Datum a velikost",
-  "@sync.options.compareBy.dateAndSize": {
-    "sourceHash": "bae1230"
+  "sync.compareBy.dateAndSize": "Porovnat datum+velikost",
+  "@sync.compareBy.dateAndSize": {
+    "sourceHash": "57aa635"
   },
-  "sync.options.compareBy.sizeOnly": "Jen velikost",
-  "@sync.options.compareBy.sizeOnly": {
-    "sourceHash": "e8ee9bb"
+  "sync.compareBy.sizeOnly": "Porovnat velikost",
+  "@sync.compareBy.sizeOnly": {
+    "sourceHash": "b8f1b93"
   },
-  "sync.options.compareBy.content": "Obsah",
-  "@sync.options.compareBy.content": {
-    "sourceHash": "47bd290"
+  "sync.compareBy.content": "Porovnat obsah",
+  "@sync.compareBy.content": {
+    "sourceHash": "9250f16"
   },
-  "sync.options.subfolders": "Podsložky",
-  "@sync.options.subfolders": {
+  "sync.compareBy.tooltip": "Podle čeho se dva soubory se stejným názvem počítají jako stejné. Datum a velikost jsou rychlé; obsah čte oba soubory bajt po bajtu, což trvá déle.",
+  "@sync.compareBy.tooltip": {
+    "sourceHash": "911cd85"
+  },
+  "sync.subfolders": "Podsložky",
+  "@sync.subfolders": {
     "sourceHash": "0e4012d"
   },
-  "sync.options.onlySelected": "Jen vybrané",
-  "@sync.options.onlySelected": {
-    "sourceHash": "c1792bf"
+  "sync.subfolders.tooltip": "Porovná i složky uvnitř obou složek, až úplně dolů. Když je vypnuto, porovná jen soubory přímo v nich.",
+  "@sync.subfolders.tooltip": {
+    "sourceHash": "234fe03"
   },
-  "sync.options.ignoreDate": "Ignorovat datum",
-  "@sync.options.ignoreDate": {
-    "sourceHash": "34e0197"
+  "sync.hiddenFiles": "Skryté soubory",
+  "@sync.hiddenFiles": {
+    "sourceHash": "866ad54"
   },
-  "sync.options.emptyFolders": "Prázdné složky",
-  "@sync.options.emptyFolders": {
-    "sourceHash": "d3c51b8"
+  "sync.hiddenFiles.tooltip": "Porovná i skryté soubory a složky. Když je vypnuto, seznam i synchronizace je vynechají.",
+  "@sync.hiddenFiles.tooltip": {
+    "sourceHash": "ca2e2a3"
   },
-  "sync.options.masks": "Soubory",
-  "@sync.options.masks": {
-    "sourceHash": "abc7e98"
+  "sync.filter.label": "Filtr",
+  "@sync.filter.label": {
+    "sourceHash": "638e249"
   },
-  "sync.options.masksPlaceholder": "Všechny soubory",
-  "@sync.options.masksPlaceholder": {
-    "sourceHash": "8669569"
+  "sync.filter.tooltip": "Které názvy porovnat. Vzory oddělte čárkami a vzor začněte znakem !, když chcete takové názvy vynechat. * odpovídá libovolnému řetězci znaků, ? jednomu libovolnému znaku. Příklad: *.jpg, *.png, !*.tmp",
+  "@sync.filter.tooltip": {
+    "sourceHash": "b016d66"
   },
-  "sync.options.masksHint": "Masky jako *.pdf *.docx. Masky za | se vynechají. Lomítko na konci znamená složku.",
-  "@sync.options.masksHint": {
-    "sourceHash": "25df144"
+  "sync.ignoreHourShift": "Ignorovat posuny o 1 hodinu",
+  "@sync.ignoreHourShift": {
+    "sourceHash": "4f8ace1"
   },
-  "sync.options.excludes": "Vynechat",
-  "@sync.options.excludes": {
-    "sourceHash": "6c6f2d1"
+  "sync.ignoreHourShift.tooltip": "Pro disky, které ukládají místní čas (třeba paměťové karty FAT), kde změna letního času posune každý soubor o hodinu.",
+  "@sync.ignoreHourShift.tooltip": {
+    "sourceHash": "346a649"
   },
-  "sync.options.excludesHint": "Názvy, které se nikdy neporovnávají, oddělené znakem ;. Lomítko na konci znamená složku.",
-  "@sync.options.excludesHint": {
-    "sourceHash": "66bc91d"
+  "sync.timeOffset": "Posun hodin vpravo",
+  "@sync.timeOffset": {
+    "sourceHash": "2a30b08"
   },
-  "sync.filters.label": "Zobrazit",
-  "@sync.filters.label": {
+  "sync.timeOffset.unit": "h",
+  "@sync.timeOffset.unit": {
+    "sourceHash": "aaa9402",
+    "sameAsSourceJustification": "Czech writes the hour symbol as h (SI symbol; Czech macOS and ČSN 01 6910 use h for hodina)."
+  },
+  "sync.refresh": "Znovu načíst",
+  "@sync.refresh": {
+    "sourceHash": "0e91610"
+  },
+  "sync.refresh.tooltip": "Znovu načte obě složky a porovná je nanovo, takže zachytí i změny provedené mezitím.",
+  "@sync.refresh.tooltip": {
+    "sourceHash": "6d34d45"
+  },
+  "sync.stop": "Zastavit",
+  "@sync.stop": {
+    "sourceHash": "cae7d57"
+  },
+  "sync.walk.side": "{count, plural, one {{countText} položka} few {{countText} položky} many {{countText} položky} other {{countText} položek}}",
+  "@sync.walk.side": {
+    "sourceHash": "5fbad7e"
+  },
+  "sync.walk.progress": "Čtou se obě složky: {leftCount} vlevo, {rightCount} vpravo",
+  "@sync.walk.progress": {
+    "sourceHash": "f0addee"
+  },
+  "sync.content.progress": "Porovnává se obsah: {settledText} z {totalText} dvojic",
+  "@sync.content.progress": {
+    "sourceHash": "7bb1626"
+  },
+  "sync.content.compare": "{count, plural, one {Porovnat {countText} soubor podle obsahu} few {Porovnat {countText} soubory podle obsahu} many {Porovnat {countText} souboru podle obsahu} other {Porovnat {countText} souborů podle obsahu}}",
+  "@sync.content.compare": {
+    "sourceHash": "5df7092"
+  },
+  "sync.empty.match": "Obě složky se shodují. Není co synchronizovat.",
+  "@sync.empty.match": {
+    "sourceHash": "1a96280"
+  },
+  "sync.empty.filtered": "Tlačítkům Zobrazit výše neodpovídají žádné řádky.",
+  "@sync.empty.filtered": {
+    "sourceHash": "2676ea7"
+  },
+  "sync.empty.bothEmpty": "Obě složky jsou prázdné.",
+  "@sync.empty.bothEmpty": {
+    "sourceHash": "3c4ad06"
+  },
+  "sync.show.label": "Zobrazit",
+  "@sync.show.label": {
     "sourceHash": "0df6f1c"
   },
-  "sync.filters.toRight": "Doprava",
-  "@sync.filters.toRight": {
-    "sourceHash": "b829675"
+  "sync.show.leftToRight": "Novější vlevo, nebo jen tam",
+  "@sync.show.leftToRight": {
+    "sourceHash": "47b6d21"
   },
-  "sync.filters.equal": "Shodné",
-  "@sync.filters.equal": {
-    "sourceHash": "374c252"
+  "sync.show.equal": "Stejné na obou stranách",
+  "@sync.show.equal": {
+    "sourceHash": "b85aa11"
   },
-  "sync.filters.different": "Odlišné",
-  "@sync.filters.different": {
-    "sourceHash": "e9cdbd4"
+  "sync.show.differs": "Rozdílné, žádná strana není novější",
+  "@sync.show.differs": {
+    "sourceHash": "db46ae6"
   },
-  "sync.filters.toLeft": "Doleva",
-  "@sync.filters.toLeft": {
-    "sourceHash": "5461597"
+  "sync.show.rightToLeft": "Novější vpravo, nebo jen tam",
+  "@sync.show.rightToLeft": {
+    "sourceHash": "a869c72"
   },
-  "sync.filters.duplicates": "Na obou stranách",
-  "@sync.filters.duplicates": {
+  "sync.show.leftToRight.tooltip": "Zobrazí nebo skryje soubory, které jsou novější vlevo nebo jsou jen vlevo.",
+  "@sync.show.leftToRight.tooltip": {
+    "sourceHash": "2fa4e4c"
+  },
+  "sync.show.equal.tooltip": "Zobrazí nebo skryje soubory, které jsou na obou stranách stejné.",
+  "@sync.show.equal.tooltip": {
+    "sourceHash": "785cfdd"
+  },
+  "sync.show.differs.tooltip": "Zobrazí nebo skryje soubory, které se liší a žádná strana není novější, a ty, které se nepodařilo porovnat.",
+  "@sync.show.differs.tooltip": {
+    "sourceHash": "64e326a"
+  },
+  "sync.show.rightToLeft.tooltip": "Zobrazí nebo skryje soubory, které jsou novější vpravo nebo jsou jen vpravo.",
+  "@sync.show.rightToLeft.tooltip": {
+    "sourceHash": "454d2d8"
+  },
+  "sync.show.duplicates": "Na obou stranách",
+  "@sync.show.duplicates": {
     "sourceHash": "4f6a5ad"
   },
-  "sync.filters.singles": "Na jedné straně",
-  "@sync.filters.singles": {
+  "sync.show.singles": "Na jedné straně",
+  "@sync.show.singles": {
     "sourceHash": "b65c16f"
   },
-  "sync.filters.unknown": "Nerozhodnuto",
-  "@sync.filters.unknown": {
-    "sourceHash": "00cc364"
+  "sync.show.count": "({countText})",
+  "@sync.show.count": {
+    "sourceHash": "9ba48ef",
+    "sameAsSourceJustification": "Placeholder-only value: Czech marks the count aside with the same parentheses."
   },
-  "sync.filters.warningsOnly": "Jen varování",
-  "@sync.filters.warningsOnly": {
-    "sourceHash": "5dae172"
+  "sync.show.duplicates.tooltip": "Zobrazí nebo skryje soubory, které jsou v obou složkách, ať se shodují, nebo ne. Když to vypnete, uvidíte jen to, co jedné ze složek chybí.",
+  "@sync.show.duplicates.tooltip": {
+    "sourceHash": "59d7cd9"
   },
-  "sync.filters.hiddenMark": "Některé řádky jsou skryté",
-  "@sync.filters.hiddenMark": {
-    "sourceHash": "2d6e517"
+  "sync.show.singles.tooltip": "Zobrazí nebo skryje soubory, které jsou jen v jedné ze dvou složek. Když to vypnete, porovnáte jen soubory, které mají obě složky.",
+  "@sync.show.singles.tooltip": {
+    "sourceHash": "b65a703"
   },
-  "sync.grid.label": "Soubory v obou složkách",
-  "@sync.grid.label": {
-    "sourceHash": "67b70d0"
+  "sync.column.name": "Název",
+  "@sync.column.name": {
+    "sourceHash": "dcd1d52"
   },
-  "sync.grid.col.mark": "Vybráno",
-  "@sync.grid.col.mark": {
-    "sourceHash": "57fd7a0"
-  },
-  "sync.grid.col.leftName": "Název vlevo",
-  "@sync.grid.col.leftName": {
-    "sourceHash": "0af920c"
-  },
-  "sync.grid.col.rightName": "Název vpravo",
-  "@sync.grid.col.rightName": {
-    "sourceHash": "dcb73ab"
-  },
-  "sync.grid.col.size": "Velikost",
-  "@sync.grid.col.size": {
+  "sync.column.size": "Velikost",
+  "@sync.column.size": {
     "sourceHash": "1af8519"
   },
-  "sync.grid.col.date": "Datum",
-  "@sync.grid.col.date": {
-    "sourceHash": "99c40ab"
+  "sync.column.modified": "Datum změny",
+  "@sync.column.modified": {
+    "sourceHash": "e8ce5dc"
   },
-  "sync.grid.col.leftSize": "Velikost vlevo",
-  "@sync.grid.col.leftSize": {
-    "sourceHash": "7a13f1a"
+  "sync.column.side": "{side, select, left {Vlevo: {column}} other {Vpravo: {column}}}",
+  "@sync.column.side": {
+    "sourceHash": "dc51abe"
   },
-  "sync.grid.col.leftDate": "Datum vlevo",
-  "@sync.grid.col.leftDate": {
-    "sourceHash": "3bf8987"
-  },
-  "sync.grid.col.rightSize": "Velikost vpravo",
-  "@sync.grid.col.rightSize": {
-    "sourceHash": "d845b4d"
-  },
-  "sync.grid.col.rightDate": "Datum vpravo",
-  "@sync.grid.col.rightDate": {
-    "sourceHash": "d334f12"
-  },
-  "sync.grid.col.action": "Akce",
-  "@sync.grid.col.action": {
+  "sync.column.action": "Akce",
+  "@sync.column.action": {
     "sourceHash": "64cff13"
   },
-  "sync.grid.folderHeading": "{path}, složka {ordinalText} z {ofText}",
-  "@sync.grid.folderHeading": {
-    "sourceHash": "f2fd750"
+  "sync.list.label": "Soubory v obou složkách",
+  "@sync.list.label": {
+    "sourceHash": "67b70d0"
   },
-  "sync.grid.empty": "Žádné řádky k zobrazení. Některé mohou skrývat tlačítka Zobrazit nahoře.",
-  "@sync.grid.empty": {
-    "sourceHash": "ce62474"
-  },
-  "sync.grid.identical": "Obě složky se shodují.",
-  "@sync.grid.identical": {
-    "sourceHash": "a3b56e4"
-  },
-  "sync.grid.rung.presence": "Rozhodnuto podle toho, na které straně soubor je",
-  "@sync.grid.rung.presence": {
-    "sourceHash": "3ee7ed2"
-  },
-  "sync.grid.rung.sizeAndTime": "Rozhodnuto podle velikosti a data",
-  "@sync.grid.rung.sizeAndTime": {
-    "sourceHash": "c17930b"
-  },
-  "sync.grid.rung.sizeOnly": "Rozhodnuto podle velikosti",
-  "@sync.grid.rung.sizeOnly": {
-    "sourceHash": "049f3f5"
-  },
-  "sync.grid.rung.content": "Rozhodnuto podle obsahu",
-  "@sync.grid.rung.content": {
-    "sourceHash": "5cb12f7"
-  },
-  "sync.grid.pending": "Porovnává se obsah…",
-  "@sync.grid.pending": {
-    "sourceHash": "7ad9bb8"
-  },
-  "sync.grid.changedMark": "Změněno ručně",
-  "@sync.grid.changedMark": {
-    "sourceHash": "fa07d9e"
-  },
-  "sync.grid.warningMark": "Starší nahrazuje novější",
-  "@sync.grid.warningMark": {
-    "sourceHash": "2cc1863"
-  },
-  "sync.grid.spoken.folder": "složka",
-  "@sync.grid.spoken.folder": {
-    "sourceHash": "034a006"
-  },
-  "sync.grid.spoken.changedByYou": "změněno ručně",
-  "@sync.grid.spoken.changedByYou": {
-    "sourceHash": "596e389"
-  },
-  "sync.grid.spoken.olderReplacesNewer": "starší nahrazuje novější",
-  "@sync.grid.spoken.olderReplacesNewer": {
-    "sourceHash": "ba5af96"
-  },
-  "sync.grid.spoken.comparingContent": "porovnává se obsah",
-  "@sync.grid.spoken.comparingContent": {
-    "sourceHash": "780fcd4"
-  },
-  "sync.grid.spoken.selected": "vybráno",
-  "@sync.grid.spoken.selected": {
-    "sourceHash": "d7cbbb6"
-  },
-  "sync.category.label.leftOnly": "Jen vlevo",
-  "@sync.category.label.leftOnly": {
-    "sourceHash": "a31c61c"
-  },
-  "sync.category.spoken.leftOnly": "jen vlevo",
-  "@sync.category.spoken.leftOnly": {
-    "sourceHash": "2bdda3d"
-  },
-  "sync.category.label.rightOnly": "Jen vpravo",
-  "@sync.category.label.rightOnly": {
-    "sourceHash": "a1c7e1f"
-  },
-  "sync.category.spoken.rightOnly": "jen vpravo",
-  "@sync.category.spoken.rightOnly": {
-    "sourceHash": "1160a4b"
-  },
-  "sync.category.label.newerLeft": "Novější vlevo",
-  "@sync.category.label.newerLeft": {
-    "sourceHash": "7d13a54"
-  },
-  "sync.category.spoken.newerLeft": "novější vlevo",
-  "@sync.category.spoken.newerLeft": {
-    "sourceHash": "17ec1e6"
-  },
-  "sync.category.label.newerRight": "Novější vpravo",
-  "@sync.category.label.newerRight": {
-    "sourceHash": "eea50f2"
-  },
-  "sync.category.spoken.newerRight": "novější vpravo",
-  "@sync.category.spoken.newerRight": {
-    "sourceHash": "1ad1f13"
-  },
-  "sync.category.label.different": "Odlišné",
-  "@sync.category.label.different": {
-    "sourceHash": "e9cdbd4"
-  },
-  "sync.category.spoken.different": "odlišné",
-  "@sync.category.spoken.different": {
-    "sourceHash": "9d6f965"
-  },
-  "sync.category.label.equal": "Shodné",
-  "@sync.category.label.equal": {
-    "sourceHash": "374c252"
-  },
-  "sync.category.spoken.equal": "shodné",
-  "@sync.category.spoken.equal": {
-    "sourceHash": "f9d6cd1"
-  },
-  "sync.category.label.unknown": "Nelze určit, který je novější",
-  "@sync.category.label.unknown": {
-    "sourceHash": "ab7d81e"
-  },
-  "sync.category.spoken.unknown": "nelze určit, který je novější",
-  "@sync.category.spoken.unknown": {
-    "sourceHash": "ffaf24f"
-  },
-  "sync.category.label.typeClash": "Na jedné straně soubor, na druhé složka",
-  "@sync.category.label.typeClash": {
-    "sourceHash": "9d5669e"
-  },
-  "sync.category.spoken.typeClash": "na jedné straně soubor a na druhé složka",
-  "@sync.category.spoken.typeClash": {
-    "sourceHash": "b30e82d"
-  },
-  "sync.category.label.nameClash": "Dva názvy na jedné straně odpovídají jednomu na druhé",
-  "@sync.category.label.nameClash": {
-    "sourceHash": "6a5f493"
-  },
-  "sync.category.spoken.nameClash": "dva názvy na jedné straně odpovídají jednomu na druhé",
-  "@sync.category.spoken.nameClash": {
-    "sourceHash": "832c002"
-  },
-  "sync.category.label.unreadable": "Nelze přečíst",
-  "@sync.category.label.unreadable": {
-    "sourceHash": "d642844"
-  },
-  "sync.category.spoken.unreadable": "nelze přečíst",
-  "@sync.category.spoken.unreadable": {
-    "sourceHash": "1e9c923"
-  },
-  "sync.action.label.copyRight": "Kopírovat doprava",
-  "@sync.action.label.copyRight": {
-    "sourceHash": "2f8fc99"
-  },
-  "sync.action.spoken.copyRight": "bude zkopírováno doprava",
-  "@sync.action.spoken.copyRight": {
-    "sourceHash": "b97219d"
-  },
-  "sync.action.label.copyLeft": "Kopírovat doleva",
-  "@sync.action.label.copyLeft": {
-    "sourceHash": "a79b13e"
-  },
-  "sync.action.spoken.copyLeft": "bude zkopírováno doleva",
-  "@sync.action.spoken.copyLeft": {
-    "sourceHash": "60ea4cc"
-  },
-  "sync.action.label.removeRight": "Odstranit vpravo",
-  "@sync.action.label.removeRight": {
-    "sourceHash": "d679378"
-  },
-  "sync.action.spoken.removeRight": "bude odstraněno vpravo",
-  "@sync.action.spoken.removeRight": {
-    "sourceHash": "2c32807"
-  },
-  "sync.action.label.removeLeft": "Odstranit vlevo",
-  "@sync.action.label.removeLeft": {
-    "sourceHash": "fdabad9"
-  },
-  "sync.action.spoken.removeLeft": "bude odstraněno vlevo",
-  "@sync.action.spoken.removeLeft": {
-    "sourceHash": "71eadb4"
-  },
-  "sync.action.label.equal": "Není co dělat",
-  "@sync.action.label.equal": {
+  "sync.action.nothing": "Není co dělat",
+  "@sync.action.nothing": {
     "sourceHash": "a288a34"
   },
-  "sync.action.spoken.equal": "není co dělat",
-  "@sync.action.spoken.equal": {
-    "sourceHash": "86fcff1"
+  "sync.action.copyToRight": "Kopírovat doprava",
+  "@sync.action.copyToRight": {
+    "sourceHash": "2f8fc99"
   },
-  "sync.action.label.skip": "Přeskočit",
-  "@sync.action.label.skip": {
+  "sync.action.copyToLeft": "Kopírovat doleva",
+  "@sync.action.copyToLeft": {
+    "sourceHash": "a79b13e"
+  },
+  "sync.action.deleteLeft": "Smazat vlevo",
+  "@sync.action.deleteLeft": {
+    "sourceHash": "a20cfc6"
+  },
+  "sync.action.deleteRight": "Smazat vpravo",
+  "@sync.action.deleteRight": {
+    "sourceHash": "305015c"
+  },
+  "sync.action.skip": "Přeskočit",
+  "@sync.action.skip": {
     "sourceHash": "28d0359"
   },
-  "sync.action.spoken.skip": "přeskočeno",
-  "@sync.action.spoken.skip": {
-    "sourceHash": "389595a"
+  "sync.action.undecided": "Nerozhodnuto",
+  "@sync.action.undecided": {
+    "sourceHash": "4fb8e6b"
   },
-  "sync.action.label.undecided": "Nerozhodnuto",
-  "@sync.action.label.undecided": {
-    "sourceHash": "00cc364"
+  "sync.verdict.leftOnly": "Jen vlevo",
+  "@sync.verdict.leftOnly": {
+    "sourceHash": "a31c61c"
   },
-  "sync.action.spoken.undecided": "nerozhodnuto",
-  "@sync.action.spoken.undecided": {
-    "sourceHash": "06be3f2"
+  "sync.verdict.rightOnly": "Jen vpravo",
+  "@sync.verdict.rightOnly": {
+    "sourceHash": "a1c7e1f"
   },
-  "sync.menu.label": "Akce s řádky",
-  "@sync.menu.label": {
-    "sourceHash": "67a1892"
+  "sync.verdict.equal": "Stejné",
+  "@sync.verdict.equal": {
+    "sourceHash": "411a502"
   },
-  "sync.menu.selected": "U vybraných řádků",
-  "@sync.menu.selected": {
-    "sourceHash": "b17411a"
+  "sync.verdict.leftNewer": "Novější vlevo",
+  "@sync.verdict.leftNewer": {
+    "sourceHash": "7d13a54"
   },
-  "sync.menu.row": "U tohoto řádku",
-  "@sync.menu.row": {
-    "sourceHash": "f2cd6c0"
+  "sync.verdict.rightNewer": "Novější vpravo",
+  "@sync.verdict.rightNewer": {
+    "sourceHash": "eea50f2"
   },
-  "sync.menu.defaultDirection": "Výchozí směr",
-  "@sync.menu.defaultDirection": {
-    "sourceHash": "7c12a68"
+  "sync.verdict.differs": "Rozdílné",
+  "@sync.verdict.differs": {
+    "sourceHash": "e9cdbd4"
   },
-  "sync.menu.reverse": "Obrátit směr",
-  "@sync.menu.reverse": {
-    "sourceHash": "f812330"
+  "sync.verdict.typeConflict": "Na jedné straně soubor, na druhé složka",
+  "@sync.verdict.typeConflict": {
+    "sourceHash": "9d5669e"
   },
-  "sync.menu.toggleSkip": "Přeskočit nebo obnovit",
-  "@sync.menu.toggleSkip": {
-    "sourceHash": "9e09193"
+  "sync.verdict.unknown": "Nepodařilo se porovnat",
+  "@sync.verdict.unknown": {
+    "sourceHash": "e7809e6"
   },
-  "sync.menu.compareContent": "Porovnat podle obsahu",
-  "@sync.menu.compareContent": {
-    "sourceHash": "91f9b27"
+  "sync.verdict.contentPending": "Obsah zatím neporovnán",
+  "@sync.verdict.contentPending": {
+    "sourceHash": "6546835"
   },
-  "sync.menu.viewLeft": "Zobrazit levý soubor",
-  "@sync.menu.viewLeft": {
-    "sourceHash": "c9d88fd"
+  "sync.row.changed": "Tohle jste změnili",
+  "@sync.row.changed": {
+    "sourceHash": "cb33d35"
   },
-  "sync.menu.viewRight": "Zobrazit pravý soubor",
-  "@sync.menu.viewRight": {
-    "sourceHash": "a69abe3"
+  "sync.row.selected": "Vybráno",
+  "@sync.row.selected": {
+    "sourceHash": "57fd7a0"
   },
-  "sync.menu.editLeft": "Upravit levý soubor",
-  "@sync.menu.editLeft": {
-    "sourceHash": "d1a74ef"
+  "sync.row.holdsUnlisted": "Tato složka obsahuje položky, které seznam nezobrazuje, takže ji synchronizace ponechá",
+  "@sync.row.holdsUnlisted": {
+    "sourceHash": "8fac453"
   },
-  "sync.menu.editRight": "Upravit pravý soubor",
-  "@sync.menu.editRight": {
-    "sourceHash": "a70a502"
+  "sync.refusal.compareOnly": "„Jen porovnat“ nic nemění. Pokud chcete kopírovat nebo mazat, zvolte jiný režim.",
+  "@sync.refusal.compareOnly": {
+    "sourceHash": "ed9ef4e"
   },
-  "sync.menu.quickLook": "Rychlý náhled",
-  "@sync.menu.quickLook": {
-    "sourceHash": "371e342"
+  "sync.refusal.noEntry": "{side, select, left {Vlevo} other {Vpravo}} není nic, s čím by se dalo něco udělat.",
+  "@sync.refusal.noEntry": {
+    "sourceHash": "8859a7a"
   },
-  "sync.menu.copyRows": "Kopírovat řádky jako text",
-  "@sync.menu.copyRows": {
-    "sourceHash": "dfb526c"
+  "sync.refusal.unknownEntry": "Tento řádek se nepodařilo porovnat, takže ho nejde smazat.",
+  "@sync.refusal.unknownEntry": {
+    "sourceHash": "16369b6"
   },
-  "sync.refusal.illegalForMode": "Akce „{action}“ není v tomto režimu možná.",
-  "@sync.refusal.illegalForMode": {
-    "sourceHash": "4299b36"
+  "sync.refusal.notAChoice": "Zvolte směr, nebo řádek přeskočte či smažte.",
+  "@sync.refusal.notAChoice": {
+    "sourceHash": "2c0f885"
   },
-  "sync.refusal.illegalForCategory": "Akce „{action}“ není u tohoto řádku možná.",
-  "@sync.refusal.illegalForCategory": {
-    "sourceHash": "f4effb6"
+  "sync.row.changeAction": "Změnit akci, teď: {action}",
+  "@sync.row.changeAction": {
+    "sourceHash": "afb2489"
   },
-  "sync.refusal.nothingOnLeft": "Vlevo není co kopírovat.",
-  "@sync.refusal.nothingOnLeft": {
-    "sourceHash": "212b175"
+  "sync.row.clickToChange": "Kliknutím ji změníte",
+  "@sync.row.clickToChange": {
+    "sourceHash": "6301439"
   },
-  "sync.refusal.nothingOnRight": "Vpravo není co kopírovat.",
-  "@sync.refusal.nothingOnRight": {
-    "sourceHash": "c59909f"
+  "sync.row.clickToChoose": "Kliknutím zvolíte směr",
+  "@sync.row.clickToChoose": {
+    "sourceHash": "c83e078"
   },
-  "sync.refusal.sideReadOnlyLeft": "Levá strana nepřijímá změny.",
-  "@sync.refusal.sideReadOnlyLeft": {
-    "sourceHash": "d59aec5"
+  "sync.undecided.noClearWinner": "Soubory se liší a ani jeden není jasně ten, který ponechat",
+  "@sync.undecided.noClearWinner": {
+    "sourceHash": "6920819"
   },
-  "sync.refusal.sideReadOnlyRight": "Pravá strana nepřijímá změny.",
-  "@sync.refusal.sideReadOnlyRight": {
-    "sourceHash": "0f75aed"
+  "sync.undecided.rightIsNewer": "Pravý soubor je novější, takže kopírování by ho nahradilo starším",
+  "@sync.undecided.rightIsNewer": {
+    "sourceHash": "792322d"
   },
-  "sync.refusal.noRow": "Nejdřív přesuň kurzor na řádek se souborem nebo složkou.",
-  "@sync.refusal.noRow": {
-    "sourceHash": "b48d716"
+  "sync.undecided.notComparedYet": "Jejich obsah se zatím neporovnal",
+  "@sync.undecided.notComparedYet": {
+    "sourceHash": "3da3e93"
   },
-  "sync.refusal.noFile": "Na té straně není žádný soubor.",
-  "@sync.refusal.noFile": {
-    "sourceHash": "cac9e8b"
+  "sync.undecided.detailsMissing": "Chybí datum nebo velikost, takže Cmdr nepozná, který je novější",
+  "@sync.undecided.detailsMissing": {
+    "sourceHash": "8ee456e"
   },
-  "sync.refusal.notAFile": "Otevřít lze jen soubor, ne složku.",
-  "@sync.refusal.notAFile": {
-    "sourceHash": "1d3051a"
+  "sync.undecided.kindsDiffer": "Na jedné straně je soubor a na druhé složka, takže Cmdr nepozná, co ponechat",
+  "@sync.undecided.kindsDiffer": {
+    "sourceHash": "a9d7f86"
   },
-  "sync.refusal.quickLookUnavailable": "Rychlý náhled funguje jen u souborů na tomto Macu.",
-  "@sync.refusal.quickLookUnavailable": {
-    "sourceHash": "3bd6997"
+  "sync.undecided.insideKindsDiffer": "Složka výše je na druhé straně soubor, takže nejdřív rozhodněte o tom řádku",
+  "@sync.undecided.insideKindsDiffer": {
+    "sourceHash": "1c0beab"
   },
-  "sync.skipped.illegalForMode": "{count, plural, one {{countText} řádek nebyl změněn} few {{countText} řádky nebyly změněny} many {{countText} řádku nebylo změněno} other {{countText} řádků nebylo změněno}}: akce „{action}“ není v tomto režimu možná.",
-  "@sync.skipped.illegalForMode": {
-    "sourceHash": "7eb1dbd"
+  "sync.undecided.folderNotRead": "Jednu složku tady se nepodařilo přečíst, takže Cmdr nevidí, co v ní je",
+  "@sync.undecided.folderNotRead": {
+    "sourceHash": "465c622"
   },
-  "sync.skipped.illegalForCategory": "{count, plural, one {{countText} řádek nebyl změněn} few {{countText} řádky nebyly změněny} many {{countText} řádku nebylo změněno} other {{countText} řádků nebylo změněno}}: akce „{action}“ není u {count, plural, one {tohoto řádku} few {těchto řádků} many {těchto řádků} other {těchto řádků}} možná.",
-  "@sync.skipped.illegalForCategory": {
-    "sourceHash": "a78ce68"
+  "sync.undecided.contentUnreadable": "Jeden ze souborů se nepodařilo přečíst, takže ho nejde porovnat",
+  "@sync.undecided.contentUnreadable": {
+    "sourceHash": "ac25292"
   },
-  "sync.skipped.nothingOnLeft": "{count, plural, one {{countText} řádek nebyl změněn} few {{countText} řádky nebyly změněny} many {{countText} řádku nebylo změněno} other {{countText} řádků nebylo změněno}}: vlevo není co kopírovat.",
-  "@sync.skipped.nothingOnLeft": {
-    "sourceHash": "d5943c6"
+  "sync.problem.volumeNotFound": "Disk {side, select, left {levé} other {pravé}} složky už není připojený.",
+  "@sync.problem.volumeNotFound": {
+    "sourceHash": "f86ad44"
   },
-  "sync.skipped.nothingOnRight": "{count, plural, one {{countText} řádek nebyl změněn} few {{countText} řádky nebyly změněny} many {{countText} řádku nebylo změněno} other {{countText} řádků nebylo změněno}}: vpravo není co kopírovat.",
-  "@sync.skipped.nothingOnRight": {
-    "sourceHash": "33fd9ae"
+  "sync.problem.rootUnreadable": "Cmdr nemůže přečíst {side, select, left {levou} other {pravou}} složku. Zkontrolujte, že pořád existuje a že k ní máte přístup.",
+  "@sync.problem.rootUnreadable": {
+    "sourceHash": "c84c089"
   },
-  "sync.skipped.sideReadOnlyLeft": "{count, plural, one {{countText} řádek nebyl změněn} few {{countText} řádky nebyly změněny} many {{countText} řádku nebylo změněno} other {{countText} řádků nebylo změněno}}: levá strana nepřijímá změny.",
-  "@sync.skipped.sideReadOnlyLeft": {
-    "sourceHash": "c0d8aca"
+  "sync.problem.invalidPath": "{side, select, left {Levá} other {Pravá}} složka není místo, které Cmdr umí číst.",
+  "@sync.problem.invalidPath": {
+    "sourceHash": "3c28a24"
   },
-  "sync.skipped.sideReadOnlyRight": "{count, plural, one {{countText} řádek nebyl změněn} few {{countText} řádky nebyly změněny} many {{countText} řádku nebylo změněno} other {{countText} řádků nebylo změněno}}: pravá strana nepřijímá změny.",
-  "@sync.skipped.sideReadOnlyRight": {
-    "sourceHash": "2acb0e2"
+  "sync.problem.tooLarge": "{side, select, left {Levá} other {Pravá}} složka obsahuje víc, než jedno porovnání zvládne. Zvolte menší složku.",
+  "@sync.problem.tooLarge": {
+    "sourceHash": "4a0ada9"
   },
-  "sync.skipped.cantReverse": "{count, plural, one {{countText} řádek nebyl změněn} few {{countText} řádky nebyly změněny} many {{countText} řádku nebylo změněno} other {{countText} řádků nebylo změněno}}: obrátit lze jen kopírování mezi dvěma existujícími soubory nebo odstranění.",
-  "@sync.skipped.cantReverse": {
-    "sourceHash": "c1b8d39"
+  "sync.problem.ended": "Toto porovnání skončilo. Porovnejte znovu a začněte nanovo.",
+  "@sync.problem.ended": {
+    "sourceHash": "83b5cc7"
   },
-  "sync.skipped.nothingToToggle": "{count, plural, one {{countText} řádek nebyl změněn} few {{countText} řádky nebyly změněny} many {{countText} řádku nebylo změněno} other {{countText} řádků nebylo změněno}}: nebyla tu žádná akce k přeskočení nebo obnovení.",
-  "@sync.skipped.nothingToToggle": {
-    "sourceHash": "22d2691"
+  "sync.problem.busy": "Porovnávání ještě běží. Chvíli počkejte, nebo nejdřív stiskněte „Zastavit“.",
+  "@sync.problem.busy": {
+    "sourceHash": "7ec27e4"
   },
-  "sync.skipped.hidden": "{count, plural, one {{countText} skrytý řádek nebyl změněn} few {{countText} skryté řádky nebyly změněny} many {{countText} skrytého řádku nebylo změněno} other {{countText} skrytých řádků nebylo změněno}}.",
-  "@sync.skipped.hidden": {
-    "sourceHash": "b87676c"
+  "sync.problem.cancelled": "Zastaveno. Porovnejte znovu, aby se porovnání dokončilo.",
+  "@sync.problem.cancelled": {
+    "sourceHash": "1bfec35"
   },
-  "sync.summary.label": "Souhrn",
-  "@sync.summary.label": {
-    "sourceHash": "8e76a94"
+  "sync.problem.setAsideFolder": "Cmdr v této složce uchovává odložené soubory, takže na ni synchronizace nikdy nesahá.",
+  "@sync.problem.setAsideFolder": {
+    "sourceHash": "0e2f315"
   },
-  "sync.summary.toRight": "Doprava: {filesText} {files, plural, one {soubor} few {soubory} many {souboru} other {souborů}}, {size}",
-  "@sync.summary.toRight": {
-    "sourceHash": "febef53"
+  "sync.problem.nothingToDo": "Není co synchronizovat: každý řádek je stejný nebo přeskočený.",
+  "@sync.problem.nothingToDo": {
+    "sourceHash": "3a8485e"
   },
-  "sync.summary.toLeft": "Doleva: {filesText} {files, plural, one {soubor} few {soubory} many {souboru} other {souborů}}, {size}",
-  "@sync.summary.toLeft": {
-    "sourceHash": "d6450e4"
+  "sync.problem.couldntStart": "Synchronizaci se nepodařilo spustit. Zkuste to za chvíli znovu.",
+  "@sync.problem.couldntStart": {
+    "sourceHash": "43d905b"
   },
-  "sync.summary.removeRight": "{countText} k odstranění vpravo",
-  "@sync.summary.removeRight": {
-    "sourceHash": "6dc7467"
+  "sync.problem.internal": "Při porovnávání se něco nečekaně pokazilo. Zkuste porovnat znovu.",
+  "@sync.problem.internal": {
+    "sourceHash": "2de0bc9"
   },
-  "sync.summary.removeLeft": "{countText} k odstranění vlevo",
-  "@sync.summary.removeLeft": {
-    "sourceHash": "bc7a9bd"
+  "sync.problem.staleRows": "Seznam se změnil, zatímco se změna prováděla, takže se tam Cmdr zastavil. Zkontrolujte řádky a zkuste to znovu.",
+  "@sync.problem.staleRows": {
+    "sourceHash": "5f71950"
   },
-  "sync.summary.equal": "Shodné: {countText}",
-  "@sync.summary.equal": {
-    "sourceHash": "ba1cdb1"
+  "sync.problem.rootsOverlap": "Jedna složka je uvnitř druhé, takže není co porovnávat. Zvolte dvě samostatné složky.",
+  "@sync.problem.rootsOverlap": {
+    "sourceHash": "1bb172a"
   },
-  "sync.summary.different": "Odlišné: {countText}",
-  "@sync.summary.different": {
-    "sourceHash": "ed162b7"
+  "sync.problem.reviewChanged": "Od chvíle, kdy jste otevřeli změny k posouzení, se něco změnilo. Takhle to vypadá teď; zkontrolujte to a pak začněte znovu.",
+  "@sync.problem.reviewChanged": {
+    "sourceHash": "acaa231"
   },
-  "sync.summary.uniqueLeft": "{countText} jen vlevo",
-  "@sync.summary.uniqueLeft": {
-    "sourceHash": "9e9f562"
+  "sync.summary.copies": "{count, plural, one {{countText} ke zkopírování} few {{countText} ke zkopírování} many {{countText} ke zkopírování} other {{countText} ke zkopírování}}",
+  "@sync.summary.copies": {
+    "sourceHash": "2e72c6d"
   },
-  "sync.summary.uniqueRight": "{countText} jen vpravo",
-  "@sync.summary.uniqueRight": {
-    "sourceHash": "117953a"
+  "sync.summary.deletes": "{count, plural, one {{countText} ke smazání} few {{countText} ke smazání} many {{countText} ke smazání} other {{countText} ke smazání}}",
+  "@sync.summary.deletes": {
+    "sourceHash": "e2ae18f"
   },
-  "sync.summary.undecided": "Nerozhodnuté: {countText}",
+  "sync.summary.undecided": "{count, plural, one {{countText} nerozhodnuto} few {{countText} nerozhodnuto} many {{countText} nerozhodnuto} other {{countText} nerozhodnuto}}",
   "@sync.summary.undecided": {
-    "sourceHash": "6f9b86d"
+    "sourceHash": "04e11f3"
   },
-  "sync.summary.skipped": "Přeskočené: {countText}",
-  "@sync.summary.skipped": {
-    "sourceHash": "6a15f48"
+  "sync.summary.nothing": "Není co dělat",
+  "@sync.summary.nothing": {
+    "sourceHash": "a288a34"
   },
-  "sync.summary.notComparable": "Nelze porovnat: {countText}",
-  "@sync.summary.notComparable": {
-    "sourceHash": "1eaadfa"
-  },
-  "sync.summary.changedByYou": "Změněno ručně: {countText}",
-  "@sync.summary.changedByYou": {
-    "sourceHash": "ac9dbe6"
-  },
-  "sync.summary.hiddenActions": "{count, plural, one {{countText} skrytá akce} few {{countText} skryté akce} many {{countText} skryté akce} other {{countText} skrytých akcí}}",
-  "@sync.summary.hiddenActions": {
-    "sourceHash": "0a3d807"
-  },
-  "sync.summary.warnings": "{count, plural, one {{countText} starší soubor nahrazuje novější} few {{countText} starší soubory nahrazují novější} many {{countText} staršího souboru nahrazuje novější} other {{countText} starších souborů nahrazuje novější}}",
-  "@sync.summary.warnings": {
-    "sourceHash": "c73c6e3"
-  },
-  "sync.summary.guard.maxRemoveLeft": "Zrcadlení by odstranilo {percentText} obsahu levé strany: čeká na tvé potvrzení.",
-  "@sync.summary.guard.maxRemoveLeft": {
-    "sourceHash": "9a1d36e"
-  },
-  "sync.summary.guard.maxRemoveRight": "Zrcadlení by odstranilo {percentText} obsahu pravé strany: čeká na tvé potvrzení.",
-  "@sync.summary.guard.maxRemoveRight": {
-    "sourceHash": "3791713"
-  },
-  "sync.summary.guard.emptyRootLeft": "Levá složka je prázdná: odstranění jsou zadržena a kopírování do ní čeká na tvé potvrzení.",
-  "@sync.summary.guard.emptyRootLeft": {
-    "sourceHash": "79e52f9"
-  },
-  "sync.summary.guard.emptyRootRight": "Pravá složka je prázdná: odstranění jsou zadržena a kopírování do ní čeká na tvé potvrzení.",
-  "@sync.summary.guard.emptyRootRight": {
-    "sourceHash": "9c70bae"
-  },
-  "sync.summary.guard.sentinelMissingLeft": "Kontrolní soubor z Nastavení vlevo chybí, takže se nespustí nic.",
-  "@sync.summary.guard.sentinelMissingLeft": {
-    "sourceHash": "ffcd175"
-  },
-  "sync.summary.guard.sentinelMissingRight": "Kontrolní soubor z Nastavení vpravo chybí, takže se nespustí nic.",
-  "@sync.summary.guard.sentinelMissingRight": {
-    "sourceHash": "38f3312"
-  },
-  "sync.summary.skew": "Většina časů vpravo se od levých liší o {secondsText} {seconds, plural, one {sekundu} few {sekundy} many {sekundy} other {sekund}}. Možná jdou hodiny špatně.",
-  "@sync.summary.skew": {
-    "sourceHash": "06306cc"
-  },
-  "sync.error.noSuchSession": "Toto porovnání bylo zavřeno. Porovnej znovu.",
-  "@sync.error.noSuchSession": {
-    "sourceHash": "60d4518"
-  },
-  "sync.error.noSuchItem": "Tento řádek už v seznamu není. Porovnej znovu.",
-  "@sync.error.noSuchItem": {
-    "sourceHash": "c1ab646"
-  },
-  "sync.error.notCompared": "Zatím nic není porovnáno. Stiskni Porovnat.",
-  "@sync.error.notCompared": {
-    "sourceHash": "f246639"
-  },
-  "sync.error.volumeNotConnectedLeft": "Disk nebo server levé složky není připojený. Připoj ho a porovnej znovu.",
-  "@sync.error.volumeNotConnectedLeft": {
-    "sourceHash": "2840f67"
-  },
-  "sync.error.volumeNotConnectedRight": "Disk nebo server pravé složky není připojený. Připoj ho a porovnej znovu.",
-  "@sync.error.volumeNotConnectedRight": {
-    "sourceHash": "ae98d41"
-  },
-  "sync.error.rootUnreachableLeft": "Levou složku nelze otevřít. Možná je na disku, který není připojený.",
-  "@sync.error.rootUnreachableLeft": {
-    "sourceHash": "063f078"
-  },
-  "sync.error.rootUnreachableRight": "Pravou složku nelze otevřít. Možná je na disku, který není připojený.",
-  "@sync.error.rootUnreachableRight": {
-    "sourceHash": "f738917"
-  },
-  "sync.error.badPathLeft": "Cestu k levé složce nelze použít.",
-  "@sync.error.badPathLeft": {
-    "sourceHash": "e999afa"
-  },
-  "sync.error.badPathRight": "Cestu k pravé složce nelze použít.",
-  "@sync.error.badPathRight": {
-    "sourceHash": "604ed0c"
-  },
-  "sync.error.sameFolder": "Obě strany zobrazují stejnou složku. Otevři dvě různé složky.",
-  "@sync.error.sameFolder": {
-    "sourceHash": "95aa96b"
-  },
-  "sync.error.nestedLeft": "Pravá složka je uvnitř levé. Otevři dvě složky, které nejsou jedna v druhé.",
-  "@sync.error.nestedLeft": {
-    "sourceHash": "821516b"
-  },
-  "sync.error.nestedRight": "Levá složka je uvnitř pravé. Otevři dvě složky, které nejsou jedna v druhé.",
-  "@sync.error.nestedRight": {
-    "sourceHash": "c503a70"
-  },
-  "sync.error.maskEmpty": "Jedna z masek je prázdná. Zkontroluj, jestli za znakem | nebo ; něco nechybí.",
-  "@sync.error.maskEmpty": {
-    "sourceHash": "cbfdcb6"
-  },
-  "sync.error.maskQuote": "V maskách je neuzavřená uvozovka.",
-  "@sync.error.maskQuote": {
-    "sourceHash": "7346bec"
-  },
-  "sync.error.maskSecondBar": "V maskách je víc než jeden znak |. Všechny masky k vynechání dej za jediný znak |.",
-  "@sync.error.maskSecondBar": {
-    "sourceHash": "958ad3e"
-  },
-  "sync.error.badSettings": "Některé nastavení Synchronizace složek je mimo povolený rozsah. Zkontroluj ho v Nastavení.",
-  "@sync.error.badSettings": {
-    "sourceHash": "598edeb"
-  },
-  "sync.error.keepFolderUnreadable": "Složka s verzemi z Nastavení není dostupná, takže Cmdr nemůže ověřit, že leží mimo tyto složky.",
-  "@sync.error.keepFolderUnreadable": {
-    "sourceHash": "6ead151"
-  },
-  "sync.error.keep": "Složku s verzemi z Nastavení nelze pro tyto složky použít.",
-  "@sync.error.keep": {
-    "sourceHash": "9d1a597"
-  },
-  "sync.error.sideReadOnlyLeft": "Levá strana nepřijímá změny a tento režim by tam zapisoval.",
-  "@sync.error.sideReadOnlyLeft": {
-    "sourceHash": "361b241"
-  },
-  "sync.error.sideReadOnlyRight": "Pravá strana nepřijímá změny a tento režim by tam zapisoval.",
-  "@sync.error.sideReadOnlyRight": {
-    "sourceHash": "b409e94"
-  },
-  "sync.error.staleSelectionLeft": "Výběr v levém panelu se změnil. Vypni Jen vybrané, nebo Synchronizaci složek zavři a otevři znovu.",
-  "@sync.error.staleSelectionLeft": {
-    "sourceHash": "edbd297"
-  },
-  "sync.error.staleSelectionRight": "Výběr v pravém panelu se změnil. Vypni Jen vybrané, nebo Synchronizaci složek zavři a otevři znovu.",
-  "@sync.error.staleSelectionRight": {
-    "sourceHash": "8f11178"
-  },
-  "sync.error.compareRunning": "Porovnávání ještě běží. Počkej na něj, nebo ho zastav.",
-  "@sync.error.compareRunning": {
-    "sourceHash": "dceba22"
-  },
-  "sync.error.runInProgress": "Pro tyto složky už běží synchronizace. Počkej, až skončí.",
-  "@sync.error.runInProgress": {
-    "sourceHash": "72fbbc0"
-  },
-  "sync.error.planChanged": "Seznam se od tvého posouzení změnil. Posuď ho znovu.",
-  "@sync.error.planChanged": {
-    "sourceHash": "72ca309"
-  },
-  "sync.error.staleCompare": "Synchronizace tyto složky změnila. Porovnej znovu.",
-  "@sync.error.staleCompare": {
-    "sourceHash": "4706b22"
-  },
-  "sync.error.notContentComparable": "Podle obsahu lze porovnat jen dva soubory stejné velikosti.",
-  "@sync.error.notContentComparable": {
-    "sourceHash": "2bb60e9"
-  },
-  "sync.error.notInstalled": "Cmdr se ještě spouští. Zkus to za chvilku znovu.",
-  "@sync.error.notInstalled": {
-    "sourceHash": "d9d58dc"
-  },
-  "sync.error.unexpected": "Něco se pokazilo. Zkus to znovu, a pokud se to bude opakovat, pošli zprávu o chybě z nabídky Nápověda.",
-  "@sync.error.unexpected": {
-    "sourceHash": "149c6a5"
-  },
-  "sync.confirm.title": "Synchronizovat tyto změny?",
-  "@sync.confirm.title": {
-    "sourceHash": "cbc8a73"
-  },
-  "sync.confirm.groupsLabel": "Změny ke spuštění",
-  "@sync.confirm.groupsLabel": {
-    "sourceHash": "79bf11c"
-  },
-  "sync.confirm.group.copyRight": "Kopírování doprava: {filesText} {files, plural, one {nový soubor} few {nové soubory} many {nového souboru} other {nových souborů}}, {size}",
-  "@sync.confirm.group.copyRight": {
-    "sourceHash": "dc27d61"
-  },
-  "sync.confirm.group.replaceRight": "Nahrazení vpravo: {filesText} {files, plural, one {soubor} few {soubory} many {souboru} other {souborů}}, {size}",
-  "@sync.confirm.group.replaceRight": {
-    "sourceHash": "8087763"
-  },
-  "sync.confirm.group.removeRight": "Odstranění vpravo: {filesText} {files, plural, one {soubor} few {soubory} many {souboru} other {souborů}}, {size}",
-  "@sync.confirm.group.removeRight": {
-    "sourceHash": "dd9ca58"
-  },
-  "sync.confirm.group.copyLeft": "Kopírování doleva: {filesText} {files, plural, one {nový soubor} few {nové soubory} many {nového souboru} other {nových souborů}}, {size}",
-  "@sync.confirm.group.copyLeft": {
-    "sourceHash": "d7631f2"
-  },
-  "sync.confirm.group.replaceLeft": "Nahrazení vlevo: {filesText} {files, plural, one {soubor} few {soubory} many {souboru} other {souborů}}, {size}",
-  "@sync.confirm.group.replaceLeft": {
-    "sourceHash": "c98fed7"
-  },
-  "sync.confirm.group.removeLeft": "Odstranění vlevo: {filesText} {files, plural, one {soubor} few {soubory} many {souboru} other {souborů}}, {size}",
-  "@sync.confirm.group.removeLeft": {
-    "sourceHash": "638c4d0"
-  },
-  "sync.confirm.group.copyRightRecreates": "Kopírování doprava místo odstranění vlevo: {filesText} {files, plural, one {soubor} few {soubory} many {souboru} other {souborů}}, {size}",
-  "@sync.confirm.group.copyRightRecreates": {
-    "sourceHash": "4e3a15f"
-  },
-  "sync.confirm.group.copyLeftRecreates": "Kopírování doleva místo odstranění vpravo: {filesText} {files, plural, one {soubor} few {soubory} many {souboru} other {souborů}}, {size}",
-  "@sync.confirm.group.copyLeftRecreates": {
-    "sourceHash": "b5b47bb"
-  },
-  "sync.confirm.keepTrash": "Nahrazené a odstraněné soubory se přesunou do koše.",
-  "@sync.confirm.keepTrash": {
-    "sourceHash": "ddab33c"
-  },
-  "sync.confirm.keepFolder": "Nahrazené a odstraněné soubory se přesunou do složky s verzemi: {path}",
-  "@sync.confirm.keepFolder": {
-    "sourceHash": "2e41ea4"
-  },
-  "sync.confirm.keepSlow": "Je to pomalejší: přesouvají se mezi disky.",
-  "@sync.confirm.keepSlow": {
-    "sourceHash": "c9bc9ac"
-  },
-  "sync.confirm.olderTitle": "Starší nahrazuje novější: {countText} {count, plural, one {soubor} few {soubory} many {souboru} other {souborů}}",
-  "@sync.confirm.olderTitle": {
-    "sourceHash": "9aab1a4"
-  },
-  "sync.confirm.olderBody": "Každý z těchto souborů je novější než kopie, která ho nahrazuje. Novější soubor se zachová v koši nebo ve složce s verzemi, ale před synchronizací je zkontroluj.",
-  "@sync.confirm.olderBody": {
-    "sourceHash": "9d77caf"
-  },
-  "sync.confirm.row": "{path}: vlevo {leftDate}, vpravo {rightDate}",
-  "@sync.confirm.row": {
-    "sourceHash": "22c6bff"
-  },
-  "sync.confirm.noDate": "bez data",
-  "@sync.confirm.noDate": {
-    "sourceHash": "89be630"
-  },
-  "sync.confirm.more": "…a další: {countText}",
-  "@sync.confirm.more": {
-    "sourceHash": "a674c4d"
-  },
-  "sync.confirm.chosenUnknown": "Ručně nastavená akce u {count, plural, one {{countText} řádku označeného} few {{countText} řádků označených} many {{countText} řádku označeného} other {{countText} řádků označených}} „?“ (porovnání nepoznalo, která strana je novější):",
-  "@sync.confirm.chosenUnknown": {
-    "sourceHash": "494bfd6"
-  },
-  "sync.confirm.hiddenActions": "{count, plural, one {Spustí se i {countText} skrytá akce} few {Spustí se i {countText} skryté akce} many {Spustí se i {countText} skryté akce} other {Spustí se i {countText} skrytých akcí}}: filtry zobrazení ty řádky skrývají, ale synchronizují se.",
-  "@sync.confirm.hiddenActions": {
-    "sourceHash": "a159620"
-  },
-  "sync.confirm.skewAhead": "U většiny souborů jdou časy vpravo o {offset} před časy vlevo. Pokud jde o rozdíl hodin, nastav profilu časový posun.",
-  "@sync.confirm.skewAhead": {
-    "sourceHash": "60eb712"
-  },
-  "sync.confirm.skewBehind": "U většiny souborů jdou časy vpravo o {offset} za časy vlevo. Pokud jde o rozdíl hodin, nastav profilu časový posun.",
-  "@sync.confirm.skewBehind": {
-    "sourceHash": "9feafa9"
-  },
-  "sync.confirm.maxRemoveRight": "Tím se vpravo odstraní {removalsText} z {targetText} {target, plural, one {souboru} few {souborů} many {souboru} other {souborů}}, což je víc, než povoluje limit v Nastavení. Tato odstranění čekají na volbu Přesto odstranit.",
-  "@sync.confirm.maxRemoveRight": {
-    "sourceHash": "f77b5c6"
-  },
-  "sync.confirm.emptyRootRight": "Pravá složka je prázdná, takže se nic neodstraní: může jít o nepřipojený disk.",
-  "@sync.confirm.emptyRootRight": {
-    "sourceHash": "3b17a19"
-  },
-  "sync.confirm.sentinelRight": "Kontrolní soubor z Nastavení vpravo chybí, takže se nespustí nic. Chrání před nepřipojeným diskem.",
-  "@sync.confirm.sentinelRight": {
-    "sourceHash": "f72402f"
-  },
-  "sync.confirm.maxRemoveLeft": "Tím se vlevo odstraní {removalsText} z {targetText} {target, plural, one {souboru} few {souborů} many {souboru} other {souborů}}, což je víc, než povoluje limit v Nastavení. Tato odstranění čekají na volbu Přesto odstranit.",
-  "@sync.confirm.maxRemoveLeft": {
-    "sourceHash": "7422a17"
-  },
-  "sync.confirm.emptyRootLeft": "Levá složka je prázdná, takže se nic neodstraní: může jít o nepřipojený disk.",
-  "@sync.confirm.emptyRootLeft": {
-    "sourceHash": "7bd4689"
-  },
-  "sync.confirm.sentinelLeft": "Kontrolní soubor z Nastavení vlevo chybí, takže se nespustí nic. Chrání před nepřipojeným diskem.",
-  "@sync.confirm.sentinelLeft": {
-    "sourceHash": "1ff2857"
-  },
-  "sync.confirm.emptyRootCopies": "Kopírování do ní čeká na volbu Přesto kopírovat.",
-  "@sync.confirm.emptyRootCopies": {
-    "sourceHash": "581edd1"
-  },
-  "sync.confirm.removeAnyway": "Přesto odstranit",
-  "@sync.confirm.removeAnyway": {
-    "sourceHash": "ec52bdc"
-  },
-  "sync.confirm.copyAnyway": "Přesto kopírovat",
-  "@sync.confirm.copyAnyway": {
-    "sourceHash": "f794181"
-  },
-  "sync.confirm.planChanged": "Seznam se od otevření tohoto potvrzení změnil. Zkontroluj ho znovu a pak synchronizuj.",
-  "@sync.confirm.planChanged": {
-    "sourceHash": "167480c"
-  },
-  "sync.confirm.staleCompare": "Synchronizace už tyto složky změnila. Před další synchronizací porovnej znovu.",
-  "@sync.confirm.staleCompare": {
-    "sourceHash": "9bb1db7"
-  },
-  "sync.confirm.enterRefused": "Tuto synchronizaci spusť tlačítkem Synchronizovat: odstraňuje soubory, nahrazuje novější soubory nebo potřebuje druhé potvrzení.",
-  "@sync.confirm.enterRefused": {
-    "sourceHash": "b4aa1a7"
-  },
-  "sync.confirm.nothingTicked": "Pro synchronizaci zaškrtni alespoň jednu skupinu.",
-  "@sync.confirm.nothingTicked": {
-    "sourceHash": "836ee01"
-  },
-  "sync.confirm.waitRemoveAnyway": "{files, plural, one {{filesText} soubor čeká} few {{filesText} soubory čekají} many {{filesText} souboru čeká} other {{filesText} souborů čeká}} na volbu Přesto odstranit. Zaškrtni ji, nebo zruš zaškrtnutí té skupiny.",
-  "@sync.confirm.waitRemoveAnyway": {
-    "sourceHash": "4f3d135"
-  },
-  "sync.confirm.waitCopyAnyway": "{files, plural, one {{filesText} soubor čeká} few {{filesText} soubory čekají} many {{filesText} souboru čeká} other {{filesText} souborů čeká}} na volbu Přesto kopírovat. Zaškrtni ji, nebo zruš zaškrtnutí té skupiny.",
-  "@sync.confirm.waitCopyAnyway": {
-    "sourceHash": "608524e"
-  },
-  "sync.confirm.waitRemoveAnywayRows": "Zaškrtnuté řádky čekají na volbu Přesto odstranit. Zaškrtni ji, nebo zruš zaškrtnutí té skupiny.",
-  "@sync.confirm.waitRemoveAnywayRows": {
-    "sourceHash": "d89123d"
-  },
-  "sync.confirm.waitCopyAnywayRows": "Zaškrtnuté řádky čekají na volbu Přesto kopírovat. Zaškrtni ji, nebo zruš zaškrtnutí té skupiny.",
-  "@sync.confirm.waitCopyAnywayRows": {
-    "sourceHash": "a024ab1"
-  },
-  "sync.confirm.allHeld": "Nic tu nemůže proběhnout: každou skupinu zadržuje pojistka.",
-  "@sync.confirm.allHeld": {
-    "sourceHash": "0102efc"
-  },
-  "sync.confirm.nothing": "Není co synchronizovat: žádný řádek nic nekopíruje ani neodstraňuje.",
-  "@sync.confirm.nothing": {
-    "sourceHash": "4892e37"
-  },
-  "sync.confirm.cancel": "Zrušit",
-  "@sync.confirm.cancel": {
+  "sync.cancel": "Zrušit",
+  "@sync.cancel": {
     "sourceHash": "19766ed"
   },
-  "sync.confirm.run": "Synchronizovat",
-  "@sync.confirm.run": {
-    "sourceHash": "1600a20"
+  "sync.review": "Synchronizovat…",
+  "@sync.review": {
+    "sourceHash": "39a4e73"
   },
-  "sync.run.title": "Synchronizuje se…",
-  "@sync.run.title": {
-    "sourceHash": "6ab4fbf"
+  "sync.review.compareOnlyTip": "„Jen porovnat“ nic nemění. Pokud chcete synchronizovat, zvolte režim, který kopíruje.",
+  "@sync.review.compareOnlyTip": {
+    "sourceHash": "3409f98"
   },
-  "sync.run.progress": "{doneText} z {totalText} {total, plural, one {položky} few {položek} many {položky} other {položek}}, {bytesDone} z {bytesTotal}",
-  "@sync.run.progress": {
-    "sourceHash": "dbf979a"
+  "sync.back": "Zpět",
+  "@sync.back": {
+    "sourceHash": "76900f1"
   },
-  "sync.run.eta": "Zbývá asi {duration}",
-  "@sync.run.eta": {
-    "sourceHash": "06258eb"
+  "sync.start": "Spustit",
+  "@sync.start": {
+    "sourceHash": "e4bb9f1"
   },
-  "sync.run.progressLabel": "Průběh synchronizace",
-  "@sync.run.progressLabel": {
-    "sourceHash": "9d1d422"
+  "sync.start.blockedTip": "Nejdřív vyřešte, co je uvedeno výše.",
+  "@sync.start.blockedTip": {
+    "sourceHash": "448f4fb"
   },
-  "sync.run.betweenSteps": "Pozastavení a zrušení se projeví mezi kroky: rozdělané kopírování nebo přesun se nejdřív dokončí.",
-  "@sync.run.betweenSteps": {
-    "sourceHash": "60a0f02"
+  "sync.review.intro": "Nic se nezmění, dokud nestisknete Spustit.",
+  "@sync.review.intro": {
+    "sourceHash": "625e4e7"
   },
-  "sync.run.paused": "Pozastaveno. Nic nového nezačne, dokud nepokračuješ; probíhající krok se nejdřív dokončí.",
-  "@sync.run.paused": {
-    "sourceHash": "b5c61bd"
+  "sync.review.olderOverwritesNewer": "Starší soubory nahradí novější",
+  "@sync.review.olderOverwritesNewer": {
+    "sourceHash": "cd5bf76"
   },
-  "sync.run.pausing": "Pozastavuje se po tomto kroku…",
-  "@sync.run.pausing": {
-    "sourceHash": "acd16db"
+  "sync.review.overwrites": "Nahradit soubory na druhé straně",
+  "@sync.review.overwrites": {
+    "sourceHash": "3c03587"
   },
-  "sync.run.pause": "Pozastavit",
-  "@sync.run.pause": {
-    "sourceHash": "858e4ba"
+  "sync.review.copiesToRight": "Kopírovat doprava",
+  "@sync.review.copiesToRight": {
+    "sourceHash": "2f8fc99"
   },
-  "sync.run.resume": "Pokračovat",
-  "@sync.run.resume": {
-    "sourceHash": "d640c74"
+  "sync.review.copiesToLeft": "Kopírovat doleva",
+  "@sync.review.copiesToLeft": {
+    "sourceHash": "a79b13e"
   },
-  "sync.run.cancel": "Zrušit",
-  "@sync.run.cancel": {
-    "sourceHash": "19766ed"
+  "sync.review.trash": "{platform, select, windows {Přesunout do koše {side, select, left {vlevo} other {vpravo}}} other {Přesunout do koše {side, select, left {vlevo} other {vpravo}}}}",
+  "@sync.review.trash": {
+    "sourceHash": "a8e7a44"
   },
-  "sync.run.stopping": "Zastavuje se…",
-  "@sync.run.stopping": {
-    "sourceHash": "bbe8574"
+  "sync.review.setAside": "Odložit {side, select, left {vlevo} other {vpravo}}",
+  "@sync.review.setAside": {
+    "sourceHash": "c267357"
   },
-  "sync.result.title": "Synchronizace skončila",
-  "@sync.result.title": {
-    "sourceHash": "951f187"
+  "sync.review.setAsideNote": "Přesunou se tam do složky .cmdr-sync, takže je ještě můžete získat zpět.",
+  "@sync.review.setAsideNote": {
+    "sourceHash": "3af3081"
   },
-  "sync.result.titleStopped": "Synchronizace byla zastavena",
-  "@sync.result.titleStopped": {
-    "sourceHash": "abe2c24"
+  "sync.review.permanent": "Smazat trvale {side, select, left {vlevo} other {vpravo}}",
+  "@sync.review.permanent": {
+    "sourceHash": "266404d"
   },
-  "sync.result.done": "Hotovo: {countText} {count, plural, one {řádek} few {řádky} many {řádku} other {řádků}}",
-  "@sync.result.done": {
-    "sourceHash": "bee0e61"
+  "sync.review.permanentNote": "{platform, select, windows {{count, plural, one {{countText} položka bude smazána. Ta složka nemá koš, takže ji nepůjde vrátit.} few {{countText} položky budou smazány. Ta složka nemá koš, takže je nepůjde vrátit.} many {{countText} položky bude smazáno. Ta složka nemá koš, takže je nepůjde vrátit.} other {{countText} položek bude smazáno. Ta složka nemá koš, takže je nepůjde vrátit.}}} other {{count, plural, one {{countText} položka bude smazána. Ta složka nemá koš, takže ji nepůjde vrátit.} few {{countText} položky budou smazány. Ta složka nemá koš, takže je nepůjde vrátit.} many {{countText} položky bude smazáno. Ta složka nemá koš, takže je nepůjde vrátit.} other {{countText} položek bude smazáno. Ta složka nemá koš, takže je nepůjde vrátit.}}}}",
+  "@sync.review.permanentNote": {
+    "sourceHash": "cbfebf9"
   },
-  "sync.result.changedSinceCompare": "Ponecháno beze změny, protože se od porovnání změnily: {countText}",
-  "@sync.result.changedSinceCompare": {
-    "sourceHash": "2cfa202"
+  "sync.review.undecided": "{count, plural, one {{countText} řádek nemá směr a zůstane beze změny.} few {{countText} řádky nemají směr a zůstanou beze změny.} many {{countText} řádku nemá směr a zůstane beze změny.} other {{countText} řádků nemá směr a zůstane beze změny.}}",
+  "@sync.review.undecided": {
+    "sourceHash": "05e0364"
   },
-  "sync.result.noTrash": "Ponecháno beze změny, protože ten disk nemá koš a Nastavení ponechává nahrazené soubory jen v koši: {countText}",
-  "@sync.result.noTrash": {
-    "sourceHash": "839e3c5"
+  "sync.review.files": "{count, plural, one {{countText} soubor} few {{countText} soubory} many {{countText} souboru} other {{countText} souborů}}",
+  "@sync.review.files": {
+    "sourceHash": "3c08428"
   },
-  "sync.result.couldNotDo": "Nepodařilo se dokončit (nic se neztratilo): {countText}",
-  "@sync.result.couldNotDo": {
-    "sourceHash": "5ae6b90"
+  "sync.review.folders": "{count, plural, one {{countText} složka} few {{countText} složky} many {{countText} složky} other {{countText} složek}}",
+  "@sync.review.folders": {
+    "sourceHash": "3c46f04"
   },
-  "sync.result.versionsSpotTaken": "Ponecháno beze změny, protože na místě, kam by se starý soubor uložil, už něco je: {countText}",
-  "@sync.result.versionsSpotTaken": {
-    "sourceHash": "2ddc46e"
+  "sync.review.nothing": "Není co synchronizovat: každý řádek je stejný nebo přeskočený.",
+  "@sync.review.nothing": {
+    "sourceHash": "3a8485e"
   },
-  "sync.result.versionsFolderUnsafe": "Ponecháno beze změny, protože cesta ke složce s verzemi vede přes odkaz nebo soubor: {countText}",
-  "@sync.result.versionsFolderUnsafe": {
-    "sourceHash": "7bd1069"
+  "sync.guard.tooManyRemovals": "Tímto by se {side, select, left {vlevo} other {vpravo}} smazalo {removingText} z {totalText} porovnaných položek, víc než limit {limitText} %. Změňte plán, nebo zvyšte limit v Nastavení.",
+  "@sync.guard.tooManyRemovals": {
+    "sourceHash": "ec873bd"
   },
-  "sync.result.keptNotReplaced": "{countText} zachováno, ale nenahrazeno: starý soubor je v koši nebo ve složce s verzemi a jeho místo je prázdné",
-  "@sync.result.keptNotReplaced": {
-    "sourceHash": "bbbdafc"
+  "sync.guard.emptySideWouldMirror": "{side, select, left {Levá} other {Pravá}} složka je prázdná, takže zrcadlení z ní by smazalo všechno na druhé straně. Zkontrolujte, že je připojený správný disk.",
+  "@sync.guard.emptySideWouldMirror": {
+    "sourceHash": "2021e78"
   },
-  "sync.result.heldAfterFailedCopy": "Zadržená odstranění: {countText}, protože se {count, plural, one {kopie vedle něj nepodařila} few {kopie vedle nich nepodařily} many {kopie vedle nich nepodařily} other {kopie vedle nich nepodařily}}",
-  "@sync.result.heldAfterFailedCopy": {
-    "sourceHash": "cb58211"
+  "sync.guard.readOnlyTarget": "Do {side, select, left {levé} other {pravé}} složky nejde zapisovat a tento plán ji mění.",
+  "@sync.guard.readOnlyTarget": {
+    "sourceHash": "eba9753"
   },
-  "sync.result.heldByGuard": "Zadrženo pojistkou: {countText} {count, plural, one {řádek} few {řádky} many {řádku} other {řádků}}",
-  "@sync.result.heldByGuard": {
-    "sourceHash": "a452efb"
+  "sync.guard.rootInsideRoute": "{side, select, left {Levá} other {Pravá}} složka je uvnitř {route, select, archive {archivu} git {historie repozitáře gitu} other {zálohy restic}}, kam synchronizace nikdy nezapisuje.",
+  "@sync.guard.rootInsideRoute": {
+    "sourceHash": "26c27a0"
   },
-  "sync.result.notStarted": "Nezačalo před zastavením: {countText}",
-  "@sync.result.notStarted": {
-    "sourceHash": "2821e6e"
+  "sync.guard.rootsOverlap": "Jedna složka je uvnitř druhé, takže by synchronizace pracovala se svými vlastními změnami.",
+  "@sync.guard.rootsOverlap": {
+    "sourceHash": "f4cece1"
   },
-  "sync.result.versionsFolder": "Nahrazené a odstraněné soubory ({size}) jsou ve složce {path}",
-  "@sync.result.versionsFolder": {
-    "sourceHash": "0eaf91d"
+  "sync.guard.actionOutsideMode": "{count, plural, one {{countText} řádek žádá něco, co tento režim nikdy nedělá. Porovnejte znovu a začněte od začátku.} few {{countText} řádky žádají něco, co tento režim nikdy nedělá. Porovnejte znovu a začněte od začátku.} many {{countText} řádku žádá něco, co tento režim nikdy nedělá. Porovnejte znovu a začněte od začátku.} other {{countText} řádků žádá něco, co tento režim nikdy nedělá. Porovnejte znovu a začněte od začátku.}}",
+  "@sync.guard.actionOutsideMode": {
+    "sourceHash": "a2d45be"
   },
-  "sync.result.showInCmdr": "Zobrazit v Cmdru",
-  "@sync.result.showInCmdr": {
-    "sourceHash": "8390aaf"
+  "sync.warning.s3DatesAreUploadTimes": "Časové údaje na {side, select, left {levé} other {pravé}} straně jsou časy odeslání, takže porovnání podle data může klamat. Bezpečnější je tam „Porovnat velikost“.",
+  "@sync.warning.s3DatesAreUploadTimes": {
+    "sourceHash": "1126cc8"
   },
-  "sync.result.showInGrid": "Zobrazit v mřížce",
-  "@sync.result.showInGrid": {
-    "sourceHash": "f646ba9"
+  "sync.warning.unreadableFolders": "{count, plural, one {{countText} složku se nepodařilo přečíst, takže její soubory zůstanou beze změny.} few {{countText} složky se nepodařilo přečíst, takže jejich soubory zůstanou beze změny.} many {{countText} složky se nepodařilo přečíst, takže jejich soubory zůstanou beze změny.} other {{countText} složek se nepodařilo přečíst, takže jejich soubory zůstanou beze změny.}}",
+  "@sync.warning.unreadableFolders": {
+    "sourceHash": "346fc2f"
   },
-  "sync.result.compareAgain": "Porovnat znovu",
-  "@sync.result.compareAgain": {
-    "sourceHash": "502f6db"
+  "sync.deviation.removes": "{count, plural, one {Vaše změny smažou {countText} položku, a přitom režim {mode} sám nikdy nemaže.} few {Vaše změny smažou {countText} položky, a přitom režim {mode} sám nikdy nemaže.} many {Vaše změny smažou {countText} položky, a přitom režim {mode} sám nikdy nemaže.} other {Vaše změny smažou {countText} položek, a přitom režim {mode} sám nikdy nemaže.}}",
+  "@sync.deviation.removes": {
+    "sourceHash": "a2bf6b8"
   },
-  "sync.result.notRunSelected": "{count, plural, one {{countText} řádek, který neproběhl, je vybraný} few {{countText} řádky, které neproběhly, jsou vybrané} many {{countText} řádku, který neproběhl, je vybraný} other {{countText} řádků, které neproběhly, jsou vybrané}}. Porovnáním znovu uvidíš složky v aktuálním stavu.",
-  "@sync.result.notRunSelected": {
-    "sourceHash": "b314612"
+  "sync.deviation.copiesToLeft": "{count, plural, one {Vaše změny zkopírují {countText} položku doleva, takže se změní i levá strana.} few {Vaše změny zkopírují {countText} položky doleva, takže se změní i levá strana.} many {Vaše změny zkopírují {countText} položky doleva, takže se změní i levá strana.} other {Vaše změny zkopírují {countText} položek doleva, takže se změní i levá strana.}}",
+  "@sync.deviation.copiesToLeft": {
+    "sourceHash": "de3fafb"
   },
-  "sync.profiles.title": "Profily",
-  "@sync.profiles.title": {
-    "sourceHash": "535e52e"
+  "sync.deviation.unmirrored": "{count, plural, one {Kvůli vaší změně u {countText} položky nebude pravá strana přesnou kopií levé.} few {Kvůli vašim změnám u {countText} položek nebude pravá strana přesnou kopií levé.} many {Kvůli vašim změnám u {countText} položky nebude pravá strana přesnou kopií levé.} other {Kvůli vašim změnám u {countText} položek nebude pravá strana přesnou kopií levé.}}",
+  "@sync.deviation.unmirrored": {
+    "sourceHash": "f61fe6f"
   },
-  "sync.profiles.tooltip": "Uložené dvojice složek a jejich možnosti",
-  "@sync.profiles.tooltip": {
-    "sourceHash": "74f727c"
+  "sync.started.leftOut": "{count, plural, one {{countText} soubor se od porovnání změnil, takže zůstává mimo synchronizaci.} few {{countText} soubory se od porovnání změnily, takže zůstávají mimo synchronizaci.} many {{countText} souboru se od porovnání změnilo, takže zůstává mimo synchronizaci.} other {{countText} souborů se od porovnání změnilo, takže zůstává mimo synchronizaci.}}",
+  "@sync.started.leftOut": {
+    "sourceHash": "1901787"
   },
-  "sync.profiles.saved": "Uložené profily",
-  "@sync.profiles.saved": {
-    "sourceHash": "81ae667"
+  "sync.started.heldBack": "{count, plural, one {{countText} soubor nemůže tam, kde překáží složka, kterou jste ponechali, takže zůstává mimo.} few {{countText} soubory nemůžou tam, kde překáží složka, kterou jste ponechali, takže zůstávají mimo.} many {{countText} souboru nemůže tam, kde překáží složka, kterou jste ponechali, takže zůstává mimo.} other {{countText} souborů nemůže tam, kde překáží složka, kterou jste ponechali, takže zůstává mimo.}}",
+  "@sync.started.heldBack": {
+    "sourceHash": "02303ae"
   },
-  "sync.profiles.saveAs": "Uložit jako profil…",
-  "@sync.profiles.saveAs": {
-    "sourceHash": "ef12643"
+  "sync.noFolderInPane": "{side, select, left {Levý} other {Pravý}} panel nezobrazuje složku, takže není co synchronizovat.",
+  "@sync.noFolderInPane": {
+    "sourceHash": "70faa0f"
   },
-  "sync.profiles.rename": "Přejmenovat…",
-  "@sync.profiles.rename": {
+  "sync.view.noFile": "{side, select, left {Vlevo} other {Vpravo}} není žádný soubor k zobrazení.",
+  "@sync.view.noFile": {
+    "sourceHash": "b2ecd28"
+  },
+  "sync.compareByContent.needsTwoFiles": "„Porovnat podle obsahu“ potřebuje na řádku soubor na obou stranách.",
+  "@sync.compareByContent.needsTwoFiles": {
+    "sourceHash": "43121bc"
+  },
+  "sync.announce.actionSet": "{count, plural, one {Řádek nastaven na: {action}} few {{countText} řádky nastaveny na: {action}} many {{countText} řádku nastaveno na: {action}} other {{countText} řádků nastaveno na: {action}}}",
+  "@sync.announce.actionSet": {
+    "sourceHash": "fac7e4b"
+  },
+  "sync.presets.title": "Předvolby",
+  "@sync.presets.title": {
+    "sourceHash": "954f93f"
+  },
+  "sync.presets.edited": "{preset} (upraveno)",
+  "@sync.presets.edited": {
+    "sourceHash": "6247d29"
+  },
+  "sync.presets.tooltip": "Načíst, uložit a spravovat předvolby",
+  "@sync.presets.tooltip": {
+    "sourceHash": "e63a28f"
+  },
+  "sync.presets.saved": "Vaše předvolby",
+  "@sync.presets.saved": {
+    "sourceHash": "e83f142"
+  },
+  "sync.presets.saveAs": "Uložit jako předvolbu…",
+  "@sync.presets.saveAs": {
+    "sourceHash": "da93e96"
+  },
+  "sync.presets.rename": "Přejmenovat…",
+  "@sync.presets.rename": {
     "sourceHash": "6fa62b3"
   },
-  "sync.profiles.moveUp": "Posunout nahoru",
-  "@sync.profiles.moveUp": {
+  "sync.presets.update": "Aktualizovat podle aktuálního nastavení",
+  "@sync.presets.update": {
+    "sourceHash": "7440a35"
+  },
+  "sync.presets.moveUp": "Posunout nahoru",
+  "@sync.presets.moveUp": {
     "sourceHash": "c66feb5"
   },
-  "sync.profiles.moveDown": "Posunout dolů",
-  "@sync.profiles.moveDown": {
+  "sync.presets.moveDown": "Posunout dolů",
+  "@sync.presets.moveDown": {
     "sourceHash": "40bb50d"
   },
-  "sync.profiles.delete": "Smazat",
-  "@sync.profiles.delete": {
+  "sync.presets.delete": "Smazat",
+  "@sync.presets.delete": {
     "sourceHash": "e2d0a54"
   },
-  "sync.profiles.invalidRow": "{name}: {problem}",
-  "@sync.profiles.invalidRow": {
-    "sourceHash": "340be95",
-    "sameAsSourceJustification": "Placeholder-only string: a profile name, a colon, and the problem text, nothing to translate."
+  "sync.presets.name": "Název předvolby",
+  "@sync.presets.name": {
+    "sourceHash": "e534a66"
   },
-  "sync.profiles.problem.emptyName": "nemá název",
-  "@sync.profiles.problem.emptyName": {
-    "sourceHash": "fb31cc6"
+  "sync.presets.saveTitle": "Uložit předvolbu",
+  "@sync.presets.saveTitle": {
+    "sourceHash": "362a137"
   },
-  "sync.profiles.problem.badMask": "jeho masky nelze zpracovat",
-  "@sync.profiles.problem.badMask": {
-    "sourceHash": "d694857"
+  "sync.presets.renameTitle": "Přejmenovat předvolbu",
+  "@sync.presets.renameTitle": {
+    "sourceHash": "0e7392e"
   },
-  "sync.profiles.problem.toleranceOutOfRange": "jeho časová tolerance je mimo rozsah",
-  "@sync.profiles.problem.toleranceOutOfRange": {
-    "sourceHash": "6424bd9"
-  },
-  "sync.profiles.problem.percentOutOfRange": "jeho limit odstranění je mimo rozsah",
-  "@sync.profiles.problem.percentOutOfRange": {
-    "sourceHash": "17dcbdf"
-  },
-  "sync.profiles.problem.countOutOfRange": "jeho limit odstranění je mimo rozsah",
-  "@sync.profiles.problem.countOutOfRange": {
-    "sourceHash": "17dcbdf"
-  },
-  "sync.profiles.problem.badKeep": "jeho složku s verzemi nelze použít",
-  "@sync.profiles.problem.badKeep": {
-    "sourceHash": "abb8dc7"
-  },
-  "sync.profiles.problem.unreadable": "tato verze Cmdru ho nedokáže přečíst",
-  "@sync.profiles.problem.unreadable": {
-    "sourceHash": "ff25cc4"
-  },
-  "sync.profiles.saveTitle": "Uložit jako profil",
-  "@sync.profiles.saveTitle": {
-    "sourceHash": "69abb4d"
-  },
-  "sync.profiles.renameTitle": "Přejmenovat profil",
-  "@sync.profiles.renameTitle": {
-    "sourceHash": "c9aaa25"
-  },
-  "sync.profiles.name": "Název profilu",
-  "@sync.profiles.name": {
-    "sourceHash": "d366328"
-  },
-  "sync.profiles.restoreFilters": "Při načtení obnovit filtry zobrazení",
-  "@sync.profiles.restoreFilters": {
-    "sourceHash": "1838cb3"
-  },
-  "sync.profiles.save": "Uložit",
-  "@sync.profiles.save": {
+  "sync.presets.save": "Uložit",
+  "@sync.presets.save": {
     "sourceHash": "1509f56"
   },
-  "sync.profiles.renameConfirm": "Přejmenovat",
-  "@sync.profiles.renameConfirm": {
+  "sync.presets.renameConfirm": "Přejmenovat",
+  "@sync.presets.renameConfirm": {
     "sourceHash": "3064d79"
   },
-  "sync.profiles.replace": "Nahradit",
-  "@sync.profiles.replace": {
+  "sync.presets.replace": "Nahradit",
+  "@sync.presets.replace": {
     "sourceHash": "95e1543"
   },
-  "sync.profiles.clash": "Profil s názvem „{name}“ už existuje. Stisknutím Nahradit ho přepíšeš.",
-  "@sync.profiles.clash": {
-    "sourceHash": "0a386a9"
+  "sync.presets.clash": "Předvolba „{preset}“ už existuje. Nahradit ji?",
+  "@sync.presets.clash": {
+    "sourceHash": "7b084a2"
   },
-  "sync.profiles.listFull": "V seznamu je už nejvyšší počet profilů ({maxText}). Nejdřív některý smaž.",
-  "@sync.profiles.listFull": {
-    "sourceHash": "91977f6"
-  },
-  "sync.profiles.invalid": "Tento profil nelze uložit: {problem}.",
-  "@sync.profiles.invalid": {
-    "sourceHash": "88aa7fc"
-  },
-  "sync.profiles.gone": "Ten profil se mezitím změnil nebo zmizel. Seznam teď zobrazuje, co je uložené.",
-  "@sync.profiles.gone": {
-    "sourceHash": "1590042"
-  },
-  "sync.profiles.tooLarge": "Tento profil je příliš velký na uložení. Zkrať jeho masky nebo seznam vyloučených.",
-  "@sync.profiles.tooLarge": {
-    "sourceHash": "fc540eb"
-  },
-  "sync.profiles.writeFailed": "Cmdr nemohl zapsat soubor s profily, takže se tato změna neuložila.",
-  "@sync.profiles.writeFailed": {
-    "sourceHash": "8e1fc72"
-  },
-  "sync.profiles.unexpected": "Změna profilu neproběhla. Podrobnosti jsou v protokolu.",
-  "@sync.profiles.unexpected": {
-    "sourceHash": "cf1520f"
-  },
-  "sync.dialog.usePaneFolderLeft": "Použít složku levého panelu",
-  "@sync.dialog.usePaneFolderLeft": {
-    "sourceHash": "77548e2"
-  },
-  "sync.dialog.usePaneFolderRight": "Použít složku pravého panelu",
-  "@sync.dialog.usePaneFolderRight": {
-    "sourceHash": "29bee30"
-  },
-  "sync.dialog.selectRangeChanged": "Řádky se během výběru změnily. Vyber je znovu.",
-  "@sync.dialog.selectRangeChanged": {
-    "sourceHash": "8603528"
-  },
-  "sync.dialog.runEscape": "Nejdřív synchronizaci pozastav nebo zruš.",
-  "@sync.dialog.runEscape": {
-    "sourceHash": "5d72261"
-  },
-  "sync.result.versionsFolderShort": "Nahrazené a odstraněné soubory jsou ve složce {path}",
-  "@sync.result.versionsFolderShort": {
-    "sourceHash": "f7b7bbd"
-  },
-  "sync.result.foldersStay": "Tyto složky zůstávají; synchronizace je nikdy neodstraňuje:",
-  "@sync.result.foldersStay": {
-    "sourceHash": "d0381b1"
-  },
-  "sync.result.emptyFolder": "{path} (prázdná: kopie nedoběhly)",
-  "@sync.result.emptyFolder": {
-    "sourceHash": "2c384a4"
-  },
-  "sync.result.leftoverFolder": "{path} (vytvořená pro zachované soubory, nepodařilo se ji znovu odstranit)",
-  "@sync.result.leftoverFolder": {
-    "sourceHash": "39826e3"
+  "sync.presets.listFull": "Máte {max, plural, one {# předvolbu} few {# předvolby} many {# předvolby} other {# předvoleb}}, což je nejvíc, kolik jich Cmdr uchová. Pokud chcete uložit tuto, jednu smažte.",
+  "@sync.presets.listFull": {
+    "sourceHash": "83e7c8c"
   }
 }

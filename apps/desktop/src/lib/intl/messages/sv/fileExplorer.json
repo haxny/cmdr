@@ -7,9 +7,9 @@
   "@fileExplorer.archiveEnterMenu.browse": {
     "sourceHash": "8da5c95"
   },
-  "fileExplorer.archiveEnterMenu.open": "Öppna i standardappen",
+  "fileExplorer.archiveEnterMenu.open": "Öppna i tillhörande app",
   "@fileExplorer.archiveEnterMenu.open": {
-    "sourceHash": "d3d5d6e"
+    "sourceHash": "7100b12"
   },
   "fileExplorer.archiveEnterMenu.configure": "Konfigurera…",
   "@fileExplorer.archiveEnterMenu.configure": {
@@ -144,6 +144,10 @@
   "fileExplorer.pane.directConnectionUnreachableToast": "Det går inte att nå {server} just nu, så den här delade mappen ligger kvar på systemanslutningen.",
   "@fileExplorer.pane.directConnectionUnreachableToast": {
     "sourceHash": "4a5ca66"
+  },
+  "fileExplorer.pane.directConnectionHostNotFoundToast": "Cmdr kunde inte hitta {server} via namnet, så den här delade mappen ligger kvar på systemanslutningen.",
+  "@fileExplorer.pane.directConnectionHostNotFoundToast": {
+    "sourceHash": "8e0ce95"
   },
   "fileExplorer.pane.directConnectionBlockedByThisMacToast": "{platform, select, macos {Något på den här Macen hindrar Cmdr från att ansluta direkt till {server}, så den här delade mappen ligger kvar på systemanslutningen. Prova att stänga av och slå på Cmdr igen under {localNetwork} eller kolla din brandväggsapp.} windows {Något på den här datorn hindrar Cmdr från att ansluta direkt till {server}, så den här delade mappen ligger kvar på systemanslutningen. Kontrollera dina brandväggsinställningar.} other {Något på den här datorn hindrar Cmdr från att ansluta direkt till {server}, så den här delade mappen ligger kvar på systemanslutningen. Kontrollera dina brandväggsinställningar.}}",
   "@fileExplorer.pane.directConnectionBlockedByThisMacToast": {
@@ -345,6 +349,42 @@
   "@fileExplorer.open.noPlainPath": {
     "sourceHash": "f51a142"
   },
+  "fileExplorer.open.ruleAppMissing.message": "{platform, select, macos {Cmdr öppnade inte {fileName}. Dina regler öppnar .{extension}-filer med {appName}, och den appen finns inte på den här Macen.} windows {Cmdr öppnade inte {fileName}. Dina regler öppnar .{extension}-filer med {appName}, och den appen finns inte på den här datorn.} other {Cmdr öppnade inte {fileName}. Dina regler öppnar .{extension}-filer med {appName}, och den appen finns inte på den här datorn.}}",
+  "@fileExplorer.open.ruleAppMissing.message": {
+    "sourceHash": "3e8c916"
+  },
+  "fileExplorer.open.ruleAppMissing.openInApp": "Öppna i {appName}",
+  "@fileExplorer.open.ruleAppMissing.openInApp": {
+    "sourceHash": "6aa73d7"
+  },
+  "fileExplorer.open.ruleAppMissing.openIgnoringRule": "Öppna utan regeln",
+  "@fileExplorer.open.ruleAppMissing.openIgnoringRule": {
+    "sourceHash": "0d31797"
+  },
+  "fileExplorer.open.ruleAppMissing.editRules": "Redigera regler",
+  "@fileExplorer.open.ruleAppMissing.editRules": {
+    "sourceHash": "ba91f61"
+  },
+  "fileExplorer.open.ruleSet.message": "Från och med nu öppnar Cmdr .{extension}-filer med {appName}.",
+  "@fileExplorer.open.ruleSet.message": {
+    "sourceHash": "1eb5bbe"
+  },
+  "fileExplorer.open.ruleSet.messageEnterBrowses": "Från och med nu öppnar Cmdr .{extension}-filer med {appName} när du trycker på {openKey}. Retur bläddrar fortfarande i dem.",
+  "@fileExplorer.open.ruleSet.messageEnterBrowses": {
+    "sourceHash": "3080599"
+  },
+  "fileExplorer.open.ruleSet.messageEnterBrowsesWithoutKey": "Från och med nu öppnar kommandot ”Öppna i tillhörande app” .{extension}-filer med {appName}. Retur bläddrar fortfarande i dem.",
+  "@fileExplorer.open.ruleSet.messageEnterBrowsesWithoutKey": {
+    "sourceHash": "147b6a6"
+  },
+  "fileExplorer.open.ruleSet.stopped": "Cmdr öppnar .{extension}-filer i deras vanliga app igen.",
+  "@fileExplorer.open.ruleSet.stopped": {
+    "sourceHash": "552fbfd"
+  },
+  "fileExplorer.open.ruleSet.settings": "{platform, select, windows {Inställningar} linuxGnome {Inställningar} linuxKde {Anpassa Cmdr} other {Inställningar}}",
+  "@fileExplorer.open.ruleSet.settings": {
+    "sourceHash": "6613a01"
+  },
   "fileExplorer.reveal.notShown": "{platform, select, macos {Finder kunde inte visa det här objektet. Det kan ha flyttats, eller så är enheten eller servern offline.} windows {Utforskaren kunde inte visa det här objektet. Det kan ha flyttats, eller så är enheten eller den delade mappen offline.} other {Din filhanterare kunde inte visa det här objektet. Det kan ha flyttats, eller så är enheten eller servern offline.}}",
   "@fileExplorer.reveal.notShown": {
     "sourceHash": "d44a645"
@@ -405,6 +445,26 @@
   "fileExplorer.network.osMountFallback.closeTooltip": "Avfärda",
   "@fileExplorer.network.osMountFallback.closeTooltip": {
     "sourceHash": "48845bf"
+  },
+  "fileExplorer.network.osMountFallback.signInNeeded": "{platform, select, macos {Den delade mappen <shareName>{share}</shareName> kräver ett konto för Cmdrs direktanslutning, så den går just nu via macOS inbyggda SMB-anslutning, som är mycket långsammare. Logga in för att ansluta direkt.} windows {Den delade mappen <shareName>{share}</shareName> kräver ett konto för Cmdrs direktanslutning, så den går just nu via Windows egen SMB-anslutning, som ofta är långsammare. Logga in för att ansluta direkt.} other {Den delade mappen <shareName>{share}</shareName> kräver ett konto för Cmdrs direktanslutning, så den går just nu via systemets SMB-anslutning (GVFS), som ofta är mycket långsammare. Logga in för att ansluta direkt.}}",
+  "@fileExplorer.network.osMountFallback.signInNeeded": {
+    "sourceHash": "13babcb"
+  },
+  "fileExplorer.network.osMountFallback.savedPasswordRejected": "{platform, select, macos {Det sparade lösenordet för <shareName>{share}</shareName> fungerade inte, så den delade mappen går just nu via macOS inbyggda SMB-anslutning, som är mycket långsammare. Logga in igen för att ansluta direkt.} windows {Det sparade lösenordet för <shareName>{share}</shareName> fungerade inte, så den delade mappen går just nu via Windows egen SMB-anslutning, som ofta är långsammare. Logga in igen för att ansluta direkt.} other {Det sparade lösenordet för <shareName>{share}</shareName> fungerade inte, så den delade mappen går just nu via systemets SMB-anslutning (GVFS), som ofta är mycket långsammare. Logga in igen för att ansluta direkt.}}",
+  "@fileExplorer.network.osMountFallback.savedPasswordRejected": {
+    "sourceHash": "056859e"
+  },
+  "fileExplorer.network.osMountFallback.accountNotPermitted": "{platform, select, macos {Kontot som Cmdr har sparat för <shareName>{share}</shareName> får inte öppna den delade mappen, så mappen går just nu via macOS inbyggda SMB-anslutning, som är mycket långsammare. Logga in med ett annat konto för att ansluta direkt.} windows {Kontot som Cmdr har sparat för <shareName>{share}</shareName> får inte öppna den delade mappen, så mappen går just nu via Windows egen SMB-anslutning, som ofta är långsammare. Logga in med ett annat konto för att ansluta direkt.} other {Kontot som Cmdr har sparat för <shareName>{share}</shareName> får inte öppna den delade mappen, så mappen går just nu via systemets SMB-anslutning (GVFS), som ofta är mycket långsammare. Logga in med ett annat konto för att ansluta direkt.}}",
+  "@fileExplorer.network.osMountFallback.accountNotPermitted": {
+    "sourceHash": "54b7157"
+  },
+  "fileExplorer.network.osMountFallback.signIn": "Logga in",
+  "@fileExplorer.network.osMountFallback.signIn": {
+    "sourceHash": "bfd402b"
+  },
+  "fileExplorer.network.osMountFallback.dontShowAgain": "Visa inte igen för den här delade mappen",
+  "@fileExplorer.network.osMountFallback.dontShowAgain": {
+    "sourceHash": "42892aa"
   },
   "fileExplorer.network.browser.cannotRemoveDiscovered": "Det går inte att ta bort upptäckta värdar",
   "@fileExplorer.network.browser.cannotRemoveDiscovered": {
@@ -1487,6 +1547,10 @@
   "@fileExplorer.fileIcon.sync.onlineOnly": {
     "sourceHash": "1500a6d"
   },
+  "fileExplorer.fileIcon.sync.alwaysKept": "Alltid tillgänglig",
+  "@fileExplorer.fileIcon.sync.alwaysKept": {
+    "sourceHash": "0fda377"
+  },
   "fileExplorer.fileIcon.sync.uploading": "Skickar",
   "@fileExplorer.fileIcon.sync.uploading": {
     "sourceHash": "8b898ca"
@@ -2270,6 +2334,10 @@
   "@fileExplorer.navigation.driveIndex.refusedNotIndexable": {
     "sourceHash": "4ef8487"
   },
+  "fileExplorer.navigation.driveIndex.refusedCloudDrive": "{name} behöver inget eget index. Filerna ligger i en mapp på den här datorn och Cmdr indexerar dem redan tillsammans med resten av din startskiva.",
+  "@fileExplorer.navigation.driveIndex.refusedCloudDrive": {
+    "sourceHash": "20cfd2f"
+  },
   "fileExplorer.navigation.driveIndex.refusedIndexingOff": "{platform, select, windows {Enhetsindexering är avstängd i Inställningar, så {name} indexeras inte. Slå på den under ”Indexering > Enhetsindexering”.} linuxGnome {Enhetsindexering är avstängd i Inställningar, så {name} indexeras inte. Slå på den under ”Indexering > Enhetsindexering”.} linuxKde {Enhetsindexering är avstängd i ”Anpassa Cmdr”, så {name} indexeras inte. Slå på den under ”Indexering > Enhetsindexering”.} other {Enhetsindexering är avstängd i Inställningar, så {name} indexeras inte. Slå på den under ”Indexering > Enhetsindexering”.}}",
   "@fileExplorer.navigation.driveIndex.refusedIndexingOff": {
     "sourceHash": "e91977e"
@@ -2297,6 +2365,22 @@
   "fileExplorer.drop.uncrossedPaths": "Cmdr kan inte läsa var ett eller flera av de släppta objekten finns, så Cmdr hoppade över allt du släppte. Försök igen utan de objekten.",
   "@fileExplorer.drop.uncrossedPaths": {
     "sourceHash": "c4daabf"
+  },
+  "fileExplorer.drop.choice.label": "Släpp",
+  "@fileExplorer.drop.choice.label": {
+    "sourceHash": "c8af9ae"
+  },
+  "fileExplorer.drop.choice.copyHere": "Kopiera hit",
+  "@fileExplorer.drop.choice.copyHere": {
+    "sourceHash": "62f4d5e"
+  },
+  "fileExplorer.drop.choice.moveHere": "Flytta hit",
+  "@fileExplorer.drop.choice.moveHere": {
+    "sourceHash": "56f1247"
+  },
+  "fileExplorer.drop.choice.cancel": "Avbryt",
+  "@fileExplorer.drop.choice.cancel": {
+    "sourceHash": "19766ed"
   },
   "fileExplorer.dropIn.sourceNameFromAppAndHost": "{name} från {appName} ({host})",
   "@fileExplorer.dropIn.sourceNameFromAppAndHost": {

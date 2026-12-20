@@ -186,3 +186,19 @@ The unnamed {drive} may be a drive or a server; every {drive} frame keeps it bar
 Confirmed as shipped: záložka, Poděkování, Seznam změn, Co je nového, Úvodní průvodce, Rozumím, Krok {step} z {total}
 (ze before a literal 4), Přemýšlí…, streamování, Sledovat, přepínač svazků, Vadnutí. Rejected: modul runtime → běhové
 prostředí, upgradu → s nákupem licence.
+
+## Synchronize folders is Synchronizovat složky (`sync.*`, `commands.synchronizeFolders*`, `menu.file.synchronizeFolders`)
+
+Double Commander cs names the tool Synchronizovat složky (its mode verbs Zrcadlit, filters stejné/samostatné); Cmdr
+takes the name and writes Na obou stranách / Na jedné straně for the filters, plainer than DC. Running label
+Synchronizace, sides vlevo/vpravo (no gendered adjective before an unknown noun).
+
+## Open in app is Otevřít v přiřazené aplikaci (`commands.navOpenInDefaultApp.label`, `fileExplorer.archiveEnterMenu.open`, `*.enterBrowsesWithoutKey`)
+
+Over Otevřít v aplikaci, which Finder and Cmdr already give Open With (`menu.context.openWith`); přiřazená covers both
+the rule's app and the system's, as the English leaves open. Prose quotes it „…“.
+
+## Theme mode is Světlý nebo tmavý režim (`settings.theme.mode.label`)
+
+Over Režim motivu, now that motiv names the color theme file, and over Vzhled, the section the row sits in. The options
+Světlý / Tmavý / Podle systému agree with režim.

@@ -208,10 +208,6 @@ pub struct FileContextInfo {
     /// one. `file_system/file_provider_actions/`.
     pub file_provider_offer: Slow<Option<ProviderOffer>>,
     pub open_with: Slow<OpenWithChoices>,
-    /// The open rule for the rows' shared extension, which marks the pinned app in "Open with"
-    /// and names the type its "Always open" submenu sets. From the frontend's settings, so
-    /// never pending.
-    pub open_rule: super::open_with::OpenRulePin,
     /// The services macOS offers for this selection, in its own order, one `Share`
     /// submenu item each. EMPTY means macOS offers none and the whole item is left
     /// out: an empty share sheet holding only `Edit Extensions…` is the symptom the
@@ -306,7 +302,13 @@ fn jobs_for(request: FactsRequest) -> Vec<(FactKind, FactJob)> {
                     .iter()
                     .map(|path| crate::file_viewer::open_with_extract::listing_path(path))
                     .collect();
-                Fact::OpenWith(crate::file_system::open_with::compute_open_with_choices(listing_paths))
+                let mut choices = crate::file_system::open_with::compute_open_with_choices(listing_paths);
+                // A folder is opened with an app one-off: rules are keyed by extension, and a
+                // folder's dot ("Harry Potter 1.2") is no type.
+                if !is_directory {
+                    choices.always = crate::file_system::open_rules::platform::always::offer_for(&paths);
+                }
+                Fact::OpenWith(choices)
             }),
             FactKind::Share => Box::new(move || Fact::Share(crate::file_system::share::enumerate_offer(&paths))),
             FactKind::Tags => Box::new(move || {

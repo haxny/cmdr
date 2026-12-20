@@ -57,8 +57,8 @@ use super::file_provider_items::file_provider_action_id;
 use super::macos_appkit::{
     find_ns_submenu, menu_item_text, observe_menu_tracking, set_menu_item_image, sf_symbol_image, tracking_menu,
 };
-use super::open_with::platform::{CandidateMark, LabelPart, candidate_label, candidate_rows};
-use super::open_with::{OPEN_WITH_ID_PREFIX, OPEN_WITH_SUBMENU_ID, OpenRulePin};
+use super::open_with::platform::{LabelPart, default_label};
+use super::open_with::{OPEN_WITH_ID_PREFIX, OPEN_WITH_SUBMENU_ID};
 use super::provider_logos::{ProviderLogo, logo_for_provider};
 use super::share_submenu::{SHARE_SUBMENU_ID, share_service_id};
 use super::tag_row::SWATCHES;
@@ -130,9 +130,8 @@ struct ImageRun {
     host: RunHost,
     /// `(menu item ID, what it shows)`, in menu order.
     items: Vec<(String, Option<ItemImage>)>,
-    /// `(index in the run, title in parts)` for each item whose title partly draws dimmed
-    /// ("Open with"'s default and pinned apps).
-    labels: Vec<(usize, Vec<LabelPart>)>,
+    /// The first item's title in parts, where some of it draws dimmed ("Open with"'s default).
+    first_label: Option<Vec<LabelPart>>,
 }
 
 /// Every image the file context menu for `info` can carry, grouped into runs.
@@ -149,7 +148,7 @@ fn image_runs(info: &FileContextInfo) -> Vec<ImageRun> {
     let symbols = FILE_CONTEXT_ICONS.iter().map(|&(id, symbol)| ImageRun {
         host: RunHost::Menu,
         items: vec![(id.to_string(), Some(ItemImage::Symbol(symbol)))],
-        labels: Vec::new(),
+        first_label: None,
     });
     let logos = info
         .file_provider_offer
@@ -157,10 +156,7 @@ fn image_runs(info: &FileContextInfo) -> Vec<ImageRun> {
         .and_then(Option::as_ref)
         .and_then(logo_run);
     let tag_circles = tag_run(info.applied_tag_colors.ready().unwrap_or(&[false; 8]));
-    let open_with = info
-        .open_with
-        .ready()
-        .and_then(|choices| open_with_run(choices, &info.open_rule));
+    let open_with = info.open_with.ready().and_then(open_with_run);
     let share = info
         .share_services
         .ready()
@@ -181,7 +177,7 @@ fn logo_run(offer: &ProviderOffer) -> Option<ImageRun> {
         items: (0..offer.actions.len())
             .map(|index| (file_provider_action_id(index), Some(ItemImage::Logo(logo))))
             .collect(),
-        labels: Vec::new(),
+        first_label: None,
     })
 }
 
@@ -200,33 +196,25 @@ fn tag_run(applied_tag_colors: &[bool; 8]) -> ImageRun {
                 (format!("{TAG_COLOR_ID_PREFIX}{}", swatch.color), Some(circle))
             })
             .collect(),
-        labels: Vec::new(),
+        first_label: None,
     }
 }
 
-/// Each candidate app's own icon in "Open with", in the menu's order (`open_with::candidate_rows`),
-/// and the marked labels ("(default)", "(always)") with their marker words dimmed.
-fn open_with_run(choices: &OpenWithChoices, pin: &OpenRulePin) -> Option<ImageRun> {
-    let rows = candidate_rows(&choices.candidates, pin.rule_app.as_deref());
-    if rows.is_empty() {
-        return None;
-    }
-    let labels = rows
-        .iter()
-        .enumerate()
-        .filter(|(_, (_, mark))| *mark != CandidateMark::Plain)
-        .map(|(index, (app, mark))| (index, candidate_label(*mark, &app.display_name)))
-        .collect();
+/// Each candidate app's own icon in "Open with", and the OS default's label (the first item,
+/// per `open_with.rs`) with its " (default)" dimmed.
+fn open_with_run(choices: &OpenWithChoices) -> Option<ImageRun> {
+    let default = choices.candidates.first()?;
     Some(ImageRun {
         host: RunHost::Submenu(OPEN_WITH_SUBMENU_ID),
-        items: rows
+        items: choices
+            .candidates
             .iter()
-            .map(|(app, _)| {
+            .map(|app| {
                 let id = format!("{OPEN_WITH_ID_PREFIX}{}", app.bundle_id);
                 (id, app.icon.clone().map(ItemImage::AppIcon))
             })
             .collect(),
-        labels,
+        first_label: Some(default_label(&default.display_name)),
     })
 }
 
@@ -237,7 +225,7 @@ fn share_run(count: usize) -> Option<ImageRun> {
         items: (0..count)
             .map(|index| (share_service_id(index), Some(ItemImage::ShareService(index))))
             .collect(),
-        labels: Vec::new(),
+        first_label: None,
     })
 }
 
@@ -248,8 +236,8 @@ struct ArmedRun {
     submenu_title: Option<String>,
     titles: Vec<String>,
     images: Vec<Option<Retained<NSImage>>>,
-    /// `(index in the run, styled title)` for each item whose title partly draws dimmed.
-    styled_titles: Vec<(usize, Retained<NSAttributedString>)>,
+    /// The first item's styled title, when part of it draws dimmed.
+    first_title: Option<Retained<NSAttributedString>>,
 }
 
 /// Images armed for the next context menu to open.
@@ -328,11 +316,7 @@ fn armed(mtm: MainThreadMarker, run: &ImageRun, submenu_title: Option<String>, t
         submenu_title,
         titles,
         images,
-        styled_titles: run
-            .labels
-            .iter()
-            .filter_map(|(index, parts)| dimmed_title(parts).map(|title| (*index, title)))
-            .collect(),
+        first_title: run.first_label.as_deref().and_then(dimmed_title),
     }
 }
 
@@ -346,9 +330,8 @@ pub(super) fn land_open_with_icons<R: Runtime>(
     root: &NSMenu,
     submenu: &Submenu<R>,
     choices: &OpenWithChoices,
-    pin: &OpenRulePin,
 ) {
-    if let Some(run) = open_with_run(choices, pin) {
+    if let Some(run) = open_with_run(choices) {
         land_in_submenu(mtm, root, submenu, &run);
     }
 }
@@ -484,10 +467,8 @@ fn apply(menu: &NSMenu, run: &ArmedRun) {
     }
     // The same text the item already carries, so the `title` it rewrites still matches this run
     // next time.
-    for (index, title) in &run.styled_titles {
-        if let Some(item) = items.get(start + index) {
-            item.setAttributedTitle(Some(title));
-        }
+    if let Some(title) = &run.first_title {
+        items[start].setAttributedTitle(Some(title));
     }
 }
 

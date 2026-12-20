@@ -60,6 +60,7 @@ const EXPECTED_PALETTE_IDS: readonly CommandId[] = [
   'view.zoom.set150',
   'view.zoom.in',
   'view.zoom.out',
+  'view.reloadTheme',
   'sort.byName',
   'sort.byExtension',
   'sort.byModified',
@@ -94,6 +95,8 @@ const EXPECTED_PALETTE_IDS: readonly CommandId[] = [
   'tab.moveToOtherPane',
   'askCmdr.newChat',
   'nav.open',
+  'nav.browseInside',
+  'nav.openInDefaultApp',
   'nav.parent',
   'nav.home',
   'nav.end',
@@ -108,7 +111,9 @@ const EXPECTED_PALETTE_IDS: readonly CommandId[] = [
   'pane.quickFilter',
   'file.multiRename',
   'file.editTags',
+  'file.synchronizeFolders',
   'file.view',
+  'file.compareByContent',
   'file.edit',
   'file.copy',
   'file.move',
@@ -145,8 +150,6 @@ const EXPECTED_PALETTE_IDS: readonly CommandId[] = [
   'selection.compareDirectoriesSize',
   'selection.selectFiles',
   'selection.deselectFiles',
-  'sync.openDialog',
-  'sync.openProfiles',
   'servers.show',
   'servers.togglePin',
   'servers.disconnect',
@@ -260,6 +263,8 @@ const RUNS_OVER_DIALOGS: readonly CommandId[] = [
   'view.toggleFullScreen',
   // Shows or hides the window's menu bar, nothing in the window.
   'view.toggleMenuBar',
+  // Repaints the theme, nothing in the dialog.
+  'view.reloadTheme',
   // The quit gate asks about work in flight, so no dialog blocks quitting (AppKit's item on macOS).
   'app.quit',
   // macOS runs these from the menu bar, and they never reach the dispatch core.
@@ -270,7 +275,13 @@ const RUNS_OVER_DIALOGS: readonly CommandId[] = [
   'dialog.confirm',
 ]
 
-const IN_TEXT_INPUTS_ONLY_IDS: readonly CommandId[] = ['edit.cut', 'edit.copy', 'edit.paste', 'selection.selectAll']
+const IN_TEXT_INPUTS_ONLY_IDS: readonly CommandId[] = [
+  'edit.undo',
+  'edit.cut',
+  'edit.copy',
+  'edit.paste',
+  'selection.selectAll',
+]
 
 describe('whileDialogOpen', () => {
   const idsWhere = (runs: string): string[] =>
@@ -646,26 +657,5 @@ describe('delete shortcut pairs', () => {
     for (const shortcut of ['⇧F8', '⇧Delete', '⌘⌥Backspace']) {
       expect(claimants(shortcut).filter(inMainWindow), shortcut).toEqual(['file.deletePermanently'])
     }
-  })
-})
-
-describe('Synchronize folders shortcut', () => {
-  // TC has no default for its Synchronize dirs; ⇧F12 pairs with ⇧F2 (Compare folders), which stays as it is.
-  it('⇧F12 is bound to sync.openDialog only', () => {
-    const cmd = commands.find((c) => c.id === 'sync.openDialog')
-    expect(cmd?.shortcuts.macos).toEqual(['⇧F12'])
-    expect(cmd?.scope).toBe('Main window')
-    expect(cmd?.showInPalette).toBe(true)
-    // The Tags window is a window of its own (its ⇧F2 is its own), so its keys never meet the main window's.
-    const inMainWindow = (id: CommandId) => commands.find((c) => c.id === id)?.scope !== 'Tags window'
-    expect(claimants('⇧F12')).toEqual(['sync.openDialog'])
-    expect(claimants('⇧F2').filter(inMainWindow)).toEqual(['selection.compareDirectories'])
-  })
-
-  it('sync.openProfiles is a palette command with no key (F2 is the dialog’s own)', () => {
-    const cmd = commands.find((c) => c.id === 'sync.openProfiles')
-    expect(cmd?.shortcuts).toEqual({ macos: [], windows: [], linux: [] })
-    expect(cmd?.showInPalette).toBe(true)
-    expect(cmd?.scope).toBe('Main window')
   })
 })

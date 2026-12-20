@@ -14,5 +14,9 @@
   "stateRecovery.syncProfiles.title": "Cmdr couldn’t read your saved synchronisation profiles, so the list starts empty",
   "@stateRecovery.syncProfiles.title": {
     "sourceHash": "1a0cafa"
+  },
+  "stateRecovery.unsaved.favorites.title": "Cmdr couldn’t save your change to your favourites",
+  "@stateRecovery.unsaved.favorites.title": {
+    "sourceHash": "deec3f4"
   }
 }

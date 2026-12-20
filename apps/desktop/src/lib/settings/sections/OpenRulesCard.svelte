@@ -1,36 +1,51 @@
 <script lang="ts">
     /**
-     * The "Open rules" card in `Behavior > Navigation & file ops`: one row per file
-     * type pinned to an app, and an Add row at the bottom.
+     * The "Apps for file types" card in `Behavior > Opening files`: Cmdr's own
+     * open-with rules. Each rule says "these extensions open with this app", and Enter,
+     * double-click, Open, and Open in app follow it whatever the OS would pick. Where Enter
+     * browses inside a rule's type instead, the row says so and names Open in app's key
+     * (`OpenRuleEnterNote.svelte`).
      *
-     * macOS keeps resetting its own default app for some file types (PDF is the
-     * usual one), so Enter and double-click read this map first and fall through to
-     * the system default only when no rule matches. The map lives in
-     * `behavior.fileAssociations` (extension, lowercase, no dot, to an app choice in
-     * the `behavior.textEditorApp` format). The matching is `ruleFor`'s
-     * (`file-explorer/pane/open-rules.ts`).
+     * ❗ **Not a registry setting.** The rules live in the backend's own file
+     * (`open-with-rules.json`), which the context menu's "Cmdr rule for .flac files" also
+     * writes. So the card reads the list on mount, renders whatever each write returns,
+     * and follows `open-rules-changed` for writes from anywhere else. It owns its card
+     * frame and gates itself on search (`OpenRulesCard.rows.ts`), like
+     * `RevealHandlerCard`, and renders nothing where the OS has no rules
+     * (`openWithRules`).
      *
-     * **Not `SettingRow`.** The setting is one map, so the rows are the map's entries,
-     * and the card gates itself on search with the `SearchableRow` in
-     * `OpenRulesCard.rows.ts`, like `RevealHandlerCard`. Every write builds a new
-     * object; the stored one is never edited in place.
+     * One editor at a time (`OpenRuleEditor.svelte`), inline: it replaces the row being
+     * edited, or opens under the list for "Add a rule…". Rows are keyed by position, so
+     * a live change keeps an open editor and what's typed in it; the save then writes
+     * wherever the rule it opened on sits now, and refuses (`listChanged`) when that rule
+     * changed or went meanwhile, so it never lands on another rule's slot. Closing it puts focus back on
+     * the button that opened it; a removal moves focus to the next row's Edit, or to
+     * "Add a rule…". Saves and removals are spoken through a live region, since the row
+     * that said what changed is gone or rewritten.
      *
-     * **No per-type app list.** Each row's menu holds its stored app and "Choose an
-     * app…" (`AppChoiceSelect` in its controlled mode). Asking LaunchServices which
-     * apps open a type would need a new backend command for a list the user mostly
-     * doesn't need: they come here to pin the app they already have in mind.
+     * Rationale: `sections/DETAILS.md` § "Open-with rules".
      */
-    import { onMount } from 'svelte'
+    import { onMount, tick } from 'svelte'
     import SectionCard from '#lib/ui/SectionCard.svelte'
     import Button from '#lib/ui/Button.svelte'
-    import TextInput from '#lib/ui/TextInput.svelte'
+    import Icon from '#lib/ui/Icon.svelte'
+    import LiveAnnouncer from '#lib/ui/LiveAnnouncer.svelte'
+    import { tooltip } from '#lib/tooltip/tooltip.js'
     import { tString } from '#lib/intl/messages.svelte.js'
-    import { hasCapability } from '#lib/platform/index.js'
-    import { getSetting, setSetting, onSpecificSettingChange } from '#lib/settings/index.js'
+    import { getAppLogger } from '#lib/logging/logger.js'
     import { createShouldShow } from '#lib/settings/settings-search.js'
-    import { normalizeExtension } from '#lib/file-explorer/pane/open-rules.js'
-    import AppChoiceSelect from './AppChoiceSelect.svelte'
-    import { ruleAppItems, sortedRules } from './open-rules-options'
+    import { hasCapability } from '#lib/platform/index.js'
+    import {
+        onOpenRulesChanged,
+        openRulesList,
+        openRulesRemove,
+        type OpenRule,
+        type OpenRuleView,
+    } from '#lib/tauri-commands/index.js'
+    import { formatExtensions } from '#lib/open-rules/rule-editor-model.js'
+    import { OPEN_RULES_ANCHOR_ID } from '#lib/open-rules/open-rules-settings-link.js'
+    import OpenRuleEditor from './OpenRuleEditor.svelte'
+    import OpenRuleEnterNote from './OpenRuleEnterNote.svelte'
 
     interface Props {
         searchQuery: string
@@ -38,197 +53,266 @@
 
     const { searchQuery }: Props = $props()
 
-    const SETTING_ID = 'behavior.fileAssociations'
-    const ROW_ID = 'row:behavior.fileAssociations'
-
+    const log = getAppLogger('settings')
+    const offered = hasCapability('openWithRules')
     const shouldShow = $derived(createShouldShow(searchQuery))
-    // Open rules go through macOS's launcher: they ride the same fact as Get Info.
-    const onMacOS = hasCapability('getInfo')
 
-    let rules = $state<Readonly<Record<string, string>>>(getSetting(SETTING_ID))
-    let draftExtension = $state('')
-    let draftApp = $state('')
-    // Which hint the Add row shows, set by a press of Add that could not store anything.
-    let hint = $state<'extension' | 'app' | null>(null)
+    /** `null` until the first answer lands, so the empty state never flashes before a real list. */
+    let rules = $state<OpenRuleView[] | null>(null)
+    /** The open editor: `index: null` adds a rule. `null` when none is open. */
+    let editing = $state<{ index: number | null } | null>(null)
+    let announcer: { announce: (message: string) => void } | undefined = $state()
+    let addButtonHost = $state<HTMLElement | undefined>()
+    let listElement = $state<HTMLElement | undefined>()
 
-    const entries = $derived(sortedRules(rules))
-    const chooseApp = $derived(tString('settings.openRules.chooseApp'))
+    onMount(() => {
+        if (!offered) return
+        let unlisten: (() => void) | null = null
+        let disposed = false
+        void openRulesList().then(
+            (list) => {
+                // An event that landed first is newer than this answer.
+                if (rules === null) rules = list
+            },
+            (err: unknown) => {
+                log.warn('Listing the open-with rules did not work: {err}', { err })
+            },
+        )
+        void onOpenRulesChanged((next) => {
+            rules = next
+        }).then((stop) => {
+            if (disposed) stop()
+            else unlisten = stop
+        })
+        return () => {
+            disposed = true
+            unlisten?.()
+        }
+    })
 
-    onMount(() => onSpecificSettingChange(SETTING_ID, (next) => (rules = next)))
+    // A change from elsewhere can take away the rule being edited; close its editor
+    // rather than leave every button disabled behind a form that's gone.
+    $effect(() => {
+        if (editing?.index != null && rules !== null && editing.index >= rules.length) editing = null
+    })
 
-    function write(next: Readonly<Record<string, string>>): void {
-        rules = next
-        setSetting(SETTING_ID, { ...next })
+    function rowTextId(index: number): string {
+        return `open-rule-${String(index)}`
     }
 
-    function setApp(extension: string, appChoice: string): void {
-        write({ ...rules, [extension]: appChoice })
+    /** Focuses the first element matching `selector` once the DOM settles, else "Add a rule…". */
+    async function focusAfterRender(selector: string | null): Promise<void> {
+        await tick()
+        const target = selector === null ? null : listElement?.querySelector<HTMLElement>(selector)
+        ;(target ?? addButtonHost?.querySelector<HTMLElement>('button'))?.focus()
     }
 
-    function removeRule(extension: string): void {
-        write(Object.fromEntries(Object.entries(rules).filter(([key]) => key !== extension)))
+    function startAdding(): void {
+        editing = { index: null }
     }
 
-    function addRule(): void {
-        const extension = normalizeExtension(draftExtension)
-        if (extension === null) {
-            hint = 'extension'
+    function startEditing(index: number): void {
+        editing = { index }
+    }
+
+    function closeEditor(): void {
+        const closed = editing
+        editing = null
+        void focusAfterRender(closed?.index == null ? null : `[data-edit-index="${String(closed.index)}"] button`)
+    }
+
+    function handleSaved(result: { rules: OpenRuleView[]; rule: OpenRule; index: number | null }): void {
+        rules = result.rules
+        announcer?.announce(
+            tString('settings.openRules.announce.saved', {
+                extensions: formatExtensions(result.rule.extensions),
+                appName: result.rule.app.displayName,
+            }),
+        )
+        // The save lands where the rule sits now, which a change elsewhere may have moved.
+        editing = null
+        void focusAfterRender(result.index === null ? null : `[data-edit-index="${String(result.index)}"] button`)
+    }
+
+    async function remove(index: number, view: OpenRuleView): Promise<void> {
+        try {
+            rules = await openRulesRemove(index)
+        } catch (err) {
+            // A rule that's already gone (removed from another window) leaves nothing to do;
+            // the change event brings the list in line.
+            log.warn('Removing open-with rule {index} did not work: {err}', { index, err })
             return
         }
-        if (draftApp === '') {
-            hint = 'app'
-            return
-        }
-        setApp(extension, draftApp)
-        draftExtension = ''
-        draftApp = ''
-        hint = null
+        announcer?.announce(
+            tString('settings.openRules.announce.removed', { extensions: formatExtensions(view.rule.extensions) }),
+        )
+        // The next rule slid into this slot; land on its Edit, or on "Add a rule…" past the end.
+        void focusAfterRender(`[data-edit-index="${String(index)}"] button`)
     }
-
-    function handleExtensionInput(): void {
-        hint = null
-    }
-
-    function handleExtensionKeydown(event: KeyboardEvent): void {
-        if (event.key !== 'Enter') return
-        event.preventDefault()
-        addRule()
-    }
-
-    // The menus never ask the backend: they list the stored app and "Choose an app…".
-    function listApps(appChoice: string): Promise<{ data: string; timedOut: false }> {
-        return Promise.resolve({ data: appChoice, timedOut: false })
-    }
-    const itemsFor = (appChoice: string) => ruleAppItems(appChoice, chooseApp)
-    const selectedIn = (appChoice: string) => appChoice
 </script>
 
-{#if onMacOS && shouldShow(ROW_ID)}
-    <SectionCard label={tString('settings.navigationAndFileOps.card.openRules')}>
-        <div class="open-rules" data-test="open-rules-card">
-            <p class="rules-help">{tString('settings.openRules.help')}</p>
+{#if offered && shouldShow('row:behavior.openRules')}
+    <SectionCard id={OPEN_RULES_ANCHOR_ID} label={tString('settings.openRules.card.title')}>
+        <p class="rules-intro">{tString('settings.openRules.intro')}</p>
 
-            {#if entries.length === 0}
-                <p class="rules-empty">{tString('settings.openRules.empty')}</p>
-            {:else}
-                <ul class="rules-list" aria-label={tString('settings.openRules.label')}>
-                    {#each entries as rule (rule.extension)}
-                        <li class="rule-row" data-test="open-rule">
-                            <span class="rule-extension">.{rule.extension}</span>
-                            <div class="rule-app">
-                                <AppChoiceSelect
-                                    choice={rule.appChoice}
-                                    onChoose={(next) => {
-                                        setApp(rule.extension, next)
-                                    }}
-                                    ariaLabel={tString('settings.openRules.appFor', { extension: rule.extension })}
-                                    checkingLabel={chooseApp}
-                                    pickerTitle={tString('settings.openRules.chooseAppTitle')}
-                                    {listApps}
-                                    {itemsFor}
-                                    {selectedIn}
+        {#if rules !== null}
+            {#if rules.length === 0 && editing?.index !== null}
+                <p class="rules-empty type-hint">{tString('settings.openRules.empty')}</p>
+            {/if}
+
+            {#if rules.length > 0}
+                <ul class="rules-list" aria-label={tString('settings.openRules.card.title')} bind:this={listElement}>
+                    {#each rules as view, index (index)}
+                        <li class="rule-row" class:editing={editing?.index === index}>
+                            {#if editing?.index === index}
+                                <OpenRuleEditor
+                                    {index}
+                                    initialRule={view.rule}
+                                    {rules}
+                                    onSaved={handleSaved}
+                                    onCancel={closeEditor}
                                 />
-                            </div>
-                            <Button
-                                size="mini"
-                                aria-label={tString('settings.openRules.removeFor', { extension: rule.extension })}
-                                onclick={() => {
-                                    removeRule(rule.extension)
-                                }}
-                            >
-                                {tString('settings.openRules.remove')}
-                            </Button>
+                            {:else}
+                                <span class="rule-icon" aria-hidden="true">
+                                    {#if view.icon !== null}
+                                        <img src={view.icon} alt="" width="24" height="24" />
+                                    {:else}
+                                        <Icon name="app-window" size={20} />
+                                    {/if}
+                                </span>
+                                <span class="rule-text" id={rowTextId(index)}>
+                                    <span
+                                        class="rule-app"
+                                        use:tooltip={{ text: view.rule.app.displayName, overflowOnly: true }}
+                                        >{view.rule.app.displayName}</span
+                                    >
+                                    <span class="type-hint">{formatExtensions(view.rule.extensions)}</span>
+                                    {#if view.resolvedPath === null}
+                                        <span class="rule-missing type-hint">
+                                            <Icon name="triangle-alert" size={12} aria-hidden="true" />
+                                            <span
+                                                >{tString('settings.openRules.appMissing', {
+                                                    appName: view.rule.app.displayName,
+                                                })}</span
+                                            >
+                                        </span>
+                                    {/if}
+                                    <OpenRuleEnterNote
+                                        extensions={view.rule.extensions}
+                                        appName={view.rule.app.displayName}
+                                    />
+                                </span>
+                                <span class="rule-actions" data-edit-index={index}>
+                                    <Button
+                                        size="mini"
+                                        aria-describedby={rowTextId(index)}
+                                        disabled={editing !== null}
+                                        onclick={() => {
+                                            startEditing(index)
+                                        }}>{tString('settings.openRules.edit')}</Button
+                                    >
+                                    <Button
+                                        size="mini"
+                                        aria-describedby={rowTextId(index)}
+                                        disabled={editing !== null}
+                                        onclick={() => void remove(index, view)}
+                                        >{tString('settings.openRules.remove')}</Button
+                                    >
+                                </span>
+                            {/if}
                         </li>
                     {/each}
                 </ul>
             {/if}
 
-            <div class="add-rule">
-                <div class="add-extension">
-                    <TextInput
-                        bind:value={draftExtension}
-                        ariaLabel={tString('settings.openRules.extensionLabel')}
-                        placeholder={tString('settings.openRules.extensionPlaceholder')}
-                        invalid={hint === 'extension'}
-                        oninput={handleExtensionInput}
-                        onkeydown={handleExtensionKeydown}
-                    />
+            {#if editing !== null && editing.index === null}
+                <OpenRuleEditor index={null} initialRule={null} {rules} onSaved={handleSaved} onCancel={closeEditor} />
+            {:else}
+                <div class="rules-add" bind:this={addButtonHost}>
+                    <Button size="mini" disabled={editing !== null} onclick={startAdding}
+                        >{tString('settings.openRules.add')}</Button
+                    >
                 </div>
-                <div class="rule-app">
-                    <AppChoiceSelect
-                        choice={draftApp}
-                        onChoose={(next) => {
-                            draftApp = next
-                            hint = null
-                        }}
-                        ariaLabel={tString('settings.openRules.newAppLabel')}
-                        checkingLabel={chooseApp}
-                        pickerTitle={tString('settings.openRules.chooseAppTitle')}
-                        {listApps}
-                        {itemsFor}
-                        {selectedIn}
-                    />
-                </div>
-                <Button size="mini" variant="primary" onclick={addRule}>{tString('settings.openRules.add')}</Button>
-            </div>
-            {#if hint !== null}
-                <p class="add-hint" role="status">
-                    {hint === 'extension'
-                        ? tString('settings.openRules.hintExtension')
-                        : tString('settings.openRules.hintApp')}
-                </p>
             {/if}
-        </div>
+        {/if}
+        <LiveAnnouncer bind:this={announcer} />
     </SectionCard>
 {/if}
 
 <style>
-    .open-rules {
-        padding: var(--spacing-sm) 0;
-    }
-
-    .rules-help,
-    .rules-empty,
-    .add-hint {
+    .rules-intro {
         margin: 0 0 var(--spacing-sm);
         color: var(--color-text-secondary);
-        font-size: var(--font-size-sm);
     }
 
-    .add-hint {
-        margin: var(--spacing-xs) 0 0;
+    .rules-empty {
+        margin: 0 0 var(--spacing-sm);
     }
 
     .rules-list {
+        list-style: none;
         margin: 0 0 var(--spacing-sm);
         padding: 0;
-        list-style: none;
-    }
-
-    .rule-row,
-    .add-rule {
-        display: flex;
-        align-items: center;
-        gap: var(--spacing-md);
     }
 
     .rule-row {
+        display: flex;
+        align-items: center;
+        gap: var(--spacing-sm);
         padding: var(--spacing-xs) 0;
+        border-bottom: 1px solid var(--color-border-subtle);
     }
 
-    .rule-extension {
-        min-width: 4.5rem;
-        font-family: var(--font-mono);
-        color: var(--color-text-primary);
+    .rule-row:last-child {
+        border-bottom: none;
     }
 
-    .add-extension {
-        min-width: 4.5rem;
-        max-width: 8rem;
+    .rule-row.editing {
+        display: block;
+    }
+
+    .rule-icon {
+        display: flex;
+        flex: none;
+        align-items: center;
+        justify-content: center;
+        width: var(--spacing-xl);
+        height: var(--spacing-xl);
+        color: var(--color-text-tertiary);
+    }
+
+    .rule-icon img {
+        width: 100%;
+        height: 100%;
+    }
+
+    .rule-text {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        min-width: 0;
     }
 
     .rule-app {
-        flex: 1;
-        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .rule-missing {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--spacing-xxs);
+        color: var(--color-warning-text);
+    }
+
+    .rule-actions {
+        display: flex;
+        flex: none;
+        gap: var(--spacing-xs);
+    }
+
+    .rules-add {
+        display: flex;
     }
 </style>

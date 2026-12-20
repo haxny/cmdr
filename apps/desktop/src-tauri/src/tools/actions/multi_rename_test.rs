@@ -15,7 +15,7 @@ fn file(name: &str) -> FileEntry {
         size: Some(100),
         modified_at: Some(1_781_557_809),
         inode: Some(7),
-        ..FileEntry::new(name.to_string(), format!("{DIR}/{name}"), false, false)
+        ..FileEntry::test_row(name, format!("{DIR}/{name}"), false, false)
     }
 }
 
@@ -25,7 +25,7 @@ fn preview_of(params: Value, folder: &[FileEntry], batch: &[&str]) -> Vec<Previe
     let names: Vec<String> = batch.iter().map(|s| (*s).to_string()).collect();
     preview_names(
         &compiled,
-        Path::new(DIR),
+        &cmdr_operations::testing::app_path_buf(DIR),
         NameRules::POSIX,
         &names,
         folder,
@@ -186,7 +186,7 @@ fn media_fields_answer_what_a_contents_tool_answers() {
 #[test]
 fn a_dry_run_pages_the_preview_and_counts_every_row() {
     let folder: Vec<FileEntry> = (1..=5).map(|i| file(&format!("img{i}.jpg"))).collect();
-    let batch: Vec<String> = folder.iter().map(|f| f.name.clone()).collect();
+    let batch: Vec<String> = folder.iter().map(|f| f.name.wire().into_owned()).collect();
     let batch: Vec<&str> = batch.iter().map(String::as_str).collect();
     let rows = preview_of(json!({ "nameMask": "trip_[C]" }), &folder, &batch);
 
@@ -251,7 +251,7 @@ fn a_proposal_stages_the_ready_rows_as_one_pending_rename_group() {
     let stored = get_group(&conn, group_id).expect("read").expect("group exists");
     assert_eq!(stored.verb, ProposalVerb::Rename);
     assert_eq!(stored.status, ProposalStatus::Pending);
-    assert_eq!(stored.destination.as_ref().map(|p| p.as_str()), Some(DIR));
+    assert_eq!(stored.destination.as_ref().map(|p| p.wire()).as_deref(), Some(DIR));
     assert_eq!(stored.display_name, "Rename two files in lisbon");
 
     let ops = page_ops(&conn, group_id, 100, 0).expect("ops");
@@ -340,15 +340,15 @@ mod media {
         let entries = list_directory_core(&dir, &crate::listing_host::backends::AppListings).expect("the dir lists");
         let listing = TestListing::new()
             .volume("root")
-            .path(crate::test_support::native_app_path(&dir).as_str())
+            .path(&*crate::test_support::native_app_path(&dir).wire())
             .entries(entries.clone())
             .insert(crate::listing_host::listings(), tag);
         (dir, entries, listing)
     }
 
     /// A scratch folder's native path as the app path a pane shows it at.
-    fn as_app(dir: &Path) -> AppPathBuf {
-        AppPathBuf::from_native_unicode(dir).expect("a scratch folder is plain text")
+    fn as_app(dir: &std::path::Path) -> AppPathBuf {
+        AppPathBuf::from_native(dir).expect("a scratch folder is plain text")
     }
 
     /// Which files a reader was handed.
@@ -398,7 +398,7 @@ mod media {
 
     /// The folder's files in the listing's order, which is the order a sheet over every row renames in.
     fn names(entries: &[FileEntry]) -> Vec<String> {
-        entries.iter().map(|e| e.name.clone()).collect()
+        entries.iter().map(|e| e.name.wire().into_owned()).collect()
     }
 
     fn specs() -> Vec<MultiRenameSpec> {
@@ -450,7 +450,7 @@ mod media {
             let compiled = compile(&spec).expect("compiles");
             let ours = preview(
                 &compiled,
-                &dir,
+                &cmdr_operations::testing::app_path_of(&dir),
                 NameRules::POSIX,
                 &names(&entries),
                 &entries,
@@ -465,7 +465,7 @@ mod media {
         let compiled = compile(&specs()[0]).expect("compiles");
         let rows = preview(
             &compiled,
-            &dir,
+            &cmdr_operations::testing::app_path_of(&dir),
             NameRules::POSIX,
             &names(&entries),
             &entries,
@@ -492,7 +492,7 @@ mod media {
     async fn an_open_sheets_reads_are_reused_rather_than_read_again() {
         let (dir, entries, listing) = folder("mcp-rename-media-reuse", &FILES);
         let sheet = read_sheet(&listing, loader(&Calls::default(), facts)).await;
-        let open = app_multi_rename().media_over("root", &dir);
+        let open = app_multi_rename().media_over("root", &cmdr_operations::testing::app_path_of(&dir));
         assert_eq!(open.len(), 1, "the sheet's session is over this folder");
 
         let calls = Calls::default();
@@ -513,7 +513,7 @@ mod media {
         assert_eq!(
             preview(
                 &compiled,
-                &dir,
+                &cmdr_operations::testing::app_path_of(&dir),
                 NameRules::POSIX,
                 &names(&entries),
                 &entries,
@@ -599,7 +599,7 @@ mod media {
         assert_eq!(refused.take(), vec![Protected::PrivateKey]);
         let rows = preview(
             &title_mask(),
-            &dir,
+            &cmdr_operations::testing::app_path_of(&dir),
             NameRules::POSIX,
             &names(&entries),
             &entries,
@@ -619,7 +619,7 @@ mod media {
     async fn an_open_sheets_answer_holding_a_private_key_is_not_taken() {
         let (dir, entries, listing) = folder("mcp-rename-key-sheet", &["song.mp3"]);
         let sheet = read_sheet(&listing, loader(&Calls::default(), keyed_title)).await;
-        let open = app_multi_rename().media_over("root", &dir);
+        let open = app_multi_rename().media_over("root", &cmdr_operations::testing::app_path_of(&dir));
         assert_eq!(open.len(), 1, "the sheet's session is over this folder");
         let refused = RefusedReads::default();
 
@@ -637,7 +637,7 @@ mod media {
         assert_eq!(refused.take(), vec![Protected::PrivateKey]);
         let rows = preview(
             &title_mask(),
-            &dir,
+            &cmdr_operations::testing::app_path_of(&dir),
             NameRules::POSIX,
             &names(&entries),
             &entries,
@@ -657,7 +657,7 @@ mod media {
         let entries = list_directory_core(&folder, &crate::listing_host::backends::AppListings).expect("the dir lists");
         let listing = TestListing::new()
             .volume("root")
-            .path(crate::test_support::native_app_path(&folder).as_str())
+            .path(&*crate::test_support::native_app_path(&folder).wire())
             .entries(entries.clone())
             .insert(crate::listing_host::listings(), tag);
         (folder, entries, listing)
@@ -696,7 +696,7 @@ mod media {
         assert_eq!(refused.take(), vec![Protected::Credentials]);
         let rows = preview(
             &title_mask(),
-            &folder,
+            &cmdr_operations::testing::app_path_of(&folder),
             NameRules::POSIX,
             &names(&entries),
             &entries,
@@ -746,7 +746,7 @@ mod media {
         let dir = TestDir::new("mcp-rename-gate-sheet");
         let (folder, entries, listing) = protected_folder(&dir, "mcp-rename-gate-sheet", &["song.mp3"]);
         let sheet = read_sheet(&listing, loader(&Calls::default(), facts)).await;
-        let open = app_multi_rename().media_over("root", &folder);
+        let open = app_multi_rename().media_over("root", &cmdr_operations::testing::app_path_of(&folder));
         assert_eq!(open.len(), 1, "the sheet's session is over this folder");
         let calls = Calls::default();
         let refused = RefusedReads::default();
@@ -765,7 +765,7 @@ mod media {
         assert_eq!(refused.take(), vec![Protected::Credentials]);
         let rows = preview(
             &title_mask(),
-            &folder,
+            &cmdr_operations::testing::app_path_of(&folder),
             NameRules::POSIX,
             &names(&entries),
             &entries,
@@ -838,13 +838,13 @@ mod media {
         let app = tauri::test::mock_app();
         let store = PaneStateStore::new();
         store.set_left(PaneState {
-            path: as_app(&dir).into_string(),
+            path: as_app(&dir).wire().into_owned(),
             volume_id: Some("root".to_string()),
             files: ["photo.jpg", "song.mp3"]
                 .iter()
                 .map(|name| PaneFileEntry {
                     name: name.to_string(),
-                    path: as_app(&dir.join(name)).into_string(),
+                    path: as_app(&dir.join(name)).wire().into_owned(),
                     ..PaneFileEntry::default()
                 })
                 .collect(),

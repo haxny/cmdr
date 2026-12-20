@@ -23,7 +23,10 @@ pub(super) fn make_state(engine: &TestOperations) -> Arc<WriteOperationState> {
 }
 
 pub(super) fn paths(names: &[&str]) -> Vec<PathBuf> {
-    names.iter().map(PathBuf::from).collect()
+    names
+        .iter()
+        .map(|text| crate::testing::start_native_text(text))
+        .collect()
 }
 
 pub(super) fn copy_config() -> DriverConfig {
@@ -82,7 +85,7 @@ impl TestPath for Path {
 
 impl TestPath for AppPath {
     fn test_path(&self) -> PathBuf {
-        crate::testing::engine_path_of(self)
+        crate::testing::start_native_of(self)
     }
 }
 

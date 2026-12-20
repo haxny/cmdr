@@ -14,6 +14,8 @@ model. A host builds one `Viewer` over its `host::ViewerHost`: the desktop app
   (tail mode, native only), `source.rs` + `volume_source.rs` under `origin.rs`: one held handle per session, ❌ never
   `File::open` per fetch (#303, `DETAILS.md` § "Byte sources").
 - Media: `content_kind.rs`, `media*.rs`. Markdown: `markdown_*.rs`, where ammonia's allowlist is the XSS boundary.
+  `compare/`: Compare by content (native only): segments over each side's rows and the aligned rows (`layout.rs`);
+  `diff.rs` alone names `similar` (`DETAILS.md` § "Compare by content").
 - Seams (`DETAILS.md` § "Host seams"): `host/`, `worker.rs` (every job), `bridge.rs` (every async call),
   `media_serve.rs`. `testing.rs`: the shared test viewer.
 
@@ -41,6 +43,8 @@ model. A host builds one `Viewer` over its `host::ViewerHost`: the desktop app
 - **Cancellation is per-read / per-search, never session-wide**, checked inside the per-row loop.
 - **`write_range_to_file` streams; `read_range` buffers** (1 MiB chunks under a stall watch, ❌ never `read_range` +
   `fs::write`).
+- **A session opens by `AppPath`**, read by the host at its edge; ❌ never app text as `std::path` here. It crosses to
+  the OS only in `origin::open_local_for_viewer`. `DETAILS.md` § "App paths in, native paths only at the OS".
 - **Never `std::fs`-open a path the OS can't open** (routed, or `paths_are_os_visible()` false): `open_session` asks the
   host's `pulls` after `volume_source`. **Media classifies through the session's `OpenedFile`**, ❌ never a backend
   check.

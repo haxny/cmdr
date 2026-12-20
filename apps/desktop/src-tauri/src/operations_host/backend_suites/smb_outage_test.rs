@@ -27,9 +27,9 @@
 #[path = "outage_cell_test_support.rs"]
 mod outage_cell_test_support;
 
+use super::network_transfer_test_support::place_on;
 use super::outage_proxy_test_support::OutageProxy;
 use super::smb_test_support::*;
-use cmdr_fs::app_path::AppPath;
 use outage_cell_test_support::{ProgressTap, capture_warnings, explained, stall_report};
 
 use crate::test_support::{wait_until_async, wait_until_async_while_moving};
@@ -239,8 +239,8 @@ async fn copy_through_a_cut(conflict_resolution: ConflictResolution) {
             sink,
             op_id.as_str(),
             &copy_state,
-            source,
-            &cmdr_operations::testing::app_paths_of(&[PathBuf::from("batch")]),
+            Arc::clone(&source),
+            &[place_on(source.as_ref(), Path::new("batch"))],
             through_proxy,
             &cmdr_operations::testing::app_path_of(&dest_path),
             &VolumeCopyConfig {
@@ -295,7 +295,7 @@ async fn copy_through_a_cut(conflict_resolution: ConflictResolution) {
     for index in 0..FILE_COUNT {
         let path = PathBuf::from(&base).join("batch").join(format!("f-{index:02}.bin"));
         assert_eq!(
-            hash_volume_file(&*direct, &path).await,
+            hash_volume_file(&*direct, &place_on(&*direct, &path)).await,
             hash_bytes(&content(index)),
             "{} must land byte-exact",
             path.display()
@@ -309,7 +309,7 @@ async fn copy_through_a_cut(conflict_resolution: ConflictResolution) {
         .await
         .expect("the destination folder")
         .into_iter()
-        .map(|entry| entry.name)
+        .map(|entry| entry.name.wire().into_owned())
         .filter(|name| name.contains(".cmdr-tmp-") || name.contains("(recovered)"))
         .collect();
     assert!(
@@ -402,8 +402,8 @@ async fn smb_integration_a_cancel_while_the_share_is_out_reports_at_once_and_rem
             sink,
             op_id.as_str(),
             &copy_state,
-            source,
-            &cmdr_operations::testing::app_paths_of(&[PathBuf::from("big.bin")]),
+            Arc::clone(&source),
+            &[place_on(source.as_ref(), Path::new("big.bin"))],
             dest,
             &cmdr_operations::testing::app_path_of(&dest_path),
             &VolumeCopyConfig {
@@ -584,7 +584,7 @@ impl FlakyShare {
             return false;
         }
         share
-            .get_metadata(&AppPath::legacy_unchecked(Path::new("sample.txt")))
+            .get_metadata(&place_on(share, Path::new("sample.txt")))
             .await
             .is_ok()
     }
@@ -815,8 +815,8 @@ async fn smb_integration_an_overwrite_copy_rides_out_a_share_that_keeps_going_aw
             sink,
             op_id.as_str(),
             &copy_state,
-            source,
-            &cmdr_operations::testing::app_paths_of(&[PathBuf::from("batch")]),
+            Arc::clone(&source),
+            &[place_on(source.as_ref(), Path::new("batch"))],
             dest,
             &cmdr_operations::testing::app_path_of(&dest_path),
             &VolumeCopyConfig {
@@ -903,7 +903,7 @@ async fn names_in(share: &SmbVolume, folder: &Path) -> Result<Vec<String>, Volum
         .list_directory(&cmdr_operations::testing::app_path_of(folder), None)
         .await?
         .into_iter()
-        .map(|entry| entry.name)
+        .map(|entry| entry.name.wire().into_owned())
         .collect())
 }
 
@@ -922,11 +922,11 @@ async fn hash_of(share: &SmbVolume, path: &Path) -> Result<[u8; 32], VolumeError
 /// The `.cmdr-tmp-*` names in `dir` on the share, read through `volume`.
 async fn temps_in(volume: &SmbVolume, dir: &str) -> Vec<String> {
     volume
-        .list_directory(&cmdr_operations::testing::app_path_of(Path::new(dir)), None)
+        .list_directory(&app_at(volume.root(), dir), None)
         .await
         .expect("the destination folder")
         .into_iter()
-        .map(|entry| entry.name)
+        .map(|entry| entry.name.wire().into_owned())
         .filter(|name| name.contains(".cmdr-tmp-"))
         .collect()
 }
@@ -1001,8 +1001,8 @@ async fn smb_integration_a_download_carries_on_after_a_long_outage_instead_of_st
             &copy_state,
             share,
             &cmdr_operations::testing::app_paths_of(&[source]),
-            disk,
-            &cmdr_operations::testing::app_path_of(Path::new("")),
+            Arc::clone(&disk),
+            &place_on(disk.as_ref(), Path::new("")),
             &VolumeCopyConfig {
                 progress_interval_ms: 0,
                 ..VolumeCopyConfig::default()
@@ -1110,8 +1110,8 @@ async fn smb_integration_an_upload_carries_on_after_a_long_outage_instead_of_sta
             sink,
             op_id.as_str(),
             &copy_state,
-            disk,
-            &cmdr_operations::testing::app_paths_of(&[PathBuf::from("big.bin")]),
+            Arc::clone(&disk),
+            &[place_on(disk.as_ref(), Path::new("big.bin"))],
             share,
             &cmdr_operations::testing::app_path_of(&dest),
             &VolumeCopyConfig {
@@ -1140,7 +1140,7 @@ async fn smb_integration_an_upload_carries_on_after_a_long_outage_instead_of_sta
 
     let landed = PathBuf::from(&base).join("big.bin");
     assert_eq!(
-        hash_volume_file(&*direct, &landed).await,
+        hash_volume_file(&*direct, &place_on(&*direct, &landed)).await,
         hash_bytes(&data),
         "the upload lands byte for byte"
     );

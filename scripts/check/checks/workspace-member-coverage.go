@@ -37,14 +37,15 @@ type ScannerJurisdiction struct {
 // rustScannerJurisdictions is the single declaration of which members each Rust
 // source scanner reaches. Adding a scanner without an entry fails this check.
 var rustScannerJurisdictions = map[string]ScannerJurisdiction{
-	"desktop-rust-lock-poison":            {Kinds: []MemberKind{KindApp, KindTool}},
-	"desktop-rust-app-path-std-bridge":    {Kinds: []MemberKind{KindApp, KindTool}},
-	"desktop-rust-platform-cfg-placement": {Kinds: []MemberKind{KindApp, KindTool}},
-	"desktop-rust-os-test-gate-reason":    {Kinds: []MemberKind{KindApp, KindTool}},
-	"desktop-rust-log-private-values":     {Kinds: []MemberKind{KindApp, KindTool}},
-	"desktop-rust-error-string-match":     {Kinds: []MemberKind{KindApp, KindTool}},
-	"desktop-rust-test-sleep":             {Kinds: []MemberKind{KindApp, KindTool}},
-	"desktop-rust-fixed-temp-dir":         {Kinds: []MemberKind{KindApp, KindTool}},
+	"desktop-rust-lock-poison":              {Kinds: []MemberKind{KindApp, KindTool}},
+	"desktop-rust-app-path-std-bridge":      {Kinds: []MemberKind{KindApp, KindTool}},
+	"desktop-rust-app-path-native-crossing": {Kinds: []MemberKind{KindApp, KindTool}},
+	"desktop-rust-platform-cfg-placement":   {Kinds: []MemberKind{KindApp, KindTool}},
+	"desktop-rust-os-test-gate-reason":      {Kinds: []MemberKind{KindApp, KindTool}},
+	"desktop-rust-log-private-values":       {Kinds: []MemberKind{KindApp, KindTool}},
+	"desktop-rust-error-string-match":       {Kinds: []MemberKind{KindApp, KindTool}},
+	"desktop-rust-test-sleep":               {Kinds: []MemberKind{KindApp, KindTool}},
+	"desktop-rust-fixed-temp-dir":           {Kinds: []MemberKind{KindApp, KindTool}},
 	"desktop-rust-no-hand-rolled-fixture": {
 		Kinds: []MemberKind{KindApp, KindTool},
 		Why:   "a test that hand-builds a cross-boundary scan type is the same mistake wherever it lives",
@@ -108,6 +109,7 @@ var rustCargoLanes = map[string]string{
 	"desktop-rust-rustfmt":              "`cargo fmt --all`",
 	"desktop-rust-clippy":               "`--workspace` via CargoSelectionArgs",
 	"desktop-rust-clippy-mimalloc":      "`--workspace` via CargoSelectionArgs, with `cmdr/mimalloc` in a private target dir",
+	"desktop-rust-clippy-e2e-features":  "`-p cmdr` with the app's E2E features, in a private target dir; the default clippy lane already sweeps the workspace, and only the app crate's feature-gated code is new here",
 	"desktop-rust-windows-breaks":       "`-p` each member that builds on Linux but isn't declared for Windows, in one `--keep-going` check; the complement of what `desktop-rust-clippy` selects on a Windows host, and a report, not a sweep",
 	"desktop-rust-rustdoc":              "every first-party member named explicitly; the vendored fork is skipped, since `--all-features` turns on two mutually exclusive arms there",
 	"desktop-rust-cargo-deny":           "reads the whole `cargo metadata` graph from the workspace root",
@@ -163,6 +165,7 @@ var rustMetaChecks = map[string]string{
 	"desktop-rust-vendor-patch-applied":    "it reads the root manifest's `[patch.crates-io]` and `Cargo.lock`, which describe the resolved dependency graph rather than any member's sources",
 	"desktop-rust-fuzz-lock-in-step":       "it compares two lockfiles (`Cargo.lock` and `fuzz/Cargo.lock`), which describe resolved dependency graphs rather than any member's sources",
 	"desktop-finder-extension-compile":     "it compiles the Swift Finder extension, which sits outside the Cargo workspace; it reaches no member",
+	"desktop-rust-app-path-text-exit-ban":  "it reads the `clippy.toml` files, which configure the lint rather than hold any member's sources",
 }
 
 // rustCheckClassification is the partition of the Rust checks: each is a cargo

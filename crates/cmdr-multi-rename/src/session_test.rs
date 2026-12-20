@@ -6,15 +6,16 @@ fn session(last_used: Instant) -> Session {
     Session {
         listing_id: String::new(),
         volume_id: "root".to_string(),
-        dir: PathBuf::new(),
+        folder: cmdr_fs::app_path!("/").to_owned(),
         name_rules: NameRules::POSIX,
+        namer: cmdr_fs::app_path::Namer::HOST,
         names: Vec::new().into(),
         edits: Arc::default(),
         written: None,
         next_preview: 1,
         latest: None,
         last_used,
-        media: Arc::new(SessionMedia::seed("", PathBuf::new(), &[], &[])),
+        media: Arc::new(SessionMedia::seed("", cmdr_fs::app_path!("/").to_owned(), &[], &[])),
         held: false,
     }
 }

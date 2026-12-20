@@ -6,7 +6,7 @@ use std::path::Path;
 
 use cmdr_fs::app_path::{AppPath, PathFlavor};
 
-use super::{bridge_split, journal_split, journal_split_app_as};
+use super::{journal_split, journal_split_app_as, std_split, text_split};
 
 /// What the store keeps of a split: the folder's names (it interns by `/`, empty
 /// names dropped, `store/dirs.rs`), whether it hangs off `/`, and the leaf name.
@@ -15,10 +15,11 @@ fn as_interned((dir, name): (String, String)) -> (bool, Vec<String>, String) {
     (dir.starts_with('/'), names, name)
 }
 
-/// Every shape a macOS or Linux build journaled stores exactly what it always did:
-/// a plain path's text is its app text, and anything the native door refuses (an
-/// escape-range code point, `..`, relative text) or skips (a remote volume's
-/// `scheme://`) keeps the old split. On Windows none of these is a native path, so
+/// Every shape a macOS or Linux build journaled with Unicode names stores exactly what it
+/// always did: a plain path's text is its app text, and anything the native door refuses
+/// (`..`, relative text) or skips (a remote volume's `scheme://`) keeps the old split. A name
+/// holding an escape-range code point is stored by its escape now
+/// (`a_name_holding_an_escape_range_code_point_is_stored_by_its_escape`). On Windows none of these is a native path, so
 /// each keeps the old split there too.
 #[test]
 fn every_posix_row_stores_what_it_always_did() {
@@ -28,7 +29,6 @@ fn every_posix_row_stores_what_it_always_did() {
         "/",
         "/folder with spaces/naïve café.txt",
         "/nfd/cafe\u{301}.txt",
-        "/x/caf\u{10FEE9}.txt",
         "/trailing/slash/",
         "//leading/double",
         "/inner//double/a.txt",
@@ -50,7 +50,7 @@ fn every_posix_row_stores_what_it_always_did() {
         let path = Path::new(text);
         assert_eq!(
             as_interned(journal_split(path)),
-            as_interned(bridge_split(path)),
+            as_interned(std_split(path)),
             "{text:?}"
         );
     }
@@ -59,15 +59,10 @@ fn every_posix_row_stores_what_it_always_did() {
         "/Users/test_user_1/a.txt",
         "/a.txt",
         "/",
-        "/x/caf\u{10FEE9}.txt",
         "/trailing/slash/",
         "/a/../b.txt",
     ] {
-        assert_eq!(
-            journal_split(Path::new(text)),
-            bridge_split(Path::new(text)),
-            "{text:?}"
-        );
+        assert_eq!(journal_split(Path::new(text)), std_split(Path::new(text)), "{text:?}");
     }
 }
 
@@ -78,20 +73,36 @@ fn every_posix_row_stores_what_it_always_did() {
 fn a_posix_name_holding_a_backslash_stays_one_name() {
     let path = Path::new(r"/x\y/a\b.txt");
     assert_eq!(journal_split(path), (r"/x\y".to_owned(), r"a\b.txt".to_owned()));
-    assert_eq!(journal_split(path), bridge_split(path));
+    assert_eq!(journal_split(path), std_split(path));
 }
 
-/// A Linux name that isn't UTF-8 keeps today's lossy row until 10f escapes it.
+/// A Linux name that isn't UTF-8 is stored by its escape (one byte escape per rejected byte),
+/// so the journal names that file losslessly, ❌ never the lossy look-alike the row held
+/// before escapes went live (the lossless-name change, #1236).
 #[cfg(unix)] // a non-UTF-8 name: Windows `OsStr`s are UTF-16
 #[test]
-fn a_name_that_is_not_utf8_keeps_its_lossy_row() {
+fn a_name_that_is_not_utf8_is_stored_by_its_escape() {
     use std::os::unix::ffi::OsStrExt;
     let path = Path::new(std::ffi::OsStr::from_bytes(b"/x/caf\xe9/d\xe9.txt"));
-    assert_eq!(journal_split(path), bridge_split(path));
     assert_eq!(
         journal_split(path),
-        ("/x/caf\u{FFFD}".to_owned(), "d\u{FFFD}.txt".to_owned())
+        ("/x/caf\u{10FEE9}".to_owned(), "d\u{10FEE9}.txt".to_owned())
     );
+}
+
+/// A name holding an escape-range code point is stored by its escape, each of the code
+/// point's UTF-8 bytes escaped as literal, so reading the row back names that literal
+/// name, ❌ never the byte the code point stands for as an escape.
+#[cfg(unix)] // the byte alphabet
+#[test]
+fn a_name_holding_an_escape_range_code_point_is_stored_by_its_escape() {
+    let path = Path::new("/x/caf\u{10FEE9}.txt");
+    let spelled = cmdr_fs::app_path::AppNameBuf::from_native_os(std::ffi::OsStr::new("caf\u{10FEE9}.txt"))
+        .expect("one plain name")
+        .wire()
+        .into_owned();
+    assert_ne!(spelled, "caf\u{10FEE9}.txt");
+    assert_eq!(journal_split(path), ("/x".to_owned(), spelled));
 }
 
 /// On Windows a native end stores its APP text, `/` between names, so the store
@@ -121,7 +132,7 @@ fn a_windows_native_end_stores_its_app_text() {
         let expected = if cfg!(windows) {
             (dir.to_owned(), name.to_owned())
         } else {
-            bridge_split(path)
+            std_split(path)
         };
         assert_eq!(journal_split(path), expected, "{native:?}");
     }
@@ -146,7 +157,7 @@ fn a_volume_path_joined_with_backslashes_on_windows_stores_its_folders() {
         let expected = if cfg!(windows) {
             (dir.to_owned(), name.to_owned())
         } else {
-            bridge_split(path)
+            std_split(path)
         };
         assert_eq!(journal_split(path), expected, "{text:?}");
     }
@@ -176,5 +187,28 @@ fn a_typed_end_keeps_a_backslash_name_whole() {
                 "{text:?}"
             );
         }
+    }
+}
+
+/// A typed end with no native split (a remote volume's `scheme://` path, a row spelling) splits
+/// by text exactly as its POSIX `std::path` value split: the rows it journaled keep every byte.
+#[test]
+#[cfg(unix)]
+fn a_text_split_is_the_posix_path_split() {
+    for text in [
+        "sftp://test_user_1@testnas.local:22/share/a.txt",
+        "sftp://testnas.local",
+        "sftp://testnas.local/",
+        "smb://testnas.local/share/a.txt",
+        "mtp://12345678/65537/DCIM/a.jpg",
+        "/a.txt",
+        "/",
+        "//leading/double",
+        "/inner//double/a.txt",
+        "relative/a.txt",
+        "a.txt",
+        r"/x/a\b.txt",
+    ] {
+        assert_eq!(text_split(text), std_split(Path::new(text)), "{text:?}");
     }
 }

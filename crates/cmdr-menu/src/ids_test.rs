@@ -148,7 +148,7 @@ fn test_command_id_to_menu_id_roundtrip() {
         "file.rename",
         "file.multiRename",
         "file.editTags",
-        "sync.openDialog",
+        "file.synchronizeFolders",
         "file.edit",
         "file.view",
         "file.copy",

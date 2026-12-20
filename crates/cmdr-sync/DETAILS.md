@@ -1,345 +1,315 @@
 # cmdr-sync details
 
-## classify (compare.rs)
+Total Commander's "Synchronize dirs" for Cmdr, phase 1 of #871: compare-only, both ways, update →, and mirror →; compare
+by date and size, size only, or content; saved presets. Out of scope: a two-way sync with a baseline, text and hex
+diffs, and keeping old versions.
 
-Mode-independent; `left` and `right` are `Option<&EntryFacts>`.
+## Data flow
 
-| Situation                            | Category                                                 | Rung          |
-| ------------------------------------ | -------------------------------------------------------- | ------------- |
-| One side only                        | `LeftOnly` / `RightOnly`                                 | `Presence`    |
-| Kinds differ (file, folder, symlink) | `TypeClash`                                              | `Presence`    |
-| Two folders                          | `Equal`                                                  | `Presence`    |
-| `SizeOnly`, or `ignore_date`         | `Equal` / `Different` by size; unknown size is `Unknown` | `SizeOnly`    |
-| `DateAndSize`, a time missing        | sizes decide as above, never `Newer*`                    | `SizeOnly`    |
-| `DateAndSize`, dates differ          | `NewerLeft` / `NewerRight`                               | `SizeAndTime` |
-| `DateAndSize`, dates equal           | `Equal` (sizes match or unknown), else `Different`       | `SizeAndTime` |
-| `Content`, two symlinks              | as `DateAndSize` (a link's bytes are never read)         | as there      |
-| `Content`, sizes known and unequal   | as `DateAndSize`                                         | as there      |
-| `Content`, sizes known and equal     | per `ContentState`, see below                            | `Content`     |
+1. **Walk** (`walk.rs`, host): both roots at once, into one `SyncTree` per side.
+2. **Classify** (`classify.rs`): pair the trees by name into `SyncPairs`, one `Verdict` per row. With
+   `CompareBy::Content`, rows whose sizes match start `ContentPending`, and the content pass (`content.rs`, host)
+   settles each with a `ContentOutcome`.
+3. **Plan** (`plan.rs`): the `SyncMode` gives each row its `default_action`; the user's changes set `action`.
+4. **Guard** (`guards.rs`): the plan and each side's `SideFacts` give a `GuardOutcome`. Refusals stop the run; warnings
+   are groups in the confirmation.
+5. **Run**: the write engine's compound `Sync` operation takes the plan: file deletes, then folders only once empty
+   (deepest first), then copies, re-checking each source and target just before it acts. A run never deletes recursively
+   (§ "Decisions").
 
-With equal known sizes, `Content` maps `Same` to `Equal`, `Differs` to the newer side by date (`Different` under
-`ignore_date` or equal dates), and `NotAsked`, `Pending`, `Unreadable` to `Unknown`. `same_size` on the verdict says
-whether both sizes are known and equal.
+Changing `subfolders` or `include_hidden` re-walks; every other option re-classifies the trees in hand, and changing the
+mode only re-plans. The contract each step keeps is its module's doc comment, the one place it's written.
 
-Dates are equal when `|left - (right + right_offset_secs)| <= tolerance_secs`, or when `ignore_hour_shift` is on and the
-gap is exactly 3600 s (the FAT/exFAT daylight-saving shift). `widened_for` raises the tolerance to the coarser side's
-`mtime_precision_secs`.
+## Memory layout
 
-Folder-versus-folder is `Equal` here: contents are the scanner's business. A symlink compares by its own listing facts.
-⇧F2 forces `kind: File` on both sides so a symlink beside a file keeps its old date comparison.
+A sync can hold two trees of 1M+ entries each, plus a row per pair, for as long as the dialog is open.
 
-## Backend facts (caps.rs)
+- **`SyncTree`** is two parallel `Vec`s: the `SyncNode`s (name, kind, size, time; 64 bytes plus the name) and their
+  links (parent, first child, child count, `ChildState`, and the `left_out` flag in the padding; 16 bytes, which a
+  `const` assertion holds). A parallel `Vec` rather than one struct, so `node(id)` hands out a plain `&SyncNode`.
+- **A folder's children are one contiguous id run** (`NodeRange`), so a node needs no child list of its own and
+  `children()` allocates nothing. The price: a folder's listing lands in ONE `add_children` call, and a second is
+  refused (`TreeBuildError::AlreadyListed`). Concurrent listings each land as one call, in any order, on one builder.
+- **Ids are a `NonZeroU32` holding the index plus one**, so `Option<NodeId>` and `Option<ItemId>` are four bytes and a
+  tree caps at `u32::MAX` entries (refused as `TooLarge`, never wrapped).
+- **A pair row (`SyncItem`) is 16 bytes**: its parent row, its left and right node, the verdict, the times' order
+  (`time_order`, an `Option<Ordering>` in the byte the padding had), and both actions. Its path isn't stored: its name
+  is its node's, the folders above it are its parent rows', and each side's real spelling comes from that side's tree,
+  since a folded match pairs `Report` with `REPORT`. A `Vec<String>` per row would cost more than the row and the node
+  together.
+- **Rows are in depth-first pre-order**, so a folder's subtree is one contiguous run: a grid collapses a folder by
+  skipping a run, and the run deletes or copies a whole one-sided folder at once.
 
-| Backend                                              | Case sensitive                            | mtime step           |
-| ---------------------------------------------------- | ----------------------------------------- | -------------------- |
-| `Local`                                              | no on macOS (APFS default), yes elsewhere | 1 s                  |
-| `Smb`, `Mtp`, `Adb`                                  | no                                        | 1 s                  |
-| `Sftp`, `Webdav`, `S3`, `Nfs`, `GitPortal`, `Restic` | yes                                       | 1 s                  |
-| `Archive`                                            | yes                                       | 2 s (zip's DOS time) |
+Rejected: a `FileEntry` per node (hundreds of bytes each, and fields a comparison never reads), and a name pool behind
+`(offset, len)`, which saves roughly 16 bytes a node but makes `node()` return a view type instead of a reference.
 
-(Derived from each backend's server or format semantics, not measured on a device; the per-backend `Volume` impls are
-the anchor. `FileEntry::modified_at` is whole seconds everywhere, so 1 s is the floor.) `can_read_content` is
-`supports_export()`.
+## Decisions
 
-## Decision: no `cmdr-operations` dependency
+- **Decision/Why: a run never deletes recursively.** It deletes only the files (and symlinks) the person reviewed, each
+  re-checked against its own expectation right before, then removes folders bottom-up and only when empty (a
+  non-recursive delete). A folder still holding anything stays and is reported kept, not failed: hidden entries or OS
+  junk the walk left out, a file that appeared after the review, a skipped child, a changed file the run left. A type
+  replacement follows the same rule: the folder side goes by it, and the copy runs only if the place is then actually
+  empty. Why: every recursive delete acts on entries nobody reviewed (the walk's exclusions never reach the tree, and
+  the world moves between review and run), and "empty, so it goes" is the one folder delete that can't take one. So
+  `plan::acts_whole` never answers for a delete; it still decides a COPY (a whole-folder copy of a reviewed one-sided
+  tree only adds, since the copy engine merges and never deletes), and refuses one over a folder that left entries out.
+  The run's half: `crates/cmdr-operations/DETAILS.md` § "Synchronize".
+- **Its own crate**, not a module of `cmdr-listing`: ⇧F2 needs only the classification, and the walk, content
+  comparison, and presets aren't a pane listing's concern. `cmdr-listing` depends on this crate, not the reverse.
+- **Only wire types derive serde and specta**: `NodeKind`, the options, `SyncSide`, `Verdict`, `SyncMode`, `PlanAction`,
+  the guard outcomes, the preset types, and the grid's (`view.rs`). The arenas never cross IPC; the app's session
+  answers windows of rows built from them.
+- **Flat-namespace names**: `bindings.ts` holds every wire type at the top level, so a generic one carries the prefix
+  (`SyncSide`, `SyncWarning`, `SyncRoute`).
+- **Folders are `Equal` when both sides have them**: folder dates can't be set on S3, MTP, WebDAV, or ADB, so comparing
+  them would report differences no run can fix.
+- **Times are seconds, the right side shifted by `time_offset_secs`**, matching `FileEntry::modified_at`. MTP reads a
+  device's clock in the Mac's zone, and FAT stores local time, hence the offset and `ignore_hour_shift`.
 
-`cmdr-listing` must depend on this crate (shared `classify`), and `cmdr-operations`' test build depends on
-`cmdr-listing`. A direct dependency from here on `cmdr-operations` would close a package cycle. The executor runs
-against `SyncEngine` (§ Run), which the app implements over `Operations`. The trait is also what makes the executor
-testable: `execute_fake.rs` records every batch and every broken promise.
+## Classification
 
-## `EntryKey::is_within`
+`classify.rs`; ⇧F2 (`cmdr-listing`'s `compare.rs`) shares `pair_names` and `compare_files`, and its `compare_test.rs`
+oracle pins them.
 
-Inclusive: a key is within itself. Callers that want strict descendants compare for inequality too.
+- **Pairing is ⇧F2's**: the exact spelling first, then a folded match (`fold_name`: NFC and case) only when the key is
+  unique on BOTH sides, so the two directions always agree and `Report` + `report` against `REPORT` pair nothing (a
+  case-sensitive volume holds both; folding can't say which one `REPORT` is). Two passes, exact then folded, so the
+  answer doesn't depend on listing order; a name a broken listing repeats pairs once.
+- **Sibling order is the listings'**: the left's, then the right-only ones in the right's. The walk sorts a listing
+  before `add_children` if the grid wants a display order.
+- **Date and size**: the right time plus `time_offset_secs`; within `tolerance_secs` (or an hour ± it with
+  `ignore_hour_shift`) is the same time, and then the sizes say `Equal` or `Differs`. Times further apart name the newer
+  side whatever the sizes, since a newer time is a fact without them; that's also what ⇧F2 always marked. A time or size
+  the rule needs and lacks is `Unknown`. Size only never names a newer side. Content: equal sizes are `ContentPending`
+  (the content pass settles them), different ones `Differs`; a symlink pair compares by date and size there, since the
+  content pass would read the link's target.
+- **Unread is `Unknown`, all the way down.** A folder whose listing either side failed (or never read: a loop `Descent`
+  refused) is `Unknown`, and so is every row under it, from whichever side was read. ❌ Never `LeftOnly` / `RightOnly`:
+  those plan a mirror's deletes against files nobody saw.
+- **A type conflict whose folder side holds anything unseen** (an unread folder, an entry the filter or `include_hidden`
+  left out, or a folder the walk marked `left_out`) **is `Unknown`, with its subtree.** Replacing it would need the
+  whole folder gone, which a run only does when it's empty.
+- **Hidden** is a leading dot (`cmdr_fs::entry::is_hidden_by_name`), and a hidden folder leaves with its subtree. The
+  walk already drops hidden entries (§ "The walk", which also sees macOS's flag); classify repeats the dot rule so its
+  answer never depends on how the tree was walked.
+- **The filter** (`NameFilter`) is whole-name Total Commander wildcards, `*` and `?`, case- and form-insensitive, `*.*`
+  meaning every name. The frontend splits the Filter field's house syntax (`*.jpg, *.png, !*.tmp`: commas or semicolons
+  between patterns, `!` to leave out, as the Search dialog's scope field) into the two lists
+  (`apps/desktop/src/lib/sync/name-filter.ts`). It takes files and symlinks only: folders always recurse, so `*.txt`
+  still finds `docs/a.txt`. (The pane's quick filter matches anywhere in a name; a sync mask is whole-name, as in TC.)
+- **Subfolders off compares the roots' files only**: folders, and type conflicts against one, are left out, since their
+  contents were never read and acting on them would copy or delete unseen entries. This is ⇧F2's shape too.
 
-## Masks (filter.rs)
+## Planning a folder
 
-TC sync syntax. Masks split on spaces or `;`, `"…"` keeps spaces, `*` and `?` are the only wildcards, one `|` starts the
-excludes, the editable exclude list is appended after it. A trailing `/` means folders only; a leading `/` or a `/`
-inside anchors the mask to the whole path (backslashes are read as `/`, so masks pasted from Total Commander work) from
-the root, otherwise it matches the name at any depth. Everything is compared on `fold_name` of each side's own spelling,
-so masks ignore case and Unicode form whatever the pair's `NameRule`.
+`plan.rs`. Each mode's default plan keeps its promise (`keeps_promise`): compare-only writes nothing; both ways copies
+either way and never deletes; update copies left to right, never deletes, and never changes the left; mirror makes the
+right an exact copy of the left. A type-conflict copy counts as a delete, since it replaces the other entry. A person's
+change may go past it (§ "Picking across modes"). Every row change, the person's own, each row a cascade reaches, and
+each folder a copy pulls along, keeps the row's own rules (`row_allows`): ❌ no copy from a side with no entry, ❌ no
+delete of an `Unknown` row. `guards::check` holds the whole plan to those rules and refuses a DEFAULT action outside the
+promise (`ActionOutsideMode`, a planner bug), and the app's step builder checks the latter once more. A row the person
+changed is `action != default_action`; setting a row to its default resets its subtree too.
 
-Verdict order: `.cmdr-sync` at any level (and under it) is `Out`; an excluded ancestor folder excludes its contents; a
-file that no include matches is `Out` (folders are always walked, so an include like `*.jpg` still reaches
-`photos/a.jpg`); an exclude from `JUNK_MASKS` answers `Junk`, any other exclude `Out`. An empty mask (a bare `|`, `""`,
-a blank entry of the exclude list) is refused with its position rather than read as "match everything".
+- **A folder row's action is the folder's intent, and its rows carry the rest.** Setting it cascades down, row by row
+  where the row allows it: a copy to rows with an entry to copy, a delete to rows with an entry there, a skip to rows
+  the plan acts on. `Unknown` rows keep theirs, and equal rows keep `Nothing`. A cascading copy that meets a type
+  conflict replaces it, in any mode, and the other side's rows under it get deleted with it.
+- **A copy pulls its folders along**: copying a file into a one-sided (or type-conflicting) folder sets that folder's
+  copy too, so the copy has somewhere to land (replacing the entry of another kind there).
+- **Whole or partial is derived, not stored** (`acts_whole`), and only for a COPY. A folder row copies as ONE recursive
+  item only when the target has nothing there (or holds another kind), every row below carries the same action, and
+  those rows cover every entry the tree holds under it, with no folder in there marked `left_out`. Otherwise the run
+  creates the folder and copies its rows. A delete is always per row: files by their route, folders only once empty (the
+  first Decision), so a skipped child keeps its folder. Deriving it keeps `SyncItem` at 16 bytes and leaves no second
+  state to fall out of step with the rows.
+- **A type conflict's subtree follows it**: in a mirror the copy replaces the right entry, so the right folder's rows
+  delete and the left folder's rows copy; where the mode leaves the conflict (`Undecided`, `Skip`), its subtree takes
+  that action, since nothing can land under a name the other side's entry holds. The run treats a replacement as ONE
+  unit (`apps/desktop/src-tauri/src/sync/DETAILS.md` § "From plan to run").
+- **Update copies a pair that `Differs` only when the left isn't older** (`default_action` reads `time_order`): the left
+  newer, or the same time by the comparison's time rule (offset, tolerance, hour shift). A newer right, or no time to
+  tell (a side lacks one, or Size only, where the person said times don't count), stays `Undecided`; a copy the person
+  forces there counts as older over newer in the review (`SyncItem::target_is_newer`, which `summarize` and the guards'
+  warning share). By date and size a `Differs` is always the same time; by content it's whatever the times say, and the
+  content pass keeps them, since `time_order` is set at classification and `apply_content` only changes the verdict.
+  Both ways leaves a `Differs` undecided whatever the times; a mirror copies it.
+- **Decision/Why the times live on the row, not in the verdict or the plan**: `Differs { newer }` would be a wire break
+  for every place that reads a verdict as a word (filters, labels, ⇧F2), and a plan that reads the trees would need the
+  comparison's options too (the offset, the tolerance, and the hour shift are classify's rule). Classify already applies
+  that rule, so it records the answer in the byte `SyncItem` had spare: still 16 bytes, the wire unchanged.
+- **Unknown and pending rows never get a copy or delete by default**: `Skip` in a mirror, `Undecided` in the two-way
+  modes. `apply_content` re-plans a settled row (keeping the user's change).
+- **The walk's own exclusions** (hidden entries, OS junk) never reach the tree; the folder that held one is marked
+  `left_out`, so no copy of it is whole, a type conflict against it is `Unknown`, the grid says it holds more
+  (`SyncEntry::holds_unlisted`), and a run keeps it (it's never empty).
 
-## Scanner (scan.rs)
+## Picking across modes
 
-Recursive, one `list_directory_for_scan` per folder, asking `ScanBoundary::dir` first so Cancel and Pause land before
-the round trip. Admission per child, in order: `only` (top level), `subfolders` off (folders are not entries at all),
-the filter (`Out` counts held back, `Junk` vanishes), hidden while hidden is off (held back). Survivors group by name
-key: a group of two or more goes to `clashes` and out of `entries`, and a clashing folder is not descended. A symlink to
-a folder is an entry, never followed.
+`plan.rs`: a mode is a default plan, and a person's row changes are always allowed, even past the mode's promise.
 
-`SubtreeFacts` is recursive: files and symlinks, their sizes, newest mtime, and held-back items beneath. A folder with
-nothing admitted inside, after its own empty subfolders drop, is left out of `entries` unless `empty_folders`, but
-recorded in `Snapshot::present_folders` with its spelling. Its held-back count still flows to its parent. A subfolder
-that won't list keeps its entry, joins `unreadable` with an `UnreadableReason` (permission, not found, unreachable,
-other; mapped from the typed `VolumeError`), and has zeroed facts except `unreadable: 1`, which `SubtreeFacts` adds up
-through every ancestor; the root that won't list is `RootUnreachable`. The root's own held-back count has nowhere to
-live (no root entry) and is dropped. `InMemoryVolume` lists a missing folder as empty, so unreachable-root tests use a
-double that refuses the path.
+- **A pick never switches the mode and is never refused for its mode.** `set_action` refuses only what the row can't
+  take (`NoEntry`, `UnknownEntry`), a plan word (`NotAChoice`), and any pick in compare-only (`CompareOnly`: nothing
+  runs there). Decision/Why: switching the whole plan for one row's pick (F8 on one right-only file in update once
+  climbed to a mirror and marked every right-only file for deletion) acts on rows the person never touched. The mode
+  stays the person's choice; the warning says when their picks break its promise.
+- **`deviation` counts the person's changes that break the promise** (`ModeDeviation`, typed): in both ways and update
+  the entries they remove (deletes and replacements), in update their copies to the left, in a mirror the rows they
+  changed so the right won't match the left (a skip of a write, any write to the left, a delete of an entry the left
+  has). A change that writes nothing where the plan wrote nothing either breaks nothing. `None` while the promise holds,
+  which every default plan does. The guards carry it as `SyncWarning::ModeDeviation`, first among the warnings, and the
+  dialog shows it on the mode's segment of the Mode control and on the review. A proptest holds the count to exactly the
+  changes that break the promise.
+- **A mode change keeps every row the person changed** (`replan_keeping_changes`: the new mode's plan, then each change
+  put back as it was). A change that equals the new mode's default stops being a change. Compare-only keeps none: its
+  plan is the comparison alone.
+- **`choices`** is what a click on a row's arrow cycles through: every action the row allows, whatever the mode, from
+  the row's own action, in a fixed order (the plan's word, →, ←, × right, × left, skip), the default always in (picking
+  it resets). Narrower than `set_action` on purpose: an equal file offers nothing, and an unknown or pending row a skip.
+  Compare-only offers only the row's own action. A proptest holds every choice to be taken.
 
-## Content compare (content.rs)
+## Guards
 
-Each side keeps the unconsumed rest of its last chunk, since the two streams chunk differently. The loop stops at the
-first differing byte or length mismatch. Cancel and pause are checked before every chunk; a stopped job answers
-`Pending`. Progress counts bytes as read, and a pair decided early adds the rest of its size so the bar ends full.
-Workers: one when both volumes are `Local` (two disks seeking against each other), else four.
+The plan's checks, before the confirmation (each refusal and warning is documented on its variant in `guards.rs`):
 
-The scanner skips the app-owned `.cmdr-sync` folder before the filter runs: no entry, no held-back count, at any depth
-(`MaskFilter::admits` still answers `Out` for it), but each one counts in `SubtreeFacts::app_owned` of its folder and
-every ancestor. A symlink to a folder is filtered as a file, as it is treated. A folder with `held_back`, `unreadable`,
-or `app_owned` above zero is non-atomic: the planner must not copy or remove it whole.
+- Roots that overlap (`RootsOverlap`): one is the other or holds it on the same storage. The host answers it
+  (`SideFacts::overlaps_other_root`); the app's open (`facts::roots_overlap`) and the engine's start refuse by the same
+  rule.
+- A plan holding a row no plan or pick makes (`ActionOutsideMode`): one the row's rules refuse (`plan::row_allows`), a
+  write in compare-only, or a DEFAULT action outside the mode's promise (`plan::keeps_promise`, a planner bug). A
+  person's change past the promise is a warning, `ModeDeviation`, ❌ never a refusal.
 
-`SubtreeFacts::digest` is a wrapping sum of one hash per admitted child (its own spelling, kind, size, and time; a
-folder hashes its name with its own digest, an unreadable one with a marker), so a rename or a same-size swap that the
-counts can't see still changes every folder above it. `DefaultHasher` is only stable within one build, which is all a
-compare-then-run needs; the digest is never stored. `subtree_now(side, volume, path, rel, options, control)` walks one
-folder with the scan's own code and options and returns the same `SubtreeFacts`, digest included: the app's
-`SyncEngine::observe` answers folders with it.
+- At most `max_removal_percent` (default 50 %) of one side's entries removed: its delete rows plus type-conflict copies
+  onto it (a replacement removes the old entry), against that side's entries in the rows: what the comparison covered,
+  after the Files filter and hidden files. 100 turns it off.
+  - **Decision/Why**: ❌ never the whole walked tree. With `*.jpg` and no jpgs on the left, a mirror's deletes of every
+    jpg on the right read as a small share of a tree mostly made of files the filter skips, so the limit never fired.
+- A mirror from an empty root, or one whose listing failed, against a right side with entries is refused: the classic
+  unplugged-drive accident. It looks at the trees, not the plan, so a filter that matches nothing isn't refused here
+  (the removal limit catches that).
+- No writes to a read-only side, or into an archive, `.git` trees, or a restic snapshot, judged by what the plan
+  actually writes: a compare, or an update with nothing to copy, passes against a read-only target.
+- Warnings, in the confirmation's order: the person's changes past the mode's promise (`ModeDeviation`), older copies
+  overwriting newer ones (a copy onto a target the verdict calls newer), permanent deletes per side with no trash,
+  folders either walk couldn't read, and S3's upload-time dates. The S3 warning shows only when some pair was told apart
+  by date (a `leftNewer` / `rightNewer` row, or a `differs` one whose times differ, since they pick update's default),
+  as `check` doesn't take the options. Older over newer counts a copy onto a target the verdict or the times call newer
+  (§ "Planning a folder").
 
-## Planner (plan.rs)
+The run's per-item check (the source and target as planned, just before each write) is the write engine's.
 
-The mode table is the phase 1 design's section 6.4 (linked from upstream issue #871), implemented as `default_action`;
-`Mode::ALL` (tests) lists the columns. A table action that would write to a side whose `SyncCaps::can_write` is off
-becomes `Skip` (the row's `default_action` already says so). `Undecided` is never a default: `?` rows are `Skip` and
-show in the `?` class.
+## The view
 
-| Category                               | Compare only | Both ways | Update → | Mirror →                   |
-| -------------------------------------- | ------------ | --------- | -------- | -------------------------- |
-| left only, newer left                  | ·            | →         | →        | →                          |
-| right only                             | ·            | ←         | ·        | ×→ (guarded)               |
-| newer right                            | ·            | ←         | ·        | → (older overwrites newer) |
-| different                              | ·            | ·         | ·        | →                          |
-| equal                                  | =            | =         | =        | =                          |
-| unknown, type / name clash, unreadable | ·            | ·         | ·        | ·                          |
+`view.rs` (contract: its module docs): the dialog's treegrid. The app's session holds one `SyncView` beside the trees
+and rows and answers a window of `SyncRow`s at a time.
 
-Keys are the union of both sides' entries and clashes, walked in key order (parents before children, each subtree
-contiguous). Per key, first match wins:
+- **Total Commander's two filter groups, and a row needs both**: a direction (`→` left only or newer, `=`, `≠`, `←`) and
+  a presence (duplicates on both sides, singles on one). `≠` takes every verdict with no direction (differs, type
+  conflicts, unknown, pending content), so a pair the run won't touch by default still has a button that finds it.
+- **A folder shows for what it holds** (a match in its subtree), whatever its own verdict, so a match always has its
+  folders above it. Its own verdict counts too: an unreadable folder (`Unknown`) shows under `≠`.
+- **The counts ignore the filters** (a button says what it would show) and leave out folders both sides have: those are
+  always `Equal`, and counting them would bury the files that differ.
+- **The index, not a walk, answers a window**: `visible` (the shown rows' indexes, ascending) is rebuilt on a filter,
+  open-state, or verdict change, jumping over a hidden subtree by its precomputed end (`subtree_end`), so a rebuild
+  costs the shown rows plus one step per hidden subtree, and a window is a slice. Actions don't move it (the filters
+  read verdicts), so `set_action` answers a `span` of visible rows to redraw instead.
+- **A row's wire id is its index** (`SyncView::item` checks it), stable for the life of one classification; a
+  re-classify builds a new view and the dialog drops its window. The app's session tags each comparison with a
+  generation that every row-taking command names (`apps/desktop/src-tauri/src/sync/DETAILS.md` § "Sessions").
+- **A row answers what its arrow can do and why it's undecided**: `choices` (§ "Picking across modes") and
+  `undecided_reason`, set where the action is `Undecided` or the verdict `Unknown` (a mirror's skipped unknown row shows
+  a reason too). An unknown row answers for the topmost unknown row above it (a folder one side couldn't read, a type
+  conflict hiding entries, a missing date or size, a file the content pass couldn't read); a row under a type conflict
+  that passed its `Undecided` down says so. The rows the app reserves (`.cmdr-sync`) get their own action as their one
+  choice from the session.
+- Every folder starts open, as TC's flat list does; the grid closes what the person closes.
+- **Known limit**: siblings come in the walk's listing order (classify's), not sorted, so a disk that lists in `readdir`
+  order shows that order; a sort would belong in the walk, before `add_children`.
 
-1. At or under an `unreadable` key on either side: one `Unreadable` row that covers everything beneath it.
-2. A clash key on either side: one `NameClash` row (the clashing side's entry is `None`; its spellings are in
-   `Snapshot::clashes`), covering everything beneath.
-3. Both sides folders: no row; the folder heads its children.
-4. Kinds differ: one `TypeClash` row covering the folder side's subtree.
-5. One-sided entry where the other side has the folder only in `present_folders` (it holds nothing admitted, say only
-   `.DS_Store` or hidden files): a folder heads its children (they land inside the existing folder), anything else is a
-   `TypeClash` row. Gotcha/Why: without this the folder read as left-only, its whole-folder copy found the landing taken
-   on every run ("changed since compare"), and the pair never converged.
-6. One-sided folder with `held_back`, `unreadable`, or `app_owned` in its subtree, or a clash or unreadable key beneath
-   it (checked directly, not only through the counters): no row; its children are rows (non-atomic). Otherwise one row
-   for the whole subtree, `bytes = subtree.bytes`.
-7. Anything else: `classify`.
+## The walk
 
-Name clash, type clash, and unreadable rows only ever take `Skip` (`Category::is_comparable` is the one test, shared by
-overrides, the planner, steps, the summary, and the clock-skew guard). `older_overwrites_newer` is derived from the
-action: `CopyRight` on `NewerRight` or `CopyLeft` on `NewerLeft` (`settle` recomputes it, and `bytes`, after every
-change). `bytes` is what the action copies or removes; with no action, the larger side.
+`walk::walk_pair` (contract: `walk.rs`'s module docs). The decisions:
 
-`Content` rules mark an equal-size file pair `Pending` (an `Unknown` row) when both volumes can read content;
-`content_jobs` lists them and `reclassify` folds the answers in, touching `Pending` rows only (never a clash, type
-clash, or unreadable row). A row whose action you changed keeps it while it stays legal; one the answer made illegal
-(`?` on a row that turned out equal) is reset to its new default and listed in `Reclassified::reset`. The rest follow
-the new default.
+- **`list_directory_with_cancel`, ❌ not `_for_scan`.** The walk is a person waiting at a dialog, not background work.
+  `_for_scan` is the index's read: on ADB it believes an empty answer (the phone answers the same for a folder it
+  refused, and a believed empty folder is exactly the "empty, so delete the other side" a mirror must never plan), and
+  on MTP it yields the pipe to the pane, pacing a walk nobody asked to pace. So no `begin_scan_session` either: SMB's
+  scan pool serves only `_for_scan`, and opening it would cost connections for nothing.
+- **Bounded per side**: `min(8, max_concurrent_scan_listings, max_concurrent_ops)`, at least one. The ops bound is what
+  keeps an MTP phone at one listing: a second would queue behind the device lock with its stall clock running.
+  Breadth-first, iterative (❌ no recursion: a deep tree overflows a worker's stack, #1541).
+- **A stall limit, ❌ not a total deadline**: 120 s with no answer and no progress tick, the index's per-folder figure.
+  A 10k-photo MTP folder lists for minutes while ticking, and a total cap would call it unreadable. The listing runs in
+  its own task on the host's runtime and the walk races the JOIN HANDLE (the `cmdr_fs::deadline` pattern), so giving up
+  detaches the read and cancels its token, ❌ never drops it mid-round-trip.
+- **Hidden entries are filtered here**, not in classification: `SyncNode` carries no hidden flag, and macOS's
+  `UF_HIDDEN` isn't in the name. Changing `include_hidden` re-walks. A folder that lost an entry to this, the junk rule,
+  or an unplain name is marked `left_out` (`SyncTreeBuilder::mark_left_out`, crate-private).
+- **Junk**: `OsJunkFiles::Skip` on every listed name, which also covers `._` sidecars (any `._x` file), so
+  `list_directory_as_source` isn't needed. A FOLDER with a junk-shaped name is the person's.
+- **Symlinks are leaves** (`EntryKind::of`, ❌ never `is_directory`, which a listing sets on a link to a folder). Samba
+  lists a Unix symlink as the folder it points to, so where listings don't mark links (`listings_mark_links`, SMB today)
+  the walk asks `Volume::entry_kind` about each folder before it enters, as a delete walker does, inside the listing's
+  own task (the stall limit covers it). One it calls a link is `Unreadable`, so its rows are `Unknown` and no run copies
+  or deletes through it. `Descent` stops a loop on its first lap by node id, with the depth backstop only there. A
+  refused folder is `Unreadable`, ❌ never `NotRead`: a classifier must not read a loop as an unvisited folder it may
+  copy or delete. **Known limit**: where the server's stat reports a link as the folder too (Samba before 4.23, per
+  `crates/cmdr-smb/DETAILS.md` § "Junctions and symlinks"; not re-tested here) nothing tells them apart, and the walk
+  enters it as F8's own delete walk would. With no recursive delete, a run still deletes only files it listed and the
+  person reviewed there.
+- **Paths are the root joined with listed names** (`AppName::from_listed_text`), the same paths the run rebuilds from
+  the tree, so what the walk read is what the run addresses. A row whose name isn't one plain name is left out.
+- **A failed or silent listing marks its folder unreadable and the walk goes on**, even when the whole volume left:
+  every folder then reads as unknown, which plans nothing, and the guards warn. Only a root that can't be listed is a
+  `WalkError` (a missing root, a file, a refusal).
+- **Progress**: per side, at most every 100 ms and once at the end: folders and files found, bytes, unreadable folders.
 
-`Plan::heads` lists every folder that heads rows (on both sides, or split), with each side's own `rel_path`. Every
-ancestor of a row is one, so a copy finds the target's own spelling of each folder on its way (an NFD folder on APFS
-paired with its NFC twin on SMB lands in the twin, not a new folder beside it), and knows which folders are missing.
+## The content pass
 
-Decision: `Plan` carries both sides' `SyncCaps`, so `reclassify` keeps defaults off read-only sides without the
-snapshots, and overrides are judged by the plan's own caps (the override API takes none from callers).
+`content::compare_contents` (contract: `content.rs`'s module docs). The decisions:
 
-Decision: an app-owned `.cmdr-sync` below the root (another pair's version history) makes its folders non-atomic, so
-Mirror never trashes it along with a whole folder. OS junk (`.DS_Store`, `._*`, `Thumbs.db`) is not counted and travels
-with whole folders, as in Finder.
+- **`open_read_stream_with_hint`, ❌ not `_for_scan`**: `_for_scan` belongs inside a scan session, which this isn't, and
+  the hint still buys SMB's one-round-trip compound read for a small file.
+- **Each stream reads in its own task**, a chunk or two ahead over a channel. Stopping (a difference, Cancel, a stall)
+  drops the receiving end; the task finishes the read in flight, then `cancel_and_release`s the stream (MTP's device
+  session). ❌ No read future is dropped mid-chunk. The task reads nothing past the open until both declared lengths
+  agree, so a `StreamLength::Known` other than the listed size answers `Differs` with no byte read.
+- **Lockstep with re-slicing**: compare the overlap of whatever each side has buffered, so 3-byte chunks against 16-byte
+  ones line up. One side ending while the other has bytes is `Differs` (a short read).
+- **`Unreadable(side)`, ❌ never `Differs`, for a failed open or read, and for a read silent past the same 120 s stall
+  limit.** Two empty files are `Same` without opening either (one round trip saved per empty file on a phone).
+- **Concurrency**: `min(4, both volumes' max_concurrent_ops)`, so an MTP side compares one pair at a time.
+- **Cancel answers nothing**: a pair not settled gets no event and stays `ContentPending`.
 
-## Overrides (overrides.rs)
+## The public surface
 
-An action is legal when the mode allows it (Compare only: any; Both ways: no removals; Update: no removals, no `←`;
-Mirror: no `←`, no `←×`; else `IllegalForMode`), the category allows it (`=` only on equal rows, `?` only on unknown
-ones, copies and removals never on clash, type-clash, or unreadable rows; else `IllegalForCategory`), the side it reads
-from or removes has an entry (`NothingToCopy`), and the side it writes to can write (`SideReadOnly`). `apply_overrides`
-is all-or-nothing. `bulk_outcome` answers the legal changes plus every row it left alone, grouped by `RowSkipReason`
-(the override refusals, `CantReverse`, `NothingToToggle`), so the dialog can say why; a row that already has the action
-counts in neither, and an unknown index is dropped (a `NoSuchItem` refusal too, via `row_verdict`: never read as legal).
-`bulk_changes` is its changes alone. `Reverse` flips a copy only when both sides exist and turns a removal into the copy
-that restores it; a one-sided copy would have to become a removal, so it stays.
+Capped by `index-crate-isolation` (`index-crate-isolation-ceilings.go`): eight public modules, one per concern, whose
+wire types keep their module paths, and the vocabulary's items. Each module's entry points join the count as they land;
+a new item beyond those is argued here first.
 
-Contract: `bulk_outcome` receives only rows the person selected AND can see under the current show-filters. Within that
-selection `→`, `←`, and remove-target also reach `?` rows: selecting them and pressing the key is the explicit choice
-they wait for. `is_chosen_unknown` picks out those `?` rows that now act, which the confirm lists by name.
+- **The pure half adds seventeen**: `classify`'s `pair_names` and `compare_files` (public because ⇧F2 shares them),
+  `classify`, and `apply_content`; `plan`'s `default_action`, `plan`, `set_action`, `acts_whole` (the run's copies and
+  the grid both ask it), and `summarize`, with their wire types `ActionRefusal`, `SyncSummary`, and `SummaryGroup`;
+  `guards::check`; and the four preset list ops, re-exported from `cmdr-presets` (Multi-rename keeps the same rules, so
+  neither crate owns them). Subtree walking, the filter's patterns, and the guard tallies stay private.
+- **The view adds a module and sixteen** (2026-12-05): the grid is a concern of its own, and pure, so the browser could
+  draw one. Its five wire types (`SyncShowFilters`, `SyncCounts`, `SyncEntry`, `SyncRow`, `SyncRowRange`), `SyncView`,
+  and the ten methods the app's session calls (`new`, `refresh`, `set_filters`, `set_expanded`, `filters`, `counts`,
+  `visible_count`, `item`, `span`, `rows`). The filter and count rules and the index stay private.
+- **Picking across modes adds four** (2026-12-06): `plan`'s `replan_keeping_changes` and `choices`, which the app's
+  session and the view call; `plan`'s `ModeDeviation`, the wire type `SyncWarning::ModeDeviation` carries (it lives in
+  `plan` beside the rule it counts); and `view`'s `UndecidedReason` wire type. The count itself (`deviation`) and the
+  two rules (`row_allows`, `keeps_promise`) stay crate-private: the guards are their only caller outside `plan`.
+- **The host half adds six**: `walk_pair` and what it answers (`WalkProgress`, `WalkError`), and `compare_contents` with
+  its input and events (`ContentPair`, `ContentEvent`). The walk takes `CompareOptions` rather than an options type of
+  its own (it reads `subfolders` and `include_hidden`), and the one-pair comparison stays private: the dialog only ever
+  runs a batch.
 
-## Finding rows (find.rs)
+## The browser build
 
-`find_row` walks a `view_rows` result for the dialog's jumps, so the frontend never pages the whole view: `NextFolder`
-and `PreviousFolder` land on the first row of a folder (the root's own rows count as the first), `Name` on the next item
-row, wrapping, whose name on either side starts with the typed text, ignoring case.
-
-## Guards (guards.rs)
-
-- `MaxRemove { side }`: files removed on a side (a folder row counts its `subtree.files`) above `max_remove_percent` of
-  that side's `file_count()`, or above `max_remove_count` (0 is off). `RemoveAnyway` releases.
-- `EmptyRoot { side }`: `Snapshot::is_empty()`. Holds every removal on either side with no way to release it, and holds
-  copies into that side until `CopyIntoEmpty` (the plan's ruling: an empty root is most likely an unmounted mount
-  point).
-- `SentinelMissing { side }`: the sentinel name (keyed with the pair's `NameRule`) isn't a non-folder entry of that
-  root. Holds every action. The sentinel has to survive the scan's masks and the hidden-files toggle.
-- Skew: pairs of non-folder entries with both times; each gap (right minus left, after the offset) rounds to the nearest
-  900 s step when within the tolerance of one. Reported when one non-zero step up to 26 h covers ≥ 90% of at least 10
-  pairs. With the hour-shift option on, pairs exactly ±3600 s apart are left out (already equal). `offset_secs` is how
-  far the right runs ahead; its negation is the time offset that cancels it.
-- `gate(plan, left, right, settings, acknowledged)` runs `check` itself on exactly the plan it is handed, so a report
-  made before the person changed actions can't wave new removals through. It splits acting rows into `run` and `held`
-  (sentinel first, then empty root, then max remove); `=`, `·`, and `?` rows are in neither.
-
-## View (view.rs)
-
-`row_class` follows the action (`→`, `←` for copies left and removals on either side, `=`, `?` for `Undecided` or a
-skipped unknown row, `≠` for any other skip). A row shows when its class filter, its presence filter (duplicates or
-singles), and the warnings filter all let it. Decision: hiding never changes an action (TC and Krusader drop hidden rows
-from the run); `PlanSummary::hidden_actions` counts what still runs unseen. Rows group under their parent folder; the
-root's rows come first without a header, every other visible group gets "folder n of N".
-
-`SideTotals` splits new copies (`copy_files`, `copy_bytes`) from replacements of an existing file (`replace_files`,
-`replace_bytes`), so the confirm can say where replaced files go. Removals count files plus `removed_folders` (empty
-ones included); max remove still divides by files. Clash, type-clash, and unreadable rows count as `not_comparable`,
-never as different or unique.
-
-## Planner laws (plan_proptests.rs)
-
-Generated pairs (up to three levels over three names: files, symlinks, folders, held-back counts, unreadable folders,
-clashes, app-owned folders, read-only sides, and a tenth of cases with one side blank) and a pure `apply_plan` model of
-a run check: determinism, no removals in Update and Both ways, nothing written left in Update and Mirror, re-planning
-after a run is all `=` (Mirror) or copies nothing (Update, Both ways) when the targets take writes, names only grow
-(Both ways), no default action on `?`, clash, or unreadable rows, protected entries (under unreadable keys, non-atomic
-folders) survive every mode, also after random overrides and bulk keys through the public API (with the source side in
-Mirror and Update and unchosen `?` rows untouched), the warning flag is exact, overrides never yield an illegal action,
-and guards trip exactly at their thresholds on overridden plans.
-
-## Keep (keep.rs, context.rs)
-
-`keep_destination(policy, target caps, versions, rel_path)`: `TrashElseVersions` → `Trash` when `has_trash`, else the
-versions folder; `VersionsAlways` → the folder; `TrashOnly` without a Trash → `Refused(NoTrash)` (the row is left alone,
-never deleted). A folder destination is `<versions dir>/<rel parent>` (`kept_dir`), so names keep their folder
-structure; a `rel_path` with an empty, `.`, or `..` part is `Refused(EscapesFolder)`.
-
-`versions_root(policy, target_root, profile, stamp, attempt)`: `TargetRoot` is `<target root>/<folder_name>/<stamp>`
-(`Place::Target`, a rename away); `folder_name` must be a plain relative path (`EscapesFolder`) under `.cmdr-sync/`
-(`BadTemplate`), because the scanner skips only `.cmdr-sync` and Mirror would otherwise see kept items as right-only.
-`Custom` is an absolute local-disk template (`Place::LocalDisk`) with `{root}` (the target root), `{profile}` (the name
-with `/` turned into `-`, or "No profile"), and `{date}`; the stamp folder is appended when `{date}` is absent, so runs
-never mix. Empty parts collapse (so `{root}` of `/` adds nothing); a `.` or `..` part, or a target root that climbs, is
-`EscapesFolder`; unknown or unclosed placeholders and relative templates are `BadTemplate`. `attempt > 0` names the
-stamp folder `<stamp> (attempt+1)`. `VersionsRoot::trusted` is the folder the person picked (the target root, or the
-custom template up to its first placeholder); the run checks everything between it and the dated folder. `staging_root`
-is the same-volume folder replaced files wait in: the policy's own when it is in the target root, else
-`.cmdr-sync/versions` there. Laws: `kept_paths_never_escape_the_versions_folder` in `keep_test.rs`.
-
-`RunContext::new` resolves both sides' versions and staging folders and refuses a custom folder inside either sync root
-(`InsideSyncFolder`: it would be compared and synchronized like the person's files). Only a root whose `RunSide` has a
-`namespace_root` (the local disk or a mounted share, where the custom folder's path means the same file) takes part, and
-it is compared at that real path (the app resolves symlinks; `keep.rs` is pure path math): a remote root's path (`/R` on
-an SFTP server) never holds a local folder, whatever its spelling. `with_attempt(side, n)` renames that side's dated
-folders for a retry.
-
-## Run (steps.rs, execute.rs, runner.rs, runner/keeping.rs)
-
-`steps(plan, run, ctx)` turns the rows `gate` let run into groups: `MakeFolders` per (place, side) first (staging and
-versions subfolders, and target folders of split one-sided folders whose children are copied, parents first; made with
-missing parents), then per landing folder (direction, folder) its `KeepAside` groups (each replaced file into the
-staging folder on its own volume) right before its `Copy`, then `Remove` per (side, destination). Rows whose keep is
-refused (by the final policy or the staging path) go to `refused` and get no step. A row gets a step only if its action
-passes the same `refusal` an override must (mode, category, an entry on the side it needs, a writable target), judged
-with the plan's own mode and caps: a hand-built plan with an illegal action (Mirror writing to the source, a copy on a
-clash row) gets no step, whatever its action says.
-
-Before any step, `execute` claims every dated folder the steps use with `EngineBatch::ClaimFolder` (made only if absent;
-`Skipped` when something is there), bumping `attempt` (up to 100) until each is fresh, so a run never mixes into an
-older one. First it observes each folder between `VersionsRoot::trusted` and the dated folder: a symlink or a file there
-refuses everything kept in it (`VersionsFolderUnsafe`); `MakeFolders` never makes anything under a refused or failed
-folder, and items kept there read `CouldNotDo`.
-
-Every item is observed again right before its batch and must read exactly as the snapshot did (files: kind, size, time;
-folders: the whole `SubtreeFacts`, digest included, but not the folder's own time, which Finder touches by browsing); a
-mismatch is `ChangedSinceCompare`. File re-checks use size and time only, so on a volume that lists no times (some MTP
-and WebDAV servers) a same-size edit passes. Before a keep-aside both the copy's source and the target are checked;
-before a copy the landing spot must be empty; before any move into a versions folder the spot there must be empty
-(`VersionsSpotTaken`). Every source goes to the engine as a `BoundSource` with the snapshot's facts, so the engine's own
-`ExpectedSources` re-check covers the window between observe and act. `Copy`, `Move`, and `MoveBack` land with
-`ConflictResolution::Skip`: an occupied spot comes back `Skipped`, never overwritten.
-
-Decision: replaced files always go aside first into the staging folder on their own volume (a rename, so `MoveBack` can
-always undo it), and only once the copy has landed does the policy apply (Trash, or a move to the custom folder);
-anything that can't happen then leaves the file in the staging folder, which keeps it too. A copy that doesn't land
-(failure, change, a blocked folder, a cancel or engine stop between keep and copy) moves its file back, unless something
-now sits in its place: then `KeptNotReplaced`. A later engine option (`ConflictResolution::OverwriteKeeping`: copy to a
-temp, then swap) could fold this into one step; deferred past phase 1.
-
-Decision: no `expected_targets` twin in the engine. Every target a run replaces or removes is first the source of a keep
-batch (`Move` or `Trash`), so the binding covers targets too.
-
-Every copy row of the run that didn't end `Done` (failed, changed, refused, blocked, unplaced, never started) holds a
-removal on its target side when the removal sits beside it (same parent folder) or reads like its source anywhere on
-that side (kind, size, and time; folders: file count and bytes; a fact unknown on either side counts as a match, so the
-hold errs toward waiting): in Mirror a rename, or a move to another folder, is a copy plus a removal, and the removal
-must not run alone (`HeldAfterFailedCopy`, `src/runner/holds.rs`). One changing log file at the root holds only its
-neighbours, not the whole side.
-
-A source the engine never answered for in a batch it didn't stop counts as `Failed`. When the engine stops a batch (the
-one-item policy and move-back batches included), unanswered sources are observed: a removal source found at its kept
-spot, or whose place no longer reads as the snapshot (gone, or something new there), counts as kept (`Done`); a staged
-file trashed by the policy is not counted as kept; a copy whose landing spot is filled is `Done`. A replaced file counts
-as set aside only when the staging folder has it (then it comes back with the leftovers); gone from its place but not
-there means someone else moved it, so the row is `ChangedSinceCompare` and nothing is moved back (the executor law found
-a move back of a staged file that was never there). Rows the run never reached are `NotStarted`. Edge: an engine stop
-plus an edit in place during that batch reads as kept (for a replacement then `KeptNotReplaced`), never as untouched;
-the report errs toward "look in the versions folder". A Trash removal has no kept spot to look at, so after a stopped
-batch a source that is gone for any reason (someone else deleted it too) reads as trashed (`Done`): the report can't
-tell the Trash from another delete, and says `Done` rather than claim the file is still there.
-
-Cancel (the in-process `SyncControl`) is checked between batches, between items while re-checking, and before each
-engine call; the rest read `NotStarted`. The app's adapter also forwards it into a running engine operation (`run`).
-Decision: a move back (`MoveBack`) and a replaced file's keep policy go through `SyncEngine::run_to_end` instead, which
-never forwards the cancel: stopping either half way could strand the old file in the staging folder. Restoring set-aside
-files runs after a cancel too.
-
-`RunReport::empty_folders` lists target folders this run created (absent when observed just before `MakeFolders`) for
-copies that then all didn't land; they stay, and the result screen can show them. Dated folders the run claimed but kept
-nothing in (an earlier attempt's staging folder, a staging folder the Trash policy emptied) are removed again at the end
-with `EngineBatch::RemoveEmptyFolders`, children first, one folder per batch. Contract: a single non-recursive `rmdir`,
-never the volume's recursive delete, never following a symlink; hidden files (`.DS_Store`, AppleDouble `._*`) count as
-content; a non-empty folder is `Failed` and stays. Before each one the run observes the folder and skips it unless it is
-a real folder with all-zero `SubtreeFacts` (the scan's counts skip OS junk, so this is the second line of defence; the
-engine's `rmdir` is the first). Only an engine `Done` counts as removed: `Skipped` (the engine found nothing there,
-right after the observe saw it) is listed as left rather than guessed. A folder skipped or refused stays and is listed
-in `RunReport::leftover_folders`. The fake flags any `rmdir` of a snapshot folder or of a folder the run didn't make.
-`kept_bytes` counts what ended in a versions or staging folder (the result screen shows that size), not what went to the
-Trash.
-
-Crash: a kill between setting a replaced file aside and its copy landing leaves the old file in
-`.cmdr-sync/versions/<stamp>/…`, recorded nowhere, and the next compare shows it missing from its folder (a copy in
-Mirror, a gap in Update). Nothing is lost; the file sits in the versions folder. Finding stale staging folders on the
-next run and offering to put their files back is phase 2.
-
-Law: `execute_proptests.rs` runs random plans in every mode (Compare only included), with random accepted overrides (so
-override-only actions such as `RemoveLeft` or a copy on a `?` row run too), the default or a custom versions folder,
-against random edits before or between batches and a random in-process cancel or engine stop; the fake flags any move,
-trash, or copy of something that differs from the snapshot (anywhere beneath it), any landing on an occupied spot, any
-`rmdir` of a snapshot folder, and anything lost, and every replacement row that isn't `Done` must have its old file back
-in place or read `KeptNotReplaced`.
-
-## Profiles (profile.rs)
-
-`effective(defaults, options, overrides)` is the one answer to "what does this compare and run use": the profile's
-override when it has one, else the Settings value the dialog passed as `SyncDefaults`. `time_offset_secs` has no
-Settings value, so it is the profile's own. Defaults of `SyncOptions` follow the user's decisions: both ways, date and
-size, subfolders on, the OS junk in the exclude list.
-
-`validate` returns the first `ProfileProblem` (empty name, a mask list `MaskFilter::parse` refuses, a tolerance override
-over 60 s, a removal percentage outside 1 to 99); `Unreadable` is the store's, for an entry that doesn't read as a
-profile at all. `check_keep_policy` runs the versions-folder rules of `keep.rs` against a stand-in root, so Settings can
-show `BadTemplate` and `EscapesFolder` next to the field; `InsideSyncFolder` needs the real roots and stays a run-time
-refusal. `roots_conflict` compares path components on one volume only (`/a` and `/ab` don't conflict).
+`cmdr-listing` links this crate, and the browser demo links `cmdr-listing`, so the pure modules compile for
+`wasm32-unknown-unknown` and the crate is in `websiteDemoInputs` (`crates/cmdr-demo/DETAILS.md` § The build). `walk` and
+`content` are gated on `cmdr_host`, set by `build.rs` through `cmdr-platform-cfg` (`docs/guides/platform-seams.md` §
+"Named cfgs").

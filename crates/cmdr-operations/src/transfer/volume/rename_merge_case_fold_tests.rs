@@ -48,12 +48,12 @@ impl CaseInsensitiveVolume {
         };
         if let Ok(entries) = self
             .inner
-            .list_directory(&AppPath::legacy_unchecked(parent), None)
+            .list_directory(&crate::testing::app_path_of(parent), None)
             .await
         {
             for e in entries {
-                if e.name.to_lowercase() == name {
-                    return parent.join(&e.name);
+                if e.name.wire().to_lowercase() == name {
+                    return parent.join(&*e.name.wire());
                 }
             }
         }
@@ -83,18 +83,18 @@ impl Volume for CaseInsensitiveVolume {
         path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
-            let path_std = path.as_std_legacy();
+            let path_std = crate::testing::std_view(path);
             let path: &Path = &path_std;
             let folded = self.fold(path).await;
-            self.inner.get_metadata(&AppPath::legacy_unchecked(&folded)).await
+            self.inner.get_metadata(&crate::testing::app_path_of(&folded)).await
         })
     }
     fn exists<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
         Box::pin(async move {
-            let path_std = path.as_std_legacy();
+            let path_std = crate::testing::std_view(path);
             let path: &Path = &path_std;
             let folded = self.fold(path).await;
-            self.inner.exists(&AppPath::legacy_unchecked(&folded)).await
+            self.inner.exists(&crate::testing::app_path_of(&folded)).await
         })
     }
     fn is_directory<'a>(
@@ -102,18 +102,18 @@ impl Volume for CaseInsensitiveVolume {
         path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<bool, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
-            let path_std = path.as_std_legacy();
+            let path_std = crate::testing::std_view(path);
             let path: &Path = &path_std;
             let folded = self.fold(path).await;
-            self.inner.is_directory(&AppPath::legacy_unchecked(&folded)).await
+            self.inner.is_directory(&crate::testing::app_path_of(&folded)).await
         })
     }
     fn delete<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         Box::pin(async move {
-            let path_std = path.as_std_legacy();
+            let path_std = crate::testing::std_view(path);
             let path: &Path = &path_std;
             let folded = self.fold(path).await;
-            self.inner.delete(&AppPath::legacy_unchecked(&folded)).await
+            self.inner.delete(&crate::testing::app_path_of(&folded)).await
         })
     }
     fn rename<'a>(
@@ -123,22 +123,22 @@ impl Volume for CaseInsensitiveVolume {
         force: bool,
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         Box::pin(async move {
-            let from_std = from.as_std_legacy();
+            let from_std = crate::testing::std_view(from);
             let from: &Path = &from_std;
-            let to_std = to.as_std_legacy();
+            let to_std = crate::testing::std_view(to);
             let to: &Path = &to_std;
             // Case-insensitive collision: if a case-folded sibling already holds
             // the target name (different exact spelling), reject with
             // AlreadyExists like SMB / APFS would.
             let folded_to = self.fold(to).await;
-            if !force && folded_to != *to && self.inner.exists(&AppPath::legacy_unchecked(&folded_to)).await {
+            if !force && folded_to != *to && self.inner.exists(&crate::testing::app_path_of(&folded_to)).await {
                 return Err(VolumeError::AlreadyExists(to.display().to_string()));
             }
             let folded_from = self.fold(from).await;
             self.inner
                 .rename(
-                    &AppPath::legacy_unchecked(&folded_from),
-                    &AppPath::legacy_unchecked(to),
+                    &crate::testing::app_path_of(&folded_from),
+                    &crate::testing::app_path_of(to),
                     force,
                 )
                 .await
@@ -185,8 +185,8 @@ async fn case_folded_file_collision_prompts_exactly_once() {
         "op-casefold-file",
         &state,
         Arc::clone(&volume),
-        &[PathBuf::from("src/album")],
-        Path::new("dst"),
+        &crate::testing::app_paths_of(&[root.join("src/album")]),
+        &crate::testing::app_path_of(&root.join("dst")),
         &config,
     )
     .await;
@@ -235,8 +235,8 @@ async fn case_folded_overwrite_does_not_prompt_twice() {
         "op-casefold-overwrite",
         &state,
         Arc::clone(&volume),
-        &[PathBuf::from("src/album")],
-        Path::new("dst"),
+        &crate::testing::app_paths_of(&[root.join("src/album")]),
+        &crate::testing::app_path_of(&root.join("dst")),
         &config,
     )
     .await;
@@ -250,14 +250,14 @@ async fn case_folded_overwrite_does_not_prompt_twice() {
     // The overwrite landed: exactly one file under the dest album, holding the
     // new bytes (the dest's case-folded name is replaced in place).
     let entries = volume
-        .list_directory(&AppPath::legacy_unchecked(Path::new("dst/album")), None)
+        .list_directory(&crate::testing::app_path_of(&root.join("dst/album")), None)
         .await
         .unwrap();
     let jpgs: Vec<_> = entries
         .iter()
-        .filter(|e| e.name.to_lowercase().ends_with(".jpg"))
+        .filter(|e| e.name.wire().to_lowercase().ends_with(".jpg"))
         .collect();
     assert_eq!(jpgs.len(), 1, "case-folded overwrite must not leave a duplicate");
-    let landed = read(root, &format!("dst/album/{}", jpgs[0].name));
+    let landed = read(root, &format!("dst/album/{}", jpgs[0].name.wire()));
     assert_eq!(landed, b"SRC-NEW", "the overwrite must land the source bytes");
 }

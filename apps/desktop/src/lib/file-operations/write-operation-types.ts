@@ -30,7 +30,8 @@ import type {
 /** Type of write operation. Mirrors the `WriteOperationType` enum in `bindings.ts`
  *  (the managed instant ops `rename` / `create_folder` / `create_file`, plus
  *  `archive_edit` — the zip mutation op — included). `tag` reaches the queue only as
- *  the reversal of a Finder-tag change; the change itself is instant. */
+ *  the reversal of a Finder-tag change; the change itself is instant. `sync` is one
+ *  synchronize run (copies, deletes, trashes, and set-asides between two folders). */
 export type WriteOperationType =
   | 'copy'
   | 'move'
@@ -42,12 +43,14 @@ export type WriteOperationType =
   | 'archive_edit'
   | 'compress'
   | 'tag'
+  | 'sync'
 
 /** Transfer-style operations that share the progress UI. `archive_edit` (a zip
  *  temp+rename rewrite) reports progress like a transfer, so it rides this set.
  *  `compress` packs sources into a NEW zip with distinct backend identity and
- *  phase-specific source/output byte progress. */
-export type TransferOperationType = 'copy' | 'move' | 'delete' | 'trash' | 'archive_edit' | 'compress'
+ *  phase-specific source/output byte progress. `sync` is a synchronize run: it reports
+ *  progress like a copy, over both folders. */
+export type TransferOperationType = 'copy' | 'move' | 'delete' | 'trash' | 'archive_edit' | 'compress' | 'sync'
 
 /** Phase of a write operation. */
 export type WriteOperationPhase =
@@ -229,6 +232,9 @@ export type WriteOperationError =
   // measured, so there are no sizes to show.
   | { type: 'destination_full'; path: string }
   | { type: 'destination_inside_source'; source: string; destination: string }
+  // An item out of an archive would land on that archive itself (`archive` its
+  // path on the same drive). Refused before anything is read or written.
+  | { type: 'lands_on_its_own_archive'; source: string; archive: string }
   | { type: 'duplicate_source_names'; name: string; first: string; second: string }
   // A transfer that named each item (an approved suggestion) can't honour those
   // names: `reason` says which rule, `path` the item, landing path, or destination
@@ -265,6 +271,9 @@ export type WriteOperationError =
   // The destination's file system can't hold a symlink the copy carries. The link
   // is made under a temp name first, so whatever held `path` is untouched.
   | { type: 'links_not_supported'; path: string }
+  // Windows refused a symlink because Cmdr may not make one (no Developer Mode, not
+  // elevated); the drive holds links. Staged like `links_not_supported`.
+  | { type: 'links_need_developer_mode'; path: string }
   | { type: 'cancelled'; message: string }
   // `side` is null for a backend session that dropped (MTP, SMB), which has no
   // mount table behind it: the copy stays the volume-agnostic one.

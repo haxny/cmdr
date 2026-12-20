@@ -1,353 +1,393 @@
-use crate::test_tree::Tree;
-use crate::*;
+//! The plan's guards: each refusal and each warning, and when they stay quiet.
 
-const T: u64 = 1_700_000_000;
+use crate::classify::classify;
+use crate::guards::{GuardLimits, GuardOutcome, GuardRefusal, SideFacts, SyncRoute, SyncWarning, check};
+use crate::model::{CompareOptions, NameFilter, PlanAction, SyncMode, SyncPairs, SyncSide, SyncTree};
+use crate::plan::{ModeDeviation, plan, set_action};
+use crate::test_trees::{d, f, locked, row_at, tree, unreadable_root};
 
-fn settings() -> GuardSettings {
-    GuardSettings::default()
+const PLAIN: SideFacts = SideFacts {
+    read_only: false,
+    has_trash: true,
+    dates_are_upload_times: false,
+    route: None,
+    overlaps_other_root: false,
+};
+
+fn planned(left: &SyncTree, right: &SyncTree, mode: SyncMode) -> SyncPairs {
+    let mut pairs = classify(left, right, &CompareOptions::default());
+    plan(&mut pairs, mode);
+    pairs
 }
 
-struct Case {
-    plan: Plan,
-    left: Snapshot,
-    right: Snapshot,
-    settings: GuardSettings,
-    report: GuardReport,
-}
-
-impl Case {
-    /// Gates `plan` (this case's or one derived from it) against this case's
-    /// snapshots and settings.
-    fn gate(&self, plan: &Plan, acknowledged: &[Acknowledgement]) -> Gated {
-        gate(plan, &self.left, &self.right, &self.settings, acknowledged)
-    }
-}
-
-fn run(mode: Mode, left: Tree, right: Tree, settings: &GuardSettings) -> Case {
-    let (left, right) = (left.build(), right.build());
-    let options = PlanOptions {
-        mode,
-        rules: CompareRules::QUICK,
-    };
-    let plan = plan(&left, &right, None, &options);
-    let report = check(&plan, &left, &right, settings);
-    Case {
-        plan,
+fn guard(
+    left: &SyncTree,
+    right: &SyncTree,
+    mode: SyncMode,
+    left_facts: SideFacts,
+    right_facts: SideFacts,
+) -> GuardOutcome {
+    let pairs = planned(left, right, mode);
+    check(
+        &pairs,
         left,
         right,
-        settings: settings.clone(),
-        report,
-    }
-}
-
-/// `total` files on the right, the first `kept` of them also on the left.
-fn mirror_removing(kept: usize, total: usize) -> (Tree, Tree) {
-    let mut left = Tree::new();
-    let mut right = Tree::new();
-    for n in 0..total {
-        let name = format!("f{n:02}");
-        right = right.file(&name, 1, T);
-        if n < kept {
-            left = left.file(&name, 1, T);
-        }
-    }
-    (left, right)
-}
-
-fn removals(plan: &Plan) -> Vec<u32> {
-    plan.items
-        .iter()
-        .filter(|item| item.action == Action::RemoveRight)
-        .map(|item| item.index)
-        .collect()
-}
-
-#[test]
-fn guard_defaults_are_half_and_off() {
-    let defaults = settings();
-    assert_eq!(defaults.max_remove_percent, 50);
-    assert_eq!(defaults.max_remove_count, 0);
-    assert_eq!(defaults.sentinel, None);
-}
-
-#[test]
-fn max_remove_fires_only_above_the_threshold() {
-    // 50% of 10 files: 5 removals pass, 6 block.
-    let (left, right) = mirror_removing(5, 10);
-    let report = run(Mode::Mirror, left, right, &settings()).report;
-    assert!(report.blocks.is_empty(), "{:?}", report.blocks);
-
-    let (left, right) = mirror_removing(4, 10);
-    let report = run(Mode::Mirror, left, right, &settings()).report;
-    assert_eq!(
-        report.blocks,
-        vec![GuardBlock::MaxRemove {
-            side: Side::Right,
-            removals: 6,
-            target_files: 10
-        }]
-    );
-}
-
-#[test]
-fn max_remove_count_fires_above_its_count_and_zero_is_off() {
-    let (left, right) = mirror_removing(16, 20);
-    let by_count = GuardSettings {
-        max_remove_count: 3,
-        ..settings()
-    };
-    let report = run(Mode::Mirror, left.clone(), right.clone(), &by_count).report;
-    assert!(matches!(report.blocks[..], [GuardBlock::MaxRemove { removals: 4, .. }]));
-    let at_count = GuardSettings {
-        max_remove_count: 4,
-        ..settings()
-    };
-    assert!(run(Mode::Mirror, left, right, &at_count).report.blocks.is_empty());
-}
-
-#[test]
-fn removing_a_folder_counts_its_files() {
-    let left = Tree::new().file("keep", 1, T);
-    let right = Tree::new().file("keep", 1, T).file("old/a", 1, T).file("old/b", 1, T);
-    let case = run(Mode::Mirror, left, right, &settings());
-    let (plan, report) = (&case.plan, &case.report);
-    assert_eq!(removals(plan).len(), 1, "one folder item");
-    assert!(matches!(
-        report.blocks[..],
-        [GuardBlock::MaxRemove {
-            removals: 2,
-            target_files: 3,
-            ..
-        }]
-    ));
-}
-
-#[test]
-fn remove_anyway_releases_max_remove() {
-    let (left, right) = mirror_removing(4, 10);
-    let left = left.file("new", 1, T);
-    let case = run(Mode::Mirror, left, right, &settings());
-    let plan = &case.plan;
-    let removing = removals(plan);
-    let gated = case.gate(plan, &[]);
-    assert_eq!(gated.held.len(), 6);
-    assert!(
-        gated
-            .held
-            .iter()
-            .all(|(_, block)| matches!(block, GuardBlock::MaxRemove { .. }))
-    );
-    assert_eq!(gated.run.len(), 1, "the copy still runs");
-
-    let gated = case.gate(plan, &[Acknowledgement::RemoveAnyway]);
-    assert!(gated.held.is_empty());
-    assert!(removing.iter().all(|index| gated.run.contains(index)));
-    assert_eq!(gated.run.len(), 7);
-}
-
-#[test]
-fn empty_source_root_holds_every_removal() {
-    // `/Volumes/Backup` unmounted: the left lists empty, the right is full.
-    let right = Tree::new().file("a", 1, T).file("b", 1, T).file("c/d", 1, T);
-    let lax = GuardSettings {
-        max_remove_percent: 100,
-        ..settings()
-    };
-    let case = run(Mode::Mirror, Tree::new(), right, &lax);
-    let (plan, report) = (&case.plan, &case.report);
-    assert_eq!(removals(plan).len(), 3);
-    assert!(report.blocks.contains(&GuardBlock::EmptyRoot { side: Side::Left }));
-    let acks = [Acknowledgement::RemoveAnyway, Acknowledgement::CopyIntoEmpty];
-    let gated = case.gate(plan, &acks);
-    assert!(gated.run.is_empty(), "{:?}", gated.run);
-    assert_eq!(gated.held.len(), 3);
-    assert!(
-        gated
-            .held
-            .iter()
-            .all(|(_, block)| *block == GuardBlock::EmptyRoot { side: Side::Left })
-    );
-}
-
-#[test]
-fn empty_target_root_holds_removals_too() {
-    let case = run(Mode::CompareOnly, Tree::new().file("a", 1, T), Tree::new(), &settings());
-    let plan = apply_overrides(
-        &case.plan,
-        &[ActionChange {
-            item: 0,
-            action: Action::RemoveLeft,
-        }],
+        mode,
+        left_facts,
+        right_facts,
+        GuardLimits::default(),
     )
-    .unwrap();
-    let gated = case.gate(&plan, &[Acknowledgement::RemoveAnyway, Acknowledgement::CopyIntoEmpty]);
-    assert!(gated.run.is_empty());
-    assert_eq!(gated.held, vec![(0, GuardBlock::EmptyRoot { side: Side::Right })]);
 }
 
 #[test]
-fn copies_into_an_empty_root_need_acknowledgement() {
-    for mode in [Mode::BothWays, Mode::Update, Mode::Mirror] {
-        let left = Tree::new().file("a", 1, T).file("b", 1, T).file("c/d", 1, T);
-        let case = run(mode, left, Tree::new(), &settings());
-        let (plan, report) = (&case.plan, &case.report);
-        assert_eq!(
-            report.blocks,
-            vec![GuardBlock::EmptyRoot { side: Side::Right }],
-            "{mode:?}"
-        );
-        let gated = case.gate(plan, &[]);
-        assert!(gated.run.is_empty());
-        assert_eq!(gated.held.len(), 3);
-        let gated = case.gate(plan, &[Acknowledgement::CopyIntoEmpty]);
-        assert_eq!(gated.run, vec![0, 1, 2]);
-        assert!(gated.held.is_empty());
-    }
-}
+fn a_plan_that_deletes_more_than_the_limit_is_refused() {
+    let left = tree(vec![f("a", 1, 1)]);
+    let right = tree(vec![f("a", 1, 1), f("b", 1, 1), d("c", vec![f("d", 1, 1)])]);
 
-#[test]
-fn missing_sentinel_holds_everything() {
-    let with_sentinel = GuardSettings {
-        sentinel: Some(".sync-here".to_owned()),
-        ..settings()
-    };
-    let left = Tree::new().file(".sync-here", 0, T).file("a", 1, T);
-    let right = Tree::new().file("b", 1, T).file("c", 1, T).file("d", 1, T);
-    let case = run(Mode::BothWays, left.clone(), right, &with_sentinel);
-    let (plan, report) = (&case.plan, &case.report);
-    assert_eq!(report.blocks, vec![GuardBlock::SentinelMissing { side: Side::Right }]);
-    let acks = [Acknowledgement::RemoveAnyway, Acknowledgement::CopyIntoEmpty];
-    let gated = case.gate(plan, &acks);
-    assert!(gated.run.is_empty());
-    assert_eq!(gated.held.len(), 5, "every copy, the sentinel's own included");
+    let outcome = guard(&left, &right, SyncMode::MirrorRight, PLAIN, PLAIN);
 
-    let right = Tree::new().file(".sync-here", 0, T).file("b", 1, T);
-    let report = run(Mode::BothWays, left, right, &with_sentinel).report;
-    assert!(report.blocks.is_empty());
-}
-
-#[test]
-fn uniform_offset_reports_clock_skew() {
-    // 95% of pairs off by +3600 s (the right clock runs an hour ahead).
-    let mut left = Tree::new();
-    let mut right = Tree::new();
-    for n in 0..20u64 {
-        let name = format!("f{n:02}");
-        let offset = if n == 0 { 7 } else { 3600 };
-        left = left.file(&name, 5, T + n * 10);
-        right = right.file(&name, 5, T + n * 10 + offset);
-    }
-    let report = run(Mode::BothWays, left.clone(), right, &settings()).report;
     assert_eq!(
-        report.skew,
-        Some(ClockSkew {
-            offset_secs: 3600,
-            share_percent: 95
-        })
+        outcome.refusals,
+        [GuardRefusal::TooManyRemovals {
+            side: SyncSide::Right,
+            removing: 3,
+            total: 4,
+            limit_percent: 50,
+        }]
+    );
+    let pairs = planned(&left, &right, SyncMode::MirrorRight);
+    let off = GuardLimits {
+        max_removal_percent: 100,
+    };
+    assert!(
+        check(&pairs, &left, &right, SyncMode::MirrorRight, PLAIN, PLAIN, off)
+            .refusals
+            .is_empty()
+    );
+    let at_limit = GuardLimits {
+        max_removal_percent: 75,
+    };
+    assert!(
+        check(&pairs, &left, &right, SyncMode::MirrorRight, PLAIN, PLAIN, at_limit)
+            .refusals
+            .is_empty()
+    );
+}
+
+// Regression: the limit once counted the target's whole walked tree, so a filter
+// that matched nothing on the left let a mirror delete every matching file on the
+// right while staying under the limit (4 of 10 entries is 40 %).
+#[test]
+fn the_removal_limit_counts_only_what_the_filter_compares() {
+    let left = tree(vec![f("keep.txt", 1, 1)]);
+    let right = tree(vec![
+        f("a.jpg", 1, 1),
+        f("b.jpg", 1, 1),
+        f("c.jpg", 1, 1),
+        f("d.jpg", 1, 1),
+        f("e.txt", 1, 1),
+        f("f.txt", 1, 1),
+        f("g.txt", 1, 1),
+        f("h.txt", 1, 1),
+        f("i.txt", 1, 1),
+        f("keep.txt", 1, 1),
+    ]);
+    let options = CompareOptions {
+        filter: NameFilter {
+            include: vec!["*.jpg".to_owned()],
+            exclude: Vec::new(),
+        },
+        ..CompareOptions::default()
+    };
+    let mut pairs = classify(&left, &right, &options);
+    plan(&mut pairs, SyncMode::MirrorRight);
+
+    let outcome = check(
+        &pairs,
+        &left,
+        &right,
+        SyncMode::MirrorRight,
+        PLAIN,
+        PLAIN,
+        GuardLimits::default(),
     );
 
-    // 1234 s is not a clock step (not a multiple of 15 min).
-    let mut odd = Tree::new();
-    for n in 0..20u64 {
-        odd = odd.file(&format!("f{n:02}"), 5, T + n * 10 + 1234);
-    }
-    assert_eq!(run(Mode::BothWays, left.clone(), odd, &settings()).report.skew, None);
-
-    // Below 90%: 17 of 20 shifted.
-    let mut mixed = Tree::new();
-    for n in 0..20u64 {
-        let offset = if n < 3 { 0 } else { -1800i64 };
-        let mtime = (T + n * 10).checked_add_signed(offset).unwrap();
-        mixed = mixed.file(&format!("f{n:02}"), 5, mtime);
-    }
-    assert_eq!(run(Mode::BothWays, left, mixed, &settings()).report.skew, None);
+    assert_eq!(
+        outcome.refusals,
+        [GuardRefusal::TooManyRemovals {
+            side: SyncSide::Right,
+            removing: 4,
+            total: 4,
+            limit_percent: 50,
+        }]
+    );
 }
 
 #[test]
-fn negative_offsets_and_the_26_hour_cap() {
-    let mut left = Tree::new();
-    let mut behind = Tree::new();
-    let mut too_far = Tree::new();
-    for n in 0..10u64 {
-        let name = format!("f{n}");
-        left = left.file(&name, 5, T + n);
-        behind = behind.file(&name, 5, T + n - 1800);
-        too_far = too_far.file(&name, 5, T + n + 27 * 3600);
-    }
-    let report = run(Mode::Mirror, left.clone(), behind, &settings()).report;
-    assert_eq!(report.skew.map(|skew| skew.offset_secs), Some(-1800));
-    assert_eq!(run(Mode::Mirror, left, too_far, &settings()).report.skew, None);
-}
-
-#[test]
-fn older_overwrites_newer_is_counted() {
-    let left = Tree::new().file("a", 1, T).file("b", 1, T);
-    let right = Tree::new().file("a", 2, T + 100).file("b", 2, T + 100);
-    let report = run(Mode::Mirror, left, right, &settings()).report;
-    assert_eq!(report.older_overwrites_newer, 2);
-    assert!(report.blocks.is_empty(), "a warning, never a block");
-}
-
-#[test]
-fn gate_rechecks_a_plan_changed_after_its_report() {
-    // Compare only plans nothing; the report says all clear. Then six removals are set by hand.
-    let (_, right) = mirror_removing(0, 10);
-    let left = Tree::new().file("x", 1, T);
-    let case = run(Mode::CompareOnly, left, right, &settings());
-    assert!(case.report.blocks.is_empty());
-    let changes: Vec<ActionChange> = case
-        .plan
-        .items
-        .iter()
-        .filter(|item| item.right.is_some())
-        .take(6)
-        .map(|item| ActionChange {
-            item: item.index,
-            action: Action::RemoveRight,
-        })
-        .collect();
-    let changed = apply_overrides(&case.plan, &changes).unwrap();
-    let gated = case.gate(&changed, &[]);
-    assert!(gated.run.is_empty(), "the stale all-clear must not let them through");
-    assert_eq!(gated.held.len(), 6);
-    assert!(gated.held.iter().all(|(_, block)| matches!(
-        block,
-        GuardBlock::MaxRemove {
-            side: Side::Right,
-            removals: 6,
-            ..
-        }
-    )));
-}
-
-fn shifted_pairs(pairs: u64, shift: i64) -> (Tree, Tree) {
-    (0..pairs).fold((Tree::new(), Tree::new()), |(left, right), n| {
-        let name = format!("f{n:02}");
-        let mtime = (T + n * 10).checked_add_signed(shift).unwrap();
-        (left.file(&name, 5, T + n * 10), right.file(&name, 5, mtime))
-    })
-}
-
-#[test]
-fn skew_needs_ten_pairs() {
-    let (left, right) = shifted_pairs(9, 1800);
-    assert_eq!(run(Mode::BothWays, left, right, &settings()).report.skew, None);
-    let (left, right) = shifted_pairs(10, 1800);
-    let skew = run(Mode::BothWays, left, right, &settings()).report.skew;
-    assert_eq!(skew.map(|skew| skew.offset_secs), Some(1800));
-}
-
-#[test]
-fn hour_shifts_are_not_skew_when_the_hour_shift_option_is_on() {
-    let (left, right) = shifted_pairs(20, 3600);
-    let (left, right) = (left.build(), right.build());
-    let options = PlanOptions {
-        mode: Mode::BothWays,
-        rules: CompareRules {
-            ignore_hour_shift: true,
-            ..CompareRules::QUICK
-        },
+fn a_mirror_from_an_empty_or_unreadable_root_is_refused() {
+    let right = tree(vec![f("a", 1, 1)]);
+    let refusal = GuardRefusal::EmptySideWouldMirror { side: SyncSide::Left };
+    let limits_off = GuardLimits {
+        max_removal_percent: 100,
     };
-    let plan = plan(&left, &right, None, &options);
-    assert_eq!(check(&plan, &left, &right, &settings()).skew, None);
+
+    for left in [tree(vec![]), unreadable_root()] {
+        let pairs = planned(&left, &right, SyncMode::MirrorRight);
+        let outcome = check(&pairs, &left, &right, SyncMode::MirrorRight, PLAIN, PLAIN, limits_off);
+        assert_eq!(outcome.refusals, std::slice::from_ref(&refusal));
+    }
+    // Both empty, or a mode that never deletes: nothing to protect.
+    let empty = tree(vec![]);
+    assert!(
+        guard(&empty, &empty, SyncMode::MirrorRight, PLAIN, PLAIN)
+            .refusals
+            .is_empty()
+    );
+    assert!(
+        guard(&empty, &right, SyncMode::UpdateRight, PLAIN, PLAIN)
+            .refusals
+            .is_empty()
+    );
+}
+
+#[test]
+fn writes_to_a_read_only_side_or_into_a_route_are_refused_only_when_planned() {
+    let left = tree(vec![f("new", 1, 1)]);
+    let right = tree(vec![]);
+    let read_only = SideFacts {
+        read_only: true,
+        ..PLAIN
+    };
+    let in_zip = SideFacts {
+        route: Some(SyncRoute::Archive),
+        ..PLAIN
+    };
+
+    assert_eq!(
+        guard(&left, &right, SyncMode::UpdateRight, PLAIN, read_only).refusals,
+        [GuardRefusal::ReadOnlyTarget { side: SyncSide::Right }]
+    );
+    assert_eq!(
+        guard(&left, &right, SyncMode::UpdateRight, PLAIN, in_zip).refusals,
+        [GuardRefusal::RootInsideRoute {
+            side: SyncSide::Right,
+            route: SyncRoute::Archive
+        }]
+    );
+    // The left is read but never written.
+    assert!(
+        guard(&left, &right, SyncMode::UpdateRight, read_only, PLAIN)
+            .refusals
+            .is_empty()
+    );
+    assert!(
+        guard(&left, &right, SyncMode::CompareOnly, PLAIN, read_only)
+            .refusals
+            .is_empty()
+    );
+}
+
+#[test]
+fn the_warnings_come_in_the_confirmations_order() {
+    let kept = || (1..=4).map(|n| f(&format!("keep{n}"), 1, 1));
+    let left = tree([f("older", 1, 1), locked("locked")].into_iter().chain(kept()).collect());
+    let right = tree(
+        [
+            f("older", 1, 9_000),
+            f("gone", 1, 1),
+            f("gone2", 1, 1),
+            f("gone3", 1, 1),
+        ]
+        .into_iter()
+        .chain(kept())
+        .collect(),
+    );
+    let no_trash_s3 = SideFacts {
+        has_trash: false,
+        dates_are_upload_times: true,
+        ..PLAIN
+    };
+
+    let outcome = guard(&left, &right, SyncMode::MirrorRight, PLAIN, no_trash_s3);
+
+    assert!(outcome.refusals.is_empty(), "{:?}", outcome.refusals);
+    assert_eq!(
+        outcome.warnings,
+        [
+            SyncWarning::OlderOverwritesNewer { count: 1 },
+            SyncWarning::PermanentDeletes {
+                side: SyncSide::Right,
+                count: 3,
+            },
+            SyncWarning::UnreadableFolders { count: 1 },
+            SyncWarning::S3DatesAreUploadTimes { side: SyncSide::Right },
+        ]
+    );
+}
+
+#[test]
+fn s3_dates_warn_only_when_a_date_told_a_pair_apart() {
+    let left = tree(vec![f("a", 1, 1)]);
+    let right = tree(vec![f("a", 1, 1)]);
+    let s3 = SideFacts {
+        dates_are_upload_times: true,
+        ..PLAIN
+    };
+    assert_eq!(
+        guard(&left, &right, SyncMode::MirrorRight, PLAIN, s3),
+        GuardOutcome::default()
+    );
+}
+
+#[test]
+fn a_users_older_over_newer_override_counts() {
+    let left = tree(vec![f("a", 1, 1)]);
+    let right = tree(vec![f("a", 1, 9_000)]);
+    let mut pairs = planned(&left, &right, SyncMode::UpdateRight);
+    let a = row_at(&pairs, &left, &right, "a");
+    assert_eq!(pairs.get(a).action, PlanAction::Skip);
+
+    set_action(&mut pairs, SyncMode::UpdateRight, a, PlanAction::CopyToRight).unwrap();
+    let outcome = check(
+        &pairs,
+        &left,
+        &right,
+        SyncMode::UpdateRight,
+        PLAIN,
+        PLAIN,
+        GuardLimits::default(),
+    );
+
+    assert_eq!(outcome.warnings, [SyncWarning::OlderOverwritesNewer { count: 1 }]);
+}
+
+#[test]
+fn roots_that_overlap_are_refused_whatever_the_plan() {
+    let left = tree(vec![f("a", 1, 1)]);
+    let right = tree(vec![f("a", 1, 1)]);
+    let nested = SideFacts {
+        overlaps_other_root: true,
+        ..PLAIN
+    };
+    for mode in [SyncMode::CompareOnly, SyncMode::MirrorRight] {
+        let outcome = guard(&left, &right, mode, nested, PLAIN);
+        assert_eq!(outcome.refusals, [GuardRefusal::RootsOverlap], "{mode:?}");
+    }
+}
+
+#[test]
+fn a_person_s_change_past_the_mode_s_promise_runs_with_a_warning() {
+    let left = tree(vec![f("a", 1, 9), f("b", 1, 1)]);
+    let right = tree(vec![f("a", 1, 1), f("gone", 1, 1), f("old", 1, 1)]);
+    let mut pairs = planned(&left, &right, SyncMode::UpdateRight);
+    let limits = GuardLimits {
+        max_removal_percent: 100,
+    };
+    let quiet = check(&pairs, &left, &right, SyncMode::UpdateRight, PLAIN, PLAIN, limits);
+    assert!(quiet.refusals.is_empty() && quiet.warnings.is_empty(), "{quiet:?}");
+
+    let gone = row_at(&pairs, &left, &right, "gone");
+    set_action(&mut pairs, SyncMode::UpdateRight, gone, PlanAction::DeleteRight).unwrap();
+    let old = row_at(&pairs, &left, &right, "old");
+    set_action(&mut pairs, SyncMode::UpdateRight, old, PlanAction::CopyToLeft).unwrap();
+    let outcome = check(&pairs, &left, &right, SyncMode::UpdateRight, PLAIN, PLAIN, limits);
+    assert!(outcome.refusals.is_empty(), "{:?}", outcome.refusals);
+    assert_eq!(
+        outcome.warnings,
+        [SyncWarning::ModeDeviation(ModeDeviation {
+            mode: SyncMode::UpdateRight,
+            removes: 1,
+            copies_to_left: 1,
+            unmirrored: 0,
+        })]
+    );
+}
+
+#[test]
+fn a_row_the_row_rules_refuse_is_refused_whoever_set_it() {
+    let left = tree(vec![locked("shared")]);
+    let right = tree(vec![d("shared", vec![f("x", 1, 1)])]);
+    let mut pairs = planned(&left, &right, SyncMode::MirrorRight);
+    // Changed, but a delete of an unknown entry: no `set_action` makes one.
+    pairs.get_mut(row_at(&pairs, &left, &right, "shared/x")).action = PlanAction::DeleteRight;
+    let outcome = check(
+        &pairs,
+        &left,
+        &right,
+        SyncMode::MirrorRight,
+        PLAIN,
+        PLAIN,
+        GuardLimits::default(),
+    );
+    assert!(
+        outcome.refusals.contains(&GuardRefusal::ActionOutsideMode { count: 1 }),
+        "{:?}",
+        outcome.refusals
+    );
+}
+
+#[test]
+fn a_default_action_outside_its_mode_is_a_planner_bug_and_refused() {
+    let left = tree(vec![f("a", 1, 9), f("b", 1, 1)]);
+    let right = tree(vec![f("a", 1, 1), f("gone", 1, 1)]);
+    let mut pairs = planned(&left, &right, SyncMode::UpdateRight);
+    // What no plan would make: a delete and a write to the left as update's own.
+    for (path, action) in [("gone", PlanAction::DeleteRight), ("a", PlanAction::CopyToLeft)] {
+        let row = pairs.get_mut(row_at(&pairs, &left, &right, path));
+        row.default_action = action;
+        row.action = action;
+    }
+    let outcome = check(
+        &pairs,
+        &left,
+        &right,
+        SyncMode::UpdateRight,
+        PLAIN,
+        PLAIN,
+        GuardLimits::default(),
+    );
+    assert!(
+        outcome.refusals.contains(&GuardRefusal::ActionOutsideMode { count: 2 }),
+        "{:?}",
+        outcome.refusals
+    );
+}
+
+#[test]
+fn a_forced_copy_over_a_newer_file_that_differs_by_content_counts_as_older_over_newer() {
+    // Content compare: different sizes are `Differs` whatever the times, and update
+    // leaves the newer right undecided.
+    let left = tree(vec![f("a", 1, 1)]);
+    let right = tree(vec![f("a", 2, 9_000)]);
+    let options = CompareOptions {
+        by: crate::model::CompareBy::Content,
+        ..CompareOptions::default()
+    };
+    let mut pairs = classify(&left, &right, &options);
+    plan(&mut pairs, SyncMode::UpdateRight);
+    let a = row_at(&pairs, &left, &right, "a");
+    assert_eq!(pairs.get(a).action, PlanAction::Undecided);
+
+    set_action(&mut pairs, SyncMode::UpdateRight, a, PlanAction::CopyToRight).unwrap();
+    let s3 = SideFacts {
+        dates_are_upload_times: true,
+        ..PLAIN
+    };
+    let outcome = check(
+        &pairs,
+        &left,
+        &right,
+        SyncMode::UpdateRight,
+        PLAIN,
+        s3,
+        GuardLimits::default(),
+    );
+    assert_eq!(
+        outcome.warnings,
+        [
+            SyncWarning::OlderOverwritesNewer { count: 1 },
+            SyncWarning::S3DatesAreUploadTimes { side: SyncSide::Right },
+        ],
+        "the times picked the default, so S3's dates matter"
+    );
 }

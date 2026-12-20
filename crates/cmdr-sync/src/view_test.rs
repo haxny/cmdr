@@ -1,267 +1,470 @@
-use crate::test_tree::{Tree, key};
-use crate::*;
+//! The grid: the show filters and their two groups, folders that show for what they
+//! hold, opening and closing, the counts, and windows as slices of one list.
 
-const T: u64 = 1_700_000_000;
+use crate::classify::{apply_content, classify};
+use crate::model::{CompareBy, CompareOptions, ContentOutcome, PlanAction, SyncMode, SyncPairs, SyncTree, Verdict};
+use crate::plan::{plan, set_action};
+use crate::test_trees::{d, entry, f, hiding, locked, path, row_at, tree};
+use crate::view::{SyncCounts, SyncRowRange, SyncShowFilters, SyncView, UndecidedReason};
 
-fn plan_of(mode: Mode, left: Tree, right: Tree) -> Plan {
-    let options = PlanOptions {
-        mode,
-        rules: CompareRules::QUICK,
+fn options() -> CompareOptions {
+    CompareOptions {
+        include_hidden: true,
+        ..CompareOptions::default()
+    }
+}
+
+struct Fixture {
+    left: SyncTree,
+    right: SyncTree,
+    pairs: SyncPairs,
+    mode: SyncMode,
+}
+
+impl Fixture {
+    fn new(left: SyncTree, right: SyncTree, mode: SyncMode) -> Self {
+        let mut pairs = classify(&left, &right, &options());
+        plan(&mut pairs, mode);
+        Self {
+            left,
+            right,
+            pairs,
+            mode,
+        }
+    }
+
+    fn view(&self, filters: SyncShowFilters) -> SyncView {
+        SyncView::new(&self.pairs, &self.left, &self.right, filters)
+    }
+
+    /// Every visible row's path, in order.
+    fn shown(&self, view: &SyncView) -> Vec<String> {
+        view.rows(&self.pairs, &self.left, &self.right, self.mode, 0, usize::MAX)
+            .iter()
+            .map(|row| {
+                let id = view.item(row.item_id).expect("a row's id is valid");
+                path(&self.pairs, &self.left, &self.right, id)
+            })
+            .collect()
+    }
+}
+
+/// left: docs/{a.txt newer, same.txt}, only-left.txt, empty/ ; right: docs/{a.txt, same.txt, b.txt}, only-right.txt
+fn sample() -> Fixture {
+    let left = tree(vec![
+        d("docs", vec![f("a.txt", 10, 2_000), f("same.txt", 5, 100)]),
+        f("only-left.txt", 1, 100),
+        d("empty", vec![]),
+    ]);
+    let right = tree(vec![
+        d(
+            "docs",
+            vec![f("a.txt", 10, 1_000), f("same.txt", 5, 100), f("b.txt", 3, 100)],
+        ),
+        f("only-right.txt", 1, 100),
+    ]);
+    Fixture::new(left, right, SyncMode::BothWays)
+}
+
+fn only(set: impl FnOnce(&mut SyncShowFilters)) -> SyncShowFilters {
+    let mut filters = SyncShowFilters {
+        left_to_right: false,
+        equal: false,
+        differs: false,
+        right_to_left: false,
+        duplicates: true,
+        singles: true,
     };
-    plan(&left.build(), &right.build(), None, &options)
+    set(&mut filters);
+    filters
 }
 
-fn index(plan: &Plan, path: &str) -> u32 {
-    let wanted = key(path);
-    plan.items.iter().find(|item| item.key == wanted).expect("item").index
+#[test]
+fn everything_shows_in_depth_first_order_by_default() {
+    let fx = sample();
+    let view = fx.view(SyncShowFilters::default());
+    assert_eq!(
+        fx.shown(&view),
+        [
+            "docs",
+            "docs/a.txt",
+            "docs/same.txt",
+            "docs/b.txt",
+            "only-left.txt",
+            "empty",
+            "only-right.txt"
+        ]
+    );
+    assert_eq!(view.visible_count(), 7);
 }
 
-fn items(rows: &[ViewRow]) -> Vec<u32> {
-    rows.iter()
-        .filter_map(|row| match row {
-            ViewRow::Item { index } => Some(*index),
-            ViewRow::Folder { .. } => None,
+#[test]
+fn a_folder_shows_for_what_it_holds_and_hides_with_nothing_to_show() {
+    let fx = sample();
+    let view = fx.view(only(|f| f.left_to_right = true));
+    assert_eq!(fx.shown(&view), ["docs", "docs/a.txt", "only-left.txt", "empty"]);
+
+    let view = fx.view(only(|f| f.right_to_left = true));
+    assert_eq!(fx.shown(&view), ["docs", "docs/b.txt", "only-right.txt"]);
+}
+
+#[test]
+fn a_row_needs_its_direction_and_its_presence() {
+    let fx = sample();
+    let singles_only = SyncShowFilters {
+        duplicates: false,
+        ..SyncShowFilters::default()
+    };
+    assert_eq!(
+        fx.shown(&fx.view(singles_only)),
+        ["docs", "docs/b.txt", "only-left.txt", "empty", "only-right.txt"],
+        "docs shows for b.txt, though docs itself is on both sides"
+    );
+    let duplicates_only = SyncShowFilters {
+        singles: false,
+        ..SyncShowFilters::default()
+    };
+    assert_eq!(
+        fx.shown(&fx.view(duplicates_only)),
+        ["docs", "docs/a.txt", "docs/same.txt"]
+    );
+}
+
+#[test]
+fn differs_takes_every_verdict_without_a_direction() {
+    let left = tree(vec![f("conflict", 1, 1), d("locked", vec![]), f("odd", 1, 100)]);
+    let right = tree(vec![d("conflict", vec![]), locked("locked"), f("odd", 2, 100)]);
+    let fx = Fixture::new(left, right, SyncMode::BothWays);
+    let view = fx.view(only(|f| f.differs = true));
+    assert_eq!(fx.shown(&view), ["conflict", "locked", "odd"]);
+    let verdicts: Vec<Verdict> = view
+        .rows(&fx.pairs, &fx.left, &fx.right, fx.mode, 0, 10)
+        .iter()
+        .map(|r| r.verdict)
+        .collect();
+    assert_eq!(verdicts, [Verdict::TypeConflict, Verdict::Unknown, Verdict::Differs]);
+}
+
+#[test]
+fn the_counts_ignore_the_filters_and_leave_out_folders_both_sides_have() {
+    let fx = sample();
+    let expected = SyncCounts {
+        left_to_right: 3, // a.txt, only-left.txt, empty/
+        equal: 1,
+        differs: 0,
+        right_to_left: 2, // b.txt, only-right.txt
+        duplicates: 2,
+        singles: 4,
+        content_pending: 0,
+    };
+    assert_eq!(fx.view(SyncShowFilters::default()).counts(), expected);
+    assert_eq!(fx.view(only(|f| f.equal = true)).counts(), expected);
+}
+
+#[test]
+fn closing_a_folder_hides_its_subtree_and_opening_it_brings_it_back() {
+    let fx = sample();
+    let mut view = fx.view(SyncShowFilters::default());
+    let docs = row_at(&fx.pairs, &fx.left, &fx.right, "docs");
+
+    assert!(view.set_expanded(docs, false));
+    assert_eq!(fx.shown(&view), ["docs", "only-left.txt", "empty", "only-right.txt"]);
+    let docs_row = &view.rows(&fx.pairs, &fx.left, &fx.right, fx.mode, 0, 1)[0];
+    assert!(docs_row.is_folder && !docs_row.expanded && docs_row.has_children);
+    assert!(
+        !view.set_expanded(docs, false),
+        "closing a closed folder changes nothing"
+    );
+
+    assert!(view.set_expanded(docs, true));
+    assert_eq!(view.visible_count(), 7);
+}
+
+#[test]
+fn a_closed_folder_stays_closed_across_a_filter_change() {
+    let fx = sample();
+    let mut view = fx.view(SyncShowFilters::default());
+    let docs = row_at(&fx.pairs, &fx.left, &fx.right, "docs");
+    view.set_expanded(docs, false);
+    view.set_filters(&fx.pairs, only(|f| f.right_to_left = true));
+    assert_eq!(fx.shown(&view), ["docs", "only-right.txt"]);
+}
+
+#[test]
+fn an_empty_folder_has_nothing_to_open() {
+    let fx = sample();
+    let view = fx.view(SyncShowFilters::default());
+    let rows = view.rows(&fx.pairs, &fx.left, &fx.right, fx.mode, 0, 10);
+    let empty = rows.iter().find(|r| r.name == "empty").expect("empty shows");
+    assert!(empty.is_folder && !empty.has_children);
+    assert!(empty.right.is_none() && empty.left.is_some());
+}
+
+#[test]
+fn a_window_is_a_slice_of_the_whole_list() {
+    let fx = sample();
+    let view = fx.view(SyncShowFilters::default());
+    let all = view.rows(&fx.pairs, &fx.left, &fx.right, fx.mode, 0, usize::MAX);
+    for from in 0..=all.len() + 1 {
+        for count in 0..=3 {
+            let window = view.rows(&fx.pairs, &fx.left, &fx.right, fx.mode, from, count);
+            let start = from.min(all.len());
+            let end = (from + count).min(all.len());
+            assert_eq!(window, all[start..end], "rows {from}+{count}");
+        }
+    }
+}
+
+#[test]
+fn a_row_carries_its_depth_sides_and_actions() {
+    let fx = sample();
+    let view = fx.view(SyncShowFilters::default());
+    let rows = view.rows(&fx.pairs, &fx.left, &fx.right, fx.mode, 0, 10);
+    let a = &rows[1];
+    assert_eq!((a.name.as_str(), a.depth), ("a.txt", 1));
+    assert_eq!(a.left.as_ref().and_then(|e| e.mtime), Some(2_000));
+    assert_eq!(a.right.as_ref().and_then(|e| e.size), Some(10));
+    assert_eq!(a.verdict, Verdict::LeftNewer);
+    assert_eq!(
+        (a.action, a.default_action),
+        (PlanAction::CopyToRight, PlanAction::CopyToRight)
+    );
+    assert!(!a.user_changed && !a.is_undecided);
+    assert_eq!(rows[0].depth, 0);
+}
+
+#[test]
+fn a_changed_action_shows_and_its_span_covers_the_subtree() {
+    let mut fx = sample();
+    let docs = row_at(&fx.pairs, &fx.left, &fx.right, "docs");
+    set_action(&mut fx.pairs, SyncMode::BothWays, docs, PlanAction::Skip).expect("skip is a choice");
+    let view = fx.view(SyncShowFilters::default());
+    let rows = view.rows(&fx.pairs, &fx.left, &fx.right, fx.mode, 0, 10);
+    assert!(rows[1].user_changed, "a.txt took the folder's skip");
+    assert_eq!(view.span(docs, docs), SyncRowRange { from: 0, to: 4 });
+
+    let b = row_at(&fx.pairs, &fx.left, &fx.right, "docs/b.txt");
+    assert_eq!(view.span(docs, b), SyncRowRange { from: 0, to: 4 });
+    assert_eq!(view.span(b, b), SyncRowRange { from: 3, to: 4 });
+}
+
+#[test]
+fn an_unknown_wire_id_names_no_row() {
+    let fx = sample();
+    let view = fx.view(SyncShowFilters::default());
+    assert!(view.item(0).is_some());
+    assert!(view.item(7).is_none());
+    assert!(view.item(u32::MAX).is_none());
+}
+
+#[test]
+fn refresh_reads_settled_verdicts() {
+    let mut fx = sample();
+    let mut view = fx.view(only(|f| f.equal = true));
+    assert_eq!(fx.shown(&view), ["docs", "docs/same.txt"]);
+    let a = row_at(&fx.pairs, &fx.left, &fx.right, "docs/a.txt");
+    fx.pairs.get_mut(a).verdict = Verdict::Equal;
+    view.refresh(&fx.pairs, &fx.left, &fx.right);
+    assert_eq!(fx.shown(&view), ["docs", "docs/a.txt", "docs/same.txt"]);
+    assert_eq!(view.counts().equal, 2);
+}
+
+#[test]
+fn a_deep_chain_closes_at_any_level() {
+    let left = tree(vec![
+        d("a", vec![d("b", vec![d("c", vec![f("x", 1, 1)])])]),
+        f("z", 1, 1),
+    ]);
+    let right = tree(vec![]);
+    let fx = Fixture::new(left, right, SyncMode::UpdateRight);
+    let mut view = fx.view(SyncShowFilters::default());
+    assert_eq!(fx.shown(&view), ["a", "a/b", "a/b/c", "a/b/c/x", "z"]);
+    view.set_expanded(row_at(&fx.pairs, &fx.left, &fx.right, "a/b"), false);
+    assert_eq!(fx.shown(&view), ["a", "a/b", "z"]);
+    view.set_expanded(row_at(&fx.pairs, &fx.left, &fx.right, "a"), false);
+    assert_eq!(fx.shown(&view), ["a", "z"]);
+    view.set_expanded(row_at(&fx.pairs, &fx.left, &fx.right, "a"), true);
+    assert_eq!(fx.shown(&view), ["a", "a/b", "z"], "b stays closed");
+}
+
+#[test]
+fn the_view_s_wire_words_are_the_frontends() {
+    let filters = serde_json::to_value(SyncShowFilters::default()).expect("serializes");
+    assert_eq!(
+        filters,
+        serde_json::json!({
+            "leftToRight": true, "equal": true, "differs": true, "rightToLeft": true,
+            "duplicates": true, "singles": true
+        })
+    );
+    let fx = sample();
+    let view = fx.view(SyncShowFilters::default());
+    let row = serde_json::to_value(&view.rows(&fx.pairs, &fx.left, &fx.right, fx.mode, 1, 1)[0]).expect("serializes");
+    let mut keys: Vec<&str> = row.as_object().expect("an object").keys().map(String::as_str).collect();
+    keys.sort_unstable();
+    let mut expected = [
+        "itemId",
+        "depth",
+        "isFolder",
+        "expanded",
+        "hasChildren",
+        "name",
+        "left",
+        "right",
+        "verdict",
+        "action",
+        "defaultAction",
+        "userChanged",
+        "isUndecided",
+        "choices",
+        "undecidedReason",
+    ];
+    expected.sort_unstable();
+    assert_eq!(keys, expected);
+    assert_eq!(row["left"]["kind"], "file");
+    // `docs/a.txt`, newer on the left, in both ways: its arrow cycles from its plan.
+    assert_eq!(
+        row["choices"],
+        serde_json::json!(["copyToRight", "copyToLeft", "deleteRight", "deleteLeft", "skip"])
+    );
+    assert_eq!(
+        serde_json::to_value(SyncRowRange { from: 1, to: 2 }).expect("serializes"),
+        serde_json::json!({"from": 1, "to": 2})
+    );
+}
+
+#[test]
+fn a_folder_holding_entries_the_comparison_doesnt_show_says_so() {
+    let fixture = Fixture::new(
+        tree(vec![]),
+        tree(vec![hiding("proj", vec![f("a", 1, 1)]), d("plain", vec![])]),
+        SyncMode::MirrorRight,
+    );
+    let view = fixture.view(SyncShowFilters::default());
+    let rows = view.rows(
+        &fixture.pairs,
+        &fixture.left,
+        &fixture.right,
+        fixture.mode,
+        0,
+        usize::MAX,
+    );
+    let holds = |name: &str| {
+        rows.iter()
+            .find(|row| row.name == name)
+            .and_then(|row| row.right.as_ref())
+            .map(|entry| entry.holds_unlisted)
+    };
+    assert_eq!(holds("proj"), Some(true), "kept by a run: it holds what nobody saw");
+    assert_eq!(holds("plain"), Some(false));
+    assert_eq!(holds("a"), Some(false));
+}
+
+/// Each row's reason, by name, in `mode`, comparing by `by`.
+fn reasons(left: SyncTree, right: SyncTree, mode: SyncMode, by: CompareBy) -> Vec<(String, Option<UndecidedReason>)> {
+    let mut pairs = classify(&left, &right, &CompareOptions { by, ..options() });
+    plan(&mut pairs, mode);
+    let fx = Fixture {
+        left,
+        right,
+        pairs,
+        mode,
+    };
+    let view = fx.view(SyncShowFilters::default());
+    view.rows(&fx.pairs, &fx.left, &fx.right, fx.mode, 0, usize::MAX)
+        .into_iter()
+        .map(|row| {
+            let id = view.item(row.item_id).expect("a row's id is valid");
+            (path(&fx.pairs, &fx.left, &fx.right, id), row.undecided_reason)
         })
         .collect()
 }
 
-#[test]
-fn default_filters_show_all_but_equal() {
-    let filters = ShowFilters::default();
-    assert!(filters.to_right && filters.to_left && filters.different && filters.unknown);
-    assert!(filters.duplicates && filters.singles);
-    assert!(!filters.equal);
-    assert!(!filters.warnings_only);
+fn reason_of(rows: &[(String, Option<UndecidedReason>)], at: &str) -> Option<UndecidedReason> {
+    rows.iter()
+        .find(|(path, _)| path == at)
+        .unwrap_or_else(|| panic!("no row at {at}"))
+        .1
 }
 
 #[test]
-fn row_class_follows_the_action() {
-    let left =
-        Tree::new()
-            .file("eq", 1, T)
-            .file("new", 1, T)
-            .file("diff", 1, T)
-            .entry("unk", EntryKind::File, Some(1), None);
-    let right =
-        Tree::new()
-            .file("eq", 1, T)
-            .file("old", 1, T)
-            .file("diff", 2, T)
-            .entry("unk", EntryKind::File, None, None);
-    let mirror = plan_of(Mode::Mirror, left.clone(), right.clone());
-    let class = |plan: &Plan, path| row_class(&plan.items[index(plan, path) as usize]);
-    assert_eq!(class(&mirror, "eq"), RowClass::Equal);
-    assert_eq!(class(&mirror, "new"), RowClass::ToRight);
+fn an_undecided_row_says_why() {
+    use crate::model::NodeKind;
+    let left = tree(vec![
+        f("same-time", 1, 100),
+        f("right-newer", 1, 100),
+        f("left-newer", 1, 200),
+        f("conflict", 1, 1),
+        d("swap", vec![f("inside", 1, 1)]),
+        entry("undated", NodeKind::File, Some(1), None),
+        locked("shut"),
+        f("equal", 1, 1),
+    ]);
+    let right = tree(vec![
+        f("same-time", 2, 100),
+        f("right-newer", 2, 200),
+        f("left-newer", 2, 100),
+        d("conflict", vec![]),
+        f("swap", 1, 1),
+        f("undated", 1, 1),
+        d("shut", vec![f("x", 1, 1)]),
+        f("equal", 1, 1),
+    ]);
+    let both = reasons(left.clone(), right.clone(), SyncMode::BothWays, CompareBy::DateAndSize);
+    assert_eq!(reason_of(&both, "same-time"), Some(UndecidedReason::NoClearWinner));
+    assert_eq!(reason_of(&both, "left-newer"), None, "a newer side decides");
+    assert_eq!(reason_of(&both, "conflict"), Some(UndecidedReason::KindsDiffer));
     assert_eq!(
-        class(&mirror, "old"),
-        RowClass::ToLeft,
-        "a removal on the right shows as ←"
+        reason_of(&both, "swap/inside"),
+        Some(UndecidedReason::InsideKindsDiffer)
     );
-    assert_eq!(class(&mirror, "unk"), RowClass::Unknown);
-    let both = plan_of(Mode::BothWays, left, right);
-    assert_eq!(class(&both, "diff"), RowClass::Different);
-    assert_eq!(class(&both, "old"), RowClass::ToLeft);
+    assert_eq!(reason_of(&both, "undated"), Some(UndecidedReason::DetailsMissing));
+    assert_eq!(reason_of(&both, "shut"), Some(UndecidedReason::FolderNotRead));
+    assert_eq!(reason_of(&both, "shut/x"), Some(UndecidedReason::FolderNotRead));
+    assert_eq!(reason_of(&both, "equal"), None);
+
+    let update = reasons(left.clone(), right.clone(), SyncMode::UpdateRight, CompareBy::Content);
+    assert_eq!(reason_of(&update, "right-newer"), Some(UndecidedReason::RightIsNewer));
+    assert_eq!(reason_of(&update, "same-time"), None, "update copies a same-time pair");
+
+    // A mirror skips what it can't see, and says why all the same.
+    let mirror = reasons(left, right, SyncMode::MirrorRight, CompareBy::DateAndSize);
+    assert_eq!(reason_of(&mirror, "shut/x"), Some(UndecidedReason::FolderNotRead));
+    assert_eq!(reason_of(&mirror, "conflict"), None, "a mirror replaces it");
 }
 
 #[test]
-fn equal_rows_hidden_by_default_and_counted() {
-    let left = Tree::new().file("a", 1, T).file("b", 1, T).file("c", 1, T);
-    let right = Tree::new().file("a", 1, T).file("b", 1, T);
-    let plan = plan_of(Mode::Mirror, left, right);
-    let rows = view_rows(&plan, &ShowFilters::default());
-    assert_eq!(items(&rows), vec![index(&plan, "c")]);
-    let summary = summarize(&plan, &ShowFilters::default());
-    assert_eq!(summary.equal, 2);
-    assert_eq!(
-        summary.hidden_actions, 0,
-        "equal rows do nothing, so hiding them hides no action"
+fn a_content_comparison_says_what_it_hasn_t_read_and_what_it_couldn_t() {
+    let left = tree(vec![f("a", 1, 1), f("b", 1, 1)]);
+    let right = tree(vec![f("a", 1, 1), f("b", 1, 1)]);
+    let mut pairs = classify(
+        &left,
+        &right,
+        &CompareOptions {
+            by: CompareBy::Content,
+            ..options()
+        },
     );
-    assert_eq!(summary.unique_left, 1);
-}
-
-#[test]
-fn hiding_a_row_keeps_its_action_and_counts_it_hidden() {
-    let plan = plan_of(Mode::Mirror, Tree::new().file("a", 7, T), Tree::new().file("z", 1, T));
-    let filters = ShowFilters {
-        to_right: false,
-        ..ShowFilters::default()
+    plan(&mut pairs, SyncMode::BothWays);
+    let b = row_at(&pairs, &left, &right, "b");
+    apply_content(
+        &mut pairs,
+        SyncMode::BothWays,
+        b,
+        ContentOutcome::Unreadable(crate::model::SyncSide::Left),
+    );
+    let fx = Fixture {
+        left,
+        right,
+        pairs,
+        mode: SyncMode::BothWays,
     };
-    let rows = view_rows(&plan, &filters);
-    assert_eq!(items(&rows), vec![index(&plan, "z")]);
-    assert_eq!(plan.items[index(&plan, "a") as usize].action, Action::CopyRight);
-    let summary = summarize(&plan, &filters);
-    assert_eq!(summary.hidden_actions, 1);
-    assert_eq!(summary.into_right.copy_files, 1);
-    assert_eq!(summary.into_right.copy_bytes, 7);
-    assert_eq!(summary.into_right.removals, 1);
-}
-
-#[test]
-fn presence_and_warning_filters() {
-    let left = Tree::new().file("pair", 1, T).file("solo", 1, T).file("older", 1, T);
-    let right = Tree::new().file("pair", 2, T - 100).file("older", 1, T + 100);
-    let plan = plan_of(Mode::Mirror, left, right);
-    let singles_off = ShowFilters {
-        singles: false,
-        ..ShowFilters::default()
-    };
-    let mut want = vec![index(&plan, "older"), index(&plan, "pair")];
-    want.sort_unstable();
-    assert_eq!(items(&view_rows(&plan, &singles_off)), want);
-    let duplicates_off = ShowFilters {
-        duplicates: false,
-        ..ShowFilters::default()
-    };
-    assert_eq!(items(&view_rows(&plan, &duplicates_off)), vec![index(&plan, "solo")]);
-    let warnings = ShowFilters {
-        warnings_only: true,
-        ..ShowFilters::default()
-    };
-    assert_eq!(items(&view_rows(&plan, &warnings)), vec![index(&plan, "older")]);
-}
-
-#[test]
-fn folder_rows_number_n_of_n() {
-    let left = Tree::new()
-        .file("top", 1, T)
-        .file("a/x", 1, T)
-        .file("b/y", 1, T)
-        .file("b/z", 1, T);
-    let right = Tree::new().folder("a").folder("b");
-    let plan = plan_of(Mode::Mirror, left, right);
-    let rows = view_rows(&plan, &ShowFilters::default());
+    let view = fx.view(SyncShowFilters::default());
+    let rows = view.rows(&fx.pairs, &fx.left, &fx.right, fx.mode, 0, usize::MAX);
+    assert_eq!(rows[0].undecided_reason, Some(UndecidedReason::NotComparedYet));
+    assert_eq!(rows[1].undecided_reason, Some(UndecidedReason::ContentUnreadable));
     assert_eq!(
-        rows,
-        vec![
-            ViewRow::Item {
-                index: index(&plan, "top")
-            },
-            ViewRow::Folder {
-                key: key("a"),
-                rel_dir: "a".to_owned(),
-                ordinal: 1,
-                of: 2
-            },
-            ViewRow::Item {
-                index: index(&plan, "a/x")
-            },
-            ViewRow::Folder {
-                key: key("b"),
-                rel_dir: "b".to_owned(),
-                ordinal: 2,
-                of: 2
-            },
-            ViewRow::Item {
-                index: index(&plan, "b/y")
-            },
-            ViewRow::Item {
-                index: index(&plan, "b/z")
-            },
-        ]
+        serde_json::to_value(UndecidedReason::NotComparedYet).expect("serializes"),
+        "notComparedYet"
     );
-}
-
-#[test]
-fn a_folder_with_no_visible_rows_has_no_header() {
-    let left = Tree::new().file("a/x", 1, T).file("b/y", 1, T);
-    let right = Tree::new().file("a/x", 1, T).folder("b");
-    let plan = plan_of(Mode::Mirror, left, right);
-    let rows = view_rows(&plan, &ShowFilters::default());
-    assert_eq!(rows.len(), 2);
-    assert!(matches!(&rows[0], ViewRow::Folder { ordinal: 1, of: 1, rel_dir, .. } if rel_dir == "b"));
-}
-
-#[test]
-fn summary_counts_every_kind() {
-    let left = Tree::new()
-        .file("eq", 1, T)
-        .file("new", 3, T)
-        .file("diff", 4, T + 100)
-        .clash("cl");
-    let right = Tree::new()
-        .file("eq", 1, T)
-        .file("gone", 5, T)
-        .file("diff", 2, T)
-        .file("cl", 1, T);
-    let plan = plan_of(Mode::Mirror, left, right);
-    let plan = apply_overrides(
-        &plan,
-        &[ActionChange {
-            item: index(&plan, "gone"),
-            action: Action::Skip,
-        }],
-    )
-    .unwrap();
-    let summary = summarize(&plan, &ShowFilters::default());
-    assert_eq!(
-        summary,
-        PlanSummary {
-            into_left: SideTotals::default(),
-            into_right: SideTotals {
-                copy_files: 1,
-                copy_bytes: 3,
-                replace_files: 1,
-                replace_bytes: 4,
-                removals: 0,
-                removed_folders: 0,
-            },
-            skipped: 2,
-            undecided: 0,
-            equal: 1,
-            different: 1,
-            unique_left: 1,
-            unique_right: 1,
-            not_comparable: 1,
-            hidden_actions: 0,
-            changed_by_you: 1,
-        }
-    );
-}
-
-#[test]
-fn removed_folders_count_as_folders_and_their_files_as_files() {
-    let left = Tree::new().file("keep", 1, T);
-    let right = Tree::new()
-        .file("keep", 1, T)
-        .folder("empty")
-        .file("old/a", 2, T)
-        .file("old/b", 3, T);
-    let summary = summarize(&plan_of(Mode::Mirror, left, right), &ShowFilters::default());
-    assert_eq!(summary.into_right.removals, 2, "files");
-    assert_eq!(summary.into_right.removed_folders, 2, "`empty` and `old`");
-}
-
-#[test]
-fn clash_type_clash_and_unreadable_rows_are_not_comparable() {
-    let left = Tree::new().clash("c").file("t", 1, T).unreadable("u");
-    let right = Tree::new().file("c", 1, T).file("t/x", 1, T).file("u/y", 1, T);
-    let summary = summarize(&plan_of(Mode::CompareOnly, left, right), &ShowFilters::default());
-    assert_eq!(summary.not_comparable, 3);
-    assert_eq!(
-        (summary.different, summary.unique_left, summary.unique_right),
-        (0, 0, 0)
-    );
-}
-
-#[test]
-fn chosen_unknown_counts_only_question_rows_given_an_action() {
-    let chosen = |plan: &Plan| plan.items.iter().filter(|item| is_chosen_unknown(item)).count();
-    let left = Tree::new()
-        .entry("unk", EntryKind::File, Some(1), None)
-        .entry("left-alone", EntryKind::File, Some(1), None)
-        .file("new", 1, T);
-    let right = Tree::new()
-        .entry("unk", EntryKind::File, None, None)
-        .entry("left-alone", EntryKind::File, None, None);
-    let plan = plan_of(Mode::Mirror, left, right);
-    assert_eq!(chosen(&plan), 0, "a `?` row waits for a choice");
-    let plan = apply_overrides(
-        &plan,
-        &[ActionChange {
-            item: index(&plan, "unk"),
-            action: Action::CopyRight,
-        }],
-    )
-    .unwrap();
-    assert_eq!(chosen(&plan), 1, "the one you chose, not the new copy");
 }

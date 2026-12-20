@@ -192,3 +192,15 @@ writes «1 січня».
 
 «Розкажіть про це» (ви: words to Cmdr take Cmdr's register) over ти or an infinitive; the AI take is «коментар ШІ».
 Standard folders quote Finder's names («папка «Бібліотека»»).
+
+### Synchronize folders (`sync.*`, `commands.synchronizeFolders*`, `settings.sync.*`)
+
+Name «Синхронізувати папки» (TC/DC verb, Finder-style infinitive). Sides are adverbs «ліворуч / праворуч», «з обох
+боків», which dodge agreement with file vs folder; modes «Лише порівняти», «В обидва боки», «Оновити →», «Віддзеркалити
+→» (GNOME `_Mirror`); set aside «відкласти».
+
+### Open in app (`commands.navOpenInDefaultApp.label`, `fileExplorer.archiveEnterMenu.open`, `settings.openRules.enterBrowses*`, `fileExplorer.open.ruleSet.messageEnterBrowses*`)
+
+«Відкрити в програмі» (Finder «Відкрити в новому вікні», DC «Відкрити у редакторі») over «типовою програмою», which the
+English dropped; a named app takes a type noun («Відкрити в програмі «{appName}»»). Enter browsing is «Клавіша Enter
+переглядає вміст», after `commands.navBrowseInside.label` «Переглянути вміст».

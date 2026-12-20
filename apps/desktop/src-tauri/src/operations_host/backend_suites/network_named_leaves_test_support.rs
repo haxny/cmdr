@@ -8,7 +8,6 @@
 //! destination, so a landing or an undo that read the original name instead of
 //! the chosen one would touch the wrong file.
 
-use cmdr_fs::app_path::AppPath;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -19,6 +18,7 @@ use cmdr_operation_log::types::Initiator;
 use cmdr_operations::testing::{CollectorEventSink, Reversal, TestOperationLog};
 use cmdr_operations::{OperationEventSink, Operations, TransferLeaves, VolumeCopyConfig};
 
+use super::network_transfer_test_support::place_on;
 use super::network_transfer_test_support::{budget, clean_deep, read_all};
 use crate::file_system::volume::manager::get_volume_manager;
 use crate::test_support::TestDir;
@@ -150,11 +150,11 @@ impl Rig {
 
 async fn names_on(volume: &dyn Volume, dir: &Path) -> Vec<String> {
     let mut names: Vec<String> = volume
-        .list_directory(&AppPath::legacy_unchecked(dir), None)
+        .list_directory(&place_on(volume, dir), None)
         .await
         .unwrap_or_else(|e| panic!("list {}: {e:?}", dir.display()))
         .into_iter()
-        .map(|entry| entry.name)
+        .map(|entry| entry.name.wire().into_owned())
         .collect();
     names.sort();
     names
@@ -189,7 +189,7 @@ async fn names_settle_to(volume: &dyn Volume, dir: &Path, expected: &[&str], lab
 /// sends, so the scenario takes the app's).
 fn anchored(remote: &dyn Volume, dir: PathBuf) -> PathBuf {
     if dir.is_relative() {
-        remote.root().as_std_legacy().join(dir)
+        cmdr_operations::testing::std_view(remote.root()).join(dir)
     } else {
         dir
     }
@@ -199,19 +199,19 @@ fn anchored(remote: &dyn Volume, dir: PathBuf) -> PathBuf {
 /// backend takes (a phone has no `create_file`).
 async fn put(volume: &dyn Volume, path: &Path, bytes: &[u8]) {
     volume
-        .create_directory_all(&AppPath::legacy_unchecked(path.parent().expect("a parent")))
+        .create_directory_all(&place_on(volume, path.parent().expect("a parent")))
         .await
         .expect("the fixture's folder");
     let staged = TestDir::new("named_leaves_put");
     std::fs::write(staged.join("bytes"), bytes).expect("the fixture's bytes");
     let local = LocalVolume::local_folder("Staged", &*staged, crate::volume_host::host());
     let stream = local
-        .open_read_stream(&AppPath::legacy_unchecked(Path::new("bytes")))
+        .open_read_stream(&cmdr_operations::testing::under_root(&local, "bytes"))
         .await
         .expect("the fixture's stream");
     volume
         .write_from_stream(
-            &AppPath::legacy_unchecked(path),
+            &place_on(volume, path),
             WriteMode::CreateNew,
             StreamLength::Known(bytes.len() as u64),
             stream,
@@ -247,13 +247,19 @@ pub(super) async fn local_items_land_named_on_the_server_and_undo_restores_them(
     put(remote.as_ref(), &dest.join("Invoice-X.pdf"), b"bystander").await;
     let ids = (rig.register("local", &local), rig.register("remote", &remote));
 
-    let invoice = PathBuf::from("downloads/Invoice-X.pdf");
-    let scans = PathBuf::from("downloads/scans");
+    let invoice = local_dir.join("downloads/Invoice-X.pdf");
+    let scans = local_dir.join("downloads/scans");
     let leaves = TransferLeaves::per_source([
-        (invoice.clone(), "2026-09-27 OpenAI invoice Testco.pdf".to_string()),
-        (scans.clone(), "2026-09 scans".to_string()),
+        (
+            cmdr_operations::testing::app_path_of(&invoice),
+            "2026-09-27 OpenAI invoice Testco.pdf".to_string(),
+        ),
+        (
+            cmdr_operations::testing::app_path_of(&scans),
+            "2026-09 scans".to_string(),
+        ),
     ]);
-    let sources = vec![invoice, PathBuf::from("downloads/receipt.pdf"), scans];
+    let sources = vec![invoice, local_dir.join("downloads/receipt.pdf"), scans];
     let op_id = rig.run(verb, (&ids.0, &ids.1), sources, &dest, leaves).await;
 
     assert_eq!(
@@ -319,8 +325,14 @@ pub(super) async fn items_move_named_within_the_server_and_undo_restores_them(re
     let id = rig.register("remote", &remote);
 
     let leaves = TransferLeaves::per_source([
-        (src.join("Invoice-X.pdf"), "2026-09-27 invoice.pdf".to_string()),
-        (src.join("scans"), "2026-09 scans".to_string()),
+        (
+            cmdr_operations::testing::app_path_of(&src.join("Invoice-X.pdf")),
+            "2026-09-27 invoice.pdf".to_string(),
+        ),
+        (
+            cmdr_operations::testing::app_path_of(&src.join("scans")),
+            "2026-09 scans".to_string(),
+        ),
     ]);
     let sources = vec![src.join("Invoice-X.pdf"), src.join("scans")];
     let op_id = rig.run(Verb::Move, (&id, &id), sources, &dest, leaves).await;

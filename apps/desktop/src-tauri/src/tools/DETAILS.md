@@ -91,8 +91,8 @@ holds nothing but the authored entries, so the file that grows per tool is pure 
 
 ## Adding a tool: #871's sync as the worked example
 
-[#871](https://github.com/getcmdr/cmdr/issues/871) (Synchronize folders) wants two tools, `compare_folders` and
-`propose_sync`, and it's the acceptance test for one table.
+[#871](https://github.com/getcmdr/cmdr/issues/871) (Synchronize folders) added two tools, `compare_folders` and
+`propose_sync`, and it's the acceptance test for one table: the reference for what a new tool touches.
 
 **What one entry gives you, with no other edit**: `ToolId` with `KNOWN`, the wire names, and serde; `tools/list` with its
 annotations; the dispatch; `admit`'s answer for every caller and origin, so both callers have it the moment it exists; the
@@ -101,33 +101,54 @@ agent's one line in the prompt, and `tool_details` and `use_tool` reaching it; a
 ```rust
 "compare_folders" => {
     id: CompareFolders,
-    brief: "Compare two folders and count what differs.",
+    brief: "Compare two folder trees by name, size, and date, and count what differs.",
     desc: "...",
     schema: schemas::compare_folders_schema(),
     subject: SubjectSpec::None,
     access: Access::Read,
     load: Load::Deferred,
-    run: app_params compare::execute_compare_folders
+    run: ctx_params compare::execute_compare_folders
 },
 ```
 
 **What every new tool also needs, each failing a test when it's missing:**
 
-1. **The handler and the schema**: a `compare.rs` under `actions/`, over `crates/cmdr-sync`'s pure `classify`, sharing the core with the
-   dialog, with each place as `path` + optional `volumeId` (§ The location contract), and `fit_to_result_budget` on its
-   rows. The schema closes itself, and every property has a `type`.
+1. **The handler and the schema**: `actions/compare.rs` and `actions/sync.rs`, schemas in `schemas/sync.rs`. Each place is
+   `path` + optional `volumeId` (§ The location contract, and its two fields in `agent_path.rs`'s `fields`), rows go through
+   `fit_to_result_budget`, and the schema closes itself with a `type` on every property.
 2. **A rail label**: `doing` and `done` in `ask-cmdr-tool-label-keys.ts` and `messages/en/askCmdr.json`, plus `tried` on a
    write (`every_known_tool_has_an_ask_cmdr_rail_label`). English only: the translator does the rest.
 3. **The class's allowlist**, for anything but `Read` and `AppState`: its `EXPECTED_*_TOOL_NAMES`, having read the handler.
+   Every tool also joins `EXPECTED_TOOL_NAMES` (`tests/tool_registry_tests/mod.rs`).
 4. **The wire fixture**: `UPDATE_SNAPSHOT=1` over `tests/tool_snapshot_tests.rs`, then read the diff.
 
 **Only when the tool does more:**
 
-- A new `mcp-*` event: a parser in `mcp-listeners.ts`, and its name in `capability_tests.rs`'s `FRONTEND_EVENTS`.
+- A new `mcp-*` event (`propose_sync`'s `mcp-sync`): a parser in `mcp-listeners.ts`, its name in `capability_tests.rs`'s
+  `FRONTEND_EVENTS`, and the dialog it opens in that file's `play`. A new soft dialog needs no `dialog` tool arm: `close` is
+  generic over the registered ids (`actions/DETAILS.md`).
 - A richer rail line: `subject: SubjectSpec::Custom` and hand arms in `../agent/line/`, held to the table both ways.
 - `Sensitive`: an `ask:` plan, and an `AskFacts` variant if no existing one says it (§ The human gate).
 - `Load::Core`, because a flow or the prompt names it: the whole schema joins the prefix, so raise the core's test cap and
   re-pin `FIXED_PROMPT_OVERHEAD_TOKENS`. A deferred line costs about 15 tokens, inside that test's slack until many add up.
+
+**What the two do.**
+
+- **`compare_folders`** (`actions/compare.rs`) is `Read`, `Load::Deferred`, and `ctx_params` only for the turn's Stop. It runs
+  `sync::oneshot::compare_once`: the dialog's own walk (`sync::walk::walk_trees`) and `classify`, with no session kept,
+  under a 25 s budget and the caller's cancel. ❌ A walk past the budget answers `comparison: "timedOut"` with no counts, never
+  a partial tally (half a tree's counts would read as a wrong zero); a Stop is `cancelled`. `compareBy` is `dateAndSize` or
+  `sizeOnly`, never bytes. The answer is `left` / `right` (`{ location }`), `toleranceSecs`, `counts` per verdict (a folder both
+  sides hold and agree on isn't an item: its children are), `unreadable { count, paths }` (a folder a side couldn't list; its
+  rows read `unknown`, ❌ never empty), and a page of rows `{ path, verdict, left, right }` (`kind`, `size`, `modified`, each
+  with its spoken twin) with `total` / `returned` / `truncated` / `nextOffset`. `verdicts` picks the rows (default: all but
+  `equal`), `limit` (50, max 500) and `offset` page them, and `fit_to_result_budget` cuts the page. A place that doesn't
+  resolve, isn't connected, or whose folder can't be listed is the location contract's miss (`unknownVolume`, `notFound`,
+  `notAFolder`, …) plus `side`, an `Ok`.
+- **`propose_sync`** (`actions/sync.rs`) places both folders the same way (a miss refuses before anything is emitted), then
+  `open_dialog`: `mcp-sync` with `{ left, right, mode, options }` through `ctx.stamp`, and the wait for the
+  `synchronize-folders` soft dialog. `options` is a partial `CompareOptions` in its wire words (`by`, `subfolders`,
+  `includeHidden`, `filter`) holding only what the caller named. It never starts anything: the dialog's Start does.
 
 **The class follows what the handler does, so `propose_sync` isn't `Propose`.** #871 says "propose, Ask Cmdr only", written
 before this table. "Ask Cmdr only" can't be said anymore: it's reachable by both callers unless `DevOnly`. And a tool that
@@ -248,6 +269,22 @@ or a handler reads it. Handlers keep reading strings; the strings are the resolv
 - **Two textual exceptions while `ESCAPES_LIVE` is false**: text holding an escape-range code point stays as sent (the
   typed spelling would escape it, and handlers read text), refusing only beside a `..`; on Windows a POSIX `/x` is a
   volume-relative path (a share, a phone), read with POSIX rules, a `..` there refused.
+- **Outputs show a name holding an escape, and say it can't be sent back.** A model can't be trusted to echo a plane-16
+  code point intact, and a mangled echo of `caf<escape>.txt` as `caf\u{FFFD}.txt` would hit the sibling. So the DTOs
+  (`ChildEntry`, `PaneListingEntry`, `PaneSnapshot.path` and `cursor_item`, `SelectedEntrySnapshot`, `SearchHit`)
+  serialize their name and path fields through `read::shown` (every escape as U+FFFD, the text byte for byte when it
+  holds none) and carry `unaddressable: true` (`cursorItemUnaddressable` for the cursor row), skipped when false, so
+  every existing output and fixture stays as it was. The field keeps the real text: `list_dir`'s size join and sort read
+  it. `list_dir`'s and `list_pane_files`' `location` goes through `read::shown_location` (`Location`'s own shape plus
+  the flag), and `cmdr://state` (`resources/panes.rs`) shows its `path:`, the cursor's `name:`, each file line, and each
+  tab the same way, marked `unaddressable: true` or `[unaddressable]`. The MCP docs tell a client to act on such an item in the app (`docs/tooling/mcp.md`).
+- **An input holding U+FFFD is checked against its folder** (`refuse_an_ambiguous_name`): for each name of the resolved
+  path holding U+FFFD, one listing of its folder (only then, so a plain path costs nothing), and when a sibling's
+  `shown()` equals the input name while its real name differs, the call refuses `ambiguousName`, shaped like its
+  siblings (`invalid_params`, the kind in `data.reason`), even when a file with the literal name exists: the agent saw both rows
+  as one spelling. A folder that isn't there holds no sibling; a volume that doesn't answer refuses `pathUnanswered`,
+  ❌ never a guess that the literal was meant. It covers Windows' POSIX-shaped paths too. Cells: `agent_path_tests.rs`,
+  over an `InMemoryVolume` whose escaped row is built by hand.
 - **The allowed-roots rule judges the resolved place.** `OffRoot` is a TEXT check and says nothing about where an
   answer lands, so the rules that keep a call inside a volume run on what the door hands on: the location resolver's
   named-volume check (`pathOutsideVolume`) sees the RESOLVED path, so naming volume `a` and stepping out through
@@ -283,9 +320,10 @@ or a handler reads it. Handlers keep reading strings; the strings are the resolv
   `file_name`, `join`): a rename proposal's sources (`multi_rename`, `propose/rename`'s plan, preflight, and the spine's
   `shared_parent`) join and split by `/` on every OS. A `Path` join gave `C:/x\a.jpg` on Windows, a source the approval
   couldn't find and a swap preflight couldn't see. A name the folder can't hold as one name (a `\` under a drive folder)
-  refuses typed (`nameNotJoinable`, a preflight `NameNotAllowed`), ❌ never dropped. Where an engine still keys by
-  `std::path` text (the listing cache, the sheet's sessions, `name_rules_at`, the route gates' memos, `list_dir`'s
-  physical walk), the text crosses at `wire_path::as_sent_std_path`, one greppable door that goes as those engines type.
+  refuses typed (`nameNotJoinable`, a preflight `NameNotAllowed`), ❌ never dropped. The engines take the typed path:
+  the name rules through `Operations::naming_in_folder`, the git portal through `wiring::portal_serves`, the
+  sheet's sessions by the folder's app path itself, and `list_dir`'s
+  physical walk crosses name by name (`gate.rs::native_walk`, a `..` kept as a step up for the OS to resolve).
 
 ## The access classes
 
@@ -883,7 +921,7 @@ The tool re-derives nothing the viewer already ships. Per behavior, the symbol i
   false; once its mount disappears, the same volume streams through SMB. The 256 MiB cap refuses from the source stat
   before pulling, and the runner's cancel flag stops a pull between chunks and removes its partial temp. A materialized
   row carries no `modified`: the temp's fresh mtime would be a lie about the source.
-- **An OOXML document inspects as an ARCHIVE, deliberately.** `.docx` / `.xlsx` / `.pptx` / `.jar` / `.apk` are
+- **An OOXML document inspects as an ARCHIVE, deliberately.** `.docx` / `.xlsx` / `.pptx` / `.jar` / `.apk` (and `.epub` and friends) are
   browsable archive suffixes, so `inspect_file` on a Word document returns its PARTS (`[Content_Types].xml`, `word/`,
   `docProps/`) rather than treating it as one opaque file. **Decision/Why**: there is no Office-document reader
   anywhere in the agent or viewer, so the alternative answer is "binary, unreadable" — the part listing is strictly more
@@ -892,7 +930,7 @@ The tool re-derives nothing the viewer already ships. Per behavior, the symbol i
   that setting steers the Enter KEY, while this is the tool's own read. Egress is unchanged — entry names, as for any
   archive. If an Office reader ever lands, revisit this branch first.
 - **Archives** (`archive.rs`): the pane's own routing, before any `std::fs`. A path with an archive-named component
-  (`cmdr_fs::archive_format::archive_boundary_candidate`, a pure string check) goes through `VolumeManager::resolve(volume_id,
+  (`cmdr_fs::archive_format::archive_boundary_candidate_at` on the path's app path, a pure string check) goes through `VolumeManager::resolve(volume_id,
   path)` (`block_on` from the blocking thread, as `materialize` does): the shared boundary detector confirms the
   format by name and magic bytes and hands back the on-demand `ArchiveVolume`, or a passthrough for a mislabeled
   `.zip`, which then reads as text or binary. The row is then built from the archive's cached index
@@ -900,7 +938,8 @@ The tool re-derives nothing the viewer already ships. Per behavior, the symbol i
   `list_directory` is a thin map over the same nodes; the key is the inner path the boundary candidate split off): a
   directory node (the root, or one inside) →
   `Content::Archive` from `index.list(inner)`, cut at `MAX_ARCHIVE_ENTRIES` (200), dirs first as the pane lists them,
-  format from `ArchiveFormat::label()`; the archive root's row metadata is the `.zip` file's own `std::fs` stat, an
+  format from `ArchiveFormat::label()`; the archive root's row metadata is the `.zip` file's own `std::fs` stat (crossing `to_native`; an archive with
+  no native form, on a phone, reports none), an
   inner directory's `sizeBytes` is absent (never a zero). A file node → refused `unreadable { encrypted }` from the
   node's flag BEFORE extraction (the tool has no password path), else
   `materialize::extract_if_routed_for_inspect(path, volume_id, cancel)` streams it to the shared bounded temp (the same
@@ -993,7 +1032,15 @@ FOLDER is a Python venv. `com.veszelovszki.cmdr*` matches every instance's data 
 - `classify(path)`: pure. The whole check for `mtp://`, routed, and `.git` portal paths, and for the DB-only photo tools.
 - `path_gate(path)`: also checks `config::standalone_app_data_dir()` (a custom `CMDR_DATA_DIR` has no telling component)
   and the path after following symlinks. It resolves the longest prefix that exists, which is what makes
-  `~/link.zip/inner` and `~/link-to-ssh/gone` resolve at all. Blocking, so it runs only under a deadline.
+  `~/link.zip/inner` and `~/link-to-ssh/gone` resolve at all. Blocking, so it runs only under a deadline. It takes
+  app text and crosses it down once (`app_text::native`), so a name holding an escape is resolved as its own file.
+  ❗ Every branch that can't tell where a local path goes FAILS CLOSED (`GateStop::Unresolved`, #1371): text that's no
+  app path (relative, empty, or holding a `..`), an app path with no native spelling here, and a path whose every
+  ancestor fails to resolve. A `..` is refused, not resolved: through a link it names the target's sibling, only the
+  OS answers it, and the agent's path door (`agent_path.rs`) resolves it first, so one reaching the gate is a bug. A
+  scheme path is the one typed `ComponentsOnly` reach: its names are the whole check. `inspect_file` answers an
+  unresolved row `unreadable`; `multi_rename` refuses the media read (its job's path is read back from the session's
+  folder plus the listed name, `job_app_text`); the card reads it as `unresolved`.
 - `path_gate_within(path, budget)`: the same on a thread it abandons at `budget`, failing closed, for a caller with no
   deadline of its own. `multi_rename`'s loader joins its reads, so a hung resolve there would wedge the call.
 - `names_gate(path)`: `path_gate` minus the realpath (the rules plus Cmdr's data dir on the path as given), pure, for a
@@ -1320,7 +1367,8 @@ volume's own `indexStatus` beside it, `authoritative: true` unless the cap cut i
 index: folder rows and the folder's own `size` are ABSENT, never the inode's 4 KB or a `0 B`.
 
 - **Gate first, on the target links resolve to.** For a volume whose paths are `std::fs` paths, `gate_local` (`read/listing/gate.rs`) resolves
-  the target one component at a time and checks each place against the Full Disk Access gate BEFORE `lstat` touches it
+  the target one component at a time from the path's own root (`/`, or a drive's or a share's on Windows, #1411),
+  answering app text the roots compare in, and checks each place against the Full Disk Access gate BEFORE `lstat` touches it
   (`fda_gate::is_fda_pending_runtime` + `tcc_paths::is_potentially_tcc_restricted`). ❌ Never `std::fs::canonicalize`
   first: it stats a link's target to resolve it, which for a link into `~/Documents` (or the first touch of a network
   mount) is the very TCC prompt the gate exists to prevent. Then the resolved target must sit under the volume's

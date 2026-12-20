@@ -5,6 +5,9 @@ per-crate conversions (#1225, `docs/specs/app-path-plan.md` milestones 5–10) t
 Windows problem, and which are product bugs. It picks up where `app-path-baseline.md` stopped: that list left 407
 failures "cause unread" (their output names no cause), and this note reads them.
 
+A dated record: the app path effort has since shipped and its plan is wiped, so its milestones named below are
+provenance only. The design and what it fixed: `crates/cmdr-fs/DETAILS.md` § "App paths".
+
 - **The run**: `main` at `8db5b83ac4`, 2026-11-19, in `D:\src\cmdr-triage` with `CARGO_TARGET_DIR=D:\targets\triage`,
   `cargo nextest run --workspace --exclude cmdr-fsevent-stream --no-fail-fast`: 13,978 tests, 13,037 passed, 875 failed,
   66 timed out, 669 skipped (612 s of tests after a cold build). Against `app-path-baseline.md`: 3 turned green, 10
@@ -239,7 +242,8 @@ The 794, by the milestone that converts their crate (`docs/specs/app-path-plan.m
     mid-index, which Windows refuses (`Access is denied`); the test models a macOS volume rename. Not a path.
   - **No `nlink` or file index from `std` on Windows (4)**: `reconciler::tests::hardlinks` 3 and
     `directory_read::the_reconcile_read_matches_a_per_entry_stat` ("the hardlink pair reports nlink 2", `None`):
-    hardlink dedup has nothing to key on. Task 35's node identity.
+    hardlink dedup has nothing to key on. Fixed by #1466 (`NodeStat::lstat` reads the id and link count through the
+    `lstat`'s own handle); all four pass.
   - **P on the root volume (3)**: `integration_tests::enrich_entries_fallback_individual_paths` and
     `enrichment_under_contention` (rows `/docs` under the root, read back at `/docs`), and
     `queries::tests::a_registered_folder_that_is_not_a_mount_point_stays_on_root` (`/Users/statustest/…`): on Windows

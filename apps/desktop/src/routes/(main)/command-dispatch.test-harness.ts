@@ -20,7 +20,7 @@ import type { ExplorerAPI } from './explorer-api'
 /**
  * The ids registered (for the rebinding UI) but with NO dispatch handler —
  * four families: app-menu-only (`app.hide`/`hideOthers`/`showAll`),
- * per-keystroke P2 (`nav.up`/`down`/`left`/`right`/`firstInFull`/`lastInFull`),
+ * per-keystroke P2 (`nav.up`/`down`/`left`/`right`/`firstInFull`),
  * component-scoped (palette/volume/network/share/errorPane/queue), and the viewer
  * window's own keys (`viewer.*`). Mirrors the
  * production `DispatchExemptId` union (`command-handlers/types.ts`), kept as an
@@ -62,6 +62,34 @@ export const EXEMPT_IDS = [
   'multiRename.moveRowUp',
   'multiRename.moveRowDown',
   'multiRename.rename',
+  'synchronizeFolders.copyToRight',
+  'synchronizeFolders.copyToLeft',
+  'synchronizeFolders.delete',
+  'synchronizeFolders.skip',
+  'synchronizeFolders.resetAction',
+  'synchronizeFolders.reverse',
+  'synchronizeFolders.cycleAction',
+  'synchronizeFolders.viewLeft',
+  'synchronizeFolders.viewRight',
+  'synchronizeFolders.compareByContent',
+  'synchronizeFolders.extendUp',
+  'synchronizeFolders.extendDown',
+  'synchronizeFolders.selectAll',
+  'synchronizeFolders.showLeftToRight',
+  'synchronizeFolders.showEqual',
+  'synchronizeFolders.showDiffers',
+  'synchronizeFolders.showRightToLeft',
+  'synchronizeFolders.showDuplicates',
+  'synchronizeFolders.showSingles',
+  'synchronizeFolders.refresh',
+  'synchronizeFolders.swapSides',
+  'synchronizeFolders.cycleCompareBy',
+  'synchronizeFolders.toggleSubfolders',
+  'synchronizeFolders.toggleHiddenFiles',
+  'synchronizeFolders.openPresets',
+  'synchronizeFolders.savePreset',
+  'synchronizeFolders.review',
+  'synchronizeFolders.start',
   'operationLog.goToItems',
   'operationLog.toggleItem',
   'operationLog.toggleItemAndDown',
@@ -128,6 +156,12 @@ export const EXEMPT_IDS = [
   'viewer.toggleImageZoom',
   'viewer.goBack',
   'viewer.goForward',
+  'compare.nextChange',
+  'compare.prevChange',
+  'compare.toggleIgnoreWhitespace',
+  'compare.toggleIgnoreLineEndings',
+  'compare.toggleShowAll',
+  'compare.toggleAlignChanges',
 ] as const satisfies readonly CommandId[]
 
 export const EXEMPT_SET: ReadonlySet<string> = new Set(EXEMPT_IDS)
@@ -150,7 +184,7 @@ export function makeCtx(explorer: Partial<ExplorerAPI>): CommandDispatchContext 
       showLicenseKeyDialog: vi.fn(),
       showSelectionDialog: vi.fn(),
       showMultiRename: vi.fn(),
-      showSyncFolders: vi.fn(),
+      showSynchronizeFolders: vi.fn(),
       openOnboarding: vi.fn(),
     },
     source: 'palette',
@@ -169,6 +203,7 @@ export function makeExplorerSpy(): Record<string, ReturnType<typeof vi.fn>> {
     'moveDivider',
     'resetDivider',
     'compareDirectories',
+    'compareByContent',
     'calculateFolderSizes',
     'toggleVolumeChooser',
     'toggleFavoritesMenu',
@@ -188,8 +223,11 @@ export function makeExplorerSpy(): Record<string, ReturnType<typeof vi.fn>> {
     'goHome',
     'goToRoot',
     'getFocusedPane',
+    'getPaneLocation',
     'openItemUnderCursor',
     'openContextMenuAtCursor',
+    'browseInsideItemUnderCursor',
+    'openItemUnderCursorInDefaultApp',
     'moveCursor',
     'scrollTo',
     'showServersInFocusedPane',
@@ -287,18 +325,6 @@ export const DELEGATE_ROWS: DelegateRow[] = [
     id: 'file.multiRename',
     expect: (_e, d) => {
       expect(d.showMultiRename).toHaveBeenCalledOnce()
-    },
-  },
-  {
-    id: 'sync.openDialog',
-    expect: (_e, d) => {
-      expect(d.showSyncFolders).toHaveBeenCalledExactlyOnceWith()
-    },
-  },
-  {
-    id: 'sync.openProfiles',
-    expect: (_e, d) => {
-      expect(d.showSyncFolders).toHaveBeenCalledExactlyOnceWith({ profiles: true })
     },
   },
   {
@@ -491,6 +517,18 @@ export const DELEGATE_ROWS: DelegateRow[] = [
     },
   },
   {
+    id: 'nav.browseInside',
+    expect: (e) => {
+      expect(e.browseInsideItemUnderCursor).toHaveBeenCalledOnce()
+    },
+  },
+  {
+    id: 'nav.openInDefaultApp',
+    expect: (e) => {
+      expect(e.openItemUnderCursorInDefaultApp).toHaveBeenCalledOnce()
+    },
+  },
+  {
     id: 'nav.parent',
     expect: (e) => {
       expect(e.navigate).toHaveBeenCalledExactlyOnceWith({
@@ -627,6 +665,12 @@ export const DELEGATE_ROWS: DelegateRow[] = [
     id: 'file.view',
     expect: (e) => {
       expect(e.openViewerForCursor).toHaveBeenCalledOnce()
+    },
+  },
+  {
+    id: 'file.compareByContent',
+    expect: (e) => {
+      expect(e.compareByContent).toHaveBeenCalledOnce()
     },
   },
   {

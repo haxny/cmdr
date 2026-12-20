@@ -66,7 +66,7 @@ fn created_in_place(s: &Shape) -> bool {
 
 /// A local path as its row stores it: its app text (`journal::journal_split`).
 fn local(path: PathBuf) -> (String, String) {
-    let app = app_path::AppPathBuf::from_native_unicode(&path).expect("a fixture path is plain Unicode text");
+    let app = app_path::AppPathBuf::from_native(&path).expect("a fixture path is plain Unicode text");
     ("root".to_string(), app.into_string())
 }
 
@@ -272,6 +272,54 @@ async fn a_cross_volume_folder_move_journals_like_a_copy() {
     );
 }
 
+/// A same-volume move of a POSIX server's `a\b.txt` journals its one row by the app path,
+/// on every host: `a\b.txt` in `/dir` to `a\b.txt` in `/dst`, ❌ never `b.txt` in `/dir/a`,
+/// another file an undo would move (#1381, what Windows' `Path` split made of it).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_same_volume_move_journals_a_backslash_name_as_one_name() {
+    let (engine, log) = journaled();
+    let volume = Arc::new(InMemoryVolume::new("Testnas").with_space_info(1_000_000, 900_000));
+    volume.create_directory(app_path!("/dir")).await.expect("mk");
+    volume.create_directory(app_path!("/dst")).await.expect("mk");
+    volume
+        .create_file(app_path!("/dir/a\\b.txt"), b"x")
+        .await
+        .expect("file");
+
+    let st = Arc::new(
+        engine
+            .new_operation_state(Duration::ZERO)
+            .with_journal_volumes("smb-v".into(), "smb-v".into()),
+    );
+    journal::open_volume_op(
+        st.scope(),
+        "op",
+        OpKind::Move,
+        Initiator::User,
+        "smb-v",
+        Some("smb-v"),
+        1,
+    );
+    super::move_within_same_volume_with_progress(
+        Arc::new(CollectorEventSink::new()),
+        "op",
+        &st,
+        volume as Arc<dyn Volume>,
+        &[app_path!("/dir/a\\b.txt").to_owned()],
+        app_path!("/dst"),
+        &VolumeCopyConfig::default(),
+    )
+    .await
+    .expect("same-volume move");
+    journal::finalize_op(st.scope(), OpKind::Move, ExecutionStatus::Done);
+
+    let on = |p: &str| ("smb-v".to_string(), p.to_string());
+    let rows = shapes(log.db(), "op");
+    assert_eq!(rows.len(), 1, "{rows:#?}");
+    assert_eq!(rows[0].source, on("/dir/a\\b.txt"), "{rows:#?}");
+    assert_eq!(rows[0].dest, Some(on("/dst/a\\b.txt")), "{rows:#?}");
+}
+
 /// A folder delete: one FILE row per leaf at its original path, no dest. Pinned as
 /// whatever folder rows it writes today, so the tree's delete shape is known.
 #[test]
@@ -376,6 +424,76 @@ fn a_search_leaf_with_no_known_landing_is_recorded_source_only() {
             (RowRole::SearchOnly, EntryType::Dir, local(src.join("sub")), None),
             (RowRole::SearchOnly, EntryType::File, local(src.join("sub/b.txt")), None),
         ]
+    );
+}
+
+/// A volume item's `search_only` leaves join under its app paths by the app path's join, so
+/// a share's leaves journal as the share spells them on every host (the index hands each
+/// leaf's path as native names); a leaf no app path names is dropped, ❌ never written as a
+/// look-alike, and the coverage says a row is missing.
+#[test]
+fn a_volume_items_search_leaves_join_under_its_app_paths() {
+    use cmdr_operation_log::store::read_operation;
+    use cmdr_operation_log::types::{SearchCoverage, SearchCoverageReason};
+
+    let (engine, log) = journaled();
+    let leaves = [
+        ("a.txt", EntryType::File),
+        ("sub/b.txt", EntryType::File),
+        ("..", EntryType::File),
+    ]
+    .iter()
+    .map(|&(n, entry_type)| crate::journal_search::Leaf {
+        rel: PathBuf::from(n),
+        entry_type,
+        size: Some(1),
+        mtime: None,
+    })
+    .collect();
+
+    let st = state(&engine);
+    journal::open_volume_op(st.scope(), "op", OpKind::Move, Initiator::User, "share", None, 1);
+    crate::journal_search::persist_and_note_at(
+        st.scope(),
+        "share",
+        app_path!("/src/album"),
+        "share",
+        Some(app_path!("/dst/album")),
+        &crate::journal_search::BufferedLeaves {
+            coverage: SearchCoverage::Full,
+            reason: None,
+            leaves,
+        },
+    );
+    journal::finalize_op(st.scope(), OpKind::Move, ExecutionStatus::Done);
+
+    let mut rows: Vec<_> = shapes(log.db(), "op")
+        .into_iter()
+        .map(|r| (r.row_role, r.source, r.dest))
+        .collect();
+    rows.sort_by(|a, b| a.1.cmp(&b.1));
+    let at = |text: &str| ("share".to_string(), text.to_string());
+    assert_eq!(
+        rows,
+        vec![
+            (
+                RowRole::SearchOnly,
+                at("/src/album/a.txt"),
+                Some(at("/dst/album/a.txt"))
+            ),
+            (
+                RowRole::SearchOnly,
+                at("/src/album/sub/b.txt"),
+                Some(at("/dst/album/sub/b.txt"))
+            ),
+        ]
+    );
+    let conn = open_read_connection(log.db()).expect("read conn");
+    let op = read_operation(&conn, "op").expect("read").expect("row");
+    assert_eq!(op.search_coverage, SearchCoverage::TopLevelOnly);
+    assert_eq!(
+        op.search_coverage_reason,
+        Some(SearchCoverageReason::SearchRowIncomplete)
     );
 }
 

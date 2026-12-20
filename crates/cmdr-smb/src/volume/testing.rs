@@ -18,7 +18,6 @@
 //! shipped build. See `DETAILS.md` § "Which side a test lives on".
 
 use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic, PathFlavor};
-use std::path::Path;
 use std::sync::atomic::Ordering;
 
 use cmdr_fs::log_private::LogPrivate;
@@ -231,10 +230,7 @@ async fn ensure_clean_at(vol: &SmbVolume, dir: &AppPath) {
         // Delete contents recursively
         if let Ok(entries) = vol.list_directory(dir, None).await {
             for entry in entries {
-                let Some(child) = AppName::from_app_spelling(&entry.name)
-                    .ok()
-                    .and_then(|name| dir.join(name).ok())
-                else {
+                let Ok(child) = dir.join(entry.name.as_app_name()) else {
                     continue;
                 };
                 // A link goes as the one entry it is, never through it.
@@ -269,12 +265,7 @@ pub fn hash_bytes(data: &[u8]) -> [u8; 32] {
 /// into a `Vec<u8>` just to `assert_eq!` it (which on mismatch printed an
 /// unreadable megabyte-sized diff). The hex-formatted hash in the assertion
 /// message is what's actionable on failure.
-pub async fn hash_volume_file(volume: &dyn Volume, path: &Path) -> [u8; 32] {
-    hash_volume_file_at(volume, &AppPath::legacy_unchecked(path)).await
-}
-
-/// [`hash_volume_file`] for an app path.
-pub async fn hash_volume_file_at(volume: &dyn Volume, path: &AppPath) -> [u8; 32] {
+pub async fn hash_volume_file(volume: &dyn Volume, path: &AppPath) -> [u8; 32] {
     let mut stream = volume
         .open_read_stream(path)
         .await
@@ -299,13 +290,12 @@ pub const TEST_PREFIX_ROOT: &str = "_test/cmdr-regression-";
 /// at the top level and per entry, so a logic bug in the caller can never reach
 /// outside the regression sandbox. Called explicitly at the end of each pass
 /// (best effort: logs but never overrides the test outcome).
-pub async fn cleanup_test_prefix(vol: &SmbVolume, mount_path: &Path, unique_prefix_smb: &str) {
+pub async fn cleanup_test_prefix(vol: &SmbVolume, mount: &AppPath, unique_prefix_smb: &str) {
     assert!(
         unique_prefix_smb.starts_with(TEST_PREFIX_ROOT),
         "cleanup_test_prefix: refusing to clean a prefix outside {TEST_PREFIX_ROOT:?}: {unique_prefix_smb:?}"
     );
-    // The caller's mount root, the one crossing: every path below is the app path's own join.
-    let mount = AppPath::legacy_unchecked(mount_path);
+    // Every path below is the mount root's own join.
     let mount = mount.to_canonical().expect("the mount root is a place");
     let mut dir = mount.clone().into_owned();
     for name in unique_prefix_smb.split('/').filter(|name| !name.is_empty()) {
@@ -315,15 +305,12 @@ pub async fn cleanup_test_prefix(vol: &SmbVolume, mount_path: &Path, unique_pref
     }
     let rel_of = |abs: &AppPath| -> String {
         abs.strip_prefix(&mount)
-            .map_or_else(|| abs.as_str().to_string(), |rel| rel.as_str().to_string())
+            .map_or_else(|| abs.wire().into_owned(), |rel| rel.wire().into_owned())
     };
     match vol.list_directory(&dir, None).await {
         Ok(entries) => {
             for entry in entries {
-                let Some(abs) = AppName::from_app_spelling(&entry.name)
-                    .ok()
-                    .and_then(|name| dir.join(name).ok())
-                else {
+                let Ok(abs) = dir.join(entry.name.as_app_name()) else {
                     continue;
                 };
                 let rel = rel_of(&abs);
@@ -344,7 +331,7 @@ pub async fn cleanup_test_prefix(vol: &SmbVolume, mount_path: &Path, unique_pref
         }
         Err(e) => log::warn!(
             "cleanup_test_prefix: list_directory failed for {:?}: {e:?}",
-            LogPrivate::dir_path(dir.as_str())
+            LogPrivate::dir_path(&dir)
         ),
     }
     let rel_dir = rel_of(&dir);
@@ -405,7 +392,6 @@ pub fn inline_read_stream(bytes: Vec<u8>) -> Box<dyn VolumeReadStream> {
 mod tests {
     use super::*;
     use crate::volume::test_support::make_test_volume;
-    use std::path::PathBuf;
 
     #[test]
     fn mutex_capture_logger_routes_known_prefixes() {
@@ -433,8 +419,8 @@ mod tests {
         // hit the assert without needing a runtime.
         use std::task::Context;
         let vol = make_test_volume();
-        let mount = PathBuf::from("/Volumes/TestShare");
-        let mut fut = Box::pin(cleanup_test_prefix(&vol, &mount, "etc/passwd"));
+        let mount = cmdr_fs::app_path!("/Volumes/TestShare");
+        let mut fut = Box::pin(cleanup_test_prefix(&vol, mount, "etc/passwd"));
         let waker = futures_util::task::noop_waker();
         let mut cx = Context::from_waker(&waker);
         let _ = fut.as_mut().poll(&mut cx); // panics in the assert

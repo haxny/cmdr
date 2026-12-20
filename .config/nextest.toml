@@ -155,6 +155,13 @@ filter = 'test(rar_oracle_regenerate)'
 slow-timeout = { period = "120s", terminate-after = 1 }
 
 [[profile.default.overrides]]
+# The 512 MiB Deflate round trip (`cmdr-archive`'s `read/zip_large_deflate_test.rs`,
+# `#[ignore]`d, run by hand via `--run-ignored`): ~75 s in a debug build (measured
+# 2026-12-09), all of it unoptimized `miniz_oxide` encoding and decoding. Never in CI.
+filter = 'test(reads_a_deflate_entry_of_several_hundred_mb_whole)'
+slow-timeout = { period = "300s", terminate-after = 1 }
+
+[[profile.default.overrides]]
 # The CLIP compute-unit measurement harness (`clip/macos/compute_units_bench.rs`,
 # macOS-only, `#[ignore]`d and env-gated: without `CMDR_CLIP_MODEL_DIR` it returns at
 # once). With it set, one arm decodes ~200 real images and runs ~600 serial predicts
@@ -303,18 +310,6 @@ test-group = 'smb-stress'
 # container I/O starvation.
 filter = 'test(indexing::lifecycle::state::tests::disconnect_storm_two_volumes_never_wedges_the_registry) + test(indexing::tests::stress_tests_lifecycle::disconnect_storm_writer_drain_holds_across_volumes)'
 slow-timeout = { period = "20s", terminate-after = 1 }
-
-[[profile.default.overrides]]
-# A named-leaf sweep that builds a fresh journaling engine and runs a real transfer per
-# cell: 7 volume routes × every policy, 35-odd rigs in one test. macOS runs it in 1.2 s.
-# On Windows each rig's fresh operation-log database is most of the cost: 70–190 ms on the hosted
-# runner's slow-flushing C: (#1427, `docs/tooling/ci.md` § Windows lane), so 4.9 s on the
-# 2-core builder (2026-11-22) and 20 s on the hosted runner (run 45557993954). Windows only,
-# so the cap still bites a wedge everywhere else. (The bidi sweep left this override when
-# its refusals stopped building a journal: `Rig::refusing`.)
-platform = 'cfg(windows)'
-filter = 'test(named_leaves_volume_tests::a_clash_at_a_renamed_leaf_meets_the_policy_at_the_renamed_path)'
-slow-timeout = { period = "30s", terminate-after = 1 }
 
 [[profile.default.overrides]]
 # The two kick tests that wait on a REAL spawned enrichment pass (tauri runtime →
@@ -679,6 +674,15 @@ slow-timeout = { period = "60s", terminate-after = 1 }
 # cap only has to stop a run that hangs.
 filter = 'test(about_verdict_eval_test::verdict_eval)'
 slow-timeout = { period = "600s", terminate-after = 9 }
+
+[[profile.default.overrides]]
+# The Compare by content bench (`crates/cmdr-viewer/src/compare/bench.rs`, `#[ignore]`d,
+# hand-run with `--release`): six cases at the text caps (1,000,000 lines, ~50 MiB a
+# side), each read, diffed, and opened end to end three times, with fixtures generated
+# per case. A measurement by design; the pathological cases lean on the diff's 5 s
+# deadline, and a debug build is many times slower.
+filter = 'test(compare_bench_at_the_caps)'
+slow-timeout = { period = "900s", terminate-after = 1 }
 
 [[profile.default.overrides]]
 # The SFTP window measurements, read and write (`crates/cmdr-sftp/src/volume/streams_bench.rs`).

@@ -17,7 +17,7 @@ const CAFE_NFC: &str = "caf\u{e9}.txt";
 const CAFE_NFD: &str = "cafe\u{301}.txt";
 
 fn entry(name: &str) -> FileEntry {
-    FileEntry::new(name.to_string(), format!("/dir/{name}"), false, false)
+    FileEntry::test_row(name, format!("/dir/{name}"), false, false)
 }
 
 #[test]
@@ -53,7 +53,7 @@ async fn a_byte_exact_volume_lists_to_find_the_look_alike() {
     let volume = InMemoryVolume::new("v");
     volume.create_directory(app_path!("/dir")).await.unwrap();
     volume.create_file(app_path!("/dir/caf\u{e9}.txt"), b"x").await.unwrap();
-    match look_alike_in(&volume, Path::new("/dir"), "cafe\u{301}.txt").await {
+    match look_alike_in(&volume, app_path!("/dir"), "cafe\u{301}.txt").await {
         Ok(LookAlike::One(found)) => assert_eq!(found.path, "/dir/caf\u{e9}.txt"),
         other => panic!("expected the composed entry, got {other:?}"),
     }
@@ -63,7 +63,7 @@ async fn a_byte_exact_volume_lists_to_find_the_look_alike() {
 async fn a_folder_that_is_not_there_holds_no_look_alike() {
     let volume = InMemoryVolume::new("v");
     assert!(matches!(
-        look_alike_in(&volume, Path::new("/nowhere"), "cafe\u{301}.txt").await,
+        look_alike_in(&volume, app_path!("/nowhere"), "cafe\u{301}.txt").await,
         Ok(LookAlike::None)
     ));
 }
@@ -102,7 +102,7 @@ async fn a_folder_a_watched_pane_shows_is_answered_from_its_listing() {
         share_with_pane_listing(&panes, "pane-hit", WatchCoverage::EveryWriter, CAFE_NFC).await;
 
     let answer = ListedFolders::with_pane_listings(panes.as_ref(), volume.as_ref(), &id)
-        .look_alike_in(Path::new("/dir"), CAFE_NFD)
+        .look_alike_in(app_path!("/dir"), CAFE_NFD)
         .await;
 
     match answer {
@@ -122,7 +122,7 @@ async fn a_pane_listing_only_this_machine_keeps_current_is_read_past() {
         share_with_pane_listing(&panes, "pane-blind", WatchCoverage::ThisMachineOnly, CAFE_NFC).await;
 
     let answer = ListedFolders::with_pane_listings(panes.as_ref(), volume.as_ref(), &id)
-        .look_alike_in(Path::new("/dir"), CAFE_NFD)
+        .look_alike_in(app_path!("/dir"), CAFE_NFD)
         .await;
 
     assert!(matches!(answer, Ok(LookAlike::None)), "{answer:?}");
@@ -137,7 +137,7 @@ async fn without_a_volume_id_the_folder_is_listed() {
         share_with_pane_listing(&panes, "pane-unnamed", WatchCoverage::EveryWriter, CAFE_NFC).await;
 
     let answer = ListedFolders::new(volume.as_ref())
-        .look_alike_in(Path::new("/dir"), CAFE_NFD)
+        .look_alike_in(app_path!("/dir"), CAFE_NFD)
         .await;
 
     assert!(matches!(answer, Ok(LookAlike::None)), "{answer:?}");
@@ -155,8 +155,20 @@ async fn a_new_folder_beside_a_watched_pane_is_placed_without_a_listing() {
     let engine = TestOperations::seeing(&panes);
     engine.volumes().register(&id, Arc::clone(&volume) as Arc<dyn Volume>);
 
-    let refused = create_directory_core_on(engine.host(), Some(id.clone()), "/dir", CAFE_NFD).await;
-    let created = create_directory_core_on(engine.host(), Some(id.clone()), "/dir", "\u{f6}k\u{f6}r").await;
+    let refused = create_directory_core_on(
+        engine.host(),
+        Some(id.clone()),
+        &crate::testing::app_path_of(Path::new("/dir")),
+        CAFE_NFD,
+    )
+    .await;
+    let created = create_directory_core_on(
+        engine.host(),
+        Some(id.clone()),
+        &crate::testing::app_path_of(Path::new("/dir")),
+        "\u{f6}k\u{f6}r",
+    )
+    .await;
 
     assert!(
         matches!(refused, Err(MutationError::AlreadyExists { .. })),
@@ -176,20 +188,24 @@ fn a_new_name_holding_a_backslash_stays_one_name_in_its_folder() {
     let volume = InMemoryVolume::new("v").with_composed_new_names();
     // Names a POSIX volume holds as ONE name, `\` and all, plus the hostile spellings.
     for path in [
-        Path::new("/dir/sub\\b.txt"),
-        Path::new("/dir/foo\\.."),
-        Path::new("/dir/..\\bar"),
-        Path::new("/dir/a:b"),
-        Path::new("/dir/trail."),
-        Path::new("/dir/trail "),
-        Path::new("/dir/C:\\x"),
+        app_path!("/dir/sub\\b.txt"),
+        app_path!("/dir/foo\\.."),
+        app_path!("/dir/..\\bar"),
+        app_path!("/dir/a:b"),
+        app_path!("/dir/trail."),
+        app_path!("/dir/trail "),
+        app_path!("/dir/C:\\x"),
     ] {
-        assert_eq!(spelled_new_path(&volume, path), path, "{path:?} stays one name in /dir");
+        assert_eq!(
+            spelled_new_path(&volume, path),
+            *path,
+            "{path:?} stays one name in /dir"
+        );
     }
     // And it's still respelled as the volume wants new names, in the same folder.
     assert_eq!(
-        spelled_new_path(&volume, Path::new("/dir/sub\\cafe\u{301}.txt")),
-        Path::new("/dir/sub\\caf\u{e9}.txt"),
+        spelled_new_path(&volume, app_path!("/dir/sub\\cafe\u{301}.txt")),
+        *app_path!("/dir/sub\\caf\u{e9}.txt"),
     );
 }
 
@@ -199,9 +215,9 @@ async fn a_backslash_name_is_placed_in_its_own_folder() {
     volume.create_directory(app_path!("/dir")).await.unwrap();
     // A folder `Path`'s Windows split would have landed the name in.
     volume.create_directory(app_path!("/dir/sub")).await.unwrap();
-    let path = Path::new("/dir/sub\\cafe\u{301}.txt");
+    let path = app_path!("/dir/sub\\cafe\u{301}.txt");
     match ListedFolders::new(&volume).place_new_entry(path, None).await {
-        Ok(NewEntry::Free(placed)) => assert_eq!(placed, Path::new("/dir/sub\\caf\u{e9}.txt")),
+        Ok(NewEntry::Free(placed)) => assert_eq!(placed, *app_path!("/dir/sub\\caf\u{e9}.txt")),
         other => panic!("expected a free name in /dir, got {other:?}"),
     }
 }
@@ -216,7 +232,7 @@ async fn a_backslash_name_is_looked_for_in_its_own_folder() {
         .create_file(app_path!("/dir/sub/cafe\u{301}.txt"), b"x")
         .await
         .unwrap();
-    let asked = Path::new("/dir/sub\\caf\u{e9}.txt");
+    let asked = app_path!("/dir/sub\\caf\u{e9}.txt");
     assert!(!held_in_another_spelling(&volume, asked).await.unwrap());
     // `/dir` holding `sub\café.txt` decomposed is one.
     volume

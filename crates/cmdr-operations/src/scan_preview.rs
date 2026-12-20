@@ -39,7 +39,6 @@
 //! (with the compress-estimate sampler), and `volume` scans through a `Volume`
 //! with the fresh-listing oracle in front.
 
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -55,6 +54,7 @@ use super::types::{
     ScanPreviewErrorEvent, ScanPreviewPurpose, ScanPreviewRefusal, ScanPreviewStartResult, ScanPreviewTotals,
     WriteOperationError,
 };
+use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::volume::Volume;
 
 #[cfg(not(target_family = "wasm"))]
@@ -98,7 +98,7 @@ impl Operations {
     pub fn start_scan_preview(
         &self,
         events: Arc<dyn ScanPreviewEventSink>,
-        sources: Vec<PathBuf>,
+        sources: Vec<AppPathBuf>,
         source_volume: Option<Arc<dyn Volume>>,
         source_volume_id: String,
         progress_interval_ms: u64,
@@ -107,7 +107,7 @@ impl Operations {
     ) -> Result<ScanPreviewStartResult, ScanPreviewRefusal> {
         // A path the list names twice is one item, as the operation it previews
         // reads it (`wire_paths::distinct_sources`), so the totals match.
-        let sources = crate::wire_paths::distinct_std_sources(sources);
+        let sources = crate::wire_paths::distinct_sources(sources);
         // A delete of the person's own home folder, or a folder holding it, is
         // refused at its start (`home_folder.rs`); refusing here too lets the
         // dialog say so up front, without sizing up the whole disk first.
@@ -148,7 +148,7 @@ impl Operations {
         let watchdog = ScanWatchdog::start(
             self,
             preview_id.clone(),
-            ScanTarget::of(&sources, &source_volume_id),
+            ScanTarget::of_app(&sources, &source_volume_id),
             SCAN_INACTIVITY_LIMIT,
             Arc::clone(&state),
             Arc::clone(&events),
@@ -178,20 +178,48 @@ impl Operations {
             {
                 // No local disk here and no volume under the id: nothing to walk.
                 if watchdog.claim_outcome() {
-                    let path = sources.first().map(|p| p.display().to_string()).unwrap_or_default();
+                    let path = sources.first().map(|p| p.wire().into_owned()).unwrap_or_default();
                     let error = WriteOperationError::SourceNoLongerConnected { path };
                     settle_failed_preview(self.stores().previews(), &*events, &watchdog, preview_id.clone(), error);
                 }
             }
             #[cfg(not(target_family = "wasm"))]
-            // The same panic a bare `thread::spawn` raises when the OS refuses a
-            // thread; the name is what's new.
-            std::thread::Builder::new()
-                .name("cmdr-scan-preview".to_string())
-                .spawn(move || {
-                    run_scan_preview(&engine, events, preview_id_clone, sources, state, purpose, watchdog);
-                })
-                .expect("the OS starts the scan preview's thread");
+            {
+                // The local walk speaks `std::path`: the sources cross once, as every local
+                // start's do (`wire_paths::start_native`), and one with no native spelling
+                // settles the preview failed, as the start would refuse it.
+                let engine_sources = match crate::wire_paths::start_natives(&sources) {
+                    Ok(engine_sources) => engine_sources,
+                    Err(error) => {
+                        if watchdog.claim_outcome() {
+                            settle_failed_preview(
+                                self.stores().previews(),
+                                &*events,
+                                &watchdog,
+                                preview_id.clone(),
+                                error,
+                            );
+                        }
+                        return Ok(ScanPreviewStartResult { preview_id });
+                    }
+                };
+                // The same panic a bare `thread::spawn` raises when the OS refuses a
+                // thread; the name is what's new.
+                std::thread::Builder::new()
+                    .name("cmdr-scan-preview".to_string())
+                    .spawn(move || {
+                        run_scan_preview(
+                            &engine,
+                            events,
+                            preview_id_clone,
+                            engine_sources,
+                            state,
+                            purpose,
+                            watchdog,
+                        );
+                    })
+                    .expect("the OS starts the scan preview's thread");
+            }
         }
 
         Ok(ScanPreviewStartResult { preview_id })

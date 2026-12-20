@@ -7,9 +7,9 @@
   "@fileExplorer.archiveEnterMenu.browse": {
     "sourceHash": "8da5c95"
   },
-  "fileExplorer.archiveEnterMenu.open": "Otevřít ve výchozí aplikaci",
+  "fileExplorer.archiveEnterMenu.open": "Otevřít v přiřazené aplikaci",
   "@fileExplorer.archiveEnterMenu.open": {
-    "sourceHash": "d3d5d6e"
+    "sourceHash": "7100b12"
   },
   "fileExplorer.archiveEnterMenu.configure": "Nastavit…",
   "@fileExplorer.archiveEnterMenu.configure": {
@@ -143,6 +143,10 @@
   "fileExplorer.pane.directConnectionUnreachableToast": "Server „{server}“ je teď nedostupný, takže tato sdílená složka dál používá systémové připojení.",
   "@fileExplorer.pane.directConnectionUnreachableToast": {
     "sourceHash": "4a5ca66"
+  },
+  "fileExplorer.pane.directConnectionHostNotFoundToast": "Cmdr nenašel server „{server}“ podle názvu, takže tato sdílená složka dál používá systémové připojení.",
+  "@fileExplorer.pane.directConnectionHostNotFoundToast": {
+    "sourceHash": "8e0ce95"
   },
   "fileExplorer.pane.directConnectionBlockedByThisMacToast": "{platform, select, macos {Něco na tomto Macu brání Cmdru připojit se k serveru „{server}“ přímo, takže tato sdílená složka dál používá systémové připojení. Zkus Cmdr v části {localNetwork} vypnout a znovu zapnout, nebo zkontroluj svou aplikaci firewallu.} windows {Něco na tomto počítači brání Cmdru připojit se k serveru „{server}“ přímo, takže tato sdílená složka dál používá systémové připojení. Zkontroluj nastavení brány firewall.} other {Něco na tomto počítači brání Cmdru připojit se k serveru „{server}“ přímo, takže tato sdílená složka dál používá systémové připojení. Zkontroluj nastavení brány firewall.}}",
   "@fileExplorer.pane.directConnectionBlockedByThisMacToast": {
@@ -344,6 +348,42 @@
   "@fileExplorer.open.noPlainPath": {
     "sourceHash": "f51a142"
   },
+  "fileExplorer.open.ruleAppMissing.message": "{platform, select, macos {Cmdr soubor {fileName} neotevřel. Podle vašich pravidel se soubory .{extension} otevírají v aplikaci {appName} a tato aplikace na tomto Macu není.} windows {Cmdr soubor {fileName} neotevřel. Podle vašich pravidel se soubory .{extension} otevírají v aplikaci {appName} a tato aplikace na tomto počítači není.} other {Cmdr soubor {fileName} neotevřel. Podle vašich pravidel se soubory .{extension} otevírají v aplikaci {appName} a tato aplikace na tomto počítači není.}}",
+  "@fileExplorer.open.ruleAppMissing.message": {
+    "sourceHash": "3e8c916"
+  },
+  "fileExplorer.open.ruleAppMissing.openInApp": "Otevřít v aplikaci {appName}",
+  "@fileExplorer.open.ruleAppMissing.openInApp": {
+    "sourceHash": "6aa73d7"
+  },
+  "fileExplorer.open.ruleAppMissing.openIgnoringRule": "Otevřít bez pravidla",
+  "@fileExplorer.open.ruleAppMissing.openIgnoringRule": {
+    "sourceHash": "0d31797"
+  },
+  "fileExplorer.open.ruleAppMissing.editRules": "Upravit pravidla",
+  "@fileExplorer.open.ruleAppMissing.editRules": {
+    "sourceHash": "ba91f61"
+  },
+  "fileExplorer.open.ruleSet.message": "Od teď bude Cmdr otevírat soubory .{extension} v aplikaci {appName}.",
+  "@fileExplorer.open.ruleSet.message": {
+    "sourceHash": "1eb5bbe"
+  },
+  "fileExplorer.open.ruleSet.messageEnterBrowses": "Od teď bude Cmdr otevírat soubory .{extension} v aplikaci {appName}, když stisknete {openKey}. Klávesa Enter dál prochází jejich obsah.",
+  "@fileExplorer.open.ruleSet.messageEnterBrowses": {
+    "sourceHash": "3080599"
+  },
+  "fileExplorer.open.ruleSet.messageEnterBrowsesWithoutKey": "Od teď bude příkaz „Otevřít v přiřazené aplikaci“ otevírat soubory .{extension} v aplikaci {appName}. Klávesa Enter dál prochází jejich obsah.",
+  "@fileExplorer.open.ruleSet.messageEnterBrowsesWithoutKey": {
+    "sourceHash": "147b6a6"
+  },
+  "fileExplorer.open.ruleSet.stopped": "Cmdr zase otevírá soubory .{extension} v obvyklé aplikaci.",
+  "@fileExplorer.open.ruleSet.stopped": {
+    "sourceHash": "552fbfd"
+  },
+  "fileExplorer.open.ruleSet.settings": "{platform, select, windows {Nastavení} linuxGnome {Předvolby} linuxKde {Nastavit Cmdr} other {Nastavení}}",
+  "@fileExplorer.open.ruleSet.settings": {
+    "sourceHash": "6613a01"
+  },
   "fileExplorer.reveal.notShown": "{platform, select, macos {Finder tuto položku nedokázal zobrazit. Možná byla přesunuta, nebo je její disk či server offline.} windows {Průzkumník souborů tuto položku nedokázal zobrazit. Možná byla přesunuta, nebo je její jednotka či sdílená složka offline.} other {Váš správce souborů tuto položku nedokázal zobrazit. Možná byla přesunuta, nebo je její disk či server offline.}}",
   "@fileExplorer.reveal.notShown": {
     "sourceHash": "d44a645"
@@ -427,6 +467,26 @@
   "fileExplorer.network.browser.tooltip.authFailed": "Ověření se nepodařilo. Zkontroluj přihlašovací údaje a zkus to znovu.",
   "@fileExplorer.network.browser.tooltip.authFailed": {
     "sourceHash": "b8620ab"
+  },
+  "fileExplorer.network.osMountFallback.signInNeeded": "{platform, select, macos {Ke sdílené složce <shareName>{share}</shareName> se Cmdr přímo připojí jen s účtem, takže je složka teď připojená přes nativní síťové připojení SMB v macOS, které je mnohem pomalejší. Pro přímé připojení se přihlaste.} windows {Ke sdílené složce <shareName>{share}</shareName> se Cmdr přímo připojí jen s účtem, takže je složka teď připojená přes vlastní připojení SMB systému Windows, které je často pomalejší. Pro přímé připojení se přihlaste.} other {Ke sdílené složce <shareName>{share}</shareName> se Cmdr přímo připojí jen s účtem, takže je složka teď připojená přes systémové připojení SMB (GVFS), které je často mnohem pomalejší. Pro přímé připojení se přihlaste.}}",
+  "@fileExplorer.network.osMountFallback.signInNeeded": {
+    "sourceHash": "13babcb"
+  },
+  "fileExplorer.network.osMountFallback.savedPasswordRejected": "{platform, select, macos {Uložené heslo ke sdílené složce <shareName>{share}</shareName> nefungovalo, takže je složka teď připojená přes nativní síťové připojení SMB v macOS, které je mnohem pomalejší. Pro přímé připojení se přihlaste znovu.} windows {Uložené heslo ke sdílené složce <shareName>{share}</shareName> nefungovalo, takže je složka teď připojená přes vlastní připojení SMB systému Windows, které je často pomalejší. Pro přímé připojení se přihlaste znovu.} other {Uložené heslo ke sdílené složce <shareName>{share}</shareName> nefungovalo, takže je složka teď připojená přes systémové připojení SMB (GVFS), které je často mnohem pomalejší. Pro přímé připojení se přihlaste znovu.}}",
+  "@fileExplorer.network.osMountFallback.savedPasswordRejected": {
+    "sourceHash": "056859e"
+  },
+  "fileExplorer.network.osMountFallback.accountNotPermitted": "{platform, select, macos {Účet, který má Cmdr uložený pro sdílenou složku <shareName>{share}</shareName>, tuto složku nemůže otevřít, takže je složka teď připojená přes nativní síťové připojení SMB v macOS, které je mnohem pomalejší. Pro přímé připojení se přihlaste jiným účtem.} windows {Účet, který má Cmdr uložený pro sdílenou složku <shareName>{share}</shareName>, tuto složku nemůže otevřít, takže je složka teď připojená přes vlastní připojení SMB systému Windows, které je často pomalejší. Pro přímé připojení se přihlaste jiným účtem.} other {Účet, který má Cmdr uložený pro sdílenou složku <shareName>{share}</shareName>, tuto složku nemůže otevřít, takže je složka teď připojená přes systémové připojení SMB (GVFS), které je často mnohem pomalejší. Pro přímé připojení se přihlaste jiným účtem.}}",
+  "@fileExplorer.network.osMountFallback.accountNotPermitted": {
+    "sourceHash": "54b7157"
+  },
+  "fileExplorer.network.osMountFallback.signIn": "Přihlásit se",
+  "@fileExplorer.network.osMountFallback.signIn": {
+    "sourceHash": "bfd402b"
+  },
+  "fileExplorer.network.osMountFallback.dontShowAgain": "U této sdílené složky už nezobrazovat",
+  "@fileExplorer.network.osMountFallback.dontShowAgain": {
+    "sourceHash": "42892aa"
   },
   "fileExplorer.network.browser.cannotRemoveDiscovered": "Nalezené hostitele nelze odstranit",
   "@fileExplorer.network.browser.cannotRemoveDiscovered": {
@@ -1518,6 +1578,10 @@
   "@fileExplorer.fileIcon.sync.onlineOnly": {
     "sourceHash": "1500a6d"
   },
+  "fileExplorer.fileIcon.sync.alwaysKept": "Vždy k dispozici",
+  "@fileExplorer.fileIcon.sync.alwaysKept": {
+    "sourceHash": "0fda377"
+  },
   "fileExplorer.fileIcon.sync.uploading": "Nahrává se",
   "@fileExplorer.fileIcon.sync.uploading": {
     "sourceHash": "8b898ca"
@@ -2302,6 +2366,10 @@
   "@fileExplorer.navigation.driveIndex.refusedNotIndexable": {
     "sourceHash": "4ef8487"
   },
+  "fileExplorer.navigation.driveIndex.refusedCloudDrive": "Cloudový disk {name} nepotřebuje vlastní index. Jeho soubory jsou ve složce na tomto počítači a Cmdr je už indexuje spolu se zbytkem vašeho startovacího disku.",
+  "@fileExplorer.navigation.driveIndex.refusedCloudDrive": {
+    "sourceHash": "20cfd2f"
+  },
   "fileExplorer.navigation.driveIndex.refusedIndexingOff": "Indexování disků je v Nastavení vypnuté, takže disk {name} zůstává neindexovaný. Zapni ho v části Indexování > Indexování disků.",
   "@fileExplorer.navigation.driveIndex.refusedIndexingOff": {
     "sourceHash": "ce0d45c"
@@ -2329,6 +2397,22 @@
   "fileExplorer.drop.uncrossedPaths": "Cmdr nedokáže přečíst umístění jedné nebo více přetažených položek, a proto přeskočil celé přetažení. Zkuste to znovu bez těchto položek.",
   "@fileExplorer.drop.uncrossedPaths": {
     "sourceHash": "c4daabf"
+  },
+  "fileExplorer.drop.choice.label": "Přetažení",
+  "@fileExplorer.drop.choice.label": {
+    "sourceHash": "c8af9ae"
+  },
+  "fileExplorer.drop.choice.copyHere": "Kopírovat sem",
+  "@fileExplorer.drop.choice.copyHere": {
+    "sourceHash": "62f4d5e"
+  },
+  "fileExplorer.drop.choice.moveHere": "Přesunout sem",
+  "@fileExplorer.drop.choice.moveHere": {
+    "sourceHash": "56f1247"
+  },
+  "fileExplorer.drop.choice.cancel": "Zrušit",
+  "@fileExplorer.drop.choice.cancel": {
+    "sourceHash": "19766ed"
   },
   "fileExplorer.dropIn.sourceNameFromAppAndHost": "{name} z aplikace {appName} ({host})",
   "@fileExplorer.dropIn.sourceNameFromAppAndHost": {

@@ -104,6 +104,14 @@
   "@fileOperations.delete.scanDir": {
     "sourceHash": "46b23b5"
   },
+  "fileOperations.delete.countStoppedNothing": "Tyto položky se nepodařilo spočítat, takže jejich velikost je neznámá.",
+  "@fileOperations.delete.countStoppedNothing": {
+    "sourceHash": "0ed41ec"
+  },
+  "fileOperations.delete.countStoppedPartway": "Počítání se předčasně zastavilo, takže ve skutečnosti může být víc.",
+  "@fileOperations.delete.countStoppedPartway": {
+    "sourceHash": "99d0f45"
+  },
   "fileOperations.delete.confirmDelete": "{platform, select, windows {Smazat trvale} other {Smazat}}",
   "@fileOperations.delete.confirmDelete": {
     "sourceHash": "e2d0a54"
@@ -565,6 +573,10 @@
   "@fileOperations.transferProgress.scanTitleMove": {
     "sourceHash": "2d904be"
   },
+  "fileOperations.transferProgress.scanTitleSync": "Kontrola před synchronizací…",
+  "@fileOperations.transferProgress.scanTitleSync": {
+    "sourceHash": "8003247"
+  },
   "fileOperations.transferProgress.scanTitleCompress": "Kontrola před komprimováním…",
   "@fileOperations.transferProgress.scanTitleCompress": {
     "sourceHash": "c610c90"
@@ -592,6 +604,10 @@
   "fileOperations.transferProgress.rollbackUnavailableArchiveMoveOutTooltip": "Tady není co vracet. Cmdr položky z archivu odstraní, až když jsou všechny venku, takže Zrušit nechá archiv tak, jak byl. Co už je extrahované, zůstane v cíli jako kopie.",
   "@fileOperations.transferProgress.rollbackUnavailableArchiveMoveOutTooltip": {
     "sourceHash": "ad17dc7"
+  },
+  "fileOperations.transferProgress.rollbackUnavailableSynchronizeTooltip": "Během synchronizace nejde vrátit změny, protože smazání ani přepsání nejde uprostřed běhu vrátit zpět. Zrušit zastaví před další položkou a ponechá, co je hotové. Části, které se dají odvolat, můžete odvolat z historie operací.",
+  "@fileOperations.transferProgress.rollbackUnavailableSynchronizeTooltip": {
+    "sourceHash": "e627620"
   },
   "fileOperations.transferProgress.rollbackUnavailableOtherTooltip": "U této operace nejde vrátit změny.",
   "@fileOperations.transferProgress.rollbackUnavailableOtherTooltip": {
@@ -1004,6 +1020,10 @@
   "fileOperations.transferProgress.sizeProgressValueText": "{doneText} z {totalText}",
   "@fileOperations.transferProgress.sizeProgressValueText": {
     "sourceHash": "edce3be"
+  },
+  "fileOperations.transferProgress.milestoneAnnouncement": "Hotovo {percentText}",
+  "@fileOperations.transferProgress.milestoneAnnouncement": {
+    "sourceHash": "2ab457c"
   },
   "fileOperations.transferProgress.sizeEstimateNote": "Jde o odhad: přesná velikost zatím není známá.",
   "@fileOperations.transferProgress.sizeEstimateNote": {

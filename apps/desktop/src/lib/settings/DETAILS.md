@@ -86,6 +86,10 @@ was the cleanest shape because it leaves the entire `getSettingDefinition(...).l
 right reactivity semantics for free: a `t()` read in markup re-renders on a locale change, and a read in plain `.ts` is
 a snapshot (the same semantics the transfer pilot uses). An empty description (no `descriptionKey`) resolves to `''`.
 
+**A description generated from code** declares `descriptionParams: () => ({ … })`, read each time the description
+resolves (the archive Enter rows list their format's extensions from `archive-enter-policy.ts`, so the copy can't drift
+from the classifier).
+
 **A description that names a key** declares `descriptionWithKey: { key, commandId }`: the getter renders `key` with
 `{combo}` filled from the command's first LIVE key (`shortcutAsText(…, 'settingDescription')`, this OS's display form,
 reactive; why a description is a text sink: `../shortcuts/DETAILS.md` § Shortcuts as text), and falls back to
@@ -250,19 +254,21 @@ which never touches the store plugin:
 
 - **Reads**: the cache seeds from the typed `get_restricted_window_settings` backend command (allowlist:
   `viewer.wordWrap`, `viewer.showTextCursor`, `viewer.searchCaseSensitive`, `fileViewer.suppressBinaryWarning`,
-  `appearance.textSize`, `appearance.appColor`, `appearance.fileSizeFormat`, `appearance.language`; the command reads
-  `settings.json` fresh, so the snapshot lags the main window's cache by at most the 500 ms save debounce). Live updates
-  after open arrive through the regular cross-window `settings:changed` event, and a setting a restricted window has to
-  follow LIVE also needs a slot in `reactive-settings.svelte.ts` (`viewer.showTextCursor` has one; `viewer.wordWrap`
-  deliberately doesn't, because the viewer reads it once at mount and `W` owns it from there).
+  `appearance.textSize`, `appearance.appColor`, `appearance.fileSizeFormat`, `appearance.language`, the four `compare.*`
+  options; the command reads `settings.json` fresh, so the snapshot lags the main window's cache by at most the 500 ms
+  save debounce). Live updates after open arrive through the regular cross-window `settings:changed` event, and a
+  setting a restricted window has to follow LIVE also needs a slot in `reactive-settings.svelte.ts`
+  (`viewer.showTextCursor` has one; `viewer.wordWrap` deliberately doesn't, because the viewer reads it once at mount
+  and `W` owns it from there).
 - **The write allowlist is deliberately NARROWER than the read one.** A setting earns a place in
   `RestrictedWindowPersistableSetting` only when a restricted window has a control that WRITES it: `W` for
   `viewer.wordWrap`, the search bar's `Aa` for `viewer.searchCaseSensitive`, the banner's "Never show this warning
-  again" button for `fileViewer.suppressBinaryWarning`. One the window only displays stays read-only, so the app's
-  highest-risk webview never gets a write it has no use for: `viewer.showTextCursor` (its only control is the Settings
-  row in the main window) and every `appearance.*` are in the snapshot and nowhere else. ❌ Don't add a read-only
-  setting to the persist enum to "complete the pattern"; a `setSetting` for one in a restricted window is session-only
-  by design.
+  again" button for `fileViewer.suppressBinaryWarning`, the compare window's four title-bar option chips for
+  `compare.ignoreWhitespace`, `compare.ignoreLineEndings`, `compare.showAllLines`, and `compare.alignChanges`. One the
+  window only displays stays read-only, so the app's highest-risk webview never gets a write it has no use for:
+  `viewer.showTextCursor` (its only control is the Settings row in the main window) and every `appearance.*` are in the
+  snapshot and nowhere else. ❌ Don't add a read-only setting to the persist enum to "complete the pattern"; a
+  `setSetting` for one in a restricted window is session-only by design.
 - **Writes**: `setSetting` skips the store save and forwards allowlisted ids through the typed
   `persist_restricted_window_setting` command (enum-validated on the Rust side), which emits to the main window;
   `restricted-settings-bridge.ts` (mounted in the main layout) re-checks the allowlist and persists via
@@ -389,7 +395,8 @@ Top-level sidebar order (declared in `SettingsSidebar.svelte`'s `TOP_LEVEL_ORDER
 `settings.spec.ts`):
 
 1. **Appearance** — `Colors and formats`, `Zoom and density`, `File and folder sizes`, `Listing`
-2. **Behavior** — `Navigation & file ops` (holds the Operation log card), `Archives`, `Notifications`, `Search`
+2. **Behavior** — `Navigation & file ops` (holds the Operation log card), `Opening files`, `Archives`, `Notifications`,
+   `Search`
 3. **Indexing** — `Drive indexing` (`DriveIndexingSection`), `Image indexing` (`ImageIndexingSection`)
 4. **AI** — `Provider` (`AiSection`), `Ask Cmdr` (`AskCmdrSection`), `MCP server` (`McpServerSection`)
 5. **File systems** — `SMB/Network shares`, `MTP (Android/Kindle/cameras)`, `Git`

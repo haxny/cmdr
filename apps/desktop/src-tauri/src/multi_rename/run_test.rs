@@ -43,7 +43,7 @@ pub(super) fn folder(tag: &str, names: &[&str]) -> (TestDir, TestListingGuard) {
     }
     let listing = TestListing::new()
         .volume("root")
-        .path(crate::test_support::native_app_path(&dir).as_str())
+        .path(&*crate::test_support::native_app_path(&dir).wire())
         .entries(list_directory_core(&dir, &crate::listing_host::backends::AppListings).expect("the dir lists"))
         .insert(crate::listing_host::listings(), tag);
     (dir, listing)
@@ -67,9 +67,11 @@ fn land_file_on_top(listing: &TestListingGuard, dir: &Path, name: &str) {
         .into_iter()
         .find(|e| e.name == name)
         .expect("the new file lists");
-    listing
-        .engine()
-        .directory_changed("root", dir, DirectoryChange::Added(entry));
+    listing.engine().directory_changed(
+        "root",
+        &crate::test_support::native_app_path(dir),
+        DirectoryChange::Added(entry),
+    );
     assert_eq!(
         listing.entry_names().first().map(String::as_str),
         Some(name),
@@ -80,9 +82,11 @@ fn land_file_on_top(listing: &TestListingGuard, dir: &Path, name: &str) {
 /// Takes `name` off disk and out of the cached listing.
 fn remove_file(listing: &TestListingGuard, dir: &Path, name: &str) {
     std::fs::remove_file(dir.join(name)).expect("the file removes");
-    listing
-        .engine()
-        .directory_changed("root", dir, DirectoryChange::Removed(name.to_string()));
+    listing.engine().directory_changed(
+        "root",
+        &crate::test_support::native_app_path(dir),
+        DirectoryChange::Removed(name.to_string()),
+    );
 }
 
 pub(super) async fn settled(events: &CollectorEventSink) {
@@ -399,7 +403,7 @@ async fn a_batch_holding_a_dot_git_category_row_is_refused_as_read_only() {
     std::fs::write(dot_git.join("description"), b"x").expect("a real file beside it");
     let listing = TestListing::new()
         .volume("root")
-        .path(crate::test_support::native_app_path(&dot_git).as_str())
+        .path(&*crate::test_support::native_app_path(&dot_git).wire())
         .entries(list_directory_core(&dot_git, &crate::listing_host::backends::AppListings).expect("the dir lists"))
         .insert(crate::listing_host::listings(), "multi-rename-dot-git");
     crate::file_system::git::wiring::set_virtual_portal_enabled(true);
@@ -441,7 +445,7 @@ async fn a_batch_holding_a_dot_git_category_row_is_refused_as_read_only() {
 fn listing_on(volume_id: &str, dir: &Path, tag: &str) -> TestListingGuard {
     TestListing::new()
         .volume(volume_id)
-        .path(crate::test_support::native_app_path(dir).as_str())
+        .path(&*crate::test_support::native_app_path(dir).wire())
         .entries(list_directory_core(dir, &crate::listing_host::backends::AppListings).expect("the dir lists"))
         .insert(crate::listing_host::listings(), tag)
 }

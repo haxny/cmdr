@@ -106,7 +106,7 @@ fn write_bytes(dir: &TestDir, name: &str, bytes: &[u8]) -> PathBuf {
 
 fn inspect(path: &Path) -> FileRow {
     inspect_path(
-        crate::test_support::native_app_path(path).as_str(),
+        &crate::test_support::native_app_path(path).wire(),
         &TextAsk::Window(WindowOpts::default()),
         &AtomicBool::new(false),
     )
@@ -273,7 +273,6 @@ fn a_broken_or_truncated_exif_block_is_an_image_row_with_no_exif_key() {
 }
 
 #[test]
-#[cfg(unix)] // Windows: #1225 milestone 10c, a native `C:\…\photos.zip\shot.jpg` path doesn't route into the archive
 fn an_image_inside_a_zip_carries_its_exif() {
     get_volume_manager().register_if_absent(
         "root",
@@ -286,11 +285,11 @@ fn an_image_inside_a_zip_carries_its_exif() {
         &build_zip(&[stored("shot.jpg", jpeg_with_exif(&full_shot("N", "E")))]),
     );
     let extract_dir = TestDir::new("inspect_exif_zip_extract");
-    let extract = |requested: &Path, volume_id: &str, _cancel: &AtomicBool| {
+    let extract = |requested: &AppPath, volume_id: &str, _cancel: &AtomicBool| {
         extract_if_routed_with(requested, volume_id, &extract_dir, PREVIEW_CAP_BYTES)
     };
     let row = inspect_path_with(
-        crate::test_support::native_app_path(zip.join("shot.jpg")).as_str(),
+        &crate::test_support::native_app_path(zip.join("shot.jpg")).wire(),
         &TextAsk::Window(WindowOpts::default()),
         &AtomicBool::new(false),
         &extract,

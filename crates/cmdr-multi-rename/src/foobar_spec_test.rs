@@ -1,8 +1,6 @@
 //! A spec whose name mask is a foobar2000 pattern (`MaskSyntax::Foobar`): it renders through the
 //! evaluator, then the same pipeline as a Cmdr mask; an old spec without the field is Cmdr's.
 
-use std::path::Path;
-
 use super::foobar::FoobarError;
 use super::mask::RowMedia;
 use super::plan::{
@@ -10,6 +8,7 @@ use super::plan::{
 };
 use super::transform::CaseChange;
 use cmdr_fs::entry::FileEntry;
+use cmdr_fs::validation::NameRules;
 use cmdr_media_meta::{MediaFacts, MediaField};
 
 const DIR: &str = "/Users/me/Audiobooks/Anne Frank";
@@ -18,8 +17,13 @@ const DIR: &str = "/Users/me/Audiobooks/Anne Frank";
 const READ_BY: &str =
     "[%album artist% - ]'('%year%')' %album% '('cte %performer%, %publisher%')' - %disc%$num(%tracknumber%,2)";
 
+/// [`DIR`], typed.
+fn dir() -> &'static cmdr_fs::app_path::AppPath {
+    cmdr_fs::app_path::AppPath::from_normalized(DIR).expect("a canonical path")
+}
+
 fn file(name: &str) -> FileEntry {
-    FileEntry::new(name.to_string(), format!("{DIR}/{name}"), false, false)
+    FileEntry::test_row(name, format!("{DIR}/{name}"), false, false)
 }
 
 fn foobar(name_mask: &str) -> MultiRenameSpec {
@@ -60,7 +64,7 @@ impl MediaLookup for MediaByName<'_> {
     fn media(&self, entry: &FileEntry) -> RowMedia<'_> {
         self.0
             .iter()
-            .find(|(name, _)| *name == entry.name)
+            .find(|(name, _)| *name == &*entry.name.wire())
             .map_or(RowMedia::NotMedia, |(_, media)| *media)
     }
 }
@@ -68,7 +72,7 @@ impl MediaLookup for MediaByName<'_> {
 fn run(spec: &MultiRenameSpec, folder: &[FileEntry], media: &MediaByName<'_>) -> Vec<(String, RowStatus)> {
     let compiled = Compiled::new(spec).expect("a valid spec");
     let rows: Vec<(usize, &FileEntry)> = folder.iter().enumerate().collect();
-    preview(&compiled, Path::new(DIR), &rows, folder, &NameEdits::default(), media)
+    preview(&compiled, dir(), NameRules::POSIX, &rows, folder, &NameEdits::default(), media)
         .into_iter()
         .map(|p| (p.new_name, p.status))
         .collect()

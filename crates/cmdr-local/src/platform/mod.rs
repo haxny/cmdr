@@ -35,6 +35,11 @@ mod write_verdict;
 
 #[cfg(unix)]
 pub use local_posix::LocalPosixVolume;
+/// A Windows link as a local copy carries it, a junction as a junction and a symlink with its
+/// file or folder kind (`local_windows/links.rs`); macOS and Linux copy a link with
+/// `read_link` plus `symlink(2)`.
+#[cfg(target_os = "windows")]
+pub use local_windows::LocalLink;
 #[cfg(target_os = "windows")]
 pub use local_windows::LocalWindowsVolume;
 /// Whether a Windows drive keeps a Recycle Bin: the one answer the volume's `has_trash`, the
@@ -51,6 +56,23 @@ pub type LocalVolume = LocalPosixVolume;
 #[cfg(target_os = "windows")]
 pub type LocalVolume = LocalWindowsVolume;
 
+/// A typed refusal of an app path at the native crossing (`AppPath::to_native`) as the
+/// `io::Error` both siblings answer, the refusal riding as its source: a name the OS can't
+/// spell or store (another alphabet's escape, `:` and the rest of Win32's forbidden
+/// characters, NUL) or a path past its ceiling is `InvalidFilename`, so
+/// `VolumeError::InvalidName`; anything else (a scheme path, a path shaped for the other OS, a
+/// row-spelled value) is `InvalidInput`.
+pub(crate) fn native_refusal(why: cmdr_fs::app_path::NativeRefusal) -> io::Error {
+    use cmdr_fs::app_path::NativeRefusal;
+    let kind = match why {
+        NativeRefusal::ForbiddenCharacter | NativeRefusal::TooLong | NativeRefusal::ForeignEscape => {
+            io::ErrorKind::InvalidFilename
+        }
+        _ => io::ErrorKind::InvalidInput,
+    };
+    io::Error::new(kind, why)
+}
+
 #[cfg(unix)]
 use local_posix as imp;
 #[cfg(target_os = "windows")]
@@ -62,7 +84,7 @@ const _: fn(&AppPath, &AppPath) -> io::Result<()> = rename_local_exclusive_at;
 
 // The constructors every `LocalVolume` caller uses, with one signature on every OS, so a
 // site written on one OS builds on the other. The `_at` forms take the root as an app path;
-// the native ones go once their callers move (plan milestones 10a–10d).
+// the native ones take a `PathBuf` root.
 const _: fn(String, PathBuf, VolumeHost) -> LocalVolume =
     |name, root, host| LocalVolume::local_folder(name, root, host);
 const _: fn(String, PathBuf, MountClass, VolumeHost) -> LocalVolume =
@@ -85,7 +107,7 @@ const _: fn(LocalVolume, crate::reading::ListingHook) -> LocalVolume = |volume, 
 /// silent and unrecoverable.
 ///
 /// Takes native paths (on Windows either spelling, `C:\x` or the app path's `C:/x`); its
-/// callers move to [`rename_local_exclusive_at`] with their crate (plan milestone 10a).
+/// typed callers use [`rename_local_exclusive_at`].
 pub use imp::rename_local_exclusive;
 
 /// [`rename_local_exclusive`] of two app paths, crossing to the OS at `AppPath::to_native`.

@@ -32,7 +32,7 @@
 //! answer the same four questions.
 
 use cmdr_fs::app_path;
-use cmdr_fs::app_path::AppPath;
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::future::Future;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
@@ -190,7 +190,7 @@ async fn run(site: Site, arm: Arm) -> Ran {
         dest_inner.create_file(app_path!("/dest/keep.txt"), KEEP).await.unwrap();
     }
     dest_inner
-        .create_file(&AppPath::legacy_unchecked(Path::new(site.orig())), OLD)
+        .create_file(&crate::testing::app_path_of(Path::new(site.orig())), OLD)
         .await
         .unwrap();
     if let Arm::OrigTakesNothing = arm {
@@ -241,7 +241,7 @@ async fn run(site: Site, arm: Arm) -> Ran {
             Site::Extract => unreachable!("handled above"),
         };
         inner
-            .create_file(&AppPath::legacy_unchecked(Path::new(site.source_notes())), NEW)
+            .create_file(&crate::testing::app_path_of(Path::new(site.source_notes())), NEW)
             .await
             .unwrap();
         inner.set_carried_metadata(
@@ -347,24 +347,23 @@ impl Ran {
     }
 
     async fn dest_file(&self, path: &str) -> Option<Vec<u8>> {
-        read_all(&*self.dest_inner, Path::new(path)).await
+        read_all(
+            &*self.dest_inner,
+            AppPath::from_normalized(path).expect("a canonical path"),
+        )
+        .await
     }
 
     /// Every `.cmdr-tmp-*` anywhere under the destination.
     async fn temps_left(&self) -> Vec<String> {
         let mut found = Vec::new();
-        let mut dirs = vec![PathBuf::from("/dest")];
+        let mut dirs = vec![app_path!("/dest").to_owned()];
         while let Some(dir) = dirs.pop() {
-            for entry in self
-                .dest_inner
-                .list_directory(&AppPath::legacy_unchecked(&dir), None)
-                .await
-                .unwrap()
-            {
+            for entry in self.dest_inner.list_directory(&dir, None).await.unwrap() {
                 if entry.is_directory {
-                    dirs.push(PathBuf::from(&entry.path));
-                } else if entry.name.contains(".cmdr-tmp-") {
-                    found.push(entry.path);
+                    dirs.push(entry.path.as_app_path().to_owned());
+                } else if entry.name.wire().contains(".cmdr-tmp-") {
+                    found.push(entry.path.wire().into_owned());
                 }
             }
         }
@@ -374,7 +373,13 @@ impl Ran {
     /// Whether the moved file is still at the source (only asked of `Move`).
     async fn source_still_holds_the_file(&self) -> bool {
         let inner = self.source_inner.as_ref().expect("an in-memory source");
-        read_all(&**inner, Path::new(self.site.source_notes())).await.as_deref() == Some(NEW)
+        read_all(
+            &**inner,
+            AppPath::from_normalized(self.site.source_notes()).expect("a canonical path"),
+        )
+        .await
+        .as_deref()
+            == Some(NEW)
     }
 
     /// The three oracle clauses. `delivered` holds only where the op finished.
@@ -453,8 +458,8 @@ impl Ran {
     }
 }
 
-async fn read_all(volume: &dyn Volume, path: &Path) -> Option<Vec<u8>> {
-    let mut stream = volume.open_read_stream(&AppPath::legacy_unchecked(path)).await.ok()?;
+async fn read_all(volume: &dyn Volume, path: &AppPath) -> Option<Vec<u8>> {
+    let mut stream = volume.open_read_stream(path).await.ok()?;
     let mut buf = Vec::new();
     while let Some(chunk) = stream.next_chunk().await {
         buf.extend_from_slice(&chunk.ok()?);
@@ -494,9 +499,9 @@ impl TarGzFixture {
 
     pub(super) fn volume(&self) -> Arc<dyn Volume> {
         let parent: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("parent").with_local_fs_access());
-        Arc::new(ArchiveVolume::new(
+        Arc::new(ArchiveVolume::new_at(
             parent,
-            self.path.clone(),
+            crate::testing::app_path_of(&self.path),
             ArchiveFormat::Tar(TarCodec::Gzip),
             VolumeHost::detached(),
         ))
@@ -672,20 +677,24 @@ async fn a_name_that_takes_nothing_rescues_the_new_bytes_and_keeps_the_original_
             "{label}: the rescue holds the new bytes"
         );
         let dir = Path::new(site.orig()).parent().expect("a parent");
-        let asides: Vec<PathBuf> = ran
+        let asides: Vec<AppPathBuf> = ran
             .dest_inner
-            .list_directory(&AppPath::legacy_unchecked(dir), None)
+            .list_directory(&crate::testing::app_path_of(dir), None)
             .await
             .unwrap()
             .into_iter()
-            .map(|entry| PathBuf::from(entry.path))
-            .filter(|path| path.to_string_lossy().contains(".cmdr-temp-"))
+            .filter(|entry| entry.name.wire().contains(".cmdr-temp-"))
+            .map(|entry| entry.path.as_app_path().to_owned())
             .collect();
         let [aside] = asides.as_slice() else {
             panic!("{label}: ❗ exactly one aside holds the original: {asides:?}");
         };
         assert_eq!(read_all(&*ran.dest_inner, aside).await.as_deref(), Some(OLD), "{label}");
-        assert_eq!(aside, &named_aside, "{label}: the failure names that aside");
+        assert_eq!(
+            crate::testing::start_native_of(aside),
+            named_aside,
+            "{label}: the failure names that aside"
+        );
         assert_eq!(ran.temps_left().await, Vec::<String>::new(), "{label}: no temp left");
         if let Site::Move = site {
             assert!(ran.source_still_holds_the_file().await, "{label}: the source stays");
@@ -724,15 +733,15 @@ impl Volume for HoldsTheSwapRename {
         force: bool,
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         let to_app = to;
-        let to_std = to.as_std_legacy();
+        let to_std = crate::testing::std_view(to);
         let to: &Path = &to_std;
         if to != self.held_onto {
             return self.inner.rename(from, to_app, force);
         }
         Box::pin(async move {
-            let from_std = from.as_std_legacy();
-            let from: &Path = &from_std;
             let held = read_all(&*self.inner, from).await;
+            let from_std = crate::testing::std_view(from);
+            let from: &Path = &from_std;
             *self.held_temp.lock_ignore_poison() = Some((from.to_path_buf(), held));
             self.reached.notify_one();
             std::future::pending().await
@@ -762,7 +771,7 @@ impl Volume for FailsOnceTheSwapIsHeld {
         path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<Box<dyn VolumeReadStream>, VolumeError>> + Send + 'a>> {
         let path_app = path;
-        let path_std = path.as_std_legacy();
+        let path_std = crate::testing::std_view(path);
         let path: &Path = &path_std;
         if path != self.fails {
             return self.inner.open_read_stream(path_app);
@@ -874,29 +883,33 @@ async fn a_concurrent_task_dropped_mid_swap_keeps_the_original_for_the_sweep_to_
         Ok(()) => panic!("a sibling's failure fails the op"),
     };
     assert_eq!(
-        read_all(&*dest_inner, Path::new("/dest/notes.txt")).await,
+        read_all(&*dest_inner, app_path!("/dest/notes.txt")).await,
         None,
         "the swap's move aside went through"
     );
-    let asides: Vec<PathBuf> = dest_inner
+    let asides: Vec<AppPathBuf> = dest_inner
         .list_directory(app_path!("/dest"), None)
         .await
         .unwrap()
         .into_iter()
-        .map(|entry| PathBuf::from(entry.path))
-        .filter(|path| path.to_string_lossy().contains(".cmdr-temp-"))
+        .filter(|entry| entry.name.wire().contains(".cmdr-temp-"))
+        .map(|entry| entry.path.as_app_path().to_owned())
         .collect();
     let [aside] = asides.as_slice() else {
         panic!("❗ exactly one aside holds the original: {asides:?}");
     };
     assert_eq!(read_all(&*dest_inner, aside).await.as_deref(), Some(OLD));
-    assert_eq!(aside, &named_aside, "the failure names that aside");
+    assert_eq!(
+        crate::testing::start_native_of(aside),
+        named_aside,
+        "the failure names that aside"
+    );
     let aside_recorded = Ledger::replay_log(&data_dir).iter().any(|record| {
         matches!(record, Record::Tracked(TrackedItem {
             kind: ItemKind::FileAside { destination, expected_size },
             path,
             ..
-        }) if path == aside && destination == Path::new("/dest/notes.txt") && *expected_size == NEW.len() as u64)
+        }) if path.to_path_buf() == crate::testing::start_native_of(aside) && destination.to_path_buf() == Path::new("/dest/notes.txt") && *expected_size == NEW.len() as u64)
     });
     assert!(
         aside_recorded,
@@ -910,13 +923,13 @@ async fn a_concurrent_task_dropped_mid_swap_keeps_the_original_for_the_sweep_to_
         .register(LEDGER_VOLUME_ID, Arc::clone(&dest_inner) as Arc<dyn Volume>);
     let tally = Ledger::for_test().launch_in(&data_dir, &next_app).wait();
     assert_eq!(
-        read_all(&*dest_inner, Path::new("/dest/notes.txt")).await.as_deref(),
+        read_all(&*dest_inner, app_path!("/dest/notes.txt")).await.as_deref(),
         Some(OLD),
         "the next launch puts the original back at its name: {tally:?}"
     );
     assert_eq!(read_all(&*dest_inner, aside).await, None, "and the aside is gone");
     assert_eq!(
-        read_all(&*source_inner, Path::new("/notes.txt")).await.as_deref(),
+        read_all(&*source_inner, app_path!("/notes.txt")).await.as_deref(),
         Some(NEW),
         "the source still holds the new bytes"
     );

@@ -363,25 +363,32 @@ one named place:
 - **In**: `classify_in` takes the `&AppPath` a `Volume` method got and splits it at its first `.git` by the app path's
   own names (`path::split_app_at_dot_git`); only the worktree root crosses down (`to_native`) for gix's `discover`. A
   `..` before the `.git` resolves nothing (`None`, so `NotFound`): the `std::path` split dropped it and asked gix about
-  another folder. Only a transition-bridge value can spell one.
+  another folder. Only a row-spelled value can spell one.
 - **Out**: gix answers the canonical worktree root natively, and every row is app-path arithmetic below its `.git`
-  (`row_path::RowPath`, crossing once per listing with `from_native_unicode`), so on Windows a row reads
+  (`row_path::RowPath`, crossing once per listing with `from_native`), so on Windows a row reads
   `C:/x/.git/branches/main` where `PathBuf::join` wrote `C:\x\…`. A name that is no name (`..`, an empty one, a `/` in a
   tree name, a NUL: only a hostile repo lists one) is no row, logged at debug; `PathBuf::join` had made the parent
-  (`main/..`) or replaced the whole path (`/abs`). A root that isn't Unicode text (Linux bytes) keeps its rows' lossy
-  text (`RowPath::Lossy`) until escapes go live. A row's `redirectToPath` (a linked worktree, a submodule) crosses the
-  same way (`row_path::redirect_text`).
+  (`main/..`) or replaced the whole path (`/abs`). A root `from_native` refuses (relative, a `..`: gix never answers one
+  for a real worktree) keeps its rows' text (`RowPath::Lossy`); a root that isn't Unicode text crosses with its escape.
+  Every name below the `.git` is git's bytes through the bytes door (`AppNameBuf::from_native_bytes`: `RowPath::child`,
+  `under`, `listed_row`, `row`; ❌ never `FileEntry::from_listed_text`, which reads a literal escape-range code point as
+  a LIVE escape, a different name), and the split decodes each name after the `.git` back through
+  `native_text_in(Namer::Bytes)`, so a tree or ref name holding one round-trips as listed
+  (`volume_tests.rs::a_tree_name_holding_an_escape_range_code_point_round_trips_as_listed`). A name git holds no text
+  for (a tree name that isn't UTF-8, which lists by its escape) asks for `"\0"`, which no ref or tree entry can be
+  named, so it answers `NotFound` inside the portal. A row's `redirectToPath` (a linked worktree, a submodule) crosses
+  the same way (`row_path::redirect_text`).
 - **Tree paths walk by `/` alone** (`tree::tree_names`, gix's `peel_to_entry`), and a tree name's extension is
   `tree::extension_of`: both `Path`'s answers for POSIX text, on every OS, since a tree name may hold a `\`.
 - **Measured against the `std::path` mapping** (2026-11-21, 8,565 generated cases: the split, `root()`, every row and
   redirect under 19 roots, the count pass's filter): no difference for a canonical root and real names. The ones left
   are the refusals above, non-canonical native text (`/x//r`, a trailing `/`; gix and the host canonicalize first), and
   a root holding an escape-range code point, whose commit rows get no counts.
-- **What still crosses the bridge** (`volume::host_app_path`, `legacy_unchecked`, the crate's one call): the host's
-  `std::path` values, a commit row's path for `GitPortal::commit_rows_with_counts` and a portal root that isn't Unicode
-  text in `GitPortalVolume::new`. `portal_route` keeps its `std::path` split, since the app's routing orders route
-  boundaries by that root's `components()`. All three go when the app's git wiring and routing speak app paths. No typed
-  twin sits beside them: the capped surface takes no item without a caller (§ "The public surface is capped").
+- **Decision: `portal_route` takes and answers app paths** (`&AppPath` → `AppPathBuf`, the classifier's own split,
+  `split_app_at_dot_git`). Why: the app's router and git wiring hold app paths, and a `std::path` signature here kept a
+  `std::path` view of app text on the routing seam (`lexical_spelling`). The surface's item count is unchanged (the
+  lead's call for David, 2026-12-10). The host crosses a worktree root to the OS itself (`to_native`), where gix or a
+  canonicalize opens it.
 
 ### `GitPortal`: the value that owns the mutable state
 

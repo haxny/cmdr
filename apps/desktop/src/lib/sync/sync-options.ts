@@ -1,74 +1,84 @@
 /**
- * The dialog's option defaults and which options change matching. The backend owns the same defaults
- * (`crates/cmdr-sync`: `SyncOptions::default`, `ShowFilters::default`, `DEFAULT_EXCLUDES`); these mirror them for a
- * pair of roots the dialog has never seen, and `getSyncLastOptions` replaces them once it answers.
+ * The dialog's knobs at rest: the defaults, Compare by's order, and the last settings
+ * (`sync-last.json`) a dialog opens with and closes into. `sync-state.svelte.ts` decides when;
+ * this holds what. The rules: `DETAILS.md` § "Last settings".
  */
-import type { ProfileOverrides, ShowFilters, SyncOptions } from '#lib/tauri-commands/sync.js'
 
-/** `cmdr_sync::DEFAULT_EXCLUDES`, the folder exclude list a new pair starts with. */
-export const DEFAULT_EXCLUDES: readonly string[] = [
-  '.DS_Store',
-  '._*',
-  '.Trashes/',
-  '.Spotlight-V100/',
-  '.fseventsd/',
-  'Thumbs.db',
-]
+import {
+  getSyncLastSettings,
+  saveSyncLastSettings,
+  type CompareBy,
+  type CompareOptions,
+  type SyncLastSettings,
+  type SyncShowFilters,
+} from '#lib/tauri-commands/sync.js'
+import { getAppLogger } from '#lib/logging/logger.js'
+import type { SyncDialogRequest } from './sync-trigger.svelte'
 
-/** A new pair: Both ways (never removes), date and size, subfolders on. */
-export function defaultSyncOptions(): SyncOptions {
-  return {
-    mode: 'bothWays',
-    compareBy: 'dateAndSize',
-    subfolders: true,
-    onlySelected: false,
-    ignoreDate: false,
-    emptyFolders: false,
-    masks: '',
-    excludes: [...DEFAULT_EXCLUDES],
-  }
+const log = getAppLogger('sync')
+
+/** The options a fresh dialog starts with, beside what the request and the panes say. */
+export const DEFAULT_OPTIONS: Required<CompareOptions> = {
+  by: 'dateAndSize',
+  toleranceSecs: 2,
+  ignoreHourShift: false,
+  timeOffsetSecs: 0,
+  subfolders: true,
+  includeHidden: false,
+  filter: { include: [], exclude: [] },
 }
 
-/** TC's set: everything but the equal rows, and no warnings-only view. */
-export const DEFAULT_SHOW_FILTERS: Readonly<ShowFilters> = {
-  toRight: true,
-  equal: false,
-  different: true,
-  toLeft: true,
+/** Compare by's choices, in the dropdown's order, which ⌘B steps through. */
+export const COMPARE_BY_ORDER: readonly CompareBy[] = ['dateAndSize', 'sizeOnly', 'content']
+
+/** The choice after `by` in the dropdown, wrapping from the last back to the first. */
+export function nextCompareBy(by: CompareBy): CompareBy {
+  return COMPARE_BY_ORDER[(COMPARE_BY_ORDER.indexOf(by) + 1) % COMPARE_BY_ORDER.length]
+}
+
+/** Everything shows, as Total Commander opens. */
+export const ALL_FILTERS: SyncShowFilters = {
+  leftToRight: true,
+  equal: true,
+  differs: true,
+  rightToLeft: true,
   duplicates: true,
   singles: true,
-  unknown: true,
-  warningsOnly: false,
-}
-
-/** No profile: every value follows Settings. Profiles arrive with the profiles menu. */
-export const NO_OVERRIDES: Readonly<ProfileOverrides> = {
-  keep: null,
-  timeToleranceSecs: null,
-  ignoreHourShift: null,
-  timeOffsetSecs: 0,
-  guards: null,
 }
 
 /**
- * Every option decides the plan the backend built at compare, so each one marks the grid stale (a "Compare again"
- * banner) rather than re-scanning on its own. Show-filters are separate and never re-compare.
+ * The options a dialog opens with: the defaults, the pane's hidden files, the remembered ones, then
+ * what the request named. A request's filter replaces the remembered one whole.
  */
-export type SyncOptionKey = keyof SyncOptions
-
-/** Whether a show-filter key hides rows when it's in this state (`warningsOnly` hides when on). */
-export function filterHides(filters: ShowFilters, key: keyof ShowFilters): boolean {
-  return key === 'warningsOnly' ? filters.warningsOnly : !filters[key]
+export function openingOptions(
+  request: SyncDialogRequest,
+  includeHiddenDefault: boolean,
+  last: SyncLastSettings | null,
+): Required<CompareOptions> {
+  const remembered = last?.options ?? {}
+  const filter = request.options?.filter ?? remembered.filter
+  return {
+    ...DEFAULT_OPTIONS,
+    includeHidden: includeHiddenDefault,
+    ...remembered,
+    ...request.options,
+    filter: { ...DEFAULT_OPTIONS.filter, ...filter },
+  }
 }
 
-/** The exclude list as the options strip edits it: one entry per `;`. */
-export function excludesFromText(text: string): string[] {
-  return text
-    .split(';')
-    .map((entry) => entry.trim())
-    .filter((entry) => entry !== '')
+/** The last settings, or `null` when none are kept or they can't be read (the dialog then opens with the defaults). */
+export async function readLastSettings(): Promise<SyncLastSettings | null> {
+  try {
+    return await getSyncLastSettings()
+  } catch (error: unknown) {
+    log.warn("Couldn't read the last sync settings: {error}", { error })
+    return null
+  }
 }
 
-export function excludesToText(excludes: readonly string[]): string {
-  return excludes.join('; ')
+/** Keeps `settings` for the next ⌥⇧F5, in the background. */
+export function rememberSettings(settings: SyncLastSettings): void {
+  saveSyncLastSettings(settings).catch((error: unknown) => {
+    log.warn("Couldn't remember the sync settings: {error}", { error })
+  })
 }

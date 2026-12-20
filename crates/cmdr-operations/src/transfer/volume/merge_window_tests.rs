@@ -172,7 +172,7 @@ impl Volume for PoisonedLeafSource {
     {
         Box::pin(async move {
             let path_app = path;
-            let path_std = path.as_std_legacy();
+            let path_std = crate::testing::std_view(path);
             let path: &Path = &path_std;
             if path.to_string_lossy() == self.poisoned {
                 return Err(VolumeError::IoError {
@@ -230,7 +230,7 @@ async fn one_folders_subtree_fills_the_operation_window() {
         "merge-window-one-folder",
         &state,
         source,
-        &crate::testing::app_paths_of(&[PathBuf::from("/album")]),
+        &[app_path!("/album").to_owned()],
         Arc::clone(&dest_volume),
         &crate::testing::app_path_of(Path::new("/out")),
         &overwrite_config(),
@@ -280,7 +280,7 @@ async fn four_folder_sources_share_one_window_rather_than_taking_one_each() {
                 .await
                 .unwrap();
         }
-        sources.push(PathBuf::from(dir));
+        sources.push(crate::testing::app_path_buf(&dir));
     }
     // A rendezvous well past the window, so every leaf lingers the full deadline
     // and the peak gets the best chance any test can give it to exceed 4.
@@ -294,7 +294,7 @@ async fn four_folder_sources_share_one_window_rather_than_taking_one_each() {
         "merge-window-n-squared",
         &state,
         source,
-        &crate::testing::app_paths_of(&sources),
+        &sources,
         Arc::clone(&dest_volume),
         &crate::testing::app_path_of(Path::new("/out")),
         &overwrite_config(),
@@ -333,15 +333,12 @@ async fn a_cap_of_one_keeps_a_subtree_strictly_one_operation_at_a_time() {
     source.create_directory(app_path!("/album/sub")).await.unwrap();
     for index in 0..3 {
         source
-            .create_file(
-                &AppPath::legacy_unchecked(Path::new(&format!("/album/f-{index}.bin"))),
-                b"top",
-            )
+            .create_file(&crate::testing::app_path_buf(&format!("/album/f-{index}.bin")), b"top")
             .await
             .unwrap();
         source
             .create_file(
-                &AppPath::legacy_unchecked(Path::new(&format!("/album/sub/g-{index}.bin"))),
+                &crate::testing::app_path_buf(&format!("/album/sub/g-{index}.bin")),
                 b"deep",
             )
             .await
@@ -357,7 +354,7 @@ async fn a_cap_of_one_keeps_a_subtree_strictly_one_operation_at_a_time() {
         "merge-window-mtp-shape",
         &state,
         source,
-        &crate::testing::app_paths_of(&[PathBuf::from("/album")]),
+        &[app_path!("/album").to_owned()],
         Arc::clone(&dest_volume),
         &crate::testing::app_path_of(Path::new("/out")),
         &overwrite_config(),
@@ -391,7 +388,7 @@ async fn deep_prompts_keep_listing_order_while_the_copies_overlap() {
     for index in 0..8 {
         dest_volume
             .create_file(
-                &AppPath::legacy_unchecked(Path::new(&format!("/out/album/f-{index:02}.bin"))),
+                &crate::testing::app_path_buf(&format!("/out/album/f-{index:02}.bin")),
                 b"old",
             )
             .await
@@ -410,7 +407,7 @@ async fn deep_prompts_keep_listing_order_while_the_copies_overlap() {
         guard.id().as_str(),
         &state,
         source,
-        &crate::testing::app_paths_of(&[PathBuf::from("/album")]),
+        &[app_path!("/album").to_owned()],
         Arc::clone(&dest_volume),
         &crate::testing::app_path_of(Path::new("/out")),
         &config,
@@ -465,7 +462,7 @@ async fn a_cancel_mid_subtree_leaves_no_leaf_still_writing() {
                 operation_id.as_str(),
                 &state,
                 source,
-                &crate::testing::app_paths_of(&[PathBuf::from("/album")]),
+                &[app_path!("/album").to_owned()],
                 dest_volume,
                 &crate::testing::app_path_of(Path::new("/out")),
                 &overwrite_config(),
@@ -551,7 +548,7 @@ async fn a_rolled_back_wide_window_copy_leaves_no_directory_it_created() {
         for index in 0..8 {
             source
                 .create_file(
-                    &AppPath::legacy_unchecked(Path::new(&format!("{dir}/f-{index:02}.bin"))),
+                    &crate::testing::app_path_of(Path::new(&format!("{dir}/f-{index:02}.bin"))),
                     &vec![index as u8; 8_192],
                 )
                 .await
@@ -577,7 +574,7 @@ async fn a_rolled_back_wide_window_copy_leaves_no_directory_it_created() {
         "merge-window-rollback",
         &state,
         source,
-        &crate::testing::app_paths_of(&[PathBuf::from("/album")]),
+        &[app_path!("/album").to_owned()],
         Arc::clone(&dest_volume),
         &crate::testing::app_path_of(Path::new("/out")),
         &config,
@@ -616,7 +613,7 @@ async fn a_failing_leaf_names_itself_and_its_landed_siblings_stay_recorded() {
     for index in 0..8 {
         inner_source
             .create_file(
-                &AppPath::legacy_unchecked(Path::new(&format!("/album/f-{index:02}.bin"))),
+                &crate::testing::app_path_buf(&format!("/album/f-{index:02}.bin")),
                 &vec![7u8; 4_096],
             )
             .await
@@ -636,7 +633,7 @@ async fn a_failing_leaf_names_itself_and_its_landed_siblings_stay_recorded() {
         "merge-window-leaf-failure",
         &state,
         source,
-        &crate::testing::app_paths_of(&[PathBuf::from("/album")]),
+        &[app_path!("/album").to_owned()],
         Arc::clone(&dest_volume),
         &crate::testing::app_path_of(Path::new("/out")),
         &overwrite_config(),

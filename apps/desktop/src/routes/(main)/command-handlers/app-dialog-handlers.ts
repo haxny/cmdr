@@ -1,7 +1,7 @@
 /**
  * Handlers for the app-level dialog and window openers: the command palette,
  * search, "Go to path", settings, about, license key, error report, feedback,
- * "What's new", Synchronize folders, updates, onboarding re-entry, the `cmdr` command's install
+ * "What's new", updates, onboarding re-entry, the `cmdr` command's install
  * toggle, and the about-window website/upgrade/close actions.
  *
  * The selection-dialog openers (`selection.selectFiles` / `selection.deselectFiles`)
@@ -21,20 +21,13 @@ import { openSuggestedOps } from '#lib/suggested-ops/suggested-ops-trigger.svelt
 import { openNewChat, toggleRail } from '#lib/ask-cmdr/ask-cmdr-trigger.svelte.js'
 import { runMenuTriggeredCheck } from '#lib/updates/updater.svelte.js'
 import { toggleCliCommand } from '#lib/cli-command/toggle-cli-command.js'
+import { isTextInputFocused } from '#lib/utils/text-input-focus.js'
 import { detached } from './detached'
 import type { CommandHandlerRecord } from './types'
 
 export const appDialogHandlers = {
   'app.commandPalette': ({ ctx }) => {
     ctx.dialogs.showCommandPalette(true)
-  },
-
-  'sync.openDialog': ({ ctx }) => {
-    ctx.dialogs.showSyncFolders()
-  },
-
-  'sync.openProfiles': ({ ctx }) => {
-    ctx.dialogs.showSyncFolders({ profiles: true })
   },
 
   'search.open': ({ ctx }) => {
@@ -91,6 +84,17 @@ export const appDialogHandlers = {
   },
 
   'log.operationLog': () => {
+    detached(openOperationLog())
+  },
+
+  // ⌘Z / Ctrl+Z: a focused field's text undo, else the operation log, ❌ never a file undo by itself.
+  // The dispatch core lets it past an open dialog only from a text field (`IN_TEXT_INPUTS_ONLY`).
+  'edit.undo': () => {
+    if (isTextInputFocused()) {
+      // eslint-disable-next-line @typescript-eslint/no-deprecated -- the one way a page hands Undo to the focused field, as Edit > Undo's native `undo:` would
+      document.execCommand('undo')
+      return
+    }
     detached(openOperationLog())
   },
 

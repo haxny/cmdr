@@ -24,7 +24,6 @@ use super::journal_landed::LandedReadBack;
 use super::ledger::WrittenFile;
 use super::scope::OpScope;
 use super::types::{WriteOperationError, WriteOperationType};
-use super::wire_paths::engine_path;
 use cmdr_operation_log::types::{SearchCoverage, SearchCoverageReason};
 
 /// Record item rows for the scope's operation (buffered and batched by the journal).
@@ -53,9 +52,11 @@ fn journal_finalize(scope: &OpScope, inputs: FinalizeInputs) {
 
 /// Map the pipeline's op type to the journal taxonomy (1:1). The `archive_edit`
 /// subkind + net-new flag are supplied separately by the compress/zip driver
-/// which the journal can't derive here.
-pub(super) fn op_kind_of(t: WriteOperationType) -> OpKind {
-    match t {
+/// which the journal can't derive here. `None` for a `Sync`, which journals no
+/// row of its own: each part of it journals as the operation it is
+/// (`sync/journal_groups.rs`).
+pub(super) fn op_kind_of(t: WriteOperationType) -> Option<OpKind> {
+    Some(match t {
         WriteOperationType::Copy => OpKind::Copy,
         WriteOperationType::Move => OpKind::Move,
         WriteOperationType::Delete => OpKind::Delete,
@@ -65,7 +66,8 @@ pub(super) fn op_kind_of(t: WriteOperationType) -> OpKind {
         WriteOperationType::CreateFile => OpKind::CreateFile,
         WriteOperationType::ArchiveEdit | WriteOperationType::Compress => OpKind::ArchiveEdit,
         WriteOperationType::Tag => OpKind::Tag,
-    }
+        WriteOperationType::Sync => return None,
+    })
 }
 
 /// Map a write op's terminal `Result` error into the journal's `ExecutionStatus`:
@@ -209,8 +211,8 @@ pub(super) fn record_trashed(
     mtime: Option<i64>,
 ) {
     let dest_identity = in_trash
-        .and_then(|path| std::fs::symlink_metadata(path).ok())
-        .and_then(|metadata| NodeIdentity::of(&metadata));
+        .and_then(|path| Some((path, std::fs::symlink_metadata(path).ok()?)))
+        .and_then(|(path, metadata)| NodeIdentity::of_at(&metadata, path));
     // Under the op's own volume, as the header names it: `root` on a Mac, the drive on
     // Windows' `D:` (#1433). An undo reads each row's volume id.
     record_row(
@@ -234,26 +236,29 @@ pub(super) fn record_trashed(
 /// differ from the source on a cross-volume copy / move). The local helpers bake
 /// in `"root"`; the volume paths must pass the REAL ids so a volume op's rows
 /// never journal under `"root"` (the honesty invariant — a wrong volume id would
-/// corrupt history silently).
+/// corrupt history silently). Each end splits by the app path's own `/`
+/// (`journal_split_app`), so a POSIX server's `a\b.txt` journals as the ONE name the
+/// operation touched on Windows too, ❌ never `a` + `b.txt` under the folder, a different
+/// file an undo would act on (#1381).
 #[allow(clippy::too_many_arguments, reason = "the natural fields of a journal row")]
 pub(super) fn record_volume_leaf(
     scope: &OpScope,
     entry_type: EntryType,
     source_volume_id: &str,
-    source: &Path,
-    dest: Option<(&str, &Path)>,
+    source: &AppPath,
+    dest: Option<(&str, &AppPath)>,
     size: Option<i64>,
     mtime: Option<i64>,
     overwrote: bool,
     outcome: ItemOutcome,
 ) {
-    record_row(
+    record_split_row(
         scope,
         entry_type,
         RowRole::RollbackUnit,
         source_volume_id,
-        source,
-        dest,
+        journal_split_app(source),
+        dest.map(|(vol, d)| (vol, journal_split_app(d))),
         size,
         mtime,
         overwrote,
@@ -292,7 +297,7 @@ pub(super) fn record_volume_transfer_source(
     // names: a POSIX server's `a\b` stays one name on Windows, where `std::path`
     // split it.
     // Only between canonical roots: a volume-relative root (a share suite's
-    // `cmdr-test-…/tree`) or another bridge value has no typed place, so its
+    // `cmdr-test-…/tree`) or another row-spelled value has no typed place, so its
     // leaves rebase by `std::path` as they always did.
     let typed_roots = source_app.is_canonical() && dest_app.is_canonical();
     if source_is_dir {
@@ -310,20 +315,15 @@ pub(super) fn record_volume_transfer_source(
                 Some(source_ends) => (source_ends, journal_split_app(&leaf.path)),
                 None => {
                     // A leaf outside the root is its own source, as `Path::join`
-                    // of an absolute tail answered. Only a test's volume-relative
-                    // root reaches here (every start anchors its roots typed), so
-                    // the source rebases as it always did; the destination end is
-                    // the leaf the walk joined, split as one (a `\` in it is a
-                    // name character even on Windows).
-                    let (source_root, dest_root) = (engine_path(source_app), engine_path(dest_app));
-                    let leaf_std = engine_path(&leaf.path);
-                    let rel = leaf_std.strip_prefix(&dest_root).unwrap_or(&leaf_std);
-                    let source_leaf = if rel.as_os_str().is_empty() {
-                        source_root.to_path_buf()
-                    } else {
-                        source_root.join(rel)
-                    };
-                    (journal_split(&source_leaf), journal_split_app(&leaf.path))
+                    // of an absolute tail answered. Only a test's row-spelled root
+                    // reaches here (every start anchors its roots typed), so the tail
+                    // rebases by text (`rebased_by_text`); the destination end is the
+                    // leaf the walk joined, split as one (a `\` in it is a name
+                    // character even on Windows).
+                    (
+                        rebased_by_text(source_app, dest_app, &leaf.path),
+                        journal_split_app(&leaf.path),
+                    )
                 }
             };
             record_split_row(
@@ -391,6 +391,32 @@ pub(super) fn record_search_leaf(
     );
 }
 
+/// [`record_search_leaf`] for a volume's leaf held as an app path, split by the app path
+/// (a POSIX server's `a\b.txt` is one name on every host), as [`record_volume_leaf`] splits.
+pub(super) fn record_volume_search_leaf(
+    scope: &OpScope,
+    entry_type: EntryType,
+    source_volume_id: &str,
+    source: &AppPath,
+    dest: Option<(&str, &AppPath)>,
+    size: Option<i64>,
+    mtime: Option<i64>,
+) {
+    record_split_row(
+        scope,
+        entry_type,
+        RowRole::SearchOnly,
+        source_volume_id,
+        journal_split_app(source),
+        dest.map(|(vol, d)| (vol, journal_split_app(d))),
+        size,
+        mtime,
+        false,
+        ItemOutcome::Done,
+        None,
+    );
+}
+
 /// The shared record core: split the source (and optional dest) into interned dir
 /// prefix + leaf name, carry the explicit volume ids, and hand one [`JournalItem`]
 /// to the writer. `seq` is assigned by the journal in recording order.
@@ -421,6 +447,23 @@ fn record_row(
         outcome,
         dest_identity,
     );
+}
+
+/// The source end of `leaf`, a leaf the walk joined under `dest_root`, rebased onto
+/// `source_root` by text, for roots with no typed place (a row spelling): the tail after the
+/// destination root's text, joined under the source root's with a `/`, as POSIX's `Path::join`
+/// joined it. A leaf outside the root is its own source.
+fn rebased_by_text(source_root: &AppPath, dest_root: &AppPath, leaf: &AppPath) -> (String, String) {
+    let (source_text, dest_text, leaf_text) = (source_root.wire(), dest_root.wire(), leaf.wire());
+    let source = match leaf_text.strip_prefix(dest_text.trim_end_matches('/')) {
+        Some("") => source_text.into_owned(),
+        Some(tail) if tail.starts_with('/') => format!("{}{tail}", source_text.trim_end_matches('/')),
+        _ => return journal_split_app(leaf),
+    };
+    match AppPath::from_listed_row(&source) {
+        Ok(source) => journal_split_app(&source),
+        Err(_) => journal_split_app(leaf),
+    }
 }
 
 /// [`record_row`] with each end already split into its (folder text, name).
@@ -520,7 +563,7 @@ pub(super) fn journal_instant_create(
     kind: OpKind,
     entry_type: EntryType,
     volume_id: &str,
-    created: Option<&Path>,
+    created: Option<&AppPath>,
 ) {
     match created {
         Some(path) => {
@@ -727,12 +770,12 @@ fn open_archive_op_between(
 pub(super) fn record_compress_archive(
     scope: &OpScope,
     parent_volume_id: &str,
-    archive: &Path,
+    archive: &AppPath,
     size: Option<i64>,
     mtime: Option<i64>,
     net_new: bool,
 ) {
-    let (dir, name) = journal_split(archive);
+    let (dir, name) = journal_split_app(archive);
     journal_record_items(
         scope,
         vec![JournalItem {

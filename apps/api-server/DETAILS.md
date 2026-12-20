@@ -87,6 +87,8 @@ Read this before any non-trivial work here: editing, planning, reorganizing, or 
   arrivals, the CI line, and the tripwires. § Cron handler job 10.
 - **`ci-health.ts`**, **`ci-brief.ts`**, **`ci-github.ts`**: GitHub Actions health for the public repo, into the digest
   and the brief. § CI health.
+- **`renovate-prs.ts`**: Renovate PRs that sit unmerged (open over three days, or `CI OK` red), into the digest. § Stuck
+  Renovate PRs.
 - The six are tested against a REAL SQLite built from the migrations (`sqlite-d1-test-helper.ts`), because the risk of
   an outbox is a row a WHERE clause quietly skips: `report-outbox.test.ts`, `report-digest.test.ts`,
   `report-retention.test.ts`, `morning-brief.test.ts`, `report-ratings.test.ts`, `report-replies.test.ts`.
@@ -399,13 +401,14 @@ failure from the rest and raises the alarm for it (§ Cron alarms):
    `postAmendmentsToBoard` file every pending report as a card. § The reports repo. Then `applyCardRatings` sets the
    Severity, Impact, and Size the triage agent wrote on each card it triaged (§ Card ratings), and `syncFeedbackReplies`
    copies each feedback card's "owes a reply" onto `answered_at` (§ Feedback replies). Then `handleCiHealth` reads
-   GitHub Actions and records a `ci-health` ops event on any change (§ CI health), before the digest so it's in this
-   tick's email.
+   GitHub Actions and records a `ci-health` ops event on any change (§ CI health), and `handleStuckRenovatePrs`
+   refreshes `stuck_renovate_prs` (§ Stuck Renovate PRs), both before the digest so it's in this tick's email.
 2. **Report digest** (every invocation, right after the board, so it can link the cards just filed):
    `handleReportDigest` (`report-digest.ts`) sends ZERO OR ONE email covering every release-build crash, error report
    (hand-written and auto-sent), amendment, and feedback message whose `notified_at` is NULL, then stamps exactly those
-   rows. Rendering is `src/email/digest.ts`, composing `crash.ts` (a table), `error-report.ts` and `feedback.ts`
-   (cards). Recipient is `FEEDBACK_NOTIFICATION_EMAIL ?? CRASH_NOTIFICATION_EMAIL` (`david@getcmdr.com`).
+   rows. Ops alerts and the stuck Renovate PRs that are due (newly stuck, or a day since their last mail) ride along and
+   are stamped the same way. Rendering is `src/email/digest.ts`, composing `crash.ts` (a table), `error-report.ts` and
+   `feedback.ts` (cards). Recipient is `FEEDBACK_NOTIFICATION_EMAIL ?? CRASH_NOTIFICATION_EMAIL` (`david@getcmdr.com`).
    - **The subject IS the alert**:
      `Cmdr digest: 1 crash, 2 errors, 1 note added, 4 feedback in the past 3h (2026-11-10 03:00 UTC)`, naming only the
      kinds that arrived. A phone notification shows nothing else, so it's built for "is anything urgent?". The cron tick
@@ -560,7 +563,9 @@ triage value live in the other columns, and there's no privacy reason to lose th
 
 - **`downloads`**: `hashed_ip` and `user_agent` cleared after 90 days; the row (version, OS, kind, arch, country,
   continent, source, ref, referer, `ua_family`) is kept indefinitely. 90 days is what the two columns are FOR: same-day
-  dedup needs one day, and re-tuning `classifyUaFamily` against real UA strings needs a recent sample.
+  dedup needs one day, and re-tuning `classifyUaFamily` against real UA strings needs a recent sample. The sweep's first
+  step deletes our own rows (`INTERNAL_IPS`) while their hashes still exist, before the rollup reads them
+  (`src/telemetry/DETAILS.md` § Download tracking).
 - **`update_checks`**: raw rows deleted after seven days by `handleDailyAggregation`, after rolling into
   `daily_active_users`.
 - **`crash_reports`**: `email` (the reply-to a beta tester attached) and `diag_id` cleared after 90 days; the technical
@@ -578,6 +583,9 @@ triage value live in the other columns, and there's no privacy reason to lose th
   personal data, so the privacy policy has nothing to promise about it.
 - **`ci_health`** (migration `0030`): never swept, one row per CI signal (§ CI health). A signal name, a state, and two
   times; no personal data.
+- **`stuck_renovate_prs`** (migration `0035`): a row lives while its Renovate PR is stuck; the next tick that sees it
+  closed or unstuck deletes it. A PR number, title, and link, check names, a CI state, and times; no personal data. §
+  Stuck Renovate PRs.
 - **`cron_job_streaks`**: a row lives only while a cron job keeps throwing; its next clean run deletes it. A job label
   and a tick time, no personal data. § Cron alarms.
 - **`license_adjustments`**: never swept, for the same audit reason; it's how we know a license was revoked by a refund.
@@ -761,8 +769,10 @@ comment with a line, and `applyCardRatings` (`report-ratings.ts`) copies that on
 
 - **The grammar** (the module comment is canonical): the comment's last non-blank line, and its only rating-like one, is
   exactly `Rating: Severity=<Critical|High|Medium|Low|none> Impact=<High|Medium|Low> Size=<XS|S|M|L|XL>`. Fixed order,
-  single spaces, case-sensitive. `Severity=none` clears the field. Anything else is rejected, never guessed at; a
-  mangled attempt (`**Rating**:`, `rating:`) counts as rejected, not as absent.
+  single spaces, case-sensitive. `Severity=none` clears the field. `Size=done` or `Size=none` (typed `NO_SIZE_WORDS`)
+  sets Severity and Impact and leaves Size unset, with no alert: a comment on already-fixed work once wrote `Size=done`
+  and alerted daily; the triage prompt now demands a real size, this is the safety net. Anything else is rejected, never
+  guessed at; a mangled attempt (`**Rating**:`, `rating:`) counts as rejected, not as absent.
 - **Which comments count**: authored by `GITHUB_TRIAGE_AUTHOR` (a var, `vdavid`) AND starting with `board.sh`'s
   `<!-- cmdr:triage -->` marker. The agent's fine-grained token is David's, so it posts as him, and so does the Worker's
   issues token, whose personal-data comments carry a stranger's note: the marker is what keeps a `Rating:` line typed
@@ -776,10 +786,15 @@ comment with a line, and `applyCardRatings` (`report-ratings.ts`) copies that on
 - **Idempotent**: `card_ratings` (migration `0023`) keeps the line last applied per comment id. A rerun is a no-op that
   makes no board calls at all; an edit that changes the line re-applies, any other edit doesn't (so a field David
   changed by hand stays changed), and a new rated comment applies on its own.
-- **Loud**: a comment with no line, a rejected line, an option the board lacks, or a card not on the board yet becomes a
-  `board-rating-failed` ops event, at most once a UTC day per comment (or sooner when the reason changes), and retries
-  every tick until 14 days after the comment's last edit. A refused mutation or a failed listing throws, so `runCronJob`
-  raises `cron-failure` and healthchecks.io.
+- **Loud**: a comment with no line, a rejected line, an option the board lacks, or an OPEN card not on the board yet
+  becomes a `board-rating-failed` ops event, at most once a UTC day per comment (or sooner when the reason changes), and
+  retries every tick until 14 days after the comment's last edit. A refused mutation or a failed listing throws, so
+  `runCronJob` raises `cron-failure` and healthchecks.io.
+- **Closed cards settle**: closed issues leave the board, so a card missing from it triggers one `readIssueState`
+  (`github-issues.ts`, a single GitHub read; rare). `open` alerts as above; `closed` or `gone` (404/410) is recorded in
+  `card_ratings` as applied (the `applied_rating` line), so it neither retries nor alerts. Why: editing the triage
+  comments of two closed cards pulled them back into the 14-day lookback and alerted daily for nothing. Editing the line
+  later re-applies, so a reopened card still gets rated.
 - **Bounded**: five comment pages and 25 ratings per tick, 20 pages of board items; the rest wait a tick.
 - **Cadence**: every three-hour tick, after the amendments and before the digest (so a failure from this tick is in it).
   The agent runs at 05:30 Stockholm, so a rating lands on the next tick, 06:00 UTC: about 1.5–2.5 hours later.
@@ -835,6 +850,32 @@ three-hour job), `ci-brief.ts` (the brief's line), `ci-github.ts` (the reads). O
 - **Token**: every read works unauthenticated on a public repo, but Workers share Cloudflare's egress IPs and their
   60-an-hour budget, so `GITHUB_PROJECT_TOKEN` rides along when set (a classic PAT reads public repos whatever its
   scope). Only sent, never widened.
+
+## Stuck Renovate PRs
+
+Renovate automerges its PRs on a green `CI OK`, so one that sits is one David has to look at, and nothing else tells
+him. Code: `renovate-prs.ts` (the three-hour job and the digest's reads), rendered by `src/email/digest.ts`. Off when
+`CI_HEALTH_REPO` is unset, like CI health, and reads through the same `ci-github.ts` with the same token rules.
+
+- **Stuck**: an open PR authored by `renovate[bot]` that's been open more than 72 hours, or whose `CI OK` check run is
+  red (`failure`, `timed_out`, `startup_failure`). A PR already stuck stays stuck while `CI OK` is pending, because
+  Renovate rebases and a rerun would otherwise drop the row and re-alert it as new on the next red. Verdicts come from
+  check-run `status`/`conclusion` only.
+- **State**: `stuck_renovate_prs` holds exactly the stuck set, refreshed each tick (title, CI state, and failing checks
+  updated; `stuck_since` and `notified_at` kept). A PR that closes, merges, or turns green while young loses its row,
+  silently: good news isn't an alert.
+- **Dedup**: the digest carries a row when `notified_at` is NULL (it just got stuck) or at least 23 hours old (the daily
+  reminder; an hour short of 24 so it lands on the same tick each day), then stamps it after the send like every other
+  row. A stuck PR that isn't due stays out of a digest sent for something else, so it's never repeated every three
+  hours. A due PR alone is enough to send a digest; one that isn't due never is.
+- **Each entry**: the PR number linking the PR, its title, its age, why it's stuck, and the failing check names (the
+  `CI OK` gate itself left out when anything below it failed), plus "still stuck, since …" on a reminder. The subject
+  counts them (`1 stuck Renovate PR`), and the footer says they aren't on the reports board.
+- **GitHub refusing a read throws**, into the cron alarm with the every-tick grace; the table is written only after
+  every read succeeded, so an outage never fakes a recovery.
+- **API budget**: one PR listing plus one check-runs read per open Renovate PR, per tick. Both read a public repo
+  without a token (verified unauthenticated against `getcmdr/cmdr`, 2026-12-04), so the `project`-scoped
+  `GITHUB_PROJECT_TOKEN` only raises the rate limit here.
 
 ## Synthetic heartbeats
 
@@ -999,6 +1040,10 @@ stored IP hash is brute-forceable. The Worker warns in the log rather than faili
 `IP_HASH_PEPPER is not set` after the first deploy. Once it's set, the next retention sweep clears the weakly-hashed
 rows written before it (90 days for `downloads`, seven days for `update_checks`). The blog-like pseudonyms are the
 exception to that self-healing, since KV has no retention sweep: `src/website/DETAILS.md` § Blog likes.
+
+`INTERNAL_IPS` is optional (our own IPs, whose downloads aren't counted: `src/telemetry/DETAILS.md` § Download
+tracking). Its value is on record in the sops store as `CMDR_INTERNAL_IPS`; after changing it, set both, then
+`POST /admin/downloads/forget-internal` to clear the new IP's in-window history without waiting for the sweep.
 
 ### Migrations: rehearsal and rollback
 

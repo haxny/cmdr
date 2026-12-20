@@ -269,6 +269,31 @@ dead and a wrong verdict abandons a shard; and `SCAN_COMPLETE_BOUND_MS` (`mtp-co
 because the cold-cache regime it discriminates against stretches under load too. Adding a `*_MS` bound? Ask which it is,
 and write the answer next to it.
 
+## The Windows arm
+
+`smoke.spec.ts` is the suite's Windows coverage today (task 54 of `docs/specs/windows-port-plan.md`): one test per core
+flow, run by `../../scripts/e2e-windows.sh` on `windows-latest` (`docs/tooling/ci.md` § Windows E2E smoke) under its own
+`smoke` shard kind, and in no other lane. Its last test quits the app from the menu bar, on the bare `captureTest`, so
+neither the dead-app breaker nor the leak guard reads the exit as a failure; the script then requires exit code 0.
+
+- **The transport is loopback TCP.** The plugin's server binds a Unix socket only `#[cfg(unix)]`, and on Windows falls
+  to TCP. The launcher picks a free port and exports `CMDR_PLAYWRIGHT_PORT` to both sides: the app passes it to
+  `PluginConfig::tcp_port` (`register_playwright`), and `fixtures.ts` hands it to `createTauriTest` as `mcpTcpPort`, our
+  pnpm patch's option (`../e2e-linux/DETAILS.md` § "No Playwright browser in the image"). `app-death.ts` pings the same
+  port and keeps its marker in the OS temp dir, keyed by it. With no port set, everything stays on the socket.
+- **Paths are `C:/…`.** `../e2e-shared/fixtures.ts` roots the tree in the OS temp dir on Windows, long names resolved
+  and forward slashes, so `CMDR_E2E_START_PATH` is one string the app and the specs share.
+- **`LOCAL_VOLUME_NAME` is read from the machine** on Windows (`<label> (C:)` or `C:`, the system drive's switcher
+  name), since the runner's drive label isn't ours to pin. With a wrong name `ensureAppReady`'s volume reset never sees
+  a clean state and spends its 5 s poll on every test.
+- **A dying app resets its TCP connection** (a Unix socket closes cleanly), and readline re-throws that as an uncaught
+  `read ECONNRESET`; the pnpm patch swallows it, so a dead app reads as an unanswered command as it does elsewhere.
+- **Not wired yet**: native screenshots and the video recorder are stubs off macOS and Linux in the plugin, so a red
+  Windows test carries no picture, only `error-context.md`. Growing the coverage past the smoke wants that first.
+- **Try it from a Mac**: `CMDR_E2E_SHARD_KIND=smoke` with the manual launch above runs every test but the menu bar's two
+  (macOS has no page bar) and the Recycle Bin read; it leaves one `smoke-delete-<ms>.txt` in your Trash (all five green
+  on macOS 27, 2026-12-08).
+
 ## Running on Linux (Docker)
 
 ```bash
@@ -309,11 +334,12 @@ Only the layout facts that none of those carry live here:
   `playwright.config.ts` sets `fullyParallel: false` and `workers: 1`, so every file in a shard runs sequentially
   against ONE app instance, and a setting one spec writes is still written for every spec that follows. A family of
   specs therefore shares its primitives through a `<topic>-helpers.ts` (`archive-browsing` + `archive-editing` over
-  `archive-helpers.ts`, `conflict-*` over `conflict-helpers.ts`, `search-*` over `search-helpers.ts`, the four
-  `mtp*.spec.ts` that share a device over `mtp-helpers.ts`) while each file sets the settings it depends on in its own
-  `beforeEach`, rather than inheriting whatever ran before it. `mtp-helpers.ts` hands that hook out as
-  `installMtpSpecSetup()`, which each spec calls at module scope: still per-file registration, stated once. Splitting
-  for the sake of the `file-length` threshold alone is not worth it; split when the halves answer different questions.
+  `archive-helpers.ts`, `conflict-*` over `conflict-helpers.ts`, `search-*` over `search-helpers.ts`, `sync-*` over
+  `sync-helpers.ts`, the four `mtp*.spec.ts` that share a device over `mtp-helpers.ts`) while each file sets the
+  settings it depends on in its own `beforeEach`, rather than inheriting whatever ran before it. `mtp-helpers.ts` hands
+  that hook out as `installMtpSpecSetup()`, which each spec calls at module scope: still per-file registration, stated
+  once. Splitting for the sake of the `file-length` threshold alone is not worth it; split when the halves answer
+  different questions.
 - **The frame anchor reaches the master through `magick`, and splits so CI still asserts something.**
   `marketing-shots-frame.test.ts` checks the window-plus-outline geometry against a REAL capture, but the committed
   master is lossless WebP and nothing here decodes those pixels in JavaScript (`i18n-capture-png.ts` is PNG-only, and a
@@ -322,16 +348,13 @@ Only the layout facts that none of those carry live here:
   assertion instead reads the container header (`webp-size.ts`), so it runs on a CI runner with no ImageMagick and still
   catches the likeliest drift: a reshoot at a different size while the test's window size stays put. ❌ Don't collapse
   them back into one magick-gated test; that leaves CI asserting nothing about the masters.
-- **❗ Before `pnpm i18n:shots`: quit or hide whatever app is frontmost, then leave the computer alone, and tell David
-  both halves.** The main pass opens with an orange in-window countdown (`capture-countdown-overlay.ts`,
-  `scripts/DETAILS.md` § "The pre-capture countdown") as the last call to step away. The native screenshot returns the
-  window's last COMPOSITED frame, and macOS stops compositing a window that isn't frontmost, so the capture reads a
-  stale, pre-paint frame: a dark rectangle with three traffic lights, while every other signal stays healthy (DOM
-  correct, selectors matched, keys recorded). One run shipped 31 blank images this way. ❗ **An idle machine is NOT
-  enough on its own.** The harness spawns the raw binary rather than an `.app` through LaunchServices, so it cannot take
-  the front position from an app that already holds it, and `shoot()`'s `set_focus` remedy becomes a no-op: a run can go
-  blank with nobody touching the laptop. Measured evidence for both halves, and what a blank-heavy run costs:
-  `src/lib/intl/messages/DETAILS.md` § Screenshots.
+- **❗ Before `pnpm i18n:shots`: quit or hide whatever app is frontmost, and tell David to keep part of the `SCREENSHOT`
+  window visible and stay out of it until the run ends.** Working in other apps over it is fine. The main pass opens
+  with an orange in-window countdown (`capture-countdown-overlay.ts`, `scripts/DETAILS.md` § "The pre-capture
+  countdown"). A fully hidden window photographs as a dark rectangle with three traffic lights while every other signal
+  stays healthy, and the raw binary can't take the front from an app that holds it at start, so a run can go blank with
+  nobody touching the laptop. What's verified, the measured evidence, and what a blank-heavy run costs:
+  `src/lib/intl/messages/DETAILS.md` § "Keep part of the Cmdr window on screen during a capture run".
 - **The capture harness photographs through `shoot()`, and `shoot()` verifies the pixels.** Per attempt (in
   `i18n-capture-helpers.ts`) it brings the window to the front, settles the paint, shoots, waits for a WHOLE PNG on
   disk, then decodes it and rejects a uniform / content-free image (`i18n-capture-png.ts`, a dependency-free RGBA8
@@ -875,10 +898,11 @@ capture > e2e > dev.
   carries the capture instrumentation inert (`__CMDR_E2E_BUILD__`), so no build define can say which run is in flight.
   Every window resolves the mode once, from the root `+layout.svelte`. Until that answer lands a window reads as
   dev/prod, and the main window awaits it before rendering the explorer or opening a child window.
-- **Capture mode exists to be SEEN.** A capture run's only job is taking the translator screenshots, and using the
-  computer mid-run turns those screenshots blank (macOS stops compositing a backgrounded window). The yellow
-  `SCREENSHOT` bar is the glanceable "leave this alone", clearly distinct from an ordinary E2E run, which is harmless to
-  interrupt. It's a signal, not a grab: a capture run keeps `Prohibited` and still orders child windows to the back.
+- **Capture mode exists to be SEEN.** A capture run's only job is taking the translator screenshots, and hiding its
+  window fully mid-run turns those screenshots blank (WebKit stops painting an occluded window). The yellow `SCREENSHOT`
+  bar is the glanceable "keep some of this visible and leave it alone", clearly distinct from an ordinary E2E run, which
+  is harmless to interrupt. It's a signal, not a grab: a capture run keeps `Prohibited` and still orders child windows
+  to the back.
 - **❗ For anything that changes BEHAVIOR, call `isE2eRun()`, never `getAppMode() === 'e2e'`.** `capture` is a
   refinement of `e2e`, not an alternative: a capture run drives the app through the same harness events. Comparing to
   `'e2e'` alone silently disables the E2E-only listeners (the dialog gallery, the whats-new rerun) and the onboarding
@@ -1330,8 +1354,9 @@ filesystem comparison has no pane, no watcher, and no flush in it, so that defec
 victim-blaming failure into a culprit-naming one, which is the point.
 
 **Scope: `left/` and `right/` only.** That's the tree `recreateFixtures` owns and `ensureAppReady` asserts on.
-Spec-owned fixture dirs beside them (`brief-cursor-fixtures/`, `full-page-nav-fixtures/`, `git-portal-repo/`) are
-deliberately long-lived and idempotently rebuilt by their own spec, so the guard leaves them alone.
+Spec-owned fixture dirs beside them (`brief-cursor-fixtures/`, `compare-fixtures/`, `full-page-nav-fixtures/`,
+`git-portal-repo/`) are deliberately long-lived and idempotently rebuilt by their own spec, so the guard leaves them
+alone.
 
 **No escape hatch, on purpose.** Every mutating spec can restore, because restoring after the assertions never weakens
 them. A spec that thinks it needs an exemption is really a spec that should restore in `afterEach`.
@@ -1388,6 +1413,15 @@ a later spec's real click on the button opened "AI suggestions" (`.modal-overlay
 (`suggestion-leak.ts`) lists the pending groups after every test (`suggested_ops_list`), fails the test that left any,
 and rejects them (`suggested_ops_reject`). It runs after the overlay clean, so a leaked review dialog closes first.
 **What a spec owes**: staged a suggestion and didn't approve it? Call `rejectPendingSuggestions` in its own `afterEach`.
+
+## The theme reset
+
+A selected theme repaints every window and outlives the test, and a theme file left in the instance's themes folder
+shows up in the next theme spec's dropdown. So after every test, before the leak guard, `theme-reset.ts` selects the
+house look again (through MCP's `set_setting`, only when a theme is selected or painted) and empties
+`<CMDR_DATA_DIR>/themes`. It resets rather than fails: picking a theme is what a theme spec is for. Order: house look
+FIRST, then the folder, since deleting a still-selected file is a mid-session "file gone" that raises the theme toast.
+`themes.spec.ts` writes its theme files with `themesFolder()` from the same module.
 
 ## Gotchas
 
@@ -1563,6 +1597,15 @@ commands, both feature-gated). Both commands funnel into one `open_mock` store, 
 open regardless of which command made it. A new user-visible "open externally" flow MUST route through a backend command
 gated the same way, never the frontend opener plugin (which really launches), or it re-introduces the leak. See
 `apps/desktop/src-tauri/src/commands/file_actions.rs`.
+
+**Gotcha**: a spec can't look inside the real Trash on macOS, so "it went to the Trash" is proven by the journal.
+**Why**: TCC refuses `~/.Trash` to any process without Full Disk Access, the terminal running the suite included
+(`readdir` answers `EPERM`; verified on macOS 27, `ls ~/.Trash`, 2026-12-07), and a trash keeps the files there, outside
+the fixture root. So a spec that trashes reads the operation's journaled `trash` row (kind and item count, the row
+History reverses) instead of the Trash folder, and cleans up by undoing that row (`undo_operations`), which brings the
+files back into the fixture before it's removed. `sync-helpers.ts`'s `runParts` and `cleanUpSyncSpec` are the worked
+example. `mcp-agent-tools.spec.ts`'s inode lookup in `~/.Trash` finds nothing on such a machine and leaves its file
+there.
 
 ## `ensureAppReady` focus contract
 

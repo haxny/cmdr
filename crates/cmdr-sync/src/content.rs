@@ -1,212 +1,384 @@
-//! Byte-by-byte compare of pairs whose sizes already match.
+//! Compares two files byte for byte, for `CompareBy::Content`. Host-only
+//! (`cmdr_host`): it reads `cmdr_fs`'s `VolumeReadStream`s on the host's runtime.
+//!
+//! The contract:
+//!
+//! - Runs only for pairs whose sizes match (`Verdict::ContentPending`). A stream
+//!   whose declared length (`StreamLength::Known`) isn't that size is `Differs`
+//!   before a byte is read; two empty files are `Same` without opening either.
+//! - Reads both streams in lockstep, re-slicing chunks so differently sized reads
+//!   line up, and stops at the first differing byte or a stream that ends early.
+//! - Answers a [`ContentOutcome`]; a read that fails or goes silent past
+//!   `READ_STALL_LIMIT` is `Unreadable(side)`, never `Differs`.
+//! - Each stream is opened and read in its own task on the host's runtime, a
+//!   chunk or two ahead, so stopping (a difference, Cancel, a stall) drops only
+//!   the channel: the task finishes the read in flight, releases the stream
+//!   (`cancel_and_release`), and ends. ❌ A read future is never dropped mid-chunk
+//!   (that wedges MTP).
+//! - Cancel is checked between chunks and while waiting for one; a cancelled
+//!   comparison answers nothing (`None`), never a verdict.
+//!
+//! Why each choice: `DETAILS.md` § "The content pass".
 
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
 
-use cmdr_fs::volume::{BackendKind, Volume, VolumeReadStream};
-use futures_util::StreamExt;
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
+use cmdr_fs::log_error::LogError;
+use cmdr_fs::log_private::LogPrivate;
+use cmdr_fs::rt::Runtime;
+use cmdr_fs::volume::{StreamLength, Volume, VolumeError, VolumeReadStream};
+use futures_util::stream::{FuturesUnordered, StreamExt as _};
+use tokio::sync::{mpsc, oneshot};
+use tokio_util::sync::CancellationToken;
 
-use crate::{ContentState, SyncControl};
+use crate::model::{ContentOutcome, ItemId, SyncSide};
 
-/// Workers when a network or device sits on either side: round trips overlap.
-const REMOTE_WORKERS: usize = 4;
+/// How long a read may go without delivering a chunk before its side counts as
+/// unreadable. The walk's listing limit: a sleeping NAS wakes within it, a dead
+/// mount never does.
+const READ_STALL_LIMIT: Duration = Duration::from_secs(120);
 
-/// One pair to compare.
-#[derive(Debug, Clone)]
-pub struct ContentJob {
-    /// The caller's row id, echoed back with the answer.
-    pub item: u32,
-    /// The left file, in the left volume's own spelling.
-    pub left: PathBuf,
-    /// The right file, in the right volume's own spelling.
-    pub right: PathBuf,
-    /// The size both sides listed.
+/// Chunks each reader may hold ready ahead of the comparison: enough that both
+/// sides read while the other is compared, little enough that memory stays at a
+/// few chunks per pair.
+const READ_AHEAD: usize = 2;
+
+/// The most comparisons in flight at once, before the volumes' own ceilings.
+const COMPARES_IN_FLIGHT: usize = 4;
+
+/// One pair the content pass settles: the row it answers for, each side's path,
+/// and the size both sides listed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ContentPair {
+    /// The pair row this comparison settles.
+    pub item: ItemId,
+    /// The file on the left volume.
+    pub left: AppPathBuf,
+    /// The file on the right volume.
+    pub right: AppPathBuf,
+    /// The size both sides listed (the precondition of a content comparison).
     pub size: u64,
 }
 
-/// Running totals, reported as bytes are read and as pairs finish.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct ContentProgress {
-    /// Pairs decided.
-    pub files_done: u64,
-    /// Pairs asked for.
-    pub files_total: u64,
-    /// Bytes accounted for. A pair that differs early counts in full.
-    pub bytes_done: u64,
-    /// Sizes of all pairs added up.
-    pub bytes_total: u64,
+/// What [`compare_contents`] reports while it runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ContentEvent {
+    /// `bytes` more of one pair compared on both sides. Per chunk; the host
+    /// throttles what it shows.
+    Read {
+        /// Bytes compared since the last event, per side.
+        bytes: u64,
+    },
+    /// A pair's comparison ended.
+    Settled {
+        /// The pair row.
+        item: ItemId,
+        /// What the bytes said.
+        outcome: ContentOutcome,
+    },
 }
 
-/// Two local disks seek against each other, so one pair at a time; anything else
-/// waits on the wire and gains from overlapping.
-pub fn content_workers(left: &dyn Volume, right: &dyn Volume) -> usize {
-    if left.backend_kind() == BackendKind::Local && right.backend_kind() == BackendKind::Local {
-        1
-    } else {
-        REMOTE_WORKERS
+/// Compares `left` and `right` (each a volume and a file on it), both listed at
+/// `expected_size` bytes. `None` when `cancel` fired first; `on_bytes` hears each
+/// run of bytes compared.
+async fn compare_content(
+    left: (&Arc<dyn Volume>, &AppPath),
+    right: (&Arc<dyn Volume>, &AppPath),
+    expected_size: u64,
+    runtime: &Runtime,
+    cancel: &CancellationToken,
+    on_bytes: &(dyn Fn(u64) + Sync),
+) -> Option<ContentOutcome> {
+    if cancel.is_cancelled() {
+        return None;
     }
-}
-
-struct Totals {
-    files_done: AtomicU64,
-    bytes_done: AtomicU64,
-    files_total: u64,
-    bytes_total: u64,
-}
-
-impl Totals {
-    fn snapshot(&self) -> ContentProgress {
-        ContentProgress {
-            files_done: self.files_done.load(Ordering::Relaxed),
-            files_total: self.files_total,
-            bytes_done: self.bytes_done.load(Ordering::Relaxed).min(self.bytes_total),
-            bytes_total: self.bytes_total,
-        }
+    if expected_size == 0 {
+        return Some(ContentOutcome::Same);
     }
+    let waits = Waits {
+        cancel,
+        stall_limit: READ_STALL_LIMIT,
+    };
+    let mut left = Reader::start(SyncSide::Left, left, expected_size, runtime);
+    let mut right = Reader::start(SyncSide::Right, right, expected_size, runtime);
+    compare_streams(&mut left, &mut right, expected_size, &waits, on_bytes).await
 }
 
-/// Compares every job, `workers` at a time. Every job gets an answer: a pair
-/// the control stopped before or during its compare answers `Pending`.
+/// Settles every pair in `pairs`, a few at a time: at most [`COMPARES_IN_FLIGHT`],
+/// and never more than either volume runs operations at once (`max_concurrent_ops`:
+/// one on an MTP phone, whose single pipe would only interleave two reads).
+///
+/// Each settled pair is one [`ContentEvent::Settled`], in the order they end.
+/// Cancelling `cancel` stops the pass; pairs not settled by then get no event.
 pub async fn compare_contents(
-    left: &dyn Volume,
-    right: &dyn Volume,
-    jobs: Vec<ContentJob>,
-    workers: usize,
-    control: &Arc<SyncControl>,
-    on_progress: &(dyn Fn(ContentProgress) + Sync),
-) -> Vec<(u32, ContentState)> {
-    let totals = Totals {
-        files_done: AtomicU64::new(0),
-        bytes_done: AtomicU64::new(0),
-        files_total: jobs.len() as u64,
-        bytes_total: jobs.iter().map(|job| job.size).sum(),
-    };
-    let totals = &totals;
-    futures_util::stream::iter(jobs)
-        .map(|job| async move {
-            let (state, read) = run_job(left, right, &job, control, totals, on_progress).await;
-            if state != ContentState::Pending {
-                // A pair decided early still fills its share of the bar.
-                totals
-                    .bytes_done
-                    .fetch_add(job.size.saturating_sub(read), Ordering::Relaxed);
-                totals.files_done.fetch_add(1, Ordering::Relaxed);
-                on_progress(totals.snapshot());
-            }
-            (job.item, state)
-        })
-        .buffer_unordered(workers.max(1))
-        .collect()
-        .await
-}
-
-async fn run_job(
-    left: &dyn Volume,
-    right: &dyn Volume,
-    job: &ContentJob,
-    control: &SyncControl,
-    totals: &Totals,
-    on_progress: &(dyn Fn(ContentProgress) + Sync),
-) -> (ContentState, u64) {
-    if !may_continue(control).await {
-        return (ContentState::Pending, 0);
-    }
-    let (Some(mut a), Some(mut b)) = (
-        open(left, &job.left, job.size).await,
-        open(right, &job.right, job.size).await,
-    ) else {
-        // A failure that follows a cancel is the cancel's, not the file's.
-        let state = if control.is_cancelled() {
-            ContentState::Pending
-        } else {
-            ContentState::Unreadable
-        };
-        return (state, 0);
-    };
-    let mut read = 0u64;
-    let mut sides = (Cursor::default(), Cursor::default());
+    left: &Arc<dyn Volume>,
+    right: &Arc<dyn Volume>,
+    pairs: Vec<ContentPair>,
+    runtime: &Runtime,
+    cancel: &CancellationToken,
+    on_event: &(dyn Fn(ContentEvent) + Sync),
+) {
+    let slots = COMPARES_IN_FLIGHT
+        .min(left.max_concurrent_ops())
+        .min(right.max_concurrent_ops())
+        .max(1);
+    let on_bytes = |bytes: u64| on_event(ContentEvent::Read { bytes });
+    let on_bytes: &(dyn Fn(u64) + Sync) = &on_bytes;
+    let mut pairs = pairs.into_iter();
+    let mut in_flight = FuturesUnordered::new();
     loop {
-        if !may_continue(control).await {
-            return (ContentState::Pending, read);
+        while in_flight.len() < slots
+            && let Some(pair) = pairs.next()
+        {
+            in_flight.push(async move {
+                let outcome = compare_content(
+                    (left, &pair.left),
+                    (right, &pair.right),
+                    pair.size,
+                    runtime,
+                    cancel,
+                    on_bytes,
+                )
+                .await;
+                (pair.item, outcome)
+            });
         }
-        for (stream, cursor) in [(&mut a, &mut sides.0), (&mut b, &mut sides.1)] {
-            if let Err(state) = cursor.fill(stream.as_mut(), control).await {
-                return (state, read);
-            }
+        match in_flight.next().await {
+            Some((item, Some(outcome))) => on_event(ContentEvent::Settled { item, outcome }),
+            // Cancelled: every comparison in flight answers `None` within a chunk.
+            Some((_, None)) => return,
+            None => return,
         }
-        let (n, m) = (sides.0.available(), sides.1.available());
-        if n == 0 || m == 0 {
-            let state = if n == 0 && m == 0 {
-                ContentState::Same
-            } else {
-                ContentState::Differs
-            };
-            return (state, read);
-        }
-        let take = n.min(m);
-        if sides.0.peek(take) != sides.1.peek(take) {
-            return (ContentState::Differs, read);
-        }
-        sides.0.consume(take);
-        sides.1.consume(take);
-        read += take as u64;
-        totals.bytes_done.fetch_add(take as u64, Ordering::Relaxed);
-        on_progress(totals.snapshot());
     }
 }
 
-/// `false` once cancelled; waits out a pause first.
-async fn may_continue(control: &SyncControl) -> bool {
-    control.wait_while_paused().await;
-    !control.is_cancelled()
+/// The lockstep comparison over two started readers.
+async fn compare_streams(
+    left: &mut Reader,
+    right: &mut Reader,
+    expected_size: u64,
+    waits: &Waits<'_>,
+    on_bytes: &(dyn Fn(u64) + Sync),
+) -> Option<ContentOutcome> {
+    let (left_open, right_open) = tokio::join!(left.opened(waits), right.opened(waits));
+    for (side, opened) in [(SyncSide::Left, left_open), (SyncSide::Right, right_open)] {
+        match opened {
+            Opened::Stopped => return None,
+            Opened::Failed => return Some(ContentOutcome::Unreadable(side)),
+            Opened::Length(StreamLength::Known(len)) if len != expected_size => return Some(ContentOutcome::Differs),
+            Opened::Length(_) => {}
+        }
+    }
+    left.proceed();
+    right.proceed();
+
+    loop {
+        if waits.cancel.is_cancelled() {
+            return None;
+        }
+        let (left_fill, right_fill) = tokio::join!(left.fill(waits), right.fill(waits));
+        for fill in [left_fill, right_fill] {
+            match fill {
+                Fill::Stopped => return None,
+                Fill::Failed(side) => return Some(ContentOutcome::Unreadable(side)),
+                Fill::Ready => {}
+            }
+        }
+        let (ours, theirs) = (left.pending(), right.pending());
+        match (ours.is_empty(), theirs.is_empty()) {
+            // Both ended together, every byte matched.
+            (true, true) => return Some(ContentOutcome::Same),
+            // One ended while the other still has bytes: a short read.
+            (true, false) | (false, true) => return Some(ContentOutcome::Differs),
+            (false, false) => {}
+        }
+        let run = ours.len().min(theirs.len());
+        if ours[..run] != theirs[..run] {
+            return Some(ContentOutcome::Differs);
+        }
+        left.consume(run);
+        right.consume(run);
+        on_bytes(run as u64);
+    }
 }
 
-async fn open(volume: &dyn Volume, path: &Path, size: u64) -> Option<Box<dyn VolumeReadStream>> {
-    volume.open_read_stream_with_hint(path, Some(size)).await.ok()
+/// What a comparison waits under: the caller's Cancel and the stall limit.
+struct Waits<'a> {
+    cancel: &'a CancellationToken,
+    stall_limit: Duration,
 }
 
-/// The unconsumed part of the chunk a stream last handed over. The two streams'
-/// chunk sizes differ, so each side keeps its own window.
-#[derive(Default)]
-struct Cursor {
+/// What a reader task sends.
+enum Piece {
+    /// The stream opened, declaring this length.
+    Opened(StreamLength),
+    /// The next bytes.
+    Chunk(Vec<u8>),
+    /// The stream ended.
+    End,
+    /// The open or a read failed (logged by the reader).
+    Failed,
+}
+
+enum Opened {
+    Length(StreamLength),
+    Failed,
+    Stopped,
+}
+
+enum Fill {
+    /// Bytes are buffered, or the stream ended.
+    Ready,
+    Failed(SyncSide),
+    Stopped,
+}
+
+/// One side's stream as the comparison sees it: a channel from its reader task,
+/// and the chunk being compared.
+struct Reader {
+    side: SyncSide,
+    pieces: mpsc::Receiver<Piece>,
+    /// Lets the task read past the open, once both declared lengths agree.
+    go: Option<oneshot::Sender<()>>,
     chunk: Vec<u8>,
     at: usize,
-    finished: bool,
+    ended: bool,
 }
 
-impl Cursor {
-    fn available(&self) -> usize {
-        self.chunk.len() - self.at
-    }
-
-    fn peek(&self, n: usize) -> &[u8] {
-        &self.chunk[self.at..self.at + n]
-    }
-
-    fn consume(&mut self, n: usize) {
-        self.at += n;
-    }
-
-    /// Reads until bytes are waiting or the stream ends. `Err(Unreadable)` when
-    /// the stream breaks.
-    async fn fill(&mut self, stream: &mut dyn VolumeReadStream, control: &SyncControl) -> Result<(), ContentState> {
-        while self.available() == 0 && !self.finished {
-            // Inside the loop, so a stream of empty chunks can't outlast a cancel.
-            if !may_continue(control).await {
-                return Err(ContentState::Pending);
+impl Reader {
+    /// Opens `path` and reads it ahead in its own task on `runtime`.
+    fn start(side: SyncSide, (volume, path): (&Arc<dyn Volume>, &AppPath), size: u64, runtime: &Runtime) -> Self {
+        let (send, pieces) = mpsc::channel(READ_AHEAD);
+        let (go, gone_ahead) = oneshot::channel();
+        let volume = Arc::clone(volume);
+        let path = path.to_owned();
+        // Detached on purpose: the comparison drops its end of the channel when it
+        // stops, and this task notices at its next send, after the read in flight.
+        drop(runtime.spawn(async move {
+            // The foreground open, hinted: SMB reads a small file in one compound
+            // round trip. `_for_scan` belongs inside a scan session, which this isn't.
+            let mut stream = match volume.open_read_stream_with_hint(&path, Some(size)).await {
+                Ok(stream) => stream,
+                Err(error) => {
+                    failed(&path, &error);
+                    let _ = send.send(Piece::Failed).await;
+                    return;
+                }
+            };
+            let opened = send.send(Piece::Opened(stream.total_size())).await.is_ok();
+            // Not a byte read until the comparison knows the lengths agree.
+            if !opened || gone_ahead.await.is_err() {
+                stream.cancel_and_release().await;
+                return;
             }
-            match stream.next_chunk().await {
-                Some(Ok(chunk)) => {
+            let mut next = read_piece(&path, stream.as_mut()).await;
+            loop {
+                let last = matches!(next, Piece::End | Piece::Failed);
+                if send.send(next).await.is_err() {
+                    // Nobody's comparing any more: let go of what the stream holds
+                    // (MTP's device session) rather than waiting for the drop.
+                    stream.cancel_and_release().await;
+                    return;
+                }
+                if last {
+                    return;
+                }
+                next = read_piece(&path, stream.as_mut()).await;
+            }
+        }));
+        Self {
+            side,
+            pieces,
+            go: Some(go),
+            chunk: Vec::new(),
+            at: 0,
+            ended: false,
+        }
+    }
+
+    /// Lets the reader go on past the open.
+    fn proceed(&mut self) {
+        if let Some(go) = self.go.take() {
+            let _ = go.send(());
+        }
+    }
+
+    async fn opened(&mut self, waits: &Waits<'_>) -> Opened {
+        match self.receive(waits).await {
+            Received::Piece(Piece::Opened(length)) => Opened::Length(length),
+            Received::Stopped => Opened::Stopped,
+            Received::Piece(_) | Received::Silent => Opened::Failed,
+        }
+    }
+
+    /// Makes sure bytes are buffered, unless the stream has ended.
+    async fn fill(&mut self, waits: &Waits<'_>) -> Fill {
+        while self.at >= self.chunk.len() && !self.ended {
+            match self.receive(waits).await {
+                Received::Piece(Piece::Chunk(chunk)) => {
                     self.chunk = chunk;
                     self.at = 0;
                 }
-                Some(Err(_)) if control.is_cancelled() => return Err(ContentState::Pending),
-                Some(Err(_)) => return Err(ContentState::Unreadable),
-                None => self.finished = true,
+                Received::Piece(Piece::End) => self.ended = true,
+                Received::Stopped => return Fill::Stopped,
+                Received::Piece(Piece::Failed | Piece::Opened(_)) | Received::Silent => {
+                    return Fill::Failed(self.side);
+                }
             }
         }
-        Ok(())
+        Fill::Ready
+    }
+
+    fn pending(&self) -> &[u8] {
+        &self.chunk[self.at..]
+    }
+
+    fn consume(&mut self, bytes: usize) {
+        self.at += bytes;
+    }
+
+    /// The next piece, unless Cancel fires or the reader goes silent first.
+    /// Dropping the `recv` on either loses nothing: it's cancel-safe.
+    async fn receive(&mut self, waits: &Waits<'_>) -> Received {
+        tokio::select! {
+            biased;
+            () = waits.cancel.cancelled() => Received::Stopped,
+            got = cmdr_fs::rt::time::timeout(waits.stall_limit, self.pieces.recv()) => match got {
+                Ok(Some(piece)) => Received::Piece(piece),
+                // The task ended without a word (it panicked), or nothing came in time.
+                Ok(None) | Err(_) => Received::Silent,
+            },
+        }
     }
 }
+
+/// The stream's next chunk as a piece to send.
+async fn read_piece(path: &AppPath, stream: &mut dyn VolumeReadStream) -> Piece {
+    match stream.next_chunk().await {
+        Some(Ok(chunk)) => Piece::Chunk(chunk),
+        Some(Err(error)) => {
+            failed(path, &error);
+            Piece::Failed
+        }
+        None => Piece::End,
+    }
+}
+
+fn failed(path: &AppPath, error: &VolumeError) {
+    log::debug!(
+        "sync content: can't read {}: {}",
+        LogPrivate::file_path(path),
+        LogError(error)
+    );
+}
+
+enum Received {
+    Piece(Piece),
+    Silent,
+    Stopped,
+}
+
+#[cfg(test)]
+#[path = "content_test.rs"]
+mod content_test;

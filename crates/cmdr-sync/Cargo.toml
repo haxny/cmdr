@@ -12,27 +12,46 @@ publish = false
 workspace = true
 
 [dependencies]
-# The `Volume` trait whose capability answers `SyncCaps` reads, `FileEntry`, and
-# `name_fold`, the one "same name, spelled another way" key.
-cmdr-fs = { path = "../cmdr-fs" }
-# The wire shapes the host serializes (capabilities, rules, verdicts).
+# The wire types (options, verdicts, actions, guard outcomes, presets) cross IPC
+# in the frontend's camelCase words, and presets persist in `sync-presets.json`.
 serde = { version = "1", features = ["derive"] }
-# Type export for the Rust↔TS bindings. Pinned to the EXACT same version the app
-# uses: two `specta` crates in one graph would make these `Type` impls stop
-# satisfying `tauri-specta`.
+# The wire types' TypeScript schema, which the app exports into `bindings.ts`. Pinned to the
+# EXACT version the app uses: two `specta` crates in one graph break `tauri-specta`.
 specta = { version = "=2.0.0-rc.24", features = ["derive"] }
-# The scanner and the content compare are async over `Volume`. `rt` and `macros`
-# are for the `select`-free plumbing and `#[tokio::test]`; `sync` is `Notify` for
-# the pause gate; `time` is the listing clock `Volume` asks for.
-tokio = { version = "1", features = ["rt", "sync", "time", "macros"] }
-# `CancellationToken` for `list_directory_for_scan`. Default features off keeps it
-# to `tokio_util::sync`, as `cmdr-fs` does.
-tokio-util = { version = "0.7.18", default-features = false }
-# `buffer_unordered` runs the content compare's workers.
+# On every target: the pure half pairs names with `name_fold::fold_name` and reads hidden
+# names with `entry::is_hidden_by_name` (both wasm-clean); the host half lists volumes
+# through its `Volume` trait, read streams, loop guard (`Descent`), OS junk names, and
+# runtime seam.
+cmdr-fs = { path = "../cmdr-fs" }
+# The presets list rules (save, move, rename, delete) Multi-rename keeps too.
+cmdr-presets = { path = "../cmdr-presets" }
+
+[build-dependencies]
+# The named platform cfgs (`cmdr_host`), one definition the whole workspace shares:
+# `docs/guides/platform-seams.md` § "Named cfgs". `walk` and `content` are host-only.
+cmdr-platform-cfg = { path = "../cmdr-platform-cfg" }
+
+# The host half (`walk`, `content`, gated `cmdr_host`), which the browser build never
+# compiles, so `unused_crate_dependencies` stays quiet there.
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+# `FuturesUnordered`: each side's listings in flight, and the content pairs in flight.
 futures-util = "0.3"
+log = "0.4"
+# `select!` for a wait that Cancel ends, `sync` for the content pass's read-ahead
+# channel, `time` through `cmdr_fs::rt::time`. Same features `cmdr-listing` takes.
+tokio = { version = "1", features = ["macros", "rt", "sync", "time"] }
+# `CancellationToken`, the one cancel every layer speaks: a listing or a read stops
+# between round trips, ❌ never mid-transaction. Same shape as `cmdr-fs`'s.
+tokio-util = { version = "0.7.18", default-features = false }
 
 [dev-dependencies]
-tokio = { version = "1", features = ["rt-multi-thread", "test-util"] }
-cmdr-fs = { path = "../cmdr-fs", features = ["testing"] }
-# Planner laws over generated snapshot pairs (`plan_proptests.rs`).
+# The wire-word pins.
+serde_json = "1"
+# The pairing and planning invariants over random tree pairs (`classify_proptest.rs`).
 proptest = "1.12.0"
+
+[target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+# `InMemoryVolume` and the other test doubles behind `testing`.
+cmdr-fs = { path = "../cmdr-fs", features = ["testing"] }
+# `#[tokio::test]`, and `start_paused` clocks that wait out a stall limit instantly.
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "test-util"] }

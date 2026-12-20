@@ -95,7 +95,7 @@ impl Volume for FolderDeleteSpy {
     fn delete<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         Box::pin(async move {
             let path_app = path;
-            let path_std = path.as_std_legacy();
+            let path_std = crate::testing::std_view(path);
             let path: &Path = &path_std;
             if self.inner.is_directory(path_app).await.unwrap_or(false) {
                 self.blind.lock().unwrap().push(path.to_path_buf());
@@ -110,7 +110,7 @@ impl Volume for FolderDeleteSpy {
         _cancel: Option<&'a CancellationToken>,
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         let path_app = path;
-        let path_std = path.as_std_legacy();
+        let path_std = crate::testing::std_view(path);
         let path: &Path = &path_std;
         self.as_folders.lock().unwrap().push(path.to_path_buf());
         self.inner.delete(path_app)
@@ -131,7 +131,7 @@ async fn the_delete_walk_deletes_its_folders_as_folders() {
         &CollectorEventSink::new(),
         "folder-kind-delete",
         &state,
-        &[PathBuf::from("/d")],
+        &[crate::testing::app_path_of("/d".as_ref())],
         &WriteOperationConfig::default(),
     )
     .await
@@ -144,14 +144,14 @@ async fn the_delete_walk_deletes_its_folders_as_folders() {
 async fn a_moves_source_sweep_deletes_its_folders_as_folders() {
     let spy = FolderDeleteSpy::seeded().await;
     let volume: Arc<dyn Volume> = spy.clone();
-    let carried = stamp_source(&volume, Path::new("/d")).await.expect("the walk stamps");
+    let carried = stamp_source(&volume, app_path!("/d")).await.expect("the walk stamps");
     assert!(matches!(carried, CarriedSource::Folder(_)));
     let state = Arc::new(TestOperations::new().new_operation_state(Duration::from_millis(0)));
 
     sweep_carried_source(
         &state,
         &volume,
-        Path::new("/d"),
+        app_path!("/d"),
         &carried,
         &Default::default(),
         &LockedPlan::none(),
@@ -215,7 +215,7 @@ async fn an_unblocking_removal_of_a_folder_deletes_it_as_a_folder() {
     delete_clearing_blockers(
         &tokio::runtime::Handle::current(),
         &volume,
-        Path::new("/d/sub"),
+        app_path!("/d/sub"),
         NodeKind::Directory,
     )
     .await

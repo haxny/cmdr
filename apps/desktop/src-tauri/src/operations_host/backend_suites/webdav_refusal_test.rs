@@ -23,7 +23,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use cmdr_fs::volume::{ConnectionState, Volume};
-use cmdr_webdav::volume::testing::scratch_dir;
+use cmdr_webdav::volume::testing::scratch_dir_at;
 
 use super::network_semantics_test_support::{local_volume, names_in, seed, try_read};
 use super::network_transfer_test_support::{assert_no_staging_litter, clean_deep, self_describing_bytes};
@@ -41,7 +41,7 @@ const USERS_FILE: (&str, &[u8]) = ("keep.txt", b"DEST-keep");
 /// it. The proxy has to outlive every request the cell makes.
 async fn refusing(refusal: Refusal) -> (RefusingProxy, Arc<dyn Volume>, PathBuf) {
     let (proxy, volume) = through_a_refusing_proxy(refusal).await;
-    let dir = scratch_dir(&volume).await;
+    let dir = cmdr_operations::testing::std_view(&scratch_dir_at(&volume).await);
     (proxy, Arc::new(volume), dir)
 }
 
@@ -52,7 +52,7 @@ async fn refusing(refusal: Refusal) -> (RefusingProxy, Arc<dyn Volume>, PathBuf)
 async fn clean_up_past_the_proxy(dir: &Path) {
     let direct = connect(WebdavFixture::Stock).await;
     let name = dir.file_name().expect("a scratch dir has a name");
-    clean_deep(&direct, &direct.root().as_std_legacy().join(name)).await;
+    clean_deep(&direct, &cmdr_operations::testing::std_view(direct.root()).join(name)).await;
 }
 
 fn config(policy: ConflictResolution) -> VolumeCopyConfig {
@@ -100,7 +100,10 @@ async fn copy_album_onto_the_server(
         label,
         &state,
         Arc::clone(&local),
-        &cmdr_operations::testing::app_paths_of(&[PathBuf::from("album")]),
+        &[super::network_transfer_test_support::place_on(
+            local.as_ref(),
+            Path::new("album"),
+        )],
         Arc::clone(remote),
         &cmdr_operations::testing::app_path_of(dir),
         &config(ConflictResolution::Skip),
@@ -220,7 +223,10 @@ async fn webdav_integration_a_refused_replace_keeps_the_users_file() {
         "refused-replace",
         &state,
         Arc::clone(&local),
-        &cmdr_operations::testing::app_paths_of(&[PathBuf::from("report.txt")]),
+        &[super::network_transfer_test_support::place_on(
+            local.as_ref(),
+            Path::new("report.txt"),
+        )],
         Arc::clone(&remote),
         &cmdr_operations::testing::app_path_of(&dir),
         &config(ConflictResolution::Overwrite),
@@ -279,7 +285,10 @@ async fn webdav_integration_a_refused_upload_over_the_users_file_keeps_it() {
         "refused-upload",
         &state,
         Arc::clone(&local),
-        &cmdr_operations::testing::app_paths_of(&[PathBuf::from("report.txt")]),
+        &[super::network_transfer_test_support::place_on(
+            local.as_ref(),
+            Path::new("report.txt"),
+        )],
         Arc::clone(&remote),
         &cmdr_operations::testing::app_path_of(&dir),
         &config(ConflictResolution::Overwrite),
@@ -391,8 +400,8 @@ async fn webdav_integration_a_refused_server_side_move_leaves_both_ends_as_they_
         "server-move-refused",
         &state,
         Arc::clone(&remote),
-        &[dir.join("from/photo.jpg")],
-        &dir.join("to"),
+        &cmdr_operations::testing::app_paths_of(&[dir.join("from/photo.jpg")]),
+        &cmdr_operations::testing::app_path_of(&dir.join("to")),
         &config(ConflictResolution::Skip),
     )
     .await;

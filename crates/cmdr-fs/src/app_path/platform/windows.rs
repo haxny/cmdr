@@ -7,7 +7,7 @@ use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 
 use super::super::escape::{self, Namer};
-use super::super::{AppPath, AppPathBuf, NativeRefusal, NotAnAppPath, PathFlavor};
+use super::super::{AppName, AppPath, AppPathBuf, NativeRefusal, NotAnAppPath, PathFlavor};
 
 pub(crate) const HOST_FLAVOR: PathFlavor = PathFlavor::Windows;
 pub(crate) const HOST_NAMER: Namer = Namer::Units;
@@ -23,7 +23,7 @@ pub(crate) fn app_to_os(text: &str) -> Cow<'_, OsStr> {
     if !escape::has_escape(text) {
         return Cow::Borrowed(OsStr::new(text));
     }
-    Cow::Owned(OsString::from_wide(&bridge_units(text)))
+    Cow::Owned(OsString::from_wide(&os_units(text)))
 }
 
 impl AppPath {
@@ -35,9 +35,29 @@ impl AppPath {
     ///
     /// As [`AppPath::to_native_windows`]: a scheme path, a POSIX path (❗ Win32 would read
     /// `/x` as the CURRENT drive's root), a name holding `:` or another character Win32
-    /// can't store, a UNC port, a byte escape, a bridge value, or past 32,767 units.
+    /// can't store, a UNC port, a byte escape, a row-spelled value, or past 32,767 units.
     pub fn to_native(&self) -> Result<PathBuf, NativeRefusal> {
         Ok(PathBuf::from(OsString::from_wide(&self.to_native_windows()?)))
+    }
+
+    /// The OS path a NATIVE ROW came from: [`AppPathBuf::from_native_row`]'s exact inverse,
+    /// the spelling kept as given (a trailing `/`, a POSIX fixture root on Windows), each
+    /// escape decoded through this host's alphabet. For a path the OS spelled and the app
+    /// holds at the row door (a mount point the registry keys a volume by), handed back to
+    /// the OS or the mount table that spelled it. ❌ Never for app text a person, a row, or a
+    /// server spelled: that crosses at [`AppPath::to_native`], which refuses what this host
+    /// can't open.
+    ///
+    /// # Errors
+    ///
+    /// [`NativeRefusal`] for an escape of the other alphabet or a NUL, which no OS path holds.
+    pub fn to_native_row(&self) -> Result<PathBuf, NativeRefusal> {
+        if self.spelling().contains('\0') {
+            return Err(NativeRefusal::ForbiddenCharacter);
+        }
+        Ok(PathBuf::from(OsString::from_wide(&escape::unescape_units(
+            self.spelling(),
+        )?)))
     }
 
     /// The plain form (no `\\?\`), for the shell, a child process, and crates that can't
@@ -55,6 +75,18 @@ impl AppPath {
     /// that also builds for the browser, where no path has one.
     pub fn native_if_any(&self) -> Option<PathBuf> {
         self.to_native().ok()
+    }
+}
+
+impl AppName {
+    /// The name this OS's file APIs take: its UTF-16 units, each unit escape decoded. The one
+    /// way down for a single name (a listed row's name joined under a native folder).
+    ///
+    /// # Errors
+    ///
+    /// As [`AppName::to_native_windows`]: a character Win32 can't store, a byte escape.
+    pub fn to_native(&self) -> Result<OsString, NativeRefusal> {
+        Ok(OsString::from_wide(&self.to_native_windows()?))
     }
 }
 
@@ -102,9 +134,9 @@ pub fn expand_short_names(path: &Path) -> std::io::Result<PathBuf> {
     }
 }
 
-/// The UTF-16 units the transition bridge hands back for `text`: each unit escape as its
+/// The UTF-16 units the OS gets for `text`: each unit escape as its
 /// surrogate, everything else (a byte escape included) as its UTF-16.
-fn bridge_units(text: &str) -> Vec<u16> {
+fn os_units(text: &str) -> Vec<u16> {
     let mut out = Vec::with_capacity(text.len());
     for c in text.chars() {
         match escape::unit_of(c) {

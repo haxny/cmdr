@@ -41,18 +41,19 @@ use crate::ids::{
     ABOUT_ID, ACKNOWLEDGEMENTS_ID, APP_MENU_ID, ASK_CMDR_ID, CALCULATE_FOLDER_SIZES_ID, CHANGELOG_ID,
     CHECK_FOR_UPDATES_ID, CLI_INSTALL_ID, CLONE_PANE_ID, CLOSE_OTHER_TABS_ID, CLOSE_TAB_ID, COMMAND_PALETTE_ID,
     COMPARE_DIRECTORIES_ID, COPY_FILENAME_ID, COPY_PATH_ID, DESELECT_ALL_ID, DESELECT_FILES_ID, EDIT_COPY_ID,
-    EDIT_CUT_ID, EDIT_ID, EDIT_MENU_ID, EDIT_PASTE_ID, EDIT_PASTE_MOVE_ID, EDIT_TAGS_ID, ENTER_LICENSE_KEY_ID,
-    FAVORITES_ADD_ID, FAVORITES_OPEN_ID, FILE_COMPRESS_ID, FILE_COPY_ID, FILE_DELETE_ID, FILE_DELETE_PERMANENTLY_ID,
-    FILE_DUPLICATE_ID, FILE_MENU_ID, FILE_MOVE_ID, FILE_NEW_FILE_ID, FILE_NEW_FOLDER_ID, FILE_VIEW_ID, GET_INFO_ID,
-    GO_BACK_ID, GO_FORWARD_ID, GO_HOME_ID, GO_LATEST_DOWNLOAD_ID, GO_MENU_ID, GO_PARENT_ID, GO_ROOT_ID, GO_TO_PATH_ID,
-    HELP_ACCESSIBILITY_ID, HELP_DEBUG_LOG_ID, HELP_MENU_ID, HELP_SEND_ERROR_REPORT_ID, HELP_SEND_FEEDBACK_ID,
-    HELP_SHORTCUTS_ID, HELP_WHATS_NEW_ID, INVERT_SELECTION_ID, MULTI_RENAME_ID, NEW_TAB_ID, NEXT_TAB_ID, OPEN_ID,
-    OPEN_ONBOARDING_ID, OPEN_TERMINAL_HERE_ID, OPERATION_LOG_ID, PIN_TAB_MENU_ID, PREV_TAB_ID, QUEUE_SHOW_ID,
-    QUICK_LOOK_ID, QUIT_ID, RENAME_ID, REOPEN_CLOSED_TAB_ID, SEARCH_FILES_ID, SELECT_ALL_ID, SELECT_FILES_ID,
-    SELECT_MENU_ID, SELECT_SAME_KIND_ID, SERVERS_CONNECT_ID, SERVERS_SHOW_ID, SETTINGS_ID, SHOW_HIDDEN_FILES_ID,
-    SHOW_IN_FINDER_ID, SHOW_MENU_BAR_ID, SORT_ASCENDING_ID, SORT_BY_ADDED_ID, SORT_BY_CREATED_ID, SORT_BY_EXTENSION_ID,
-    SORT_BY_MENU_ID, SORT_BY_MODIFIED_ID, SORT_BY_NAME_ID, SORT_BY_SIZE_ID, SORT_DESCENDING_ID, SUGGESTED_OPS_ID,
-    SWAP_PANES_ID, SWITCH_PANE_ID, SYNC_FOLDERS_ID, TAB_MENU_ID, TELL_ME_ABOUT_ID, UNDO_TRASH_ID, VIEW_FULL_SCREEN_ID,
+    EDIT_CUT_ID, EDIT_ID, EDIT_MENU_ID, EDIT_PASTE_ID, EDIT_PASTE_MOVE_ID, EDIT_TAGS_ID, EDIT_UNDO_ID,
+    ENTER_LICENSE_KEY_ID, FAVORITES_ADD_ID, FAVORITES_OPEN_ID, FILE_COMPARE_BY_CONTENT_ID, FILE_COMPRESS_ID,
+    FILE_COPY_ID, FILE_DELETE_ID, FILE_DELETE_PERMANENTLY_ID, FILE_DUPLICATE_ID, FILE_MENU_ID, FILE_MOVE_ID,
+    FILE_NEW_FILE_ID, FILE_NEW_FOLDER_ID, FILE_VIEW_ID, GET_INFO_ID, GO_BACK_ID, GO_FORWARD_ID, GO_HOME_ID,
+    GO_LATEST_DOWNLOAD_ID, GO_MENU_ID, GO_PARENT_ID, GO_ROOT_ID, GO_TO_PATH_ID, HELP_ACCESSIBILITY_ID,
+    HELP_DEBUG_LOG_ID, HELP_MENU_ID, HELP_SEND_ERROR_REPORT_ID, HELP_SEND_FEEDBACK_ID, HELP_SHORTCUTS_ID,
+    HELP_WHATS_NEW_ID, INVERT_SELECTION_ID, MULTI_RENAME_ID, NEW_TAB_ID, NEXT_TAB_ID, OPEN_ID, OPEN_ONBOARDING_ID,
+    OPEN_TERMINAL_HERE_ID, OPERATION_LOG_ID, PIN_TAB_MENU_ID, PREV_TAB_ID, QUEUE_SHOW_ID, QUICK_LOOK_ID, QUIT_ID,
+    RENAME_ID, REOPEN_CLOSED_TAB_ID, SEARCH_FILES_ID, SELECT_ALL_ID, SELECT_FILES_ID, SELECT_MENU_ID,
+    SELECT_SAME_KIND_ID, SERVERS_CONNECT_ID, SERVERS_SHOW_ID, SETTINGS_ID, SHOW_HIDDEN_FILES_ID, SHOW_IN_FINDER_ID,
+    SHOW_MENU_BAR_ID, SORT_ASCENDING_ID, SORT_BY_ADDED_ID, SORT_BY_CREATED_ID, SORT_BY_EXTENSION_ID, SORT_BY_MENU_ID,
+    SORT_BY_MODIFIED_ID, SORT_BY_NAME_ID, SORT_BY_SIZE_ID, SORT_DESCENDING_ID, SUGGESTED_OPS_ID, SWAP_PANES_ID,
+    SWITCH_PANE_ID, SYNCHRONIZE_FOLDERS_ID, TAB_MENU_ID, TELL_ME_ABOUT_ID, UNDO_TRASH_ID, VIEW_FULL_SCREEN_ID,
     VIEW_MENU_ID, VIEW_MODE_BRIEF_LEFT_ID, VIEW_MODE_BRIEF_RIGHT_ID, VIEW_MODE_FULL_LEFT_ID, VIEW_MODE_FULL_RIGHT_ID,
     VIEW_ZOOM_75_ID, VIEW_ZOOM_100_ID, VIEW_ZOOM_125_ID, VIEW_ZOOM_150_ID, VIEW_ZOOM_IN_ID, VIEW_ZOOM_OUT_ID,
     WINDOW_MENU_ID,
@@ -296,6 +297,12 @@ pub const MENU_BAR: &[BarMenu] = &[
         &[
             item(OPEN_ID, "menu.file.open", NONE),
             item(FILE_VIEW_ID, "menu.file.view", macos("F3")).shown(shown_off_macos("F3")),
+            item(
+                FILE_COMPARE_BY_CONTENT_ID,
+                "menu.file.compareByContent",
+                macos("Shift+F3"),
+            )
+            .shown(shown_off_macos("Shift+F3")),
             item(EDIT_ID, "menu.file.edit", macos("F4")).shown(shown_off_macos("F4")),
             SEPARATOR,
             item(FILE_COPY_ID, "menu.file.copy", macos("F5")).shown(shown_off_macos("F5")),
@@ -316,7 +323,14 @@ pub const MENU_BAR: &[BarMenu] = &[
             item(MULTI_RENAME_ID, "menu.file.multiRename", same_on_all("Ctrl+M")),
             // Fork. Built disabled; `set_edit_tags_enabled` turns it on while the tag editor setting is.
             item(EDIT_TAGS_ID, "menu.file.editTags", macos("Cmd+Shift+E")).disabled(),
-            item(SYNC_FOLDERS_ID, "menu.file.synchronizeFolders", macos("Shift+F12")),
+            // ⌥⇧F5 everywhere, beside F5 (copy); off macOS left to keydown dispatch like the other
+            // F-keys.
+            item(
+                SYNCHRONIZE_FOLDERS_ID,
+                "menu.file.synchronizeFolders",
+                macos("Alt+Shift+F5"),
+            )
+            .shown(shown_off_macos("Alt+Shift+F5")),
             SEPARATOR,
             item(
                 SHOW_IN_FINDER_ID,
@@ -335,12 +349,10 @@ pub const MENU_BAR: &[BarMenu] = &[
             // `get_info` and `quick_look` capabilities (the app's `menu/capability_rows_test.rs`
             // keeps the two in step).
             macos_only(item(GET_INFO_ID, "menu.file.getInfo", cmd_or_ctrl!("I"))),
-            // Cmdr's own card, so on every OS, unlike the two macOS panels around it.
-            item(
-                TELL_ME_ABOUT_ID,
-                "menu.file.tellMeAbout",
-                split("Cmd+Shift+I", "Ctrl+Shift+Enter", "Ctrl+Shift+Enter"),
-            ),
+            // Cmdr's own card, so on every OS, unlike the two macOS panels around it. Off macOS it
+            // answers Properties' `Alt+Enter`, which a focused text field keeps, so the bar shows it
+            // and keydown dispatch runs it (`page_owned_keys.tsv`).
+            item(TELL_ME_ABOUT_ID, "menu.file.tellMeAbout", macos("Cmd+Shift+I")).shown(shown_off_macos("Alt+Enter")),
             // Shift+Space, not plain Space: AppKit consumes modifier accelerators before the webview
             // can, so the menu fires. Plain Space was dead, eaten by the webview's selection toggle
             // before AppKit's menu dispatcher saw it.
@@ -356,7 +368,16 @@ pub const MENU_BAR: &[BarMenu] = &[
         EDIT_MENU_ID,
         "menu.bar.edit",
         &[
-            macos_only(predefined(Predefined::Undo, "menu.edit.undo")),
+            // Custom, not AppKit's predefined Undo, which owns ⌘Z and only ever undoes text. This one
+            // routes like Cut / Copy / Paste below: in the main window the frontend undoes a focused
+            // field's text, else opens the operation log, ❌ never undoing a file operation by itself
+            // ("a sudden undo is a lot worse than having to click one more", David, 2026-12-09);
+            // elsewhere it sends `undo:` to the focused field. Redo stays predefined: there is no file
+            // redo, so ⌘⇧Z only ever means text. On Windows and Linux `Ctrl+Z` is a text field's own
+            // undo, and a page bar fires its row keys, so there it's shown and keydown dispatch runs
+            // it, which leaves it to a focused field (`page_owned_keys.tsv`); a pick from a menu opened
+            // over a field undoes that field's text (`page_bar::page_text_edit`).
+            item(EDIT_UNDO_ID, "menu.edit.undo", macos("Cmd+Z")).shown(shown_off_macos("Ctrl+Z")),
             macos_only(predefined(Predefined::Redo, "menu.edit.redo")),
             // Files, unlike the text Undo above: the trash toast's Undo, for keyboard users and
             // for after the toast has gone. Starts disabled; `update_undo_trash_menu` turns it on

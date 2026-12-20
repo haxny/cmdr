@@ -4,9 +4,9 @@
 //! folders. The sheet itself never calls any of this.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
 use std::sync::Arc;
 
+use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::rt;
 use cmdr_listing::ListingId;
@@ -58,7 +58,7 @@ impl MultiRename {
     pub fn files_of(&self, session_id: &str) -> Result<SessionFiles, MultiRenameError> {
         self.with_session(session_id, |s| SessionFiles {
             volume_id: s.volume_id.clone(),
-            dir: s.dir.clone(),
+            dir: s.folder.clone(),
             names: Arc::clone(&s.names),
         })
     }
@@ -86,7 +86,7 @@ impl MultiRename {
             (
                 s.listing_id.clone(),
                 s.volume_id.clone(),
-                s.dir.clone(),
+                s.folder.clone(),
                 Arc::clone(&s.names),
             )
         })?;
@@ -95,7 +95,13 @@ impl MultiRename {
             .inner
             .listings
             .entries(&ListingId::new(&listing_id))
-            .map(|entries| entries.into_iter().filter(|e| e.is_directory).map(|e| e.name).collect())
+            .map(|entries| {
+                entries
+                    .into_iter()
+                    .filter(|e| e.is_directory)
+                    .map(|e| e.name.wire().into_owned())
+                    .collect()
+            })
             .map_err(|_| MultiRenameError::Gone {
                 listing_id: listing_id.clone(),
             })?;
@@ -120,7 +126,7 @@ fn twin_among(sessions: &HashMap<String, Session>, session_id: &str) -> Option<S
             id.as_str() != session_id
                 && other.held
                 && other.volume_id == this.volume_id
-                && other.dir == this.dir
+                && other.folder == this.folder
                 && sorted(&other.names) == files
         })
         .map(|(id, _)| id.clone())
@@ -129,6 +135,6 @@ fn twin_among(sessions: &HashMap<String, Session>, session_id: &str) -> Option<S
 /// Where a session's files are ([`MultiRename::files_of`]).
 pub struct SessionFiles {
     pub volume_id: String,
-    pub dir: PathBuf,
+    pub dir: AppPathBuf,
     pub names: Arc<[String]>,
 }

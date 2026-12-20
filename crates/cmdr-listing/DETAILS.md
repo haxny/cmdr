@@ -278,15 +278,18 @@ copies (`newerAndMissing`, TC's default), nothing more (`missing`), or both copi
   stable shown scratch and stable owned hidden temps are valid settled states. The frontend also requires its applied
   revisions to match; a queued event is safe because its revision was already committed. See § "Diff event coalescing"
   for publication and guarded consumption.
-- **Names match as the Mac does**: the exact spelling first, else a name that folds to the same key
-  (`cmdr_fs::name_fold`, case and Unicode form). A folded match counts only when the key is unique on BOTH sides, so the
-  two directions always agree: `Report` and `report` (a case-sensitive volume) against `REPORT` pair nothing.
+- **Pairs and compares through Synchronize folders' rules** (`cmdr_sync::classify`'s `pair_names` and `compare_files`;
+  the rules and their why: `crates/cmdr-sync/DETAILS.md` § "Classification"), so ⇧F2 and a sync always agree.
+  `rows_to_mark` maps each mode onto them: `newerAndMissing` compares by date and size and marks the newer copy,
+  `sizeAndMissing` compares by size and marks both copies of a `differs` pair, `missing` compares nothing. Files only,
+  one level, every non-folder compared as a file (a symlink included). `compare_test.rs` is the oracle that pins ⇧F2's
+  marks.
 - **Runs off the IPC thread with a 10 s deadline** (`blocking_typed_result_with_timeout`), answering a typed
   `CompareDirectoriesError` (`gone` / `timedOut` / `internal`).
-- **The per-pair answer is `cmdr_sync::classify`** (`CompareRules::QUICK`), shared with Synchronize folders. **Two
-  seconds apart is the same time** (`cmdr_sync::SAME_TIME_TOLERANCE_SECS`): FAT and many shares store time in 2 s steps.
+- **Two seconds apart is the same time** (`cmdr-sync`'s default tolerance): FAT and many shares store time in 2 s steps.
   An unknown time or size never marks a copy; only a difference we can see does.
-- No content comparison: like TC's ⇧F2, it reads metadata only. Byte comparison belongs to Synchronize directories.
+- No content comparison: like TC's ⇧F2, it reads metadata only. Byte comparison belongs to Synchronize folders
+  (`crates/cmdr-sync/CLAUDE.md`).
 
 ## Quick filter (name_filter.rs, quick_filter.rs)
 
@@ -797,15 +800,13 @@ The `Volume` trait speaks app paths (`crates/cmdr-fs/DETAILS.md` § "App paths")
 (the app's OS watcher).
 
 The `Listings` methods the backends' `cmdr_fs` `ListingHost` and the write engine's oracle callers reach
-(`directory_changed`, `authoritative_listing`, `cached_entries`, `listings_for_path_on_volume`,
-`listings_for_local_path`, `refresh_archive_listings`, `location`, `open_listing_paths`, `ListingSummary.path`) keep
-`std::path` at their edge and cross once, in `cached_listing.rs` (`from_host_seam` / `to_host_seam`, the bridge).
-**Why:** typing them moves the crossing into `cmdr-operations`' engine (its scan walkers, pre-flights, and
-`name_rules_at` hold `PathBuf`s) and into every backend's `ListingHost` call, which grows the bridge total; they go
-typed with the write engine's starts (#1225, `docs/specs/app-path-plan.md` § "What's left"). Nothing in the engine does
-`std::path` arithmetic on a listed name: a removal matches by name (`mutate::last_name`), never by `parent.join(name)`.
-Tests build volume paths with `testing::app` / `app_child` / `app_text` (the app path's own join), never `Path::join`,
-which adds `\` on Windows.
+(`directory_changed`, `begin_directory_read`, `authoritative_listing`, `cached_entries`, `listings_for_path_on_volume`,
+`listings_for_local_path`, `refresh_archive_listings`, `location`, `open_listing_paths`, `ListingSummary.path`) take and
+answer app paths too, so a caller holding `std::path` crosses once at its own edge (a native local walk through
+`from_native`, the OS watcher through `to_native`, Multi-Rename's session for the bulk rename's rows). Nothing in the
+engine does `std::path` arithmetic on a listed name: a removal matches by name (`mutate::last_name`), never by
+`parent.join(name)`. Tests build volume paths with `testing::app` / `app_child` / `app_text` (the app path's own join),
+never `Path::join`, which adds `\` on Windows.
 
 **A row's name is an address, so it's lossless** (Decision/Why, #1236): the engine and the frontend address rows by
 `FileEntry.name`, not only by path. `resort_listing` maps the selection back by name after a sort (`names_to_rows`),
@@ -813,8 +814,8 @@ which adds `\` on Windows.
 (with a look-alike fallback), and a transfer's `preKnownConflicts` and `destinationName` are source names. With a lossy
 name, `caf\xe9.txt` and `caf\xe8.txt` both read `caf\u{FFFD}.txt`, and a resort could move the selection to the other
 row, so a Delete hits a file the person didn't pick. That's why `FileEntry.name` carries the same spelling as the path's
-last name, escaped losslessly once escapes go live (`ESCAPES_LIVE`; until then a non-UTF-8 local name keeps its lossy
-row), and only shown text is lossy (`shownName`; `crates/cmdr-fs/DETAILS.md` § "App paths").
+last name, escaped losslessly (escapes are live), and only shown text is lossy (`shownName`; `crates/cmdr-fs/DETAILS.md`
+§ "App paths").
 
 ## One spelling per directory (`ListingPath`)
 

@@ -37,7 +37,7 @@ fn a_png() -> Vec<u8> {
 /// Opens `path` the way F3 does, and asks for it the way the webview does.
 fn renders(id: &str, path: &Path, bytes: &[u8], kind: ViewerContentKind, mime: &str) {
     let opened = viewer()
-        .open_session(&path.display().to_string(), id)
+        .open_session(&cmdr_operations::testing::app_path_of(path), id)
         .expect("the file opens");
     assert_eq!(opened.kind, kind, "{}", path.display());
     assert!(opened.media_from_volume, "served from the volume, not a temp");
@@ -145,10 +145,8 @@ fn s3_integration_pictures_and_a_pdf_render_through_the_volume() {
     use cmdr_s3::volume::testing::{S3Target, VERSITYGW};
     let target = S3Target::Fixture(VERSITYGW);
     let volume = tauri::async_runtime::block_on(target.connect(Some(target.bucket())));
-    let dir = volume
-        .root()
-        .as_std_legacy()
-        .join(target.prefix("viewer-media").trim_end_matches('/'));
+    let dir =
+        cmdr_operations::testing::std_view(volume.root()).join(target.prefix("viewer-media").trim_end_matches('/'));
     pictures_and_a_pdf_render_through_the_volume("viewer-media-s3", Arc::new(volume), &dir, &dir);
 }
 

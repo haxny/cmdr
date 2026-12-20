@@ -2502,7 +2502,9 @@ Checks by app and tech:
   (`mcp` imports no `agent`, `tools` imports no `mcp`, and `tools` imports only the `agent` modules on its list),
   rustfmt, clippy, finder-extension-compile (macOS only: both slices of the Swift Finder extension through
   `build.sh compile`, in the macOS lane), clippy-mimalloc (pre-release lane, macOS only, CI nightly; clippy with
-  `cmdr/mimalloc` in a private target dir, so the global-allocator path macOS doesn't ship can't rot), rustdoc
+  `cmdr/mimalloc` in a private target dir, so the global-allocator path macOS doesn't ship can't rot),
+  clippy-e2e-features (slow, local: `-p cmdr` with `virtual-mtp`, `smb-e2e`, and `playwright-e2e` in a private target
+  dir, the E2E builds' feature set, run by `pnpm check pre-land`), rustdoc
   (`cargo doc --all-features --document-private-items` over every first-party member, with every doc lint in
   `rustdocDeniedLints` denied and any leftover warning failing the check too; the vendored fork is skipped because
   `--all-features` turns on two mutually exclusive arms there), cargo-deny, cargo-machete, cargo-udeps (CI-only), fuzz
@@ -2523,48 +2525,56 @@ Checks by app and tech:
   sqlite-open-direct (every SQLite connection opens through `crate::sqlite_util`, so the process-wide shared page cache
   is always installed before SQLite initializes), error-string-match, lock-poison (two lanes: an error-level one for an
   acquisition that records no poison-handling choice, and a warn-only one for a failure that's silently discarded, on a
-  per-file ratchet), app-path-std-bridge (the app path's transition-bridge calls, `legacy_unchecked` and
-  `as_std_legacy`, counted per CALL per file (two on one line count two, so rustfmt splitting a line never moves the
-  count, #1317) on a ratchet that only shrinks: the conversion's progress meter; `wrapperCalls` counts each call through
-  a named wrapper over the bridge (`appPathBridgeWrappers`: `std_of`, `into_std`, `on_volume`, `seam_path`,
-  `engine_path`; only in cmdr-operations and cmdr-fs, where they're defined crate-private; not a `.method(`, a `fn`
-  definition, or a `Type::` associated fn) so the OK line reads direct plus wrapper crossings (#1469; `label_of`,
-  `native_text`, and `own_name` aren't wrappers: they read app text with no `std::path` in it, `own_name`'s root case
-  crossing through `std_of`, counted at its definition); `stdJoin` counts, in the production code of cmdr-operations and
+  per-file ratchet), app-path-text-exit-ban (every `clippy.toml` repeats the root's ban on the app path types' text
+  exits, `as_str` and `into_string`: clippy reads one file per crate and never merges, so a crate copy would opt out of
+  the gate), app-path-std-bridge (the permanent ban on app text becoming a `std::path` value, zero tolerance with no
+  allowlist: `Path::new`, `PathBuf::from`, `OsStr::new`, or `OsString::from` given a `FileEntry.path` or `.name`, an app
+  path's `.as_str()`, a `wire()` or `to_text()` (with `&`, `&*`, `.into_owned()`, `.as_ref()`, `?`, `.expect(..)`, or
+  `.unwrap()` around it), a bare path- or name-shaped identifier, or a collection mapped through one, plus
+  `ChildName::new` of a listed `.name`; a line whose text is native or no path at all, an xattr key, an upstream API's
+  `OsStr` node name, or a local-only trash record, opts out with `// allowed-native-text: <reason>` on it or the line
+  above, an unused one failing, while a native PATH arriving as text, an env var, a tool's output, or the app's own
+  file, crosses through `cmdr_fs::native_text` instead, which the scan doesn't match. ❗ A tripwire, not a gate: no
+  lexical rule sees app text arrive through a `let`, a closure, `.into()`, an `impl AsRef<Path>` parameter, or a
+  `format!` join; the sound gate is the type's, plus the `clippy.toml` ban on the text exits. Also zero tolerance: OS
+  text (`to_str()`, `to_string_lossy()`, `.display()`) handed on one line to a door that takes app spelling. The one
+  budget left is `stdJoin`, a shrink-only per-file ratchet that counts, in the production code of cmdr-operations and
   `operations_host/` (every line outside the ONE item a `#[cfg(test)]` / `#[cfg(all(test, ...))]` gates: a gated `use`
   or helper `fn` hides nothing below it), each `with_file_name(`, `set_file_name(`, `Path::join(` / `PathBuf::join(`
-  call form, `.push(x)` onto a path-shaped binding (`*_path`, `*_dir`, `*_root`, `*_folder`, `dir`, `root`, `dest`, …,
+  call form, `.push(x)` onto a path-shaped binding (`*_path`, `*_dir`, `*_root`, `*_folder`, `dir`, `root`, `dest`, ...,
   not a tuple argument), and each `.join(x)` that no `Result` handler (`?`, `.ok()`, `.map_err(`, `.expect(`, `.unwrap`,
   `.is_ok()`/`.is_err()`) follows, as a typed `AppPath` / `ListedFolder` join does, minus a separator-literal string
   join, since on Windows `/share` joined with a name reads as one name in `/` on a POSIX volume; a native local join
-  opts out with `// allowed-std-join: <reason>` (an unused one fails). ❗ It can't see: a path built as text
+  opts out with `// allowed-std-join: <reason>` (an unused one fails). ❗ It can't see a path built as text
   (`PathBuf::from(format!("{dir}/{name}"))`), a `components()` rebuild, a `.push(` onto a `PathBuf` with another name
-  (`path`, `p`), a join split from its `Result` handler by a `let`, or an `extend` of names; plus two text budgets,
-  `appTextToPath` and `pathFromBareText`, counted per line, a tripwire that refuses a production escape producer while
-  either is above zero, ❗ not a sound gate (no lexical rule sees app text arrive through a `let`, a closure, `.into()`,
-  an `impl AsRef<Path>` parameter, or a `format!` join, so a zero proves nothing; the sound gate is the type's: no
-  app-path type converts to `std::path` or its text, compile-asserted, plus a type-resolved `clippy.toml` ban on the
-  text exits before escapes go live), and a zero-tolerance refusal of OS text handed to an app-spelling door;
-  `crates/cmdr-fs/DETAILS.md` § "App paths"), platform-cfg-placement (negated OS cfgs, and OS cfgs outside a `platform/`
-  seam, on a per-file ratchet; § "Platform cfg placement"), os-test-gate-reason (an OS-gated test file or test module
-  with no reason comment, on a shrink-only allowlist; § "OS-gated tests say why"), log-private-values (an unmarked path,
-  name, or identity in a log macro, strict with no allowlist, and a marked value made into a `String`; § "The
-  log-private-values check"), test-sleep (flags a fixed `thread::sleep` / `tokio::time::sleep` in test code, where a
-  condition-based `wait_until` belongs; opt out a genuine sleep-is-the-subject site with
-  `// allowed-test-sleep: <reason>`), fixed-temp-dir (flags a test fixture built on `std::env::temp_dir()`, where every
-  process on the machine shares the path and two suite runs delete each other's live fixtures; the sanctioned fixture is
-  `crate::test_support::TestDir`, and a site where the temp root is load bearing opts out with
-  `// allowed-fixed-temp-dir: <reason>`), no-hand-rolled-fixture (bans a struct literal of `CachedScanResult` /
-  `SourceHint` / `VolumePreflight` / `WrittenFile` in test code, so a fixture can only be one of the shapes a named
-  constructor actually builds; it ships with ZERO findings on purpose and is a regression fence rather than a finder —
-  the shapes are already clean, and the point is that the next test author can't undo that by copy-pasting an old
-  literal), derive-default-justified (every `#[derive(..., Default, ...)]` under `file_system/`, `cmdr-fs`,
-  `cmdr-local`, `cmdr-operations`, and the IPC twins of `cmdr-fs` file types listed in `deriveDefaultTrees` carries a
-  `// DEFAULT-OK: <why>` line, because a zero value on a fact-carrying type isn't "no information", it's a claim about
-  the disk that nobody made; it and probe-unwrap fail when a governed member scans no file, `minScannedPerGovernedRoot`,
-  so a tree moving out from under them reads red), probe-unwrap-justified (flags `\.is_directory(…).await.unwrap_or(…)`
-  in production `file_system/`, `cmdr-local`, and `cmdr-operations` code, where a probe that COULDN'T answer gets
-  collapsed into a confident "no" and picks the branch that deletes; opt out with
+  (`path`, `p`), a join split from its `Result` handler by a `let`, or an `extend` of names; `crates/cmdr-fs/DETAILS.md`
+  § "App paths"), app-path-native-crossing (counts, per production Rust file, each call of an app-path native door:
+  `.to_native(`, `.to_native_plain(`, `.to_native_row(`, `.native_if_any(`, `from_native(`, `from_native_row(`; not
+  `from_native_os`, `from_native_units`, `from_native_text`, or `from_native_unicode`, which are other doors; test
+  files, `/testing/`, `test_support`, comments, and `crates/cmdr-fs/src/app_path/`, where the doors are defined, are
+  skipped. The app path crosses to the OS only at named doors, so a new crossing is a reviewed decision:
+  `app-path-native-crossing-allowlist.json` is a strict shrink-wrapping ratchet (a local run lowers an entry to the
+  current count and drops a file at zero; CI only reports), a file over its count fails naming the sites, and raising or
+  adding one needs David's OK, `§ "Allowlist consent"`. No opt-out directive; cross at an existing door instead),
+  platform-cfg-placement (negated OS cfgs, and OS cfgs outside a `platform/` seam, on a per-file ratchet; § "Platform
+  cfg placement"), os-test-gate-reason (an OS-gated test file or test module with no reason comment, on a shrink-only
+  allowlist; § "OS-gated tests say why"), log-private-values (an unmarked path, name, or identity in a log macro, strict
+  with no allowlist, and a marked value made into a `String`; § "The log-private-values check"), test-sleep (flags a
+  fixed `thread::sleep` / `tokio::time::sleep` in test code, where a condition-based `wait_until` belongs; opt out a
+  genuine sleep-is-the-subject site with `// allowed-test-sleep: <reason>`), fixed-temp-dir (flags a test fixture built
+  on `std::env::temp_dir()`, where every process on the machine shares the path and two suite runs delete each other's
+  live fixtures; the sanctioned fixture is `crate::test_support::TestDir`, and a site where the temp root is load
+  bearing opts out with `// allowed-fixed-temp-dir: <reason>`), no-hand-rolled-fixture (bans a struct literal of
+  `CachedScanResult` / `SourceHint` / `VolumePreflight` / `WrittenFile` in test code, so a fixture can only be one of
+  the shapes a named constructor actually builds; it ships with ZERO findings on purpose and is a regression fence
+  rather than a finder — the shapes are already clean, and the point is that the next test author can't undo that by
+  copy-pasting an old literal), derive-default-justified (every `#[derive(..., Default, ...)]` under `file_system/`,
+  `cmdr-fs`, `cmdr-local`, `cmdr-operations`, and the IPC twins of `cmdr-fs` file types listed in `deriveDefaultTrees`
+  carries a `// DEFAULT-OK: <why>` line, because a zero value on a fact-carrying type isn't "no information", it's a
+  claim about the disk that nobody made; it and probe-unwrap fail when a governed member scans no file,
+  `minScannedPerGovernedRoot`, so a tree moving out from under them reads red), probe-unwrap-justified (flags
+  `\.is_directory(…).await.unwrap_or(…)` in production `file_system/`, `cmdr-local`, and `cmdr-operations` code, where a
+  probe that COULDN'T answer gets collapsed into a confident "no" and picks the branch that deletes; opt out with
   `// allowed-probe-unwrap: <why the guess is truthful>`), discarded-outcome (a function that returns NOTHING while
   dropping a typed answer from the free function it delegates to; three of these shipped before it existed, and each
   ended as an IPC command or MCP tool inventing a success. `Result` and `Option` returns are deliberately out of scope:
@@ -2753,13 +2763,14 @@ doubles as production code.
   `go.mod` floors disagree with each other, or when a floor exceeds the pinned toolchain)
 - **Other / Security**: workflows-hardening (SHA-pinning, no `pull_request_target`, job-scoped `id-token: write`,
   read-only workflow-level `permissions:`, CodeQL also on `pull_request`, every `workflow_run` job guarded to `main`
-  pushes), osv-scanner (every tracked lockfile against OSV, the sweep Scorecard's Vulnerabilities check makes; fix-age
-  grace like govulncheck and cargo-deny), scorecard-local (Scorecard's file-based checks on the tracked tree, against
-  `scorecard-local-baseline.json`), changelog-security (every `### Security` line from 0.57.0 on, plus `[Unreleased]`,
-  names an upstream advisory ID with its severity or our own `CVSS v4.0 <score> (<rating>)` with the rating matching the
-  score's band, plus the affected `Cmdr X.Y.Z–X.Y.Z` versions, en-dashed, not reaching the fixing release. The contract
-  is `SECURITY.md` § How fixed vulnerabilities are published, the forms are in `docs/guides/releasing.md` § Writing the
-  CHANGELOG, and `release.sh` runs it before tagging. Older releases stay as shipped)
+  pushes, or code-free and same-repo), osv-scanner (every tracked lockfile against OSV, the sweep Scorecard's
+  Vulnerabilities check makes; fix-age grace like govulncheck and cargo-deny), scorecard-local (Scorecard's file-based
+  checks on the tracked tree, against `scorecard-local-baseline.json`), changelog-security (every `### Security` line
+  from 0.57.0 on, plus `[Unreleased]`, names an upstream advisory ID with its severity or our own
+  `CVSS v4.0 <score> (<rating>)` with the rating matching the score's band, plus the affected `Cmdr X.Y.Z–X.Y.Z`
+  versions, en-dashed, not reaching the fixing release. The contract is `SECURITY.md` § How fixed vulnerabilities are
+  published, the forms are in `docs/guides/releasing.md` § Writing the CHANGELOG, and `release.sh` runs it before
+  tagging. Older releases stay as shipped)
 - **Desktop / Security**: security-advisories (the committed `apps/desktop/src-tauri/resources/security-advisories.json`
   against the app's own contract: the exact schema, semver `fixedIn` no newer than the `tauri.conf.json` version, a
   known severity, an allowlisted `https` link (a changelog one exactly `https://getcmdr.com/changelog#v<fixedIn>`), and
@@ -2983,7 +2994,9 @@ each merged PR by whether CodeQL checked its head commit, and Renovate's PRs lan
 quietly took SAST from 10 to 7. The sixth: every job of a `workflow_run` workflow has an `if:` requiring the run it
 follows to be a push to `main` in this repo (`workflowRunGuard`). Such a workflow runs from the default branch with the
 repo's secrets, while CI also completes for fork PRs; `ci-upkeep.yml` adds a cache-write opt-in on top
-(`docs/tooling/ci.md` § CI upkeep). Per job, since a job on `always()` runs even when the jobs it needs skipped.
+(`docs/tooling/ci.md` § CI upkeep). Per job, since a job on `always()` runs even when the jobs it needs skipped. A
+code-free job (no checkout, local action, called workflow, cache opt-in, or git fetch) needs only the same-repo part: it
+runs nothing of the PR's, so it may act on PR runs (`renovate-merge.yml`, which merges green Renovate PRs).
 
 **Decision**: `govulncheck` runs against every Go module. **Why**: it's static-analysis-based, so it only flags vulns
 actually reachable from the code (low false positive rate), where `osv-scanner` flags whatever `go.mod` names. Most of

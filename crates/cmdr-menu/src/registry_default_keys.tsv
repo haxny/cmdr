@@ -21,11 +21,13 @@ macos	queue.show	⌘⌥Q
 macos	log.operationLog	⌘⌥L
 macos	suggestedOps.show	
 macos	askCmdr.toggle	⌘⌥A
+macos	edit.undo	⌘Z
 macos	edit.cut	⌘X
 macos	edit.copy	⌘C
 macos	edit.paste	⌘V
 macos	edit.pasteAsMove	⌘⌥V
 macos	file.view	F3
+macos	file.compareByContent	⇧F3
 macos	file.edit	F4
 macos	file.copy	F5
 macos	file.move	F6
@@ -38,7 +40,7 @@ macos	file.deletePermanently	⇧F8
 macos	file.rename	F2
 macos	file.multiRename	⌃M
 macos	file.editTags	⌘⇧E
-macos	sync.openDialog	⇧F12
+macos	file.synchronizeFolders	⌥⇧F5
 macos	file.showInFinder	⌘⌥O
 macos	file.openTerminalHere	F9
 macos	file.getInfo	⌘I
@@ -110,11 +112,13 @@ windows	queue.show	Ctrl+Shift+Q
 windows	log.operationLog	Ctrl+Shift+L
 windows	suggestedOps.show	
 windows	askCmdr.toggle	Ctrl+Shift+K
+windows	edit.undo	Ctrl+Z
 windows	edit.cut	Ctrl+X
 windows	edit.copy	Ctrl+C
 windows	edit.paste	Ctrl+V
 windows	edit.pasteAsMove	Ctrl+Shift+V
 windows	file.view	F3
+windows	file.compareByContent	Shift+F3
 windows	file.edit	F4
 windows	file.copy	F5
 windows	file.move	F6
@@ -127,10 +131,10 @@ windows	file.deletePermanently	Shift+F8
 windows	file.rename	F2
 windows	file.multiRename	Ctrl+M
 windows	file.editTags	
-windows	sync.openDialog	
+windows	file.synchronizeFolders	Alt+Shift+F5
 windows	file.showInFinder	Ctrl+Shift+E
 windows	file.openTerminalHere	F9
-windows	file.tellMeAbout	Ctrl+Shift+Enter
+windows	file.tellMeAbout	Alt+Enter
 windows	file.copyPath	Ctrl+Shift+C
 windows	file.copyFilename	
 windows	edit.undoTrash	
@@ -192,11 +196,13 @@ linux	queue.show	Ctrl+Shift+Q
 linux	log.operationLog	Ctrl+Shift+L
 linux	suggestedOps.show	
 linux	askCmdr.toggle	Ctrl+Shift+K
+linux	edit.undo	Ctrl+Z
 linux	edit.cut	Ctrl+X
 linux	edit.copy	Ctrl+C
 linux	edit.paste	Ctrl+V
 linux	edit.pasteAsMove	Ctrl+Shift+V
 linux	file.view	F3
+linux	file.compareByContent	Shift+F3
 linux	file.edit	F4
 linux	file.copy	F5
 linux	file.move	F6
@@ -209,9 +215,9 @@ linux	file.deletePermanently	Shift+F8
 linux	file.rename	F2
 linux	file.multiRename	Ctrl+M
 linux	file.editTags	
-linux	sync.openDialog	
+linux	file.synchronizeFolders	Alt+Shift+F5
 linux	file.showInFinder	Ctrl+Shift+E
-linux	file.tellMeAbout	Ctrl+Shift+Enter
+linux	file.tellMeAbout	Alt+Enter
 linux	file.copyPath	Ctrl+Shift+C
 linux	file.copyFilename	
 linux	edit.undoTrash	

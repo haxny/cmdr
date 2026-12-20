@@ -100,6 +100,8 @@ mod view_mode_items;
 
 #[cfg(test)]
 mod capability_rows_test;
+#[cfg(test)]
+mod file_context_menu_test;
 
 use std::collections::{HashMap, HashSet};
 
@@ -139,7 +141,7 @@ pub use date_sort_menu::{DateSortMenuPick, PaneSide};
 // On macOS the command builds its `FileContextInfo` through `context_menu_facts`, never by name.
 #[cfg(not(target_os = "macos"))]
 pub use file_context_menu::FileContextInfo;
-pub use file_context_menu::build_context_menu;
+pub use file_context_menu::{build_context_menu, menu_label_name};
 pub(crate) use item_states::{apply_menu_item_states, set_menu_context};
 #[cfg(target_os = "macos")]
 pub(crate) use item_states::{note_viewer_search_focus, swap_to_main_menu, swap_to_viewer_menu};
@@ -256,11 +258,6 @@ pub struct MenuContext {
     /// `open-with:<bundle-id>` item. On Windows the key and the path are both the Shell
     /// handler's id, filled by the page's menu (`menu/page_slots/`).
     pub open_with_apps: HashMap<String, PathBuf>,
-    /// The extension the most recent "Always open .{ext} files with" submenu sets a rule for,
-    /// or `None` when that menu had no such submenu (a mixed selection). Read by an
-    /// `open-with-always:` or `open-with-always-system` click.
-    #[cfg(target_os = "macos")]
-    pub open_rule_extension: Option<String>,
     /// The File Provider actions the most recent file context menu offered, which an
     /// `fp-action:<index>` click indexes into. Set when the menu is built.
     #[cfg(target_os = "macos")]

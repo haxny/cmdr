@@ -1,5 +1,6 @@
 <script lang="ts">
     import { compareDirectories as runCompareDirectories } from '../selection/compare-directories'
+    import { compareByContent as runCompareByContent } from '../selection/compare-by-content'
     import type { CompareDirectoriesMode, MenuAnchor } from '#lib/tauri-commands/index.js'
     import { countFoldersInPane } from './listing/folder-size-count'
     import { onMount, onDestroy, untrack, type Snippet } from 'svelte'
@@ -39,7 +40,6 @@
 
     import { canGoBack, getCurrentEntry } from '../navigation/navigation-history'
     import { recordCursor, type CursorReading } from '../navigation/history-cursor'
-    import { volumeMountedAt } from '../navigation/pane-volume'
     import TabBar from '../tabs/TabBar.svelte'
     import TabDragOverlay from '../tabs/TabDragOverlay.svelte'
     import { createTabDragController } from '../tabs/tab-drag-controller.svelte'
@@ -148,7 +148,6 @@
     import { createIndexEventHandler } from './listing/index-events'
     import { loadPersistedState } from './initialization'
     import { getDirectorySortMode, getShowHiddenFiles } from '#lib/settings/reactive-settings.svelte.js'
-    import { syncRootsOf, type SyncRoots } from '#lib/sync/pane-roots.js'
     import { getSetting, onSettingChange } from '#lib/settings/index.js'
     import { onMenuBarRebuilt, activateWindowMenu, onListingIndexSizesChanged } from '#lib/tauri-commands/index.js'
     import { resyncSameKindMenu } from '../selection/same-kind-target.svelte'
@@ -326,6 +325,7 @@
         navigate: navigateIntent,
         getReturnPoint: (pane) => returnPointFor(navigateDeps, pane),
         getPaneVolumeId,
+        getPanePath,
         getTabMgr,
         getVolumes: () => volumes,
         followFocusedPane,
@@ -399,7 +399,10 @@
         },
         getPaneRef,
         getVolumePathById: (volumeId) => volumes.find((v) => v.id === volumeId)?.path,
-        getVolumeIdHolding: (path) => listedOsVolumeHolding(path, volumes)?.id,
+        getVolumeHolding: (path) => {
+            const held = listedOsVolumeHolding(path, volumes)
+            return held && { volumeId: held.volume.id, path: held.path }
+        },
         getVolumeLandingById: (volumeId) => volumes.find((v) => v.id === volumeId)?.landingPath,
         getVolumeConnectionStateById: (volumeId) => volumes.find((v) => v.id === volumeId)?.connectionState,
         determineNavigationPath: (args) => determineNavigationPath(args),
@@ -641,16 +644,16 @@
             mountScope.add(() => { window.removeEventListener('resize', handleResizeForDevTools); })
         }
 
-        // Subscribe to volume unmount events (redirect panes off ejected volumes)
+        // Subscribe to volume unmount events (redirect panes off ejected volumes).
         // ❗ The id first: a "Forget server" takes the row out of the store, so
         // looking the path up would find nothing if the `volumes-changed` refresh
-        // won the race. The mount watchers still speak in paths, which is the
-        // fallback.
+        // won the race. A mount watcher names the id only when the volume itself
+        // is gone; with a path alone, only panes under that path move, since the
+        // volume may still serve from another root (#1492).
         const unlistenVolumeUnmount = await onVolumeUnmounted((payload) => {
-            const volumeId = payload.volumeId ?? volumeMountedAt(volumes, payload.volumePath)?.id
-            if (volumeId) {
-                void edgeFlow.handleVolumeUnmount(volumeId)
-            }
+            void edgeFlow.handleVolumeUnmount(
+                payload.volumeId ? { volumeId: payload.volumeId } : { mountPath: payload.volumePath },
+            )
         })
         if (!mountScope.add(unlistenVolumeUnmount)) return
         await volumeRootFollow.init()
@@ -927,6 +930,11 @@
         return runCompareDirectories({ getPaneRef, getShowHiddenFiles: () => showHiddenFiles }, mode)
     }
 
+    /** Compare by content (⇧F3), `compare-by-content.ts`. */
+    export function compareByContent(): Promise<void> {
+        return runCompareByContent({ getPaneRef, getFocusedPane: () => focusedPane, getShowHiddenFiles: () => showHiddenFiles })
+    }
+
     /** Calculate folder sizes in the focused pane (⌥⇧⏎), then re-sort a size-sorted pane. */
     export async function calculateFolderSizes(): Promise<void> {
         const pane = focusedPane
@@ -1056,6 +1064,16 @@
         await paneCommands.openContextMenuAtCursor()
     }
 
+    // noinspection JSUnusedGlobalSymbols -- Used dynamically by the `nav.browseInside` handler
+    export async function browseInsideItemUnderCursor(): Promise<void> {
+        await paneCommands.browseInsideItemUnderCursor()
+    }
+
+    // noinspection JSUnusedGlobalSymbols -- Used dynamically by the `nav.openInDefaultApp` handler
+    export async function openItemUnderCursorInDefaultApp(): Promise<void> {
+        await paneCommands.openItemUnderCursorInDefaultApp()
+    }
+
     /**
      * Set sort column for a specific pane (or focused pane if not specified).
      * Used by command palette.
@@ -1138,12 +1156,6 @@
     /** The Multi-Rename Tool's target: the focused pane's listing, selected rows, and their sequence. */
     export function resolveMultiRenameTarget(): MultiRenameSelection | null {
         return paneCommands.resolveMultiRenameTarget()
-    }
-
-    // noinspection JSUnusedGlobalSymbols -- consumed by +page.svelte for Synchronize folders
-    /** Both panes' folders (and selections) as Synchronize folders' sides; `null` when a pane shows no folder. */
-    export function getSyncRoots(): SyncRoots | null {
-        return syncRootsOf({ getPaneRef }, true)
     }
 
     // noinspection JSUnusedGlobalSymbols -- consumed by the Edit tags command (open-tags.ts)

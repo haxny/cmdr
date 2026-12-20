@@ -1,1222 +1,667 @@
 {
-  "sync.dialog.title": "Synchronize folders",
-  "@sync.dialog.title": {
+  "sync.title": "Đồng bộ hóa thư mục",
+  "@sync.title": {
     "sourceHash": "1ff942e"
   },
-  "sync.dialog.close": "Close",
-  "@sync.dialog.close": {
-    "sourceHash": "7d9eb7a"
+  "sync.leftFolder": "Bên trái:",
+  "@sync.leftFolder": {
+    "sourceHash": "73f9935"
   },
-  "sync.dialog.compare": "Compare",
-  "@sync.dialog.compare": {
-    "sourceHash": "e888155"
+  "sync.rightFolder": "Bên phải:",
+  "@sync.rightFolder": {
+    "sourceHash": "28dcc06"
   },
-  "sync.dialog.compareAgain": "Compare again",
-  "@sync.dialog.compareAgain": {
-    "sourceHash": "502f6db"
-  },
-  "sync.dialog.synchronize": "Synchronize…",
-  "@sync.dialog.synchronize": {
-    "sourceHash": "39a4e73"
-  },
-  "sync.dialog.synchronizeNeedsCompare": "Compare the folders first, then review the list before you synchronize.",
-  "@sync.dialog.synchronizeNeedsCompare": {
-    "sourceHash": "9ce4882"
-  },
-  "sync.dialog.pause": "Pause",
-  "@sync.dialog.pause": {
-    "sourceHash": "858e4ba"
-  },
-  "sync.dialog.resume": "Resume",
-  "@sync.dialog.resume": {
-    "sourceHash": "d640c74"
-  },
-  "sync.dialog.stop": "Stop",
-  "@sync.dialog.stop": {
-    "sourceHash": "cae7d57"
-  },
-  "sync.dialog.stale": "The options changed since the last compare, so this list may be out of date.",
-  "@sync.dialog.stale": {
-    "sourceHash": "f302ca1"
-  },
-  "sync.dialog.staleFolders": "A synchronization changed these folders since this compare.",
-  "@sync.dialog.staleFolders": {
-    "sourceHash": "122cdad"
-  },
-  "sync.dialog.comparing": "Comparing… {leftFilesText} {leftFiles, plural, one {file} other {files}} on the left, {rightFilesText} {rightFiles, plural, one {file} other {files}} on the right",
-  "@sync.dialog.comparing": {
-    "sourceHash": "7aeda14"
-  },
-  "sync.dialog.comparingContent": "Comparing content: {doneText} of {totalText} {total, plural, one {pair} other {pairs}}",
-  "@sync.dialog.comparingContent": {
-    "sourceHash": "357b725"
-  },
-  "sync.dialog.paused": "Compare paused",
-  "@sync.dialog.paused": {
-    "sourceHash": "a352b90"
-  },
-  "sync.dialog.stopped": "Compare stopped",
-  "@sync.dialog.stopped": {
-    "sourceHash": "71cbf3a"
-  },
-  "sync.dialog.optionsNotSaved": "Synchronize folders couldn’t remember the options for these two folders, so they start from the defaults next time.",
-  "@sync.dialog.optionsNotSaved": {
-    "sourceHash": "ed2391a"
-  },
-  "sync.dialog.needsTwoFolders": "Synchronize folders needs a folder in each pane.",
-  "@sync.dialog.needsTwoFolders": {
-    "sourceHash": "21e8d4a"
-  },
-  "sync.dialog.optionsLabel": "Options",
-  "@sync.dialog.optionsLabel": {
-    "sourceHash": "d0db8b5"
-  },
-  "sync.options.left": "Left",
-  "@sync.options.left": {
-    "sourceHash": "58eb903"
-  },
-  "sync.options.right": "Right",
-  "@sync.options.right": {
-    "sourceHash": "883361d"
-  },
-  "sync.options.swap": "Swap sides",
-  "@sync.options.swap": {
+  "sync.swapSides": "Hoán đổi hai bên",
+  "@sync.swapSides": {
     "sourceHash": "f2059d5"
   },
-  "sync.options.mode": "Mode",
-  "@sync.options.mode": {
+  "sync.swapSides.tooltip": "Hoán đổi hai thư mục, để thư mục bên trái sang bên phải và ngược lại, rồi so sánh lại.",
+  "@sync.swapSides.tooltip": {
+    "sourceHash": "dc51738"
+  },
+  "sync.mode.label": "Chế độ",
+  "@sync.mode.label": {
     "sourceHash": "5e23ec6"
   },
-  "sync.options.mode.compareOnly": "Compare only",
-  "@sync.options.mode.compareOnly": {
+  "sync.mode.compareOnly": "Chỉ so sánh",
+  "@sync.mode.compareOnly": {
     "sourceHash": "4216074"
   },
-  "sync.options.mode.bothWays": "Both ways",
-  "@sync.options.mode.bothWays": {
+  "sync.mode.bothWays": "Cả hai chiều",
+  "@sync.mode.bothWays": {
     "sourceHash": "843f1d3"
   },
-  "sync.options.mode.update": "Update →",
-  "@sync.options.mode.update": {
+  "sync.mode.updateRight": "Cập nhật →",
+  "@sync.mode.updateRight": {
     "sourceHash": "3388794"
   },
-  "sync.options.mode.mirror": "Mirror →",
-  "@sync.options.mode.mirror": {
+  "sync.mode.mirrorRight": "Phản chiếu →",
+  "@sync.mode.mirrorRight": {
     "sourceHash": "69024e1"
   },
-  "sync.options.modeHint.compareOnly": "Shows what differs and changes nothing unless you set an action on a row.",
-  "@sync.options.modeHint.compareOnly": {
-    "sourceHash": "24471be"
+  "sync.mode.compareOnly.tooltip": "Hiển thị các khác biệt và không thay đổi gì.",
+  "@sync.mode.compareOnly.tooltip": {
+    "sourceHash": "cf86fef"
   },
-  "sync.options.modeHint.bothWays": "Copies missing and newer files each way. Never removes anything.",
-  "@sync.options.modeHint.bothWays": {
-    "sourceHash": "ca2cc1e"
+  "sync.mode.bothWays.tooltip": "Sao chép tệp mới hơn và tệp còn thiếu theo cả hai chiều. Không bao giờ xóa.",
+  "@sync.mode.bothWays.tooltip": {
+    "sourceHash": "195c6e6"
   },
-  "sync.options.modeHint.update": "Copies missing and newer files from left to right. Never removes anything.",
-  "@sync.options.modeHint.update": {
-    "sourceHash": "7e25750"
+  "sync.mode.updateRight.tooltip": "Sao chép tệp mới hơn và tệp còn thiếu từ trái sang phải. Không bao giờ xóa, không bao giờ thay đổi bên trái.",
+  "@sync.mode.updateRight.tooltip": {
+    "sourceHash": "3c83c1e"
   },
-  "sync.options.modeHint.mirror": "Makes the right folder match the left: copies, replaces, and removes on the right. Replaced and removed files are kept.",
-  "@sync.options.modeHint.mirror": {
-    "sourceHash": "f227db6"
+  "sync.mode.mirrorRight.tooltip": "Biến thư mục bên phải thành bản sao y hệt của bên trái, xóa những gì bên trái không có.",
+  "@sync.mode.mirrorRight.tooltip": {
+    "sourceHash": "02f320d"
   },
-  "sync.options.compareBy": "Compare by",
-  "@sync.options.compareBy": {
+  "sync.compareBy.label": "So sánh theo",
+  "@sync.compareBy.label": {
     "sourceHash": "f551d7e"
   },
-  "sync.options.compareBy.dateAndSize": "Date and size",
-  "@sync.options.compareBy.dateAndSize": {
-    "sourceHash": "bae1230"
+  "sync.compareBy.dateAndSize": "So sánh ngày+kích cỡ",
+  "@sync.compareBy.dateAndSize": {
+    "sourceHash": "57aa635"
   },
-  "sync.options.compareBy.sizeOnly": "Size only",
-  "@sync.options.compareBy.sizeOnly": {
-    "sourceHash": "e8ee9bb"
+  "sync.compareBy.sizeOnly": "So sánh kích cỡ",
+  "@sync.compareBy.sizeOnly": {
+    "sourceHash": "b8f1b93"
   },
-  "sync.options.compareBy.content": "Content",
-  "@sync.options.compareBy.content": {
-    "sourceHash": "47bd290"
+  "sync.compareBy.content": "So sánh nội dung",
+  "@sync.compareBy.content": {
+    "sourceHash": "9250f16"
   },
-  "sync.options.subfolders": "Subfolders",
-  "@sync.options.subfolders": {
+  "sync.compareBy.tooltip": "Điều kiện để hai tệp trùng tên được coi là giống nhau. So sánh ngày và kích cỡ thì nhanh; so sánh nội dung thì đọc cả hai tệp theo từng byte, nên lâu hơn.",
+  "@sync.compareBy.tooltip": {
+    "sourceHash": "911cd85"
+  },
+  "sync.subfolders": "Thư mục con",
+  "@sync.subfolders": {
     "sourceHash": "0e4012d"
   },
-  "sync.options.onlySelected": "Only selected",
-  "@sync.options.onlySelected": {
-    "sourceHash": "c1792bf"
+  "sync.subfolders.tooltip": "So sánh cả các thư mục bên trong hai thư mục, xuống tận cùng. Khi tắt, chỉ so sánh các tệp nằm trực tiếp trong đó.",
+  "@sync.subfolders.tooltip": {
+    "sourceHash": "234fe03"
   },
-  "sync.options.ignoreDate": "Ignore date",
-  "@sync.options.ignoreDate": {
-    "sourceHash": "34e0197"
+  "sync.hiddenFiles": "Tệp ẩn",
+  "@sync.hiddenFiles": {
+    "sourceHash": "866ad54"
   },
-  "sync.options.emptyFolders": "Empty folders",
-  "@sync.options.emptyFolders": {
-    "sourceHash": "d3c51b8"
+  "sync.hiddenFiles.tooltip": "So sánh cả tệp và thư mục ẩn. Khi tắt, danh sách và lần đồng bộ hóa sẽ để nguyên chúng.",
+  "@sync.hiddenFiles.tooltip": {
+    "sourceHash": "ca2e2a3"
   },
-  "sync.options.masks": "Files",
-  "@sync.options.masks": {
-    "sourceHash": "abc7e98"
+  "sync.filter.label": "Lọc",
+  "@sync.filter.label": {
+    "sourceHash": "638e249"
   },
-  "sync.options.masksPlaceholder": "All files",
-  "@sync.options.masksPlaceholder": {
-    "sourceHash": "8669569"
+  "sync.filter.tooltip": "Những tên cần so sánh. Ngăn cách các mẫu bằng dấu phẩy, và bắt đầu một mẫu bằng ! để loại các tên đó ra. * khớp với một chuỗi ký tự bất kỳ, ? khớp với đúng một ký tự. Ví dụ: *.jpg, *.png, !*.tmp",
+  "@sync.filter.tooltip": {
+    "sourceHash": "b016d66"
   },
-  "sync.options.masksHint": "Masks like *.pdf *.docx. Masks after | are left out. A trailing / means a folder.",
-  "@sync.options.masksHint": {
-    "sourceHash": "25df144"
+  "sync.ignoreHourShift": "Bỏ qua chênh lệch 1 giờ",
+  "@sync.ignoreHourShift": {
+    "sourceHash": "4f8ace1"
   },
-  "sync.options.excludes": "Leave out",
-  "@sync.options.excludes": {
-    "sourceHash": "6c6f2d1"
+  "sync.ignoreHourShift.tooltip": "Dành cho ổ đĩa lưu giờ địa phương (như thẻ nhớ FAT), nơi việc đổi sang hay thôi giờ mùa hè làm mọi tệp lệch đi một giờ.",
+  "@sync.ignoreHourShift.tooltip": {
+    "sourceHash": "346a649"
   },
-  "sync.options.excludesHint": "Names never compared, separated by ;. A trailing / means a folder.",
-  "@sync.options.excludesHint": {
-    "sourceHash": "66bc91d"
+  "sync.timeOffset": "Độ lệch đồng hồ bên phải",
+  "@sync.timeOffset": {
+    "sourceHash": "2a30b08"
   },
-  "sync.filters.label": "Show",
-  "@sync.filters.label": {
+  "sync.timeOffset.unit": "giờ",
+  "@sync.timeOffset.unit": {
+    "sourceHash": "aaa9402"
+  },
+  "sync.refresh": "Làm mới",
+  "@sync.refresh": {
+    "sourceHash": "0e91610"
+  },
+  "sync.refresh.tooltip": "Đọc lại cả hai thư mục và so sánh lại từ đầu, để nắm được các thay đổi từ lúc đó.",
+  "@sync.refresh.tooltip": {
+    "sourceHash": "6d34d45"
+  },
+  "sync.stop": "Dừng",
+  "@sync.stop": {
+    "sourceHash": "cae7d57"
+  },
+  "sync.walk.side": "{count, plural, other {{countText} mục}}",
+  "@sync.walk.side": {
+    "sourceHash": "5fbad7e"
+  },
+  "sync.walk.progress": "Đang đọc cả hai thư mục: {leftCount} ở bên trái, {rightCount} ở bên phải",
+  "@sync.walk.progress": {
+    "sourceHash": "f0addee"
+  },
+  "sync.content.progress": "Đang so sánh nội dung: {settledText} trên {totalText} cặp",
+  "@sync.content.progress": {
+    "sourceHash": "7bb1626"
+  },
+  "sync.content.compare": "{count, plural, other {So sánh {countText} tệp theo nội dung}}",
+  "@sync.content.compare": {
+    "sourceHash": "5df7092"
+  },
+  "sync.empty.match": "Hai thư mục khớp nhau. Không có gì để đồng bộ hóa.",
+  "@sync.empty.match": {
+    "sourceHash": "1a96280"
+  },
+  "sync.empty.filtered": "Không có hàng nào khớp với các nút “Hiển thị” ở trên.",
+  "@sync.empty.filtered": {
+    "sourceHash": "2676ea7"
+  },
+  "sync.empty.bothEmpty": "Cả hai thư mục đều trống.",
+  "@sync.empty.bothEmpty": {
+    "sourceHash": "3c4ad06"
+  },
+  "sync.show.label": "Hiển thị",
+  "@sync.show.label": {
     "sourceHash": "0df6f1c"
   },
-  "sync.filters.toRight": "To the right",
-  "@sync.filters.toRight": {
-    "sourceHash": "b829675"
+  "sync.show.leftToRight": "Mới hơn ở bên trái, hoặc chỉ có ở đó",
+  "@sync.show.leftToRight": {
+    "sourceHash": "47b6d21"
   },
-  "sync.filters.equal": "Equal",
-  "@sync.filters.equal": {
-    "sourceHash": "374c252"
+  "sync.show.equal": "Giống nhau ở cả hai bên",
+  "@sync.show.equal": {
+    "sourceHash": "b85aa11"
   },
-  "sync.filters.different": "Different",
-  "@sync.filters.different": {
-    "sourceHash": "e9cdbd4"
+  "sync.show.differs": "Khác nhau, không bên nào mới hơn",
+  "@sync.show.differs": {
+    "sourceHash": "db46ae6"
   },
-  "sync.filters.toLeft": "To the left",
-  "@sync.filters.toLeft": {
-    "sourceHash": "5461597"
+  "sync.show.rightToLeft": "Mới hơn ở bên phải, hoặc chỉ có ở đó",
+  "@sync.show.rightToLeft": {
+    "sourceHash": "a869c72"
   },
-  "sync.filters.duplicates": "On both sides",
-  "@sync.filters.duplicates": {
+  "sync.show.leftToRight.tooltip": "Hiển thị hoặc ẩn các tệp mới hơn ở bên trái, hoặc chỉ có ở bên trái.",
+  "@sync.show.leftToRight.tooltip": {
+    "sourceHash": "2fa4e4c"
+  },
+  "sync.show.equal.tooltip": "Hiển thị hoặc ẩn các tệp giống nhau ở cả hai bên.",
+  "@sync.show.equal.tooltip": {
+    "sourceHash": "785cfdd"
+  },
+  "sync.show.differs.tooltip": "Hiển thị hoặc ẩn các tệp khác nhau mà không bên nào mới hơn, và các tệp không so sánh được.",
+  "@sync.show.differs.tooltip": {
+    "sourceHash": "64e326a"
+  },
+  "sync.show.rightToLeft.tooltip": "Hiển thị hoặc ẩn các tệp mới hơn ở bên phải, hoặc chỉ có ở bên phải.",
+  "@sync.show.rightToLeft.tooltip": {
+    "sourceHash": "454d2d8"
+  },
+  "sync.show.duplicates": "Có ở cả hai bên",
+  "@sync.show.duplicates": {
     "sourceHash": "4f6a5ad"
   },
-  "sync.filters.singles": "On one side",
-  "@sync.filters.singles": {
+  "sync.show.singles": "Chỉ có ở một bên",
+  "@sync.show.singles": {
     "sourceHash": "b65c16f"
   },
-  "sync.filters.unknown": "Undecided",
-  "@sync.filters.unknown": {
-    "sourceHash": "00cc364"
+  "sync.show.count": "({countText})",
+  "@sync.show.count": {
+    "sourceHash": "9ba48ef",
+    "sameAsSourceJustification": "Placeholder-only: a formatted count in parentheses; Vietnamese marks an aside with the same parentheses (macOS vi Finder writes “(^0)”)."
   },
-  "sync.filters.warningsOnly": "Warnings only",
-  "@sync.filters.warningsOnly": {
-    "sourceHash": "5dae172"
+  "sync.show.duplicates.tooltip": "Hiển thị hoặc ẩn các tệp có trong cả hai thư mục, dù khớp nhau hay không. Tắt đi để chỉ xem những gì một thư mục còn thiếu.",
+  "@sync.show.duplicates.tooltip": {
+    "sourceHash": "59d7cd9"
   },
-  "sync.filters.hiddenMark": "Some rows are hidden",
-  "@sync.filters.hiddenMark": {
-    "sourceHash": "2d6e517"
+  "sync.show.singles.tooltip": "Hiển thị hoặc ẩn các tệp chỉ có trong một trong hai thư mục. Tắt đi để chỉ so sánh các tệp mà cả hai thư mục đều có.",
+  "@sync.show.singles.tooltip": {
+    "sourceHash": "b65a703"
   },
-  "sync.grid.label": "Files in both folders",
-  "@sync.grid.label": {
-    "sourceHash": "67b70d0"
+  "sync.column.name": "Tên",
+  "@sync.column.name": {
+    "sourceHash": "dcd1d52"
   },
-  "sync.grid.col.mark": "Selected",
-  "@sync.grid.col.mark": {
-    "sourceHash": "57fd7a0"
-  },
-  "sync.grid.col.leftName": "Left name",
-  "@sync.grid.col.leftName": {
-    "sourceHash": "0af920c"
-  },
-  "sync.grid.col.rightName": "Right name",
-  "@sync.grid.col.rightName": {
-    "sourceHash": "dcb73ab"
-  },
-  "sync.grid.col.size": "Size",
-  "@sync.grid.col.size": {
+  "sync.column.size": "Kích cỡ",
+  "@sync.column.size": {
     "sourceHash": "1af8519"
   },
-  "sync.grid.col.date": "Date",
-  "@sync.grid.col.date": {
-    "sourceHash": "99c40ab"
+  "sync.column.modified": "Đã sửa đổi",
+  "@sync.column.modified": {
+    "sourceHash": "e8ce5dc"
   },
-  "sync.grid.col.leftSize": "Left size",
-  "@sync.grid.col.leftSize": {
-    "sourceHash": "7a13f1a"
+  "sync.column.side": "{side, select, left {Cột {column} bên trái} other {Cột {column} bên phải}}",
+  "@sync.column.side": {
+    "sourceHash": "dc51abe"
   },
-  "sync.grid.col.leftDate": "Left date",
-  "@sync.grid.col.leftDate": {
-    "sourceHash": "3bf8987"
-  },
-  "sync.grid.col.rightSize": "Right size",
-  "@sync.grid.col.rightSize": {
-    "sourceHash": "d845b4d"
-  },
-  "sync.grid.col.rightDate": "Right date",
-  "@sync.grid.col.rightDate": {
-    "sourceHash": "d334f12"
-  },
-  "sync.grid.col.action": "Action",
-  "@sync.grid.col.action": {
+  "sync.column.action": "Tác vụ",
+  "@sync.column.action": {
     "sourceHash": "64cff13"
   },
-  "sync.grid.folderHeading": "{path}, folder {ordinalText} of {ofText}",
-  "@sync.grid.folderHeading": {
-    "sourceHash": "f2fd750"
+  "sync.list.label": "Tệp trong cả hai thư mục",
+  "@sync.list.label": {
+    "sourceHash": "67b70d0"
   },
-  "sync.grid.empty": "No rows to show. The show buttons above may be hiding some.",
-  "@sync.grid.empty": {
-    "sourceHash": "ce62474"
-  },
-  "sync.grid.identical": "The two folders match.",
-  "@sync.grid.identical": {
-    "sourceHash": "a3b56e4"
-  },
-  "sync.grid.rung.presence": "Decided by which side has it",
-  "@sync.grid.rung.presence": {
-    "sourceHash": "3ee7ed2"
-  },
-  "sync.grid.rung.sizeAndTime": "Decided by size and date",
-  "@sync.grid.rung.sizeAndTime": {
-    "sourceHash": "c17930b"
-  },
-  "sync.grid.rung.sizeOnly": "Decided by size",
-  "@sync.grid.rung.sizeOnly": {
-    "sourceHash": "049f3f5"
-  },
-  "sync.grid.rung.content": "Decided by content",
-  "@sync.grid.rung.content": {
-    "sourceHash": "5cb12f7"
-  },
-  "sync.grid.pending": "Comparing content…",
-  "@sync.grid.pending": {
-    "sourceHash": "7ad9bb8"
-  },
-  "sync.grid.changedMark": "Changed by you",
-  "@sync.grid.changedMark": {
-    "sourceHash": "fa07d9e"
-  },
-  "sync.grid.warningMark": "Older replaces newer",
-  "@sync.grid.warningMark": {
-    "sourceHash": "2cc1863"
-  },
-  "sync.grid.spoken.folder": "folder",
-  "@sync.grid.spoken.folder": {
-    "sourceHash": "034a006"
-  },
-  "sync.grid.spoken.changedByYou": "changed by you",
-  "@sync.grid.spoken.changedByYou": {
-    "sourceHash": "596e389"
-  },
-  "sync.grid.spoken.olderReplacesNewer": "older replaces newer",
-  "@sync.grid.spoken.olderReplacesNewer": {
-    "sourceHash": "ba5af96"
-  },
-  "sync.grid.spoken.comparingContent": "comparing content",
-  "@sync.grid.spoken.comparingContent": {
-    "sourceHash": "780fcd4"
-  },
-  "sync.grid.spoken.selected": "selected",
-  "@sync.grid.spoken.selected": {
-    "sourceHash": "d7cbbb6"
-  },
-  "sync.category.label.leftOnly": "Only on the left",
-  "@sync.category.label.leftOnly": {
-    "sourceHash": "a31c61c"
-  },
-  "sync.category.spoken.leftOnly": "only on the left",
-  "@sync.category.spoken.leftOnly": {
-    "sourceHash": "2bdda3d"
-  },
-  "sync.category.label.rightOnly": "Only on the right",
-  "@sync.category.label.rightOnly": {
-    "sourceHash": "a1c7e1f"
-  },
-  "sync.category.spoken.rightOnly": "only on the right",
-  "@sync.category.spoken.rightOnly": {
-    "sourceHash": "1160a4b"
-  },
-  "sync.category.label.newerLeft": "Newer on the left",
-  "@sync.category.label.newerLeft": {
-    "sourceHash": "7d13a54"
-  },
-  "sync.category.spoken.newerLeft": "newer on the left",
-  "@sync.category.spoken.newerLeft": {
-    "sourceHash": "17ec1e6"
-  },
-  "sync.category.label.newerRight": "Newer on the right",
-  "@sync.category.label.newerRight": {
-    "sourceHash": "eea50f2"
-  },
-  "sync.category.spoken.newerRight": "newer on the right",
-  "@sync.category.spoken.newerRight": {
-    "sourceHash": "1ad1f13"
-  },
-  "sync.category.label.different": "Different",
-  "@sync.category.label.different": {
-    "sourceHash": "e9cdbd4"
-  },
-  "sync.category.spoken.different": "different",
-  "@sync.category.spoken.different": {
-    "sourceHash": "9d6f965"
-  },
-  "sync.category.label.equal": "Equal",
-  "@sync.category.label.equal": {
-    "sourceHash": "374c252"
-  },
-  "sync.category.spoken.equal": "equal",
-  "@sync.category.spoken.equal": {
-    "sourceHash": "f9d6cd1"
-  },
-  "sync.category.label.unknown": "Can’t tell which is newer",
-  "@sync.category.label.unknown": {
-    "sourceHash": "ab7d81e"
-  },
-  "sync.category.spoken.unknown": "can’t tell which is newer",
-  "@sync.category.spoken.unknown": {
-    "sourceHash": "ffaf24f"
-  },
-  "sync.category.label.typeClash": "A file on one side, a folder on the other",
-  "@sync.category.label.typeClash": {
-    "sourceHash": "9d5669e"
-  },
-  "sync.category.spoken.typeClash": "a file on one side and a folder on the other",
-  "@sync.category.spoken.typeClash": {
-    "sourceHash": "b30e82d"
-  },
-  "sync.category.label.nameClash": "Two names here match one name there",
-  "@sync.category.label.nameClash": {
-    "sourceHash": "6a5f493"
-  },
-  "sync.category.spoken.nameClash": "two names here match one name there",
-  "@sync.category.spoken.nameClash": {
-    "sourceHash": "832c002"
-  },
-  "sync.category.label.unreadable": "Couldn’t be read",
-  "@sync.category.label.unreadable": {
-    "sourceHash": "d642844"
-  },
-  "sync.category.spoken.unreadable": "couldn’t be read",
-  "@sync.category.spoken.unreadable": {
-    "sourceHash": "1e9c923"
-  },
-  "sync.action.label.copyRight": "Copy to the right",
-  "@sync.action.label.copyRight": {
-    "sourceHash": "2f8fc99"
-  },
-  "sync.action.spoken.copyRight": "will be copied to the right",
-  "@sync.action.spoken.copyRight": {
-    "sourceHash": "b97219d"
-  },
-  "sync.action.label.copyLeft": "Copy to the left",
-  "@sync.action.label.copyLeft": {
-    "sourceHash": "a79b13e"
-  },
-  "sync.action.spoken.copyLeft": "will be copied to the left",
-  "@sync.action.spoken.copyLeft": {
-    "sourceHash": "60ea4cc"
-  },
-  "sync.action.label.removeRight": "Remove on the right",
-  "@sync.action.label.removeRight": {
-    "sourceHash": "d679378"
-  },
-  "sync.action.spoken.removeRight": "will be removed on the right",
-  "@sync.action.spoken.removeRight": {
-    "sourceHash": "2c32807"
-  },
-  "sync.action.label.removeLeft": "Remove on the left",
-  "@sync.action.label.removeLeft": {
-    "sourceHash": "fdabad9"
-  },
-  "sync.action.spoken.removeLeft": "will be removed on the left",
-  "@sync.action.spoken.removeLeft": {
-    "sourceHash": "71eadb4"
-  },
-  "sync.action.label.equal": "Nothing to do",
-  "@sync.action.label.equal": {
+  "sync.action.nothing": "Không có gì để làm",
+  "@sync.action.nothing": {
     "sourceHash": "a288a34"
   },
-  "sync.action.spoken.equal": "nothing to do",
-  "@sync.action.spoken.equal": {
-    "sourceHash": "86fcff1"
+  "sync.action.copyToRight": "Sao chép sang phải",
+  "@sync.action.copyToRight": {
+    "sourceHash": "2f8fc99"
   },
-  "sync.action.label.skip": "Skip",
-  "@sync.action.label.skip": {
+  "sync.action.copyToLeft": "Sao chép sang trái",
+  "@sync.action.copyToLeft": {
+    "sourceHash": "a79b13e"
+  },
+  "sync.action.deleteLeft": "Xóa ở bên trái",
+  "@sync.action.deleteLeft": {
+    "sourceHash": "a20cfc6"
+  },
+  "sync.action.deleteRight": "Xóa ở bên phải",
+  "@sync.action.deleteRight": {
+    "sourceHash": "305015c"
+  },
+  "sync.action.skip": "Bỏ qua",
+  "@sync.action.skip": {
     "sourceHash": "28d0359"
   },
-  "sync.action.spoken.skip": "skipped",
-  "@sync.action.spoken.skip": {
-    "sourceHash": "389595a"
+  "sync.action.undecided": "Chưa quyết định",
+  "@sync.action.undecided": {
+    "sourceHash": "4fb8e6b"
   },
-  "sync.action.label.undecided": "Undecided",
-  "@sync.action.label.undecided": {
-    "sourceHash": "00cc364"
+  "sync.verdict.leftOnly": "Chỉ có ở bên trái",
+  "@sync.verdict.leftOnly": {
+    "sourceHash": "a31c61c"
   },
-  "sync.action.spoken.undecided": "undecided",
-  "@sync.action.spoken.undecided": {
-    "sourceHash": "06be3f2"
+  "sync.verdict.rightOnly": "Chỉ có ở bên phải",
+  "@sync.verdict.rightOnly": {
+    "sourceHash": "a1c7e1f"
   },
-  "sync.menu.label": "Row actions",
-  "@sync.menu.label": {
-    "sourceHash": "67a1892"
+  "sync.verdict.equal": "Giống nhau",
+  "@sync.verdict.equal": {
+    "sourceHash": "411a502"
   },
-  "sync.menu.selected": "On the selected rows",
-  "@sync.menu.selected": {
-    "sourceHash": "b17411a"
+  "sync.verdict.leftNewer": "Mới hơn ở bên trái",
+  "@sync.verdict.leftNewer": {
+    "sourceHash": "7d13a54"
   },
-  "sync.menu.row": "On this row",
-  "@sync.menu.row": {
-    "sourceHash": "f2cd6c0"
+  "sync.verdict.rightNewer": "Mới hơn ở bên phải",
+  "@sync.verdict.rightNewer": {
+    "sourceHash": "eea50f2"
   },
-  "sync.menu.defaultDirection": "Default direction",
-  "@sync.menu.defaultDirection": {
-    "sourceHash": "7c12a68"
+  "sync.verdict.differs": "Khác nhau",
+  "@sync.verdict.differs": {
+    "sourceHash": "e9cdbd4"
   },
-  "sync.menu.reverse": "Reverse direction",
-  "@sync.menu.reverse": {
-    "sourceHash": "f812330"
+  "sync.verdict.typeConflict": "Một bên là tệp, bên kia là thư mục",
+  "@sync.verdict.typeConflict": {
+    "sourceHash": "9d5669e"
   },
-  "sync.menu.toggleSkip": "Skip or restore",
-  "@sync.menu.toggleSkip": {
-    "sourceHash": "9e09193"
+  "sync.verdict.unknown": "Không so sánh được",
+  "@sync.verdict.unknown": {
+    "sourceHash": "e7809e6"
   },
-  "sync.menu.compareContent": "Compare by content",
-  "@sync.menu.compareContent": {
-    "sourceHash": "91f9b27"
+  "sync.verdict.contentPending": "Chưa so sánh nội dung",
+  "@sync.verdict.contentPending": {
+    "sourceHash": "6546835"
   },
-  "sync.menu.viewLeft": "View left file",
-  "@sync.menu.viewLeft": {
-    "sourceHash": "c9d88fd"
+  "sync.row.changed": "Bạn đã thay đổi mục này",
+  "@sync.row.changed": {
+    "sourceHash": "cb33d35"
   },
-  "sync.menu.viewRight": "View right file",
-  "@sync.menu.viewRight": {
-    "sourceHash": "a69abe3"
+  "sync.row.selected": "Đã chọn",
+  "@sync.row.selected": {
+    "sourceHash": "57fd7a0"
   },
-  "sync.menu.editLeft": "Edit left file",
-  "@sync.menu.editLeft": {
-    "sourceHash": "d1a74ef"
+  "sync.row.holdsUnlisted": "Thư mục này chứa các mục mà danh sách không hiển thị, nên lần đồng bộ hóa sẽ giữ lại nó",
+  "@sync.row.holdsUnlisted": {
+    "sourceHash": "8fac453"
   },
-  "sync.menu.editRight": "Edit right file",
-  "@sync.menu.editRight": {
-    "sourceHash": "a70a502"
+  "sync.refusal.compareOnly": "“Chỉ so sánh” không thay đổi gì. Hãy chọn chế độ khác để sao chép hoặc xóa.",
+  "@sync.refusal.compareOnly": {
+    "sourceHash": "ed9ef4e"
   },
-  "sync.menu.quickLook": "Quick Look",
-  "@sync.menu.quickLook": {
-    "sourceHash": "371e342"
+  "sync.refusal.noEntry": "Không có gì ở bên {side, select, left {trái} other {phải}} để xử lý.",
+  "@sync.refusal.noEntry": {
+    "sourceHash": "8859a7a"
   },
-  "sync.menu.copyRows": "Copy rows as text",
-  "@sync.menu.copyRows": {
-    "sourceHash": "dfb526c"
+  "sync.refusal.unknownEntry": "Không so sánh được hàng này, nên không thể xóa.",
+  "@sync.refusal.unknownEntry": {
+    "sourceHash": "16369b6"
   },
-  "sync.refusal.illegalForMode": "{action} isn’t possible in this mode.",
-  "@sync.refusal.illegalForMode": {
-    "sourceHash": "4299b36"
+  "sync.refusal.notAChoice": "Hãy chọn một chiều, bỏ qua hoặc xóa.",
+  "@sync.refusal.notAChoice": {
+    "sourceHash": "2c0f885"
   },
-  "sync.refusal.illegalForCategory": "{action} isn’t possible for this row.",
-  "@sync.refusal.illegalForCategory": {
-    "sourceHash": "f4effb6"
+  "sync.row.changeAction": "Đổi tác vụ, hiện tại: {action}",
+  "@sync.row.changeAction": {
+    "sourceHash": "afb2489"
   },
-  "sync.refusal.nothingOnLeft": "There’s nothing on the left to copy.",
-  "@sync.refusal.nothingOnLeft": {
-    "sourceHash": "212b175"
+  "sync.row.clickToChange": "Bấm để thay đổi",
+  "@sync.row.clickToChange": {
+    "sourceHash": "6301439"
   },
-  "sync.refusal.nothingOnRight": "There’s nothing on the right to copy.",
-  "@sync.refusal.nothingOnRight": {
-    "sourceHash": "c59909f"
+  "sync.row.clickToChoose": "Bấm để chọn chiều",
+  "@sync.row.clickToChoose": {
+    "sourceHash": "c83e078"
   },
-  "sync.refusal.sideReadOnlyLeft": "The left side takes no changes.",
-  "@sync.refusal.sideReadOnlyLeft": {
-    "sourceHash": "d59aec5"
+  "sync.undecided.noClearWinner": "Hai tệp khác nhau, và không rõ nên giữ tệp nào",
+  "@sync.undecided.noClearWinner": {
+    "sourceHash": "6920819"
   },
-  "sync.refusal.sideReadOnlyRight": "The right side takes no changes.",
-  "@sync.refusal.sideReadOnlyRight": {
-    "sourceHash": "0f75aed"
+  "sync.undecided.rightIsNewer": "Tệp bên phải mới hơn, nên sao chép sẽ thay thế nó bằng một tệp cũ hơn",
+  "@sync.undecided.rightIsNewer": {
+    "sourceHash": "792322d"
   },
-  "sync.refusal.noRow": "Move the cursor to a file or folder row first.",
-  "@sync.refusal.noRow": {
-    "sourceHash": "b48d716"
+  "sync.undecided.notComparedYet": "Chưa so sánh nội dung của hai tệp",
+  "@sync.undecided.notComparedYet": {
+    "sourceHash": "3da3e93"
   },
-  "sync.refusal.noFile": "There’s no file on that side.",
-  "@sync.refusal.noFile": {
-    "sourceHash": "cac9e8b"
+  "sync.undecided.detailsMissing": "Thiếu ngày hoặc kích cỡ, nên Cmdr không biết tệp nào mới hơn",
+  "@sync.undecided.detailsMissing": {
+    "sourceHash": "8ee456e"
   },
-  "sync.refusal.notAFile": "Only a file can be opened, not a folder.",
-  "@sync.refusal.notAFile": {
-    "sourceHash": "1d3051a"
+  "sync.undecided.kindsDiffer": "Một bên là tệp, bên kia là thư mục, nên Cmdr không biết nên giữ bên nào",
+  "@sync.undecided.kindsDiffer": {
+    "sourceHash": "a9d7f86"
   },
-  "sync.refusal.quickLookUnavailable": "Quick Look works only for files on this Mac.",
-  "@sync.refusal.quickLookUnavailable": {
-    "sourceHash": "3bd6997"
+  "sync.undecided.insideKindsDiffer": "Thư mục phía trên là một tệp ở bên kia, nên hãy quyết định hàng đó trước",
+  "@sync.undecided.insideKindsDiffer": {
+    "sourceHash": "1c0beab"
   },
-  "sync.skipped.illegalForMode": "{countText} {count, plural, one {row wasn’t} other {rows weren’t}} changed: {action} isn’t possible in this mode.",
-  "@sync.skipped.illegalForMode": {
-    "sourceHash": "7eb1dbd"
+  "sync.undecided.folderNotRead": "Không đọc được một thư mục ở đây, nên Cmdr không thấy bên trong có gì",
+  "@sync.undecided.folderNotRead": {
+    "sourceHash": "465c622"
   },
-  "sync.skipped.illegalForCategory": "{countText} {count, plural, one {row wasn’t} other {rows weren’t}} changed: {action} isn’t possible for {count, plural, one {that row} other {those rows}}.",
-  "@sync.skipped.illegalForCategory": {
-    "sourceHash": "a78ce68"
+  "sync.undecided.contentUnreadable": "Không đọc được một trong hai tệp để so sánh",
+  "@sync.undecided.contentUnreadable": {
+    "sourceHash": "ac25292"
   },
-  "sync.skipped.nothingOnLeft": "{countText} {count, plural, one {row wasn’t} other {rows weren’t}} changed: there’s nothing on the left to copy.",
-  "@sync.skipped.nothingOnLeft": {
-    "sourceHash": "d5943c6"
+  "sync.problem.volumeNotFound": "Ổ đĩa của thư mục bên {side, select, left {trái} other {phải}} không còn kết nối nữa.",
+  "@sync.problem.volumeNotFound": {
+    "sourceHash": "f86ad44"
   },
-  "sync.skipped.nothingOnRight": "{countText} {count, plural, one {row wasn’t} other {rows weren’t}} changed: there’s nothing on the right to copy.",
-  "@sync.skipped.nothingOnRight": {
-    "sourceHash": "33fd9ae"
+  "sync.problem.rootUnreadable": "Cmdr không đọc được thư mục bên {side, select, left {trái} other {phải}}. Hãy kiểm tra xem thư mục có còn tồn tại không và bạn có quyền truy cập không.",
+  "@sync.problem.rootUnreadable": {
+    "sourceHash": "c84c089"
   },
-  "sync.skipped.sideReadOnlyLeft": "{countText} {count, plural, one {row wasn’t} other {rows weren’t}} changed: the left side takes no changes.",
-  "@sync.skipped.sideReadOnlyLeft": {
-    "sourceHash": "c0d8aca"
+  "sync.problem.invalidPath": "Thư mục bên {side, select, left {trái} other {phải}} không phải là thư mục Cmdr đọc được.",
+  "@sync.problem.invalidPath": {
+    "sourceHash": "3c28a24"
   },
-  "sync.skipped.sideReadOnlyRight": "{countText} {count, plural, one {row wasn’t} other {rows weren’t}} changed: the right side takes no changes.",
-  "@sync.skipped.sideReadOnlyRight": {
-    "sourceHash": "2acb0e2"
+  "sync.problem.tooLarge": "Thư mục bên {side, select, left {trái} other {phải}} chứa nhiều hơn mức một lần so sánh xử lý được. Hãy chọn một thư mục nhỏ hơn.",
+  "@sync.problem.tooLarge": {
+    "sourceHash": "4a0ada9"
   },
-  "sync.skipped.cantReverse": "{countText} {count, plural, one {row wasn’t} other {rows weren’t}} changed: only a copy between two existing files, or a removal, can be reversed.",
-  "@sync.skipped.cantReverse": {
-    "sourceHash": "c1b8d39"
+  "sync.problem.ended": "Lần so sánh này đã kết thúc. Hãy so sánh lại để bắt đầu lại từ đầu.",
+  "@sync.problem.ended": {
+    "sourceHash": "83b5cc7"
   },
-  "sync.skipped.nothingToToggle": "{countText} {count, plural, one {row wasn’t} other {rows weren’t}} changed: there was no action to skip or restore.",
-  "@sync.skipped.nothingToToggle": {
-    "sourceHash": "22d2691"
+  "sync.problem.busy": "Vẫn đang so sánh. Hãy chờ một lát, hoặc bấm “Dừng” trước.",
+  "@sync.problem.busy": {
+    "sourceHash": "7ec27e4"
   },
-  "sync.skipped.hidden": "{countText} hidden {count, plural, one {row wasn’t} other {rows weren’t}} changed.",
-  "@sync.skipped.hidden": {
-    "sourceHash": "b87676c"
+  "sync.problem.cancelled": "Đã dừng. Hãy so sánh lại để so sánh cho xong.",
+  "@sync.problem.cancelled": {
+    "sourceHash": "1bfec35"
   },
-  "sync.summary.label": "Summary",
-  "@sync.summary.label": {
-    "sourceHash": "8e76a94"
+  "sync.problem.setAsideFolder": "Cmdr giữ các tệp được để riêng trong thư mục này, nên lần đồng bộ hóa không bao giờ đụng tới nó.",
+  "@sync.problem.setAsideFolder": {
+    "sourceHash": "0e2f315"
   },
-  "sync.summary.toRight": "To the right: {filesText} {files, plural, one {file} other {files}}, {size}",
-  "@sync.summary.toRight": {
-    "sourceHash": "febef53"
+  "sync.problem.nothingToDo": "Không có gì để đồng bộ hóa: mọi hàng đều giống nhau hoặc đã bỏ qua.",
+  "@sync.problem.nothingToDo": {
+    "sourceHash": "3a8485e"
   },
-  "sync.summary.toLeft": "To the left: {filesText} {files, plural, one {file} other {files}}, {size}",
-  "@sync.summary.toLeft": {
-    "sourceHash": "d6450e4"
+  "sync.problem.couldntStart": "Không bắt đầu được lần chạy. Hãy thử lại sau giây lát.",
+  "@sync.problem.couldntStart": {
+    "sourceHash": "43d905b"
   },
-  "sync.summary.removeRight": "{countText} to remove on the right",
-  "@sync.summary.removeRight": {
-    "sourceHash": "6dc7467"
+  "sync.problem.internal": "Có gì đó không ổn khi so sánh. Hãy thử so sánh lại.",
+  "@sync.problem.internal": {
+    "sourceHash": "2de0bc9"
   },
-  "sync.summary.removeLeft": "{countText} to remove on the left",
-  "@sync.summary.removeLeft": {
-    "sourceHash": "bc7a9bd"
+  "sync.problem.staleRows": "Danh sách đã thay đổi trong lúc đang áp dụng, nên Cmdr dừng ở đó. Hãy kiểm tra các hàng rồi thử lại.",
+  "@sync.problem.staleRows": {
+    "sourceHash": "5f71950"
   },
-  "sync.summary.equal": "{countText} equal",
-  "@sync.summary.equal": {
-    "sourceHash": "ba1cdb1"
+  "sync.problem.rootsOverlap": "Một thư mục nằm bên trong thư mục kia, nên không có gì để so sánh. Hãy chọn hai thư mục riêng biệt.",
+  "@sync.problem.rootsOverlap": {
+    "sourceHash": "1bb172a"
   },
-  "sync.summary.different": "{countText} different",
-  "@sync.summary.different": {
-    "sourceHash": "ed162b7"
+  "sync.problem.reviewChanged": "Có gì đó đã thay đổi kể từ lúc bạn mở bước xem lại này. Đây là kết quả hiện tại; hãy kiểm tra rồi bắt đầu lại.",
+  "@sync.problem.reviewChanged": {
+    "sourceHash": "acaa231"
   },
-  "sync.summary.uniqueLeft": "{countText} only on the left",
-  "@sync.summary.uniqueLeft": {
-    "sourceHash": "9e9f562"
+  "sync.summary.copies": "{count, plural, other {{countText} cần sao chép}}",
+  "@sync.summary.copies": {
+    "sourceHash": "2e72c6d"
   },
-  "sync.summary.uniqueRight": "{countText} only on the right",
-  "@sync.summary.uniqueRight": {
-    "sourceHash": "117953a"
+  "sync.summary.deletes": "{count, plural, other {{countText} cần xóa}}",
+  "@sync.summary.deletes": {
+    "sourceHash": "e2ae18f"
   },
-  "sync.summary.undecided": "{countText} undecided",
+  "sync.summary.undecided": "{count, plural, other {{countText} chưa quyết định}}",
   "@sync.summary.undecided": {
-    "sourceHash": "6f9b86d"
+    "sourceHash": "04e11f3"
   },
-  "sync.summary.skipped": "{countText} skipped",
-  "@sync.summary.skipped": {
-    "sourceHash": "6a15f48"
+  "sync.summary.nothing": "Không có gì để làm",
+  "@sync.summary.nothing": {
+    "sourceHash": "a288a34"
   },
-  "sync.summary.notComparable": "{countText} not comparable",
-  "@sync.summary.notComparable": {
-    "sourceHash": "1eaadfa"
-  },
-  "sync.summary.changedByYou": "{countText} changed by you",
-  "@sync.summary.changedByYou": {
-    "sourceHash": "ac9dbe6"
-  },
-  "sync.summary.hiddenActions": "{countText} hidden {count, plural, one {action} other {actions}}",
-  "@sync.summary.hiddenActions": {
-    "sourceHash": "0a3d807"
-  },
-  "sync.summary.warnings": "{countText} older {count, plural, one {file replaces a newer one} other {files replace newer ones}}",
-  "@sync.summary.warnings": {
-    "sourceHash": "c73c6e3"
-  },
-  "sync.summary.guard.maxRemoveLeft": "Mirror would remove {percentText} of the left side: held until you confirm.",
-  "@sync.summary.guard.maxRemoveLeft": {
-    "sourceHash": "9a1d36e"
-  },
-  "sync.summary.guard.maxRemoveRight": "Mirror would remove {percentText} of the right side: held until you confirm.",
-  "@sync.summary.guard.maxRemoveRight": {
-    "sourceHash": "3791713"
-  },
-  "sync.summary.guard.emptyRootLeft": "The left folder is empty: removals are held, and copies into it wait for your OK.",
-  "@sync.summary.guard.emptyRootLeft": {
-    "sourceHash": "79e52f9"
-  },
-  "sync.summary.guard.emptyRootRight": "The right folder is empty: removals are held, and copies into it wait for your OK.",
-  "@sync.summary.guard.emptyRootRight": {
-    "sourceHash": "9c70bae"
-  },
-  "sync.summary.guard.sentinelMissingLeft": "The check file from Settings is missing on the left, so nothing runs.",
-  "@sync.summary.guard.sentinelMissingLeft": {
-    "sourceHash": "ffcd175"
-  },
-  "sync.summary.guard.sentinelMissingRight": "The check file from Settings is missing on the right, so nothing runs.",
-  "@sync.summary.guard.sentinelMissingRight": {
-    "sourceHash": "38f3312"
-  },
-  "sync.summary.skew": "Most times on the right differ from the left by {secondsText} {seconds, plural, one {second} other {seconds}}. A clock may be off.",
-  "@sync.summary.skew": {
-    "sourceHash": "06306cc"
-  },
-  "sync.error.noSuchSession": "This comparison was closed. Compare again.",
-  "@sync.error.noSuchSession": {
-    "sourceHash": "60d4518"
-  },
-  "sync.error.noSuchItem": "That row isn’t in the list anymore. Compare again.",
-  "@sync.error.noSuchItem": {
-    "sourceHash": "c1ab646"
-  },
-  "sync.error.notCompared": "Nothing is compared yet. Press Compare.",
-  "@sync.error.notCompared": {
-    "sourceHash": "f246639"
-  },
-  "sync.error.volumeNotConnectedLeft": "The left folder’s drive or server isn’t connected. Connect it, then compare again.",
-  "@sync.error.volumeNotConnectedLeft": {
-    "sourceHash": "2840f67"
-  },
-  "sync.error.volumeNotConnectedRight": "The right folder’s drive or server isn’t connected. Connect it, then compare again.",
-  "@sync.error.volumeNotConnectedRight": {
-    "sourceHash": "ae98d41"
-  },
-  "sync.error.rootUnreachableLeft": "The left folder can’t be opened. It may be on a drive that isn’t mounted.",
-  "@sync.error.rootUnreachableLeft": {
-    "sourceHash": "063f078"
-  },
-  "sync.error.rootUnreachableRight": "The right folder can’t be opened. It may be on a drive that isn’t mounted.",
-  "@sync.error.rootUnreachableRight": {
-    "sourceHash": "f738917"
-  },
-  "sync.error.badPathLeft": "The left folder’s path can’t be used.",
-  "@sync.error.badPathLeft": {
-    "sourceHash": "e999afa"
-  },
-  "sync.error.badPathRight": "The right folder’s path can’t be used.",
-  "@sync.error.badPathRight": {
-    "sourceHash": "604ed0c"
-  },
-  "sync.error.sameFolder": "Both sides show the same folder. Open two different folders.",
-  "@sync.error.sameFolder": {
-    "sourceHash": "95aa96b"
-  },
-  "sync.error.nestedLeft": "The right folder is inside the left one. Open two folders apart from each other.",
-  "@sync.error.nestedLeft": {
-    "sourceHash": "821516b"
-  },
-  "sync.error.nestedRight": "The left folder is inside the right one. Open two folders apart from each other.",
-  "@sync.error.nestedRight": {
-    "sourceHash": "c503a70"
-  },
-  "sync.error.maskEmpty": "One of the masks is empty. Check for a | or a ; with nothing after it.",
-  "@sync.error.maskEmpty": {
-    "sourceHash": "cbfdcb6"
-  },
-  "sync.error.maskQuote": "A quote in the masks never closes.",
-  "@sync.error.maskQuote": {
-    "sourceHash": "7346bec"
-  },
-  "sync.error.maskSecondBar": "The masks have more than one |. Put every mask to leave out after one |.",
-  "@sync.error.maskSecondBar": {
-    "sourceHash": "958ad3e"
-  },
-  "sync.error.badSettings": "A Synchronize folders setting is out of range. Check it in Settings.",
-  "@sync.error.badSettings": {
-    "sourceHash": "598edeb"
-  },
-  "sync.error.keepFolderUnreadable": "The versions folder from Settings doesn’t answer, so Cmdr can’t check that it lies outside these folders.",
-  "@sync.error.keepFolderUnreadable": {
-    "sourceHash": "6ead151"
-  },
-  "sync.error.keep": "The versions folder from Settings can’t be used for these folders.",
-  "@sync.error.keep": {
-    "sourceHash": "9d1a597"
-  },
-  "sync.error.sideReadOnlyLeft": "The left side takes no changes, and this mode would write there.",
-  "@sync.error.sideReadOnlyLeft": {
-    "sourceHash": "361b241"
-  },
-  "sync.error.sideReadOnlyRight": "The right side takes no changes, and this mode would write there.",
-  "@sync.error.sideReadOnlyRight": {
-    "sourceHash": "b409e94"
-  },
-  "sync.error.staleSelectionLeft": "The selection in the left pane changed. Turn off Only selected, or close and open Synchronize folders again.",
-  "@sync.error.staleSelectionLeft": {
-    "sourceHash": "edbd297"
-  },
-  "sync.error.staleSelectionRight": "The selection in the right pane changed. Turn off Only selected, or close and open Synchronize folders again.",
-  "@sync.error.staleSelectionRight": {
-    "sourceHash": "8f11178"
-  },
-  "sync.error.compareRunning": "A compare is still running. Wait for it, or stop it.",
-  "@sync.error.compareRunning": {
-    "sourceHash": "dceba22"
-  },
-  "sync.error.runInProgress": "A synchronization is running for these folders. Wait for it to finish.",
-  "@sync.error.runInProgress": {
-    "sourceHash": "72fbbc0"
-  },
-  "sync.error.planChanged": "The list changed since you reviewed it. Review it again.",
-  "@sync.error.planChanged": {
-    "sourceHash": "72ca309"
-  },
-  "sync.error.staleCompare": "A synchronization changed these folders. Compare again.",
-  "@sync.error.staleCompare": {
-    "sourceHash": "4706b22"
-  },
-  "sync.error.notContentComparable": "Only two files of the same size can be compared by content.",
-  "@sync.error.notContentComparable": {
-    "sourceHash": "2bb60e9"
-  },
-  "sync.error.notInstalled": "Cmdr is still starting. Try again in a moment.",
-  "@sync.error.notInstalled": {
-    "sourceHash": "d9d58dc"
-  },
-  "sync.error.unexpected": "Something went wrong. Try again, and if it keeps happening, send an error report from the Help menu.",
-  "@sync.error.unexpected": {
-    "sourceHash": "149c6a5"
-  },
-  "sync.confirm.title": "Synchronize these changes?",
-  "@sync.confirm.title": {
-    "sourceHash": "cbc8a73"
-  },
-  "sync.confirm.groupsLabel": "Changes to run",
-  "@sync.confirm.groupsLabel": {
-    "sourceHash": "79bf11c"
-  },
-  "sync.confirm.group.copyRight": "Copy to the right: {filesText} new {files, plural, one {file} other {files}}, {size}",
-  "@sync.confirm.group.copyRight": {
-    "sourceHash": "dc27d61"
-  },
-  "sync.confirm.group.replaceRight": "Replace on the right: {filesText} {files, plural, one {file} other {files}}, {size}",
-  "@sync.confirm.group.replaceRight": {
-    "sourceHash": "8087763"
-  },
-  "sync.confirm.group.removeRight": "Remove on the right: {filesText} {files, plural, one {file} other {files}}, {size}",
-  "@sync.confirm.group.removeRight": {
-    "sourceHash": "dd9ca58"
-  },
-  "sync.confirm.group.copyLeft": "Copy to the left: {filesText} new {files, plural, one {file} other {files}}, {size}",
-  "@sync.confirm.group.copyLeft": {
-    "sourceHash": "d7631f2"
-  },
-  "sync.confirm.group.replaceLeft": "Replace on the left: {filesText} {files, plural, one {file} other {files}}, {size}",
-  "@sync.confirm.group.replaceLeft": {
-    "sourceHash": "c98fed7"
-  },
-  "sync.confirm.group.removeLeft": "Remove on the left: {filesText} {files, plural, one {file} other {files}}, {size}",
-  "@sync.confirm.group.removeLeft": {
-    "sourceHash": "638c4d0"
-  },
-  "sync.confirm.group.copyRightRecreates": "Copy to the right instead of removing on the left: {filesText} {files, plural, one {file} other {files}}, {size}",
-  "@sync.confirm.group.copyRightRecreates": {
-    "sourceHash": "4e3a15f"
-  },
-  "sync.confirm.group.copyLeftRecreates": "Copy to the left instead of removing on the right: {filesText} {files, plural, one {file} other {files}}, {size}",
-  "@sync.confirm.group.copyLeftRecreates": {
-    "sourceHash": "b5b47bb"
-  },
-  "sync.confirm.keepTrash": "Replaced and removed files go to the Trash.",
-  "@sync.confirm.keepTrash": {
-    "sourceHash": "ddab33c"
-  },
-  "sync.confirm.keepFolder": "Replaced and removed files go to the versions folder {path}.",
-  "@sync.confirm.keepFolder": {
-    "sourceHash": "2e41ea4"
-  },
-  "sync.confirm.keepSlow": "This is slower: they move across drives.",
-  "@sync.confirm.keepSlow": {
-    "sourceHash": "c9bc9ac"
-  },
-  "sync.confirm.olderTitle": "Older replaces newer: {countText} {count, plural, one {file} other {files}}",
-  "@sync.confirm.olderTitle": {
-    "sourceHash": "9aab1a4"
-  },
-  "sync.confirm.olderBody": "Each of these files is newer than the copy that replaces it. The newer one is kept in the Trash or the versions folder, but check them before you synchronize.",
-  "@sync.confirm.olderBody": {
-    "sourceHash": "9d77caf"
-  },
-  "sync.confirm.row": "{path}: left {leftDate}, right {rightDate}",
-  "@sync.confirm.row": {
-    "sourceHash": "22c6bff"
-  },
-  "sync.confirm.noDate": "no date",
-  "@sync.confirm.noDate": {
-    "sourceHash": "89be630"
-  },
-  "sync.confirm.more": "…and {countText} more",
-  "@sync.confirm.more": {
-    "sourceHash": "a674c4d"
-  },
-  "sync.confirm.chosenUnknown": "You chose an action for {countText} {count, plural, one {row} other {rows}} marked ?, where the compare couldn’t tell which side is newer:",
-  "@sync.confirm.chosenUnknown": {
-    "sourceHash": "494bfd6"
-  },
-  "sync.confirm.hiddenActions": "{countText} hidden {count, plural, one {action} other {actions}} run too: the show-filters hide those rows, but they still synchronize.",
-  "@sync.confirm.hiddenActions": {
-    "sourceHash": "a159620"
-  },
-  "sync.confirm.skewAhead": "On most files, times on the right run {offset} ahead of the left. If that’s a clock difference, give the profile a time offset.",
-  "@sync.confirm.skewAhead": {
-    "sourceHash": "60eb712"
-  },
-  "sync.confirm.skewBehind": "On most files, times on the right run {offset} behind the left. If that’s a clock difference, give the profile a time offset.",
-  "@sync.confirm.skewBehind": {
-    "sourceHash": "9feafa9"
-  },
-  "sync.confirm.maxRemoveRight": "This removes {removalsText} of {targetText} {target, plural, one {file} other {files}} on the right, more than the limit in Settings allows. Those removals wait for Remove anyway.",
-  "@sync.confirm.maxRemoveRight": {
-    "sourceHash": "f77b5c6"
-  },
-  "sync.confirm.emptyRootRight": "The right folder is empty, so nothing beside it is removed: it may be a drive that isn’t connected.",
-  "@sync.confirm.emptyRootRight": {
-    "sourceHash": "3b17a19"
-  },
-  "sync.confirm.sentinelRight": "The check file Settings names is missing on the right, so nothing runs. It guards against a drive that isn’t connected.",
-  "@sync.confirm.sentinelRight": {
-    "sourceHash": "f72402f"
-  },
-  "sync.confirm.maxRemoveLeft": "This removes {removalsText} of {targetText} {target, plural, one {file} other {files}} on the left, more than the limit in Settings allows. Those removals wait for Remove anyway.",
-  "@sync.confirm.maxRemoveLeft": {
-    "sourceHash": "7422a17"
-  },
-  "sync.confirm.emptyRootLeft": "The left folder is empty, so nothing beside it is removed: it may be a drive that isn’t connected.",
-  "@sync.confirm.emptyRootLeft": {
-    "sourceHash": "7bd4689"
-  },
-  "sync.confirm.sentinelLeft": "The check file Settings names is missing on the left, so nothing runs. It guards against a drive that isn’t connected.",
-  "@sync.confirm.sentinelLeft": {
-    "sourceHash": "1ff2857"
-  },
-  "sync.confirm.emptyRootCopies": "Copies into it wait for Copy anyway.",
-  "@sync.confirm.emptyRootCopies": {
-    "sourceHash": "581edd1"
-  },
-  "sync.confirm.removeAnyway": "Remove anyway",
-  "@sync.confirm.removeAnyway": {
-    "sourceHash": "ec52bdc"
-  },
-  "sync.confirm.copyAnyway": "Copy anyway",
-  "@sync.confirm.copyAnyway": {
-    "sourceHash": "f794181"
-  },
-  "sync.confirm.planChanged": "The list changed since this confirmation opened. Check it again, then synchronize.",
-  "@sync.confirm.planChanged": {
-    "sourceHash": "167480c"
-  },
-  "sync.confirm.staleCompare": "A synchronization already changed these folders. Compare again before you synchronize.",
-  "@sync.confirm.staleCompare": {
-    "sourceHash": "9bb1db7"
-  },
-  "sync.confirm.enterRefused": "Press Synchronize to run this: it removes files, replaces newer ones, or needs a second yes.",
-  "@sync.confirm.enterRefused": {
-    "sourceHash": "b4aa1a7"
-  },
-  "sync.confirm.nothingTicked": "Tick at least one group to synchronize.",
-  "@sync.confirm.nothingTicked": {
-    "sourceHash": "836ee01"
-  },
-  "sync.confirm.waitRemoveAnyway": "{filesText} {files, plural, one {file waits} other {files wait}} for Remove anyway. Tick it, or untick that group.",
-  "@sync.confirm.waitRemoveAnyway": {
-    "sourceHash": "4f3d135"
-  },
-  "sync.confirm.waitCopyAnyway": "{filesText} {files, plural, one {file waits} other {files wait}} for Copy anyway. Tick it, or untick that group.",
-  "@sync.confirm.waitCopyAnyway": {
-    "sourceHash": "608524e"
-  },
-  "sync.confirm.waitRemoveAnywayRows": "Ticked rows wait for Remove anyway. Tick it, or untick that group.",
-  "@sync.confirm.waitRemoveAnywayRows": {
-    "sourceHash": "d89123d"
-  },
-  "sync.confirm.waitCopyAnywayRows": "Ticked rows wait for Copy anyway. Tick it, or untick that group.",
-  "@sync.confirm.waitCopyAnywayRows": {
-    "sourceHash": "a024ab1"
-  },
-  "sync.confirm.allHeld": "Nothing here can run: a guard holds every group.",
-  "@sync.confirm.allHeld": {
-    "sourceHash": "0102efc"
-  },
-  "sync.confirm.nothing": "Nothing to synchronize: no row copies or removes anything.",
-  "@sync.confirm.nothing": {
-    "sourceHash": "4892e37"
-  },
-  "sync.confirm.cancel": "Cancel",
-  "@sync.confirm.cancel": {
+  "sync.cancel": "Hủy",
+  "@sync.cancel": {
     "sourceHash": "19766ed"
   },
-  "sync.confirm.run": "Synchronize",
-  "@sync.confirm.run": {
-    "sourceHash": "1600a20"
+  "sync.review": "Đồng bộ hóa…",
+  "@sync.review": {
+    "sourceHash": "39a4e73"
   },
-  "sync.run.title": "Synchronizing…",
-  "@sync.run.title": {
-    "sourceHash": "6ab4fbf"
+  "sync.review.compareOnlyTip": "“Chỉ so sánh” không thay đổi gì. Hãy chọn một chế độ có sao chép để đồng bộ hóa.",
+  "@sync.review.compareOnlyTip": {
+    "sourceHash": "3409f98"
   },
-  "sync.run.progress": "{doneText} of {totalText} {total, plural, one {item} other {items}}, {bytesDone} of {bytesTotal}",
-  "@sync.run.progress": {
-    "sourceHash": "dbf979a"
+  "sync.back": "Quay lại",
+  "@sync.back": {
+    "sourceHash": "76900f1"
   },
-  "sync.run.eta": "About {duration} left",
-  "@sync.run.eta": {
-    "sourceHash": "06258eb"
+  "sync.start": "Bắt đầu",
+  "@sync.start": {
+    "sourceHash": "e4bb9f1"
   },
-  "sync.run.progressLabel": "Synchronization progress",
-  "@sync.run.progressLabel": {
-    "sourceHash": "9d1d422"
+  "sync.start.blockedTip": "Hãy xử lý những gì được liệt kê ở trên trước.",
+  "@sync.start.blockedTip": {
+    "sourceHash": "448f4fb"
   },
-  "sync.run.betweenSteps": "Pause and Cancel take effect between steps: the copy or move under way finishes first.",
-  "@sync.run.betweenSteps": {
-    "sourceHash": "60a0f02"
+  "sync.review.intro": "Chưa có gì thay đổi cho tới khi bạn bấm “Bắt đầu”.",
+  "@sync.review.intro": {
+    "sourceHash": "625e4e7"
   },
-  "sync.run.paused": "Paused. Nothing new starts until you resume; the step that was running finishes first.",
-  "@sync.run.paused": {
-    "sourceHash": "b5c61bd"
+  "sync.review.olderOverwritesNewer": "Tệp cũ hơn thay thế tệp mới hơn",
+  "@sync.review.olderOverwritesNewer": {
+    "sourceHash": "cd5bf76"
   },
-  "sync.run.pausing": "Pausing after this step…",
-  "@sync.run.pausing": {
-    "sourceHash": "acd16db"
+  "sync.review.overwrites": "Thay thế tệp ở bên kia",
+  "@sync.review.overwrites": {
+    "sourceHash": "3c03587"
   },
-  "sync.run.pause": "Pause",
-  "@sync.run.pause": {
-    "sourceHash": "858e4ba"
+  "sync.review.copiesToRight": "Sao chép sang phải",
+  "@sync.review.copiesToRight": {
+    "sourceHash": "2f8fc99"
   },
-  "sync.run.resume": "Resume",
-  "@sync.run.resume": {
-    "sourceHash": "d640c74"
+  "sync.review.copiesToLeft": "Sao chép sang trái",
+  "@sync.review.copiesToLeft": {
+    "sourceHash": "a79b13e"
   },
-  "sync.run.cancel": "Cancel",
-  "@sync.run.cancel": {
-    "sourceHash": "19766ed"
+  "sync.review.trash": "{platform, select, windows {Chuyển vào Thùng rác ở bên {side, select, left {trái} other {phải}}} other {Chuyển vào thùng rác ở bên {side, select, left {trái} other {phải}}}}",
+  "@sync.review.trash": {
+    "sourceHash": "a8e7a44"
   },
-  "sync.run.stopping": "Stopping…",
-  "@sync.run.stopping": {
-    "sourceHash": "bbe8574"
+  "sync.review.setAside": "Để riêng ở bên {side, select, left {trái} other {phải}}",
+  "@sync.review.setAside": {
+    "sourceHash": "c267357"
   },
-  "sync.result.title": "Synchronization finished",
-  "@sync.result.title": {
-    "sourceHash": "951f187"
+  "sync.review.setAsideNote": "Chúng được chuyển vào một thư mục .cmdr-sync ở bên đó, nên bạn vẫn lấy lại được.",
+  "@sync.review.setAsideNote": {
+    "sourceHash": "3af3081"
   },
-  "sync.result.titleStopped": "Synchronization stopped",
-  "@sync.result.titleStopped": {
-    "sourceHash": "abe2c24"
+  "sync.review.permanent": "Xóa vĩnh viễn ở bên {side, select, left {trái} other {phải}}",
+  "@sync.review.permanent": {
+    "sourceHash": "266404d"
   },
-  "sync.result.done": "{countText} {count, plural, one {row} other {rows}} done",
-  "@sync.result.done": {
-    "sourceHash": "bee0e61"
+  "sync.review.permanentNote": "{platform, select, windows {{count, plural, other {{countText} mục sẽ bị xóa. Thư mục đó không có Thùng rác, nên không thể lấy lại.}}} other {{count, plural, other {{countText} mục sẽ bị xóa. Thư mục đó không có thùng rác, nên không thể lấy lại.}}}}",
+  "@sync.review.permanentNote": {
+    "sourceHash": "cbfebf9"
   },
-  "sync.result.changedSinceCompare": "{countText} left alone: changed since the compare",
-  "@sync.result.changedSinceCompare": {
-    "sourceHash": "2cfa202"
+  "sync.review.undecided": "{count, plural, other {{countText} hàng chưa có chiều và sẽ giữ nguyên.}}",
+  "@sync.review.undecided": {
+    "sourceHash": "05e0364"
   },
-  "sync.result.noTrash": "{countText} left alone: that drive has no Trash, and Settings keeps replaced files only in the Trash",
-  "@sync.result.noTrash": {
-    "sourceHash": "839e3c5"
+  "sync.review.files": "{count, plural, other {{countText} tệp}}",
+  "@sync.review.files": {
+    "sourceHash": "3c08428"
   },
-  "sync.result.couldNotDo": "{countText} couldn’t be done, and nothing was lost",
-  "@sync.result.couldNotDo": {
-    "sourceHash": "5ae6b90"
+  "sync.review.folders": "{count, plural, other {{countText} thư mục}}",
+  "@sync.review.folders": {
+    "sourceHash": "3c46f04"
   },
-  "sync.result.versionsSpotTaken": "{countText} left alone: something already sits where the old file would be kept",
-  "@sync.result.versionsSpotTaken": {
-    "sourceHash": "2ddc46e"
+  "sync.review.nothing": "Không có gì để đồng bộ hóa: mọi hàng đều giống nhau hoặc đã bỏ qua.",
+  "@sync.review.nothing": {
+    "sourceHash": "3a8485e"
   },
-  "sync.result.versionsFolderUnsafe": "{countText} left alone: the way to the versions folder runs through a link or a file",
-  "@sync.result.versionsFolderUnsafe": {
-    "sourceHash": "7bd1069"
+  "sync.guard.tooManyRemovals": "Lần đồng bộ hóa này sẽ xóa {removingText} trên {totalText} mục được so sánh ở bên {side, select, left {trái} other {phải}}, vượt giới hạn {limitText}%. Hãy đổi kế hoạch, hoặc tăng giới hạn trong Cài đặt.",
+  "@sync.guard.tooManyRemovals": {
+    "sourceHash": "ec873bd"
   },
-  "sync.result.keptNotReplaced": "{countText} kept but not replaced: the old file is in the Trash or the versions folder, and its place is empty",
-  "@sync.result.keptNotReplaced": {
-    "sourceHash": "bbbdafc"
+  "sync.guard.emptySideWouldMirror": "Thư mục bên {side, select, left {trái} other {phải}} đang trống, nên việc phản chiếu nó sẽ xóa mọi thứ ở bên kia. Hãy kiểm tra xem đã kết nối đúng ổ đĩa chưa.",
+  "@sync.guard.emptySideWouldMirror": {
+    "sourceHash": "2021e78"
   },
-  "sync.result.heldAfterFailedCopy": "{countText} {count, plural, one {removal} other {removals}} held because a copy beside {count, plural, one {it} other {them}} didn’t land",
-  "@sync.result.heldAfterFailedCopy": {
-    "sourceHash": "cb58211"
+  "sync.guard.readOnlyTarget": "Không thể ghi vào thư mục bên {side, select, left {trái} other {phải}}, mà kế hoạch này lại thay đổi thư mục đó.",
+  "@sync.guard.readOnlyTarget": {
+    "sourceHash": "eba9753"
   },
-  "sync.result.heldByGuard": "{countText} {count, plural, one {row} other {rows}} held by a guard",
-  "@sync.result.heldByGuard": {
-    "sourceHash": "a452efb"
+  "sync.guard.rootInsideRoute": "Thư mục bên {side, select, left {trái} other {phải}} nằm trong {route, select, archive {một tệp nén} git {lịch sử của một kho Git} other {một bản sao lưu restic}}, nơi lần đồng bộ hóa không bao giờ ghi vào.",
+  "@sync.guard.rootInsideRoute": {
+    "sourceHash": "26c27a0"
   },
-  "sync.result.notStarted": "{countText} not reached before the run stopped",
-  "@sync.result.notStarted": {
-    "sourceHash": "2821e6e"
+  "sync.guard.rootsOverlap": "Một thư mục nằm bên trong thư mục kia, nên lần đồng bộ hóa sẽ tác động lên chính những thay đổi của nó.",
+  "@sync.guard.rootsOverlap": {
+    "sourceHash": "f4cece1"
   },
-  "sync.result.versionsFolder": "Replaced and removed files ({size}) are in {path}",
-  "@sync.result.versionsFolder": {
-    "sourceHash": "0eaf91d"
+  "sync.guard.actionOutsideMode": "{count, plural, other {{countText} hàng yêu cầu một việc mà chế độ này không bao giờ làm. Hãy so sánh lại để bắt đầu lại.}}",
+  "@sync.guard.actionOutsideMode": {
+    "sourceHash": "a2d45be"
   },
-  "sync.result.showInCmdr": "Show in Cmdr",
-  "@sync.result.showInCmdr": {
-    "sourceHash": "8390aaf"
+  "sync.warning.s3DatesAreUploadTimes": "Ngày tháng ở bên {side, select, left {trái} other {phải}} là thời điểm tải lên, nên so sánh theo ngày có thể gây nhầm. Ở đó, chỉ so sánh kích cỡ thì an toàn hơn.",
+  "@sync.warning.s3DatesAreUploadTimes": {
+    "sourceHash": "1126cc8"
   },
-  "sync.result.showInGrid": "Show in grid",
-  "@sync.result.showInGrid": {
-    "sourceHash": "f646ba9"
+  "sync.warning.unreadableFolders": "{count, plural, other {Không đọc được {countText} thư mục, nên các tệp trong đó được giữ nguyên.}}",
+  "@sync.warning.unreadableFolders": {
+    "sourceHash": "346fc2f"
   },
-  "sync.result.compareAgain": "Compare again",
-  "@sync.result.compareAgain": {
-    "sourceHash": "502f6db"
+  "sync.deviation.removes": "{count, plural, other {Các thay đổi của bạn xóa {countText} mục, trong khi bản thân {mode} không bao giờ xóa.}}",
+  "@sync.deviation.removes": {
+    "sourceHash": "a2bf6b8"
   },
-  "sync.result.notRunSelected": "{countText} {count, plural, one {row} other {rows}} that didn’t run {count, plural, one {is} other {are}} selected. Compare again to see the folders as they are now.",
-  "@sync.result.notRunSelected": {
-    "sourceHash": "b314612"
+  "sync.deviation.copiesToLeft": "{count, plural, other {Các thay đổi của bạn sao chép {countText} mục sang trái, nên bên trái cũng thay đổi.}}",
+  "@sync.deviation.copiesToLeft": {
+    "sourceHash": "de3fafb"
   },
-  "sync.profiles.title": "Profiles",
-  "@sync.profiles.title": {
-    "sourceHash": "535e52e"
+  "sync.deviation.unmirrored": "{count, plural, other {Do các thay đổi của bạn với {countText} mục, bên phải sẽ không phải là bản sao y hệt của bên trái.}}",
+  "@sync.deviation.unmirrored": {
+    "sourceHash": "f61fe6f"
   },
-  "sync.profiles.tooltip": "Saved pairs of folders and their options",
-  "@sync.profiles.tooltip": {
-    "sourceHash": "74f727c"
+  "sync.started.leftOut": "{count, plural, other {{countText} tệp đã thay đổi sau lần so sánh, nên không nằm trong lần chạy này.}}",
+  "@sync.started.leftOut": {
+    "sourceHash": "1901787"
   },
-  "sync.profiles.saved": "Saved profiles",
-  "@sync.profiles.saved": {
-    "sourceHash": "81ae667"
+  "sync.started.heldBack": "{count, plural, other {{countText} tệp không thể đặt vào chỗ đang có một thư mục bạn đã giữ lại, nên không được đưa vào.}}",
+  "@sync.started.heldBack": {
+    "sourceHash": "02303ae"
   },
-  "sync.profiles.saveAs": "Save as profile…",
-  "@sync.profiles.saveAs": {
-    "sourceHash": "ef12643"
+  "sync.noFolderInPane": "Khung {side, select, left {trái} other {phải}} không hiển thị thư mục nào, nên không có gì để đồng bộ hóa.",
+  "@sync.noFolderInPane": {
+    "sourceHash": "70faa0f"
   },
-  "sync.profiles.rename": "Rename…",
-  "@sync.profiles.rename": {
+  "sync.view.noFile": "Không có tệp nào ở bên {side, select, left {trái} other {phải}} để xem.",
+  "@sync.view.noFile": {
+    "sourceHash": "b2ecd28"
+  },
+  "sync.compareByContent.needsTwoFiles": "“So sánh theo nội dung” cần một tệp ở cả hai bên của hàng.",
+  "@sync.compareByContent.needsTwoFiles": {
+    "sourceHash": "43121bc"
+  },
+  "sync.announce.actionSet": "{count, plural, other {Đã đặt {countText} hàng thành: {action}}}",
+  "@sync.announce.actionSet": {
+    "sourceHash": "fac7e4b"
+  },
+  "sync.presets.title": "Giá trị đặt trước",
+  "@sync.presets.title": {
+    "sourceHash": "954f93f"
+  },
+  "sync.presets.edited": "{preset} (đã sửa)",
+  "@sync.presets.edited": {
+    "sourceHash": "6247d29"
+  },
+  "sync.presets.tooltip": "Tải, lưu và quản lý giá trị đặt trước",
+  "@sync.presets.tooltip": {
+    "sourceHash": "e63a28f"
+  },
+  "sync.presets.saved": "Giá trị đặt trước của bạn",
+  "@sync.presets.saved": {
+    "sourceHash": "e83f142"
+  },
+  "sync.presets.saveAs": "Lưu làm giá trị đặt trước…",
+  "@sync.presets.saveAs": {
+    "sourceHash": "da93e96"
+  },
+  "sync.presets.rename": "Đổi tên…",
+  "@sync.presets.rename": {
     "sourceHash": "6fa62b3"
   },
-  "sync.profiles.moveUp": "Move up",
-  "@sync.profiles.moveUp": {
+  "sync.presets.update": "Cập nhật theo cài đặt hiện tại",
+  "@sync.presets.update": {
+    "sourceHash": "7440a35"
+  },
+  "sync.presets.moveUp": "Đưa lên",
+  "@sync.presets.moveUp": {
     "sourceHash": "c66feb5"
   },
-  "sync.profiles.moveDown": "Move down",
-  "@sync.profiles.moveDown": {
+  "sync.presets.moveDown": "Đưa xuống",
+  "@sync.presets.moveDown": {
     "sourceHash": "40bb50d"
   },
-  "sync.profiles.delete": "Delete",
-  "@sync.profiles.delete": {
+  "sync.presets.delete": "Xóa",
+  "@sync.presets.delete": {
     "sourceHash": "e2d0a54"
   },
-  "sync.profiles.invalidRow": "{name}: {problem}",
-  "@sync.profiles.invalidRow": {
-    "sourceHash": "340be95"
+  "sync.presets.name": "Tên giá trị đặt trước",
+  "@sync.presets.name": {
+    "sourceHash": "e534a66"
   },
-  "sync.profiles.problem.emptyName": "it has no name",
-  "@sync.profiles.problem.emptyName": {
-    "sourceHash": "fb31cc6"
+  "sync.presets.saveTitle": "Lưu giá trị đặt trước",
+  "@sync.presets.saveTitle": {
+    "sourceHash": "362a137"
   },
-  "sync.profiles.problem.badMask": "its masks don’t parse",
-  "@sync.profiles.problem.badMask": {
-    "sourceHash": "d694857"
+  "sync.presets.renameTitle": "Đổi tên giá trị đặt trước",
+  "@sync.presets.renameTitle": {
+    "sourceHash": "0e7392e"
   },
-  "sync.profiles.problem.toleranceOutOfRange": "its time tolerance is out of range",
-  "@sync.profiles.problem.toleranceOutOfRange": {
-    "sourceHash": "6424bd9"
-  },
-  "sync.profiles.problem.percentOutOfRange": "its removal limit is out of range",
-  "@sync.profiles.problem.percentOutOfRange": {
-    "sourceHash": "17dcbdf"
-  },
-  "sync.profiles.problem.countOutOfRange": "its removal limit is out of range",
-  "@sync.profiles.problem.countOutOfRange": {
-    "sourceHash": "17dcbdf"
-  },
-  "sync.profiles.problem.badKeep": "its versions folder can’t be used",
-  "@sync.profiles.problem.badKeep": {
-    "sourceHash": "abb8dc7"
-  },
-  "sync.profiles.problem.unreadable": "this version of Cmdr can’t read it",
-  "@sync.profiles.problem.unreadable": {
-    "sourceHash": "ff25cc4"
-  },
-  "sync.profiles.saveTitle": "Save as profile",
-  "@sync.profiles.saveTitle": {
-    "sourceHash": "69abb4d"
-  },
-  "sync.profiles.renameTitle": "Rename profile",
-  "@sync.profiles.renameTitle": {
-    "sourceHash": "c9aaa25"
-  },
-  "sync.profiles.name": "Profile name",
-  "@sync.profiles.name": {
-    "sourceHash": "d366328"
-  },
-  "sync.profiles.restoreFilters": "Restore the show-filters when loading",
-  "@sync.profiles.restoreFilters": {
-    "sourceHash": "1838cb3"
-  },
-  "sync.profiles.save": "Save",
-  "@sync.profiles.save": {
+  "sync.presets.save": "Lưu",
+  "@sync.presets.save": {
     "sourceHash": "1509f56"
   },
-  "sync.profiles.renameConfirm": "Rename",
-  "@sync.profiles.renameConfirm": {
+  "sync.presets.renameConfirm": "Đổi tên",
+  "@sync.presets.renameConfirm": {
     "sourceHash": "3064d79"
   },
-  "sync.profiles.replace": "Replace",
-  "@sync.profiles.replace": {
+  "sync.presets.replace": "Thay thế",
+  "@sync.presets.replace": {
     "sourceHash": "95e1543"
   },
-  "sync.profiles.clash": "A profile named {name} exists. Press Replace to save over it.",
-  "@sync.profiles.clash": {
-    "sourceHash": "0a386a9"
+  "sync.presets.clash": "Đã có một giá trị đặt trước tên là “{preset}”. Thay thế?",
+  "@sync.presets.clash": {
+    "sourceHash": "7b084a2"
   },
-  "sync.profiles.listFull": "The list holds {maxText} profiles already. Delete one first.",
-  "@sync.profiles.listFull": {
-    "sourceHash": "91977f6"
-  },
-  "sync.profiles.invalid": "This profile can’t be saved: {problem}.",
-  "@sync.profiles.invalid": {
-    "sourceHash": "88aa7fc"
-  },
-  "sync.profiles.gone": "That profile changed or is gone. The list now shows what’s saved.",
-  "@sync.profiles.gone": {
-    "sourceHash": "1590042"
-  },
-  "sync.profiles.tooLarge": "This profile is too large to save. Shorten its masks or its exclude list.",
-  "@sync.profiles.tooLarge": {
-    "sourceHash": "fc540eb"
-  },
-  "sync.profiles.writeFailed": "Cmdr couldn’t write the profiles file, so this change isn’t saved.",
-  "@sync.profiles.writeFailed": {
-    "sourceHash": "8e1fc72"
-  },
-  "sync.profiles.unexpected": "That profile change didn’t go through. The log has the details.",
-  "@sync.profiles.unexpected": {
-    "sourceHash": "cf1520f"
-  },
-  "sync.dialog.usePaneFolderLeft": "Use the left pane’s folder",
-  "@sync.dialog.usePaneFolderLeft": {
-    "sourceHash": "77548e2"
-  },
-  "sync.dialog.usePaneFolderRight": "Use the right pane’s folder",
-  "@sync.dialog.usePaneFolderRight": {
-    "sourceHash": "29bee30"
-  },
-  "sync.dialog.selectRangeChanged": "The rows changed while selecting. Select them again.",
-  "@sync.dialog.selectRangeChanged": {
-    "sourceHash": "8603528"
-  },
-  "sync.dialog.runEscape": "Pause or cancel the synchronization first.",
-  "@sync.dialog.runEscape": {
-    "sourceHash": "5d72261"
-  },
-  "sync.result.versionsFolderShort": "Replaced and removed files are in {path}",
-  "@sync.result.versionsFolderShort": {
-    "sourceHash": "f7b7bbd"
-  },
-  "sync.result.foldersStay": "These folders stay; the run never removes them:",
-  "@sync.result.foldersStay": {
-    "sourceHash": "d0381b1"
-  },
-  "sync.result.emptyFolder": "{path} (empty: its copies didn’t land)",
-  "@sync.result.emptyFolder": {
-    "sourceHash": "2c384a4"
-  },
-  "sync.result.leftoverFolder": "{path} (made for kept files, couldn’t be removed again)",
-  "@sync.result.leftoverFolder": {
-    "sourceHash": "39826e3"
+  "sync.presets.listFull": "Bạn đã có {max, plural, other {# giá trị đặt trước}}, mức tối đa Cmdr giữ. Hãy xóa một cái để lưu cái này.",
+  "@sync.presets.listFull": {
+    "sourceHash": "83e7c8c"
   }
 }

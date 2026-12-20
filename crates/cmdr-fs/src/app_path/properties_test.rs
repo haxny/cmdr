@@ -1,8 +1,8 @@
 //! The properties the app path's safety rests on, over generated input: the escape is
 //! lossless and injective both ways, the canonical form is a fixed point, normalization is
 //! idempotent, the arithmetic is self-consistent, `Eq`/`Hash`/`Ord` agree with `PathBuf` on
-//! POSIX text (`Ord` except on escaped names, `bridge_unix`), and the transition bridge never
-//! changes a byte.
+//! POSIX text (`Ord` except on escaped names, `spelling_unix`), and an OS path's
+//! spelling gives back every byte.
 
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
@@ -119,36 +119,35 @@ proptest! {
         prop_assert_eq!(a == b, escape_units(&a) == escape_units(&b));
     }
 
-    /// #1310's door: `listed_text` gives back exactly what a backend listed, through either
-    /// alphabet's literal spelling and through the path door (`from_listed_text`, which the
-    /// wire's `from_literal_store` spells alike), separators and all.
+    /// #1310's per-backend door: a backend's listed path text spells through its own
+    /// alphabet and `native_text_in` gives back exactly what it listed, separators and all; the
+    /// operation log's pre-flip rows (`from_literal_store` through the volume's namer) spell
+    /// the same value.
     #[test]
-    fn listed_text_inverts_the_listing_door(names in prop::collection::vec(name().prop_filter("one name", |n| !n.is_empty() && n != "." && n != ".."), 0..4)) {
+    fn a_backends_alphabet_inverts_its_listing_door(names in prop::collection::vec(name().prop_filter("one name", |n| !n.is_empty() && n != "." && n != ".."), 0..4)) {
         let listed = format!("sftp://u@h:22/{}", names.join("/"));
         for namer in [Namer::Bytes, Namer::Units] {
-            let text = escape::literal(&listed, namer);
-            let back = listed_text(&text).map(Cow::into_owned);
+            let own = AppPathBuf::from_native_text(&listed, namer, PathFlavor::Posix).expect("an app path");
+            let back = own.native_text_in(namer).map(Cow::into_owned);
             prop_assert_eq!(back.as_deref(), Some(listed.as_str()));
+            prop_assert_eq!(&own, &AppPathBuf::from_literal_store(&listed, namer).expect("an app path"));
         }
-        let own = AppPathBuf::from_listed_text(&listed, PathFlavor::Posix).expect("an app path");
-        prop_assert_eq!(&own, &AppPathBuf::from_literal_store(&listed, Namer::HOST).expect("an app path"));
-        let back = listed_text(own.as_str()).map(Cow::into_owned);
-        prop_assert_eq!(back.as_deref(), Some(listed.as_str()));
     }
 
-    /// Fail-closed and collision-free: any app text `listed_text` answers for is one of the
-    /// two literal spellings of that answer, so two different listed names never collapse
-    /// into one server name, and the answer keeps every separator and NUL where it was (an
-    /// escape decodes to no ASCII).
+    /// Fail-closed and collision-free: for canonical app text, any answer `native_text_in`
+    /// gives is text whose literal spelling in that alphabet is the app text, so two different
+    /// app names never collapse into one server name, and the answer keeps every separator
+    /// and NUL where it was (an escape decodes to no ASCII).
     #[test]
-    fn listed_text_answers_only_a_literal_spelling(names in prop::collection::vec(name(), 0..4)) {
+    fn a_backends_alphabet_answers_only_what_it_spells(names in prop::collection::vec(name(), 0..4)) {
         let text = names.join("/");
-        if let Some(listed) = listed_text(&text) {
-            prop_assert!(
-                escape::literal(&listed, Namer::Bytes) == text || escape::literal(&listed, Namer::Units) == text,
-                "{:?} -> {:?}", text, listed
-            );
-            prop_assert_eq!(listed.matches('/').count(), text.matches('/').count());
+        if matches!(canonical_name(&text), Ok(Cow::Borrowed(_))) {
+            for namer in [Namer::Bytes, Namer::Units] {
+                if let Some(native) = escape::native_text_in(&text, namer) {
+                    prop_assert!(escape::literal(&native, namer) == text, "{:?} -> {:?}", text, native);
+                    prop_assert_eq!(native.matches('/').count(), text.matches('/').count());
+                }
+            }
         }
     }
 
@@ -227,14 +226,14 @@ proptest! {
         let flavor = if windows { PathFlavor::Windows } else { PathFlavor::Posix };
         let Ok(path) = AppPathBuf::parse(&text, flavor) else { return Ok(()) };
         if let (Some(parent), Some(file)) = (path.parent(), path.file_name()) {
-            prop_assert_eq!(parent.join(AppName::from_app_spelling(file).expect("a canonical name")).expect("it was there"), path.clone());
+            prop_assert_eq!(parent.join(AppName::from_app_spelling(file.as_str()).expect("a canonical name")).expect("it was there"), path.clone());
         } else {
             prop_assert!(path.is_root());
         }
         if let Ok(child) = AppName::from_app_spelling(&child)
             && let Ok(joined) = path.join(child) {
                 prop_assert_eq!(joined.parent(), Some(path.as_app_path()));
-                prop_assert_eq!(joined.file_name(), Some(child.as_str()));
+                prop_assert_eq!(joined.file_name().map(AppName::as_str), Some(child.as_str()));
                 prop_assert!(joined.starts_with(&path));
                 prop_assert_eq!(AppPath::from_normalized_as(joined.as_str(), flavor).map(AppPath::as_str), Ok(joined.as_str()));
             }
@@ -264,11 +263,11 @@ proptest! {
     }
 
     /// `Eq`, `Hash`, and `Ord` answer what `PathBuf` answered for the same POSIX text,
-    /// unnormalized text included (a bridge value keeps its `/a/` and `/a/./b`), so a set or
+    /// unnormalized text included (a row spelling keeps its `/a/` and `/a/./b`), so a set or
     /// map keyed on app paths dedups and sorts exactly as before.
     #[test]
     fn comparison_matches_pathbuf_on_posix_text(a in posix_text(), b in posix_text()) {
-        let (typed_a, typed_b) = (AppPath::legacy_unchecked(Path::new(&a)), AppPath::legacy_unchecked(Path::new(&b)));
+        let (typed_a, typed_b) = (AppPath::os_spelling_for_test(Path::new(&a)), AppPath::os_spelling_for_test(Path::new(&b)));
         let (std_a, std_b) = (PathBuf::from(&a), PathBuf::from(&b));
         prop_assert_eq!(typed_a == typed_b, std_a == std_b, "{:?} {:?}", a, b);
         prop_assert_eq!(typed_a.cmp(&typed_b), std_a.cmp(&std_b), "{:?} {:?}", a, b);
@@ -346,7 +345,7 @@ mod native_name_unix {
     }
 }
 
-/// On Windows, `Eq`, `Hash`, and `Ord` answer what `PathBuf` answers there, bridge text with
+/// On Windows, `Eq`, `Hash`, and `Ord` answer what `PathBuf` answers there, native text with
 /// `\`, drive and UNC prefixes, and verbatim forms included.
 #[cfg(windows)]
 mod comparison_windows {
@@ -397,7 +396,7 @@ mod comparison_windows {
             a in windows_text().prop_filter("not POSIX-kind", |t| !super::posix_kind(t)),
             b in windows_text().prop_filter("not POSIX-kind", |t| !super::posix_kind(t)),
         ) {
-            let (typed_a, typed_b) = (AppPath::legacy_unchecked(Path::new(&a)), AppPath::legacy_unchecked(Path::new(&b)));
+            let (typed_a, typed_b) = (AppPath::os_spelling_for_test(Path::new(&a)), AppPath::os_spelling_for_test(Path::new(&b)));
             let (std_a, std_b) = (PathBuf::from(&a), PathBuf::from(&b));
             prop_assert_eq!(typed_a == typed_b, std_a == std_b, "{:?} {:?}", a, b);
             prop_assert_eq!(typed_a.cmp(&typed_b), std_a.cmp(&std_b), "{:?} {:?}", a, b);
@@ -408,10 +407,11 @@ mod comparison_windows {
     }
 }
 
-/// The bridge never normalizes: `legacy_unchecked(p).as_std_legacy()` has `p`'s exact bytes.
+/// An OS path's spelling never normalizes, and the row door's inverse (`to_native_row`) gives back its
+/// exact bytes.
 /// Compared as bytes, ❌ never with `Path ==`, which ignores a trailing `/` and `.`.
 #[cfg(unix)]
-mod bridge_unix {
+mod spelling_unix {
     use std::ffi::OsStr;
     use std::os::unix::ffi::OsStrExt;
     use std::path::Path;
@@ -421,33 +421,37 @@ mod bridge_unix {
     use super::super::super::AppPath;
 
     fn byte() -> impl Strategy<Value = u8> {
-        prop_oneof![Just(b'/'), Just(b'.'), Just(b'\\'), Just(b'a'), Just(b':'), any::<u8>()]
+        prop_oneof![Just(b'/'), Just(b'.'), Just(b'\\'), Just(b'a'), Just(b':'), 1u8..=255]
     }
 
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(4_000))]
 
         #[test]
-        fn the_bridge_gives_back_every_byte(bytes in prop::collection::vec(byte(), 0..32)) {
+        fn the_spelling_gives_back_every_byte(bytes in prop::collection::vec(byte(), 0..32)) {
             let path = Path::new(OsStr::from_bytes(&bytes));
-            let bridged = AppPath::legacy_unchecked(path);
-            let back = bridged.as_std_legacy();
+            let spelled = AppPath::os_spelling_for_test(path);
+            let back = spelled.to_native_row().expect("an OS path holds no NUL");
             prop_assert_eq!(back.as_os_str().as_bytes(), &bytes[..]);
         }
     }
 
     #[test]
-    fn the_bridge_keeps_what_path_eq_would_hide() {
+    fn the_spelling_keeps_what_path_eq_would_hide() {
         for text in ["/a/", "/a/./b", "//a", "/a/../b", "a\\b", "", ".", "/x\u{10FE80}"] {
-            let bridged = AppPath::legacy_unchecked(Path::new(text));
+            let spelled = AppPath::os_spelling_for_test(Path::new(text));
             assert_eq!(
-                bridged.as_std_legacy().as_os_str().as_bytes(),
+                spelled
+                    .to_native_row()
+                    .expect("an OS path holds no NUL")
+                    .as_os_str()
+                    .as_bytes(),
                 text.as_bytes(),
                 "{text:?}"
             );
         }
         let raw = Path::new(OsStr::from_bytes(b"/d/caf\xe9"));
-        assert_eq!(AppPath::legacy_unchecked(raw).as_str(), "/d/caf\u{10FEE9}");
+        assert_eq!(AppPath::os_spelling_for_test(raw).as_str(), "/d/caf\u{10FEE9}");
     }
 
     /// Bytes for a rooted path's tail: separators, dots, plain names, the two bytes of `é`
@@ -476,7 +480,7 @@ mod bridge_unix {
         #![proptest_config(ProptestConfig::with_cases(4_000))]
 
         /// On ANY bytes, escaped names included, `Eq` and `Hash` answer what `PathBuf`
-        /// answered, so a set or map keyed on a bridged path dedups as before. `Ord` agrees
+        /// answered, so a set or map keyed on a spelled path dedups as before. `Ord` agrees
         /// only while neither side holds an escape: an escaped name (a non-UTF-8 byte, or a
         /// literal escape-alphabet code point) sorts by its escape code point, above every raw
         /// byte, where `PathBuf` sorted the raw byte (`crates/cmdr-fs/DETAILS.md` § "App paths").
@@ -487,7 +491,7 @@ mod bridge_unix {
         ) {
             let (a, b) = (rooted(&a), rooted(&b));
             let (std_a, std_b) = (Path::new(OsStr::from_bytes(&a)), Path::new(OsStr::from_bytes(&b)));
-            let (typed_a, typed_b) = (AppPath::legacy_unchecked(std_a), AppPath::legacy_unchecked(std_b));
+            let (typed_a, typed_b) = (AppPath::os_spelling_for_test(std_a), AppPath::os_spelling_for_test(std_b));
             prop_assert_eq!(typed_a == typed_b, std_a == std_b, "{:?} {:?}", std_a, std_b);
             if typed_a == typed_b {
                 prop_assert_eq!(super::hash_of(&typed_a), super::hash_of(&typed_b));
@@ -500,21 +504,21 @@ mod bridge_unix {
 
     /// The divergence, stated: a raw `0x80` byte sorts BELOW `é` (`C3 A9`) as `PathBuf`, and
     /// its escape (U+10FE80, `F4 8F BA 80` in UTF-8) sorts ABOVE it as an app path. Accepted,
-    /// not fixed (no path order is persisted); the first milestone that sorts typed paths
+    /// not fixed (no path order is persisted); the first code that sorts typed paths
     /// meets it (`crates/cmdr-fs/DETAILS.md` § "App paths").
     #[test]
     fn an_escaped_name_sorts_at_its_escape_code_point() {
         let (raw, accented) = (Path::new(OsStr::from_bytes(b"/\x80")), Path::new("/\u{e9}"));
         assert!(raw < accented, "PathBuf sorts the raw byte");
         assert!(
-            AppPath::legacy_unchecked(raw) > AppPath::legacy_unchecked(accented),
+            AppPath::os_spelling_for_test(raw) > AppPath::os_spelling_for_test(accented),
             "an app path sorts the escape"
         );
     }
 }
 
 #[cfg(windows)]
-mod bridge_windows {
+mod spelling_windows {
     use std::ffi::OsString;
     use std::os::windows::ffi::{OsStrExt, OsStringExt};
     use std::path::PathBuf;
@@ -531,7 +535,7 @@ mod bridge_windows {
             Just(u16::from(b':')),
             Just(u16::from(b'C')),
             0xD800u16..=0xDFFF,
-            any::<u16>(),
+            1u16..=u16::MAX,
         ]
     }
 
@@ -539,30 +543,35 @@ mod bridge_windows {
         #![proptest_config(ProptestConfig::with_cases(4_000))]
 
         #[test]
-        fn the_bridge_gives_back_every_unit(units in prop::collection::vec(unit(), 0..32)) {
+        fn the_spelling_gives_back_every_unit(units in prop::collection::vec(unit(), 0..32)) {
             let path = PathBuf::from(OsString::from_wide(&units));
-            let bridged = AppPath::legacy_unchecked(&path);
-            let back = bridged.as_std_legacy();
+            let spelled = AppPath::os_spelling_for_test(&path);
+            let back = spelled.to_native_row().expect("an OS path holds no NUL");
             prop_assert_eq!(back.as_os_str().encode_wide().collect::<Vec<u16>>(), units);
         }
     }
 
     #[test]
-    fn the_bridge_keeps_what_path_eq_would_hide() {
+    fn the_spelling_keeps_what_path_eq_would_hide() {
         for text in [r"C:\x\", r"C:foo", r"\\?\C:\x", "C:/a/./b", r"a\..\b", "/a/"] {
             let path = PathBuf::from(text);
-            let bridged = AppPath::legacy_unchecked(&path);
-            let units: Vec<u16> = bridged.as_std_legacy().as_os_str().encode_wide().collect();
+            let spelled = AppPath::os_spelling_for_test(&path);
+            let units: Vec<u16> = spelled
+                .to_native_row()
+                .expect("an OS path holds no NUL")
+                .as_os_str()
+                .encode_wide()
+                .collect();
             assert_eq!(units, text.encode_utf16().collect::<Vec<u16>>(), "{text:?}");
         }
     }
 }
 
-/// Typed arithmetic on a POSIX bridge value answers what `Path` answers, in release builds
-/// too (review 2's N6), so a guard written in typed arithmetic during the transition can't
+/// Typed arithmetic on a POSIX spelling answers what `Path` answers, in release builds
+/// too, so a guard written in typed arithmetic during the transition can't
 /// answer "no" where `std` said "yes".
 #[cfg(unix)]
-mod bridge_arithmetic_unix {
+mod spelling_arithmetic_unix {
     use std::path::Path;
 
     use proptest::prelude::*;
@@ -572,25 +581,31 @@ mod bridge_arithmetic_unix {
 
     proptest! {
         #[test]
-        fn a_bridge_values_arithmetic_is_paths(
+        fn a_spelled_values_arithmetic_is_paths(
             // `//`-led text included: a leading `//` is the `/` root here, as `Path` reads it.
             a in posix_text(),
             b in posix_text(),
         ) {
-            let (typed, std_path) = (AppPath::legacy_unchecked(Path::new(&a)), Path::new(&a));
-            let parent = typed.parent().map(|p| AppPath::legacy_unchecked(Path::new(p.as_str())).into_owned());
-            let std_parent = std_path.parent().map(|p| AppPath::legacy_unchecked(p).into_owned());
+            let (typed, std_path) = (AppPath::os_spelling_for_test(Path::new(&a)), Path::new(&a));
+            let parent = typed.parent().map(|p| AppPath::os_spelling_for_test(Path::new(p.as_str())).into_owned());
+            let std_parent = std_path.parent().map(|p| AppPath::os_spelling_for_test(p).into_owned());
             prop_assert_eq!(parent, std_parent, "parent of {:?}", a);
-            prop_assert_eq!(typed.file_name(), std_path.file_name().and_then(|n| n.to_str()), "file name of {:?}", a);
-            prop_assert_eq!(typed.extension(), std_path.extension().and_then(|n| n.to_str()), "extension of {:?}", a);
-            prop_assert_eq!(typed.file_stem(), std_path.file_stem().and_then(|n| n.to_str()), "stem of {:?}", a);
+            prop_assert_eq!(typed.file_name().map(AppName::as_str), std_path.file_name().and_then(|n| n.to_str()), "file name of {:?}", a);
+            // `Path`'s two splits no `AppName` holds (`tests.rs` pins them): an empty extension
+            // (`a.`) is `None`, and a `.` or `..` stem (`..x`, `...`) is the whole name, with no extension.
+            let std_name = std_path.file_name().and_then(|n| n.to_str());
+            let dot_stem = matches!(std_path.file_stem().and_then(|n| n.to_str()), Some("." | ".."));
+            let std_extension = std_path.extension().and_then(|n| n.to_str()).filter(|e| !e.is_empty() && !dot_stem);
+            let std_stem = if dot_stem { std_name } else { std_path.file_stem().and_then(|n| n.to_str()) };
+            prop_assert_eq!(typed.extension().map(AppName::as_str), std_extension, "extension of {:?}", a);
+            prop_assert_eq!(typed.file_stem().map(AppName::as_str), std_stem, "stem of {:?}", a);
             // `with_file_name` names `Path`'s place, or refuses where that place climbs.
             let name = AppName::from_app_spelling("z").expect("a name");
             let std_renamed = std_path.with_file_name("z");
             match typed.with_file_name(name) {
                 Ok(renamed) => {
                     prop_assert!(!std_renamed.components().any(|c| c == std::path::Component::ParentDir), "{:?} renamed through `..`", a);
-                    prop_assert_eq!(renamed, AppPath::legacy_unchecked(&std_renamed).into_owned(), "{:?} renamed", a);
+                    prop_assert_eq!(renamed, AppPath::os_spelling_for_test(&std_renamed).into_owned(), "{:?} renamed", a);
                 }
                 Err(refusal) => {
                     prop_assert_eq!(refusal, NotAnAppPath::DotName, "{:?}", a);
@@ -600,7 +615,7 @@ mod bridge_arithmetic_unix {
             // `..` is the one place they part: by text it can name another file, so the type
             // places a `..`-holding value under nothing.
             if !a.split('/').any(|n| n == "..") && !b.split('/').any(|n| n == "..") {
-                let ancestor = AppPath::legacy_unchecked(Path::new(&b));
+                let ancestor = AppPath::os_spelling_for_test(Path::new(&b));
                 prop_assert_eq!(typed.starts_with(&ancestor), std_path.starts_with(&b), "{:?} under {:?}", a, b);
                 if let Some(rel) = typed.strip_prefix(&ancestor) {
                     prop_assert!(RelativeAppPath::new(rel.as_str()).is_ok(), "a typed tail is canonical: {:?}", rel);
@@ -618,7 +633,7 @@ fn posix_kind(text: &str) -> bool {
 
 /// The hybrid comparison, read as either host reads it, on every OS: it stays an equivalence
 /// with a total order and an agreeing hash, whatever mix of shapes it meets (canonical
-/// values, bridge text with `\`, `//`, `.`, verbatim prefixes, schemes).
+/// values, native text with `\`, `//`, `.`, verbatim prefixes, schemes).
 mod hybrid_comparison {
     use std::cmp::Ordering;
     use std::collections::hash_map::DefaultHasher;
@@ -694,8 +709,8 @@ mod hybrid_comparison {
         #[test]
         fn the_types_comparison_is_consistent_on_this_host(a in mixed_text(), b in mixed_text()) {
             let (pa, pb) = (
-                AppPath::legacy_unchecked(std::path::Path::new(&a)),
-                AppPath::legacy_unchecked(std::path::Path::new(&b)),
+                AppPath::os_spelling_for_test(std::path::Path::new(&a)),
+                AppPath::os_spelling_for_test(std::path::Path::new(&b)),
             );
             prop_assert_eq!(pa == pb, pa.cmp(&pb) == Ordering::Equal);
             if pa == pb {

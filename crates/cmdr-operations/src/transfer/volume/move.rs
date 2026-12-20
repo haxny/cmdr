@@ -16,7 +16,7 @@
 
 use std::future::Future;
 
-use crate::summary::volume_items;
+use crate::summary::volume_items_at;
 use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -25,12 +25,12 @@ use std::time::Duration;
 use super::super::super::event_sinks::OperationEventSink;
 use super::super::super::journal;
 use super::super::super::manager;
-use super::super::super::source_binding::{ExpectedSources, retain_bound_app_sources_on};
+use super::super::super::source_binding::{ExpectedSources, retain_bound_sources_on};
 use super::super::super::target_names::TargetNames;
 use super::super::super::types::{
     VolumeCopyConfig, WriteOperationConfig, WriteOperationError, WriteOperationStartResult, WriteOperationType,
 };
-use super::super::super::wire_paths::{engine_path, engine_paths};
+use super::super::super::wire_paths::{start_key, start_native_on, start_natives};
 use cmdr_fs::app_path::AppPathBuf;
 // The same-volume rename path lives in `volume::move_same`; the dispatcher below
 // routes to its entry point.
@@ -67,20 +67,24 @@ impl crate::Operations {
         initiator: cmdr_operation_log::types::Initiator,
         expected_sources: Option<ExpectedSources>,
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
-        // The same-volume engine, the native shortcut, and the summary still take
-        // `std::path` values: the start's crossing, made once. The cross-volume
-        // engine takes the app paths.
-        let (source_natives, dest_native) = (engine_paths(&source_paths), engine_path(&dest_path));
+        let items = volume_items_at(
+            &*source_volume,
+            &source_paths,
+            config.source_kinds,
+            Some((&*dest_volume, &dest_path)),
+        );
         // Same volume: use native rename/move (instant for MTP), or copy then
-        // delete where the volume's renames copy (`move_same.rs`).
+        // delete where the volume's renames copy (`move_same.rs`). Its paths as the
+        // start trims them (`x/` names `x`, `wire_paths::start_key`).
         if Arc::ptr_eq(&source_volume, &dest_volume) {
             return self
                 .move_within_same_volume(
                     events,
                     source_volume_id,
                     source_volume,
-                    source_natives,
-                    dest_native,
+                    source_paths.iter().map(|path| start_key(path)).collect(),
+                    start_key(&dest_path),
+                    items,
                     config,
                     target_names,
                     initiator,
@@ -107,14 +111,20 @@ impl crate::Operations {
                 LogPrivate::dir_path(&dest_root)
             );
 
+            // The native engine takes `std::path` values: the start's crossing, made once
+            // (`wire_paths::start_native`), the dest anchored under its volume's root
+            // (`start_native_on`).
+            let (source_natives, absolute_dest) = (
+                start_natives(&source_paths)?,
+                start_native_on(dest_volume.as_ref(), &dest_path)?,
+            );
             let absolute_sources: Vec<PathBuf> = source_natives
                 .iter()
                 .map(|p| super::on_local_root(&src_root, p))
                 .collect();
-            // Anchored, not joined: the IPC boundary already anchors what the
+            // The dest is anchored, not joined: the IPC boundary already anchors what the
             // transfer dialog sends, and a raw join would re-root an absolute dest
             // under itself (`/Volumes/USB/sub` → `/Volumes/USB/Volumes/USB/sub`).
-            let absolute_dest = cmdr_fs::volume::root_anchored(&dest_root, &dest_native);
 
             let write_config = WriteOperationConfig {
                 progress_interval_ms: config.progress_interval_ms,
@@ -194,12 +204,7 @@ impl crate::Operations {
         let summary = manager::OperationSummaryText {
             source: Some(source_volume.name().to_string()),
             destination: Some(dest_volume.name().to_string()),
-            items: Some(volume_items(
-                &*source_volume,
-                &source_natives,
-                config.source_kinds,
-                Some((&*dest_volume, &dest_native)),
-            )),
+            items: Some(items),
         };
         let descriptor = manager::OperationDescriptor {
             operation_id: operation_id.clone(),
@@ -265,7 +270,7 @@ impl crate::Operations {
                 // moment there is: an approved operation can sit queued behind a long
                 // transfer, so the check belongs after admission, not at approval.
                 // `../../source_binding.rs`.
-                let bound = retain_bound_app_sources_on(
+                let bound = retain_bound_sources_on(
                     source_volume.as_ref(),
                     &*events,
                     op_id.as_str(),

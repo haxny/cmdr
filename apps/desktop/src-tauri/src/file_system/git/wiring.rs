@@ -20,7 +20,9 @@ use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
 use tauri_specta::Event;
 
+use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::volume::Volume;
+
 use cmdr_git::{GitPortal, GitStateSink, RepoInfo, no_git_state_sink};
 
 /// Typed `git-state-changed` Tauri event. Carries the repo root and a fresh
@@ -139,7 +141,7 @@ pub fn is_virtual_portal_enabled() -> bool {
 ///
 /// The seams that route by it read [`ResolvedVolume::routed`](crate::file_system::volume::ResolvedVolume)
 /// instead; this is for the guards that have only a path.
-pub fn portal_serves(path: &Path) -> bool {
+pub fn portal_serves(path: &AppPath) -> bool {
     is_virtual_portal_enabled() && cmdr_git::portal_route(path).is_some()
 }
 
@@ -187,9 +189,12 @@ pub(crate) fn refresh_virtual_listings(repo_root: &Path) {
 ///
 /// Split out from the refresh so the choice can be asserted on without
 /// driving a re-read.
-pub(crate) fn listings_a_repo_change_re_reads(repo_root: &Path) -> Vec<(String, PathBuf)> {
+pub(crate) fn listings_a_repo_change_re_reads(repo_root: &Path) -> Vec<(String, AppPathBuf)> {
     listings_matching(|listing_path| {
-        repo_a_listing_shows(listing_path).is_some_and(|worktree_root| canonical(&worktree_root) == repo_root)
+        // A worktree root crosses to the OS to meet the watcher's canonical one.
+        repo_a_listing_shows(listing_path)
+            .and_then(|worktree_root| worktree_root.to_native().ok())
+            .is_some_and(|worktree_root| canonical(&worktree_root) == repo_root)
     })
 }
 
@@ -199,14 +204,14 @@ pub(crate) fn listings_a_repo_change_re_reads(repo_root: &Path) -> Vec<(String, 
 ///
 /// ❗ Lexical, ❌ no `stat`: a caller on a hot path can ask this and only then pay
 /// for the filesystem.
-pub(crate) fn repo_a_listing_shows(listing_path: &Path) -> Option<PathBuf> {
+pub(crate) fn repo_a_listing_shows(listing_path: &AppPath) -> Option<AppPathBuf> {
     if let Some(worktree_root) = cmdr_git::portal_route(listing_path) {
         return Some(worktree_root);
     }
     if listing_path.file_name()? != ".git" {
         return None;
     }
-    listing_path.parent().map(Path::to_path_buf)
+    listing_path.parent().map(AppPath::to_owned)
 }
 
 /// `path` with every symlink resolved, or `path` itself when it can't be.
@@ -226,7 +231,7 @@ fn canonical(path: &Path) -> PathBuf {
 /// The one walk of the listing cache both selections go through, so "which
 /// listings does this change reach?" is answered by a predicate rather than by a
 /// second copy of the iteration.
-fn listings_matching(wanted: impl Fn(&Path) -> bool) -> Vec<(String, PathBuf)> {
+fn listings_matching(wanted: impl Fn(&AppPath) -> bool) -> Vec<(String, AppPathBuf)> {
     let listings = crate::listing_host::listings();
     let mut out = Vec::new();
     for entry in listings.summaries() {
@@ -270,9 +275,7 @@ pub fn refresh_all_virtual_listings_after_toggle() {
 }
 
 /// Every cached listing whose path IS a `.git` directory or sits inside one.
-pub(crate) fn listings_inside_a_dot_git() -> Vec<(String, PathBuf)> {
-    use std::path::Component;
-
+pub(crate) fn listings_inside_a_dot_git() -> Vec<(String, AppPathBuf)> {
     let listings = crate::listing_host::listings();
     listings
         .summaries()
@@ -282,9 +285,6 @@ pub(crate) fn listings_inside_a_dot_git() -> Vec<(String, PathBuf)> {
                 .location(&entry.listing_id)
                 .map(|(_, path)| (entry.volume_id, path))
         })
-        .filter(|(_, path)| {
-            path.components()
-                .any(|component| matches!(component, Component::Normal(segment) if segment == ".git"))
-        })
+        .filter(|(_, path)| path.names().any(|name| name == ".git"))
         .collect()
 }

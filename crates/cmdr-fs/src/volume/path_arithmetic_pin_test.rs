@@ -9,7 +9,7 @@
 //!   conversion away from `std::path` must keep every row's answer, or flip it on purpose
 //!   in its own commit (the rows with a `note`). ❌ Never edit a `std` cell to green a
 //!   conversion. Unix only: on Windows `std::path` applies Windows rules, the very bug
-//!   #1225 removes.
+//!   the typed path removes.
 //! - **`target`** (or `refused`) is the typed app path's answer (`crate::app_path`),
 //!   asserted against the type itself on every OS, every row.
 
@@ -101,7 +101,7 @@ fn type_answer(row: &Row) -> Result<Value, String> {
     let base = parse(&row.base)?;
     Ok(match row.op.as_str() {
         "parent" => base.parent().map_or(Value::Null, |parent| Value::from(parent.as_str())),
-        "fileName" => base.file_name().map_or(Value::Null, Value::from),
+        "fileName" => base.file_name().map_or(Value::Null, |name| Value::from(name.as_str())),
         "names" => Value::from(base.names().collect::<Vec<_>>()),
         "join" => {
             let name = AppName::from_app_spelling(arg(row)).map_err(|_| "NotAChildName".to_string())?;

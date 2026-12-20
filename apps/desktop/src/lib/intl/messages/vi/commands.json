@@ -119,6 +119,14 @@
   "@commands.logOperationLog.description": {
     "sourceHash": "70b7bcd"
   },
+  "commands.editUndo.label": "{platform, select, macos {Hoàn tác} windows {Hoàn tác} other {Hoàn tác}}",
+  "@commands.editUndo.label": {
+    "sourceHash": "b917377"
+  },
+  "commands.editUndo.description": "{platform, select, macos {Mở nhật ký thao tác để bạn chọn nội dung cần hoàn tác. Trong ô văn bản, hoàn tác những gì bạn đã nhập.} windows {Mở nhật ký thao tác để bạn chọn nội dung cần hoàn tác. Trong ô văn bản, hoàn tác những gì bạn đã nhập.} other {Mở nhật ký thao tác để bạn chọn nội dung cần hoàn tác. Trong ô văn bản, hoàn tác những gì bạn đã nhập.}}",
+  "@commands.editUndo.description": {
+    "sourceHash": "8c4fe95"
+  },
   "commands.askCmdrToggle.label": "Ask Cmdr",
   "@commands.askCmdrToggle.label": {
     "sourceHash": "aafb1ce",
@@ -251,6 +259,22 @@
   "commands.viewToggleMenuBar.label": "Bật/tắt thanh menu",
   "@commands.viewToggleMenuBar.label": {
     "sourceHash": "aad33a7"
+  },
+  "commands.viewReloadTheme.label": "Tải lại chủ đề",
+  "@commands.viewReloadTheme.label": {
+    "sourceHash": "51f6bef"
+  },
+  "commands.viewReloadTheme.description": "Đọc lại tệp chủ đề của bạn và áp dụng",
+  "@commands.viewReloadTheme.description": {
+    "sourceHash": "5e978f7"
+  },
+  "commands.handler.themeReloadNoFile": "{platform, select, windows {Chưa chọn tệp chủ đề nào nên không có gì để tải lại. Hãy chọn một tệp trong Cài đặt > Giao diện > Màu sắc và định dạng.} linuxGnome {Chưa chọn tệp chủ đề nào nên không có gì để tải lại. Hãy chọn một tệp trong Tùy thích > Giao diện > Màu sắc và định dạng.} linuxKde {Chưa chọn tệp chủ đề nào nên không có gì để tải lại. Hãy chọn một tệp trong Cấu hình Cmdr > Giao diện > Màu sắc và định dạng.} other {Chưa chọn tệp chủ đề nào nên không có gì để tải lại. Hãy chọn một tệp trong Cài đặt > Giao diện > Màu sắc và định dạng.}}",
+  "@commands.handler.themeReloadNoFile": {
+    "sourceHash": "090bf8a"
+  },
+  "commands.handler.themeReloaded": "Đã tải lại tệp chủ đề của bạn. Kiểm tra xong, mọi thứ đều ổn.",
+  "@commands.handler.themeReloaded": {
+    "sourceHash": "5b534ee"
   },
   "commands.sortByName.label": "Sắp xếp theo tên",
   "@commands.sortByName.label": {
@@ -436,6 +460,22 @@
   "@commands.navOpen.label": {
     "sourceHash": "ef8d6a5"
   },
+  "commands.navBrowseInside.label": "Duyệt bên trong",
+  "@commands.navBrowseInside.label": {
+    "sourceHash": "b6bbb73"
+  },
+  "commands.navBrowseInside.description": "Vào bên trong tệp nén, tài liệu hoặc gói ứng dụng dưới con trỏ, bất kể phím Enter đang được đặt thế nào. Mở mọi thứ khác giống như Enter.",
+  "@commands.navBrowseInside.description": {
+    "sourceHash": "c6bd8ad"
+  },
+  "commands.navOpenInDefaultApp.label": "Mở bằng ứng dụng",
+  "@commands.navOpenInDefaultApp.label": {
+    "sourceHash": "7100b12"
+  },
+  "commands.navOpenInDefaultApp.description": "Mở mục dưới con trỏ bằng ứng dụng mà quy tắc của bạn chọn cho mục đó, nếu không có thì bằng ứng dụng mặc định, bất kể phím Enter đang được đặt thế nào.",
+  "@commands.navOpenInDefaultApp.description": {
+    "sourceHash": "550096e"
+  },
   "commands.navParent.label": "Đi tới thư mục cha",
   "@commands.navParent.label": {
     "sourceHash": "7d4c500"
@@ -619,6 +659,14 @@
   "commands.tagsFilter.label": "Filter the tracks",
   "@commands.tagsFilter.label": {
     "sourceHash": "29f1004"
+  },
+  "commands.fileSynchronizeFolders.label": "Đồng bộ hóa thư mục…",
+  "@commands.fileSynchronizeFolders.label": {
+    "sourceHash": "6afcd31"
+  },
+  "commands.fileSynchronizeFolders.description": "So sánh thư mục trong hai khung rồi sao chép hoặc xóa tệp cho hai bên khớp nhau, sau khi bạn xem lại từng thay đổi",
+  "@commands.fileSynchronizeFolders.description": {
+    "sourceHash": "a9b47e9"
   },
   "commands.queueCursorUp.label": "Thao tác trước",
   "@commands.queueCursorUp.label": {
@@ -832,6 +880,118 @@
   "@commands.multiRenameRename.label": {
     "sourceHash": "da881fb"
   },
+  "commands.synchronizeFoldersCopyToRight.label": "Sao chép từ trái sang phải",
+  "@commands.synchronizeFoldersCopyToRight.label": {
+    "sourceHash": "c25a6e4"
+  },
+  "commands.synchronizeFoldersCopyToLeft.label": "Sao chép từ phải sang trái",
+  "@commands.synchronizeFoldersCopyToLeft.label": {
+    "sourceHash": "2d28ad3"
+  },
+  "commands.synchronizeFoldersDelete.label": "Xóa tệp",
+  "@commands.synchronizeFoldersDelete.label": {
+    "sourceHash": "46dabc3"
+  },
+  "commands.synchronizeFoldersSkip.label": "Bỏ qua hoặc dùng lại tác vụ dự kiến",
+  "@commands.synchronizeFoldersSkip.label": {
+    "sourceHash": "0e0567a"
+  },
+  "commands.synchronizeFoldersResetAction.label": "Quay lại tác vụ dự kiến",
+  "@commands.synchronizeFoldersResetAction.label": {
+    "sourceHash": "b3c8674"
+  },
+  "commands.synchronizeFoldersReverse.label": "Đảo chiều",
+  "@commands.synchronizeFoldersReverse.label": {
+    "sourceHash": "daf7b3e"
+  },
+  "commands.synchronizeFoldersCycleAction.label": "Đổi tác vụ",
+  "@commands.synchronizeFoldersCycleAction.label": {
+    "sourceHash": "f479068"
+  },
+  "commands.synchronizeFoldersViewLeft.label": "Xem tệp bên trái",
+  "@commands.synchronizeFoldersViewLeft.label": {
+    "sourceHash": "870196b"
+  },
+  "commands.synchronizeFoldersViewRight.label": "Xem tệp bên phải",
+  "@commands.synchronizeFoldersViewRight.label": {
+    "sourceHash": "453b660"
+  },
+  "commands.synchronizeFoldersCompareByContent.label": "So sánh theo nội dung…",
+  "@commands.synchronizeFoldersCompareByContent.label": {
+    "sourceHash": "92aac12"
+  },
+  "commands.synchronizeFoldersExtendUp.label": "Chọn lên trên",
+  "@commands.synchronizeFoldersExtendUp.label": {
+    "sourceHash": "8df9dcf"
+  },
+  "commands.synchronizeFoldersExtendDown.label": "Chọn xuống dưới",
+  "@commands.synchronizeFoldersExtendDown.label": {
+    "sourceHash": "e5cd9c4"
+  },
+  "commands.synchronizeFoldersSelectAll.label": "Chọn tất cả các hàng",
+  "@commands.synchronizeFoldersSelectAll.label": {
+    "sourceHash": "9cf6c2b"
+  },
+  "commands.synchronizeFoldersShowLeftToRight.label": "Hiển thị tệp mới hơn ở bên trái",
+  "@commands.synchronizeFoldersShowLeftToRight.label": {
+    "sourceHash": "de13c40"
+  },
+  "commands.synchronizeFoldersShowEqual.label": "Hiển thị tệp giống nhau",
+  "@commands.synchronizeFoldersShowEqual.label": {
+    "sourceHash": "41fb5a5"
+  },
+  "commands.synchronizeFoldersShowDiffers.label": "Hiển thị tệp khác nhau",
+  "@commands.synchronizeFoldersShowDiffers.label": {
+    "sourceHash": "99f0ecf"
+  },
+  "commands.synchronizeFoldersShowRightToLeft.label": "Hiển thị tệp mới hơn ở bên phải",
+  "@commands.synchronizeFoldersShowRightToLeft.label": {
+    "sourceHash": "7e7c78c"
+  },
+  "commands.synchronizeFoldersShowDuplicates.label": "Hiển thị tệp có ở cả hai bên",
+  "@commands.synchronizeFoldersShowDuplicates.label": {
+    "sourceHash": "673d143"
+  },
+  "commands.synchronizeFoldersShowSingles.label": "Hiển thị tệp chỉ có ở một bên",
+  "@commands.synchronizeFoldersShowSingles.label": {
+    "sourceHash": "2ce86aa"
+  },
+  "commands.synchronizeFoldersRefresh.label": "Làm mới kết quả so sánh",
+  "@commands.synchronizeFoldersRefresh.label": {
+    "sourceHash": "3b11e2b"
+  },
+  "commands.synchronizeFoldersSwapSides.label": "Hoán đổi hai bên",
+  "@commands.synchronizeFoldersSwapSides.label": {
+    "sourceHash": "45f23b0"
+  },
+  "commands.synchronizeFoldersCycleCompareBy.label": "Đổi cách xác định hai tệp giống nhau",
+  "@commands.synchronizeFoldersCycleCompareBy.label": {
+    "sourceHash": "5db4df5"
+  },
+  "commands.synchronizeFoldersToggleSubfolders.label": "Bật/tắt “Thư mục con”",
+  "@commands.synchronizeFoldersToggleSubfolders.label": {
+    "sourceHash": "f2129f5"
+  },
+  "commands.synchronizeFoldersToggleHiddenFiles.label": "Bật/tắt “Tệp ẩn”",
+  "@commands.synchronizeFoldersToggleHiddenFiles.label": {
+    "sourceHash": "8ffb1ac"
+  },
+  "commands.synchronizeFoldersOpenPresets.label": "Mở menu giá trị đặt trước",
+  "@commands.synchronizeFoldersOpenPresets.label": {
+    "sourceHash": "ca9ede6"
+  },
+  "commands.synchronizeFoldersSavePreset.label": "Lưu cài đặt hiện tại làm giá trị đặt trước",
+  "@commands.synchronizeFoldersSavePreset.label": {
+    "sourceHash": "f8101a3"
+  },
+  "commands.synchronizeFoldersReview.label": "Xem lại các thay đổi",
+  "@commands.synchronizeFoldersReview.label": {
+    "sourceHash": "797fac9"
+  },
+  "commands.synchronizeFoldersStart.label": "Bắt đầu đồng bộ hóa",
+  "@commands.synchronizeFoldersStart.label": {
+    "sourceHash": "683e3b6"
+  },
   "commands.operationLogGoToItems.label": "Đi tới các mục của thao tác",
   "@commands.operationLogGoToItems.label": {
     "sourceHash": "495419e"
@@ -859,6 +1019,14 @@
   "commands.fileView.label": "Xem",
   "@commands.fileView.label": {
     "sourceHash": "dcc839a"
+  },
+  "commands.fileCompareByContent.label": "So sánh theo nội dung…",
+  "@commands.fileCompareByContent.label": {
+    "sourceHash": "92aac12"
+  },
+  "commands.fileCompareByContent.description": "So sánh hai tệp đã chọn, hoặc tệp dưới con trỏ ở mỗi khung, trong một cửa sổ mới",
+  "@commands.fileCompareByContent.description": {
+    "sourceHash": "e432e57"
   },
   "commands.fileEdit.label": "Chỉnh sửa bằng trình soạn thảo mặc định",
   "@commands.fileEdit.label": {
@@ -1459,5 +1627,29 @@
   "commands.syncOpenProfiles.label": "Synchronize folders: profiles…",
   "@commands.syncOpenProfiles.label": {
     "sourceHash": "0d69ae6"
+  },
+  "commands.compareNextChange.label": "Đi tới thay đổi tiếp theo",
+  "@commands.compareNextChange.label": {
+    "sourceHash": "e107d1f"
+  },
+  "commands.comparePrevChange.label": "Đi tới thay đổi trước đó",
+  "@commands.comparePrevChange.label": {
+    "sourceHash": "9d2e9fd"
+  },
+  "commands.compareToggleIgnoreWhitespace.label": "Bật/tắt bỏ qua khoảng trắng",
+  "@commands.compareToggleIgnoreWhitespace.label": {
+    "sourceHash": "7503433"
+  },
+  "commands.compareToggleIgnoreLineEndings.label": "Bật/tắt bỏ qua kiểu ngắt dòng",
+  "@commands.compareToggleIgnoreLineEndings.label": {
+    "sourceHash": "cc5820c"
+  },
+  "commands.compareToggleShowAll.label": "Bật/tắt hiển thị tất cả các dòng",
+  "@commands.compareToggleShowAll.label": {
+    "sourceHash": "4808532"
+  },
+  "commands.compareToggleAlignChanges.label": "Bật/tắt căn thẳng các thay đổi",
+  "@commands.compareToggleAlignChanges.label": {
+    "sourceHash": "81e556e"
   }
 }

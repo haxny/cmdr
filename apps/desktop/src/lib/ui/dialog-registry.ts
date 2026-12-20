@@ -67,15 +67,9 @@ export const SOFT_DIALOG_REGISTRY = [
     whileOpen: BLOCKS_OPERATIONS,
   },
   {
-    id: 'sync-folders',
+    id: 'synchronize-folders',
     description:
-      'Compares two folders and lists what to copy each way for review, like Total Commander’s Synchronize directories',
-    whileOpen: BLOCKS_OPERATIONS,
-  },
-  {
-    id: 'sync-confirm',
-    description:
-      'Lists everything a Synchronize folders run would copy, replace, or remove, with its guards, before anything is written',
+      'Compares two folders and copies or deletes files so they match, like Total Commander’s Synchronize dirs',
     whileOpen: BLOCKS_OPERATIONS,
   },
   {

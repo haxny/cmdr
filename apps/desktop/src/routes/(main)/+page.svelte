@@ -25,9 +25,8 @@
     import { resetSearchAfterCrash } from '#lib/search/search-state.svelte.js'
     import SelectionDialog from '#lib/selection-dialog/SelectionDialog.svelte'
     import MultiRenameDialog from '#lib/multi-rename/MultiRenameDialog.svelte'
-    import SyncFoldersDialog from '#lib/sync/SyncFoldersDialog.svelte'
-    import type { ShowFolder } from '#lib/sync/sync-run-view.js'
-    import type { SyncRoots } from '#lib/sync/pane-roots.js'
+    import SyncDialog from '#lib/sync/SyncDialog.svelte'
+    import { closeSyncDialog, openSyncDialog, syncDialogState } from '#lib/sync/sync-trigger.svelte.js'
     import type { MultiRenameRun } from '#lib/multi-rename/last-run.svelte.js'
     import { closeMultiRename as endMultiRenameSession, openMultiRename as openMultiRenameSession } from '#lib/tauri-commands/index.js'
     import { openSettled } from '#lib/multi-rename/open-settled.js'
@@ -178,8 +177,6 @@
      */
     let showSelectionDialog = $state<'add' | 'remove' | null>(null)
     let multiRenameSession = $state.raw<MultiRenameOpened | null>(null)
-    let syncRoots = $state.raw<SyncRoots | null>(null)
-    let syncOpenProfiles = $state(false)
     let openingMultiRename = false
     const multiRenameLog = getAppLogger('multiRename')
     let selectionDialogSnapshot = $state.raw<{
@@ -781,11 +778,7 @@
             showMultiRename: () => {
                 void openMultiRename()
             },
-            showSyncFolders: (options?: { profiles?: boolean }) => {
-                if (!syncRoots) syncOpenProfiles = options?.profiles ?? false
-                syncRoots ??= explorerRef?.getSyncRoots() ?? null
-                if (!syncRoots) addToast(tString('sync.dialog.needsTwoFolders'), { level: 'info' })
-            },
+            showSynchronizeFolders: openSyncDialog,
             openOnboarding: () => openOnboardingFromMenuOrPalette(startupGatesCtx, 'menu'),
         },
     }
@@ -980,15 +973,8 @@
             {/if}
         </DialogBoundary>
 
-        <DialogBoundary name="syncFolders" onClose={() => (syncRoots = null)}>
-            {#if syncRoots}<SyncFoldersDialog
-                    roots={syncRoots}
-                    openProfiles={syncOpenProfiles}
-                    onClose={() => (syncRoots = null)}
-                    onShowFolder={({ pane, volumeId, path }: ShowFolder) => {
-                        explorerRef?.navigate({ pane, to: { goTo: { volumeId, path } }, source: 'user' })
-                    }}
-                />{/if}
+        <DialogBoundary name="synchronizeFolders" onClose={closeSyncDialog}>
+            {#if syncDialogState.request}<SyncDialog request={syncDialogState.request} host={explorerRef} />{/if}
         </DialogBoundary>
 
         <DialogBoundary name="selection" onClose={handleSelectionDialogClose}>

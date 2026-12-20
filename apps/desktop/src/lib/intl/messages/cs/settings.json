@@ -19,9 +19,9 @@
   "@settings.appearance.language.keywords": {
     "sourceHash": "c1b9ab9"
   },
-  "settings.theme.mode.label": "Režim motivu",
+  "settings.theme.mode.label": "Světlý nebo tmavý režim",
   "@settings.theme.mode.label": {
-    "sourceHash": "0f79f19"
+    "sourceHash": "0c97f31"
   },
   "settings.theme.mode.description": "Vyber světlý nebo tmavý motiv, případně motiv podle systému.",
   "@settings.theme.mode.description": {
@@ -42,6 +42,196 @@
   "settings.theme.mode.keywords": "motiv, téma, tmavý, světlý, tmavý režim, světlý režim, noční režim, vzhled, barva, barevné schéma",
   "@settings.theme.mode.keywords": {
     "sourceHash": "8a95116"
+  },
+  "settings.theme.active.label": "Motiv",
+  "@settings.theme.active.label": {
+    "sourceHash": "efb52e7"
+  },
+  "settings.theme.active.description": "Obarvěte Cmdr vestavěným motivem nebo vlastním souborem motivu.",
+  "@settings.theme.active.description": {
+    "sourceHash": "7f90923"
+  },
+  "settings.theme.active.keywords": "barevné schéma, paleta, barvy, vlastní, vzhled, skin, téma, barevný motiv, retro",
+  "@settings.theme.active.keywords": {
+    "sourceHash": "938a067"
+  },
+  "settings.theme.option.house": "Cmdr",
+  "@settings.theme.option.house": {
+    "sourceHash": "40c6a1b",
+    "sameAsSourceJustification": "The app's name, kept verbatim (BRAND_WORDS); the row names Cmdr's own look."
+  },
+  "settings.theme.option.builtIn.retroBlue": "Retro modrý",
+  "@settings.theme.option.builtIn.retroBlue": {
+    "sourceHash": "0d87ce6"
+  },
+  "settings.theme.option.builtIn.classicGray": "Klasický šedý",
+  "@settings.theme.option.builtIn.classicGray": {
+    "sourceHash": "d6bf066"
+  },
+  "settings.theme.option.withFileName": "{name} ({fileName})",
+  "@settings.theme.option.withFileName": {
+    "sourceHash": "518faa4",
+    "sameAsSourceJustification": "Placeholder-only frame; a parenthesized aside is the usual Czech way to add a file name (Finder cs writes asides in parentheses too)."
+  },
+  "settings.theme.option.openFolder": "Otevřít složku s motivy",
+  "@settings.theme.option.openFolder": {
+    "sourceHash": "243672f"
+  },
+  "settings.theme.createStarter": "Vytvořit úvodní motiv",
+  "@settings.theme.createStarter": {
+    "sourceHash": "c71eca9"
+  },
+  "settings.theme.checking": "Kontrola…",
+  "@settings.theme.checking": {
+    "sourceHash": "ec963ff"
+  },
+  "settings.theme.unsupported": "{platform, select, macos {Motivy potřebují Safari 16.4 nebo novější. Chcete-li je používat, aktualizujte macOS.} other {Motivy potřebují novější webové jádro systému. Chcete-li je používat, aktualizujte systém.}}",
+  "@settings.theme.unsupported": {
+    "sourceHash": "0f2ceaa"
+  },
+  "settings.theme.setByTheme": "Tohle nastavuje váš motiv. Chcete-li to změnit, vyberte jiný motiv.",
+  "@settings.theme.setByTheme": {
+    "sourceHash": "918d5af"
+  },
+  "settings.theme.accentFromTheme": "Barva vašeho motivu",
+  "@settings.theme.accentFromTheme": {
+    "sourceHash": "5ccdf1f"
+  },
+  "settings.theme.folderProblem.unwritable": "Cmdr nemohl vytvořit složku s motivy. Zkontrolujte, jestli složka s daty aplikace Cmdr není jen ke čtení.",
+  "@settings.theme.folderProblem.unwritable": {
+    "sourceHash": "7e2d5a0"
+  },
+  "settings.theme.folderProblem.timedOut": "Disk odpovídal příliš dlouho. Zkuste to za chvíli znovu.",
+  "@settings.theme.folderProblem.timedOut": {
+    "sourceHash": "6cd9469"
+  },
+  "settings.theme.status.clean": "V souboru <code>{fileName}</code> nejsou žádné problémy. Každé uložení se tu hned projeví.",
+  "@settings.theme.status.clean": {
+    "sourceHash": "67b0610"
+  },
+  "settings.theme.status.problemCount": "{count, plural, one {Jedna věc k opravě v souboru <code>{fileName}</code>:} few {{countText} věci k opravě v souboru <code>{fileName}</code>:} many {{countText} věci k opravě v souboru <code>{fileName}</code>:} other {{countText} věcí k opravě v souboru <code>{fileName}</code>:}}",
+  "@settings.theme.status.problemCount": {
+    "sourceHash": "4ba9096"
+  },
+  "settings.theme.status.oneMode": "{missing, select, light {Tento motiv má jen tmavé barvy, takže ve světlém režimu Cmdr zobrazí svůj vlastní vzhled.} other {Tento motiv má jen světlé barvy, takže v tmavém režimu Cmdr zobrazí svůj vlastní vzhled.}}",
+  "@settings.theme.status.oneMode": {
+    "sourceHash": "285dead"
+  },
+  "settings.theme.status.position": "Řádek {lineText}, sloupec {columnText}:",
+  "@settings.theme.status.position": {
+    "sourceHash": "6290ea4"
+  },
+  "settings.theme.toast.title": "{count, plural, one {<code>{fileName}</code> obsahuje problém} few {<code>{fileName}</code> obsahuje {countText} problémy} many {<code>{fileName}</code> obsahuje {countText} problému} other {<code>{fileName}</code> obsahuje {countText} problémů}}",
+  "@settings.theme.toast.title": {
+    "sourceHash": "3ef446e"
+  },
+  "settings.theme.toast.more": "{count, plural, one {A ještě jeden.} few {A ještě {countText} další.} many {A ještě {countText} dalšího.} other {A ještě {countText} dalších.}}",
+  "@settings.theme.toast.more": {
+    "sourceHash": "16eb9fa"
+  },
+  "settings.theme.toast.openFile": "Otevřít soubor",
+  "@settings.theme.toast.openFile": {
+    "sourceHash": "4190c0c"
+  },
+  "settings.theme.toast.showAll": "Zobrazit všechny problémy",
+  "@settings.theme.toast.showAll": {
+    "sourceHash": "15dae01"
+  },
+  "settings.theme.problem.syntaxProblem": "Tohle není platný TOML. Zkontrolujte, jestli nechybí uvozovka nebo závorka a jestli tam některý klíč není dvakrát.",
+  "@settings.theme.problem.syntaxProblem": {
+    "sourceHash": "7f23481"
+  },
+  "settings.theme.problem.unknownKey": "Cmdr nezná klíč <code>{key}</code> a tento řádek přeskočí.",
+  "@settings.theme.problem.unknownKey": {
+    "sourceHash": "98b2bfa"
+  },
+  "settings.theme.problem.unknownKeySuggestion": "Cmdr nezná klíč <code>{key}</code>. Mysleli jste <code>{suggestion}</code>?",
+  "@settings.theme.problem.unknownKeySuggestion": {
+    "sourceHash": "ed09fa2"
+  },
+  "settings.theme.problem.badColor": "Klíč <code>{key}</code> potřebuje barvu, například <code>#4b8fe0</code>, a hodnota <code>{value}</code> barvou není.",
+  "@settings.theme.problem.badColor": {
+    "sourceHash": "4f7731a"
+  },
+  "settings.theme.problem.mustBeOpaque": "Klíč <code>{key}</code> potřebuje neprůhlednou barvu, protože vyplňuje i okno. Odstraňte průhlednost.",
+  "@settings.theme.problem.mustBeOpaque": {
+    "sourceHash": "77d81fd"
+  },
+  "settings.theme.problem.badFontStack": "Klíč <code>{key}</code> očekává seznam názvů písem v uvozovkách, zakončený obecnou rodinou písem, například <code>monospace</code>. Hodnota <code>{value}</code> tomu neodpovídá.",
+  "@settings.theme.problem.badFontStack": {
+    "sourceHash": "51d1a2e"
+  },
+  "settings.theme.problem.outOfRange": "Klíč <code>{key}</code> očekává celé číslo od {minText} do {maxText}.",
+  "@settings.theme.problem.outOfRange": {
+    "sourceHash": "694c136"
+  },
+  "settings.theme.problem.badValue": "{expected, select, text {Klíč <code>{key}</code> očekává text v uvozovkách.} appearance {Klíč <code>{key}</code> očekává <code>light</code>, <code>dark</code> nebo <code>system</code>, v uvozovkách.} builtInId {Klíč <code>{key}</code> očekává ID vestavěného motivu v uvozovkách, například <code>retro-blue</code>.} color {Klíč <code>{key}</code> očekává barvu v uvozovkách, například <code>#4b8fe0</code>.} accentColor {Klíč <code>{key}</code> očekává barvu, například <code>#4b8fe0</code>, nebo <code>system</code>, v uvozovkách.} opaqueColor {Klíč <code>{key}</code> očekává neprůhlednou barvu v uvozovkách, například <code>#4b8fe0</code>.} fontStack {Klíč <code>{key}</code> očekává seznam názvů písem v uvozovkách, zakončený obecnou rodinou písem, například <code>monospace</code>.} integer {Klíč <code>{key}</code> očekává celé číslo.} other {Klíč <code>{key}</code> očekává sekci klíčů, ne jedinou hodnotu.}}",
+  "@settings.theme.problem.badValue": {
+    "sourceHash": "0048d42"
+  },
+  "settings.theme.problem.notAllowedInSection": "{section, select, light {Klíč <code>{key}</code> nemůže být pod <code>[light]</code>. Přesuňte ho na začátek souboru, nad všechny sekce.} dark {Klíč <code>{key}</code> nemůže být pod <code>[dark]</code>. Přesuňte ho na začátek souboru, nad všechny sekce.} other {Cmdr nemá sekci <code>{key}</code>. Přesuňte tyto klíče na začátek souboru nebo pod <code>[light]</code> či <code>[dark]</code>.}}",
+  "@settings.theme.problem.notAllowedInSection": {
+    "sourceHash": "d275a65"
+  },
+  "settings.theme.problem.unknownBuiltIn": "Cmdr nemá žádný vestavěný motiv s názvem <code>{id}</code>.",
+  "@settings.theme.problem.unknownBuiltIn": {
+    "sourceHash": "27a7fa6"
+  },
+  "settings.theme.problem.reservedKey": "Klíč <code>{key}</code> je vyhrazený pro barvy podle typu souboru, které přidá novější verze. Cmdr ho kontroluje, ale zatím ho nepoužívá.",
+  "@settings.theme.problem.reservedKey": {
+    "sourceHash": "39cee56"
+  },
+  "settings.theme.problem.tooManyProblems": "{count, plural, one {Jeden další problém tu není uvedený. Nejdřív opravte ty výše.} few {{countText} další problémy tu nejsou uvedené. Nejdřív opravte ty výše.} many {{countText} dalšího problému tu není uvedeno. Nejdřív opravte ty výše.} other {{countText} dalších problémů tu není uvedeno. Nejdřív opravte ty výše.}}",
+  "@settings.theme.problem.tooManyProblems": {
+    "sourceHash": "13d6dc8"
+  },
+  "settings.theme.problem.emptyFile": "Soubor motivu je prázdný, takže Cmdr ponechá váš poslední funkční motiv.",
+  "@settings.theme.problem.emptyFile": {
+    "sourceHash": "700d4f3"
+  },
+  "settings.theme.problem.tooLarge": "Soubor motivu je větší než {sizeText}, takže Cmdr ponechá váš poslední funkční motiv.",
+  "@settings.theme.problem.tooLarge": {
+    "sourceHash": "a00313c"
+  },
+  "settings.theme.problem.notText": "Soubor motivu není prostý text, takže Cmdr ponechá váš poslední funkční motiv. Uložte ho jako text v kódování UTF-8.",
+  "@settings.theme.problem.notText": {
+    "sourceHash": "ca89f96"
+  },
+  "settings.theme.problem.notAFile": "Vybraný motiv není soubor, který Cmdr dokáže přečíst. Vyberte jiný motiv.",
+  "@settings.theme.problem.notAFile": {
+    "sourceHash": "199532c"
+  },
+  "settings.theme.problem.unreadable": "Cmdr teď nemůže soubor motivu otevřít, takže ponechá váš poslední funkční motiv. Zkontrolujte, jestli ho dokážete otevřít sami.",
+  "@settings.theme.problem.unreadable": {
+    "sourceHash": "f42b0eb"
+  },
+  "settings.theme.problem.fileMissing": "Soubor motivu zmizel, takže Cmdr ponechá váš poslední funkční motiv. Vraťte ho zpět nebo vyberte jiný motiv.",
+  "@settings.theme.problem.fileMissing": {
+    "sourceHash": "9796365"
+  },
+  "settings.theme.problem.fileRenamed": "Soubor motivu se teď jmenuje <code>{newName}</code>. Chcete-li ho dál používat, vyberte ho znovu v seznamu „Motiv“.",
+  "@settings.theme.problem.fileRenamed": {
+    "sourceHash": "5093aee"
+  },
+  "settings.theme.problem.missingAtStartup": "Soubor motivu při spuštění Cmdru chyběl. Vložte ho do složky s motivy nebo vyberte jiný motiv.",
+  "@settings.theme.problem.missingAtStartup": {
+    "sourceHash": "a3d3063"
+  },
+  "settings.theme.problem.folderMissing": "Složka s motivy zatím neexistuje. Zvolte „Otevřít složku s motivy“, přidejte svůj soubor a pak spusťte „Znovu načíst motiv“.",
+  "@settings.theme.problem.folderMissing": {
+    "sourceHash": "fc5c2f0"
+  },
+  "settings.theme.problem.tooManyFiles": "Složka s motivy obsahuje víc souborů motivů, než seznam dokáže zobrazit, takže seznam zobrazuje prvních {maxText}.",
+  "@settings.theme.problem.tooManyFiles": {
+    "sourceHash": "73b298f"
+  },
+  "settings.theme.problem.fontNotInstalled": "Klíč <code>{key}</code> uvádí písma, která nejsou nainstalovaná (<code>{stack}</code>), takže Cmdr použije náhradní písmo.",
+  "@settings.theme.problem.fontNotInstalled": {
+    "sourceHash": "877f90e"
+  },
+  "settings.theme.problem.lowContrast": "{pair, select, paneText {Kontrast názvů položek je {ratioText}:1 a pro pohodlné čtení stačí {minimumText}:1 nebo víc. Upravte <code>{keys}</code>.} mutedText {Kontrast velikostí a datumů je {ratioText}:1 a pro pohodlné čtení stačí {minimumText}:1 nebo víc. Upravte <code>{keys}</code>.} cursorText {Kontrast položky pod kurzorem je {ratioText}:1 a pro pohodlné čtení stačí {minimumText}:1 nebo víc. Upravte <code>{keys}</code>.} selectionText {Kontrast vybraných položek je {ratioText}:1 a pro pohodlné čtení stačí {minimumText}:1 nebo víc. Upravte <code>{keys}</code>.} selectionCursorText {Kontrast vybrané položky pod kurzorem je {ratioText}:1 a pro pohodlné čtení stačí {minimumText}:1 nebo víc. Upravte <code>{keys}</code>.} selectionUnfocusedCursorText {Kontrast vybrané položky pod kurzorem druhého panelu je {ratioText}:1 a pro pohodlné čtení stačí {minimumText}:1 nebo víc. Upravte <code>{keys}</code>.} errorText {Kontrast hlášení o problémech je {ratioText}:1 a pro pohodlné čtení stačí {minimumText}:1 nebo víc. Upravte <code>{keys}</code>.} other {Kontrast obrysů polí a tlačítek je {ratioText}:1 a pro dobrou viditelnost stačí {minimumText}:1 nebo víc. Upravte <code>{keys}</code>.}}",
+  "@settings.theme.problem.lowContrast": {
+    "sourceHash": "49eaa13"
   },
   "settings.appearance.appColor.label": "Barva aplikace",
   "@settings.appearance.appColor.label": {
@@ -606,9 +796,9 @@
   "@settings.archives.card.archives": {
     "sourceHash": "e404aa8"
   },
-  "settings.archives.card.bundles": "Balíky aplikací",
-  "@settings.archives.card.bundles": {
-    "sourceHash": "4a5e902"
+  "settings.openingFiles.card.enter": "Co udělá klávesa Enter",
+  "@settings.openingFiles.card.enter": {
+    "sourceHash": "44afc6a"
   },
   "settings.archives.zip.label": "Archivy ZIP",
   "@settings.archives.zip.label": {
@@ -618,9 +808,9 @@
   "@settings.behavior.archiveEnter.zip.keywords": {
     "sourceHash": "493848e"
   },
-  "settings.archives.zip.description": "Co udělá klávesa Enter na souboru ZIP.",
-  "@settings.archives.zip.description": {
-    "sourceHash": "70c3cb1"
+  "settings.archives.zip.enterDescription": "Co udělá klávesa Enter na archivu: {extensions}.",
+  "@settings.archives.zip.enterDescription": {
+    "sourceHash": "1d89619"
   },
   "settings.archives.ooxml.label": "Dokumenty a balíčky",
   "@settings.archives.ooxml.label": {
@@ -630,9 +820,9 @@
   "@settings.behavior.archiveEnter.ooxml.keywords": {
     "sourceHash": "19e7eca"
   },
-  "settings.archives.ooxml.description": "Co udělá klávesa Enter na souboru .docx, .xlsx, .pptx, .jar nebo .apk.",
-  "@settings.archives.ooxml.description": {
-    "sourceHash": "af6bd7d"
+  "settings.archives.ooxml.enterDescription": "Co udělá klávesa Enter na dokumentu nebo balíčku: {extensions}.",
+  "@settings.archives.ooxml.enterDescription": {
+    "sourceHash": "49b687f"
   },
   "settings.archives.bundle.label": "Balíky aplikací",
   "@settings.archives.bundle.label": {
@@ -642,9 +832,21 @@
   "@settings.behavior.archiveEnter.bundle.keywords": {
     "sourceHash": "fa1c3b6"
   },
-  "settings.archives.bundle.description": "Co udělá klávesa Enter na balíku .app, .bundle nebo .framework.",
-  "@settings.archives.bundle.description": {
-    "sourceHash": "9d30dcc"
+  "settings.archives.bundle.enterDescription": "Co udělá klávesa Enter na balíku aplikace: {extensions}.",
+  "@settings.archives.bundle.enterDescription": {
+    "sourceHash": "f09889d"
+  },
+  "settings.archives.hint.openInstead": "Stiskněte <openKey></openKey>, chcete-li soubor místo toho otevřít v přiřazené aplikaci.",
+  "@settings.archives.hint.openInstead": {
+    "sourceHash": "64a89ef"
+  },
+  "settings.archives.hint.browseInstead": "Stiskněte <browseKey></browseKey>, chcete-li místo toho procházet obsah souboru.",
+  "@settings.archives.hint.browseInstead": {
+    "sourceHash": "f3b9bf0"
+  },
+  "settings.archives.hint.both": "Stiskněte <openKey></openKey>, chcete-li vždy otevřít, nebo <browseKey></browseKey>, chcete-li vždy procházet obsah.",
+  "@settings.archives.hint.both": {
+    "sourceHash": "fd2a2a2"
   },
   "settings.archives.opt.browse": "Procházet",
   "@settings.archives.opt.browse": {
@@ -1604,6 +1806,22 @@
   "@settings.viewer.showTextCursor.keywords": {
     "sourceHash": "1214804"
   },
+  "settings.compare.alignChanges.label": "Zarovnat změny v okně „Porovnat podle obsahu“",
+  "@settings.compare.alignChanges.label": {
+    "sourceHash": "df8701e"
+  },
+  "settings.compare.ignoreWhitespace.label": "Ignorovat mezery v okně „Porovnat podle obsahu“",
+  "@settings.compare.ignoreWhitespace.label": {
+    "sourceHash": "90ed5d0"
+  },
+  "settings.compare.ignoreLineEndings.label": "Ignorovat konce řádků v okně „Porovnat podle obsahu“",
+  "@settings.compare.ignoreLineEndings.label": {
+    "sourceHash": "d44c32f"
+  },
+  "settings.compare.showAllLines.label": "Zobrazit všechny řádky v okně „Porovnat podle obsahu“",
+  "@settings.compare.showAllLines.label": {
+    "sourceHash": "21ff454"
+  },
   "settings.viewer.searchCaseSensitive.label": "Hledání v prohlížeči: rozlišovat velká a malá písmena",
   "@settings.viewer.searchCaseSensitive.label": {
     "sourceHash": "76e3ed3"
@@ -2013,6 +2231,38 @@
   "@settings.fileOperations.progressUpdateInterval.keywords": {
     "sourceHash": "49c3811"
   },
+  "settings.sync.noTrashTarget.label": "{platform, select, windows {Když synchronizovaná složka nemá koš} other {Když synchronizovaná složka nemá koš}}",
+  "@settings.sync.noTrashTarget.label": {
+    "sourceHash": "2abeea3"
+  },
+  "settings.sync.noTrashTarget.description": "{platform, select, windows {Když funkce Synchronizovat složky odstraňuje soubory na jednotce, ve sdílené složce nebo v telefonu bez koše, smazat je trvale, nebo je ponechat ve složce s datem na té straně, abyste je mohli ještě získat zpět.} other {Když funkce Synchronizovat složky odstraňuje soubory na disku, ve sdílené složce nebo v telefonu bez koše, smazat je trvale, nebo je ponechat ve složce s datem na té straně, abyste je mohli ještě získat zpět.}}",
+  "@settings.sync.noTrashTarget.description": {
+    "sourceHash": "08669bd"
+  },
+  "settings.sync.noTrashTarget.opt.deletePermanently": "Smazat je trvale",
+  "@settings.sync.noTrashTarget.opt.deletePermanently": {
+    "sourceHash": "5d4f6a6"
+  },
+  "settings.sync.noTrashTarget.opt.keepInDatedFolder": "Ponechat je ve složce s datem",
+  "@settings.sync.noTrashTarget.opt.keepInDatedFolder": {
+    "sourceHash": "e1649c4"
+  },
+  "settings.sync.noTrashTarget.keywords": "synchronizace, synchronizovat, zrcadlo, zrcadlit, mazání, odstranit, natrvalo, záloha, obnovit, uschovat, odložit",
+  "@settings.sync.noTrashTarget.keywords": {
+    "sourceHash": "4108d15"
+  },
+  "settings.sync.maxRemovalPercent.label": "Nejvíc, kolik smí synchronizace smazat (%)",
+  "@settings.sync.maxRemovalPercent.label": {
+    "sourceHash": "e4af404"
+  },
+  "settings.sync.maxRemovalPercent.description": "Funkce Synchronizovat složky se nespustí, když by smazala víc než tento podíl položek na jedné straně. Zachytí tak zrcadlení z prázdné nebo špatné složky dřív, než vyprázdní tu druhou. Hodnota 100 kontrolu vypne.",
+  "@settings.sync.maxRemovalPercent.description": {
+    "sourceHash": "602e864"
+  },
+  "settings.sync.maxRemovalPercent.keywords": "synchronizace, synchronizovat, zrcadlo, zrcadlit, mazání, odstranit, limit, bezpečnost, pojistka, procenta, ochrana",
+  "@settings.sync.maxRemovalPercent.keywords": {
+    "sourceHash": "6ecde65"
+  },
   "settings.advanced.maxLogStorageMb.label": "Maximální místo na disku pro soubory protokolu (MB)",
   "@settings.advanced.maxLogStorageMb.label": {
     "sourceHash": "d6af6b4"
@@ -2301,6 +2551,367 @@
   "@settings.behavior.revealHandler.keywords": {
     "sourceHash": "ad680cd"
   },
+  "settings.openRules.card.title": "Aplikace pro typy souborů",
+  "@settings.openRules.card.title": {
+    "sourceHash": "57804ea"
+  },
+  "settings.openRules.intro": "{platform, select, macos {Vyberte aplikaci, ve které se otevřou některé druhy souborů. Vaše pravidla mají přednost před aplikací, kterou vybere macOS.} windows {Vyberte aplikaci, ve které se otevřou některé druhy souborů. Vaše pravidla mají přednost před aplikací, kterou vybere systém Windows.} other {Vyberte aplikaci, ve které se otevřou některé druhy souborů. Vaše pravidla mají přednost před aplikací, kterou vybere váš systém.}}",
+  "@settings.openRules.intro": {
+    "sourceHash": "06a6707"
+  },
+  "settings.openRules.empty": "No rules yet. Add a file type and an app below.",
+  "@settings.openRules.empty": {
+    "sourceHash": "69b99a3"
+  },
+  "settings.openRules.appFor": "App for .{extension} files",
+  "@settings.openRules.appFor": {
+    "sourceHash": "3c21858"
+  },
+  "settings.openRules.add": "Add",
+  "@settings.openRules.add": {
+    "sourceHash": "9fd728c"
+  },
+  "settings.openRules.hintExtension": "Enter a file type like pdf or tar.gz, without spaces or slashes.",
+  "@settings.openRules.hintExtension": {
+    "sourceHash": "6c86b6d"
+  },
+  "settings.openRules.hintApp": "Choose an app for this file type first.",
+  "@settings.openRules.hintApp": {
+    "sourceHash": "94a5787"
+  },
+  "settings.behavior.fileAssociations.label": "Open rules",
+  "@settings.behavior.fileAssociations.label": {
+    "sourceHash": "8444173"
+  },
+  "settings.behavior.fileAssociations.description": "Which app always opens each file type.",
+  "@settings.behavior.fileAssociations.description": {
+    "sourceHash": "9a82bee"
+  },
+  "settings.multiRename.tagEditor.player.label": "Přehrávač pro Otevřít v přehrávači",
+  "@settings.multiRename.tagEditor.player.label": {
+    "sourceHash": "9b1caf9"
+  },
+  "settings.multiRename.tagEditor.player.description": "Interní: aplikace, která otevírá stopy z okna Tagy.",
+  "@settings.multiRename.tagEditor.player.description": {
+    "sourceHash": "a650205"
+  },
+  "settings.advanced.card.multiRename": "Hromadné přejmenování",
+  "@settings.advanced.card.multiRename": {
+    "sourceHash": "566cd7f"
+  },
+  "settings.multiRename.tagEditor.label": "Editor tagů v hromadném přejmenování",
+  "@settings.multiRename.tagEditor.label": {
+    "sourceHash": "1afc844"
+  },
+  "settings.multiRename.tagEditor.description": "Přidá do hromadného přejmenování záložku Tagy, kde před přejmenováním upravíš tagy hudby a audioknih.",
+  "@settings.multiRename.tagEditor.description": {
+    "sourceHash": "1569f38"
+  },
+  "settings.multiRename.tagEditor.keywords": "tagy, štítky, id3, mp3, m4b, audiokniha, hudba, metadata, interpret, album",
+  "@settings.multiRename.tagEditor.keywords": {
+    "sourceHash": "8981b26"
+  },
+  "settings.multiRename.tagEditor.absSideFiles.label": "Zapisovat reader.txt a desc.txt pro Audiobookshelf",
+  "@settings.multiRename.tagEditor.absSideFiles.label": {
+    "sourceHash": "208b53c"
+  },
+  "settings.multiRename.tagEditor.absSideFiles.description": "Audiobookshelf bere vypravěče jen z pole Composer nebo ze souboru reader.txt, nikdy z pole Performer. Když je tato volba zapnutá, zápis tagů zapíše také vypravěče (Performer) do souboru reader.txt a popis do souboru desc.txt ve složce knihy. Soubor s jiným obsahem se nahradí, až když ho uvidíš v seznamu změn.",
+  "@settings.multiRename.tagEditor.absSideFiles.description": {
+    "sourceHash": "e48b1f3"
+  },
+  "settings.multiRename.tagEditor.absSideFiles.keywords": "vypravěč, předčítající, čtenář, popis, doprovodný soubor, audiokniha, knihovna, server",
+  "@settings.multiRename.tagEditor.absSideFiles.keywords": {
+    "sourceHash": "806b0cd"
+  },
+  "settings.section.synchronizeFolders": "Synchronizovat složky",
+  "@settings.section.synchronizeFolders": {
+    "sourceHash": "1ff942e"
+  },
+  "settings.summary.synchronizeFolders": "Kam se ukládají nahrazené a odstraněné soubory, časová tolerance a limity odstraňování.",
+  "@settings.summary.synchronizeFolders": {
+    "sourceHash": "68398f5"
+  },
+  "settings.sync.card.keep": "Zachované soubory",
+  "@settings.sync.card.keep": {
+    "sourceHash": "9f5f639"
+  },
+  "settings.sync.card.compare": "Porovnávání",
+  "@settings.sync.card.compare": {
+    "sourceHash": "1fa1aad"
+  },
+  "settings.sync.card.guards": "Limity zrcadlení",
+  "@settings.sync.card.guards": {
+    "sourceHash": "2e4adf7"
+  },
+  "settings.sync.keep.policy.label": "Nahrazené a odstraněné soubory",
+  "@settings.sync.keep.policy.label": {
+    "sourceHash": "bd8a1cc"
+  },
+  "settings.sync.keep.policy.description": "Kam Synchronizace ukládá soubory, které nahradí nebo odstraní. „Koš, pokud existuje“ je přesune do koše a na discích a serverech bez koše použije složku s verzemi. „Vždy složka s verzemi“ drží všechno na jednom místě. „Jen koš“ tyto soubory na discích bez koše přeskočí.",
+  "@settings.sync.keep.policy.description": {
+    "sourceHash": "d85d3df"
+  },
+  "settings.sync.keep.policy.opt.trashElseVersions": "Koš, pokud existuje",
+  "@settings.sync.keep.policy.opt.trashElseVersions": {
+    "sourceHash": "fa8e1af"
+  },
+  "settings.sync.keep.policy.opt.versionsAlways": "Vždy složka s verzemi",
+  "@settings.sync.keep.policy.opt.versionsAlways": {
+    "sourceHash": "6af05dc"
+  },
+  "settings.sync.keep.policy.opt.trashOnly": "Jen koš",
+  "@settings.sync.keep.policy.opt.trashOnly": {
+    "sourceHash": "b944dc5"
+  },
+  "settings.sync.keep.policy.keywords": "koš, verze, záloha, zachovat, nahradit, přepsat, odstranit, smazat, staré kopie",
+  "@settings.sync.keep.policy.keywords": {
+    "sourceHash": "1243c71"
+  },
+  "settings.sync.keep.location.label": "Umístění složky s verzemi",
+  "@settings.sync.keep.location.label": {
+    "sourceHash": "19a0d91"
+  },
+  "settings.sync.keep.location.description": "Uvnitř synchronizované složky, nebo jedna složka, kterou vybereš pro všechny synchronizace.",
+  "@settings.sync.keep.location.description": {
+    "sourceHash": "4248424"
+  },
+  "settings.sync.keep.location.opt.targetRoot": "V synchronizované složce",
+  "@settings.sync.keep.location.opt.targetRoot": {
+    "sourceHash": "bd8dc31"
+  },
+  "settings.sync.keep.location.opt.customFolder": "Vlastní složka",
+  "@settings.sync.keep.location.opt.customFolder": {
+    "sourceHash": "9c1eed7"
+  },
+  "settings.sync.keep.location.keywords": "verze, složka, umístění, kde, záloha, vlastní, jinde",
+  "@settings.sync.keep.location.keywords": {
+    "sourceHash": "af0fc64"
+  },
+  "settings.sync.keep.folderName.label": "Název složky s verzemi",
+  "@settings.sync.keep.folderName.label": {
+    "sourceHash": "7476af3"
+  },
+  "settings.sync.keep.folderName.description": "Použije se, když je složka s verzemi uvnitř synchronizované složky. Musí začínat .cmdr-sync/. Každý běh přidá složku pojmenovanou podle svého data a času.",
+  "@settings.sync.keep.folderName.description": {
+    "sourceHash": "37ff5e4"
+  },
+  "settings.sync.keep.folderName.keywords": "verze, složka, název, skrytá, záloha",
+  "@settings.sync.keep.folderName.keywords": {
+    "sourceHash": "93c72b2"
+  },
+  "settings.sync.keep.customFolder.label": "Vlastní složka s verzemi",
+  "@settings.sync.keep.customFolder.label": {
+    "sourceHash": "e8e9afd"
+  },
+  "settings.sync.keep.customFolder.description": "Použije se, když je umístění složka, kterou vybereš. Začni úplnou cestou.",
+  "@settings.sync.keep.customFolder.description": {
+    "sourceHash": "eff438f"
+  },
+  "settings.sync.keep.customFolder.placeholders": "Můžeš použít {root} pro synchronizovanou složku, {profile} pro název profilu a {date} pro datum a čas běhu.",
+  "@settings.sync.keep.customFolder.placeholders": {
+    "sourceHash": "0fced02"
+  },
+  "settings.sync.keep.customFolder.keywords": "verze, složka, cesta, vlastní, záloha, jinde, vybrat",
+  "@settings.sync.keep.customFolder.keywords": {
+    "sourceHash": "3067aa2"
+  },
+  "settings.sync.keep.problem.targetFolder": "Začni název řetězcem .cmdr-sync/, například .cmdr-sync/versions. Zachované soubory se tak nedostanou do dalšího porovnání.",
+  "@settings.sync.keep.problem.targetFolder": {
+    "sourceHash": "daf0636"
+  },
+  "settings.sync.keep.problem.customFolder": "Použij úplnou cestu začínající /, jen se zástupnými symboly {root}, {profile} a {date}.",
+  "@settings.sync.keep.problem.customFolder": {
+    "sourceHash": "e9495d6"
+  },
+  "settings.sync.keep.problem.escapes": "Složka nesmí obsahovat části „.“ ani „..“.",
+  "@settings.sync.keep.problem.escapes": {
+    "sourceHash": "31f8153"
+  },
+  "settings.sync.compare.timeTolerance.label": "Časová tolerance",
+  "@settings.sync.compare.timeTolerance.label": {
+    "sourceHash": "6463bf3"
+  },
+  "settings.sync.compare.timeTolerance.description": "Soubory, jejichž časy změny se liší nejvýše o tolik sekund, se berou jako stejné. 2 sekundy pokryjí zaokrouhlování u FAT a ZIP.",
+  "@settings.sync.compare.timeTolerance.description": {
+    "sourceHash": "ef2abe8"
+  },
+  "settings.sync.compare.timeTolerance.unit": "s",
+  "@settings.sync.compare.timeTolerance.unit": {
+    "sourceHash": "59f006d"
+  },
+  "settings.sync.compare.timeTolerance.keywords": "čas, tolerance, sekundy, změněno, datum, zaokrouhlování, novější, stejné",
+  "@settings.sync.compare.timeTolerance.keywords": {
+    "sourceHash": "26ca04c"
+  },
+  "settings.sync.compare.ignoreHourShift.label": "Ignorovat rozdíl přesně 1 hodiny",
+  "@settings.sync.compare.ignoreHourShift.label": {
+    "sourceHash": "0a9c673"
+  },
+  "settings.sync.compare.ignoreHourShift.description": "Soubory, jejichž časy se liší přesně o hodinu, se berou jako stejné. Stává se to při přechodu na letní čas na discích FAT a exFAT.",
+  "@settings.sync.compare.ignoreHourShift.description": {
+    "sourceHash": "249f96d"
+  },
+  "settings.sync.compare.ignoreHourShift.keywords": "hodina, letní čas, zimní čas, hodiny, posun, časové pásmo",
+  "@settings.sync.compare.ignoreHourShift.keywords": {
+    "sourceHash": "79fdcc7"
+  },
+  "settings.sync.guards.maxRemovePercent.label": "Zastavit zrcadlení nad tímto podílem odstranění",
+  "@settings.sync.guards.maxRemovePercent.label": {
+    "sourceHash": "9d2a65c"
+  },
+  "settings.sync.guards.maxRemovePercent.description": "Zrcadlení si vyžádá další potvrzení, když by na cíli odstranilo víc než tento podíl souborů.",
+  "@settings.sync.guards.maxRemovePercent.description": {
+    "sourceHash": "2ccdae6"
+  },
+  "settings.sync.guards.maxRemovePercent.unit": "%",
+  "@settings.sync.guards.maxRemovePercent.unit": {
+    "sourceHash": "bbf3f11",
+    "sameAsSourceJustification": "Percent sign; the unit symbol is the same in Czech."
+  },
+  "settings.sync.guards.maxRemovePercent.keywords": "zrcadlit, odstranit, smazat, limit, procento, bezpečnost, pojistka, potvrdit",
+  "@settings.sync.guards.maxRemovePercent.keywords": {
+    "sourceHash": "a073000"
+  },
+  "settings.sync.guards.maxRemoveCount.label": "Zastavit zrcadlení nad tímto počtem odstranění",
+  "@settings.sync.guards.maxRemoveCount.label": {
+    "sourceHash": "590d288"
+  },
+  "settings.sync.guards.maxRemoveCount.description": "0 tento limit vypne.",
+  "@settings.sync.guards.maxRemoveCount.description": {
+    "sourceHash": "8437278"
+  },
+  "settings.sync.guards.maxRemoveCount.keywords": "zrcadlit, odstranit, smazat, limit, počet, bezpečnost, pojistka, potvrdit",
+  "@settings.sync.guards.maxRemoveCount.keywords": {
+    "sourceHash": "7372bf4"
+  },
+  "settings.sync.keep.folderName.disabledNote": "Vypnuto, dokud je umístění složky s verzemi složka, kterou vybereš.",
+  "@settings.sync.keep.folderName.disabledNote": {
+    "sourceHash": "dd9995a"
+  },
+  "settings.sync.keep.customFolder.disabledNote": "Vypnuto, dokud je složka s verzemi uvnitř synchronizované složky.",
+  "@settings.sync.keep.customFolder.disabledNote": {
+    "sourceHash": "5770b9e"
+  },
+  "settings.openRules.edit": "Upravit",
+  "@settings.openRules.edit": {
+    "sourceHash": "464c4ff"
+  },
+  "settings.openRules.remove": "Remove",
+  "@settings.openRules.remove": {
+    "sourceHash": "c3812fc"
+  },
+  "settings.openRules.removeFor": "Remove the rule for .{extension}",
+  "@settings.openRules.removeFor": {
+    "sourceHash": "5949807"
+  },
+  "settings.openRules.extensionLabel": "File type",
+  "@settings.openRules.extensionLabel": {
+    "sourceHash": "ea1df05"
+  },
+  "settings.openRules.extensionPlaceholder": "pdf",
+  "@settings.openRules.extensionPlaceholder": {
+    "sourceHash": "c35b21d"
+  },
+  "settings.openRules.newAppLabel": "App for the new rule",
+  "@settings.openRules.newAppLabel": {
+    "sourceHash": "d5b3571"
+  },
+  "settings.openRules.chooseApp": "Choose an app…",
+  "@settings.openRules.chooseApp": {
+    "sourceHash": "26c3b61"
+  },
+  "settings.openRules.chooseAppTitle": "Choose an app to open this file type",
+  "@settings.openRules.chooseAppTitle": {
+    "sourceHash": "e824ae8"
+  },
+  "settings.openRules.appMissing": "Aplikace {appName} není nainstalovaná",
+  "@settings.openRules.appMissing": {
+    "sourceHash": "9cf5112"
+  },
+  "settings.openRules.enterBrowses": "Klávesa Enter prochází obsah souborů {extensions}. Stisknutím <openKey></openKey> je otevřete v aplikaci {appName}.",
+  "@settings.openRules.enterBrowses": {
+    "sourceHash": "419538e"
+  },
+  "settings.openRules.enterBrowsesWithoutKey": "Klávesa Enter prochází obsah souborů {extensions}. Příkazem „Otevřít v přiřazené aplikaci“ je otevřete v aplikaci {appName}.",
+  "@settings.openRules.enterBrowsesWithoutKey": {
+    "sourceHash": "3e108b2"
+  },
+  "settings.openRules.editor.newRuleLabel": "Nové pravidlo",
+  "@settings.openRules.editor.newRuleLabel": {
+    "sourceHash": "99cd24e"
+  },
+  "settings.openRules.editor.editRuleLabel": "Pravidlo pro {extensions}",
+  "@settings.openRules.editor.editRuleLabel": {
+    "sourceHash": "c735837"
+  },
+  "settings.openRules.editor.extensionsLabel": "Přípony",
+  "@settings.openRules.editor.extensionsLabel": {
+    "sourceHash": "fe3436a"
+  },
+  "settings.openRules.editor.extensionsHint": "Například flac, mp3. Oddělte je čárkami nebo mezerami.",
+  "@settings.openRules.editor.extensionsHint": {
+    "sourceHash": "599078c"
+  },
+  "settings.openRules.editor.appLabel": "Otevřít v aplikaci",
+  "@settings.openRules.editor.appLabel": {
+    "sourceHash": "fe94d58"
+  },
+  "settings.openRules.editor.appPlaceholder": "Vybrat aplikaci",
+  "@settings.openRules.editor.appPlaceholder": {
+    "sourceHash": "8b9b4f5"
+  },
+  "settings.openRules.editor.chooseApp": "Vybrat aplikaci…",
+  "@settings.openRules.editor.chooseApp": {
+    "sourceHash": "26c3b61"
+  },
+  "settings.openRules.editor.save": "Uložit",
+  "@settings.openRules.editor.save": {
+    "sourceHash": "1509f56"
+  },
+  "settings.openRules.editor.cancel": "Zrušit",
+  "@settings.openRules.editor.cancel": {
+    "sourceHash": "19766ed"
+  },
+  "settings.openRules.editor.noApp": "Vyberte aplikaci, ve které se tyto soubory otevřou.",
+  "@settings.openRules.editor.noApp": {
+    "sourceHash": "30a3997"
+  },
+  "settings.openRules.editor.notSaved": "Cmdr nedokázal toto pravidlo uložit. Zkuste to za chvíli znovu.",
+  "@settings.openRules.editor.notSaved": {
+    "sourceHash": "f815e57"
+  },
+  "settings.openRules.refusal.noExtensions": "Zadejte aspoň jednu příponu, například flac.",
+  "@settings.openRules.refusal.noExtensions": {
+    "sourceHash": "0904634"
+  },
+  "settings.openRules.refusal.badExtension": "„{extension}“ nevypadá jako přípona souboru.",
+  "@settings.openRules.refusal.badExtension": {
+    "sourceHash": "e78a66c"
+  },
+  "settings.openRules.refusal.extensionTaken": "Přípona .{extension} už patří do jiného pravidla, které soubory otevírá v aplikaci {appName}. Nejdřív ji z toho pravidla odstraňte.",
+  "@settings.openRules.refusal.extensionTaken": {
+    "sourceHash": "5f640e5"
+  },
+  "settings.openRules.refusal.extensionTakenNoApp": "Přípona .{extension} už patří do jiného pravidla. Nejdřív ji z toho pravidla odstraňte.",
+  "@settings.openRules.refusal.extensionTakenNoApp": {
+    "sourceHash": "b5c45dd"
+  },
+  "settings.openRules.refusal.listChanged": "Pravidla se změnila, zatímco jste je upravovali. Zkontrolujte seznam a pak znovu uložte.",
+  "@settings.openRules.refusal.listChanged": {
+    "sourceHash": "71aa2d0"
+  },
+  "settings.openRules.announce.saved": "Uloženo. Soubory končící na {extensions} se teď otevírají v aplikaci {appName}.",
+  "@settings.openRules.announce.saved": {
+    "sourceHash": "6312937"
+  },
+  "settings.openRules.announce.removed": "Odstraněno pravidlo pro {extensions}.",
+  "@settings.openRules.announce.removed": {
+    "sourceHash": "b47f8ba"
+  },
+  "settings.behavior.openRules.keywords": "otevřít v aplikaci, vždy otvírat, výchozí aplikace, typ souboru, přidružení souborů, asociace, přípona, pravidla, otevírat pomocí, dvojklik, program, otevírání souborů, přiřazená aplikace",
+  "@settings.behavior.openRules.keywords": {
+    "sourceHash": "e9c33dd"
+  },
   "settings.revealHandler.description": "Když jiná aplikace spustí „Zobrazit ve Finderu“, Cmdr otevře příslušnou složku se souborem pod kurzorem. Všude jinde zůstává tvým výchozím správcem souborů Finder.",
   "@settings.revealHandler.description": {
     "sourceHash": "9522e41"
@@ -2424,6 +3035,10 @@
   "settings.section.archives": "Archivy",
   "@settings.section.archives": {
     "sourceHash": "e404aa8"
+  },
+  "settings.section.openingFiles": "Otevírání souborů",
+  "@settings.section.openingFiles": {
+    "sourceHash": "3988704"
   },
   "settings.behavior.doubleClickPaneNavigatesToParent.label": "Přejít o složku výš dvojitým kliknutím na pozadí panelu",
   "@settings.behavior.doubleClickPaneNavigatesToParent.label": {
@@ -2894,9 +3509,13 @@
   "@settings.summary.navigationAndFileOps": {
     "sourceHash": "68e38d0"
   },
-  "settings.summary.archives": "Co udělá klávesa Enter na archivech a balících aplikací: procházet obsah, otevřít nebo se zeptat.",
+  "settings.summary.archives": "Vytváření archivů ZIP a 7z: formát a jak silně komprimovat.",
   "@settings.summary.archives": {
-    "sourceHash": "340a411"
+    "sourceHash": "50a9931"
+  },
+  "settings.summary.openingFiles": "Co udělá klávesa Enter na archivech a balících aplikací a jaká aplikace otevírá jednotlivé typy souborů.",
+  "@settings.summary.openingFiles": {
+    "sourceHash": "9439c22"
   },
   "settings.summary.notifications": "Oznámení o stažených souborech, globální zkratka pro přechod na poslední stažený soubor a varování při nedostatku volného místa na disku.",
   "@settings.summary.notifications": {
@@ -3888,266 +4507,5 @@
   "settings.openRules.help": "Cmdr opens these file types in the app you pick here, whatever macOS has as the default.",
   "@settings.openRules.help": {
     "sourceHash": "163831b"
-  },
-  "settings.openRules.empty": "No rules yet. Add a file type and an app below.",
-  "@settings.openRules.empty": {
-    "sourceHash": "69b99a3"
-  },
-  "settings.openRules.appFor": "App for .{extension} files",
-  "@settings.openRules.appFor": {
-    "sourceHash": "3c21858"
-  },
-  "settings.openRules.remove": "Remove",
-  "@settings.openRules.remove": {
-    "sourceHash": "c3812fc"
-  },
-  "settings.openRules.removeFor": "Remove the rule for .{extension}",
-  "@settings.openRules.removeFor": {
-    "sourceHash": "5949807"
-  },
-  "settings.openRules.extensionLabel": "File type",
-  "@settings.openRules.extensionLabel": {
-    "sourceHash": "ea1df05"
-  },
-  "settings.openRules.extensionPlaceholder": "pdf",
-  "@settings.openRules.extensionPlaceholder": {
-    "sourceHash": "c35b21d"
-  },
-  "settings.openRules.newAppLabel": "App for the new rule",
-  "@settings.openRules.newAppLabel": {
-    "sourceHash": "d5b3571"
-  },
-  "settings.openRules.chooseApp": "Choose an app…",
-  "@settings.openRules.chooseApp": {
-    "sourceHash": "26c3b61"
-  },
-  "settings.openRules.chooseAppTitle": "Choose an app to open this file type",
-  "@settings.openRules.chooseAppTitle": {
-    "sourceHash": "e824ae8"
-  },
-  "settings.openRules.add": "Add",
-  "@settings.openRules.add": {
-    "sourceHash": "9fd728c"
-  },
-  "settings.openRules.hintExtension": "Enter a file type like pdf or tar.gz, without spaces or slashes.",
-  "@settings.openRules.hintExtension": {
-    "sourceHash": "6c86b6d"
-  },
-  "settings.openRules.hintApp": "Choose an app for this file type first.",
-  "@settings.openRules.hintApp": {
-    "sourceHash": "94a5787"
-  },
-  "settings.behavior.fileAssociations.label": "Open rules",
-  "@settings.behavior.fileAssociations.label": {
-    "sourceHash": "8444173"
-  },
-  "settings.behavior.fileAssociations.description": "Which app always opens each file type.",
-  "@settings.behavior.fileAssociations.description": {
-    "sourceHash": "9a82bee"
-  },
-  "settings.multiRename.tagEditor.player.label": "Přehrávač pro Otevřít v přehrávači",
-  "@settings.multiRename.tagEditor.player.label": {
-    "sourceHash": "9b1caf9"
-  },
-  "settings.multiRename.tagEditor.player.description": "Interní: aplikace, která otevírá stopy z okna Tagy.",
-  "@settings.multiRename.tagEditor.player.description": {
-    "sourceHash": "a650205"
-  },
-  "settings.advanced.card.multiRename": "Hromadné přejmenování",
-  "@settings.advanced.card.multiRename": {
-    "sourceHash": "566cd7f"
-  },
-  "settings.multiRename.tagEditor.label": "Editor tagů v hromadném přejmenování",
-  "@settings.multiRename.tagEditor.label": {
-    "sourceHash": "1afc844"
-  },
-  "settings.multiRename.tagEditor.description": "Přidá do hromadného přejmenování záložku Tagy, kde před přejmenováním upravíš tagy hudby a audioknih.",
-  "@settings.multiRename.tagEditor.description": {
-    "sourceHash": "1569f38"
-  },
-  "settings.multiRename.tagEditor.keywords": "tagy, štítky, id3, mp3, m4b, audiokniha, hudba, metadata, interpret, album",
-  "@settings.multiRename.tagEditor.keywords": {
-    "sourceHash": "8981b26"
-  },
-  "settings.multiRename.tagEditor.absSideFiles.label": "Zapisovat reader.txt a desc.txt pro Audiobookshelf",
-  "@settings.multiRename.tagEditor.absSideFiles.label": {
-    "sourceHash": "208b53c"
-  },
-  "settings.multiRename.tagEditor.absSideFiles.description": "Audiobookshelf bere vypravěče jen z pole Composer nebo ze souboru reader.txt, nikdy z pole Performer. Když je tato volba zapnutá, zápis tagů zapíše také vypravěče (Performer) do souboru reader.txt a popis do souboru desc.txt ve složce knihy. Soubor s jiným obsahem se nahradí, až když ho uvidíš v seznamu změn.",
-  "@settings.multiRename.tagEditor.absSideFiles.description": {
-    "sourceHash": "e48b1f3"
-  },
-  "settings.multiRename.tagEditor.absSideFiles.keywords": "vypravěč, předčítající, čtenář, popis, doprovodný soubor, audiokniha, knihovna, server",
-  "@settings.multiRename.tagEditor.absSideFiles.keywords": {
-    "sourceHash": "806b0cd"
-  },
-  "settings.section.synchronizeFolders": "Synchronizovat složky",
-  "@settings.section.synchronizeFolders": {
-    "sourceHash": "1ff942e"
-  },
-  "settings.summary.synchronizeFolders": "Kam se ukládají nahrazené a odstraněné soubory, časová tolerance a limity odstraňování.",
-  "@settings.summary.synchronizeFolders": {
-    "sourceHash": "68398f5"
-  },
-  "settings.sync.card.keep": "Zachované soubory",
-  "@settings.sync.card.keep": {
-    "sourceHash": "9f5f639"
-  },
-  "settings.sync.card.compare": "Porovnávání",
-  "@settings.sync.card.compare": {
-    "sourceHash": "1fa1aad"
-  },
-  "settings.sync.card.guards": "Limity zrcadlení",
-  "@settings.sync.card.guards": {
-    "sourceHash": "2e4adf7"
-  },
-  "settings.sync.keep.policy.label": "Nahrazené a odstraněné soubory",
-  "@settings.sync.keep.policy.label": {
-    "sourceHash": "bd8a1cc"
-  },
-  "settings.sync.keep.policy.description": "Kam Synchronizace ukládá soubory, které nahradí nebo odstraní. „Koš, pokud existuje“ je přesune do koše a na discích a serverech bez koše použije složku s verzemi. „Vždy složka s verzemi“ drží všechno na jednom místě. „Jen koš“ tyto soubory na discích bez koše přeskočí.",
-  "@settings.sync.keep.policy.description": {
-    "sourceHash": "d85d3df"
-  },
-  "settings.sync.keep.policy.opt.trashElseVersions": "Koš, pokud existuje",
-  "@settings.sync.keep.policy.opt.trashElseVersions": {
-    "sourceHash": "fa8e1af"
-  },
-  "settings.sync.keep.policy.opt.versionsAlways": "Vždy složka s verzemi",
-  "@settings.sync.keep.policy.opt.versionsAlways": {
-    "sourceHash": "6af05dc"
-  },
-  "settings.sync.keep.policy.opt.trashOnly": "Jen koš",
-  "@settings.sync.keep.policy.opt.trashOnly": {
-    "sourceHash": "b944dc5"
-  },
-  "settings.sync.keep.policy.keywords": "koš, verze, záloha, zachovat, nahradit, přepsat, odstranit, smazat, staré kopie",
-  "@settings.sync.keep.policy.keywords": {
-    "sourceHash": "1243c71"
-  },
-  "settings.sync.keep.location.label": "Umístění složky s verzemi",
-  "@settings.sync.keep.location.label": {
-    "sourceHash": "19a0d91"
-  },
-  "settings.sync.keep.location.description": "Uvnitř synchronizované složky, nebo jedna složka, kterou vybereš pro všechny synchronizace.",
-  "@settings.sync.keep.location.description": {
-    "sourceHash": "4248424"
-  },
-  "settings.sync.keep.location.opt.targetRoot": "V synchronizované složce",
-  "@settings.sync.keep.location.opt.targetRoot": {
-    "sourceHash": "bd8dc31"
-  },
-  "settings.sync.keep.location.opt.customFolder": "Vlastní složka",
-  "@settings.sync.keep.location.opt.customFolder": {
-    "sourceHash": "9c1eed7"
-  },
-  "settings.sync.keep.location.keywords": "verze, složka, umístění, kde, záloha, vlastní, jinde",
-  "@settings.sync.keep.location.keywords": {
-    "sourceHash": "af0fc64"
-  },
-  "settings.sync.keep.folderName.label": "Název složky s verzemi",
-  "@settings.sync.keep.folderName.label": {
-    "sourceHash": "7476af3"
-  },
-  "settings.sync.keep.folderName.description": "Použije se, když je složka s verzemi uvnitř synchronizované složky. Musí začínat .cmdr-sync/. Každý běh přidá složku pojmenovanou podle svého data a času.",
-  "@settings.sync.keep.folderName.description": {
-    "sourceHash": "37ff5e4"
-  },
-  "settings.sync.keep.folderName.keywords": "verze, složka, název, skrytá, záloha",
-  "@settings.sync.keep.folderName.keywords": {
-    "sourceHash": "93c72b2"
-  },
-  "settings.sync.keep.customFolder.label": "Vlastní složka s verzemi",
-  "@settings.sync.keep.customFolder.label": {
-    "sourceHash": "e8e9afd"
-  },
-  "settings.sync.keep.customFolder.description": "Použije se, když je umístění složka, kterou vybereš. Začni úplnou cestou.",
-  "@settings.sync.keep.customFolder.description": {
-    "sourceHash": "eff438f"
-  },
-  "settings.sync.keep.customFolder.placeholders": "Můžeš použít {root} pro synchronizovanou složku, {profile} pro název profilu a {date} pro datum a čas běhu.",
-  "@settings.sync.keep.customFolder.placeholders": {
-    "sourceHash": "0fced02"
-  },
-  "settings.sync.keep.customFolder.keywords": "verze, složka, cesta, vlastní, záloha, jinde, vybrat",
-  "@settings.sync.keep.customFolder.keywords": {
-    "sourceHash": "3067aa2"
-  },
-  "settings.sync.keep.problem.targetFolder": "Začni název řetězcem .cmdr-sync/, například .cmdr-sync/versions. Zachované soubory se tak nedostanou do dalšího porovnání.",
-  "@settings.sync.keep.problem.targetFolder": {
-    "sourceHash": "daf0636"
-  },
-  "settings.sync.keep.problem.customFolder": "Použij úplnou cestu začínající /, jen se zástupnými symboly {root}, {profile} a {date}.",
-  "@settings.sync.keep.problem.customFolder": {
-    "sourceHash": "e9495d6"
-  },
-  "settings.sync.keep.problem.escapes": "Složka nesmí obsahovat části „.“ ani „..“.",
-  "@settings.sync.keep.problem.escapes": {
-    "sourceHash": "31f8153"
-  },
-  "settings.sync.compare.timeTolerance.label": "Časová tolerance",
-  "@settings.sync.compare.timeTolerance.label": {
-    "sourceHash": "6463bf3"
-  },
-  "settings.sync.compare.timeTolerance.description": "Soubory, jejichž časy změny se liší nejvýše o tolik sekund, se berou jako stejné. 2 sekundy pokryjí zaokrouhlování u FAT a ZIP.",
-  "@settings.sync.compare.timeTolerance.description": {
-    "sourceHash": "ef2abe8"
-  },
-  "settings.sync.compare.timeTolerance.unit": "s",
-  "@settings.sync.compare.timeTolerance.unit": {
-    "sourceHash": "59f006d"
-  },
-  "settings.sync.compare.timeTolerance.keywords": "čas, tolerance, sekundy, změněno, datum, zaokrouhlování, novější, stejné",
-  "@settings.sync.compare.timeTolerance.keywords": {
-    "sourceHash": "26ca04c"
-  },
-  "settings.sync.compare.ignoreHourShift.label": "Ignorovat rozdíl přesně 1 hodiny",
-  "@settings.sync.compare.ignoreHourShift.label": {
-    "sourceHash": "0a9c673"
-  },
-  "settings.sync.compare.ignoreHourShift.description": "Soubory, jejichž časy se liší přesně o hodinu, se berou jako stejné. Stává se to při přechodu na letní čas na discích FAT a exFAT.",
-  "@settings.sync.compare.ignoreHourShift.description": {
-    "sourceHash": "249f96d"
-  },
-  "settings.sync.compare.ignoreHourShift.keywords": "hodina, letní čas, zimní čas, hodiny, posun, časové pásmo",
-  "@settings.sync.compare.ignoreHourShift.keywords": {
-    "sourceHash": "79fdcc7"
-  },
-  "settings.sync.guards.maxRemovePercent.label": "Zastavit zrcadlení nad tímto podílem odstranění",
-  "@settings.sync.guards.maxRemovePercent.label": {
-    "sourceHash": "9d2a65c"
-  },
-  "settings.sync.guards.maxRemovePercent.description": "Zrcadlení si vyžádá další potvrzení, když by na cíli odstranilo víc než tento podíl souborů.",
-  "@settings.sync.guards.maxRemovePercent.description": {
-    "sourceHash": "2ccdae6"
-  },
-  "settings.sync.guards.maxRemovePercent.unit": "%",
-  "@settings.sync.guards.maxRemovePercent.unit": {
-    "sourceHash": "bbf3f11",
-    "sameAsSourceJustification": "Percent sign; the unit symbol is the same in Czech."
-  },
-  "settings.sync.guards.maxRemovePercent.keywords": "zrcadlit, odstranit, smazat, limit, procento, bezpečnost, pojistka, potvrdit",
-  "@settings.sync.guards.maxRemovePercent.keywords": {
-    "sourceHash": "a073000"
-  },
-  "settings.sync.guards.maxRemoveCount.label": "Zastavit zrcadlení nad tímto počtem odstranění",
-  "@settings.sync.guards.maxRemoveCount.label": {
-    "sourceHash": "590d288"
-  },
-  "settings.sync.guards.maxRemoveCount.description": "0 tento limit vypne.",
-  "@settings.sync.guards.maxRemoveCount.description": {
-    "sourceHash": "8437278"
-  },
-  "settings.sync.guards.maxRemoveCount.keywords": "zrcadlit, odstranit, smazat, limit, počet, bezpečnost, pojistka, potvrdit",
-  "@settings.sync.guards.maxRemoveCount.keywords": {
-    "sourceHash": "7372bf4"
-  },
-  "settings.sync.keep.folderName.disabledNote": "Vypnuto, dokud je umístění složky s verzemi složka, kterou vybereš.",
-  "@settings.sync.keep.folderName.disabledNote": {
-    "sourceHash": "dd9995a"
-  },
-  "settings.sync.keep.customFolder.disabledNote": "Vypnuto, dokud je složka s verzemi uvnitř synchronizované složky.",
-  "@settings.sync.keep.customFolder.disabledNote": {
-    "sourceHash": "5770b9e"
   }
 }

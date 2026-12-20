@@ -32,7 +32,16 @@ const B = `${FOLDER}/b.jpg`
 let emit: (event: WriteSourceItemDoneEvent) => void
 
 function entry(path: string, name: string): SearchResultEntry {
-  return { name, path, parentPath: FOLDER, isDirectory: false, size: 1, modifiedAt: null, iconId: 'file' }
+  return {
+    name,
+    path,
+    parentPath: FOLDER,
+    isDirectory: false,
+    size: 1,
+    modifiedAt: null,
+    iconId: 'file',
+    shownSize: { logical: 1, physical: 1, smart: 1, onDiskDiffers: false },
+  }
 }
 
 function seedSnapshot(): void {
@@ -55,12 +64,12 @@ function seedSnapshot(): void {
 
 /** What a source item's completion looks like on the wire. */
 function done(sourcePath: string, sourceRemoved: boolean): WriteSourceItemDoneEvent {
-  return { operationId: 'op-1', sourcePath, sourceRemoved, outcome: 'done' }
+  return { operationId: 'op-1', sourcePath, sourceRemoved, outcome: 'done', skipReason: null }
 }
 
 /** A source the operation deliberately left alone, but which is gone anyway. */
 function skipped(sourcePath: string, sourceRemoved: boolean): WriteSourceItemDoneEvent {
-  return { operationId: 'op-1', sourcePath, sourceRemoved, outcome: 'skipped' }
+  return { operationId: 'op-1', sourcePath, sourceRemoved, outcome: 'skipped', skipReason: null }
 }
 
 const remainingPaths = () => getSnapshot('sr-1')?.entries.map((e) => e.path)

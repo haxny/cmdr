@@ -59,7 +59,7 @@ impl Volume for StatFailingVolume {
     ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
             let mut entries = self.inner.list_directory(path, on_progress).await?;
-            entries.retain(|e| !self.hidden_from_listings.contains(&e.name));
+            entries.retain(|e| !self.hidden_from_listings.contains(&e.name.wire().into_owned()));
             Ok(entries)
         })
     }
@@ -77,7 +77,7 @@ impl Volume for StatFailingVolume {
         path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<bool, VolumeError>> + Send + 'a>> {
         let path_app = path;
-        let path_std = path.as_std_legacy();
+        let path_std = crate::testing::std_view(path);
         let path: &Path = &path_std;
         if path == self.unanswerable {
             return Box::pin(async move {
@@ -94,7 +94,7 @@ impl Volume for StatFailingVolume {
         path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<cmdr_fs::volume::EntryKind, VolumeError>> + Send + 'a>> {
         let path_app = path;
-        let path_std = path.as_std_legacy();
+        let path_std = crate::testing::std_view(path);
         let path: &Path = &path_std;
         if path == self.unanswerable {
             return Box::pin(async move {
@@ -167,8 +167,8 @@ async fn a_merge_child_whose_destination_cannot_be_stat_d_fails_and_touches_noth
         "op-merge-stat-fails",
         &state,
         Arc::clone(&volume),
-        &[PathBuf::from("/src/album")],
-        Path::new("/dst"),
+        &crate::testing::app_paths_of(&[PathBuf::from("/src/album")]),
+        &crate::testing::app_path_of(Path::new("/dst")),
         &config,
     )
     .await;
@@ -236,8 +236,8 @@ async fn a_hintless_directory_source_still_takes_the_rename_merge_path() {
         "op-hintless-merge",
         &state,
         Arc::clone(&volume),
-        &[PathBuf::from("/src/album")],
-        Path::new("/dst"),
+        &crate::testing::app_paths_of(&[PathBuf::from("/src/album")]),
+        &crate::testing::app_path_of(Path::new("/dst")),
         &config,
     )
     .await;

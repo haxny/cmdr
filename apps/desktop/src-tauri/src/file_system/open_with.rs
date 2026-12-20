@@ -82,6 +82,9 @@ pub struct OpenWithChoices {
     /// Apps that can open every file in the selection. First entry is the OS default
     /// (the default of the first selected file).
     pub candidates: Vec<AppCandidate>,
+    /// "Cmdr rule for .ext files": set when every file shares one extension (macOS only). Asked with
+    /// the candidates, off the main thread, since it reads the rules file.
+    pub always: Option<super::open_rules::platform::always::AlwaysOpenOffer>,
 }
 
 /// Picks the apps that appear in *every* per-file candidate list, preserving the order
@@ -331,6 +334,13 @@ mod imp {
         })
     }
 
+    /// Whether an app at `path` is on this computer's own disk and not thrown away: an app on a
+    /// backup disk or a mounted disk image isn't installed, and LaunchServices still answers for
+    /// both (and for one in the Trash).
+    pub fn counts_as_on_this_disk(path: &Path) -> bool {
+        !path.starts_with("/Volumes") && !path.components().any(|part| part.as_os_str() == ".Trash")
+    }
+
     /// The app's icon as a base64 WebP data URL, for a settings row. `None` when the
     /// bundle carries no readable icon.
     ///
@@ -453,7 +463,10 @@ mod imp {
         if let Some(first) = candidates.first_mut() {
             first.is_default = true;
         }
-        OpenWithChoices { candidates }
+        OpenWithChoices {
+            candidates,
+            ..OpenWithChoices::default()
+        }
     }
 
     /// Launches the given paths with the chosen application via
@@ -487,13 +500,29 @@ mod imp {
     }
 
     /// Shows a native `NSOpenPanel` filtered to `.app` bundles, returning the chosen
-    /// app's path or `None` if the user cancelled. Must be called on the main thread.
+    /// app's path or `None` if the user cancelled or macOS wouldn't make a panel (the second
+    /// recorded for `native_picker::take_reason`). Must be called on the main thread.
     pub fn pick_app_via_open_panel() -> Option<PathBuf> {
+        use objc2::{ClassType, msg_send};
         use objc2_app_kit::{NSModalResponse, NSModalResponseOK, NSOpenPanel};
         autoreleasepool(|_| {
-            let mtm =
+            // Asserts the main thread, which `+openPanel` needs; the typed binding took it as a
+            // parameter, and the raw send below doesn't.
+            let _mtm =
                 objc2::MainThreadMarker::new().expect("pick_app_via_open_panel must be called from the main thread");
-            let panel = NSOpenPanel::openPanel(mtm);
+            // ❌ Not `NSOpenPanel::openPanel(mtm)`: that binding panics when AppKit returns nil,
+            // and it did in the wild (CRASH-6AUVK, 0.62.0 on macOS 27.0.1, after an update had
+            // replaced the app bundle on disk under the running process). Nil reads as a cancel,
+            // recorded so the caller can say a restart fixes it (`native_picker.rs`).
+            // SAFETY: `+[NSOpenPanel openPanel]` takes no arguments and returns an autoreleased
+            // `NSOpenPanel` or nil, which `Option<Retained<NSOpenPanel>>` models; we're on the
+            // main thread (asserted above), as AppKit requires.
+            let panel: Option<Retained<NSOpenPanel>> = unsafe { msg_send![NSOpenPanel::class(), openPanel] };
+            let Some(panel) = panel else {
+                log::warn!(target: "open_with", "macOS returned no open panel for \"Other…\", so nothing opens");
+                crate::native_picker::note_panel_refused();
+                return None;
+            };
             panel.setTitle(Some(&NSString::from_str("Choose an app")));
             panel.setMessage(Some(&NSString::from_str("Pick an app to open the selected files")));
             panel.setCanChooseFiles(true);
@@ -527,8 +556,9 @@ mod imp {
 
 #[cfg(target_os = "macos")]
 pub use imp::{
-    app_icon_data_url, apps_changed_generation, compute_open_with_choices, installed_app_path, open_paths_with,
-    pick_app_via_open_panel, read_app_display_name, read_bundle_identifier, start_invalidation_observer,
+    app_icon_data_url, apps_changed_generation, compute_open_with_choices, counts_as_on_this_disk, installed_app_path,
+    open_paths_with, pick_app_via_open_panel, read_app_display_name, read_bundle_identifier,
+    start_invalidation_observer,
 };
 
 #[cfg(target_os = "windows")]
@@ -650,6 +680,17 @@ mod tests {
                 read_app_display_name(Path::new("/nonexistent/Gone Editor.app")),
                 "Gone Editor"
             );
+        }
+
+        #[test]
+        fn an_app_on_another_volume_or_in_the_trash_isnt_on_this_disk() {
+            assert!(counts_as_on_this_disk(Path::new(
+                "/Library/Application Support/X/Helper.app"
+            )));
+            assert!(!counts_as_on_this_disk(Path::new(
+                "/Volumes/Backup/Applications/Tool.app"
+            )));
+            assert!(!counts_as_on_this_disk(Path::new("/Users/test_user_1/.Trash/Tool.app")));
         }
 
         /// Finder's "Show all filename extensions" makes the display name keep `.app`.

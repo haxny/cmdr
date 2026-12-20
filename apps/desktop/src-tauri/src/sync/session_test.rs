@@ -1,796 +1,710 @@
-//! Sessions end to end on real temp folders: compare, rows, overrides, the
-//! confirm's gate, and runs through a test engine of their own.
+//! A session's life on in-memory volumes: open, the grid, actions and refusals,
+//! options that re-plan, re-classify, or re-walk, the content pass, the review and
+//! its guards, cancel, close, and the cap.
 
-use std::collections::HashMap;
-use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
-use std::time::{Duration, SystemTime};
+use std::sync::Arc;
+use std::time::Duration;
 
-use cmdr_fs::ignore_poison::IgnorePoison;
-use cmdr_fs::testing::{TestDir, wait_until_async};
-use cmdr_fs::volume::Volume;
-use cmdr_operations::testing::{CollectorEventSink, TestOperations};
-use cmdr_operations::{OperationEventSink, Operations};
-use cmdr_sync::{
-    Acknowledgement, Action, BulkAction, GuardBlock, GuardSettings, KeepPlace, KeepPolicy, Mode, Place,
-    ProfileOverrides, RootConflict, RootRef, RunItemResult, RunReport, ShowFilters, Side, SyncDefaults, SyncOptions,
-};
+use cmdr_fs::volume::InMemoryVolume;
+use cmdr_sync::guards::{GuardRefusal, SyncWarning};
+use cmdr_sync::model::{CompareBy, PlanAction, SyncMode, SyncSide, Verdict};
+use cmdr_sync::plan::{ActionRefusal, ModeDeviation};
+use cmdr_sync::view::SyncShowFilters;
 
-use super::engine::SinkFactory;
-use super::engine_test::{local_side, test_engine};
-use super::host::{SyncEvent, SyncHost};
-use super::run_lock::{RunLock, key};
-use super::session;
-use super::session_compare;
-use super::session_run;
-use super::wire::{
-    CompareOutcome, CompareRequest, ConfirmGroupKey, EmptyFolderWire, LeftoverFolderWire, RunReportWire, RunRequest,
-    SelectionRef, SideRequest, SyncError, ViewRowWire,
-};
+use super::error::SyncError;
+use super::session::{SyncSessions, resolve_side, resolve_sides};
+use super::test_support::{Disk, Heard, generation, opened, options, store};
+use super::wire::{SyncDeleteVia, SyncEvent};
+use crate::settings::{NoTrashTarget, SyncSettings};
+use crate::test_support::wait_until_async;
 
-pub(super) struct TestHost {
-    engine: &'static TestOperations,
-    volumes: Mutex<HashMap<String, Arc<dyn Volume>>>,
-    events: Mutex<Vec<SyncEvent>>,
-    sink: Arc<CollectorEventSink>,
+/// left: /L/{docs/a.txt (newer), same.txt, only-left.txt}; right: /R/{docs/a.txt, same.txt, only-right.txt}
+async fn pair() -> (Disk, Disk) {
+    let (left, right) = (Disk::new("left"), Disk::new("right"));
+    left.file("/L/docs/a.txt", b"new!", 2_000).await;
+    left.file("/L/same.txt", b"same", 100).await;
+    left.file("/L/only-left.txt", b"l", 100).await;
+    right.file("/R/docs/a.txt", b"old", 1_000).await;
+    right.file("/R/same.txt", b"same", 100).await;
+    right.file("/R/only-right.txt", b"r", 100).await;
+    (left, right)
 }
 
-impl SyncHost for TestHost {
-    fn volume(&self, volume_id: &str) -> Option<Arc<dyn Volume>> {
-        self.volumes.lock_ignore_poison().get(volume_id).cloned()
-    }
-    fn selection_names(&self, _root: &RootRef, selection: &SelectionRef, _hidden: bool) -> Option<Vec<String>> {
-        (selection.expected_sequence == 7).then(|| vec!["a.txt".to_owned()])
-    }
-    fn operations(&self) -> Option<&'static Operations> {
-        let engine: &'static Operations = self.engine;
-        Some(engine)
-    }
-    fn sinks(&self) -> SinkFactory {
-        let sink = Arc::clone(&self.sink);
-        Arc::new(move || Arc::clone(&sink) as Arc<dyn OperationEventSink>)
-    }
-    fn emit(&self, event: SyncEvent) {
-        self.events.lock_ignore_poison().push(event);
-    }
-    fn window_open(&self, label: &str) -> bool {
-        label != CLOSED_WINDOW
-    }
+fn names(sessions: &SyncSessions, id: &str) -> Vec<String> {
+    sessions
+        .rows(id, 0, 100)
+        .expect("rows")
+        .rows
+        .into_iter()
+        .map(|r| r.name)
+        .collect()
 }
-
-/// A window label the test host reports as closed.
-pub(super) const CLOSED_WINDOW: &str = "closed-window";
-
-pub(super) struct Pair {
-    _dir: TestDir,
-    pub(super) host: Arc<TestHost>,
-    pub(super) left: PathBuf,
-    pub(super) right: PathBuf,
-    left_ref: RootRef,
-    right_ref: RootRef,
-}
-
-pub(super) fn pair(label: &str) -> Pair {
-    let dir = TestDir::new(label);
-    let (left, right) = (dir.join("L"), dir.join("R"));
-    std::fs::create_dir_all(&left).expect("left");
-    std::fs::create_dir_all(&right).expect("right");
-    let engine = test_engine();
-    let mut volumes = HashMap::new();
-    let mut root_ref = |tag: &str, root: &Path| {
-        let side = local_side(engine, tag, root);
-        volumes.insert(side.volume_id.clone(), side.volume);
-        RootRef {
-            volume_id: side.volume_id,
-            path: root.to_string_lossy().into_owned(),
-        }
-    };
-    let (left_ref, right_ref) = (root_ref("sync-left", &left), root_ref("sync-right", &right));
-    let local = local_side(engine, "sync-local-disk", Path::new("/"));
-    volumes.insert("root".to_owned(), local.volume);
-    let host = Arc::new(TestHost {
-        engine,
-        volumes: Mutex::new(volumes),
-        events: Mutex::new(Vec::new()),
-        sink: Arc::new(CollectorEventSink::new()),
-    });
-    Pair {
-        _dir: dir,
-        host,
-        left,
-        right,
-        left_ref,
-        right_ref,
-    }
-}
-
-pub(super) fn defaults() -> SyncDefaults {
-    SyncDefaults {
-        // Versions folders only: nothing of a test lands in the real Trash.
-        keep: KeepPolicy {
-            place: KeepPlace::VersionsAlways,
-            ..KeepPolicy::default()
-        },
-        time_tolerance_secs: 2,
-        ignore_hour_shift: false,
-        guards: GuardSettings {
-            max_remove_percent: 50,
-            max_remove_count: 0,
-            sentinel: None,
-        },
-    }
-}
-
-pub(super) fn all_rows() -> ShowFilters {
-    ShowFilters {
-        to_right: true,
-        equal: true,
-        different: true,
-        to_left: true,
-        duplicates: true,
-        singles: true,
-        unknown: true,
-        warnings_only: false,
-    }
-}
-
-pub(super) fn write(path: &Path, content: &str, age_secs: u64) {
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).expect("parent");
-    }
-    std::fs::write(path, content).expect("write");
-    let file = std::fs::File::options().write(true).open(path).expect("open");
-    let when = SystemTime::now() - Duration::from_secs(age_secs);
-    file.set_modified(when).expect("mtime");
-}
-
-impl Pair {
-    pub(super) fn request(&self, mode: Mode) -> CompareRequest {
-        CompareRequest {
-            session_id: None,
-            left: SideRequest {
-                root: self.left_ref.clone(),
-                selection: None,
-            },
-            right: SideRequest {
-                root: self.right_ref.clone(),
-                selection: None,
-            },
-            options: SyncOptions {
-                mode,
-                ..SyncOptions::default()
-            },
-            defaults: defaults(),
-            overrides: ProfileOverrides::default(),
-            profile_name: None,
-            include_hidden: true,
-        }
-    }
-
-    pub(super) fn compare_finished(&self, id: &str) -> Option<CompareOutcome> {
-        self.host
-            .events
-            .lock_ignore_poison()
-            .iter()
-            .find_map(|event| match event {
-                SyncEvent::CompareFinished(done) if done.session_id == id => Some(done.outcome.clone()),
-                _ => None,
-            })
-    }
-
-    pub(super) fn host(&self) -> Arc<dyn SyncHost> {
-        Arc::clone(&self.host) as Arc<dyn SyncHost>
-    }
-
-    pub(super) async fn compare(&self, request: CompareRequest) -> String {
-        let started = session_compare::start(self.host(), request, None)
-            .await
-            .expect("starts");
-        let id = started.session_id;
-        wait_until_async(Duration::from_secs(10), "the compare finishes", || {
-            self.compare_finished(&id).is_some()
-        })
-        .await;
-        assert_eq!(self.compare_finished(&id), Some(CompareOutcome::Done));
-        id
-    }
-
-    pub(super) async fn run_request(
-        &self,
-        id: &str,
-        groups: &[ConfirmGroupKey],
-        acks: &[Acknowledgement],
-    ) -> RunRequest {
-        let preview = session_run::confirm(id, &defaults(), &all_rows())
-            .await
-            .expect("confirm");
-        RunRequest {
-            revision: preview.revision,
-            groups: groups.to_vec(),
-            acknowledged: acks.to_vec(),
-            defaults: defaults(),
-        }
-    }
-
-    fn run_finished(&self, id: &str) -> Option<RunReportWire> {
-        self.host
-            .events
-            .lock_ignore_poison()
-            .iter()
-            .rev()
-            .find_map(|event| match event {
-                SyncEvent::RunFinished(done) if done.session_id == id => Some(done.report.clone()),
-                _ => None,
-            })
-    }
-
-    async fn run(&self, id: &str, groups: &[ConfirmGroupKey], acks: &[Acknowledgement]) -> RunReportWire {
-        let runs_before = self.runs(id);
-        let request = self.run_request(id, groups, acks).await;
-        session_run::start_run(self.host(), id, &request)
-            .await
-            .expect("the run starts");
-        wait_until_async(Duration::from_secs(20), "the run finishes", || {
-            self.runs(id) > runs_before
-        })
-        .await;
-        self.run_finished(id).expect("a report")
-    }
-
-    /// A second run on the same compare (the folders changed since the first).
-    async fn run_after_run(&self, id: &str, acks: &[Acknowledgement]) -> Result<(), SyncError> {
-        let request = RunRequest {
-            acknowledged: acks.to_vec(),
-            ..self.run_request(id, &ALL_GROUPS, &[]).await
-        };
-        session_run::start_run(self.host(), id, &request).await
-    }
-
-    fn runs(&self, id: &str) -> usize {
-        let events = self.host.events.lock_ignore_poison();
-        events
-            .iter()
-            .filter(|event| matches!(event, SyncEvent::RunFinished(done) if done.session_id == id))
-            .count()
-    }
-
-    fn index_of(&self, id: &str, name: &str) -> u32 {
-        let page = session::rows(id, 0, 10_000, &all_rows()).expect("rows");
-        page.rows
-            .iter()
-            .find_map(|row| match &row.row {
-                ViewRowWire::Item {
-                    index,
-                    left_name,
-                    right_name,
-                    ..
-                } if left_name.as_deref() == Some(name) || right_name.as_deref() == Some(name) => Some(*index),
-                _ => None,
-            })
-            .unwrap_or_else(|| panic!("no row for {name}"))
-    }
-
-    fn result(report: &RunReportWire, index: u32) -> Option<RunItemResult> {
-        report
-            .items
-            .iter()
-            .find(|item| item.item == index)
-            .map(|item| item.result)
-    }
-}
-
-/// The generation of the session's newest compare.
-pub(super) fn current(id: &str) -> u64 {
-    session::session(id).expect("open").generation()
-}
-
-/// Every file under `root`'s versions folders, by name.
-fn kept_names(root: &Path) -> Vec<String> {
-    fn walk(dir: &Path, found: &mut Vec<String>) {
-        for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
-            let path = entry.path();
-            if path.is_dir() {
-                walk(&path, found);
-            } else if let Some(name) = path.file_name() {
-                found.push(name.to_string_lossy().into_owned());
-            }
-        }
-    }
-    let mut found = Vec::new();
-    walk(&root.join(".cmdr-sync/versions"), &mut found);
-    found.sort();
-    found
-}
-
-pub(super) const ALL_GROUPS: [ConfirmGroupKey; 8] = [
-    ConfirmGroupKey::CopyRight,
-    ConfirmGroupKey::CopyLeft,
-    ConfirmGroupKey::CopyLeftRecreates,
-    ConfirmGroupKey::CopyRightRecreates,
-    ConfirmGroupKey::ReplaceRight,
-    ConfirmGroupKey::ReplaceLeft,
-    ConfirmGroupKey::RemoveRight,
-    ConfirmGroupKey::RemoveLeft,
-];
 
 #[tokio::test]
-async fn compare_rows_override_and_state_round_trip() {
-    let p = pair("sync_session_round_trip");
-    write(&p.left.join("a.txt"), "a", 100);
-    write(&p.left.join("d/b.txt"), "b", 100);
-    let id = p.compare(p.request(Mode::BothWays)).await;
-    let a = p.index_of(&id, "a.txt");
-    let page = session::rows(&id, 0, 100, &all_rows()).expect("rows");
-    assert!(page.rows.iter().any(|row| matches!(&row.row,
-        ViewRowWire::Item { index, action: Action::CopyRight, default_action: Action::CopyRight, .. } if *index == a)));
-    let before = session::state(&id, &all_rows()).expect("state");
-    assert_eq!(before.summary.into_right.copy_files, 2);
-    let after = session::set_actions(&id, current(&id), &[a], BulkAction::Skip, &all_rows()).expect("override");
-    assert_eq!(after.state.summary.into_right.copy_files, 1);
-    assert_eq!(after.state.summary.changed_by_you, 1);
-    assert!(after.state.revision > before.revision);
-    assert!(after.skipped.is_empty() && after.hidden == 0);
-    let page = session::rows(&id, 0, 100, &all_rows()).expect("rows");
-    assert!(page.rows.iter().any(|row| matches!(&row.row,
-        ViewRowWire::Item { index, action: Action::Skip, default_action: Action::CopyRight, .. } if *index == a)));
-    let refused = session::set_actions(&id, current(&id), &[999], BulkAction::Skip, &all_rows());
-    assert!(matches!(refused, Err(SyncError::Override { .. })));
-    session::close(&id);
+async fn an_open_session_answers_its_grid_and_review() {
+    let (left, right) = pair().await;
+    let sessions = store();
+    let (id, ready) = opened(
+        &sessions,
+        left.at("/L"),
+        right.at("/R"),
+        SyncMode::UpdateRight,
+        options(),
+    )
+    .await;
+    let ready = ready.expect("the walk lands");
+
+    assert_eq!(ready.total_rows, 5);
+    assert_eq!(
+        (
+            ready.counts.left_to_right,
+            ready.counts.equal,
+            ready.counts.right_to_left
+        ),
+        (2, 1, 1)
+    );
+    assert_eq!(ready.review.summary.copies_to_right.files, 1);
+    assert_eq!(ready.review.summary.overwrites.files, 1);
+    assert!(ready.review.guards.refusals.is_empty());
+
+    let page = sessions.rows(&id, 1, 2).expect("a window");
+    assert_eq!(page.total_rows, 5);
+    assert_eq!(page.rows.len(), 2);
+    assert_eq!(page.rows[0].name, "a.txt");
+    assert_eq!(page.rows[0].verdict, Verdict::LeftNewer);
+    assert_eq!(page.rows[0].action, PlanAction::CopyToRight);
+}
+
+#[tokio::test]
+async fn filters_and_folders_change_what_shows() {
+    let (left, right) = pair().await;
+    let sessions = store();
+    let (id, ready) = opened(
+        &sessions,
+        left.at("/L"),
+        right.at("/R"),
+        SyncMode::UpdateRight,
+        options(),
+    )
+    .await;
+    ready.expect("ready");
+
+    let only_right = SyncShowFilters {
+        left_to_right: false,
+        equal: false,
+        differs: false,
+        ..SyncShowFilters::default()
+    };
+    let changed = sessions.set_filters(&id, only_right).expect("filters");
+    assert_eq!(changed.total_rows, 1);
+    assert_eq!(names(&sessions, &id), ["only-right.txt"]);
+
+    sessions.set_filters(&id, SyncShowFilters::default()).expect("filters");
+    let docs = sessions.rows(&id, 0, 1).expect("rows").rows[0].item_id;
+    let closed = sessions
+        .set_expanded(&id, generation(&sessions, &id), docs, false)
+        .expect("closes");
+    assert_eq!(closed.total_rows, 4);
     assert!(matches!(
-        session::state(&id, &all_rows()),
-        Err(SyncError::NoSuchSession)
+        sessions.set_expanded(&id, generation(&sessions, &id), 999, true),
+        Err(SyncError::UnknownItem)
     ));
 }
 
 #[tokio::test]
-async fn bulk_keys_say_which_rows_they_left_alone_and_rows_carry_each_sides_path() {
-    let p = pair("sync_session_skipped");
-    write(&p.left.join("a.txt"), "a", 100);
-    write(&p.left.join("d/b.txt"), "b", 100);
-    let id = p.compare(p.request(Mode::BothWays)).await;
-    let a = p.index_of(&id, "a.txt");
-    let before = session::state(&id, &all_rows()).expect("state");
-    // Both ways never removes: the row is left alone, and said so.
-    let refused =
-        session::set_actions(&id, current(&id), &[a], BulkAction::RemoveTarget, &all_rows()).expect("outcome");
-    assert_eq!(
-        refused.skipped,
-        vec![cmdr_sync::SkippedRows {
-            reason: cmdr_sync::RowSkipReason::IllegalForMode {
-                action: Action::RemoveRight
-            },
-            count: 1
-        }]
-    );
-    assert_eq!(
-        refused.state.revision, before.revision,
-        "nothing changed, so the confirm stays valid"
-    );
-    // A row the filters hide is counted, never changed.
-    let hiding = ShowFilters {
-        to_right: false,
-        ..all_rows()
-    };
-    let hidden = session::set_actions(&id, current(&id), &[a], BulkAction::Skip, &hiding).expect("outcome");
-    assert_eq!(hidden.hidden, 1);
-    assert_eq!(hidden.state.summary.changed_by_you, 0);
-    let page = session::rows(&id, 0, 100, &all_rows()).expect("rows");
-    assert!(page.rows.iter().any(|row| matches!(&row.row,
-        ViewRowWire::Item { index, left_rel_path: Some(path), right_rel_path: None, .. } if *index == a && path == "a.txt")));
-    session::close(&id);
-}
+async fn an_action_change_answers_its_rows_and_a_refusal_is_typed() {
+    let (left, right) = pair().await;
+    let sessions = store();
+    let (id, ready) = opened(
+        &sessions,
+        left.at("/L"),
+        right.at("/R"),
+        SyncMode::UpdateRight,
+        options(),
+    )
+    .await;
+    ready.expect("ready");
+    let rows = sessions.rows(&id, 0, 10).expect("rows").rows;
+    let docs = rows[0].item_id;
+    let only_right = rows.iter().find(|r| r.name == "only-right.txt").expect("a row").item_id;
 
-#[tokio::test]
-async fn compare_refuses_nested_roots() {
-    let p = pair("sync_session_nested");
-    let mut request = p.request(Mode::Mirror);
-    request.right.root = RootRef {
-        volume_id: p.left_ref.volume_id.clone(),
-        path: p.left.join("inner").to_string_lossy().into_owned(),
-    };
-    std::fs::create_dir(p.left.join("inner")).expect("inner");
-    let error = session_compare::start(p.host(), request, None)
-        .await
-        .expect_err("refused");
+    let changed = sessions
+        .set_action(&id, generation(&sessions, &id), docs, Some(PlanAction::Skip))
+        .expect("a skip");
+    assert_eq!((changed.changed.from, changed.changed.to), (0, 2));
+    let a = &sessions.rows(&id, 1, 1).expect("rows").rows[0];
+    assert!(a.user_changed && a.action == PlanAction::Skip);
+
+    sessions
+        .set_action(&id, generation(&sessions, &id), docs, None)
+        .expect("a reset");
+    assert!(!sessions.rows(&id, 1, 1).expect("rows").rows[0].user_changed);
+
+    // The left has no entry there to delete: the row's own rule.
+    let refused = sessions.set_action(
+        &id,
+        generation(&sessions, &id),
+        only_right,
+        Some(PlanAction::DeleteLeft),
+    );
     assert!(matches!(
-        error,
-        SyncError::RootsConflict {
-            conflict: RootConflict::Nested { outer: Side::Left }
-        }
-    ));
-    // The same folders under another volume id, and through a symlink.
-    let other = local_side(p.host.engine, "sync-parent", p.left.parent().expect("parent"));
-    p.host
-        .volumes
-        .lock_ignore_poison()
-        .insert(other.volume_id.clone(), other.volume);
-    let mut request = p.request(Mode::Mirror);
-    request.right.root = RootRef {
-        volume_id: other.volume_id.clone(),
-        path: p.left.join("inner").to_string_lossy().into_owned(),
-    };
-    let error = session_compare::start(p.host(), request, None)
-        .await
-        .expect_err("refused");
-    assert!(matches!(error, SyncError::RootsConflict { .. }));
-    let link = p.right.join("to-left");
-    std::os::unix::fs::symlink(&p.left, &link).expect("symlink");
-    let mut request = p.request(Mode::Mirror);
-    request.right.root.path = link.to_string_lossy().into_owned();
-    let error = session_compare::start(p.host(), request, None)
-        .await
-        .expect_err("refused");
-    assert_eq!(
-        error,
-        SyncError::RootsConflict {
-            conflict: RootConflict::SameFolder
-        }
-    );
-}
-
-#[tokio::test]
-async fn missing_volume_is_volume_not_connected_and_bad_inputs_are_refused_by_type() {
-    let p = pair("sync_session_inputs");
-    let host = || p.host();
-    let mut request = p.request(Mode::Update);
-    request.right.root.volume_id = "gone".to_owned();
-    let error = session_compare::start(host(), request, None)
-        .await
-        .expect_err("refused");
-    assert_eq!(
-        error,
-        SyncError::VolumeNotConnected {
-            side: Side::Right,
-            volume_id: "gone".to_owned()
-        }
-    );
-    let mut request = p.request(Mode::Update);
-    request.left.root.path = format!("{}/../R", p.left.display());
-    assert_eq!(
-        session_compare::start(host(), request, None).await,
-        Err(SyncError::BadPath { side: Side::Left })
-    );
-    let mut request = p.request(Mode::Update);
-    request.defaults.guards.max_remove_percent = 100;
-    assert!(matches!(
-        session_compare::start(host(), request, None).await,
-        Err(SyncError::BadSettings { .. })
-    ));
-    let mut request = p.request(Mode::Update);
-    request.options.only_selected = true;
-    request.left.selection = Some(SelectionRef {
-        listing_id: "pane".to_owned(),
-        indices: vec![0],
-        expected_sequence: 3,
-    });
-    assert_eq!(
-        session_compare::start(host(), request, None).await,
-        Err(SyncError::StaleSelection { side: Side::Left })
-    );
-    let mut request = p.request(Mode::Update);
-    request.session_id = Some("no-such-session".to_owned());
-    assert_eq!(
-        session_compare::start(host(), request, None).await,
-        Err(SyncError::NoSuchSession)
-    );
-}
-
-#[tokio::test]
-async fn second_run_on_the_same_folders_is_refused() {
-    let p = pair("sync_session_run_lock");
-    write(&p.left.join("a.txt"), "a", 100);
-    let id = p.compare(p.request(Mode::Update)).await;
-    // Another run holds a folder inside the left root (named with a trailing slash).
-    let real_left = std::fs::canonicalize(&p.left).expect("real left");
-    let inside = format!("{}/sub/", real_left.display());
-    let held = RunLock::take([key("local-fs", &inside), key("other-volume", "/x")]).expect("first lock");
-    let request = p.run_request(&id, &ALL_GROUPS, &[]).await;
-    let refused = session_run::start_run(p.host(), &id, &request).await;
-    assert_eq!(refused, Err(SyncError::RunInProgress));
-    drop(held);
-    // The right root is empty: copies into it wait for "Copy anyway".
-    let report = p.run(&id, &ALL_GROUPS, &[]).await;
-    assert_eq!((report.done, report.held), (0, 1));
-    let report = p.run_after_run(&id, &[Acknowledgement::CopyIntoEmpty]).await;
-    assert_eq!(report, Err(SyncError::StaleCompare));
-}
-
-#[test]
-fn run_locks_cover_the_same_inner_and_outer_folders_only() {
-    let held = RunLock::take([key("local-fs", "/a/b"), key("v", "/r")]).expect("first");
-    for taken in [
-        key("local-fs", "/a/b/"),
-        key("local-fs", "/a"),
-        key("local-fs", "/a/b/c"),
-    ] {
-        let refused = RunLock::take([taken, key("w", "/elsewhere")]);
-        assert!(matches!(refused, Err(SyncError::RunInProgress)));
-    }
-    let apart = RunLock::take([key("local-fs", "/a/bc"), key("v", "/s")]).expect("apart");
-    drop((held, apart));
-}
-
-#[tokio::test]
-async fn a_run_needs_the_confirm_the_person_saw() {
-    let p = pair("sync_session_revision");
-    write(&p.left.join("a.txt"), "a", 100);
-    write(&p.left.join("b.txt"), "b", 100);
-    write(&p.right.join("k.txt"), "k", 100);
-    let id = p.compare(p.request(Mode::Update)).await;
-    let request = p.run_request(&id, &ALL_GROUPS, &[]).await;
-    // A change after the confirm.
-    let a = p.index_of(&id, "a.txt");
-    session::set_actions(&id, current(&id), &[a], BulkAction::Skip, &all_rows()).expect("override");
-    assert_eq!(
-        session_run::start_run(p.host(), &id, &request).await,
-        Err(SyncError::PlanChanged)
-    );
-    // Other Settings than the confirm was shown with.
-    let mut request = p.run_request(&id, &ALL_GROUPS, &[]).await;
-    request.defaults.time_tolerance_secs = 5;
-    assert_eq!(
-        session_run::start_run(p.host(), &id, &request).await,
-        Err(SyncError::PlanChanged)
-    );
-    let report = p.run(&id, &ALL_GROUPS, &[]).await;
-    assert_eq!(report.done, 1);
-    assert!(!p.right.join("a.txt").exists());
-}
-
-#[tokio::test]
-async fn a_volume_that_came_back_as_another_needs_a_new_compare() {
-    let p = pair("sync_session_volume_back");
-    write(&p.left.join("a.txt"), "a", 100);
-    write(&p.right.join("k.txt"), "k", 100);
-    let id = p.compare(p.request(Mode::Update)).await;
-    let request = p.run_request(&id, &ALL_GROUPS, &[]).await;
-    let again = local_side(p.host.engine, "sync-left-again", &p.left);
-    p.host
-        .volumes
-        .lock_ignore_poison()
-        .insert(p.left_ref.volume_id.clone(), again.volume);
-    let refused = session_run::start_run(p.host(), &id, &request).await;
-    assert_eq!(
         refused,
-        Err(SyncError::VolumeNotConnected {
-            side: Side::Left,
-            volume_id: p.left_ref.volume_id.clone()
+        Err(SyncError::ActionRefused {
+            refusal: ActionRefusal::NoEntry { side: SyncSide::Left }
         })
-    );
+    ));
 }
 
 #[tokio::test]
-async fn a_content_answer_lands_only_on_its_own_row_of_the_current_compare() {
-    let p = pair("sync_session_content");
-    write(&p.left.join("a.txt"), "same", 100);
-    write(&p.right.join("a.txt"), "same", 300);
-    let id = p.compare(p.request(Mode::BothWays)).await;
-    let a = p.index_of(&id, "a.txt");
-    assert_eq!(
-        session_run::compare_item_content(p.host(), &id, 999).await,
-        Err(SyncError::NotContentComparable { item: 999 })
-    );
-    let before = session::session(&id).expect("session");
-    let rev = async |id: &str| {
-        let preview = session_run::confirm(id, &defaults(), &all_rows()).await;
-        preview.expect("confirm").revision
+async fn a_mode_change_re_plans_and_an_option_change_re_classifies() {
+    let (left, right) = pair().await;
+    let sessions = store();
+    let (id, ready) = opened(
+        &sessions,
+        left.at("/L"),
+        right.at("/R"),
+        SyncMode::CompareOnly,
+        options(),
+    )
+    .await;
+    assert_eq!(ready.expect("ready").review.summary.copies_to_right.files, 0);
+
+    let mirrored = sessions
+        .set_options(&id, SyncMode::MirrorRight, options(), SyncSettings::default())
+        .await
+        .expect("re-planned");
+    assert_eq!(mirrored.review.summary.permanent_right.files, 1, "only-right.txt goes");
+
+    let by_size = cmdr_sync::model::CompareOptions {
+        by: CompareBy::SizeOnly,
+        ..options()
     };
-    let first = rev(&id).await;
-    session_run::compare_item_content(p.host(), &id, a)
+    let resized = sessions
+        .set_options(&id, SyncMode::MirrorRight, by_size, SyncSettings::default())
+        .await
+        .expect("re-classified");
+    // a.txt is 4 bytes against 3: differs, no newer side.
+    assert_eq!(resized.counts.differs, 1);
+    assert_eq!(resized.counts.left_to_right, 1);
+}
+
+#[tokio::test]
+async fn showing_hidden_files_re_walks() {
+    let (left, right) = pair().await;
+    left.file("/L/.secret", b"s", 100).await;
+    let sessions = store();
+    let (id, ready) = opened(
+        &sessions,
+        left.at("/L"),
+        right.at("/R"),
+        SyncMode::UpdateRight,
+        options(),
+    )
+    .await;
+    assert_eq!(ready.expect("ready").counts.singles, 2);
+    let hidden = cmdr_sync::model::CompareOptions {
+        include_hidden: true,
+        ..options()
+    };
+    let rewalked = sessions
+        .set_options(&id, SyncMode::UpdateRight, hidden, SyncSettings::default())
+        .await
+        .expect("re-walked");
+    assert_eq!(rewalked.counts.singles, 3);
+    assert!(names(&sessions, &id).contains(&".secret".to_string()));
+}
+
+#[tokio::test]
+async fn compare_by_content_settles_the_pending_pairs() {
+    let (left, right) = (Disk::new("content-left"), Disk::new("content-right"));
+    left.file("/L/same.bin", b"abcd", 1).await;
+    right.file("/R/same.bin", b"abcd", 9_999).await;
+    left.file("/L/odd.bin", b"abcd", 1).await;
+    right.file("/R/odd.bin", b"abzd", 1).await;
+    let sessions = store();
+    let by_content = cmdr_sync::model::CompareOptions {
+        by: CompareBy::Content,
+        ..options()
+    };
+    let (id, ready) = opened(
+        &sessions,
+        left.at("/L"),
+        right.at("/R"),
+        SyncMode::CompareOnly,
+        by_content,
+    )
+    .await;
+    assert_eq!(ready.expect("ready").counts.content_pending, 2);
+
+    let settled = sessions
+        .compare_contents(&id, SyncSettings::default())
         .await
         .expect("compared");
-    assert!(rev(&id).await > first, "a content answer is a plan change");
-    let page = session::rows(&id, 0, 100, &all_rows()).expect("rows");
-    assert!(page.rows.iter().any(|row| matches!(&row.row,
-        ViewRowWire::Item { index, content: cmdr_sync::ContentState::Same, .. } if *index == a)));
-    // Another row under that index, or a newer compare, refuses the answer.
-    let wrong = session_run::ticket_for(&before, a, ("b.txt", "b.txt"));
-    let same = cmdr_sync::ContentState::Same;
-    assert_eq!(
-        session_run::apply_content(&before, &wrong, same),
-        Err(SyncError::PlanChanged)
-    );
-    let old = session_run::ticket_for(&before, a, ("a.txt", "a.txt"));
-    let mut again = p.request(Mode::BothWays);
-    again.session_id = Some(id.clone());
-    session_compare::start(p.host(), again, None).await.expect("again");
-    assert_eq!(
-        session_run::apply_content(&before, &old, same),
-        Err(SyncError::PlanChanged)
-    );
-    // Not while a run is going.
-    *before.run.lock_ignore_poison() = Some(cmdr_sync::SyncControl::new());
-    assert_eq!(
-        session_run::compare_item_content(p.host(), &id, a).await,
-        Err(SyncError::RunInProgress)
-    );
-    *before.run.lock_ignore_poison() = None;
+    assert_eq!(settled.counts.content_pending, 0);
+    assert_eq!((settled.counts.equal, settled.counts.differs), (1, 1));
+    let verdicts: Vec<(String, Verdict)> = sessions
+        .rows(&id, 0, 10)
+        .expect("rows")
+        .rows
+        .into_iter()
+        .map(|r| (r.name, r.verdict))
+        .collect();
+    assert!(verdicts.contains(&("same.bin".to_string(), Verdict::Equal)));
+    assert!(verdicts.contains(&("odd.bin".to_string(), Verdict::Differs)));
 }
 
 #[tokio::test]
-async fn a_superseded_compare_never_reports() {
-    let p = pair("sync_session_superseded");
-    write(&p.left.join("a.txt"), "a", 100);
-    let first = session_compare::start(p.host(), p.request(Mode::BothWays), None)
-        .await
-        .expect("first");
-    session::set_paused(&first.session_id, false, true).expect("pause");
-    let mut again = p.request(Mode::BothWays);
-    again.session_id = Some(first.session_id.clone());
-    let second = session_compare::start(p.host(), again, None).await.expect("second");
-    assert!(second.generation > first.generation);
-    wait_until_async(Duration::from_secs(10), "the newer compare finishes", || {
-        p.compare_finished(&first.session_id).is_some()
-    })
-    .await;
-    let events = p.host.events.lock_ignore_poison();
-    let stale = events.iter().any(|event| match event {
-        SyncEvent::CompareFinished(done) => done.generation == first.generation,
-        SyncEvent::CompareProgress(progress) => progress.generation == first.generation,
-        _ => false,
-    });
-    assert!(!stale, "only the newest compare speaks");
-}
-
-#[tokio::test]
-async fn run_rechecks_guards_on_the_overridden_plan_and_drops_unaccepted_groups() {
-    let p = pair("sync_session_gate");
-    write(&p.left.join("new.txt"), "n", 100);
-    write(&p.left.join("k.txt"), "k", 100);
-    write(&p.right.join("k.txt"), "k", 100);
-    for name in ["x.txt", "y.txt", "z.txt"] {
-        write(&p.right.join(name), name, 100);
-    }
-    let id = p.compare(p.request(Mode::Mirror)).await;
-    let preview = session_run::confirm(&id, &defaults(), &all_rows())
-        .await
-        .expect("confirm");
-    assert!(
-        !preview.blocks.is_empty(),
-        "three of four files removed trips max remove"
+async fn a_cancelled_content_pass_answers_cancelled_and_keeps_its_rows() {
+    let left = Disk::of(
+        "slow-left",
+        InMemoryVolume::new("slow-left")
+            .with_held_folders_only()
+            .with_read_chunk_delay(Duration::from_millis(200)),
     );
-    assert_eq!(preview.chosen_unknown_total, 0, "no `?` row was given an action");
-    assert!(preview.chosen_unknown.is_empty());
-
-    // Unticked copies don't run; held removals stay.
-    let report = p.run(&id, &[ConfirmGroupKey::RemoveRight], &[]).await;
-    assert_eq!(report.held, 3);
-    assert_eq!(report.done, 0);
-    assert_eq!(
-        report.held_by_guard.len(),
-        3,
-        "each held row reaches the result, for Show in grid"
-    );
-    assert!(
-        report
-            .held_by_guard
-            .iter()
-            .all(|row| matches!(row.block, GuardBlock::MaxRemove { side: Side::Right, .. })),
-        "{:?}",
-        report.held_by_guard
-    );
-    assert!(!p.right.join("new.txt").exists());
-    assert!(p.right.join("x.txt").exists());
-
-    // Two removals skipped: one of four is under the limit, so the gate at run
-    // time (not the confirm's earlier report) lets it through.
-    let id = p.compare(p.request(Mode::Mirror)).await;
-    let (x, y) = (p.index_of(&id, "x.txt"), p.index_of(&id, "y.txt"));
-    session::set_actions(&id, current(&id), &[x, y], BulkAction::Skip, &all_rows()).expect("override");
-    let report = p.run(&id, &ALL_GROUPS, &[]).await;
-    assert_eq!(report.held, 0);
-    assert!(p.right.join("x.txt").exists() && p.right.join("y.txt").exists());
-    assert!(!p.right.join("z.txt").exists());
-    assert!(p.right.join("new.txt").exists());
-    assert_eq!(kept_names(&p.right), vec!["z.txt".to_owned()]);
-}
-
-#[tokio::test]
-async fn both_ways_run_copies_each_way_and_keeps_what_it_replaced() {
-    let p = pair("sync_session_both_ways");
-    write(&p.left.join("a.txt"), "left only", 100);
-    write(&p.right.join("b.txt"), "right only", 100);
-    write(&p.left.join("c.txt"), "newer on the left", 10);
-    write(&p.right.join("c.txt"), "older", 500);
-    let id = p.compare(p.request(Mode::BothWays)).await;
-    let report = p.run(&id, &ALL_GROUPS, &[]).await;
-    assert_eq!(report.done, 3, "{report:?}");
-    assert_eq!(std::fs::read_to_string(p.right.join("a.txt")).expect("a"), "left only");
-    assert_eq!(std::fs::read_to_string(p.left.join("b.txt")).expect("b"), "right only");
-    assert_eq!(
-        std::fs::read_to_string(p.right.join("c.txt")).expect("c"),
-        "newer on the left"
-    );
-    assert_eq!(kept_names(&p.right), vec!["c.txt".to_owned()]);
-    assert!(!report.operation_ids.is_empty());
-    let state = session::state(&id, &all_rows()).expect("state");
-    assert!(state.stale);
-}
-
-#[tokio::test]
-async fn update_run_skips_a_source_changed_after_compare() {
-    let p = pair("sync_session_update");
-    write(&p.left.join("a.txt"), "a", 100);
-    write(&p.left.join("d.txt"), "d", 100);
-    let id = p.compare(p.request(Mode::Update)).await;
-    let d = p.index_of(&id, "d.txt");
-    write(&p.left.join("d.txt"), "d, edited", 5);
-    let report = p.run(&id, &ALL_GROUPS, &[Acknowledgement::CopyIntoEmpty]).await;
-    assert_eq!(Pair::result(&report, d), Some(RunItemResult::ChangedSinceCompare));
-    assert_eq!(report.done, 1);
-    assert!(p.right.join("a.txt").exists());
-    assert!(!p.right.join("d.txt").exists());
-}
-
-#[tokio::test]
-async fn mirror_run_keeps_every_replaced_and_removed_file_and_leaves_a_changed_one() {
-    let p = pair("sync_session_mirror");
-    write(&p.left.join("c.txt"), "new c", 10);
-    write(&p.right.join("c.txt"), "old c", 500);
-    write(&p.right.join("old.txt"), "old", 100);
-    write(&p.right.join("e.txt"), "e", 100);
-    let id = p.compare(p.request(Mode::Mirror)).await;
-    let e = p.index_of(&id, "e.txt");
-    write(&p.right.join("e.txt"), "e, edited after compare", 3);
-    let report = p.run(&id, &ALL_GROUPS, &[Acknowledgement::RemoveAnyway]).await;
-    assert_eq!(Pair::result(&report, e), Some(RunItemResult::ChangedSinceCompare));
-    assert_eq!(report.done, 2, "{report:?}");
-    assert_eq!(std::fs::read_to_string(p.right.join("c.txt")).expect("c"), "new c");
-    assert!(!p.right.join("old.txt").exists());
-    assert_eq!(
-        std::fs::read_to_string(p.right.join("e.txt")).expect("e"),
-        "e, edited after compare"
-    );
-    // Nothing destroyed: the replaced and the removed file are both kept.
-    assert_eq!(kept_names(&p.right), vec!["c.txt".to_owned(), "old.txt".to_owned()]);
-    assert_eq!(report.versions_folders.len(), 1);
-    assert!(report.kept_bytes > 0);
-}
-
-#[tokio::test]
-async fn a_root_swapped_for_a_symlink_after_compare_is_a_stale_compare() {
-    let p = pair("sync_session_root_swap");
-    write(&p.left.join("a.txt"), "a", 100);
-    write(&p.right.join("k.txt"), "k", 100);
-    let id = p.compare(p.request(Mode::Update)).await;
-    let request = p.run_request(&id, &ALL_GROUPS, &[]).await;
-    // The right root is now a symlink to another folder with the same name in it.
-    let elsewhere = p.right.with_file_name("elsewhere");
-    std::fs::rename(&p.right, &elsewhere).expect("move the root away");
-    std::os::unix::fs::symlink(&elsewhere, &p.right).expect("symlink in its place");
-    let refused = session_run::start_run(p.host(), &id, &request).await;
-    assert_eq!(refused, Err(SyncError::StaleCompare));
-    assert!(!elsewhere.join("a.txt").exists());
-    // A root that is gone is unreachable.
-    std::fs::remove_file(&p.right).expect("drop the link");
-    let refused = session_run::start_run(p.host(), &id, &request).await;
-    assert_eq!(refused, Err(SyncError::RootUnreachable { side: Side::Right }));
-}
-
-#[test]
-fn the_result_names_the_folders_a_run_leaves_behind() {
-    let report = RunReport {
-        results: Vec::new(),
-        versions_used: Vec::new(),
-        kept_bytes: 0,
-        empty_folders: vec![(Side::Right, PathBuf::from("/b/new"))],
-        leftover_folders: vec![(Place::Target, Side::Left, PathBuf::from("/a/.cmdr-sync/2026-11-01"))],
-        stopped: false,
+    let right = Disk::new("slow-right");
+    left.file("/L/big.bin", &[7u8; 64], 1).await;
+    right.file("/R/big.bin", &[7u8; 64], 1).await;
+    let sessions = Arc::new(store());
+    let by_content = cmdr_sync::model::CompareOptions {
+        by: CompareBy::Content,
+        ..options()
     };
-    let (empty, leftover) = session_run::folders_wire(&report);
+    let (id, ready) = opened(
+        &sessions,
+        left.at("/L"),
+        right.at("/R"),
+        SyncMode::CompareOnly,
+        by_content,
+    )
+    .await;
+    ready.expect("ready");
+
+    let canceller = {
+        let sessions = Arc::clone(&sessions);
+        let id = id.clone();
+        tokio::spawn(async move {
+            wait_until_async(Duration::from_secs(5), "the content pass to start", || {
+                sessions.cancel(&id).unwrap_or(false)
+            })
+            .await;
+        })
+    };
+    let answer = sessions.compare_contents(&id, SyncSettings::default()).await;
+    canceller.await.expect("the canceller ran");
+    assert!(matches!(answer, Err(SyncError::Cancelled)));
     assert_eq!(
-        empty,
-        vec![EmptyFolderWire {
-            side: Side::Right,
-            path: "/b/new".to_owned()
-        }]
+        sessions.rows(&id, 0, 10).expect("the grid stays").rows[0].verdict,
+        Verdict::ContentPending
     );
-    assert_eq!(
-        leftover,
-        vec![LeftoverFolderWire {
-            place: Place::Target,
-            side: Side::Left,
-            path: "/a/.cmdr-sync/2026-11-01".to_owned()
+    // A later call isn't answered with the earlier Cancel.
+    assert!(sessions.wait_ready(&id, SyncSettings::default()).await.is_ok());
+}
+
+#[tokio::test]
+async fn a_missing_root_is_typed_per_side() {
+    let (left, right) = pair().await;
+    let sessions = store();
+    let (_, ready) = opened(
+        &sessions,
+        left.at("/L"),
+        right.at("/nowhere"),
+        SyncMode::UpdateRight,
+        options(),
+    )
+    .await;
+    assert!(
+        matches!(
+            ready,
+            Err(SyncError::RootUnreadable {
+                side: SyncSide::Right,
+                ..
+            })
+        ),
+        "{ready:?}"
+    );
+}
+
+#[tokio::test]
+async fn an_unknown_volume_is_refused_before_a_session_opens() {
+    let missing = cmdr_sync::presets::SyncLocation {
+        volume_id: "sync-test-no-such-volume".to_string(),
+        path: "/x".to_string(),
+    };
+    assert!(matches!(
+        resolve_side(&missing, SyncSide::Left).await,
+        Err(SyncError::VolumeNotFound { side: SyncSide::Left })
+    ));
+}
+
+#[tokio::test]
+async fn a_mirror_from_an_empty_folder_is_refused_and_won_t_start() {
+    let (left, right) = (Disk::new("empty-left"), Disk::new("full-right"));
+    left.dir("/L").await;
+    right.file("/R/precious.txt", b"p", 1).await;
+    let sessions = store();
+    let (id, ready) = opened(
+        &sessions,
+        left.at("/L"),
+        right.at("/R"),
+        SyncMode::MirrorRight,
+        options(),
+    )
+    .await;
+    let ready = ready.expect("ready");
+    assert!(
+        ready
+            .review
+            .guards
+            .refusals
+            .contains(&GuardRefusal::EmptySideWouldMirror { side: SyncSide::Left })
+    );
+
+    let events = Arc::new(cmdr_operations::testing::CollectorEventSink::new());
+    let started = sessions
+        .start(
+            &id,
+            SyncSettings::default(),
+            crate::operations_host::app_engine(),
+            events,
+            cmdr_operation_log::types::Initiator::User,
+            500,
+        )
+        .await;
+    assert!(matches!(started, Err(SyncError::GuardRefused { .. })));
+    assert!(right.has("/R/precious.txt").await);
+}
+
+#[tokio::test]
+async fn the_review_follows_the_no_trash_setting() {
+    let (left, right) = pair().await;
+    let sessions = store();
+    let (id, ready) = opened(
+        &sessions,
+        left.at("/L"),
+        right.at("/R"),
+        SyncMode::MirrorRight,
+        options(),
+    )
+    .await;
+    let permanent = ready.expect("ready").review;
+    assert_eq!(permanent.deletes.right, SyncDeleteVia::Permanent);
+    assert!(permanent.guards.warnings.contains(&SyncWarning::PermanentDeletes {
+        side: SyncSide::Right,
+        count: 1
+    }));
+
+    let keep = SyncSettings {
+        no_trash_target: NoTrashTarget::KeepInDatedFolder,
+        ..SyncSettings::default()
+    };
+    let kept = sessions.review(&id, keep).await.expect("a review");
+    assert_eq!(kept.deletes.right, SyncDeleteVia::KeepInDatedFolder);
+    assert!(kept.guards.warnings.is_empty(), "{:?}", kept.guards.warnings);
+    assert_eq!(kept.summary.trash_right.files, 1);
+}
+
+#[tokio::test]
+async fn the_removal_limit_comes_from_the_settings() {
+    let (left, right) = pair().await;
+    let sessions = store();
+    let (id, ready) = opened(
+        &sessions,
+        left.at("/L"),
+        right.at("/R"),
+        SyncMode::MirrorRight,
+        options(),
+    )
+    .await;
+    ready.expect("ready");
+    let strict = SyncSettings {
+        max_removal_percent: 1,
+        ..SyncSettings::default()
+    };
+    let review = sessions.review(&id, strict).await.expect("a review");
+    assert!(matches!(
+        review.guards.refusals.as_slice(),
+        [GuardRefusal::TooManyRemovals {
+            side: SyncSide::Right,
+            limit_percent: 1,
+            ..
         }]
+    ));
+}
+
+#[tokio::test]
+async fn the_walk_reports_each_side() {
+    let (left, right) = pair().await;
+    let sessions = store();
+    let heard = Arc::new(Heard::default());
+    let id = sessions.open(
+        resolve_side(&left.at("/L"), SyncSide::Left).await.expect("left"),
+        resolve_side(&right.at("/R"), SyncSide::Right).await.expect("right"),
+        SyncMode::CompareOnly,
+        options(),
+        heard.emit(),
+    );
+    sessions.wait_ready(&id, SyncSettings::default()).await.expect("ready");
+    let sides: Vec<(SyncSide, u64)> = heard
+        .sync_events()
+        .into_iter()
+        .filter_map(|e| match e {
+            SyncEvent::Walk(p) if p.session_id == id => Some((p.side, p.files)),
+            _ => None,
+        })
+        .collect();
+    assert!(sides.contains(&(SyncSide::Left, 3)), "{sides:?}");
+    assert!(sides.contains(&(SyncSide::Right, 3)), "{sides:?}");
+}
+
+#[tokio::test]
+async fn close_ends_a_session_and_the_oldest_makes_room() {
+    let (left, right) = pair().await;
+    #[allow(clippy::disallowed_methods, reason = "the test's own runtime")]
+    let sessions = SyncSessions::new(tokio::runtime::Handle::current(), 2);
+    let (first, _) = opened(
+        &sessions,
+        left.at("/L"),
+        right.at("/R"),
+        SyncMode::CompareOnly,
+        options(),
+    )
+    .await;
+    let (second, _) = opened(
+        &sessions,
+        left.at("/L"),
+        right.at("/R"),
+        SyncMode::CompareOnly,
+        options(),
+    )
+    .await;
+    let (third, _) = opened(
+        &sessions,
+        left.at("/L"),
+        right.at("/R"),
+        SyncMode::CompareOnly,
+        options(),
+    )
+    .await;
+    assert_eq!(sessions.len(), 2);
+    assert!(matches!(sessions.rows(&first, 0, 1), Err(SyncError::SessionNotFound)));
+
+    assert!(sessions.close(&second));
+    assert!(!sessions.close(&second), "closing twice is a no-op");
+    assert!(matches!(sessions.rows(&second, 0, 1), Err(SyncError::SessionNotFound)));
+    sessions.close_all();
+    assert_eq!(sessions.len(), 0);
+    assert!(matches!(sessions.cancel(&third), Err(SyncError::SessionNotFound)));
+}
+
+#[tokio::test]
+async fn row_ids_from_before_a_re_compare_are_refused_as_stale() {
+    let (left, right) = pair().await;
+    let sessions = store();
+    let (id, ready) = opened(&sessions, left.at("/L"), right.at("/R"), SyncMode::BothWays, options()).await;
+    let ready = ready.expect("ready");
+    let page = sessions.rows(&id, 0, 10).expect("rows");
+    assert_eq!(page.generation, ready.generation);
+    let docs = page.rows[0].item_id;
+
+    // A new tolerance re-classifies: new rows, a new generation.
+    let tolerant = cmdr_sync::model::CompareOptions {
+        tolerance_secs: 5,
+        ..options()
+    };
+    sessions
+        .set_options(&id, SyncMode::BothWays, tolerant.clone(), SyncSettings::default())
+        .await
+        .expect("re-compared");
+    assert!(matches!(
+        sessions.set_action(&id, page.generation, docs, Some(PlanAction::Skip)),
+        Err(SyncError::StaleRows)
+    ));
+    assert!(matches!(
+        sessions.set_expanded(&id, page.generation, docs, false),
+        Err(SyncError::StaleRows)
+    ));
+    // A mode change re-plans the rows: a new generation too.
+    let before_mode = generation(&sessions, &id);
+    sessions
+        .set_options(&id, SyncMode::UpdateRight, tolerant, SyncSettings::default())
+        .await
+        .expect("re-planned");
+    let fresh = sessions.rows(&id, 0, 10).expect("rows");
+    assert_ne!(fresh.generation, before_mode);
+    sessions
+        .set_action(&id, fresh.generation, fresh.rows[0].item_id, Some(PlanAction::Skip))
+        .expect("a fresh id is taken");
+}
+
+#[tokio::test]
+async fn roots_where_one_holds_the_other_are_refused_at_open() {
+    let disk = Disk::new("nested");
+    disk.file("/L/inner/a", b"a", 1).await;
+    disk.dir("/L2").await;
+    for (l, r) in [("/L", "/L/inner"), ("/L/inner", "/L"), ("/L", "/l/INNER"), ("/L", "/L")] {
+        assert!(
+            matches!(
+                resolve_sides(&disk.at(l), &disk.at(r)).await,
+                Err(SyncError::RootsOverlap)
+            ),
+            "{l} and {r}"
+        );
+    }
+    assert!(resolve_sides(&disk.at("/L"), &disk.at("/L2")).await.is_ok(), "siblings");
+    let other = Disk::new("nested-other");
+    other.dir("/L/inner").await;
+    assert!(
+        resolve_sides(&disk.at("/L"), &other.at("/L/inner")).await.is_ok(),
+        "the same path on another volume"
+    );
+}
+
+#[tokio::test]
+async fn a_start_after_the_delete_route_changed_answers_the_new_review_instead() {
+    let (left, right) = pair().await;
+    let sessions = store();
+    let (id, ready) = opened(
+        &sessions,
+        left.at("/L"),
+        right.at("/R"),
+        SyncMode::MirrorRight,
+        options(),
+    )
+    .await;
+    let shown = ready.expect("ready").review;
+    assert_eq!(shown.deletes.right, SyncDeleteVia::Permanent);
+    // The setting for a side with no trash changed since the review was shown.
+    let keep = SyncSettings {
+        no_trash_target: NoTrashTarget::KeepInDatedFolder,
+        max_removal_percent: 100,
+    };
+    let events: Arc<dyn cmdr_operations::OperationEventSink> =
+        Arc::new(cmdr_operations::testing::CollectorEventSink::new());
+    let start = || {
+        sessions.start(
+            &id,
+            keep,
+            crate::operations_host::app_engine(),
+            Arc::clone(&events),
+            cmdr_operation_log::types::Initiator::User,
+            100,
+        )
+    };
+    match start().await {
+        Err(SyncError::ReviewChanged { review }) => {
+            assert_eq!(review.deletes.right, SyncDeleteVia::KeepInDatedFolder);
+        }
+        other => panic!("expected the new review, got {other:?}"),
+    }
+    assert!(right.has("/R/only-right.txt").await, "nothing ran");
+    // Shown now: the start goes ahead.
+    start().await.expect("the run starts");
+}
+
+/// The row named `name` in the first window.
+fn row_named(sessions: &SyncSessions, id: &str, name: &str) -> cmdr_sync::view::SyncRow {
+    let rows = sessions.rows(id, 0, 100).expect("rows").rows;
+    rows.into_iter().find(|r| r.name == name).expect("a row")
+}
+
+#[tokio::test]
+async fn a_pick_past_the_mode_s_promise_keeps_the_mode_and_the_review_warns() {
+    let (left, right) = pair().await;
+    let sessions = store();
+    let (id, ready) = opened(
+        &sessions,
+        left.at("/L"),
+        right.at("/R"),
+        SyncMode::UpdateRight,
+        options(),
+    )
+    .await;
+    let before = ready.expect("ready").generation;
+    let only_right = row_named(&sessions, &id, "only-right.txt");
+    assert_eq!(
+        only_right.choices,
+        [
+            PlanAction::Nothing,
+            PlanAction::CopyToLeft,
+            PlanAction::DeleteRight,
+            PlanAction::Skip
+        ]
+    );
+
+    let changed = sessions
+        .set_action(&id, before, only_right.item_id, Some(PlanAction::DeleteRight))
+        .expect("a person's delete");
+    assert_eq!(generation(&sessions, &id), before, "a pick never re-plans");
+    assert_eq!((changed.changed.from, changed.changed.to), (4, 5), "the row alone");
+    assert_eq!(
+        row_named(&sessions, &id, "only-right.txt").action,
+        PlanAction::DeleteRight
+    );
+
+    let review = sessions.review(&id, SyncSettings::default()).await.expect("a review");
+    assert!(review.guards.refusals.is_empty(), "{:?}", review.guards.refusals);
+    assert_eq!(
+        review.guards.warnings.first(),
+        Some(&SyncWarning::ModeDeviation(ModeDeviation {
+            mode: SyncMode::UpdateRight,
+            removes: 1,
+            copies_to_left: 0,
+            unmirrored: 0,
+        }))
+    );
+}
+
+#[tokio::test]
+async fn compare_only_refuses_a_pick() {
+    let (left, right) = pair().await;
+    let sessions = store();
+    let (id, ready) = opened(
+        &sessions,
+        left.at("/L"),
+        right.at("/R"),
+        SyncMode::CompareOnly,
+        options(),
+    )
+    .await;
+    let generation = ready.expect("ready").generation;
+    let only_left = row_named(&sessions, &id, "only-left.txt");
+    assert_eq!(only_left.choices, [PlanAction::Nothing]);
+    assert!(matches!(
+        sessions.set_action(&id, generation, only_left.item_id, Some(PlanAction::CopyToRight)),
+        Err(SyncError::ActionRefused {
+            refusal: ActionRefusal::CompareOnly
+        })
+    ));
+}
+
+#[tokio::test]
+async fn a_mode_change_keeps_the_person_s_changes() {
+    let (left, right) = pair().await;
+    let sessions = store();
+    let (id, ready) = opened(
+        &sessions,
+        left.at("/L"),
+        right.at("/R"),
+        SyncMode::UpdateRight,
+        options(),
+    )
+    .await;
+    let before = ready.expect("ready").generation;
+    let a = row_named(&sessions, &id, "a.txt");
+    sessions
+        .set_action(&id, before, a.item_id, Some(PlanAction::Skip))
+        .expect("a skip");
+
+    let both = sessions
+        .set_options(&id, SyncMode::BothWays, options(), SyncSettings::default())
+        .await
+        .expect("re-planned");
+    assert_ne!(both.generation, before, "a re-plan bumps the generation");
+    let a = row_named(&sessions, &id, "a.txt");
+    assert!(a.user_changed && a.action == PlanAction::Skip, "kept: {a:?}");
+    assert_eq!(
+        row_named(&sessions, &id, "only-right.txt").action,
+        PlanAction::CopyToLeft,
+        "the new mode's plan for the rest"
     );
 }

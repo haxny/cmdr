@@ -14,6 +14,7 @@ help.sendErrorReport
 help.whatsNew	
 feedback.send	
 log.operationLog	Ctrl+Shift+L
+edit.undo	Ctrl+Z
 suggestedOps.show	
 askCmdr.toggle	Ctrl+Shift+K
 search.open	Ctrl+F, Alt+F7
@@ -34,6 +35,7 @@ view.zoom.in	Ctrl++, Ctrl+=
 view.zoom.out	Ctrl+-
 view.toggleFullScreen	F11
 view.toggleMenuBar	
+view.reloadTheme	
 sort.byName	Ctrl+3, Ctrl+F3
 sort.byExtension	Ctrl+4, Ctrl+F4
 sort.byModified	Ctrl+5, Ctrl+F5
@@ -74,7 +76,9 @@ askCmdr.findPrevious	Ctrl+Shift+G, Shift+Enter
 aboutThis.stopVerdict	Alt+S
 nav.up	↑
 nav.down	↓
-nav.open	Enter, Ctrl+PageDown
+nav.open	Enter
+nav.browseInside	Ctrl+PageDown
+nav.openInDefaultApp	Shift+Enter
 nav.parent	Backspace, Alt+↑, Ctrl+PageUp
 nav.home	Home
 nav.end	End
@@ -93,7 +97,9 @@ pane.commandLine	Ctrl+L
 pane.quickFilter	Ctrl+S
 file.multiRename	Ctrl+M
 file.editTags	
+file.synchronizeFolders	Alt+Shift+F5
 file.view	F3
+file.compareByContent	Shift+F3
 file.edit	F4
 file.copy	F5
 file.move	F6
@@ -103,7 +109,7 @@ edit.copy	Ctrl+C
 edit.cut	Ctrl+X
 edit.paste	Ctrl+V
 edit.pasteAsMove	Ctrl+Shift+V
-file.newFolder	F7
+file.newFolder	F7, Ctrl+Shift+N
 file.newFile	Shift+F4
 file.delete	F8, Delete
 file.deletePermanently	Shift+F8, Shift+Delete
@@ -116,7 +122,7 @@ file.copyFilename
 file.copyShareLink	
 file.copyShareLinkOneDay	
 file.copyShareLinkOneHour	
-file.tellMeAbout	Ctrl+Shift+Enter
+file.tellMeAbout	Alt+Enter, Ctrl+Shift+Enter
 file.contextMenu	Shift+F10, ContextMenu, Ctrl+Enter
 restic.forgetPassword	
 selection.toggle	Space
@@ -148,8 +154,34 @@ multiRename.fieldHistory	↓
 multiRename.moveRowUp	Shift+↑, Alt+↑
 multiRename.moveRowDown	Shift+↓, Alt+↓
 multiRename.rename	Ctrl+Enter
-sync.openDialog	
-sync.openProfiles	
+synchronizeFolders.copyToRight	Ctrl+→
+synchronizeFolders.copyToLeft	Ctrl+←
+synchronizeFolders.delete	F8, Delete
+synchronizeFolders.skip	Space
+synchronizeFolders.resetAction	Backspace
+synchronizeFolders.reverse	R
+synchronizeFolders.cycleAction	C
+synchronizeFolders.viewLeft	F3
+synchronizeFolders.viewRight	Shift+F3
+synchronizeFolders.compareByContent	=
+synchronizeFolders.extendUp	Shift+↑
+synchronizeFolders.extendDown	Shift+↓
+synchronizeFolders.selectAll	Ctrl+A
+synchronizeFolders.showLeftToRight	Ctrl+1
+synchronizeFolders.showEqual	Ctrl+2
+synchronizeFolders.showDiffers	Ctrl+3
+synchronizeFolders.showRightToLeft	Ctrl+4
+synchronizeFolders.showDuplicates	Ctrl+5
+synchronizeFolders.showSingles	Ctrl+6
+synchronizeFolders.refresh	Ctrl+R
+synchronizeFolders.swapSides	Ctrl+U
+synchronizeFolders.cycleCompareBy	Ctrl+B
+synchronizeFolders.toggleSubfolders	Ctrl+Shift+F
+synchronizeFolders.toggleHiddenFiles	Ctrl+Shift+.
+synchronizeFolders.openPresets	F2
+synchronizeFolders.savePreset	Ctrl+S
+synchronizeFolders.review	Ctrl+Enter
+synchronizeFolders.start	Enter
 operationLog.goToItems	→, Enter
 operationLog.toggleItem	Space
 operationLog.toggleItemAndDown	Insert
@@ -232,6 +264,12 @@ tags.review	Ctrl+Shift+S
 tags.undo	Ctrl+Z
 tags.redo	Ctrl+Shift+Z
 tags.filter	Ctrl+F
+compare.nextChange	Alt+↓
+compare.prevChange	Alt+↑
+compare.toggleIgnoreWhitespace	Alt+W
+compare.toggleIgnoreLineEndings	Alt+E
+compare.toggleShowAll	Alt+S
+compare.toggleAlignChanges	Alt+G
 palette.up	↑
 palette.down	↓
 palette.execute	Enter

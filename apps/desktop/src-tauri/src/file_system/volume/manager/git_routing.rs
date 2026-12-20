@@ -12,7 +12,7 @@ use crate::file_system::git;
 use crate::file_system::volume::Volume;
 use crate::file_system::volume::{ResolvedVolume, RoutedKind};
 use crate::ignore_poison::IgnorePoison;
-use cmdr_fs::app_path::AppPath;
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -46,10 +46,12 @@ impl VolumeManager {
     pub(super) async fn resolve_git_portal(
         &self,
         volume_id: &str,
-        repo_root: PathBuf,
+        repo_root: AppPathBuf,
         path: &AppPath,
     ) -> Option<ResolvedVolume> {
         let parent = self.git_portal_parent(volume_id)?;
+        // A repo `gix` opens is on a disk this host reads: the root crosses to the OS here.
+        let repo_root = repo_root.to_native().ok()?;
         let lexical = repo_root.clone();
         let repo_root = self
             .ask_routing_disk(move |disk| disk.canonicalize(&repo_root))
@@ -65,10 +67,11 @@ impl VolumeManager {
     pub(super) fn resolve_git_portal_inline(
         &self,
         volume_id: &str,
-        repo_root: PathBuf,
+        repo_root: AppPathBuf,
         path: &AppPath,
     ) -> Option<ResolvedVolume> {
         let parent = self.git_portal_parent(volume_id)?;
+        let repo_root = repo_root.to_native().ok()?;
         let repo_root = self.routing_disk().canonicalize(&repo_root).unwrap_or(repo_root);
         Some(self.register_git_portal(parent, repo_root, path))
     }
@@ -151,7 +154,6 @@ fn git_portal_volume_id(repo_root: &Path) -> String {
 mod tests {
     use super::*;
     use crate::test_support::native_app_path as app;
-    use cmdr_fs::app_path::AppPath;
     use cmdr_git::test_fixtures::{Fixture, cleanup, temp_dir};
     use cmdr_local::LocalVolume;
 
@@ -192,9 +194,9 @@ mod tests {
                 "{category} must reach the portal"
             );
             // The path travels through untouched; the volume maps it itself.
-            assert_eq!(*resolved.path.as_std_legacy(), path);
+            assert_eq!(resolved.path, app(&path));
             assert_eq!(
-                *resolved.volume.expect("portal volume").root().as_std_legacy(),
+                *cmdr_operations::testing::std_view(resolved.volume.expect("portal volume").root()),
                 portal_root(&dir)
             );
         }
@@ -249,7 +251,9 @@ mod tests {
         assert_eq!(parent.name(), "Root");
         assert!(
             matches!(
-                parent.list_directory(&AppPath::legacy_unchecked(&path), None).await,
+                parent
+                    .list_directory(&cmdr_operations::testing::app_path_of(&path), None)
+                    .await,
                 Err(VolumeError::NotFound(_))
             ),
             "the pane's recovery runs on a NotFound, ❌ never on a silent empty listing"
@@ -301,7 +305,7 @@ mod tests {
         let resolved = manager.resolve("root", &app(inner.join(".git/branches/main"))).await;
         assert_eq!(resolved.routed, Some(RoutedKind::GitPortal));
         assert_eq!(
-            *resolved.volume.expect("portal volume").root().as_std_legacy(),
+            *cmdr_operations::testing::std_view(resolved.volume.expect("portal volume").root()),
             portal_root(&inner),
             "the inner repo's portal serves it"
         );

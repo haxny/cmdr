@@ -21,7 +21,6 @@ use crate::testing::TestOperations;
 use crate::types::WriteOperationError;
 use cmdr_fs::app_path;
 use cmdr_fs::volume::InMemoryVolume;
-use std::path::Path;
 
 fn store() -> Arc<InMemoryVolume> {
     Arc::new(
@@ -78,14 +77,13 @@ async fn run_move(
 ) -> (Result<(), WriteOperationError>, Arc<CollectorEventSink>) {
     let events = Arc::new(CollectorEventSink::new());
     let as_volume: Arc<dyn Volume> = volume.clone();
-    let sources: Vec<PathBuf> = sources.iter().map(PathBuf::from).collect();
     let result = move_within_same_volume_with_progress(
         events.clone(),
         "op-move-by-copy",
         state,
         as_volume,
-        &sources,
-        Path::new(dest),
+        &crate::testing::app_path_bufs(sources),
+        &crate::testing::app_path_buf(dest),
         &VolumeCopyConfig {
             progress_interval_ms: 0,
             ..VolumeCopyConfig::default()
@@ -124,10 +122,7 @@ async fn the_source_sweep_deletes_files_in_batches() {
     volume.create_directory(app_path!("/src/many")).await.unwrap();
     for n in 0..30 {
         volume
-            .create_file(
-                &AppPath::legacy_unchecked(&PathBuf::from(format!("/src/many/f{n:02}.txt"))),
-                b"x",
-            )
+            .create_file(&crate::testing::app_path_buf(&format!("/src/many/f{n:02}.txt")), b"x")
             .await
             .unwrap();
     }
@@ -180,7 +175,9 @@ async fn a_rename_by_move_of_a_source_sent_with_a_trailing_slash_takes_its_new_n
                 events.clone(),
                 id,
                 vec![(
-                    crate::wire_paths::seam_path(Path::new("/a/foo/")).into_owned(),
+                    AppPath::from_listed_row("/a/foo/")
+                        .expect("a row spelling")
+                        .into_owned(),
                     "bar".to_string(),
                 )],
                 "/a".to_string(),

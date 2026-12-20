@@ -118,32 +118,33 @@ Reach for a sheet when you have a multi-step flow the user must commit to. Reach
 
 Props:
 
-| Prop                  | Type                          | Notes                                                                 |
-| --------------------- | ----------------------------- | --------------------------------------------------------------------- |
-| `titleId`             | `string`                      | Used for `aria-labelledby`                                            |
-| `title`               | Snippet                       | Rendered as `<h2>` in the title bar (left-aligned)                    |
-| `children`            | Snippet                       | Dialog body                                                           |
-| `footer`              | Snippet?                      | Action buttons, rendered in a right-aligned `.modal-footer`           |
-| `footerLeading`       | Snippet?                      | Content pinned left on the footer row; buttons stay right-aligned     |
-| `footerNote`          | Snippet?                      | One quiet line on its own row under the buttons (a hint)              |
-| `dialogId`            | `SoftDialogId?`               | Auto-calls `notifyDialogOpened`/`notifyDialogClosed` on mount/destroy |
-| `onclose`             | `() => void`?                 | Renders × button; also called on Escape                               |
-| `onescape`            | `() => void`?                 | Escape runs this instead of `onclose` (needs `onclose`; × unchanged)  |
-| `draggable`           | `boolean`                     | Default `true`. Title bar drag moves the dialog.                      |
-| `blur`                | `boolean`                     | `true` → 0.6 opacity + `backdrop-filter: blur(4px)` overlay           |
-| `containerStyle`      | `string`                      | Inline style appended to the dialog element (for sizing, colors)      |
-| `role`                | `'dialog'` \| `'alertdialog'` | Default `'dialog'`                                                    |
-| `growDownward`        | `boolean`                     | Default `false`. Pins the top edge so a growing body extends downward |
-| `align`               | `'center'` \| `'top'`         | Default `'center'`. `'top'` drops the panel 10vh from the overlay top |
-| `fillBody`            | `boolean`                     | Default `false`. Fixed-height frame; the body absorbs the slack       |
-| `resizable`           | `boolean` \| `'horizontal'`   | Default `false`. Drag any edge or corner; `'horizontal'` locks height |
-| `restoreHeight`       | `number \| null`              | A height the caller remembered; taken once vertical resizing is on    |
-| `onResizeEnd`         | `(size: DraggedSize) => void` | A resize drag ended at this size (`null` on an axis it never set)     |
-| `ownsKeyboard`        | `boolean`                     | Default `false`. Forwards EVERY key to `onkeydown`, Escape included   |
-| `overlayClass`        | `string`                      | Extra class on the overlay, for a shared dialog's stable test hook    |
-| `closeOnOverlayClick` | `boolean`                     | Default `false`. Scrim click dismisses (see § "Scrim clicks")         |
-| `topmost`             | `boolean`                     | Default `false`. Renders at `--z-modal-top`, above every other modal  |
-| `keyScope`            | `CommandScope?`               | Its Alt+letter commands keep their letters (§ Platform conventions)   |
+| Prop                   | Type                          | Notes                                                                          |
+| ---------------------- | ----------------------------- | ------------------------------------------------------------------------------ |
+| `titleId`              | `string`                      | Used for `aria-labelledby`                                                     |
+| `title`                | Snippet                       | Rendered as `<h2>` in the title bar (left-aligned)                             |
+| `children`             | Snippet                       | Dialog body                                                                    |
+| `footer`               | Snippet?                      | Action buttons, rendered in a right-aligned `.modal-footer`                    |
+| `footerLeading`        | Snippet?                      | Content pinned left on the footer row; buttons stay right-aligned              |
+| `footerNote`           | Snippet?                      | One quiet line on its own row under the buttons (a hint)                       |
+| `dialogId`             | `SoftDialogId?`               | Auto-calls `notifyDialogOpened`/`notifyDialogClosed` on mount/destroy          |
+| `onclose`              | `() => void`?                 | Renders × button; also called on Escape                                        |
+| `onescape`             | `() => void`?                 | Escape runs this instead of `onclose` (needs `onclose`; × unchanged)           |
+| `draggable`            | `boolean`                     | Default `true`. Title bar drag moves the dialog.                               |
+| `blur`                 | `boolean`                     | `true` → 0.6 opacity + `backdrop-filter: blur(4px)` overlay                    |
+| `containerStyle`       | `string`                      | Inline style appended to the dialog element (for sizing, colors)               |
+| `role`                 | `'dialog'` \| `'alertdialog'` | Default `'dialog'`                                                             |
+| `announceTitleChanges` | `boolean`                     | The `<h2>` becomes a polite live region: a status dialog's NEW titles are said |
+| `growDownward`         | `boolean`                     | Default `false`. Pins the top edge so a growing body extends downward          |
+| `align`                | `'center'` \| `'top'`         | Default `'center'`. `'top'` drops the panel 10vh from the overlay top          |
+| `fillBody`             | `boolean`                     | Default `false`. Fixed-height frame; the body absorbs the slack                |
+| `resizable`            | `boolean` \| `'horizontal'`   | Default `false`. Drag any edge or corner; `'horizontal'` locks height          |
+| `restoreHeight`        | `number \| null`              | A height the caller remembered; taken once vertical resizing is on             |
+| `onResizeEnd`          | `(size: DraggedSize) => void` | A resize drag ended at this size (`null` on an axis it never set)              |
+| `ownsKeyboard`         | `boolean`                     | Default `false`. Forwards EVERY key to `onkeydown`, Escape included            |
+| `overlayClass`         | `string`                      | Extra class on the overlay, for a shared dialog's stable test hook             |
+| `closeOnOverlayClick`  | `boolean`                     | Default `false`. Scrim click dismisses (see § "Scrim clicks")                  |
+| `topmost`              | `boolean`                     | Default `false`. Renders at `--z-modal-top`, above every other modal           |
+| `keyScope`             | `CommandScope?`               | Its Alt+letter commands keep their letters (§ Platform conventions)            |
 
 **The panel surface is `--color-bg-dialog`**, not `--color-bg-secondary`. It's the opaque twin of the settings window's
 backdrop, deliberately one step off `--color-bg-secondary` (the `SectionCard` fill), so a card, a details box, or any
@@ -393,6 +394,9 @@ the Mac markup and keys, so a convention change can't move them unnoticed.
     new, reminder, expiration, Move to Applications, SMB link consent, acknowledgements, About, About this, and
     suggested-ops dialogs (Return pressed nothing there before either), multi-rename and the bulk-rename review (Return
     in a field starts; their own rules), the query dialogs (`ownsKeyboard`), the error report and feedback (⌘↩ sends).
+  - Default on one step only: Synchronize folders' review step marks Start (Return starts what's listed there); its list
+    step has none, since Return there is the treegrid's and ⌘↩ opens the review (`apps/desktop/src/lib/sync/DETAILS.md`
+    § Keys).
   - Decision prompts (`letterKeysAnswer`: the transfer conflict, the operation conflict, the transfer error): Enter is
     their safe answer (Skip, Close) from anywhere but a button; on a Mac footer button it does nothing. The onboarding
     wizard is no `ModalDialog` and keeps its own keys.
@@ -622,6 +626,15 @@ onboarding wizard, a toast, and the `Menu` consumers' `restoreFocus`) goes throu
 - **`isFocusAdrift()`** (focus on `<body>` or on the home's root) is what the file lists check to re-home focus when
   they mount, unmount, or land a new folder's cursor row (`file-explorer/views/list-focus.svelte.ts`). False in a window
   with no home.
+- **Stranded focus comes home** (`#lib/stranded-focus.ts`, main window): when ANY focused element leaves the page and
+  focus falls to `<body>`, `focusHome()` runs. Gotcha/Why: the corner hourglass is a tab stop inside `{#if visible}`;
+  clicked, then unmounted when indexing ended, it left arrows reaching no pane until `Tab`. It triggers on `focusout`
+  (checked in a task, so a closing overlay's own `restoreFocus` in the same flush wins and the guard finds focus off
+  `<body>`), with a `keydown` fallback for an engine that fires nothing on removal (happy-dom fires nothing; the WebKit
+  behavior is unverified, so the fallback is load-bearing until someone checks). It stays out while a dialog, menu, or
+  command menu is mounted (`[role=dialog]`, `[role=alertdialog]`, `[data-menu]`, `[data-command-menu]`), while the
+  window isn't focused, during Quick Look, and in a window with no home. `focus-watchdog.ts` still warns for what it
+  can't fix.
 
 ## Dialog registry
 
@@ -752,6 +765,21 @@ not a hover the user didn't ask for.
 
 ❌ Never reach for it to show something a hover or focus would have shown anyway. An unrequested tooltip is a popup; it
 earns its place only as a direct answer to an action.
+
+**A refusal is `{ tone: 'warning' }` plus `{ transient: true }`**: the house's in-place, one-off "that didn't happen".
+The `tone` param draws the box in the warning pill's colors (`cmdr-tooltip-warning`: `--color-warning-bg-solid`, a
+`--color-warning` hairline, `--color-warning-text`, opaque), set by the action like `cmdr-tooltip-rich` and dropped when
+the next tooltip takes the singleton. `transient` adds dismissals beyond the usual ones (any key, another show): the
+next `pointerdown` or `wheel` anywhere (capture phase), and `TRANSIENT_TOOLTIP_MS` (8 s), paused while the pointer rests
+on it (WCAG 1.4.13). A wheel, not `scroll`, because a list scrolling itself (a reload, the cursor kept in view) isn't
+the person acting. The anchor rarely holds focus (a list row under `aria-activedescendant`), so its `aria-describedby`
+goes unheard: the caller says the same words through its `LiveAnnouncer`. Decision/Why a tooltip and not the surface's
+status line: a refusal is about the last press, not a lasting state, and text in a status line outstays it and shifts
+the controls beside it. The Synchronize folders dialog's refused row keys are the first caller (`#lib/sync/DETAILS.md` §
+The session); Debug > Components > Tooltips shows one.
+
+An open tree row (`role="row"` or `treeitem` with `aria-expanded="true"`) can carry a tooltip: `hasOpenPopup` reads
+`aria-expanded` as an open popup only on other roles, since a tree row's children open in place.
 
 ### Live rich content (`contentEl`)
 
@@ -994,19 +1022,27 @@ maintainability.
 
 Props:
 
-- `items: SelectItem[]` — `{ value, label, description?, group?, iconUrl?, disabled? }`. A `disabled` item stays listed
-  but dimmed, and pointer and keyboard skip it (Ark reads `disabled` off the item); say why in its `description` (the AI
-  service picker lists a service the organization refuses this way). `description` renders as quieter inline text after
-  the label (used by `SettingSelect`); `group`, when present on any item, buckets items under Ark `ItemGroup` /
-  `ItemGroupLabel` headings (used by the viewer's `EncodingPicker` for Unicode / Western); `iconUrl` puts a 16px image
-  before the label. Icons are decorative (`alt=""`), so a label must never lean on one to be understandable. As soon as
-  ONE item carries an icon every row reserves the slot, keeping labels in a single column, and the trigger shows the
-  selected item's icon so the button reads like the row it came from. The one caller today is the settings row that
-  picks a terminal app (`../settings/sections/TerminalAppSelect.svelte`), which hands over app icons the backend read
-  out of each `.app` bundle as base64 WebP data URLs. `lang` (a BCP 47 tag) marks a label written in another language
-  than the UI's: it lands on the row and, while selected, on the trigger's value text, so a screen reader switches voice
-  (WCAG 3.1.2). The Language picker sets it on every endonym, through `EnumOption.lang` and `SettingSelect`.
-- `value: string` — the selected item's `value` (empty string → nothing selected, shows `placeholder`).
+- `items: SelectItem[]` — `{ value, label, description?, group?, iconUrl?, disabled?, lang?, separatorBefore? }`.
+  `separatorBefore` draws the context menus' separator line above the item (`--color-menu-separator`, so both menu kinds
+  match) and starts a fresh unlabelled `ItemGroup` from it: a listbox may hold only options and groups, so the line
+  itself is `aria-hidden` and the group carries the split for a screen reader. The Theme dropdown sets it on "Open
+  themes folder", setting the action apart from the themes. A `disabled` item stays listed but dimmed, and pointer and
+  keyboard skip it (Ark reads `disabled` off the item); say why in its `description` (the AI service picker lists a
+  service the organization refuses this way). `description` renders as quieter inline text after the label (used by
+  `SettingSelect`); `group`, when present on any item, buckets items under Ark `ItemGroup` / `ItemGroupLabel` headings
+  (used by the viewer's `EncodingPicker` for Unicode / Western); `iconUrl` puts a 16px image before the label. Icons are
+  decorative (`alt=""`), so a label must never lean on one to be understandable. As soon as ONE item carries an icon
+  every row reserves the slot, keeping labels in a single column, and the trigger shows the selected item's icon so the
+  button reads like the row it came from. The one caller today is the settings row that picks a terminal app
+  (`../settings/sections/TerminalAppSelect.svelte`), which hands over app icons the backend read out of each `.app`
+  bundle as base64 WebP data URLs. `lang` (a BCP 47 tag) marks a label written in another language than the UI's: it
+  lands on the row and, while selected, on the trigger's value text, so a screen reader switches voice (WCAG 3.1.2). The
+  Language picker sets it on every endonym, through `EnumOption.lang` and `SettingSelect`.
+- `value: string` — the selected item's `value` (empty string → nothing selected, shows `placeholder`). Fully
+  controlled: the trigger shows only this prop, so a pick the parent doesn't adopt leaves the real selection showing.
+  That's what makes action rows work ("Open themes folder", "Choose an app…": `onChange` runs the action, the value
+  stays). Ark's root writes each pick into its own `$bindable` value, which would stick as a local override, so `Select`
+  binds through a getter plus a no-op setter (`ignoreArkValueWrite`). Pinned by `Select.svelte.test.ts`.
 - `onChange: (value: string) => void`.
 - `onHighlightChange?: (highlightedValue: string | null) => void` — fires on keyboard / pointer highlight.
   `SettingSelect` uses it to apply on highlight.
@@ -1499,9 +1535,9 @@ switcher's port is what moved them here):
   "Connect directly now selected menu item (2 of 4)", ↓ "Use Cmdr's fast direct connection selected checked menu item (4
   of 4)", ← "… collapsed submenu", Escape twice back to the list's cursor row; ⌥F1 then `Tab` keeps focus on the moved
   chooser. Favorites (⌃D): "Applications collapsed submenu Favorites group (1 of 2)", ↓ "Desktop collapsed submenu".
-  Archive Enter popup: "Browse like a folder menu item menu Open archive or bundle", ↓ "Open with default app menu
-  item". Drive-index badge menu: "Rescan now menu item menu Drive index status", ↓ "Turn off indexing for this drive
-  menu item", Escape back to the badge. A submenu that never takes focus itself stays silent on every ↓. The viewer's
+  Archive Enter popup: "Browse like a folder menu item menu Open archive or bundle", ↓ "Open in app menu item".
+  Drive-index badge menu: "Rescan now menu item menu Drive index status", ↓ "Turn off indexing for this drive menu
+  item", Escape back to the badge. A submenu that never takes focus itself stays silent on every ↓. The viewer's
   right-click menu (native muda, not this primitive) was heard by ear in David's VoiceOver guide run on `main` at
   `8feba4c02` (2026-10-15). Full log: `docs/notes/accessibility-audit-2026-10.md` § VoiceOver listening runs.
 
@@ -2155,8 +2191,8 @@ table or data grid, and its `Listbox` owns selection and keys itself, which is e
   cursor keys, and `mouseenter` when `hoverMovesCursor` is on. Writing it back to `cursorIndex` is what makes them one
   cursor. **Decision/Why: hover is opt-in.** Search turns it on (the mouse and the arrows share the cursor); the
   Multi-rename preview leaves it off, because its cursor drives the range examples and they mustn't jump while the
-  pointer passes over. `onRowClick(index, event)` fires after the cursor move (`onRowDoubleClick(index)` on a double
-  click; `rowLabel` names a data row), and `onRowContextMenu({ index, row, event })` `preventDefault`s for you.
+  pointer passes over. `onRowClick(index)` fires after the cursor move, and `onRowContextMenu({ index, row, event })`
+  `preventDefault`s for you.
 - **Cursor keys** (`list-cursor.ts`, pure, tested): ↑/↓ step, PageUp/PageDown page by `visibleRowCount() - 1` (the file
   panes' step, so a row of context stays), Home/End go to the ends, and group headings are stepped over (a windowed row
   still loading takes the cursor). Bare keys only: ⇧↓, ⌘↓, ⌥↓, ⌃↓ are somebody else's and pass through, which is why
@@ -2524,6 +2560,12 @@ normally sizes to its labels and sits inline beside other controls. Turn it on w
 should line up with the fields below it, as `TransferDialog`'s Copy / Move / Compress row and the query dialogs'
 `ModeChips` row do. Cells only split evenly down to their own content size (`min-width: auto` on a flex item), so a long
 option like "AI Ask anything ⌥A" keeps its width and the shorter cells give way.
+
+**A warned cell** (the option's `warning`) wears a `triangle-alert` sign after its label, on its own pill
+(`.tg-warning`: `--color-warning-text` on `--color-warning-bg-solid`), so the sign keeps its warning color and contrast
+on the accent-filled active cell, where a bare warning glyph would vanish into the fill. The warning text is the sign's
+accessible name (so a screen reader hears it after the label); say the same in the option's `tooltip` for sighted
+people. First user: the Synchronize folders dialog's Mode control (`lib/sync/DETAILS.md`).
 
 `focus()` (through `bind:this`, typed as `ToggleGroupAPI` from `toggle-group-types.ts`) moves focus to the active cell,
 or the first enabled one, and returns whether a cell took it (`false` for a disabled group). For a caller that sends a

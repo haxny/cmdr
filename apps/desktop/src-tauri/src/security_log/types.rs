@@ -271,6 +271,12 @@ pub enum StateFile {
     MultiRenameLastSettings,
     /// The multi-rename dialog's per-field history.
     MultiRenameFieldHistory,
+    /// `sync-presets.json`: Synchronize folders' saved presets.
+    SyncPresets,
+    /// `sync-last.json`: the Synchronize folders dialog's last settings.
+    SyncLastSettings,
+    /// `open-with-rules.json`: which app Cmdr opens each extension in.
+    OpenWithRules,
     /// `usage.json`, the days Cmdr was opened on.
     LaunchDays,
     /// `s3_known_places.json`: saved S3 accounts and bucket places.

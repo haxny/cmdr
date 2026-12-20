@@ -885,7 +885,8 @@
     "note": "Phone and FaceTime say Удалить for clearing recents; Cmdr keeps Очистить so it never reads as deleting files.",
     "exceptions": {
       "settings.mediaIndex.reclaim.alreadyCleared": "Index entries are deleted, not a field or list being emptied; «записи уже удалены» matches the sibling reclaim strings.",
-      "fileExplorer.quickFilter.clear": "The × lifts the quick filter: macOS says Clear Filter → Снять фильтр (one exact hit), the idiomatic verb for removing a filter."
+      "fileExplorer.quickFilter.clear": "The × lifts the quick filter: macOS says Clear Filter → Снять фильтр (one exact hit), the idiomatic verb for removing a filter.",
+      "compare.entry.tooMany": "Clearing the file selection is the deselect command, «снять выделение» (Total Commander), never «очистить»."
     }
   },
   "click": {
@@ -1028,7 +1029,7 @@
   },
   "compress": {
     "chosen": "Сжать",
-    "accept": ["сжа", "сжим"],
+    "accept": ["сжа", "сжим", "сожм"],
     "forms": "command Сжать / Сжать…; progress Сжатие; Compression level → Уровень сжатия",
     "confidence": "high",
     "sources": "macOS Finder MenuBar 300782.title and N168_V1 (Compress → Сжать), AXICON3 (compression → сжатие); MS (compress → сжать); Nautilus (Сжать «%s», Сжатие «%s»)"
@@ -1192,7 +1193,7 @@
   "dark-mode": {
     "chosen": "темный режим",
     "accept": ["темн", "светл"],
-    "forms": "Light mode → светлый режим; an option label agrees with its noun (оформление → Темное, тема → Темная)",
+    "forms": "Light mode → светлый режим; an option label agrees with its noun (режим → Темный, оформление → Темное)",
     "confidence": "high",
     "sources": "macOS live sweep (Dark Mode → Темный режим 7×, Light Mode → Светлый режим), Buddy (Dark → Темное); DC (Dark mode → Тёмный режим); MS (dark → темный)"
   },
@@ -2788,7 +2789,7 @@
   },
   "line": {
     "chosen": "строка",
-    "accept": ["строк"],
+    "accept": ["строк", "построчн"],
     "exceptions": {
       "errorReporter.dialog.noLogLines": "A log line is a log record → «записей журнала».",
       "servers.sheet.addressHelpSftp": "A whole ssh line is a command → «полная команда ssh»."
@@ -2846,7 +2847,10 @@
     "chosen": "локальный",
     "accept": ["локальн"],
     "confidence": "high",
-    "sources": "macOS Finder (KIND_FORMATTER_27_1 Local → Локальный); live (Local → Локально); MS"
+    "sources": "macOS Finder (KIND_FORMATTER_27_1 Local → Локальный); live (Local → Локально); MS",
+    "exceptions": {
+      "sync.ignoreHourShift.tooltip": "“local time” is clock time in the user’s time zone, not “on this Mac”; Russian says «местное время» (KDE plasma-desktop keywords list «местное время» first)."
+    }
   },
   "local-network": {
     "chosen": "локальная сеть",
@@ -3047,7 +3051,18 @@
     ],
     "confidence": "high",
     "sources": "macOS Finder MenuBar 300666.title Minimise → «Убрать в Dock»; AppKit MenuCommands Minimize → «Убрать в Dock»; macOS live MainMenu Minimize → «Убрать в Dock»; MS minimize → «свернуть»",
-    "decision": "Minimize:"
+    "decision": "Minimize:",
+    "windows": {
+      "chosen": "Свернуть",
+      "accept": ["сверн"],
+      "note": "Microsoft TBX minimize → свернуть (the title-bar button); «Убрать в Dock» is macOS-only."
+    },
+    "other": {
+      "chosen": "Свернуть",
+      "accept": ["сверн"],
+      "note": "KDE plasma-desktop Minimize All Windows → «Свернуть все окна»; GNOME's title bar says «Свернуть» too."
+    },
+    "note": "«Убрать в Dock» is the macos branch only: a Windows or Linux title bar has no Dock."
   },
   "mission-control": {
     "chosen": "Mission Control",
@@ -3239,7 +3254,10 @@
     "sources": "macOS live Sharing.appex SHAREPOINT_TABLE_TITLE → «Общие папки», Dock SpecialFolderShared → «Общая папка»; MS share (noun) and file share → «общая папка»; KDE Dolphin «совместно используемых сетевых ресурсов» (outvoted)",
     "note": "macOS's Connect to Server sheet calls the shares on a server «тома» once mounted; keep «общая папка» for the share on the server and «том» for what appears in the volume list.",
     "proseAccept": ["сетев"],
-    "decision": "Network share"
+    "decision": "Network share",
+    "exceptions": {
+      "settings.sync.maxRemovalPercent.description": "English “share” here is a proportion (this share of the items), not a network share; Russian says «доля»."
+    }
   },
   "new-file": {
     "chosen": "Новый файл",
@@ -4368,7 +4386,10 @@
       }
     ],
     "confidence": "high",
-    "sources": "Finder LocalizableMerged: Save → Сохранить; AppKit Document: Save As… → Сохранить как…; MS: save → сохранить; DC: Save → Сохранить"
+    "sources": "Finder LocalizableMerged: Save → Сохранить; AppKit Document: Save As… → Сохранить как…; MS: save → сохранить; DC: Save → Сохранить",
+    "exceptions": {
+      "sync.ignoreHourShift.tooltip": "English “daylight saving” isn’t storing anything; Russian says «переход на летнее время»."
+    }
   },
   "save-panel": {
     "chosen": "окно сохранения",
@@ -4528,7 +4549,7 @@
     "confidence": "high",
     "sources": "TC: F3 Anzeigen → F3 Просмотр, Dateibetrachter für F3 → Просмотр по F3; DC and Thunar: View → Просмотр; MS: view (display information) → просмотреть; Finder/Nautilus/Dolphin: View (menu) → Вид",
     "exceptions": {
-      "menu.bar.view": "The macOS menu bar's View menu is Apple's localized title «Вид».",
+      "menu.bar.view": "The View menu title «Вид» in every branch: Apple's title, the Microsoft TBX View menu item, Nautilus, Thunar, and Dolphin; «Просмотр» is the F3 command.",
       "askCmdr.wakeToast.openThread": "«Узнать почему» is the natural button for See why; «Посмотреть почему» isn't Russian."
     },
     "proseAccept": ["узна"],
@@ -4598,8 +4619,8 @@
     "decision": "Selection: выделение",
     "windows": {
       "chosen": "выбрать",
-      "accept": ["выбер", "выбр"],
-      "note": "A Windows branch's select means picking a context-menu row (select **Properties** → выберите **Свойства**), Russian Windows' выбрать; marking files stays выделить."
+      "accept": ["выбер", "выбр", "выдел"],
+      "note": "A Windows branch's select means picking a context-menu row (select **Properties** → выберите **Свойства**), Russian Windows' выбрать; marking files stays выделить, and the menu-bar title stays «Выделение» (Microsoft TBX select → выделить for marking items)."
     }
   },
   "send": {
@@ -5336,7 +5357,8 @@
     "confidence": "high",
     "sources": "Finder LocalizableMerged: Sync → Синхронизировать; AppKit: synchronize → синхронизировать; live SharingPrefs: Sync → Синхронизация; MS: sync → синхронизация; DC: Sync → Синхронизация",
     "exceptions": {
-      "commands.helpOpenShortcuts.description": "Live-synced is said as «автоматически учитывающее ваши изменения»; no sync process is named."
+      "commands.helpOpenShortcuts.description": "Live-synced is said as «автоматически учитывающее ваши изменения»; no sync process is named.",
+      "sync.review.setAsideNote": "“sync” only appears inside the literal folder name .cmdr-sync, kept verbatim; the sentence itself doesn’t name syncing."
     }
   },
   "system-integrity-protection": {
@@ -5499,16 +5521,20 @@
   "theme": {
     "chosen": "тема",
     "accept": ["тем*"],
-    "forms": "«Тема», «Тема оформления»; «светлая, темная или системная тема»; «цвет системной темы»",
+    "forms": "the color theme picker and the Settings card → «Тема»; theme file → файл темы; themes folder → папка тем; Reload theme → Перезагрузить тему; starter theme → заготовка темы; built-in theme names agree with тема → Ретро-синяя, Классическая серая; «цвет системной темы» (macOS accent label)",
     "avoid": [
       {
         "form": "скин",
-        "why": "slang for a custom look; Cmdr has light, dark, and system"
+        "why": "slang for a custom look"
+      },
+      {
+        "form": "Тема оформления",
+        "why": "тема is the color theme file now, so «Тема оформления» beside the «Тема» picker reads as the same thing; the light/dark/system row is theme-mode (Светлый или темный режим)"
       }
     ],
     "confidence": "high",
     "sources": "Live macOS Books: Theme → Тема, Themes → Темы; Photos: theme → тема; MS: theme → тема / тема рабочего стола",
-    "note": "The `тем*` form must start a word: a bare «тема» substring also matches «система»."
+    "note": "A color theme (file of colors and fonts). The light/dark/system switch is theme-mode, never тема. The `тем*` form must start a word: a bare «тема» substring also matches «система»."
   },
   "thinking": {
     "chosen": "Размышление…",
@@ -6629,5 +6655,56 @@
     "forms": "pl. заголовки, gen. заголовка; custom headers → пользовательские заголовки",
     "confidence": "high",
     "sources": "Microsoft terminology (ru/microsoft-terminology/RUSSIAN.tbx: HTTP header → заголовок HTTP); git ru (git.po: header → заголовок)"
+  },
+  "compare-by-content": {
+    "chosen": "Сравнить по содержимому",
+    "accept": ["по содержимому"],
+    "forms": "command, menu item, and window title → «Сравнить по содержимому» / «Сравнить по содержимому…»; quoted in prose → команда «Сравнить по содержимому»; the Synchronize folders dropdown choice → «Сравнивать содержимое» (an option label, imperfective)",
+    "confidence": "high",
+    "sources": "Shipped catalog (commands.fileCompareByContent.label, menu.file.compareByContent, compare.window.heading); Double Commander (Compare by content → Сравнить); Thunar (Сравнить содержимое)"
+  },
+  "upload": {
+    "chosen": "выгрузка",
+    "accept": ["выгруз"],
+    "forms": "Uploading → Выгрузка; Waiting to upload → Ожидание выгрузки; upload times (an S3 object’s date) → время выгрузки",
+    "avoid": [
+      {
+        "form": "отправка",
+        "why": "Microsoft’s Xbox and modem sense; Finder’s cloud badges say «Выгрузка»"
+      }
+    ],
+    "confidence": "high",
+    "sources": "macOS Finder LocalizableMerged (AXBADGE7 Uploading → Выгрузка; AXBADGE4 Waiting to upload → Ожидание выгрузки)"
+  },
+  "developer-mode": {
+    "chosen": "режим разработчика",
+    "accept": ["режим разработчика"],
+    "confidence": "high",
+    "sources": "Microsoft terminology RUSSIAN.tbx: developer mode → режим разработчика"
+  },
+  "open-rule": {
+    "chosen": "правило",
+    "accept": ["правил"],
+    "confidence": "high",
+    "sources": "Microsoft terminology (rule, condition-action pair → правило); Double Commander (More rules → Добавить правило)",
+    "note": "Remove the rule (menu) → Удалить правило; the bare row button Remove → Убрать, per the remove ruling."
+  },
+  "theme-mode": {
+    "chosen": "светлый или темный режим",
+    "accept": ["режим", "светл", "темн"],
+    "forms": "m.: the Settings row (settings.theme.mode.label) → Светлый или темный режим; options agree with режим → Светлый / Темный / Как в системе (the catalog's System option wording); in light mode → в светлом режиме",
+    "avoid": [
+      {
+        "form": "Тема оформления",
+        "why": "тема is the color theme picker in the same card, so it reads as a setting of that theme"
+      },
+      {
+        "form": "Оформление",
+        "why": "already the Settings section that holds this row (appearance concept)"
+      }
+    ],
+    "confidence": "tentative",
+    "sources": "macOS live sweep (Dark Mode → Темный режим, Light Mode → Светлый режим); MS (dark mode → темный режим); cs/es/fr/hu name both modes the same way",
+    "note": "Names both modes so it reads apart from the «Тема» picker in the same card."
   }
 }

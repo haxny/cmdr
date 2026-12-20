@@ -36,7 +36,6 @@
     import { tString } from '#lib/intl/messages.svelte.js'
     import { snapshotBasename, snapshotContextMenuPaths, snapshotContextMenuRows } from './snapshot-context-menu'
     import { sameKindTargetFor } from '../../selection/select-same-kind'
-    import { contextMenuRuleApp } from '../open-rules-setting'
     import { contextMenuCountText, contextMenuSizeBytes, contextMenuSizeText } from '../../selection/context-menu-target'
     import { boundShortcuts } from '#lib/shortcuts/index.js'
     import type { SearchResultEntry } from '#lib/ipc/bindings.js'
@@ -149,6 +148,7 @@
             isDirectory: e.isDirectory,
             isSymlink: false,
             size: e.size ?? undefined,
+            shownSize: e.shownSize,
             modifiedAt: e.modifiedAt ?? undefined,
             permissions: 0o644,
             owner: '',
@@ -301,7 +301,6 @@
                 // The Selection submenu's live label. The snapshot pane runs `selectSameKind`
                 // over these same adapted rows, so it reads `entry.name` here too.
                 sameKindTargetFor(entry),
-                entry.isDirectory ? null : contextMenuRuleApp(snapshotBasename(entry.path)),
             )
         }}
     />

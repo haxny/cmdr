@@ -54,7 +54,7 @@ async fn registered(target: &S3Target, label: &str, part_floor: Option<u64>) -> 
 }
 
 fn at(volume: &S3Volume, key: &str) -> PathBuf {
-    volume.root().as_std_legacy().join(key.trim_end_matches('/'))
+    cmdr_operations::testing::std_view(volume.root()).join(key.trim_end_matches('/'))
 }
 
 /// Starts `from` → `new_name` in its own folder through the rename route,
@@ -268,13 +268,14 @@ pub(super) async fn a_batch_with_a_folder_renames_as_one_move(target: &S3Target)
     let mut rows = Vec::new();
     for (id, from, to) in [("1", "album", "photos"), ("2", "note.txt", "memo.txt")] {
         let source = at(&volume, &format!("{prefix}{from}"));
-        let fingerprint = SourceFingerprint::capture_remote(volume.as_ref(), &source)
-            .await
-            .expect("a fingerprint");
+        let fingerprint =
+            SourceFingerprint::capture_remote(volume.as_ref(), &cmdr_operations::testing::app_path_of(&source))
+                .await
+                .expect("a fingerprint");
         rows.push(BulkRenameRow {
             row_id: id.to_string(),
-            destination: source.with_file_name(to),
-            source,
+            destination: cmdr_operations::testing::app_path_of(&source.with_file_name(to)),
+            source: cmdr_operations::testing::app_path_of(&source),
             expected_fingerprint: fingerprint,
         });
     }
@@ -338,8 +339,8 @@ pub(super) async fn a_copy_between_two_buckets_runs_on_the_server(target: &S3Tar
             }],
         )
         .await;
-    let dest_dir = destination.root().as_std_legacy().join(prefix.trim_end_matches('/'));
-    let source_path = source.root().as_std_legacy().join(&key);
+    let dest_dir = cmdr_operations::testing::std_view(destination.root()).join(prefix.trim_end_matches('/'));
+    let source_path = cmdr_operations::testing::std_view(source.root()).join(&key);
     let destination = Arc::new(destination);
     destination
         .create_directory_all(&cmdr_operations::testing::app_path_of(&dest_dir))
@@ -375,8 +376,8 @@ pub(super) async fn a_bucket_bound_provider_streams_a_cross_bucket_copy(target: 
     let bytes = self_describing_bytes(2 * MIB, "streamed");
     let key = format!("{prefix}moved.bin");
     target.seed(target.bucket(), &[object(&key, &bytes)]).await;
-    let dest_dir = destination.root().as_std_legacy().join(prefix.trim_end_matches('/'));
-    let source_path = source.root().as_std_legacy().join(&key);
+    let dest_dir = cmdr_operations::testing::std_view(destination.root()).join(prefix.trim_end_matches('/'));
+    let source_path = cmdr_operations::testing::std_view(source.root()).join(&key);
     let destination = Arc::new(destination);
     destination
         .create_directory_all(&cmdr_operations::testing::app_path_of(&dest_dir))

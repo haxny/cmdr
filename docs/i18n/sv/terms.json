@@ -71,7 +71,8 @@
       "lägga till",
       "tillagd",
       "lagt till",
-      "tilläggsdatum"
+      "tilläggsdatum",
+      "tillagt"
     ],
     "avoid": [
       {
@@ -322,7 +323,10 @@
     "chosen": "fråga",
     "confidence": "high",
     "forms": "segmented option Fråga; Fråga för varje / Fråga senare",
-    "sources": "macOS (Fråga … prompts)"
+    "sources": "macOS (Fråga … prompts)",
+    "exceptions": {
+      "sync.guard.actionOutsideMode": "English 'asks for something' means a row requests an action, not the ask-me option; Swedish says begär."
+    }
   },
   "ask-cmdr": {
     "chosen": "Ask Cmdr",
@@ -1365,7 +1369,7 @@
     "confidence": "high",
     "exceptions": {
       "askCmdr.renameReview.title": "Granska namnbyten: namnbyte already implies files, and the title is the settled one.",
-      "menu.bar.file": "Apple's menu-bar title for File is Arkiv.",
+      "menu.bar.file": "The File menu title is Arkiv in every branch: Apple's title, the Microsoft TBX File menu, Thunar, and KDE kxmlgui6.po.",
       "viewer.error.noPath": "File path is sökväg; a fil- prefix adds nothing.",
       "errors.listing.couldntReadUnknown.suggestion": "the windows branch's only File is the app name File Explorer → Utforskaren",
       "errors.listing.diskReadProblem.suggestion": "the windows branch's only File is the app name File Explorer → Utforskaren",
@@ -1942,7 +1946,7 @@
     "sources": "macOS"
   },
   "leave-alone": {
-    "accept": ["lät", "låt det vara", "ligga kvar", "blev kvar"],
+    "accept": ["lät", "låt det vara", "ligga kvar", "blev kvar", "lämnas"],
     "chosen": "lämnades",
     "confidence": "high",
     "forms": "{name} lämnades som den är; spotTaken → {name} lämnades där den ligger; a deliberate choice → lät dem ligga kvar",
@@ -2213,7 +2217,10 @@
       "fileExplorer.network.osMountFallback.shareNotOnServer": "macOS inbyggda SMB-anslutning drops network on purpose: SMB is a network, and a triple compound reads heavy.",
       "fileExplorer.network.osMountFallback.negotiationInvalid": "macOS inbyggda SMB-anslutning drops network on purpose: SMB is a network, and a triple compound reads heavy.",
       "fileExplorer.network.osMountFallback.encryptionUnavailable": "macOS inbyggda SMB-anslutning drops network on purpose: SMB is a network, and a triple compound reads heavy.",
-      "fileExplorer.network.osMountFallback.encryptionRequired": "macOS inbyggda SMB-anslutning drops network on purpose: SMB is a network, and a triple compound reads heavy."
+      "fileExplorer.network.osMountFallback.encryptionRequired": "macOS inbyggda SMB-anslutning drops network on purpose: SMB is a network, and a triple compound reads heavy.",
+      "fileExplorer.network.osMountFallback.signInNeeded": "macOS inbyggda SMB-anslutning drops network on purpose: SMB is a network, and a triple compound reads heavy.",
+      "fileExplorer.network.osMountFallback.savedPasswordRejected": "macOS inbyggda SMB-anslutning drops network on purpose: SMB is a network, and a triple compound reads heavy.",
+      "fileExplorer.network.osMountFallback.accountNotPermitted": "macOS inbyggda SMB-anslutning drops network on purpose: SMB is a network, and a triple compound reads heavy."
     },
     "forms": "the volume-switcher group Nätverk; network hosts → nätverksvärdar",
     "sources": "macOS, MS"
@@ -2230,7 +2237,10 @@
     "decision": "Same concept, different English",
     "forms": "delad mapp / delade mappar; -resurs only inside a compound (SMB-/nätverksresurser); the share counter keeps delning / delningar; network shares → delade mappar på nätverket",
     "note": "Apple's NetAuthAgent says Delningspunkten; the catalog keeps delad mapp.",
-    "sources": "macOS Finder (1069.title Delad mapp, Hantera delad mapp)"
+    "sources": "macOS Finder (1069.title Delad mapp, Hantera delad mapp)",
+    "exceptions": {
+      "settings.sync.maxRemovalPercent.description": "English 'share' here is a proportion (this share of the items), not a network share; Swedish says andel."
+    }
   },
   "new-file": {
     "accept": ["skapa fil", "nya fil"],
@@ -2332,7 +2342,7 @@
     "sources": "Finder's wording for an evicted file (per the online-only warning pass); not re-verified in the pile"
   },
   "open": {
-    "accept": ["öppen", "öppet"],
+    "accept": ["öppen", "öppet", "öppning"],
     "chosen": "öppna",
     "confidence": "high",
     "exceptions": {
@@ -2602,7 +2612,7 @@
     "sources": "macOS AddPrinter IP.loctable (Protokoll)"
   },
   "put-back": {
-    "accept": ["lade tillbaka", "lägga tillbaka", "lägger tillbaka", "återställ"],
+    "accept": ["lade tillbaka", "lägga tillbaka", "lägger tillbaka", "återställ", "läggas tillbaka"],
     "avoid": [
       {
         "form": "flytta tillbaka",
@@ -2750,7 +2760,7 @@
     "sources": "macOS WorkflowKit, AppStoreKit (Relevans), macOS 26.6.2, 2026-09-06"
   },
   "reload": {
-    "accept": ["läsa in", "läs in"],
+    "accept": ["läsa in", "läs in", "läste in"],
     "chosen": "läs in på nytt",
     "confidence": "high",
     "exceptions": {
@@ -2986,7 +2996,10 @@
     "accept": ["spar"],
     "chosen": "spara",
     "confidence": "high",
-    "sources": "macOS AppKit (Save → Spara)"
+    "sources": "macOS AppKit (Save → Spara)",
+    "exceptions": {
+      "sync.ignoreHourShift.tooltip": "English 'daylight saving' is the clock change, not saving data; Swedish says sommartid."
+    }
   },
   "scan": {
     "accept": ["genomsök", "igenom"],
@@ -3063,7 +3076,7 @@
     "chosen": "visa",
     "confidence": "high",
     "exceptions": {
-      "menu.bar.view": "Apple's menu-bar title for View is Innehåll (Finder and Safari)."
+      "menu.bar.view": "The macos branch is Apple's Innehåll (Finder and Safari); the windows and other branches say Visa (Microsoft TBX View menu item, Thunar, Dolphin)."
     },
     "forms": "See {count} favorites → Visa {count} favoriter; the F3 command Visa; se is looking at something (Se vad som ändrats, Se varför)",
     "sources": "catalog"
@@ -3348,7 +3361,10 @@
     "chosen": "byt plats på panelerna",
     "confidence": "high",
     "forms": "menu and command Byt plats på panelerna; progress Byter plats på panelerna",
-    "sources": "catalog menu.view.swapPanes, commands.paneSwap.label"
+    "sources": "catalog menu.view.swapPanes, commands.paneSwap.label",
+    "exceptions": {
+      "sync.swapSides": "Swaps the two folders inside the Synchronize folders dialog, not Cmdr's panes; Swedish says Byt plats på sidorna (sides of the dialog)."
+    }
   },
   "symlink": {
     "accept": ["symbolisk länk", "symboliska länkar"],
@@ -3358,13 +3374,16 @@
     "sources": "standard Swedish; macOS symbolisk länk"
   },
   "sync": {
-    "accept": ["synkroniserad", "synkroniseras"],
+    "accept": ["synkroniserad", "synkroniseras", "synkronisering"],
     "chosen": "synkronisera",
     "confidence": "high",
-    "forms": "cloud badges: Synkroniserad, Skickar (uploading), Hämtar (downloading)",
+    "forms": "cloud badges: Synkroniserad, Skickar (uploading), Hämtar (downloading); the act and a run → synkronisering / synkroniseringen (Synkronisering avbruten); the feature and dialog Synkronisera mappar",
     "proseAccept": ["synka", "synkad", "synkat", "synkappen", "synkstatus"],
     "note": "Uploading is Skickar from Finder’s sync-status column (NE88.6), paired with Hämtar; Finder’s spoken badge AXBADGE7 says Överför, which would clash with Cmdr’s transfer ruling.",
-    "sources": "macOS Finder (Sync → Synkronisera, Synced with ^0 → Synkroniserad med ^0, NE88.6/7 Skickar/Hämtar); MS terminology (synced → synkroniserad, sync → synka)"
+    "sources": "macOS Finder (Sync → Synkronisera, Synced with ^0 → Synkroniserad med ^0, NE88.6/7 Skickar/Hämtar); MS terminology (synced → synkroniserad, sync → synka)",
+    "exceptions": {
+      "sync.review.setAsideNote": "English 'sync' here is only inside the folder name .cmdr-sync, kept verbatim."
+    }
   },
   "system-integrity-protection": {
     "chosen": "System Integrity Protection",
@@ -4080,8 +4099,9 @@
   "theme": {
     "chosen": "tema",
     "confidence": "high",
-    "forms": "macOS theme color → temafärg; Windows and Linux say accentfärg",
-    "sources": "catalog settings.appearance.appColor.opt.system (Systemets temafärg); MS TBX accent color → accentfärg, 2026-11-13"
+    "forms": "macOS theme color → temafärg; Windows and Linux say accentfärg; theme file → temafil; themes folder → temamappen; Reload theme → Läs in temat på nytt; starter theme → temamall",
+    "sources": "catalog settings.appearance.appColor.opt.system (Systemets temafärg); MS TBX accent color → accentfärg, 2026-11-13",
+    "note": "tema is the color theme only; the light/dark/system switch is theme-mode (Ljust eller mörkt läge), never temaläge."
   },
   "language": {
     "chosen": "språk",
@@ -4341,5 +4361,76 @@
     "confidence": "tentative",
     "sources": "Microsoft terminology (sv/microsoft-terminology/SWEDISH.tbx: header, the information-structure sense → huvud; rubrik is the heading sense); git sv (git.po: header → huvud)",
     "note": "Swedish developers often say header; huvud follows MS and git. A native reviewer may prefer HTTP-huvud or the loanword."
+  },
+  "compare-by-content": {
+    "chosen": "Jämför innehåll",
+    "confidence": "high",
+    "forms": "command and menu Jämför innehåll…; window and shortcut group Jämför innehåll; quoted in prose ”Jämför innehåll”",
+    "sources": "shipped catalog (commands.fileCompareByContent.label, menu.file.compareByContent, compare.window.heading); Total Commander sv WCMD.LNG 1558/6201 Jämför innehåll:"
+  },
+  "upload": {
+    "chosen": "ladda upp",
+    "confidence": "tentative",
+    "accept": ["laddades upp", "laddas upp", "uppladdning", "skickar"],
+    "forms": "upload times → när filerna laddades upp; Finder's sync-status badge Uploading → Skickar (sync ruling)",
+    "note": "Microsoft's upload → ladda upp / uppladdning (sv TBX). macOS has no plain verb: its Finder badges say Skickar (NE88.6) and Överför (AXBADGE7), and Överför would clash with the transfer ruling. Unlike download (hämta, never ladda ner), Swedish has no everyday alternative to ladda upp.",
+    "sources": "MS terminology sv TBX (upload → ladda upp, uppladdning); macOS Finder LocalizableMerged NE88.6 Skickar, AXBADGE7 Överför"
+  },
+  "developer-mode": {
+    "chosen": "utvecklarläge",
+    "confidence": "high",
+    "sources": "Microsoft terminology SWEDISH.tbx: developer mode → utvecklarläge"
+  },
+  "open-with": {
+    "chosen": "Öppna med",
+    "accept": ["öppna med", "öppnar", "öppnas med", "öppna alltid med", "Öppna i standardappen", "standardappen"],
+    "forms": "the Open With label → Öppna med (ellipsis only where English has one: Öppna med…); Always Open With → Öppna alltid med; open with the default app → Öppna i standardappen (fileExplorer.archiveEnterMenu.open); prose → öppnar … med {app}",
+    "confidence": "confirmed",
+    "sources": "macOS AppKit MenuCommands Open With → Öppna med, Finder N152 / FR18 / N161 (Öppna alltid med); Microsoft SWEDISH.tbx Open with → Öppna med; Nautilus and Thunar Öppna med",
+    "exceptions": {
+      "settings.openRules.announce.saved": "prose: öppnas nu med splits the phrase with the adverb nu; the verb and preposition are the ruled ones"
+    }
+  },
+  "open-rule": {
+    "chosen": "regel",
+    "accept": ["regeln", "regler", "reglerna", "Cmdr-regel"],
+    "forms": "the submenu → Cmdr-regel för .{ext}-filer; Remove the rule → Ta bort regeln; Add a rule… → Lägg till regel…; Edit rules → Redigera regler",
+    "confidence": "high",
+    "sources": "Microsoft SWEDISH.tbx rule (condition-action pair) → regel; git.po ignoreringsregler"
+  },
+  "theme-mode": {
+    "chosen": "ljust eller mörkt läge",
+    "confidence": "high",
+    "forms": "label Ljust eller mörkt läge; options Ljust / Mörkt / System",
+    "avoid": [
+      {
+        "form": "temaläge",
+        "why": "reads as a mode of the color theme (tema), which is a separate setting in the same card"
+      }
+    ],
+    "sources": "MS TBX dark mode → mörkt läge, Light Mode → Ljust läge; catalog settings.theme.mode.opt.light/dark (Ljust, Mörkt); fr/hu use the same light-or-dark shape, 2026-12-10"
+  },
+  "dark-mode": {
+    "chosen": "mörkt läge",
+    "confidence": "high",
+    "accept": ["ljust läge", "mörkt", "ljust"],
+    "forms": "light mode → ljust läge; in light mode → i ljust läge",
+    "sources": "MS TBX dark mode → mörkt läge, Light Mode → Ljust läge, 2026-12-10"
+  },
+  "font": {
+    "chosen": "typsnitt",
+    "confidence": "high",
+    "accept": ["typsnittsnamn", "reservtypsnitt"],
+    "forms": "font names → typsnittsnamn; fallback font → reservtypsnitt",
+    "sources": "macOS AppKit FontManager (Font → Typsnitt); GNOME Nautilus (Typsnitt); catalog aboutThis.kind.font (Typsnitt); MS TBX and KDE say teckensnitt, 2026-12-10",
+    "windows": {
+      "chosen": "teckensnitt",
+      "note": "MS TBX font → teckensnitt. No per-OS key names a font yet; the theme-file messages are plain values and keep the macOS typsnitt (queued as a possible per-OS split)."
+    }
+  },
+  "plain-text": {
+    "chosen": "ren text",
+    "confidence": "high",
+    "sources": "macOS Finder KIND_FORMATTER (Plain Text → Ren text); MS TBX says oformaterad text, 2026-12-10"
   }
 }
