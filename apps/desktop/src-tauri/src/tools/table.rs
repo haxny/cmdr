@@ -9,9 +9,9 @@ use serde_json::Value;
 
 use super::actions::{ToolError, ToolResult};
 use super::actions::{
-    app, async_tools, compare, conflicts, cpu, dialog_confirm, dialogs, downloads, eject, favorites, file_ops,
-    image_facts, indexing, memory, multi_rename, nav, operation_log, photos, queue, quit, search, sync, tags, unlock,
-    view,
+    app, async_tools, attributes, compare, conflicts, cpu, dialog_confirm, dialogs, downloads, eject, favorites,
+    file_ops, find_copies, image_facts, indexing, memory, multi_rename, nav, operation_log, photos, queue, quit,
+    search, sync, tags, unlock, view,
 };
 use super::ask_plans;
 use super::params;
@@ -158,6 +158,16 @@ mcp_tools! {
         access: Access::Initiate,
         load: Load::Core,
         run: ctx_params file_ops::execute_delete
+    },
+    "change_attributes" => {
+        id: ChangeAttributes,
+        brief: "Open Change attributes prefilled with a permissions or flags change, for a person to confirm.",
+        desc: "Open the Change attributes dialog on a pane's selection (else its cursor item), prefilled with the change you name: mode or symbolic for permissions, macOS flags, DOS attributes, and whether it also reaches inside folders. Only what you name is changed; every other bit keeps each item's own value. A person confirms it, so nothing has happened yet when this returns; operations_rollback undoes a finished run.",
+        schema: schemas::change_attributes_schema(),
+        subject: SubjectSpec::Pane,
+        access: Access::Initiate,
+        load: Load::Deferred,
+        run: ctx_params attributes::execute_change_attributes
     },
     "rename" => {
         id: Rename,
@@ -374,6 +384,16 @@ mcp_tools! {
         access: Access::Read,
         load: Load::Deferred,
         run: ctx_params compare::execute_compare_folders
+    },
+    "find_copies" => {
+        id: FindCopies,
+        brief: "Prove which files elsewhere hold exactly the same bytes as the files you name.",
+        desc: "For each file (a path plus optional volumeId, up to 20), find the files that hold the same bytes: the drive index finds same-size files, and a byte-for-byte comparison proves each. Searches every connected, indexed volume unless scope names folders; notSearched says what it skipped. Trash, recycle, system, build, and cache folders don't count. notChecked means found but not compared (a cap or budget, see stopped): unproven, never different. Reads bytes but returns none, and changes nothing.",
+        schema: schemas::find_copies_schema(),
+        subject: SubjectSpec::None,
+        access: Access::ReadContents,
+        load: Load::Deferred,
+        run: ctx_params find_copies::execute_find_copies
     },
     "propose_sync" => {
         id: ProposeSync,
@@ -605,16 +625,17 @@ mcp_tools! {
     // The LOOKUP direction of the same index (`search_photos` is the query direction): the
     // caller already has the paths and needs to know what's IN each image. Same access and gate as
     // its sibling. PRIVACY: it returns the FULL stored OCR text, not a snippet: the most sensitive
-    // thing either photo tool emits. See `actions/image_facts.rs`.
+    // thing either photo tool emits. See `actions/image_facts.rs`. With indexing off it looks at
+    // a few images live, storing nothing, and emits the same kinds: `actions/image_look.rs`.
     "image_facts" => {
         id: ImageFacts,
-        brief: "Read the recognized text and tags the index stored for given images.",
-        desc: "What the image index stored for given images: the recognized text (OCR) plus Vision tags, per path, to name or describe files you already know. Up to 200 paths; each answers indexed or notIndexed. Needs image indexing on.",
+        brief: "Read the recognized text and tags for given images.",
+        desc: "What given images show: the recognized text (OCR) plus Vision tags, per path, to name, sort, or describe files you already know. Up to 200 paths from the image index; each answers indexed or notIndexed. With image indexing off, Cmdr looks at the first 20 now and keeps nothing; those answer analyzed, unreadable, or excluded.",
         schema: image_facts::image_facts_schema(),
         subject: SubjectSpec::Custom,
         access: Access::ReadContents,
         load: Load::Core,
-        run: app_params image_facts::execute_image_facts
+        run: ctx_params image_facts::execute_image_facts
     },
 
     // ── Diagnostics ───────────────────────────────────────────────────────────
@@ -679,7 +700,7 @@ mcp_tools! {
     "inspect_file" => {
         id: InspectFile,
         brief: "Read inside files: metadata, text windows, PDF text, archive entries, image facts.",
-        desc: "Look inside files: metadata, the format the bytes really are, and per kind the content: a line window of text (any encoding), PDF text by page, an archive's entries (a zip, tar, or 7z, or a path inside one), or an image's dimensions and camera data (then image_facts for what's in it). find searches text files and PDFs. Up to 200 paths; every cut is reported.",
+        desc: "Look inside files: metadata, the format the bytes really are, and per kind the content: a line window of text (any encoding), PDF text by page, an archive's entries (a zip, tar, or 7z, or a path inside one), or an image's dimensions and camera data (then image_facts for what's in it). find searches text files and PDFs; photoDates dates every photo in an archive at once. Up to 200 paths; every cut is reported.",
         schema: crate::tools::read::inspect::inspect_file_schema(),
         subject: SubjectSpec::Custom,
         access: Access::ReadContents,
@@ -813,7 +834,7 @@ mcp_tools! {
         schema: crate::tools::memory::memory_edit_schema(),
         subject: SubjectSpec::Custom,
         access: Access::Memory,
-        load: Load::Deferred,
+        load: Load::Core,
         run: app_params crate::tools::memory::execute_memory_edit
     },
     "list_volumes" => {

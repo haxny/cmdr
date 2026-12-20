@@ -25,7 +25,7 @@ use cmdr_archive::ArchiveNode;
 use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::archive_format::{ArchiveFormat, archive_boundary_candidate_at, format_for_name};
 
-use super::TextAsk;
+use super::Ask;
 use super::archive::{self, ArchiveRoute};
 use super::runner::{Deliver, MemberRead, Passes};
 use crate::file_system::volume::manager::get_volume_manager;
@@ -53,7 +53,7 @@ fn open_sequential(volume: &dyn Volume, entries: &[AppPathBuf]) -> Result<Box<dy
 }
 
 /// The call's shared passes: [`groups`] over `paths`, each run by [`run_pass`] with `ask`.
-pub(super) fn passes(paths: &[String], ask: TextAsk) -> Passes {
+pub(super) fn passes(paths: &[String], ask: Ask) -> Passes {
     Passes {
         groups: groups(paths),
         run: Arc::new(move |paths, cancel, deliver| {
@@ -79,7 +79,12 @@ pub(super) fn groups(paths: &[String]) -> Vec<Vec<usize>> {
         else {
             continue;
         };
-        if inner.is_empty() || !names_sequential(&archive_path) {
+        // A path through an archive inside this one reads alone: its pass would be
+        // the inner archive's, which this lexical grouping can't name.
+        let through_another = inner
+            .names()
+            .any(cmdr_fs::archive_format::has_supported_archive_extension);
+        if inner.is_empty() || through_another || !names_sequential(&archive_path) {
             continue;
         }
         let members = by_archive.entry(archive_path.clone()).or_default();
@@ -121,7 +126,7 @@ struct Wanted {
 /// One pass over `paths` (one group's members). Blocking. Hands over each member it
 /// extracted; stops at the first thing that isn't plain sailing, so the runner reads the
 /// rest alone.
-pub(super) fn run_pass(paths: &[String], ask: &TextAsk, cancel: &AtomicBool, deliver: Deliver<'_>, seams: &PassSeams) {
+pub(super) fn run_pass(paths: &[String], ask: &Ask, cancel: &AtomicBool, deliver: Deliver<'_>, seams: &PassSeams) {
     let Some((volume, mut wanted)) = plan(paths, cancel, seams.cap) else {
         return;
     };

@@ -35,6 +35,10 @@
   "@queue.row.reversalRestoringTags": {
     "sourceHash": "1b063e8"
   },
+  "queue.row.reversalRestoringAttributes": "Vracení původních atributů",
+  "@queue.row.reversalRestoringAttributes": {
+    "sourceHash": "7dcf677"
+  },
   "queue.row.reversalInFolder": "ve složce {folder}",
   "@queue.row.reversalInFolder": {
     "sourceHash": "da9d7fa"

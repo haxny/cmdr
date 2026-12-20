@@ -71,17 +71,21 @@ pub mod space;
 #[cfg(target_os = "macos")]
 pub mod statfs;
 
+mod attributes;
 mod copy_scan;
 mod item_metadata;
 mod platform;
 mod rename;
 mod streams;
+mod taken_names;
 
 // This OS's local volume (`LocalPosixVolume` or `LocalWindowsVolume`) and the no-replace
 // rename; `platform/mod.rs` picks them.
 pub use platform::*;
 pub use rename::rename_volume_error;
 
+#[cfg(all(test, target_os = "macos"))]
+mod fat_attributes_hand_run;
 #[cfg(test)]
 mod list_alloc_ceiling_test;
 #[cfg(test)]

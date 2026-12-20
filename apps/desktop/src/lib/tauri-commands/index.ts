@@ -18,8 +18,11 @@ export {
   getFileAt,
   getFileBeside,
   getArchiveSetFirstPart,
+  probeSfxArchive,
+  cancelSfxProbe,
   getSelectionSnapshot,
   getSelectionEntries,
+  getDeleteSelection,
   listDirectoryEnd,
   keepListingsAlive,
   setListingIncludeHidden,
@@ -72,6 +75,7 @@ export type {
   ListingCancelledEvent,
   ParentRowSwitch,
   TopFolderParent,
+  DeleteSelection,
 } from './file-listing'
 // A listing read that found its listing gone, for the pane that shows it to re-list.
 export { onListingGone, ListingLookupFailure, asListingLookupError } from './listing-gone'
@@ -91,6 +95,8 @@ export {
   viewerSearchStart,
   viewerSearchPoll,
   viewerSearchCancel,
+  viewerByteSearchStart,
+  viewerByteSearchPoll,
   viewerGetStatus,
   viewerClose,
   viewerSetWordWrap,
@@ -106,10 +112,12 @@ export {
   viewerReload,
   viewerGetEncodingOptions,
   onViewerPullProgress,
+  onViewerCloudDownload,
   onViewerMediaLoad,
 } from './file-viewer'
 export type {
   ViewerPullProgress,
+  ViewerCloudDownload,
   ChunkEnd,
   LineChunk,
   TotalRows,
@@ -123,6 +131,10 @@ export type {
   ViewerSearchMode,
   ViewerSearchStatus,
   SearchPollResult,
+  ByteQuery,
+  ByteQueryProblem,
+  ByteSearchPoll,
+  ByteSearchStart,
   RangeEnd,
   RowText,
   SavedAs,
@@ -270,8 +282,8 @@ export {
   updateSelectSameKindMenu,
   updateUndoTrashMenu,
   setReopenClosedTabEnabled,
-  setOpenTerminalHereEnabled,
   setEditTagsEnabled,
+  setCommandsUnavailableHere,
   getChildWindowRect,
   setChildWindowRect,
   closeChildWindow,
@@ -396,7 +408,6 @@ export {
   listen,
   startScanPreview,
   cancelScanPreview,
-  checkScanPreviewStatus,
   onScanPreviewProgress,
   onScanPreviewComplete,
   onScanPreviewError,
@@ -406,6 +417,7 @@ export {
   trashFiles,
   trashRoutingForPaths,
   checkHomeFolderGuard,
+  localMoveIsRename,
   cancelWriteOperation,
   resolveWriteConflict,
   onWriteProgress,
@@ -415,7 +427,7 @@ export {
   onWriteSettled,
   onWriteConflict,
   onWriteConflictResolved,
-  onWriteSourceItemDone,
+  onWriteSourceItemsDone,
   onLeftoversKept,
 } from './write-operations'
 export type { Event, UnlistenFn } from './write-operations'
@@ -507,7 +519,7 @@ export type {
   WriteOperationStartResult,
   WriteProgressEvent,
   WriteSettledEvent,
-  WriteSourceItemDoneEvent,
+  WriteSourceItemsDoneEvent,
   ProgressAtStop,
   ConflictId,
   ConflictInfo,
@@ -531,6 +543,8 @@ export { trackEvent, itemCountBucket } from './analytics'
 export { getLaunchDayCount } from './usage'
 // macOS Dock (whether Cmdr may be offered a tile, and putting it there)
 export { getDockPinState, addCmdrToDock } from './dock'
+// Standard F-keys while Cmdr is active (macOS)
+export { getFunctionKeyMode, setStandardFunctionKeys } from './function-keys'
 // Beta-tester signup (subscribes the contact email; sends NO install id)
 export { betaSignup } from './beta-signup'
 export type { BetaSignupResult } from './beta-signup'
@@ -858,6 +872,7 @@ export {
   renameByMove,
   compressFiles,
   scanVolumeForConflicts,
+  cancelConflictCheck,
   destinationWriteAccess,
   destinationRootEcho,
 } from './mtp'
@@ -1517,3 +1532,11 @@ export type {
   TrackSort,
   TrackSortKey,
 } from './tag-editor'
+
+// "Open with"'s remembered "Send to" apps (macOS)
+export { SendToRefused, sendToList, sendToRemove, onSendToChanged } from './send-to'
+export type { SendToList, SendToRefusal, SendToView } from './send-to'
+
+// Change attributes: the dialog's read of the selection, and the operation's start
+export { getAttributesSummary, cancelAttributesSummary, changeAttributes } from './attributes'
+export type { AttributesReadFailure, AttributesSummaryAnswer } from './attributes'

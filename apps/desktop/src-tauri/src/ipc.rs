@@ -60,7 +60,7 @@ use crate::events::index_mapping::{
 use crate::file_system::git::wiring::GitStateChangedPayload;
 use crate::file_system::volume::eject::VolumesEjectingChanged;
 use crate::file_viewer::open_with_extract::{OpenWithCopyLaunched, OpenWithCopyRefused};
-use crate::file_viewer::{CompareOpenProgress, ViewerMediaLoad, ViewerPullProgress};
+use crate::file_viewer::{CompareOpenProgress, ViewerCloudDownload, ViewerMediaLoad, ViewerPullProgress};
 use crate::listing_host::events::{
     DirectoryDiff, ListingCancelledEvent, ListingCompleteEvent, ListingErrorEvent, ListingOpeningEvent,
     ListingProgressEvent, ListingReadCompleteEvent, ListingRespelledEvent, ListingStalledEvent,
@@ -88,12 +88,11 @@ use crate::volume_broadcast::{
 };
 // Window-management events: emit_to-targeted window lifecycle.
 use crate::window_events::{
-    CloseAbout, CloseAllFileViewers, CloseConfirmation, CloseFileViewer, ExecuteCommand, FocusAbout,
-    FocusConfirmation, FocusFileViewer, ForegroundOperation, FunctionKeyBarHideRequested, McpSettingsClose, MouseNav,
-    OpenErrorReport, OpenFavorite, OpenFileViewer, OpenSettings, PersistRestrictedSetting, QueueRowContextAction,
-    QueueSelectAll, RevealPath, ShowSearchResultInFolder, TabContextAction, TagsClipboard, TagsDeselectAll,
-    TagsMenuKey, TagsSelectAll, TagsSkipped, ViewerContextMenuAction, ViewerEditAction, ViewerHistoryAction,
-    ViewerWordWrapToggled,
+    CloseAbout, CloseAllFileViewers, CloseConfirmation, CloseFileViewer, ExecuteCommand, FocusAbout, FocusConfirmation,
+    FocusFileViewer, ForegroundOperation, FunctionKeyBarHideRequested, McpSettingsClose, MouseNav, OpenErrorReport,
+    OpenFavorite, OpenFileViewer, OpenSettings, PersistRestrictedSetting, QueueRowContextAction, QueueSelectAll,
+    RevealPath, ShowSearchResultInFolder, TabContextAction, TagsClipboard, TagsDeselectAll, TagsMenuKey, TagsSelectAll,
+    TagsSkipped, ViewerContextMenuAction, ViewerEditAction, ViewerHistoryAction, ViewerWordWrapToggled,
 };
 // AI + system/misc events.
 use crate::ai::{
@@ -148,8 +147,14 @@ macro_rules! ipc_command_manifest {
                     crate::commands::file_system::get_file_at,
                     crate::commands::file_system::get_file_beside,
                     crate::commands::file_system::get_archive_set_first_part,
+                    crate::commands::file_system::probe_sfx_archive,
+                    crate::commands::file_system::cancel_sfx_probe,
                     crate::commands::file_system::get_selection_entries,
                     crate::commands::file_system::get_selection_snapshot,
+                    crate::commands::file_system::get_delete_selection,
+                    crate::commands::file_system::get_attributes_summary,
+                    crate::commands::file_system::cancel_attributes_summary,
+                    crate::commands::file_system::change_attributes,
                     crate::commands::file_system::get_brief_column_text_widths,
                     crate::commands::file_system::find_file_index,
                     crate::commands::file_system::find_path_index,
@@ -179,6 +184,7 @@ macro_rules! ipc_command_manifest {
                     crate::commands::file_system::cancel_container_unlock,
                     crate::commands::file_system::benchmark_log,
                     crate::commands::file_system::move_files,
+                    crate::commands::file_system::local_move_is_rename,
                     crate::commands::file_system::delete_files,
                     crate::commands::file_system::trash_files,
                     crate::commands::file_system::trash_routing_for_paths,
@@ -186,7 +192,6 @@ macro_rules! ipc_command_manifest {
                     crate::commands::file_system::cancel_write_operation,
                     crate::commands::file_system::start_scan_preview,
                     crate::commands::file_system::cancel_scan_preview,
-                    crate::commands::file_system::check_scan_preview_status,
                     crate::commands::file_system::resolve_write_conflict,
                     crate::commands::file_system::continue_without_gone_sources,
                     crate::commands::file_system::answer_locked_sources,
@@ -210,6 +215,7 @@ macro_rules! ipc_command_manifest {
                     crate::commands::file_system::rename_by_move,
                     crate::commands::file_system::compress_files,
                     crate::commands::file_system::scan_volume_for_conflicts,
+                    crate::commands::file_system::cancel_conflict_check,
                     crate::commands::file_system::destination_write_access,
                     crate::commands::file_system::destination_root_echo,
                     crate::commands::file_system::get_listing_stats,
@@ -332,6 +338,8 @@ macro_rules! ipc_command_manifest {
                     crate::commands::file_viewer::viewer_search_start,
                     crate::commands::file_viewer::viewer_search_poll,
                     crate::commands::file_viewer::viewer_search_cancel,
+                    crate::commands::file_viewer::viewer_byte_search_start,
+                    crate::commands::file_viewer::viewer_byte_search_poll,
                     crate::commands::file_viewer::viewer_close,
                     crate::commands::file_compare::compare_open,
                     crate::commands::file_compare::compare_get_lines,
@@ -365,7 +373,7 @@ macro_rules! ipc_command_manifest {
                     // show_breadcrumb_context_menu, show_parent_row_context_menu, update_menu_context}`,
                     // `menu_state::{update_pin_tab_menu, update_select_same_kind_menu, update_undo_trash_menu,
                     // set_reopen_closed_tab_enabled, set_file_operations_blocked,
-                    // set_commands_refused_over_dialog, set_open_terminal_here_enabled, set_edit_tags_enabled,
+                    // set_commands_refused_over_dialog, set_commands_unavailable_here, set_edit_tags_enabled,
                     // activate_window_menu, toggle_hidden_files, sync_menu_show_hidden, sync_menu_show_menu_bar,
                     // update_view_mode_menu, set_ui_language}`,
                     // `window_ordering::{show_main_window, order_window_to_back}`, and
@@ -661,7 +669,7 @@ macro_rules! ipc_command_manifest {
                     crate::commands::menu_state::set_reopen_closed_tab_enabled,
                     crate::commands::menu_state::set_file_operations_blocked,
                     crate::commands::menu_state::set_commands_refused_over_dialog,
-                    crate::commands::menu_state::set_open_terminal_here_enabled,
+                    crate::commands::menu_state::set_commands_unavailable_here,
                     crate::commands::menu_state::set_edit_tags_enabled,
                     crate::commands::menu_state::activate_window_menu,
                     crate::commands::menu_state::toggle_hidden_files,
@@ -911,6 +919,16 @@ macro_rules! ipc_command_manifest {
                 ]
                 dispatch_only: []
             }
+            // "Open with"'s remembered "Send to" apps (`file_system/send_to/`). On every OS like
+            // the rules: only macOS's menu ever remembers one, and `openWithRules` hides Settings'
+            // card elsewhere.
+            cfg(all()) {
+                typed: [
+                    crate::commands::send_to::send_to_list,
+                    crate::commands::send_to::send_to_remove,
+                ]
+                dispatch_only: []
+            }
             // The text editors F4 can open a file in: LaunchServices' answer on macOS, the
             // Shell's plain-text handlers on Windows (`file_system/text_editor/`), while
             // `open_in_editor` itself answers on every platform.
@@ -935,6 +953,15 @@ macro_rules! ipc_command_manifest {
                 typed: [
                     crate::commands::dock::get_dock_pin_state,
                     crate::commands::dock::add_cmdr_to_dock,
+                ]
+                dispatch_only: []
+            }
+            // Standard F-keys while Cmdr is active (`fkey_mode/`). Registered everywhere: off
+            // macOS the mode reads `unknown` and the setting is inert, behind its capability.
+            cfg(all()) {
+                typed: [
+                    crate::commands::fkey_mode::get_function_key_mode,
+                    crate::commands::fkey_mode::set_standard_function_keys,
                 ]
                 dispatch_only: []
             }
@@ -1197,7 +1224,7 @@ pub fn builder() -> Builder<tauri::Wry> {
             wire::WriteError,
             wire::WriteConflict,
             wire::WriteConflictResolved,
-            wire::WriteSourceItemDone,
+            wire::WriteSourceItemsDone,
             wire::WriteSourcesGone,
             wire::WriteLockedSources,
             wire::ScanProgress,
@@ -1234,6 +1261,9 @@ pub fn builder() -> Builder<tauri::Wry> {
             // The context menu's "Cmdr rule for .ext files" set or stopped a rule: a toast
             // (file_system/open_rules/platform/always.rs).
             crate::file_system::open_rules::OpenRuleSetByMenu,
+            // "Open with"'s remembered "Send to" apps changed: Settings reads the new list
+            // (file_system/send_to/).
+            crate::file_system::send_to::SendToChanged,
             // A question for a person, and its withdrawal (tools/ask.rs).
             crate::tools::ask::ToolAskRequested,
             crate::tools::ask::ToolAskDismissed,
@@ -1449,6 +1479,7 @@ pub fn builder() -> Builder<tauri::Wry> {
             QueueRowContextAction,
             // emit_to(viewer label): how far a viewer's pull into its preview temp got.
             ViewerPullProgress,
+            ViewerCloudDownload,
             // emit_to(viewer label): how a volume-served picture's or PDF's request is going.
             ViewerMediaLoad,
             // emit_to(compare label): how far a compare window's open has got.

@@ -683,6 +683,18 @@
   "@fileExplorer.listingStalled.detailDrive": {
     "sourceHash": "e2f3046"
   },
+  "fileExplorer.listingStalled.titleCloudFile": "{fileName} letöltése innen: {provider}",
+  "@fileExplorer.listingStalled.titleCloudFile": {
+    "sourceHash": "60d504d"
+  },
+  "fileExplorer.listingStalled.titleCloudFileUnknownProvider": "{fileName} letöltése a felhőből",
+  "@fileExplorer.listingStalled.titleCloudFileUnknownProvider": {
+    "sourceHash": "32a4f19"
+  },
+  "fileExplorer.listingStalled.detailCloudFile": "Csak a felhőben van meg, ezért először letöltődik ({size}). Amint ideér, megnyílik, vagy lépj vissza, és nyisd meg később.",
+  "@fileExplorer.listingStalled.detailCloudFile": {
+    "sourceHash": "24f9984"
+  },
   "fileExplorer.listingStalled.tryAgain": "Próbáld újra",
   "@fileExplorer.listingStalled.tryAgain": {
     "sourceHash": "d8b8392"
@@ -930,6 +942,14 @@
   "fileExplorer.readOnly.archiveMessage": "A Cmdr böngészi és kicsomagolja a tar- és 7z-archívumokat, de csak a zip-archívumokat lehet szerkeszteni.",
   "@fileExplorer.readOnly.archiveMessage": {
     "sourceHash": "32a03f0"
+  },
+  "fileExplorer.readOnly.nestedArchiveTitle": "Archívumban lévő archívum",
+  "@fileExplorer.readOnly.nestedArchiveTitle": {
+    "sourceHash": "0ade5dc"
+  },
+  "fileExplorer.readOnly.nestedArchiveMessage": "A Cmdr nem tud szerkeszteni olyan archívumot, amely egy másik archívumban van. Ha módosítanád, másold ki egy mappába, ott szerkeszd, majd másold vissza.",
+  "@fileExplorer.readOnly.nestedArchiveMessage": {
+    "sourceHash": "8dca086"
   },
   "fileExplorer.readOnly.deviceTitle": "Csak olvasható eszköz",
   "@fileExplorer.readOnly.deviceTitle": {
@@ -1538,6 +1558,22 @@
   "fileExplorer.fileIcon.symlinkBadge": "Szimbolikus link",
   "@fileExplorer.fileIcon.symlinkBadge": {
     "sourceHash": "fbd07df"
+  },
+  "fileExplorer.fileIcon.archiveBadge": "Ez egy archívum. Mappaként nyithatod meg ezzel a billentyűvel: {shortcut}.",
+  "@fileExplorer.fileIcon.archiveBadge": {
+    "sourceHash": "583627a"
+  },
+  "fileExplorer.fileIcon.archiveBadgeNoKey": "Ez egy archívum. Mappaként nyithatod meg, ha a parancspalettában ezt választod: „{command}”.",
+  "@fileExplorer.fileIcon.archiveBadgeNoKey": {
+    "sourceHash": "f7371e5"
+  },
+  "fileExplorer.fileIcon.packageBadge": "Ez egy dokumentum vagy alkalmazáscsomag, amelyben fájlok vannak. Mappaként nyithatod meg ezzel a billentyűvel: {shortcut}.",
+  "@fileExplorer.fileIcon.packageBadge": {
+    "sourceHash": "3492d6c"
+  },
+  "fileExplorer.fileIcon.packageBadgeNoKey": "Ez egy dokumentum vagy alkalmazáscsomag, amelyben fájlok vannak. Mappaként nyithatod meg, ha a parancspalettában ezt választod: „{command}”.",
+  "@fileExplorer.fileIcon.packageBadgeNoKey": {
+    "sourceHash": "da0877a"
   },
   "fileExplorer.fileIcon.sync.synced": "Szinkronizálva",
   "@fileExplorer.fileIcon.sync.synced": {
@@ -2354,6 +2390,10 @@
   "fileExplorer.dragOut.failed": "{count, plural, =1 {Nem sikerült átmásolni: „{name}”.} one {Nem sikerült átmásolni {countText} elemet.} other {Nem sikerült átmásolni {countText} elemet.}}",
   "@fileExplorer.dragOut.failed": {
     "sourceHash": "73468bd"
+  },
+  "fileExplorer.dragOut.downloading": "{count, plural, one {{countText} elem letöltése…} other {{countText} elem letöltése…}}",
+  "@fileExplorer.dragOut.downloading": {
+    "sourceHash": "020266e"
   },
   "fileExplorer.dragOut.partial": "{summary} {count, plural, =1 {Nem sikerült átmásolni: „{name}”.} one {Nem sikerült átmásolni {countText} elemet.} other {Nem sikerült átmásolni {countText} elemet.}}",
   "@fileExplorer.dragOut.partial": {

@@ -571,7 +571,8 @@
       "verifier",
       "jämför",
       "leta",
-      "genomsökning"
+      "genomsökning",
+      "sökte efter"
     ],
     "chosen": "kontrollera",
     "confidence": "high",
@@ -1318,7 +1319,8 @@
       "ai.local.installStepExtracting": "Unpacking the AI runtime during install is packa upp; extrahera is for a user's archive."
     },
     "forms": "Extraherade ett arkiv; Total Commander's packa upp is the two-pane alternative, not used",
-    "sources": "Nautilus/Thunar/Dolphin (extrahera)"
+    "sources": "Nautilus/Thunar/Dolphin (extrahera)",
+    "note": "Aria pair: `ui.loadingIcon.unpackingArchiveAria` (Extraherar arkivet) is the text of `ui.loadingIcon.unpackingArchive` before its colon; reword both together."
   },
   "failed": {
     "accept": ["går inte", "kunde inte", "gick det inte", "inte går", "klarade inte"],
@@ -1701,7 +1703,8 @@
     "chosen": "Hexadecimalt",
     "confidence": "tentative",
     "forms": "neuter, agreeing with läge, pairing with Binärt as in TC",
-    "sources": "TC Lister (3 Hexadecimalt); MS maps hex and hexadecimal to hex; no DC sv in the pile"
+    "sources": "TC Lister (3 Hexadecimalt); MS maps hex and hexadecimal to hex; no DC sv in the pile",
+    "accept": ["hexadecimal"]
   },
   "hidden": {
     "accept": ["dolt"],
@@ -4432,5 +4435,12 @@
     "chosen": "ren text",
     "confidence": "high",
     "sources": "macOS Finder KIND_FORMATTER (Plain Text → Ren text); MS TBX says oformaterad text, 2026-12-10"
+  },
+  "cloud": {
+    "chosen": "moln",
+    "confidence": "high",
+    "forms": "in the cloud → på molnet (Finder); from the cloud → från molnet; compounds close up (molnlagring, molntjänst, molnmappar)",
+    "note": "The preposition is the tentative part: macOS Finder's one hit says på molnet, while the Microsoft TBX hits say i molnet. Cmdr follows Finder.",
+    "sources": "macOS Finder (på molnet, Molnlagring, molntjänst); Microsoft TBX moln; Dolphin Moln"
   }
 }

@@ -35,9 +35,11 @@ on:
   # this catches that within a day. A red scheduled run (or a red `main` push, or a nightly that
   # stops running) reaches David as a line in the API server's three-hour digest
   # (`apps/api-server/src/ci-health.ts`); GitHub's own failure emails are off. It doesn't deploy
-  # (the deploy jobs run on pushes and dispatches only). `docs/tooling/ci.md` § Nightly full run.
+  # (the deploy jobs run on pushes and dispatches only). GitHub starts our schedules hours late
+  # (median 8 h, 0.9–22 h, 2026-11-06 to 12-17), so the slot sits in the afternoon to start the
+  # run in the Stockholm night. `docs/tooling/ci.md` § Nightly full run.
   schedule:
-    - cron: '17 2 * * *' # 02:17 UTC daily, off-peak and off the hour
+    - cron: '17 15 * * *' # 15:17 UTC daily, off the hour; GitHub's delay moves it into the night
 
 permissions:
   contents: read
@@ -144,6 +146,16 @@ jobs:
       # A full run: a `run_all` dispatch (the release gate) or the nightly schedule. Every lane
       # runs, markers and the Rust test scope are ignored, and `CI OK` reds any skipped lane.
       full: ${{ inputs.run_all == true || github.event_name == 'schedule' }}
+      # The release gate: the full run of a `run_all` dispatch (`release.sh` starts one on
+      # `release/vX.Y.Z`), never the nightly. It drops three jobs the nightly keeps: the hosted
+      # Finder extension job and the macOS lane's module cycles (`macos-lane.yml` says why), and
+      # the Windows lanes while this version ships no Windows (`windows-lanes`).
+      # `docs/guides/releasing.md` § The CI gate.
+      release-gate: ${{ inputs.run_all == true && github.event_name == 'workflow_dispatch' }}
+      # `skip` on the release gate when the version in `tauri.conf.json` ships no Windows
+      # (`ShippedOSes`, read by the `windows-lanes` step), else `run`. So the Windows lanes come
+      # back on the release gate by themselves once a release ships Windows.
+      windows-lanes: ${{ steps.windows-lanes.outputs.lanes || 'run' }}
       # Per lane `{hash, key, verified, ref}`: a lane whose exact inputs already passed in a trusted
       # run skips on `verified`, and saves its marker under `key` when it passes
       # (`scripts/lane-markers/DETAILS.md`). Not gated on `steps.verified`: a verified run's lane
@@ -398,6 +410,8 @@ jobs:
               # A vendored file credited in `third-party-vendored.json` (outside `src-tauri/**`).
               - 'apps/desktop/src/lib/ui/icons/BucketIcon.svelte'
               - 'apps/desktop/src/lib/ui/icons/MonitorFilledIcon.svelte'
+              - 'apps/desktop/src/lib/ui/icons/PackageBadgeIcon.svelte'
+              - 'apps/desktop/src/lib/ui/icons/ZipBadgeIcon.svelte'
               - 'fuzz/Cargo.lock'
               - 'fuzz/Cargo.toml'
               - 'fuzz/fuzz_targets/**'
@@ -420,6 +434,7 @@ jobs:
               # `bindings-fresh` formats its regen with the locked `oxfmt`.
               - 'pnpm-lock.yaml'
               - '.github/actions/pinned-rust-toolchain/**'
+              - '.github/actions/fseventsd-health/**'
             rust-windows:
               - *rust-inputs
               - '.github/workflows/windows-lane.yml'
@@ -436,6 +451,7 @@ jobs:
               - '.github/actions/lane-marker/**'
               - '.github/actions/pinned-rust-toolchain/**'
               - '.github/actions/rust-test-scope/**'
+              - '.github/actions/fseventsd-health/**'
               - '.mise.toml'
               - '.github/actions/install-mise/**'
               - '.github/workflows/ci.yml'
@@ -822,6 +838,37 @@ jobs:
           done <"$files"
           echo "No changed file is a binary, a shell script, a Dockerfile, or a workflow; Scorecard skips."
 
+      # The release gate runs the Windows lanes only when this version's release ships Windows.
+      # `ShippedOSes` (`scripts/release-assets/manifest/shipping.go`) is the one switch, read here
+      # through the same manifest the release pipeline's plan reads, for the version the release
+      # commit set in `tauri.conf.json`. Only on the release gate, so no other run pays for Go.
+      - name: Install Go for the release gate's Windows question
+        if: inputs.run_all == true && github.event_name == 'workflow_dispatch'
+        uses: ./.github/actions/install-mise
+        with:
+          # Saved from `main` only, so a branch reads `main`'s entry and adds none (`docs/tooling/ci.md` § Build caching).
+          cache_save: ${{ github.ref == 'refs/heads/main' }}
+          install_args: go
+
+      - name: Ask whether this release ships Windows
+        id: windows-lanes
+        if: inputs.run_all == true && github.event_name == 'workflow_dispatch'
+        run: |
+          version=$(jq -r .version apps/desktop/src-tauri/tauri.conf.json)
+          answer=$(env -u GITHUB_OUTPUT ./scripts/release-assets.sh ships -version "$version" -os windows)
+          case "$answer" in
+            ships=true)
+              lanes=run
+              echo "$version ships Windows, so the release gate runs the Windows lanes." ;;
+            ships=false)
+              lanes=skip
+              echo "::notice::$version ships no Windows (ShippedOSes), so the release gate skips the Windows lanes. The nightly still runs them." ;;
+            *)
+              echo "Unexpected answer from release-assets ships: '$answer'" >&2
+              exit 1 ;;
+          esac
+          echo "lanes=$lanes" >>"$GITHUB_OUTPUT"
+
       # The one tool this job runs, from the cache when its sources are unchanged.
       - name: Get the lane-markers tool
         uses: ./.github/actions/lane-markers-tool
@@ -903,7 +950,8 @@ jobs:
       # a dispatch, or a pull request whose head is in this repo and whose author isn't a bot.
       # Hosted too, on purpose: a full run (the release gate's `run_all` and the nightly). The M1
       # runs macOS 27, so these runs are our only macOS 26 coverage, and a release is tested on the
-      # release builder's own image and SDK. A missing token (a fork's run gets no secrets, and the secret
+      # release builder's own image and SDK (a nightly's third attempt may fall back to the M1:
+      # `macos-nightly-runner`). A missing token (a fork's run gets no secrets, and the secret
       # may not exist yet) and any failed lookup go hosted, so the worst case is the old behavior.
       # Listing a repo's runners needs
       # Administration: read, which `GITHUB_TOKEN` can't have, hence the fine-grained
@@ -1016,13 +1064,16 @@ jobs:
   # gate's `run_all`) keep a group of their own (the run ID), so this never cancels them.
   #
   # The runner comes from `changes` (`macos-runner` step): an idle slot on David's M1 for a
-  # trusted run, else hosted `macos-26`.
+  # trusted run, else hosted `macos-26`. On the nightly, `macos-nightly-runner` picks it instead
+  # (hosted, or the M1 on a third attempt), which is why the `if:` reads `changes`' result itself:
+  # that job skips on every other event.
   desktop-rust-macos:
     name: Desktop (Rust, macOS)
-    needs: changes
+    needs: [changes, macos-nightly-runner]
     if: >-
-      needs.changes.outputs.full == 'true' || (needs.changes.outputs.rust-macos == 'true' &&
-      !fromJSON(needs.changes.outputs.lanes)['desktop-rust-macos'].verified)
+      !cancelled() && needs.changes.result == 'success' && (needs.changes.outputs.full == 'true' ||
+      (needs.changes.outputs.rust-macos == 'true' &&
+      !fromJSON(needs.changes.outputs.lanes)['desktop-rust-macos'].verified))
     concurrency:
       group: macos-lane-${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'main' || github.run_id }}
       cancel-in-progress: false
@@ -1030,22 +1081,78 @@ jobs:
     with:
       compile-finder-extension:
         ${{ needs.changes.outputs.full == 'true' || needs.changes.outputs.finder-extension == 'true' }}
+      release-gate: ${{ needs.changes.outputs.release-gate == 'true' }}
       marker-key: ${{ fromJSON(needs.changes.outputs.lanes)['desktop-rust-macos'].key }}
-      runs-on: ${{ needs.changes.outputs.macos-runs-on }}
-      self-hosted: ${{ needs.changes.outputs.macos-self-hosted == 'true' }}
+      runs-on: ${{ needs.macos-nightly-runner.outputs.runs-on || needs.changes.outputs.macos-runs-on }}
+      self-hosted:
+        ${{ needs.macos-nightly-runner.outputs.self-hosted == 'true' || needs.changes.outputs.macos-self-hosted ==
+        'true' }}
+      m1-fallback: ${{ needs.macos-nightly-runner.outputs.self-hosted == 'true' }}
+
+  # The nightly's macOS runner, decided per attempt. A job of its own because a re-run keeps every
+  # passed job's outputs: `ci-upkeep.yml`'s `retry-lost-nightly-macos` re-runs a nightly whose
+  # only failure was a hosted macOS job GitHub never gave a runner, first with its failed jobs
+  # (attempt 2, so this job's attempt-1 answer, hosted, stands), then by re-running THIS job
+  # (attempt 3), which re-runs the macOS lane and `CI OK` after it with a fresh answer: the M1
+  # while one of its `cmdr-m1` slots is online (busy is fine; the job queues for a free one), else
+  # hosted for a third try, since a job queued for an offline M1 waits 24 h. A third attempt you
+  # start by hand asks the same. The retry finds this job by its NAME, so ❌ don't rename it
+  # without `ci-upkeep.yml`. `docs/tooling/ci.md` § A macOS job GitHub never gave a runner.
+  macos-nightly-runner:
+    name: Pick the nightly macOS runner
+    needs: changes
+    # A schedule is always a full run; `ci-coverage` wants every job gated on `changes`' outputs.
+    if: github.event_name == 'schedule' && needs.changes.outputs.full == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      runs-on: ${{ steps.pick.outputs.runs-on }}
+      self-hosted: ${{ steps.pick.outputs.self-hosted }}
+    steps:
+      - name: Pick hosted, or the M1 on a third attempt while it's online
+        id: pick
+        env:
+          # Listing a repo's runners needs Administration: read (`changes`' `macos-runner` step says why).
+          GH_TOKEN: ${{ secrets.RUNNER_STATUS_TOKEN }}
+          REPO: ${{ github.repository }}
+          ATTEMPT: ${{ github.run_attempt }}
+          # The attempt that may fall back to the M1, as `retry-lost-nightly-macos` counts them.
+          M1_ATTEMPT: '3'
+        run: |
+          pick() {
+            echo "runs-on=$1" >>"$GITHUB_OUTPUT"
+            echo "self-hosted=$2" >>"$GITHUB_OUTPUT"
+            echo "::notice::Nightly attempt $ATTEMPT: the macOS lane runs on $3. $4"
+          }
+          hosted='"macos-26"'
+          if ((ATTEMPT < M1_ATTEMPT)); then
+            pick "$hosted" false "GitHub's hosted macos-26" "Attempts before $M1_ATTEMPT stay hosted, on the release builder's image."
+          elif [[ -z "$GH_TOKEN" ]]; then
+            pick "$hosted" false "GitHub's hosted macos-26" "No RUNNER_STATUS_TOKEN, so the M1's slots can't be seen; GitHub gets another try."
+          elif ! online=$(gh api "repos/$REPO/actions/runners?per_page=100" --jq \
+            '[.runners[] | select(.status == "online" and any(.labels[]; .name == "cmdr-m1"))] | length'); then
+            echo "::warning::Couldn't list the self-hosted runners."
+            pick "$hosted" false "GitHub's hosted macos-26" "The runner lookup failed; GitHub gets another try."
+          elif ((online > 0)); then
+            pick '["self-hosted","cmdr-m1"]' true "David's M1 (cmdr-m1)" "$online of its slots are online; the job takes the first free one."
+          else
+            pick "$hosted" false "GitHub's hosted macos-26" "No M1 slot is online (asleep or offline), so GitHub gets a third try."
+          fi
 
   # Windows: the whole workspace's clippy on native `windows-latest` (MSVC), so code under
   # `cfg(windows)` can't land uncompiled. Every other lane builds for Linux or macOS, so a
   # Windows-only `unused_mut` in a test landed in PR #1270 and left `main`'s Windows build red
   # (2026-11-19). Cold every run (no Rust cache), ~10 min, so it sits under the Rust and E2E
   # lanes on the critical path. `pnpm check clippy-windows` asks the same before pushing.
-  # `docs/tooling/ci.md` § Windows lane.
+  # The release gate skips it while the release ships no Windows (`changes`' `windows-lanes`);
+  # `CI OK`'s `verify` accepts that skip (`-full-run-skips`). `docs/tooling/ci.md` § Windows lane.
   desktop-rust-windows:
     name: Desktop (Rust, Windows)
     needs: changes
     if: >-
-      needs.changes.outputs.full == 'true' || (needs.changes.outputs.rust-windows == 'true' &&
-      !fromJSON(needs.changes.outputs.lanes)['desktop-rust-windows'].verified)
+      needs.changes.outputs.windows-lanes != 'skip' && (needs.changes.outputs.full == 'true' ||
+      (needs.changes.outputs.rust-windows == 'true' &&
+      !fromJSON(needs.changes.outputs.lanes)['desktop-rust-windows'].verified))
     uses: ./.github/workflows/windows-lane.yml
     with:
       marker-key: ${{ fromJSON(needs.changes.outputs.lanes)['desktop-rust-windows'].key }}
@@ -1135,14 +1242,16 @@ jobs:
   # The Playwright smoke on native Windows (task 54 of the Windows port): the E2E app built for
   # MSVC, driven through list, navigate, copy, rename, delete to the Recycle Bin, the in-page menu
   # bar, and Quit. Light and land runs whose change reaches the app. Outside `CI OK`'s `needs`
-  # until it's stable (`ciOKGateExempt`), so a red smoke shows without holding a land.
+  # until it's stable (`ciOKGateExempt`), so a red smoke shows without holding a land. The release
+  # gate skips it while the release ships no Windows (`changes`' `windows-lanes`).
   # `docs/tooling/ci.md` § Windows E2E smoke.
   desktop-e2e-windows:
     name: E2E smoke (Playwright, Windows)
     needs: changes
     if: >-
-      needs.changes.outputs.full == 'true' || (needs.changes.outputs.desktop-windows == 'true' &&
-      !fromJSON(needs.changes.outputs.lanes)['desktop-e2e-windows'].verified)
+      needs.changes.outputs.windows-lanes != 'skip' && (needs.changes.outputs.full == 'true' ||
+      (needs.changes.outputs.desktop-windows == 'true' &&
+      !fromJSON(needs.changes.outputs.lanes)['desktop-e2e-windows'].verified))
     uses: ./.github/workflows/e2e-windows-lane.yml
     with:
       marker-key: ${{ fromJSON(needs.changes.outputs.lanes)['desktop-e2e-windows'].key }}
@@ -1305,6 +1414,7 @@ jobs:
       [
         changes,
         full-run,
+        macos-nightly-runner,
         desktop-rust,
         desktop-rust-fixtures,
         desktop-rust-macos,
@@ -1489,7 +1599,10 @@ jobs:
           AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
           AUTHOR: ${{ github.event.pull_request.user.login }}
           RUN_ALL: ${{ inputs.run_all == true || github.event_name == 'schedule' }}
+          # The release gate's Windows lanes, skipped while the release ships no Windows.
+          FULL_RUN_SKIPS:
+            ${{ needs.changes.outputs.windows-lanes == 'skip' && 'desktop-rust-windows,desktop-e2e-windows' || '' }}
         run: >-
           ./scripts/lane-markers/lane-markers verify -needs "$NEEDS" -event "$EVENT" -ref "$REF" -repo "$REPO"
           -head-repo "$HEAD_REPO" -run-all="$RUN_ALL" -author-type "$AUTHOR_TYPE" -author "$AUTHOR" -not-gated
-          desktop-e2e-windows
+          desktop-e2e-windows -full-run-skips "$FULL_RUN_SKIPS"

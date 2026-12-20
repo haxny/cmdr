@@ -14,26 +14,29 @@ use std::time::Duration;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::os_junk_files::OsJunkFiles;
 use cmdr_fs::volume::LaneKey;
-use cmdr_operation_log::types::{Initiator, OperationId};
+use cmdr_operation_log::types::Initiator;
 
 use super::delete::already_gone::{self, AlreadyGoneSink};
 use super::delete::delete_files_with_progress_inner;
 use super::delete::trash::trash_files_with_progress;
 use super::host::{OperationVolumes, SinkDecorator};
 use super::manager::{self, OperationDescriptor, OperationSummaryText};
+use super::preflight::{Preflight, read_sources, refuse_missing};
 use super::source_binding::{ExpectedSources, retain_bound_sources, retain_bound_sources_with_sizes};
 use super::state::{WriteOperationState, WriteSettledGuard};
 use super::transfer::copy::copy_files_with_progress_inner;
-use super::transfer::move_op::move_files_with_progress_inner;
+use super::transfer::move_op::{gather_move_sources, move_gathered};
 use super::types::{
     ConflictResolution, RollbackSupport, WriteCompleteEvent, WriteErrorEvent, WriteOperationConfig,
     WriteOperationError, WriteOperationStartResult, WriteOperationType,
 };
 use super::validation::{
-    ensure_destination_dir, validate_destination_not_inside_source, validate_destination_writable,
-    validate_landings_are_distinct, validate_sources,
+    ensure_destination_dir, validate_destination_not_inside_sources, validate_destination_writable,
+    validate_landings_are_distinct,
 };
-use super::{OperationEventSink, Operations, journal, path_summary, scan_bridge, transfer_sides};
+use super::{
+    OperationEventSink, Operations, StartClock, journal, path_summary, rename_probe, scan_bridge, transfer_sides,
+};
 
 // ============================================================================
 // The starters
@@ -85,7 +88,7 @@ impl Operations {
             + Send
             + 'static,
     {
-        let operation_id = OperationId::from(cmdr_operation_log::new_operation_id());
+        let operation_id = cmdr_operation_log::new_operation_id();
         let mut state = self
             .new_operation_state(Duration::from_millis(progress_interval_ms))
             .with_sides(sides)
@@ -162,14 +165,7 @@ impl Operations {
                 } else if let Some((volume_id, root)) = &one_side {
                     state.scope().journal_local_sides((volume_id, root), (volume_id, root));
                 }
-                journal::open_local_op(
-                    state.scope(),
-                    op_id.as_str(),
-                    op_kind,
-                    initiator,
-                    item_count,
-                    dest_volume_id,
-                );
+                journal::open_local_op(state.scope(), &op_id, op_kind, initiator, item_count, dest_volume_id);
 
                 let op_id_for_blocking = op_id.to_string();
                 let completed = Arc::new(AtomicUsize::new(0));
@@ -286,8 +282,8 @@ impl Operations {
         sides: Option<transfer_sides::TransferSides>,
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
         log::info!(
-            "copy_files_start: sources={:?}, destination={:?}, dry_run={}",
-            sources.iter().map(LogPrivate::path).collect::<Vec<_>>(),
+            "copy_files_start: sources={}, destination={:?}, dry_run={}",
+            LogPrivate::path_list(&sources),
             LogPrivate::dir_path(&destination),
             config.dry_run
         );
@@ -319,12 +315,16 @@ impl Operations {
                 ) else {
                     return Ok(());
                 };
-                validate_sources(&sources)?;
+                // The one read of each source (`preflight.rs`): cancellable, and reporting.
+                let mut preflight = Preflight::new(&*events, &op_id, WriteOperationType::Copy, &state, sources.len());
+                let entries = read_sources(&sources, Some(&mut preflight))?;
+                refuse_missing(&entries)?;
                 validate_landings_are_distinct(&sources, &config.leaves)?;
                 // Guard against copying a folder into itself BEFORE creating anything:
                 // the dest may not exist yet, and the guard resolves it via its nearest
                 // existing ancestor.
-                validate_destination_not_inside_source(&sources, &destination)?;
+                validate_destination_not_inside_sources(&entries, &destination)?;
+                drop(entries);
                 // Create the destination folder (and any missing ancestors) when it
                 // doesn't exist, so a copy into a brand-new folder just works.
                 ensure_destination_dir(&destination)?;
@@ -347,6 +347,7 @@ impl Operations {
     )]
     pub(crate) async fn local_move_start(
         &self,
+        mut clock: StartClock,
         events: Arc<dyn OperationEventSink>,
         sources: Vec<PathBuf>,
         destination: PathBuf,
@@ -358,53 +359,103 @@ impl Operations {
         sides: Option<transfer_sides::TransferSides>,
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
         log::info!(
-            "move_files_start: sources={:?}, destination={:?}, dry_run={}",
-            sources.iter().map(LogPrivate::path).collect::<Vec<_>>(),
+            "move_files_start: sources={}, destination={:?}, dry_run={}",
+            LogPrivate::path_list(&sources),
             LogPrivate::dir_path(&destination),
             config.dry_run
         );
+        clock.lap("the start's log line");
 
+        let config = self
+            .free_preview_a_rename_never_reads(config, &sources, &destination)
+            .await;
+        clock.lap("the rename probe");
         let lanes = lanes.unwrap_or_else(|| local_lanes(&volume_ids));
         let summary = path_summary(&sources, Some(&destination), config.source_kinds);
-        self.start_write_operation(
-            events,
-            WriteOperationType::Move,
-            initiator,
-            config.progress_interval_ms,
-            volume_ids,
-            lanes,
-            summary,
-            config.preview_id.clone(),
-            sources.len() as u64,
-            sides,
-            None,
-            Some(config.conflict_resolution),
-            config.os_junk_files,
-            move |events, op_id, state| {
-                let Some(sources) = retain_bound_sources(
-                    &*events,
-                    &op_id,
-                    WriteOperationType::Move,
-                    &state,
-                    expected_sources.as_ref(),
-                    sources,
-                ) else {
-                    return Ok(());
-                };
-                validate_sources(&sources)?;
-                validate_landings_are_distinct(&sources, &config.leaves)?;
-                // Guard against moving a folder into itself BEFORE creating anything:
-                // the dest may not exist yet, and the guard resolves it via its nearest
-                // existing ancestor.
-                validate_destination_not_inside_source(&sources, &destination)?;
-                // Create the destination folder (and any missing ancestors) when it
-                // doesn't exist, so a move into a brand-new folder just works.
-                ensure_destination_dir(&destination)?;
-                validate_destination_writable(&destination)?;
-                move_files_with_progress_inner(&*events, &op_id, &state, &sources, &destination, &config)
-            },
-        )
-        .await
+        let mut op_clock = clock.clone();
+        let started = self
+            .start_write_operation(
+                events,
+                WriteOperationType::Move,
+                initiator,
+                config.progress_interval_ms,
+                volume_ids,
+                lanes,
+                summary,
+                config.preview_id.clone(),
+                sources.len() as u64,
+                sides,
+                None,
+                Some(config.conflict_resolution),
+                config.os_junk_files,
+                move |events, op_id, state| {
+                    op_clock.lap("admission, the preview wait, and the journal row");
+                    let Some(sources) = retain_bound_sources(
+                        &*events,
+                        &op_id,
+                        WriteOperationType::Move,
+                        &state,
+                        expected_sources.as_ref(),
+                        sources,
+                    ) else {
+                        return Ok(());
+                    };
+                    op_clock.lap("the source binding");
+                    // The one read of each source (`preflight.rs`), with what only a move asks
+                    // of it: cancellable, and reporting.
+                    let mut preflight =
+                        Preflight::new(&*events, &op_id, WriteOperationType::Move, &state, sources.len());
+                    let gathered = gather_move_sources(&sources, &destination, &config.leaves, Some(&mut preflight))?;
+                    op_clock.lap("the pre-flight pass");
+                    refuse_missing(gathered.iter().map(|source| &source.entry))?;
+                    validate_landings_are_distinct(&sources, &config.leaves)?;
+                    drop(sources);
+                    // Guard against moving a folder into itself BEFORE creating anything:
+                    // the dest may not exist yet, and the guard resolves it via its nearest
+                    // existing ancestor.
+                    validate_destination_not_inside_sources(gathered.iter().map(|source| &source.entry), &destination)?;
+                    // Create the destination folder (and any missing ancestors) when it
+                    // doesn't exist, so a move into a brand-new folder just works.
+                    ensure_destination_dir(&destination)?;
+                    validate_destination_writable(&destination)?;
+                    op_clock.lap("the destination checks");
+                    move_gathered(op_clock, &*events, &op_id, &state, gathered, &destination, &config)
+                },
+            )
+            .await;
+        clock.lap("registering the operation");
+        started
+    }
+
+    /// Frees the scan preview a local move was handed when the move will rename in
+    /// place (`rename_probe.rs`): the same-filesystem engine builds its tree from the
+    /// sources and never reads one, so waiting on its walk only delays the rename (#1949).
+    /// Asked of the folders holding the sources, before registration, so nothing has
+    /// claimed it yet. A hint, ❌ never the engine's choice: a move that turns out to cross
+    /// filesystems finds no preview and walks for itself.
+    async fn free_preview_a_rename_never_reads(
+        &self,
+        mut config: WriteOperationConfig,
+        sources: &[PathBuf],
+        destination: &Path,
+    ) -> WriteOperationConfig {
+        let Some(preview_id) = config.preview_id.clone() else {
+            return config;
+        };
+        let folders = rename_probe::holding_folders(sources);
+        let destination = destination.to_path_buf();
+        let renames = self
+            .host()
+            .runtime()
+            .spawn_blocking(move || rename_probe::folders_share_destination_filesystem(&folders, &destination))
+            .await
+            .unwrap_or(false);
+        if renames {
+            log::debug!("move renames in place; freeing scan preview {preview_id} it would never read");
+            self.cancel_scan_preview(&preview_id);
+            config.preview_id = None;
+        }
+        config
     }
 
     /// The local half of [`Self::delete_files_start`]: a delete on the local
@@ -438,14 +489,21 @@ impl Operations {
                 None,
                 OsJunkFiles::Include,
                 move |events, op_id, state| {
+                    // The one read of each source (`preflight.rs`): cancellable, and reporting.
+                    let mut preflight =
+                        Preflight::new(&*events, &op_id, WriteOperationType::Delete, &state, sources.len());
+                    let entries = read_sources(&sources, Some(&mut preflight))?;
                     // An item that's already gone is done (`delete/already_gone.rs`).
-                    let split = already_gone::split_local(&*events, &op_id, &sources);
+                    let split = already_gone::split_local(&*events, &op_id, &sources, &entries);
                     if split.kept.is_empty()
                         && let Some(gone) = split.already_gone
                     {
                         already_gone::complete_all_gone(&*events, &op_id, WriteOperationType::Delete, gone);
                         return Ok(());
                     }
+                    // One still there that can't be read refuses the batch, before anything goes.
+                    refuse_missing(split.kept.iter().filter_map(|position| entries.get(*position)))?;
+                    drop(entries);
                     let sources = split.select(&sources);
                     let events = AlreadyGoneSink::new(&*events, split.already_gone);
                     let Some(sources) = retain_bound_sources(
@@ -458,7 +516,6 @@ impl Operations {
                     ) else {
                         return Ok(());
                     };
-                    validate_sources(&sources)?;
                     delete_files_with_progress_inner(&events, &op_id, &state, &sources, &config)
                 },
             )
@@ -479,6 +536,7 @@ impl Operations {
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
         // Trash always targets the local macOS Trash; no ejectable volume involved.
         let summary = path_summary(&sources, None, config.source_kinds);
+        let finder = crate::delete::trash::FinderFallback::from_config(config.ask_finder_to_trash);
         self.start_write_operation(
             events,
             WriteOperationType::Trash,
@@ -497,14 +555,20 @@ impl Operations {
             None,
             OsJunkFiles::Include,
             move |events, op_id, state| {
+                // The one read of each source (`preflight.rs`): cancellable, and reporting.
+                let mut preflight = Preflight::new(&*events, &op_id, WriteOperationType::Trash, &state, sources.len());
+                let entries = read_sources(&sources, Some(&mut preflight))?;
                 // An item that's already gone is done (`delete/already_gone.rs`).
-                let split = already_gone::split_local(&*events, &op_id, &sources);
+                let split = already_gone::split_local(&*events, &op_id, &sources, &entries);
                 if split.kept.is_empty()
                     && let Some(gone) = split.already_gone
                 {
                     already_gone::complete_all_gone(&*events, &op_id, WriteOperationType::Trash, gone);
                     return Ok(());
                 }
+                // One still there that can't be read refuses the batch, before anything goes.
+                refuse_missing(split.kept.iter().filter_map(|position| entries.get(*position)))?;
+                drop(entries);
                 let sources = split.select(&sources);
                 let item_sizes = item_sizes.map(|sizes| split.select(&sizes));
                 let events = AlreadyGoneSink::new(&*events, split.already_gone);
@@ -519,8 +583,7 @@ impl Operations {
                 ) else {
                     return Ok(());
                 };
-                validate_sources(&sources)?;
-                trash_files_with_progress(&events, &op_id, &state, &sources, item_sizes.as_deref())
+                trash_files_with_progress(&events, &op_id, &state, &sources, item_sizes.as_deref(), finder)
             },
         )
         .await
@@ -583,6 +646,7 @@ fn local_rollback_support(operation_type: WriteOperationType) -> RollbackSupport
         | WriteOperationType::Tag => RollbackSupport::InstantChange,
         WriteOperationType::ArchiveEdit | WriteOperationType::Compress => RollbackSupport::ArchiveRewrite,
         WriteOperationType::Sync => RollbackSupport::Synchronize,
+        WriteOperationType::Attributes => RollbackSupport::AttributeChange,
     }
 }
 

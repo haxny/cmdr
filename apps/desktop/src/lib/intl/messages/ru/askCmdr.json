@@ -36,6 +36,14 @@
   "@askCmdr.thinking": {
     "sourceHash": "a02f1ce"
   },
+  "askCmdr.copyMessage.prompt": "Скопировать ваше сообщение в формате Markdown",
+  "@askCmdr.copyMessage.prompt": {
+    "sourceHash": "5f80622"
+  },
+  "askCmdr.copyMessage.reply": "Скопировать этот ответ в формате Markdown",
+  "@askCmdr.copyMessage.reply": {
+    "sourceHash": "26b34ef"
+  },
   "askCmdr.stalled": "Это занимает больше времени, чем обычно. Можно подождать или нажать «Остановить».",
   "@askCmdr.stalled": {
     "sourceHash": "c171aab"
@@ -1694,6 +1702,18 @@
   "@askCmdr.tool.compress.tried": {
     "sourceHash": "05ee679"
   },
+  "askCmdr.tool.changeAttributes.doing": "Открытие диалога изменения атрибутов",
+  "@askCmdr.tool.changeAttributes.doing": {
+    "sourceHash": "399541d"
+  },
+  "askCmdr.tool.changeAttributes.done": "Диалог изменения атрибутов открыт",
+  "@askCmdr.tool.changeAttributes.done": {
+    "sourceHash": "c7d7a7e"
+  },
+  "askCmdr.tool.changeAttributes.tried": "Попытка открыть диалог изменения атрибутов",
+  "@askCmdr.tool.changeAttributes.tried": {
+    "sourceHash": "6c5e472"
+  },
   "askCmdr.tool.compareFolders.doing": "Сравнение двух деревьев папок",
   "@askCmdr.tool.compareFolders.doing": {
     "sourceHash": "f8f196a"
@@ -1701,6 +1721,14 @@
   "askCmdr.tool.compareFolders.done": "Два дерева папок сравнены",
   "@askCmdr.tool.compareFolders.done": {
     "sourceHash": "45d5aee"
+  },
+  "askCmdr.tool.findCopies.doing": "Проверка, есть ли точные копии",
+  "@askCmdr.tool.findCopies.doing": {
+    "sourceHash": "40876d6"
+  },
+  "askCmdr.tool.findCopies.done": "Проверено, есть ли точные копии",
+  "@askCmdr.tool.findCopies.done": {
+    "sourceHash": "855447d"
   },
   "askCmdr.tool.proposeSync.doing": "Открытие диалога «Синхронизировать папки»",
   "@askCmdr.tool.proposeSync.doing": {

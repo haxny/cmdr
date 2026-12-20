@@ -36,6 +36,14 @@ pub(crate) fn init_state() -> QuickLookState {
     Mutex::new(QuickLookController::new())
 }
 
+/// Lets go of the copy the panel shows, on quit, before the kept copies go
+/// (`file_viewer/copy_cache.rs`).
+pub(crate) fn release_shown_copy(app: &AppHandle) {
+    if let Some(state) = app.try_state::<QuickLookState>() {
+        state.lock_ignore_poison().hold_copy(None);
+    }
+}
+
 /// Opens the panel on `path`, or answers why it didn't.
 pub(crate) async fn open(app: AppHandle, path: String, volume_id: String) -> Result<QuickLookOutcome, String> {
     show(

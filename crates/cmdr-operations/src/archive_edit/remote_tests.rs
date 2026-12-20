@@ -12,6 +12,7 @@
 
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::{AppName, AppPath, PathArithmetic};
+use cmdr_operation_log::types::OperationId;
 use std::collections::HashMap;
 use std::future::Future;
 use std::io::{Cursor, Write};
@@ -146,7 +147,7 @@ async fn run_add_edit(parent: Arc<dyn Volume>, archive_path: PathBuf) -> bool {
         "remote",
         crate::testing::app_path_of(&archive_path),
         running_state(),
-        None,
+        Default::default(),
         move |working: &Path| -> Result<(), super::EditError> {
             let changeset = Changeset {
                 adds: vec![add_entry("added.txt", b"fresh bytes")],
@@ -410,7 +411,7 @@ async fn remote_edit_reap_spares_a_temp_the_ledger_records() {
         "remote",
         crate::testing::app_path_of(&archive_path),
         state,
-        None,
+        Default::default(),
         move |working: &Path| -> Result<(), super::EditError> {
             let changeset = Changeset {
                 adds: vec![add_entry("added.txt", b"fresh bytes")],
@@ -445,7 +446,7 @@ async fn remote_edit_adds_an_entry_and_swaps_it_into_place() {
         "remote",
         crate::testing::app_path_of(&archive_path),
         state,
-        None,
+        Default::default(),
         move |working: &Path| -> Result<(), super::EditError> {
             let changeset = Changeset {
                 adds: vec![add_entry("added.txt", b"fresh bytes")],
@@ -491,7 +492,7 @@ async fn remote_edit_cancel_before_swap_leaves_the_original_intact() {
         "remote",
         crate::testing::app_path_of(&archive_path),
         state,
-        None,
+        Default::default(),
         move |working: &Path| -> Result<(), super::EditError> {
             let changeset = Changeset {
                 adds: vec![add_entry("added.txt", b"fresh bytes")],
@@ -541,7 +542,7 @@ async fn remote_edit_swaps_via_delete_then_rename_on_a_sibling_allowing_backend(
         "remote",
         crate::testing::app_path_of(&archive_path),
         state,
-        None,
+        Default::default(),
         move |working: &Path| -> Result<(), super::EditError> {
             let changeset = Changeset {
                 deletes: vec!["keep.txt".to_string()],
@@ -593,14 +594,14 @@ async fn a_remote_edit_journals_as_a_zip_edit_never_as_an_overwrite() {
     let log = TestOperationLog::new(op_id);
     let engine = TestOperations::journaling_into(&log);
     let state = Arc::new(engine.new_operation_state(Duration::from_millis(0)));
-    journal::open_archive_op(state.scope(), op_id, Initiator::User, "remote");
+    journal::open_archive_op(state.scope(), &OperationId::from_wire(op_id), Initiator::User, "remote");
 
     let result = pull_apply_upload_swap(
         parent.clone() as Arc<dyn Volume>,
         "remote",
         crate::testing::app_path_of(&archive_path),
         Arc::clone(&state),
-        None,
+        Default::default(),
         move |working: &Path| -> Result<(), super::EditError> {
             let changeset = Changeset {
                 adds: vec![add_entry("added.txt", b"fresh bytes")],
@@ -655,7 +656,7 @@ async fn add_edit_on(
         SWAP_VOLUME_ID,
         crate::testing::app_path_of(&archive_path),
         state,
-        None,
+        Default::default(),
         move |working: &Path| -> Result<(), super::EditError> {
             let changeset = Changeset {
                 adds: vec![add_entry("added.txt", b"fresh bytes")],

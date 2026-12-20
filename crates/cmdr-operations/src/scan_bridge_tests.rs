@@ -85,7 +85,6 @@ fn completed_result(sources: Vec<PathBuf>, files: &[PathBuf], source_root: &std:
         total,
         total,
         per_path,
-        None,
     )
 }
 
@@ -130,7 +129,7 @@ async fn a_transfer_confirmed_mid_scan_is_registered_before_its_preview_settles(
         .await
         .expect("copy starts");
 
-    let op_id = OperationId::from(start.operation_id.clone());
+    let op_id = OperationId::from_wire(start.operation_id.clone());
     let snapshot = engine.list_operations();
     let row = snapshot
         .iter()
@@ -199,7 +198,7 @@ async fn an_operation_consumes_its_previews_result_rather_than_re_walking() {
         )
         .await
         .expect("copy starts");
-    let op_id = OperationId::from(start.operation_id.clone());
+    let op_id = OperationId::from_wire(start.operation_id.clone());
 
     // The operation is parked: nothing copied yet, because nothing has told it
     // what to copy.
@@ -336,7 +335,7 @@ async fn an_unknown_preview_id_falls_back_to_the_operations_own_walk() {
     assert!(
         !engine
             .manager()
-            .is_in_scan_wait(&OperationId::from(start.operation_id.as_str())),
+            .is_in_scan_wait(&OperationId::from_wire(start.operation_id.as_str())),
         "there is nothing to wait for"
     );
     wait_until_async(WAIT, "the copy to complete on its own walk", || {
@@ -357,8 +356,8 @@ async fn a_second_operation_naming_a_claimed_preview_is_refused() {
     let preview_id = unique("shared-preview");
     register_in_flight(&engine, &preview_id);
 
-    let first = OperationId::from(unique("owner"));
-    let second = OperationId::from(unique("interloper"));
+    let first = OperationId::from_wire(unique("owner"));
+    let second = OperationId::from_wire(unique("interloper"));
     assert!(
         matches!(
             engine.stores().previews().claim_preview(&preview_id, &first),
@@ -391,7 +390,7 @@ async fn a_claimed_result_survives_a_ttl_sweep() {
     std::fs::write(&file, b"a").expect("write a");
 
     let claimed = unique("claimed");
-    let owner = OperationId::from(unique("owner"));
+    let owner = OperationId::from_wire(unique("owner"));
     register_in_flight(&engine, &claimed);
     engine.stores().previews().claim_preview(&claimed, &owner);
     engine.stores().previews().settle_preview(
@@ -645,7 +644,7 @@ async fn a_trash_frees_its_preview_instead_of_waiting_on_it() {
     assert!(
         !engine
             .manager()
-            .is_in_scan_wait(&OperationId::from(start.operation_id.as_str())),
+            .is_in_scan_wait(&OperationId::from_wire(start.operation_id.as_str())),
         "a trash must not park on a scan it will never read"
     );
     assert!(
@@ -653,7 +652,7 @@ async fn a_trash_frees_its_preview_instead_of_waiting_on_it() {
             engine
                 .stores()
                 .previews()
-                .claim_preview(&preview_id, &OperationId::from(unique("anyone"))),
+                .claim_preview(&preview_id, &OperationId::from_wire(unique("anyone"))),
             super::scan_cache::PreviewClaim::Unknown
         ),
         "the preview must be freed, not left walking for an operation that ignores it"
@@ -719,7 +718,7 @@ async fn a_compress_confirmed_mid_scan_awaits_its_preview() {
     assert!(
         engine
             .manager()
-            .is_in_scan_wait(&OperationId::from(start.operation_id.as_str())),
+            .is_in_scan_wait(&OperationId::from_wire(start.operation_id.as_str())),
         "the compress must be parked on its preview, not planning its changeset alongside it"
     );
 
@@ -755,7 +754,7 @@ async fn cancelling_a_queued_operation_frees_the_preview_it_claimed() {
     // deferred start never runs.
     let (blocker_started, blocker_started_rx) = tokio::sync::oneshot::channel();
     let (release, release_rx) = tokio::sync::oneshot::channel();
-    let blocker_id = OperationId::from(unique("blocker"));
+    let blocker_id = OperationId::from_wire(unique("blocker"));
     engine.manager().spawn_managed(
         descriptor_on_lane(&blocker_id, &lane, None),
         Arc::new(engine.new_operation_state(Duration::from_millis(10))),
@@ -774,7 +773,7 @@ async fn cancelling_a_queued_operation_frees_the_preview_it_claimed() {
     );
     blocker_started_rx.await.expect("the blocker holds the lane");
 
-    let queued_id = OperationId::from(unique("queued"));
+    let queued_id = OperationId::from_wire(unique("queued"));
     engine.manager().spawn_managed(
         descriptor_on_lane(&queued_id, &lane, Some(preview_id.clone())),
         Arc::new(engine.new_operation_state(Duration::from_millis(10))),
@@ -790,7 +789,7 @@ async fn cancelling_a_queued_operation_frees_the_preview_it_claimed() {
             engine
                 .stores()
                 .previews()
-                .claim_preview(&preview_id, &OperationId::from("someone-else")),
+                .claim_preview(&preview_id, &OperationId::from_wire("someone-else")),
             super::scan_cache::PreviewClaim::Refused
         ),
         "the queued op owns the preview while it waits"
@@ -803,7 +802,7 @@ async fn cancelling_a_queued_operation_frees_the_preview_it_claimed() {
             engine
                 .stores()
                 .previews()
-                .claim_preview(&preview_id, &OperationId::from("someone-else")),
+                .claim_preview(&preview_id, &OperationId::from_wire("someone-else")),
             super::scan_cache::PreviewClaim::Unknown
         ),
         "cancelling a queued op must free its preview, not leave the walk running for nobody"
@@ -858,6 +857,58 @@ async fn a_scanning_transfer_holds_a_quit() {
         !events.complete.lock().expect("collector mutex").is_empty()
     })
     .await;
+}
+
+/// A cancel pressed after the walk finished but before the op's task ran is a
+/// cancel: both futures are ready, and an unbiased `select!` picked the walk about
+/// half the time, so the op went on to start the work the person had stopped
+/// (#1952). Rounds, because the coin flip was random.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_cancel_beats_a_preview_that_already_finished() {
+    for round in 0..32 {
+        let engine = TestOperations::new();
+        let preview_id = unique("finished-preview");
+        engine
+            .stores()
+            .previews()
+            .settle_preview(&preview_id, ScanOutcome::Complete, None);
+        let op_id = OperationId::from_wire(unique("cancelled-op"));
+        let state = Arc::new(engine.new_operation_state(Duration::from_millis(200)));
+        state.backend_cancel.cancel();
+        let events = Arc::new(CollectorEventSink::new());
+        let (answer_tx, answer_rx) = tokio::sync::oneshot::channel();
+
+        let (id, state_for_op) = (op_id.clone(), Arc::clone(&state));
+        engine.manager().spawn_managed(
+            descriptor_on_lane(&op_id, &unique("lane"), Some(preview_id)),
+            Arc::clone(&state),
+            Box::new(move |ops: crate::Operations| {
+                Box::pin(async move {
+                    let guard = super::manager::ManagedTaskGuard::new(ops.manager(), id.clone());
+                    let wait = super::scan_bridge::await_claimed_preview(
+                        &ops,
+                        &*events,
+                        &id,
+                        WriteOperationType::Copy,
+                        &state_for_op,
+                    )
+                    .await;
+                    let _ = answer_tx.send(wait.stopped());
+                    guard.disarm();
+                    ops.manager().on_settled(&id);
+                })
+            }),
+        );
+
+        let stopped = tokio::time::timeout(WAIT, answer_rx)
+            .await
+            .expect("the wait to answer")
+            .expect("the op to report");
+        assert!(
+            stopped,
+            "round {round}: a cancel already in stops the op before it starts"
+        );
+    }
 }
 
 // ============================================================================
@@ -918,7 +969,7 @@ pub(super) async fn start_copy_awaiting_preview(
         .await
         .expect("copy starts");
 
-    let op_id = OperationId::from(start.operation_id.clone());
+    let op_id = OperationId::from_wire(start.operation_id.clone());
     assert_eq!(start.operation_type, WriteOperationType::Copy);
     assert!(
         engine.manager().is_in_scan_wait(&op_id),

@@ -45,22 +45,28 @@ impl Operations {
         expected_sources: Option<ExpectedSources>,
         sides: Option<transfer_sides::TransferSides>,
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
+        #[cfg(not(target_family = "wasm"))]
+        let mut clock = crate::StartClock::new("move start");
         // A path the list names twice is one item (`wire_paths::distinct_sources`).
         let sources = distinct_sources(sources);
         let root = cmdr_fs::volume::DEFAULT_VOLUME_ID;
         #[cfg(not(target_family = "wasm"))]
         if self.host().volumes().local_disk(root).is_some() {
+            clock.lap(&format!("collapsing repeats of {} sources", sources.len()));
             // Never the person's own home folder, nor a folder holding it (`home_folder.rs`).
             if let Some(refusal) = self.home_folder_guard(root, &sources, HomeFolderAction::Move) {
                 return Err(refusal);
             }
+            clock.lap("the home-folder guard");
             // The native engine's one crossing (`wire_paths::start_native`): `x/link/` names the
             // link, ❌ never its target.
             let sources = start_natives(&sources)?;
             let destination = start_native(&destination)?;
             validate_transfer_leaves(&config.leaves, &sources, &destination)?;
+            clock.lap("native paths and leaves");
             return self
                 .local_move_start(
+                    clock,
                     events,
                     sources,
                     destination,
@@ -111,8 +117,8 @@ impl Operations {
         let volume_id_str = volume_id.unwrap_or_else(|| "root".to_string());
 
         log::info!(
-            "delete_files_start: sources={:?}, volume={}, dry_run={}",
-            typed_sources.iter().map(LogPrivate::path).collect::<Vec<_>>(),
+            "delete_files_start: sources={}, volume={}, dry_run={}",
+            LogPrivate::path_list(&typed_sources),
             volume_id_str,
             config.dry_run
         );
@@ -188,10 +194,7 @@ impl Operations {
         // A path the list names twice is one item, its size going with it
         // (`wire_paths::distinct_sources_with`).
         let (typed_sources, item_sizes) = distinct_sources_with(sources, item_sizes);
-        log::info!(
-            "trash_files_start: sources={:?}",
-            typed_sources.iter().map(LogPrivate::path).collect::<Vec<_>>()
-        );
+        log::info!("trash_files_start: sources={}", LogPrivate::path_list(&typed_sources));
 
         // Never the person's own home folder, nor a folder holding it
         // (`home_folder.rs`). Before the preview is freed: the dialog that asked

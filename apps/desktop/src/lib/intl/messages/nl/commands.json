@@ -470,6 +470,14 @@
   "@commands.navBrowseInside.description": {
     "sourceHash": "c6bd8ad"
   },
+  "commands.navOpenInNewTab.label": "Open in nieuw tabblad",
+  "@commands.navOpenInNewTab.label": {
+    "sourceHash": "e0af5c0"
+  },
+  "commands.navOpenInNewTab.description": "Opent de map onder de cursor in een nieuw tabblad. Een middelklik op een map doet hetzelfde op de achtergrond.",
+  "@commands.navOpenInNewTab.description": {
+    "sourceHash": "6bb574c"
+  },
   "commands.navOpenInDefaultApp.label": "Open in app",
   "@commands.navOpenInDefaultApp.label": {
     "sourceHash": "7100b12",
@@ -663,6 +671,14 @@
   "@commands.tagsFilter.label": {
     "sourceHash": "29f1004"
   },
+  "commands.fileChangeAttributes.label": "Wijzig kenmerken…",
+  "@commands.fileChangeAttributes.label": {
+    "sourceHash": "c7bcb70"
+  },
+  "commands.fileChangeAttributes.description": "Wijzigt de bevoegdheden of kenmerken van de geselecteerde onderdelen (of het onderdeel onder de cursor), en desgewenst van alles in de geselecteerde mappen",
+  "@commands.fileChangeAttributes.description": {
+    "sourceHash": "97592a4"
+  },
   "commands.fileSynchronizeFolders.label": "Synchroniseer mappen…",
   "@commands.fileSynchronizeFolders.label": {
     "sourceHash": "6afcd31"
@@ -798,6 +814,10 @@
   "commands.viewerToggleSearchCase.label": "Zet hoofdlettergevoelig zoeken aan of uit",
   "@commands.viewerToggleSearchCase.label": {
     "sourceHash": "f6481cb"
+  },
+  "commands.viewerToggleSearchHex.label": "Zet zoeken met hex aan of uit",
+  "@commands.viewerToggleSearchHex.label": {
+    "sourceHash": "3139c81"
   },
   "commands.searchNewQuery.label": "Begin een nieuwe zoekopdracht",
   "@commands.searchNewQuery.label": {

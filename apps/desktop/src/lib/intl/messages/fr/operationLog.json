@@ -99,6 +99,10 @@
   "@operationLog.tree.statusTagsRestored": {
     "sourceHash": "062e231"
   },
+  "operationLog.tree.statusAttributesRestored": "Attributs restaurés",
+  "@operationLog.tree.statusAttributesRestored": {
+    "sourceHash": "4eaabad"
+  },
   "operationLog.tree.statusSkipped": "Ignoré",
   "@operationLog.tree.statusSkipped": {
     "sourceHash": "12698ce"
@@ -288,6 +292,10 @@
   "@operationLog.summary.tag": {
     "sourceHash": "6409218"
   },
+  "operationLog.summary.attributes": "{count, plural, one {Attributs modifiés pour {countText} élément} many {Attributs modifiés pour {countText} éléments} other {Attributs modifiés pour {countText} éléments}}",
+  "@operationLog.summary.attributes": {
+    "sourceHash": "51fcd4f"
+  },
   "operationLog.summary.archiveEdit": "Archive modifiée",
   "@operationLog.summary.archiveEdit": {
     "sourceHash": "a1bbfcb"
@@ -393,6 +401,10 @@
   "@operationLog.rollback.rollbackableNoticeTagsBack": {
     "sourceHash": "d45b11b"
   },
+  "operationLog.rollback.rollbackableNoticeAttributesBack": "Revenir en arrière redonne aux éléments sélectionnés les attributs qu’ils avaient avant.",
+  "@operationLog.rollback.rollbackableNoticeAttributesBack": {
+    "sourceHash": "33292dc"
+  },
   "operationLog.rollback.refusalAlreadyRollingBack": "Un retour en arrière est déjà en cours pour celle-ci. Suivez-le dans la file d’attente.",
   "@operationLog.rollback.refusalAlreadyRollingBack": {
     "sourceHash": "282a49a"
@@ -432,6 +444,10 @@
   "operationLog.rollback.refusalStagedConflictResolved": "Pendant ce déplacement, un nom était déjà pris à destination et Cmdr a demandé quoi en faire. Cette réponse fait maintenant partie du résultat, donc aucun retour en arrière n’est possible sans deviner.",
   "@operationLog.rollback.refusalStagedConflictResolved": {
     "sourceHash": "03ddd6e"
+  },
+  "operationLog.rollback.refusalTrashLocationUnknown": "{platform, select, windows {Windows n’a pas indiqué où ces éléments ont atterri dans la Corbeille, Cmdr ne peut donc pas les remettre en place. Vous pouvez toujours les restaurer vous-même depuis la Corbeille.} other {Le système n’a pas indiqué où ces éléments ont atterri dans la corbeille, Cmdr ne peut donc pas les remettre en place. Vous pouvez toujours les restaurer vous-même depuis la corbeille.}}",
+  "@operationLog.rollback.refusalTrashLocationUnknown": {
+    "sourceHash": "aaeec90"
   },
   "operationLog.rollback.refusalVolumeUnavailable": "Connectez le disque utilisé par cette opération, puis réessayez.",
   "@operationLog.rollback.refusalVolumeUnavailable": {

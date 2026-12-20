@@ -767,16 +767,28 @@
   "@errors.listing.archiveUnreadable.suggestion": {
     "sourceHash": "67b7e70"
   },
-  "errors.listing.nestedArchive.title": "Cmdr aún no puede abrir archivos comprimidos dentro de otros",
+  "errors.listing.nestedArchive.title": "Este archivo comprimido está demasiado anidado",
   "@errors.listing.nestedArchive.title": {
-    "sourceHash": "7ede157"
+    "sourceHash": "559e562"
   },
-  "errors.listing.nestedArchive.explanation": "Este archivo está dentro de otro archivo comprimido. Cmdr abre los archivos comprimidos que están en una unidad o en un servidor, y abrir los que están dentro de otros archivos comprimidos aún está en la lista de pendientes.",
+  "errors.listing.nestedArchive.explanation": "Este archivo está dentro de varios archivos comprimidos más. Cmdr abre archivos comprimidos de hasta cuatro niveles de profundidad, y este está más adentro.",
   "@errors.listing.nestedArchive.explanation": {
-    "sourceHash": "e838896"
+    "sourceHash": "e2a90a4"
   },
   "errors.listing.nestedArchive.suggestion": "Cópialo de este archivo comprimido a una carpeta y luego abre la copia.",
   "@errors.listing.nestedArchive.suggestion": {
+    "sourceHash": "11d55a6"
+  },
+  "errors.listing.nestedArchiveTooLarge.title": "Este archivo comprimido es demasiado grande para abrirlo aquí",
+  "@errors.listing.nestedArchiveTooLarge.title": {
+    "sourceHash": "fa7fea1"
+  },
+  "errors.listing.nestedArchiveTooLarge.explanation": "Está dentro de otro archivo comprimido, así que Cmdr lo extrae antes de mostrar lo que contiene, y es más grande que el espacio que Cmdr reserva para eso en tu disco.",
+  "@errors.listing.nestedArchiveTooLarge.explanation": {
+    "sourceHash": "0d28b93"
+  },
+  "errors.listing.nestedArchiveTooLarge.suggestion": "Cópialo de este archivo comprimido a una carpeta y luego abre la copia.",
+  "@errors.listing.nestedArchiveTooLarge.suggestion": {
     "sourceHash": "11d55a6"
   },
   "errors.listing.missingArchivePart.title": "Falta una parte de este archivo comprimido",
@@ -1769,6 +1781,26 @@
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": {
     "sourceHash": "d582f73"
   },
+  "errors.write.trashRefused.message.cloudDriveRefused": "{count, plural, one {Tu servicio en la nube no ha dejado que Cmdr moviera # elemento a la papelera.} many {Tu servicio en la nube no ha dejado que Cmdr moviera # elementos a la papelera.} other {Tu servicio en la nube no ha dejado que Cmdr moviera # elementos a la papelera.}}",
+  "@errors.write.trashRefused.message.cloudDriveRefused": {
+    "sourceHash": "97cb345"
+  },
+  "errors.write.trashRefused.message.finderNotAllowed": "{count, plural, one {Cmdr no tiene permiso para pedirle al Finder que mueva # elemento a la papelera.} many {Cmdr no tiene permiso para pedirle al Finder que mueva # elementos a la papelera.} other {Cmdr no tiene permiso para pedirle al Finder que mueva # elementos a la papelera.}}",
+  "@errors.write.trashRefused.message.finderNotAllowed": {
+    "sourceHash": "a4b5e7e"
+  },
+  "errors.write.trashRefused.suggestion.cloudDriveRefusedWithKey": "Algunos servicios en la nube, como OneDrive, solo dejan que la app que creó un archivo lo mueva a la papelera. También puedes eliminar los elementos permanentemente con {deletePermanentlyKey}: tu servicio en la nube guarda los archivos eliminados durante un tiempo, así que aún puedes recuperarlos.",
+  "@errors.write.trashRefused.suggestion.cloudDriveRefusedWithKey": {
+    "sourceHash": "2a80a9b"
+  },
+  "errors.write.trashRefused.suggestion.cloudDriveRefusedWithoutKey": "Algunos servicios en la nube, como OneDrive, solo dejan que la app que creó un archivo lo mueva a la papelera. También puedes eliminar los elementos con el comando Eliminar permanentemente: tu servicio en la nube guarda los archivos eliminados durante un tiempo, así que aún puedes recuperarlos.",
+  "@errors.write.trashRefused.suggestion.cloudDriveRefusedWithoutKey": {
+    "sourceHash": "e77a4b1"
+  },
+  "errors.write.trashRefused.suggestion.finderNotAllowed": "Para que Cmdr pueda pedírselo al Finder, activa el Finder debajo de Cmdr en Ajustes del Sistema > Privacidad y seguridad > Automatización.",
+  "@errors.write.trashRefused.suggestion.finderNotAllowed": {
+    "sourceHash": "b4a3df7"
+  },
   "errors.write.trashRefused.suggestion.inUse": "Ciérralos en esa app y vuelve a intentarlo.",
   "@errors.write.trashRefused.suggestion.inUse": {
     "sourceHash": "5254176"
@@ -2473,9 +2505,13 @@
   "@errors.volume.archiveDamaged": {
     "sourceHash": "a7de585"
   },
-  "errors.volume.nestedArchive": "“{path}” es un archivo comprimido dentro de otro, y Cmdr aún no puede abrir archivos así.",
+  "errors.volume.nestedArchive": "Cmdr no puede abrir “{path}” porque está dentro de demasiados archivos comprimidos.",
   "@errors.volume.nestedArchive": {
-    "sourceHash": "d648960"
+    "sourceHash": "6e0afb0"
+  },
+  "errors.volume.nestedArchiveTooLarge": "El archivo comprimido “{path}” es demasiado grande para abrirlo dentro de otro. Cópialo fuera primero y luego inténtalo de nuevo.",
+  "@errors.volume.nestedArchiveTooLarge": {
+    "sourceHash": "71903bb"
   },
   "errors.volume.notADirectory": "Hay un archivo en “{path}”, donde tiene que haber una carpeta.",
   "@errors.volume.notADirectory": {

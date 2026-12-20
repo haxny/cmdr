@@ -56,15 +56,36 @@ export const commands = {
    *  Tells the backend the pane showing `listing_id` now shows (or hides) hidden
    *  files. Its `directory-diff` events speak that pane's rows, and skip changes
    *  to rows it doesn't show, so the pane calls this before re-reading its rows
-   *  after the hidden-files toggle.
+   *  after the hidden-files toggle. `selection` is in backend rows and the shape the
+   *  frontend found shorter, and comes back in the shorter shape too (#1972).
    */
   setListingIncludeHidden: (
     listingId: string,
     includeHidden: boolean,
     expectedSequence: number | null,
     cursorFilename: string | null,
-    selectedIndices: number[] | null,
-    allSelected: boolean | null,
+    selection:
+      // Exactly these rows.
+      | {
+          kind: 'rows'
+          // The selected rows; ascending and unique once `normalized`.
+          indices: number[]
+        }
+      /**
+       *  Every row in `[start, end)` except `except`: the frontend's "all except" shape (⌘A,
+       *  then some rows deselected). `except` is ascending, unique, and inside the range once
+       *  `normalized`.
+       */
+      | {
+          kind: 'range'
+          // The range's first row.
+          start: number
+          // One past the range's last row.
+          end: number
+          // The rows in the range that aren't selected.
+          except: number[]
+        }
+      | null,
   ) =>
     typedError<ResortResult, ListingLookupError>(
       __TAURI_INVOKE('set_listing_include_hidden', {
@@ -72,8 +93,7 @@ export const commands = {
         includeHidden,
         expectedSequence,
         cursorFilename,
-        selectedIndices,
-        allSelected,
+        selection,
       }),
     ),
   /**
@@ -742,8 +762,21 @@ export const commands = {
       ListingLookupError
     >(__TAURI_INVOKE('get_archive_set_first_part', { listingId, name, includeHidden })),
   /**
+   *  Probes the `.exe` at `path` on `volume_id`. `probe_id` is the caller's, so an Esc can
+   *  name the probe it stops ([`cancel_sfx_probe`]). Answers
+   *  [`SfxProbeAnswer::Program`] for anything but a clear archive or a cancel, so a failure
+   *  launches the file exactly as before.
+   */
+  probeSfxArchive: (volumeId: string, path: string, probeId: string) =>
+    __TAURI_INVOKE<SfxProbeAnswer>('probe_sfx_archive', { volumeId, path, probeId }),
+  /**
+   *  Stops the probe the caller named: it answers `Cancelled` and remembers nothing. A no-op
+   *  for a probe that already answered; one that hasn't started yet is cancelled the moment it does.
+   */
+  cancelSfxProbe: (probeId: string) => __TAURI_INVOKE<void>('cancel_sfx_probe', { probeId }),
+  /**
    *  The full entries on the selected rows, only while they still name the
-   *  committed backend rows: the delete dialog's input.
+   *  committed backend rows.
    */
   getSelectionEntries: (
     listingId: string,
@@ -763,6 +796,72 @@ export const commands = {
   ) =>
     typedError<SelectionSnapshot, ListingLookupError>(
       __TAURI_INVOKE('get_selection_snapshot', { listingId, includeHidden, selectedIndices, expectedSequence }),
+    ),
+  /**
+   *  The delete dialog's input, only while the rows still name the committed
+   *  backend rows: every selected path and the counts, but only the first
+   *  `preview_limit` entries whole (#1965).
+   */
+  getDeleteSelection: (
+    listingId: string,
+    includeHidden: boolean,
+    selectedIndices: number[],
+    expectedSequence: number,
+    previewLimit: number,
+  ) =>
+    typedError<DeleteSelection, ListingLookupError>(
+      __TAURI_INVOKE('get_delete_selection', {
+        listingId,
+        includeHidden,
+        selectedIndices,
+        expectedSequence,
+        previewLimit,
+      }),
+    ),
+  /**
+   *  The Change attributes dialog's summary of the pane's selection: `selection` in backend
+   *  rows of `listing_id` (its shorter shape, never expanded on the wire), read at
+   *  `expected_sequence` on `volume_id`. Top-level items only, links counted and never read
+   *  through. `request_id` names the read for `cancel_attributes_summary`.
+   */
+  getAttributesSummary: (
+    listingId: string,
+    includeHidden: boolean,
+    selection: PaneSelection,
+    expectedSequence: number,
+    volumeId: string,
+    requestId: string,
+  ) =>
+    typedError<AttributesOverview, AttributesSummaryError>(
+      __TAURI_INVOKE('get_attributes_summary', {
+        listingId,
+        includeHidden,
+        selection,
+        expectedSequence,
+        volumeId,
+        requestId,
+      }),
+    ),
+  /**
+   *  Stops the summary read `request_id` (the dialog closed). An unknown id is a no-op: the
+   *  read had already ended.
+   */
+  cancelAttributesSummary: (requestId: string) => __TAURI_INVOKE<void>('cancel_attributes_summary', { requestId }),
+  /**
+   *  Starts a Change attributes operation on `sources` (the pane's items on `volume_id`): the
+   *  confirmed `request` lands on each, and with `request.inside` on what's inside the selected
+   *  folders. Queued on the volume's lane and journaled, so History undoes it. An item where
+   *  nothing can change is a counted skip; a selection where none can refuses, typed.
+   */
+  changeAttributes: (
+    volumeId: string,
+    sources: string[],
+    request: AttributeChangeRequest,
+    progressIntervalMs: number,
+    initiator: Initiator,
+  ) =>
+    typedError<WriteOperationStartResult, WriteOperationError>(
+      __TAURI_INVOKE('change_attributes', { volumeId, sources, request, progressIntervalMs, initiator }),
     ),
   /**
    *  Returns the widest filename's text-only width (in px) per Brief-mode column.
@@ -879,8 +978,28 @@ export const commands = {
       | null,
     cursorFilename: string | null,
     includeHidden: boolean,
-    selectedIndices: number[] | null,
-    allSelected: boolean | null,
+    selection:
+      // Exactly these rows.
+      | {
+          kind: 'rows'
+          // The selected rows; ascending and unique once `normalized`.
+          indices: number[]
+        }
+      /**
+       *  Every row in `[start, end)` except `except`: the frontend's "all except" shape (⌘A,
+       *  then some rows deselected). `except` is ascending, unique, and inside the range once
+       *  `normalized`.
+       */
+      | {
+          kind: 'range'
+          // The range's first row.
+          start: number
+          // One past the range's last row.
+          end: number
+          // The rows in the range that aren't selected.
+          except: number[]
+        }
+      | null,
     expectedSequence: number | null,
   ) =>
     typedError<ResortResult, ListingLookupError>(
@@ -891,8 +1010,7 @@ export const commands = {
         directorySortMode,
         cursorFilename,
         includeHidden,
-        selectedIndices,
-        allSelected,
+        selection,
         expectedSequence,
       }),
     ),
@@ -1107,12 +1225,29 @@ export const commands = {
        *  out of its destination. See `cmdr_fs::os_junk_files`.
        */
       osJunkFiles?: OsJunkFiles
+      /**
+       *  Trash only: whether a cloud-drive item every in-process route refused may go
+       *  through Finder (`delete/trash/platform/macos/finder.rs`). On from the person's
+       *  "Ask Finder to delete" click, or their "Always do this" setting; off for
+       *  everything else, so macOS's one-time automation prompt never comes as a surprise.
+       */
+      askFinderToTrash?: boolean
     } | null,
     initiator: Initiator,
   ) =>
     typedError<WriteOperationStartResult, WriteOperationError>(
       __TAURI_INVOKE('move_files', { sources, destination, config, initiator }),
     ),
+  /**
+   *  Whether a same-`root` move from `source_folders` (the distinct folders HOLDING the
+   *  sources, so a 200,000-file selection sends one path) into `destination` (the Move
+   *  dialog's box, as `move_files` takes it) renames in place: every folder on the
+   *  filesystem of the destination's nearest existing folder. A hint: the move still picks
+   *  its engine per source. `false` on any doubt (an unreadable path, a timeout, a spent
+   *  budget), which keeps the scan.
+   */
+  localMoveIsRename: (sourceFolders: string[], destination: string) =>
+    __TAURI_INVOKE<boolean>('local_move_is_rename', { sourceFolders, destination }),
   /**
    *  Recursively deletes files and directories. Same events as `move_files`.
    *  When `volume_id` is provided and is not "root", routes through the Volume trait.
@@ -1152,6 +1287,13 @@ export const commands = {
        *  out of its destination. See `cmdr_fs::os_junk_files`.
        */
       osJunkFiles?: OsJunkFiles
+      /**
+       *  Trash only: whether a cloud-drive item every in-process route refused may go
+       *  through Finder (`delete/trash/platform/macos/finder.rs`). On from the person's
+       *  "Ask Finder to delete" click, or their "Always do this" setting; off for
+       *  everything else, so macOS's one-time automation prompt never comes as a surprise.
+       */
+      askFinderToTrash?: boolean
     } | null,
     initiator: Initiator,
   ) =>
@@ -1194,6 +1336,13 @@ export const commands = {
        *  out of its destination. See `cmdr_fs::os_junk_files`.
        */
       osJunkFiles?: OsJunkFiles
+      /**
+       *  Trash only: whether a cloud-drive item every in-process route refused may go
+       *  through Finder (`delete/trash/platform/macos/finder.rs`). On from the person's
+       *  "Ask Finder to delete" click, or their "Always do this" setting; off for
+       *  everything else, so macOS's one-time automation prompt never comes as a surprise.
+       */
+      askFinderToTrash?: boolean
     } | null,
     initiator: Initiator,
   ) =>
@@ -1217,9 +1366,12 @@ export const commands = {
    *  The refusal a delete, move, or rename of `sources` would meet for the person's
    *  own home folder's sake, or `None` when it may go ahead (`cmdr-operations`'
    *  `home_folder.rs`). Asked before a confirm dialog or the rename editor opens,
-   *  so no confirm UI ever shows for one the engine would refuse. Cheap: a path
-   *  compare plus a few `stat`s. Before `install` there's no engine, so nothing
-   *  to refuse with yet; the start itself refuses then. A `..` row refuses.
+   *  so no confirm UI ever shows for one the engine would refuse. A path compare
+   *  per source plus a `stat` per distinct parent folder, off the main thread: at
+   *  200,000 sources the sync version held it 5 s (#1948). Before `install` there's
+   *  no engine, so nothing to refuse with yet; the start itself refuses then. A `..`
+   *  row refuses. A timeout or a spent budget answers `None`: the start refuses the
+   *  same way, so a lost answer only costs the early word.
    */
   checkHomeFolderGuard: (sources: string[], volumeId: string | null, action: HomeFolderAction) =>
     __TAURI_INVOKE<
@@ -1495,6 +1647,13 @@ export const commands = {
        *  can't tell read-only from no permission says `Unexplained`.
        */
       | { type: 'destination_not_writable'; path: string; reason: UnwritableReason }
+      /**
+       *  A Change attributes start named an item where nothing can change
+       *  (`Volume::attribute_model_at` said `Unavailable`): FAT, an OS-mounted share,
+       *  a read-only volume, a backend that keeps no attributes, an archive.
+       *  Refused before anything is read or written. `path` is that item.
+       */
+      | { type: 'attributes_unavailable'; path: string; reason: AttributesUnavailable }
       // File is locked (macOS immutable flag, "Operation not permitted" on delete).
       | { type: 'file_locked'; path: string }
       // Volume doesn't support trash (network mounts, FAT, etc.).
@@ -1815,6 +1974,12 @@ export const commands = {
            *  answer. Read at refusal time, when the item is still there to stat.
            */
           onlineOnly?: boolean
+          /**
+           *  The refused items Finder may still take (`CloudDriveRefused` ones, from a
+           *  batch that didn't ask Finder yet), as wire paths. The dialog's "Ask Finder
+           *  to delete" trashes exactly these, so it never retries an item that's gone.
+           */
+          finderMayTrash?: string[]
         }
       // Catch-all for genuinely unexpected IO errors.
       | { type: 'io_error'; path: string; message: string }
@@ -1830,6 +1995,7 @@ export const commands = {
    *  (enabling MTP and other non-local volumes). Otherwise, uses `std::fs` for local scanning.
    */
   startScanPreview: (
+    previewId: string,
     sources: string[],
     sourceVolumeId: string | null,
     progressIntervalMs: number | null,
@@ -1845,38 +2011,16 @@ export const commands = {
       | null,
   ) =>
     typedError<ScanPreviewStartResult, ScanPreviewRefusal>(
-      __TAURI_INVOKE('start_scan_preview', { sources, sourceVolumeId, progressIntervalMs, purpose, osJunkFiles }),
+      __TAURI_INVOKE('start_scan_preview', {
+        previewId,
+        sources,
+        sourceVolumeId,
+        progressIntervalMs,
+        purpose,
+        osJunkFiles,
+      }),
     ),
   cancelScanPreview: (previewId: string) => __TAURI_INVOKE<void>('cancel_scan_preview', { previewId }),
-  /**
-   *  Returns the cached totals from a completed scan preview, or `null` while the
-   *  scan is still running / cancelled / errored. The FE uses the presence of a
-   *  value both as a "scan done" signal and to repopulate display state when its
-   *  listeners missed the events (a watcher-backed oracle can finish before the
-   *  FE finishes the `startScanPreview()` IPC round-trip).
-   */
-  checkScanPreviewStatus: (previewId: string) =>
-    __TAURI_INVOKE<{
-      filesTotal: number
-      dirsTotal: number
-      bytesTotal: number
-      /**
-       *  `du`-equivalent source footprint (hardlinks counted once). See
-       *  `ScanPreviewCompleteEvent::dedup_bytes_total`.
-       */
-      dedupBytesTotal: number
-      /**
-       *  Estimated compressed size, mirroring
-       *  `ScanPreviewCompleteEvent::estimated_compressed_bytes`, so the recovery
-       *  path (`check_scan_preview_status`) hydrates the estimate too when the FE
-       *  missed the complete event. `None` for non-compress or remote scans.
-       */
-      estimatedCompressedBytes?: CompressedSizeEstimate | null
-      // Mirrors `ScanPreviewCompleteEvent::name_portability`.
-      namePortability?: NamePortabilityTally | null
-      // Mirrors `ScanPreviewCompleteEvent::unknown_length_files`.
-      unknownLengthFiles?: number
-    } | null>('check_scan_preview_status', { previewId }),
   /**
    *  In Stop mode, the operation pauses on conflict and waits for this call to
    *  proceed. The `write-conflict` event reaches every webview, so several
@@ -2307,6 +2451,7 @@ export const commands = {
    *  which is what a test hands a budget it can wait out.
    */
   scanVolumeForConflicts: (
+    checkId: string,
     volumeId: string,
     sourceItems: SourceItemInput[],
     destPath: string,
@@ -2314,8 +2459,21 @@ export const commands = {
     sourcePaths: string[] | null,
   ) =>
     typedError<ScanConflict[], VolumeScanError>(
-      __TAURI_INVOKE('scan_volume_for_conflicts', { volumeId, sourceItems, destPath, sourceVolumeId, sourcePaths }),
+      __TAURI_INVOKE('scan_volume_for_conflicts', {
+        checkId,
+        volumeId,
+        sourceItems,
+        destPath,
+        sourceVolumeId,
+        sourcePaths,
+      }),
     ),
+  /**
+   *  Stops the dialog's conflict check under `check_id`: the dialog closed, or its
+   *  target changed and a new check replaced it. A check still on its way stops
+   *  as it arrives.
+   */
+  cancelConflictCheck: (checkId: string) => __TAURI_INVOKE<void>('cancel_conflict_check', { checkId }),
   /**
    *  Whether the transfer dialog's destination folder takes writes, for the notice
    *  under its path box. Resolved and anchored the way the copy op does it
@@ -2341,10 +2499,44 @@ export const commands = {
       // The box's text with the repeated root folder taken off (`/photos`).
       stripped: string
     } | null>('destination_root_echo', { destVolumeId, destPath }),
-  // Returns total file/dir counts and sizes, plus selection stats if `selected_indices` is given.
-  getListingStats: (listingId: string, includeHidden: boolean, selectedIndices: number[] | null) =>
+  /**
+   *  Returns total file/dir counts and sizes, plus selection stats if `selection` is given.
+   *
+   *  `selection` is in backend rows and in the shape the frontend found shorter
+   *  (`cmdr_listing::PaneSelection`), so ⌘A over 200k rows, with or without some rows taken
+   *  out since, ships a range and its exceptions rather than 200k indices (#1969).
+   *
+   *  On the blocking pool: the tally walks every row, so it grows with the folder, and a
+   *  200k-row count held on an async worker starves every other future scheduled there.
+   */
+  getListingStats: (
+    listingId: string,
+    includeHidden: boolean,
+    selection:
+      // Exactly these rows.
+      | {
+          kind: 'rows'
+          // The selected rows; ascending and unique once `normalized`.
+          indices: number[]
+        }
+      /**
+       *  Every row in `[start, end)` except `except`: the frontend's "all except" shape (⌘A,
+       *  then some rows deselected). `except` is ascending, unique, and inside the range once
+       *  `normalized`.
+       */
+      | {
+          kind: 'range'
+          // The range's first row.
+          start: number
+          // One past the range's last row.
+          end: number
+          // The rows in the range that aren't selected.
+          except: number[]
+        }
+      | null,
+  ) =>
     typedError<ListingStats, ListingLookupError>(
-      __TAURI_INVOKE('get_listing_stats', { listingId, includeHidden, selectedIndices }),
+      __TAURI_INVOKE('get_listing_stats', { listingId, includeHidden, selection }),
     ),
   /**
    *  Re-enriches cached listing entries with fresh drive index data.
@@ -2900,6 +3092,18 @@ export const commands = {
   // Cancels an ongoing search.
   viewerSearchCancel: (sessionId: string) =>
     typedError<null, string>(__TAURI_INVOKE('viewer_search_cancel', { sessionId })),
+  /**
+   *  Starts a background search of the session's original bytes, for the Hex and Binary
+   *  views: hex digit pairs, or text matched as the bytes it takes in the session's encoding.
+   *  Cancels the session's earlier search of either kind. A query that can't be searched for
+   *  answers `Refused` with its typed problem. Poll with `viewer_byte_search_poll`, stop with
+   *  `viewer_search_cancel`. Blocking and timed: a media session opens its file here.
+   */
+  viewerByteSearchStart: (sessionId: string, query: ByteQuery) =>
+    typedError<ByteSearchStart, ViewerError>(__TAURI_INVOKE('viewer_byte_search_start', { sessionId, query })),
+  // Polls a byte search: its status and the match offsets found since `since_index`.
+  viewerByteSearchPoll: (sessionId: string, sinceIndex: number) =>
+    typedError<ByteSearchPoll, ViewerError>(__TAURI_INVOKE('viewer_byte_search_poll', { sessionId, sinceIndex })),
   // Closes a viewer session and frees resources.
   viewerClose: (sessionId: string) => typedError<null, string>(__TAURI_INVOKE('viewer_close', { sessionId })),
   /**
@@ -5097,14 +5301,15 @@ export const commands = {
       __TAURI_INVOKE('suggested_ops_live_facts', { groupId, offset, limit }),
     ),
   /**
-   *  The user said no to a group.
+   *  The user said no to a group, with the reason they typed when they used "Reject with reason…"
+   *  (capped and cleaned by `RejectReason`; a blank one is a plain rejection).
    *
    *  Conditional on `pending`, like every other transition: a group that already left it keeps
    *  the answer it has, and the dialog is told which so it can say what happened rather than
    *  silently doing nothing.
    */
-  suggestedOpsReject: (groupId: number) =>
-    typedError<RejectResultView, SuggestedOpsError>(__TAURI_INVOKE('suggested_ops_reject', { groupId })),
+  suggestedOpsReject: (groupId: number, reason: string | null) =>
+    typedError<RejectResultView, SuggestedOpsError>(__TAURI_INVOKE('suggested_ops_reject', { groupId, reason })),
   /**
    *  Approve a group: claim it and hand its ops to the queue.
    *
@@ -6883,6 +7088,17 @@ export const commands = {
       displayName: string
     } | null>('open_rules_pick_app'),
   /**
+   *  Every remembered app, most recently used first, with where each is now, and the list's
+   *  revision.
+   */
+  sendToList: () => __TAURI_INVOKE<SendToList>('send_to_list'),
+  /**
+   *  Forgets `app` (matched by bundle id, else path, like every app in the list). Answers the
+   *  list after; an app no longer listed is `NotListed`, and nothing changes.
+   */
+  sendToRemove: (remembered: RuleApp) =>
+    typedError<SendToList, SendToRefusal>(__TAURI_INVOKE('send_to_remove', { remembered })),
+  /**
    *  The text editors on this Mac, the system default, and which one `app_choice`
    *  names.
    *
@@ -6921,6 +7137,16 @@ export const commands = {
    *  offered.
    */
   addCmdrToDock: () => typedError<null, DockPinFailure>(__TAURI_INVOKE('add_cmdr_to_dock')),
+  /**
+   *  The person's own F-key mode (what they have outside Cmdr), read fresh, for the one-time
+   *  prompt. `unknown` off macOS and whenever the mode can't be read, which keeps the prompt quiet.
+   */
+  getFunctionKeyMode: () => __TAURI_INVOKE<UsersFunctionKeyMode>('get_function_key_mode'),
+  /**
+   *  Applies `keyboard.standardFunctionKeys` at once. Sync on purpose: it only queues a message for
+   *  the F-key worker, so the main thread never waits on IOKit or the disk.
+   */
+  setStandardFunctionKeys: (enabled: boolean) => __TAURI_INVOKE<void>('set_standard_function_keys', { enabled }),
   /**
    *  Tauri command: returns the Accessibility > Display options the UI mirrors, all off where the
    *  OS has none.
@@ -7329,6 +7555,7 @@ export const events = {
   searchIndexReady: makeEvent<SearchIndexReadyEvent>('search-index-ready'),
   searchProgress: makeEvent<SearchProgressEvent>('search-progress'),
   securityNoticeRaised: makeEvent<SecurityNoticeRaised>('security-notice-raised'),
+  sendToChanged: makeEvent<SendToChanged>('send-to-changed'),
   serverPlaceMoved: makeEvent<ServerPlaceMoved>('server-place-moved'),
   settingsChanged: makeEvent<SettingsChanged>('settings-changed'),
   showSearchResultInFolder: makeEvent<ShowSearchResultInFolder>('show-search-result-in-folder'),
@@ -7345,6 +7572,7 @@ export const events = {
   toolAskRequested: makeEvent<ToolAskRequested>('tool-ask-requested'),
   unsavedListQueued: makeEvent<UnsavedListQueued>('unsaved-list-queued'),
   viewModeChanged: makeEvent<ViewModeChanged>('view-mode-changed'),
+  viewerCloudDownload: makeEvent<ViewerCloudDownload>('viewer-cloud-download'),
   viewerContextMenuAction: makeEvent<ViewerContextMenuAction>('viewer-context-menu-action'),
   viewerEditAction: makeEvent<ViewerEditAction>('viewer-edit-action'),
   viewerHistoryAction: makeEvent<ViewerHistoryAction>('viewer-history-action'),
@@ -7369,7 +7597,7 @@ export const events = {
   writeLockedSources: makeEvent<WriteLockedSourcesEvent>('write-locked-sources'),
   writeProgress: makeEvent<WriteProgressEvent>('write-progress'),
   writeSettled: makeEvent<WriteSettledEvent>('write-settled'),
-  writeSourceItemDone: makeEvent<WriteSourceItemDoneEvent>('write-source-item-done'),
+  writeSourceItemsDone: makeEvent<WriteSourceItemsDoneEvent>('write-source-items-done'),
   writeSourcesGone: makeEvent<WriteSourcesGoneEvent>('write-sources-gone'),
 }
 
@@ -8846,6 +9074,232 @@ export type AttachmentRef = {
   kind: AttachmentKindView
 }
 
+/**
+ *  The confirmed change. A bit both on and off can't reach the engine: the later `off`
+ *  wins, as `AttributeChange`'s builders keep the halves apart (the dialog never sends one).
+ */
+export type AttributeChangeRequest = {
+  // Mode bits (`0o7777`) to turn on.
+  modeOn: number
+  // Mode bits to turn off.
+  modeOff: number
+  // macOS flags to turn on.
+  flagsOn: AttributeFlag[]
+  // macOS flags to turn off.
+  flagsOff: AttributeFlag[]
+  // DOS attributes to turn on.
+  dosOn: AttributeDos[]
+  // DOS attributes to turn off.
+  dosOff: AttributeDos[]
+  // `chmod X`: an execute bit turned on lands on folders, and on files that already have one.
+  smartExecute: boolean
+  // Also change what's inside the selected folders; `None` changes the selected items alone.
+  inside: AttributesInsideChoice | null
+}
+
+// A DOS attribute the dialog offers.
+export type AttributeDos =
+  // Read-only (files only: the engine never writes it on a folder).
+  | 'readOnly'
+  // Hidden.
+  | 'hidden'
+  // System.
+  | 'system'
+  // Archive.
+  | 'archive'
+
+// A macOS flag the dialog offers.
+export type AttributeFlag =
+  // Locked (`uchg`).
+  | 'locked'
+  // Hidden (`UF_HIDDEN`).
+  | 'hidden'
+
+/**
+ *  What a Change attributes operation left as it was, per typed reason, for the
+ *  done state to word ("You don't own 3 of these"). Typed counts, never a
+ *  sentence. Each count is ITEMS, except [`Self::other_drive`],
+ *  [`Self::unreadable`], and [`Self::unavailable`], which count the FOLDERS the
+ *  walk didn't enter (what's inside them was never listed).
+ *  `crates/cmdr-operations/src/attributes/DETAILS.md` § "Skips".
+ */
+export type AttributeSkips = {
+  // Items someone else owns (`EPERM` on an item wearing no lock).
+  notOwner: number
+  /**
+   *  Items whose own permissions or folder refused access (`EACCES`, or a
+   *  backend's refusal with no errno).
+   */
+  noAccess: number
+  /**
+   *  Items wearing a lock the change didn't clear (Locked, append-only), or a
+   *  system lock only an administrator clears.
+   */
+  locked: number
+  // Items on a volume that refused the write as read-only.
+  readOnlyVolume: number
+  // Links, never followed and never changed.
+  link: number
+  // Folders where another drive is mounted: never entered.
+  otherDrive: number
+  /**
+   *  Folders the walk couldn't list, even after their own change: what's
+   *  inside them stayed as it was.
+   */
+  unreadable: number
+  // Items gone, or replaced by another item, between the scan and their write.
+  vanished: number
+  /**
+   *  Items changed, but not exactly as asked: the filesystem kept some bits
+   *  (a kernel drops setgid on a group the owner isn't in). Their change is
+   *  journaled and undoable like any other.
+   */
+  notFullyApplied: number
+  /**
+   *  Folders on a filesystem where nothing can change (a FAT stick inside the
+   *  selection), selected items on one (beside items that can change), or items
+   *  the volume answered it doesn't support.
+   */
+  unavailable: number
+  // Items the volume refused for a reason none of the above names.
+  other: number
+}
+
+// "Also change what's inside": which items inside the selected folders take the change.
+export type AttributesInsideChoice =
+  // The files inside.
+  | 'files'
+  // The folders inside.
+  | 'folders'
+  // Both.
+  | 'both'
+
+// The Change attributes dialog's whole read of the selection (`get_attributes_summary`).
+export type AttributesOverview = {
+  // The attributes, read fresh from the volume.
+  attributes: AttributesSummary
+  // The items' owner, from the listing (read-only in the dialog).
+  owner: SharedName
+  // The items' group, from the listing (read-only in the dialog).
+  group: SharedName
+  /**
+   *  The item's name when the selection is one item, for the dialog's subtitle: its wire
+   *  spelling, as every `FileEntry.name` crosses (the frontend shows it through `shownName`).
+   */
+  onlyName: string | null
+}
+
+/**
+ *  The selected items' attributes, folded for the Change attributes dialog
+ *  ([`crate::Operations::attributes_summary`]). Counts and bit states cover the items a
+ *  change can reach: not the links, not an item that couldn't be read, not an item on a
+ *  filesystem where nothing can change.
+ */
+export type AttributesSummary = {
+  /**
+   *  Why nothing in the selection can change, when nothing can: the first item's reason.
+   *  `None` while anything can (or when every item is a link, which `links` says).
+   */
+  unavailable: AttributesUnavailable | null
+  // Files a change reaches.
+  files: number
+  // Folders a change reaches.
+  folders: number
+  // Links: counted, never changed, never followed.
+  links: number
+  // Items that couldn't be read (gone since the listing, or no access): left out.
+  unreadable: number
+  // Items on a filesystem where nothing can change, while others can: left as they are.
+  leftOut: number
+  // Why the first of `left_out` can't change.
+  leftOutReason: AttributesUnavailable | null
+  // Whether the mode can change on every item counted.
+  canChangeMode: boolean
+  // Whether macOS's Locked can change on every item counted.
+  canChangeLocked: boolean
+  // Whether macOS's Hidden flag can change on every item counted.
+  canChangeHidden: boolean
+  // Whether the four DOS attributes can change on every item counted.
+  canChangeDos: boolean
+  // The mode bits (`0o7777`) every item with a mode wears.
+  modeOn: number
+  // The mode bits some items wear and some don't.
+  modeMixed: number
+  // macOS's Locked (`uchg`).
+  locked: BitSummary
+  // macOS's Hidden flag (`UF_HIDDEN`), never the leading dot.
+  hidden: BitSummary
+  /**
+   *  The DOS read-only attribute, over FILES only (a folder's is Explorer's customization
+   *  marker and never changes). `None` when no file was counted.
+   */
+  dosReadOnly: BitSummary | null
+  // The DOS hidden attribute.
+  dosHidden: BitSummary
+  // The DOS system attribute.
+  dosSystem: BitSummary
+  // The DOS archive attribute.
+  dosArchive: BitSummary
+  // Some item has an access list (macOS ACL), which a change leaves as it is.
+  anyHasAcl: boolean
+  // Some item wears a system lock (`schg`, `sappnd`) only an administrator clears.
+  anySystemLocked: boolean
+  /**
+   *  A selected item is the person's home folder, or a folder holding it (`/`, `/Users`):
+   *  the dialog's caution before a change reaches everything inside.
+   */
+  homeFolder: HomeFolderRelation | null
+}
+
+// Why the dialog got no summary. Each is worded by the frontend.
+export type AttributesSummaryError =
+  /**
+   *  The pane's rows aren't the revision the rows were read at (`changed`: the press re-reads
+   *  them and asks again), or the listing closed (`gone`).
+   */
+  | {
+      type: 'listing'
+      // The listing's own refusal.
+      error: ListingLookupError
+    }
+  // The volume isn't there any more, or the engine isn't up yet.
+  | { type: 'volumeGone' }
+  // The reads took longer than the dialog waits.
+  | { type: 'timedOut' }
+  // The dialog closed (`cancel_attributes_summary`) before the reads ended.
+  | { type: 'cancelled' }
+  // The read's task ended without an answer (a panic, reported by the hook).
+  | {
+      type: 'internal'
+      // What the runtime said.
+      detail: string
+    }
+
+/**
+ *  Why a path offers no attribute change. Typed, so the frontend words each; it crosses IPC
+ *  inside an operation's refusal.
+ */
+export type AttributesUnavailable =
+  /**
+   *  The filesystem keeps no permissions (FAT and exFAT on Linux): its driver fakes one mode
+   *  for all. macOS offers Hidden there instead.
+   */
+  | 'noPermissionsOnThisFilesystem'
+  /**
+   *  A share reached through the OS's own mount (smbfs): connecting to it directly offers
+   *  what the server keeps.
+   */
+  | 'throughOsMount'
+  /**
+   *  The volume is mounted read-only (a disk image, the sealed system volume, NTFS on
+   *  macOS).
+   */
+  | 'readOnlyVolume'
+  // A filesystem type Cmdr doesn't know how attributes behave on.
+  | 'unknownFilesystem'
+  // This backend keeps nothing a person can change (WebDAV, S3, a phone, an archive).
+  | 'notSupportedHere'
+
 // Authentication mode detected for a host.
 export type AuthMode =
   // The server let an anonymous session list its shares.
@@ -8976,6 +9430,15 @@ export type BetaSignupResult =
    *  try-again. Covers a network failure, a non-2xx server response, or a missing-config 500.
    */
   | { kind: 'softFailure' }
+
+// One attribute over the selection: every item wears it, none does, or some do.
+export type BitSummary =
+  // Every item counted wears it.
+  | 'on'
+  // No item counted wears it (also when no item was counted).
+  | 'off'
+  // Some do, some don't.
+  | 'mixed'
 
 /**
  *  Diagnostic-safe event facts accepted by the breadcrumb buffer.
@@ -9244,6 +9707,49 @@ export type BundleWriteBlocker =
    *  whoever manages this Mac can update it.
    */
   | 'notWritableStandardUser'
+
+// What to find in the original bytes.
+export type ByteQuery =
+  // Hex digit pairs, whitespace anywhere between them: `50 4B 03 04` or `504B0304`.
+  | { kind: 'hex'; digits: string }
+  /**
+   *  Text, matched as the bytes it takes in the session's encoding. Off case-sensitive,
+   *  an ASCII letter matches either case; no other letter folds.
+   */
+  | { kind: 'text'; text: string; caseSensitive: boolean }
+
+// Why a query can't become a byte pattern. Typed so the frontend words it.
+export type ByteQueryProblem =
+  // Nothing to find (a hex query of only spaces, or empty text).
+  | { kind: 'empty' }
+  // A hex query with a digit left over: every byte takes two.
+  | { kind: 'oddDigitCount' }
+  // A hex query holding something other than a hex digit or whitespace.
+  | { kind: 'notHexDigit'; character: string }
+  // A character the session's encoding can't write, so no byte run could match it.
+  | { kind: 'unencodable'; character: string; encoding: FileEncoding }
+  // The pattern would be longer than `max_bytes`.
+  | { kind: 'tooLong'; maxBytes: number }
+
+// A byte search's progress, from `byte_search_poll`.
+export type ByteSearchPoll = {
+  status: SearchStatus
+  // The byte offsets of the matches found since the caller's `since_index`, ascending.
+  newOffsets: number[]
+  // Every match found so far, including the ones the caller already has.
+  totalMatchCount: number
+  totalBytes: number
+  bytesScanned: number
+  // True once the search kept `MAX_BYTE_SEARCH_MATCHES` offsets and stopped.
+  matchLimitReached: boolean
+}
+
+// How `byte_search_start` answered.
+export type ByteSearchStart =
+  // The search runs; every match is `pattern_length` bytes long.
+  | { kind: 'started'; patternLength: number }
+  // The query can't be searched for. No search runs (any earlier one was canceled).
+  | { kind: 'refused'; problem: ByteQueryProblem }
 
 // A share of a folder's bytes.
 export type ByteShare = {
@@ -9732,6 +10238,23 @@ export type CloudAiConsentWriteError =
   | { kind: 'storeUnavailable' }
   // `main.db` refused the write. `detail` is for logs only.
   | { kind: 'storeRefused'; detail: string }
+
+/**
+ *  A file its cloud provider downloads before Cmdr can read it, as the viewer's wait and a
+ *  pane's wait both say it: "Downloading {file_name} from {provider}" and its size. Facts, no
+ *  prose: the frontend words them.
+ */
+export type CloudDownload = {
+  // The downloading file's name: the archive's, for a folder or an entry inside one.
+  fileName: string
+  /**
+   *  Who holds it, as the person knows it ("OneDrive", "iCloud Drive"), or `None` where Cmdr
+   *  doesn't know the folder's provider.
+   */
+  provider: string | null
+  // Its size: how much downloads.
+  bytes: number
+}
 
 /**
  *  The Cmdr operation that put the item where it is, from Cmdr's own log.
@@ -11010,6 +11533,29 @@ export type DeadlineError =
 export type DedupCluster = {
   // The paths in this near-duplicate group (two or more).
   paths: string[]
+}
+
+/**
+ *  The delete dialog's input, read from one guarded backend row space: what the
+ *  delete acts on (`paths`, every selected row) and what the dialog shows (a
+ *  short `preview` plus counts over all of them).
+ */
+export type DeleteSelection = {
+  // Every selected row's full path, in selection order: exactly what the delete removes.
+  paths: string[]
+  // The first rows of `paths`, whole, at most the caller's `preview_limit`.
+  preview: FileEntry[]
+  // Rows the delete removes as one item: files, and links (even to a folder: only the link goes).
+  fileCount: number
+  // Rows the delete removes as a folder with everything in it.
+  folderCount: number
+  // How many of the rows are links.
+  symlinkCount: number
+  /**
+   *  Each row's size aligned with `paths` (a folder's drive-index total), or
+   *  `None` when any row has none: the trash pairs sizes with sources by position.
+   */
+  itemSizes: number[] | null
 }
 
 /**
@@ -13818,6 +14364,13 @@ export type Identity = {
   hardLinks: number | null
   // Where a symlink points, as written. `None`: it isn't a symlink.
   symlinkTarget: ItemText | null
+  /**
+   *  Its permission bits (`0o7777`: read, write, and execute for its owner, its
+   *  group, and everyone else, plus setuid, setgid, and sticky), read without
+   *  following a link. `None`: the volume keeps no mode (Windows, a phone, a
+   *  bucket). The card's Permissions line; ❌ never sent to a model.
+   */
+  mode: number | null
 }
 
 /**
@@ -15330,13 +15883,26 @@ export type ListingErrorReason =
       path: string
     }
   /**
-   *  `VolumeError::NestedArchive`: the folder is an archive inside another
-   *  archive, which Cmdr can't open yet.
+   *  `VolumeError::NestedArchive`: the folder is an archive nested deeper
+   *  than Cmdr browses, or one this host has no room to unpack.
    */
   | {
       reason: 'nestedArchive'
       // The path the failure was about.
       path: string
+    }
+  /**
+   *  `VolumeError::NestedArchiveTooLarge`: the folder is an archive inside
+   *  another archive, too large to unpack for browsing.
+   */
+  | {
+      reason: 'nestedArchiveTooLarge'
+      // The inner archive's path.
+      path: string
+      // Its size in bytes (at least the budget, when it declared none).
+      size: number
+      // The most the unpacking budget had left, in bytes.
+      cap: number
     }
   /**
    *  `VolumeError::MissingArchivePart`: a multi-part archive (a RAR set)
@@ -15738,17 +16304,28 @@ export type ListingPhase =
    *  needs first. Counts the repo's index files and their bytes, read so far
    *  and in all.
    */
-  {
-    kind: 'loadingIndex'
-    // Bytes of index files read so far.
-    doneBytes: number
-    // The index files' sizes, summed.
-    totalBytes: number
-    // Index files read so far.
-    doneFiles: number
-    // Index files in the repo.
-    totalFiles: number
-  }
+  | {
+      kind: 'loadingIndex'
+      // Bytes of index files read so far.
+      doneBytes: number
+      // The index files' sizes, summed.
+      totalBytes: number
+      // Index files read so far.
+      doneFiles: number
+      // Index files in the repo.
+      totalFiles: number
+    }
+  /**
+   *  Unpacking an archive that sits inside another archive to a local copy,
+   *  which it needs before it can be listed.
+   */
+  | {
+      kind: 'unpackingArchive'
+      // Bytes unpacked so far.
+      doneBytes: number
+      // The archive's size, when the outer archive records it.
+      totalBytes: number | null
+    }
 
 // Progress event payload
 export type ListingProgressEvent = {
@@ -15791,6 +16368,12 @@ export type ListingStalledEvent = {
   listingId: string
   // What the folder lives on, which picks the screen's wording (`stalled_on.rs`).
   stalledOn: StalledOn
+  /**
+   *  The cloud-only file the listing waits on while its provider downloads it (an
+   *  archive's own file), which the screen says instead: nothing is stuck
+   *  (getcmdr/cmdr#1934). `None` for every other stall.
+   */
+  cloudDownload: CloudDownload | null
 }
 
 /**
@@ -15811,15 +16394,15 @@ export type ListingStats = {
   totalPhysicalSize: number
   // Total of each row's "smart" size.
   totalSmartSize: number
-  // Present only if `selected_indices` was provided.
+  // Present only if a selection was given.
   selectedFiles: number | null
-  // Present only if `selected_indices` was provided.
+  // Present only if a selection was given.
   selectedDirs: number | null
-  // Content size of the selected rows. Present only if `selected_indices` was provided.
+  // Content size of the selected rows. Present only if a selection was given.
   selectedSize: number | null
-  // On-disk size of the selected rows. Present only if `selected_indices` was provided.
+  // On-disk size of the selected rows. Present only if a selection was given.
   selectedPhysicalSize: number | null
-  // "Smart" size of the selected rows. Present only if `selected_indices` was provided.
+  // "Smart" size of the selected rows. Present only if a selection was given.
   selectedSmartSize: number | null
 }
 
@@ -17864,6 +18447,14 @@ export type MutationReply =
       type: 'stillRunning'
       // Names this one mutation on the settle event.
       pendingId: string
+      /**
+       *  The queue operation the work runs as, when it runs as one the
+       *  caller named: its `write-progress` says what it's waiting on, and a
+       *  cancel by this id stops a wait for a dropped share. An operation that
+       *  never registers (the work routed to a managed op of its own, or
+       *  ended before it started one) never speaks under it.
+       */
+      operationId: string | null
     }
 
 /**
@@ -18321,6 +18912,12 @@ export type NotRollbackableReason =
    *  recorded destinations aren't where the files landed.
    */
   | 'stagedConflictResolved'
+  /**
+   *  A trash whose in-trash location the OS didn't report (Linux's XDG
+   *  trash when the layout doesn't show it unambiguously), so there's
+   *  nowhere recorded to restore it from.
+   */
+  | 'trashLocationUnknown'
 
 // Whether the OS will show Cmdr's notifications.
 export type NotificationPermission =
@@ -18369,6 +18966,12 @@ export type OpKind =
    *  tag value before and after, so the undo writes the prior one back.
    */
   | 'tag'
+  /**
+   *  Attributes changed on a set of items (mode, macOS Locked and Hidden, DOS
+   *  attributes). Each row carries the item's values before and the ones the write
+   *  left, so the undo writes the prior ones back.
+   */
+  | 'attributes'
 
 /**
  *  Which of a group's ops the user kept, in whichever form is SMALL: a review that turned a few
@@ -19289,6 +19892,16 @@ export type PaneContextMenuFacts = {
    *  fold reads it. ❗ The command still checks; this only spares a dead item.
    */
   canShareLink: boolean
+  /**
+   *  Whether "Open in new tab" appears on a folder row: the right-click landed in a pane whose
+   *  folder rows a tab can show (not the Servers list, not the Search dialog).
+   */
+  canOpenInNewTab: boolean
+  /**
+   *  Whether "Change attributes…" appears: the row's volume can change attributes, and the row
+   *  isn't one a route serves. ❗ The start still checks; this only spares a dead item.
+   */
+  canChangeAttributes: boolean
 }
 
 /**
@@ -19381,6 +19994,29 @@ export type PaneListing =
   // The pane shows an error screen for this folder (`recentErrors` says why).
   | 'error'
 
+// Which rows of a pane are selected, in the sender's row numbers (see the module doc).
+export type PaneSelection =
+  // Exactly these rows.
+  | {
+      kind: 'rows'
+      // The selected rows; ascending and unique once `normalized`.
+      indices: number[]
+    }
+  /**
+   *  Every row in `[start, end)` except `except`: the frontend's "all except" shape (⌘A,
+   *  then some rows deselected). `except` is ascending, unique, and inside the range once
+   *  `normalized`.
+   */
+  | {
+      kind: 'range'
+      // The range's first row.
+      start: number
+      // One past the range's last row.
+      end: number
+      // The rows in the range that aren't selected.
+      except: number[]
+    }
+
 // Which pane a header menu was opened over.
 export type PaneSide = 'left' | 'right'
 
@@ -19393,7 +20029,8 @@ export type PaneState = {
   // 0-based.
   cursorIndex: number
   viewMode: string
-  selectedIndices?: number[]
+  // The selected rows, in the shape the frontend found shorter (`cmdr_listing::PaneSelection`).
+  selection?: PaneSelection
   sortField?: string
   sortOrder?: string
   /**
@@ -19731,6 +20368,11 @@ export type PlatformCapabilities = {
   quickLook: boolean
   // The OS's own Get Info panel for a file (`file.getInfo`).
   getInfo: boolean
+  /**
+   *  Asking Finder to trash what a cloud drive refused Cmdr ("Ask Finder to delete" and its
+   *  Settings > Advanced switch, cmdr-reports#164).
+   */
+  askFinderToTrash: boolean
   // "Open terminal here": the known-terminals table, the F9 slot, and the Terminal settings card.
   openTerminalHere: boolean
   // Picking the app F4 opens files in (the Text editor settings card and its first-use hint).
@@ -19766,6 +20408,11 @@ export type PlatformCapabilities = {
   revealHandler: boolean
   // The offer to keep Cmdr in the Dock.
   dockPin: boolean
+  /**
+   *  Cmdr can switch the keyboard's live F-key mode while it's active (the setting and its
+   *  one-time prompt, `fkey_mode/`).
+   */
+  standardFunctionKeys: boolean
   // Installing the `cmdr` terminal command (`app.toggleCliCommand`).
   cliCommand: boolean
   /**
@@ -20081,9 +20728,11 @@ export type PromiseDropStarted = {
  *  user message, AND across IPC as a display block. So a field rename here is a change to data
  *  already on disk, not a refactor.
  *
- *  ❌ **No rationale, no filenames, no op paths.** A decision line goes into the agent's memory
- *  ring, which reaches every later thread; the group's own display text (a path or a
- *  pattern the user already saw) plus a count is the whole of what a lesson needs.
+ *  ❌ **No rationale and no full op paths.** A decision line goes into the agent's memory ring,
+ *  which reaches every later thread and is capped at a few KB, so it carries the group's display
+ *  text, a count, the first few file NAMES ([`DECISION_FILES_MAX`], so the next run can tell which
+ *  file a lesson was about), and the user's own reason when they gave one. Both of the last two
+ *  are written by the user or the disk, never by us: [`ProposalDecision::render`] quotes them.
  */
 export type ProposalDecision = {
   verb: ProposalVerb
@@ -20097,6 +20746,17 @@ export type ProposalDecision = {
    *  too, so a line written before servers could be proposed still reads.
    */
   protocol?: DraftProtocol | null
+  /**
+   *  The names (not paths) of the first few files the group named, at most
+   *  [`DECISION_FILES_MAX`], each at most [`DECISION_FILE_NAME_MAX_CHARS`]. `ops` says how many
+   *  there were in all. Empty for a server group, and on a line stored before names were kept.
+   */
+  files?: string[]
+  /**
+   *  What the user typed when they turned the group down ("Reject with reason…"), already
+   *  capped (`agent::outcomes::RejectReason`). User text: rendered quoted, as data.
+   */
+  reason?: string | null
 }
 
 /**
@@ -21167,10 +21827,11 @@ export type ResortResult = {
    */
   newCursorIndex: number | null
   /**
-   *  New indices of previously selected files after re-sorting.
-   *  None if no selected_indices were provided.
+   *  Where the previously selected rows landed, in the shorter shape
+   *  (`PaneSelection::compact`): ⌘A plus a deselection comes back as a range and one
+   *  exception. None if no selection was passed.
    */
-  newSelectedIndices: number[] | null
+  newSelection: PaneSelection | null
   /**
    *  The column the rows are ordered by: the requested one, or Modified when
    *  it's a date the listing's volume doesn't record. The requested column is
@@ -21636,6 +22297,12 @@ export type RollbackSupport =
    *  copies, what it set aside), each as the ordinary operation it journaled.
    */
   | 'synchronize'
+  /**
+   *  A change of attributes: a cancel stops before the next item and keeps what
+   *  changed so far. History undoes it, each item back to exactly what it wore,
+   *  so there's no in-flight rollback to offer.
+   */
+  | 'attributeChange'
 
 // Why a volume's root moved, which decides where a path inside the old root goes.
 export type RootChangeKind =
@@ -22547,35 +23214,6 @@ export type ScanPreviewStartResult = {
   previewId: string
 }
 
-/**
- *  Cached scan-preview totals, returned by `check_scan_preview_status` when the
- *  scan has already completed. Lets the FE recover from a race where events
- *  fired between IPC dispatch and listener registration (the watcher-backed
- *  oracle can finish a scan in ~5 ms, so the FE sometimes registers its
- *  listeners too late and never sees the progress/complete events).
- */
-export type ScanPreviewTotals = {
-  filesTotal: number
-  dirsTotal: number
-  bytesTotal: number
-  /**
-   *  `du`-equivalent source footprint (hardlinks counted once). See
-   *  `ScanPreviewCompleteEvent::dedup_bytes_total`.
-   */
-  dedupBytesTotal: number
-  /**
-   *  Estimated compressed size, mirroring
-   *  `ScanPreviewCompleteEvent::estimated_compressed_bytes`, so the recovery
-   *  path (`check_scan_preview_status`) hydrates the estimate too when the FE
-   *  missed the complete event. `None` for non-compress or remote scans.
-   */
-  estimatedCompressedBytes?: CompressedSizeEstimate | null
-  // Mirrors `ScanPreviewCompleteEvent::name_portability`.
-  namePortability?: NamePortabilityTally | null
-  // Mirrors `ScanPreviewCompleteEvent::unknown_length_files`.
-  unknownLengthFiles?: number
-}
-
 // Progress event during scanning phase (emitted in dry-run mode).
 export type ScanProgressEvent = {
   operationId: string
@@ -23247,7 +23885,14 @@ export type SelectedRows =
    *  pane applied them in: a watcher insert renumbers rows, and the old numbers
    *  would hand a service the neighbor.
    */
-  | { kind: 'listing'; listingId: string; indices: number[]; includeHidden: boolean; sequence: number }
+  | {
+      kind: 'listing'
+      listingId: string
+      // Backend rows, in the shape the frontend found shorter (`toBackendSelection`).
+      selection: PaneSelection
+      includeHidden: boolean
+      sequence: number
+    }
   /**
    *  Paths by value. The search-results snapshot keeps its rows in the frontend
    *  and has no cached listing to index into.
@@ -23387,6 +24032,58 @@ export type SendFeedbackResult =
 
 export type SendResult = {
   id: string
+}
+
+// What looking for a remembered app found, for Settings.
+export type SendToAppStatus =
+  // Its bundle id or its saved path finds it, at `path`.
+  | { kind: 'found'; path: string }
+  // Neither its bundle id nor its saved path finds it (uninstalled, moved, or its disk is gone).
+  | { kind: 'notFound' }
+  /**
+   *  The lookup didn't answer in time (an app saved on a disk that isn't responding), or another
+   *  was still running. When it lands, `send-to-changed` brings the checked list.
+   */
+  | { kind: 'notCheckedYet' }
+
+/**
+ *  `send-to-changed`: the list changed (a menu pick, a removal in Settings), so every window
+ *  showing it reads this one, unless it already has a later revision.
+ */
+export type SendToChanged = {
+  // The list as of this change, as `send_to_list` answers it.
+  list: SendToList
+}
+
+// The whole list as of one revision: what `send_to_list` and `send_to_remove` answer.
+export type SendToList = {
+  /**
+   *  Counts the list's changes this session. An answer and an event can arrive in either
+   *  order, so a window keeps the list with the highest revision it has seen.
+   */
+  revision: number
+  /**
+   *  Counts the lists built this session. Two at the same revision can differ in what the
+   *  lookup knew (a late lookup's list corrects "not checked yet"), so of those a window keeps
+   *  the higher `seq`.
+   */
+  seq: number
+  // Every entry, most recently used first.
+  apps: SendToView[]
+}
+
+// Why changing the list was refused. Nothing is written.
+export type SendToRefusal =
+  // The app isn't in the list (already removed, from another click or window).
+  { kind: 'notListed' }
+
+// An entry as Settings shows it.
+export type SendToView = {
+  app: RuleApp
+  // Whether the app was found, and where.
+  status: SendToAppStatus
+  // The app's icon as a WebP data URL, when it's found and has one.
+  icon: string | null
 }
 
 /**
@@ -24052,6 +24749,15 @@ export type SftpUnattendedReconnect =
    */
   | 'rung_cannot'
 
+// What Enter does with an `.exe` after the probe.
+export type SfxProbeAnswer =
+  // A RAR archive follows the stub: browse the path as the archive.
+  | 'archive'
+  // A plain program (or the probe timed out or couldn't read it): launch it as ever.
+  | 'program'
+  // The person pressed Esc: do nothing.
+  | 'cancelled'
+
 // Information about a discovered share.
 export type ShareInfo = {
   // The share name as the server spells it (`archive`, never `//nas/archive`).
@@ -24250,6 +24956,19 @@ export type ShareParent = {
   // The share's own choice, or `None` while it follows the default.
   showParentRow: boolean | null
 }
+
+// One name over the selection: the owner (or group) every item shares, or not.
+export type SharedName =
+  // Every item has this one.
+  | {
+      kind: 'one'
+      // The owner's or group's name.
+      name: string
+    }
+  // The items differ.
+  | { kind: 'mixed' }
+  // The volume names none (an SMB share, a phone).
+  | { kind: 'unknown' }
 
 /**
  *  `show-search-result-in-folder`: a snapshot context-menu click. The primary
@@ -24582,7 +25301,7 @@ export type SkipReason =
    *  A synchronize run left the item alone because its DESTINATION isn't what the
    *  person reviewed: something appeared where nothing was, or the file there changed
    *  or became a folder (`cmdr_operations`' target binding). Only a sync's
-   *  `write-source-item-done` carries it; no rollback stores it.
+   *  `source_item_done` carries it; no rollback stores it.
    */
   | 'targetChanged'
 
@@ -24620,6 +25339,8 @@ export type SlowOperation =
   | 'tag'
   // A Synchronize folders run.
   | 'sync'
+  // A change of attributes (mode, flags, DOS).
+  | 'attributes'
 
 // Which side a stalled transfer is waiting on, from the backend's own classification.
 export type SlowWaitingOn = 'destination' | 'source' | 'unknown'
@@ -24811,6 +25532,26 @@ export type SortOrder =
   | 'ascending'
   // High to low.
   | 'descending'
+
+/**
+ *  One top-level source item a [`WriteSourceItemsDoneEvent`] reports: a
+ *  [`WriteSourceItemDoneEvent`] without the operation id the batch carries once.
+ *  Each field means exactly what it means there; read `source_removed`'s warnings
+ *  on [`WriteSourceItemDoneEvent::source_removed`].
+ */
+export type SourceItemDone = {
+  sourcePath: string
+  /**
+   *  Whether `source_path` is GONE from its original location now. Not "is
+   *  this a move or a delete" (a cross-FS move's staging pass reports `false`),
+   *  and not implied by `outcome` (a source skipped because it vanished reports
+   *  `skipped` AND `true`): anything acting on a vanished file reads this flag.
+   */
+  sourceRemoved: boolean
+  outcome: SourceItemOutcome
+  // Why a `skipped` item was left alone, when the engine knows a typed reason.
+  skipReason: SkipReason | null
+}
 
 // Input type for source item information (used by `scan_volume_for_conflicts`).
 export type SourceItemInput = {
@@ -25189,6 +25930,8 @@ export type StateFile =
   | 'sync_last_settings'
   // `open-with-rules.json`: which app Cmdr opens each extension in.
   | 'open_with_rules'
+  // `send-to-apps.json`: the apps "Open with" remembers for folders (its "Send to" list).
+  | 'send_to_apps'
   // `usage.json`, the days Cmdr was opened on.
   | 'launch_days'
   // `s3_known_places.json`: saved S3 accounts and bucket places.
@@ -27099,9 +27842,11 @@ export type TrashRefusalKind =
   | 'ownedByAnotherUser'
   /**
    *  A permission refusal where the item and its folder are fine but the Trash
-   *  the item would land in takes no writes from us (`access(W_OK)` on
-   *  `trash_dir_for_path`), as after a migration leaves `~/.Trash` owned by
-   *  someone else. A permanent delete still works, since it never touches the Trash.
+   *  the item would land in EXISTS and refuses writes from us with `EACCES` or
+   *  `EPERM` (`access(W_OK)` on `trash_dir_for_path`), as after a migration leaves
+   *  `~/.Trash` owned by someone else. ❌ Never a missing Trash folder (errno 2): a
+   *  File Provider names one that doesn't exist (cmdr-reports#164). A permanent
+   *  delete still works, since it never touches the Trash.
    */
   | 'trashNotWritable'
   /**
@@ -27118,6 +27863,21 @@ export type TrashRefusalKind =
    *  permission-adjacent rather than as a fact about the disk.
    */
   | 'noTrashForVolume'
+  /**
+   *  A permission-shaped refusal (or a missing trash) for an item strictly inside a
+   *  known cloud drive (`~/Library/CloudStorage/<domain>/`), after every in-process
+   *  route was tried. macOS's File Provider daemon refuses `trashItemAtURL` from an
+   *  app that didn't create the item (cmdr-reports#164), so this is a fact about the
+   *  cloud drive, ❌ never about the item's permissions or the Trash folder. Finder
+   *  can still take it, which the dialog offers.
+   */
+  | 'cloudDriveRefused'
+  /**
+   *  The person turned off Cmdr's control of Finder (System Settings > Privacy &
+   *  Security > Automation), so the Finder route never got to try. Only a batch that
+   *  asked Finder reports it.
+   */
+  | 'finderNotAllowed'
   // Anything else, including every Linux refusal.
   | 'other'
 
@@ -27142,6 +27902,13 @@ export type TrashRefusedItems = {
    *  `strongest_refusal` the all-refused error reports.
    */
   reason: TrashRefusalKind
+  /**
+   *  The refused items Finder may still take, as wire paths: the same list
+   *  `WriteOperationError::TrashRefused::finder_may_trash` carries. Paths, ❌ not
+   *  the batch's sources: what the trash DID take is gone, and asking Finder
+   *  about it would read as "already gone".
+   */
+  finderMayTrash?: string[]
 }
 
 /**
@@ -28057,6 +28824,15 @@ export type UsbSpeed =
   // USB 3.2 Gen 2 / formerly USB 3.1 Gen 2 (10 Gbit/s).
   | 'super_plus'
 
+// The person's own F-key mode, for the one-time prompt: what they have outside Cmdr.
+export type UsersFunctionKeyMode =
+  // The F-row sends media keys: the prompt has something to offer.
+  | 'media'
+  // The F-row already sends F1–F12.
+  | 'standard'
+  // No answer: another OS, a mode Cmdr doesn't know, or a worker that didn't reply.
+  | 'unknown'
+
 /**
  *  Validation error types for filename and path checks: what a destination
  *  REFUSES. A name it takes but won't keep portable is a
@@ -28280,6 +29056,21 @@ export type ViewerBarInputs = {
    *  the `appearance.menuBar` setting. Its pick runs `view.toggleMenuBar`, as the main bar's does.
    */
   showMenuBar: boolean
+}
+
+/**
+ *  `viewer-cloud-download`: the file a viewer opens is only in the cloud (a File Provider
+ *  stub, a Windows online-only placeholder), or sits inside an archive whose file is, so the
+ *  open waits, with no deadline, while its provider downloads it. Emitted once, to the window
+ *  that asked, as the wait starts. The provider reports no bytes Cmdr could count, so there's
+ *  no progress beside it, only the file's size.
+ */
+export type ViewerCloudDownload = {
+  /**
+   *  What downloads, from whom, and how big it is: the same facts a pane's
+   *  `listing-stalled` carries, so both say it alike.
+   */
+  download: CloudDownload
 }
 
 /**
@@ -28619,6 +29410,12 @@ export type VolumeCapabilities = {
    *  ask.
    */
   canStoreXattrs: boolean
+  /**
+   *  "Change attributes" can run here, because the backend can change modes, flags, or
+   *  DOS attributes (`Volume::supports_attribute_changes`). What the command and the
+   *  context menu row ask; what one folder offers is asked per path.
+   */
+  canChangeAttributes: boolean
 }
 
 /**
@@ -28940,16 +29737,41 @@ export type VolumeError =
    */
   | { type: 'notADirectory'; data: string }
   /**
-   *  The path goes into an archive that sits inside another archive, which
-   *  Cmdr can't browse yet (getcmdr/cmdr#1549). Carries the inner archive's
-   *  path.
+   *  The path goes into an archive Cmdr doesn't browse where it sits: one
+   *  nested deeper than [`MAX_ARCHIVE_NESTING`](crate::archive_format::MAX_ARCHIVE_NESTING)
+   *  levels, or one inside another archive on a host with no room to unpack
+   *  it (the browser build, a tool). Carries that archive's path.
    *
    *  ❌ Never [`NotFound`](Self::NotFound): the archive is right there, and the
    *  frontend reads `NotFound` as "this folder was deleted". An archive volume
    *  raises it for a listing that reaches into one of its own archive-named
-   *  files.
+   *  files it can't open.
    */
   | { type: 'nestedArchive'; data: string }
+  /**
+   *  An archive inside another archive is too large to unpack for browsing:
+   *  its local copy would take more than the host's budget has left
+   *  ([`ScratchSpace`](super::host::scratch::ScratchSpace)). Refused before a
+   *  byte is written when the outer archive declares the size, or as the copy
+   *  reaches the budget when it lies.
+   *
+   *  A fact about the size, ❌ never a transport fault; the person can still
+   *  copy the archive out and open it there.
+   */
+  | {
+      type: 'nestedArchiveTooLarge'
+      data: {
+        // The inner archive's path.
+        path: string
+        /**
+         *  Its size: the declared one, or at least the budget when it declared
+         *  none or lied.
+         */
+        size: number
+        // The most the budget had left.
+        cap: number
+      }
+    }
   /**
    *  A later part of a multi-part archive (a RAR set's `name.part2.rar`, or
    *  `name.r00`) isn't beside the first one, so the archive can't be listed
@@ -29440,6 +30262,11 @@ export type VolumeScanError =
    *  cancelled: the deadline bounds the dialog's wait, not the scan.
    */
   | { type: 'timedOut' }
+  /**
+   *  The dialog stopped the check (it closed, or its target changed), so
+   *  nobody wants the answer (`Operations::cancel_conflict_check`).
+   */
+  | { type: 'cancelled' }
   // The scan task panicked, so no answer is coming.
   | {
       type: 'unexpected'
@@ -29846,6 +30673,12 @@ export type WriteCompleteEvent = {
    *  the ordinary case, means every item was there. See [`AlreadyGone`].
    */
   alreadyGone?: AlreadyGone | null
+  /**
+   *  What a Change attributes operation couldn't change, counted per typed reason.
+   *  `None`, the ordinary case and every other operation's, means it skipped
+   *  nothing. See [`AttributeSkips`].
+   */
+  attributeSkips?: AttributeSkips | null
 }
 
 // Conflict event payload (emitted when Stop mode encounters a conflict).
@@ -30028,6 +30861,13 @@ export type WriteOperationConfig = {
    *  out of its destination. See `cmdr_fs::os_junk_files`.
    */
   osJunkFiles?: OsJunkFiles
+  /**
+   *  Trash only: whether a cloud-drive item every in-process route refused may go
+   *  through Finder (`delete/trash/platform/macos/finder.rs`). On from the person's
+   *  "Ask Finder to delete" click, or their "Always do this" setting; off for
+   *  everything else, so macOS's one-time automation prompt never comes as a surprise.
+   */
+  askFinderToTrash?: boolean
 }
 
 // Errors that can occur during write operations.
@@ -30304,6 +31144,13 @@ export type WriteOperationError =
    *  can't tell read-only from no permission says `Unexplained`.
    */
   | { type: 'destination_not_writable'; path: string; reason: UnwritableReason }
+  /**
+   *  A Change attributes start named an item where nothing can change
+   *  (`Volume::attribute_model_at` said `Unavailable`): FAT, an OS-mounted share,
+   *  a read-only volume, a backend that keeps no attributes, an archive.
+   *  Refused before anything is read or written. `path` is that item.
+   */
+  | { type: 'attributes_unavailable'; path: string; reason: AttributesUnavailable }
   // File is locked (macOS immutable flag, "Operation not permitted" on delete).
   | { type: 'file_locked'; path: string }
   // Volume doesn't support trash (network mounts, FAT, etc.).
@@ -30624,12 +31471,24 @@ export type WriteOperationError =
        *  answer. Read at refusal time, when the item is still there to stat.
        */
       onlineOnly?: boolean
+      /**
+       *  The refused items Finder may still take (`CloudDriveRefused` ones, from a
+       *  batch that didn't ask Finder yet), as wire paths. The dialog's "Ask Finder
+       *  to delete" trashes exactly these, so it never retries an item that's gone.
+       */
+      finderMayTrash?: string[]
     }
   // Catch-all for genuinely unexpected IO errors.
   | { type: 'io_error'; path: string; message: string }
 
 // Phase of the operation (for progress reporting).
 export type WriteOperationPhase =
+  /**
+   *  Checking the top-level sources once before any work (`preflight.rs`): each
+   *  one's existence, kind, device, and Locked flags. `files_done` / `files_total`
+   *  count the sources checked of all of them; no bytes.
+   */
+  | 'preparing'
   // Scanning source files to calculate total size
   | 'scanning'
   // Copying files (for copy and cross-filesystem move)
@@ -30665,6 +31524,18 @@ export type WriteOperationPhase =
    *  done. See `transfer/CLAUDE.md` § "Durability".
    */
   | 'flushing'
+  /**
+   *  The one volume call of an instant op (a rename, a new folder, a new
+   *  file). Only ever on the events that say it's waiting for its volume to
+   *  come back, and that the wait is over (`instant_outage.rs`). Both totals
+   *  are zero: there's nothing to count.
+   */
+  | 'instant_change'
+  /**
+   *  Changing items' attributes. `files_done` / `files_total` count ITEMS,
+   *  folders included; both byte counts are zero.
+   */
+  | 'changing_attributes'
 
 // Result of starting a write operation.
 export type WriteOperationStartResult = {
@@ -30683,14 +31554,18 @@ export type WriteOperationStartResult = {
  *
  *  `ArchiveEdit` is the zip-mutation op (add / delete / rename / mkdir / mkfile
  *  inside a `.zip`, and copy/move INTO one), while `Compress` identifies a fresh
- *  archive built from selected sources. Both are O(archive) temp+rename rewrites
- *  that flow through `spawn_managed` with a real progress bar and the parent
+ *  archive built from selected sources. Both are temp+rename writes (an add to
+ *  an existing zip rewrites only its tail) that flow through `spawn_managed` with a real progress bar and the parent
  *  drive's lane, NOT the instant path (a rewrite is not a metadata syscall).
  *
  *  `Sync` is a synchronize run between two folders (`synchronize/`): one managed op over
  *  both volumes' lanes whose items are copies, deletes, trashes, and set-asides.
  *  It journals no row of its own; each kind of work it does journals as the
  *  ordinary operation it is (DETAILS § "Synchronize").
+ *
+ *  `Attributes` changes items' mode, macOS Locked and Hidden, or DOS attributes in place,
+ *  recursively if asked: a managed op (a tree can take minutes) that moves no bytes, and
+ *  journals each item it changed with the values before and after.
  */
 export type WriteOperationType =
   | 'copy'
@@ -30704,6 +31579,7 @@ export type WriteOperationType =
   | 'compress'
   | 'tag'
   | 'sync'
+  | 'attributes'
 
 /**
  *  Progress event payload for write operations.
@@ -30821,42 +31697,16 @@ export type WriteSettledEvent = {
 }
 
 /**
- *  Emitted when a top-level source item is FINISHED WITH, whichever way it ended:
- *  carried out, deliberately skipped, or failed. So this is the per-path OUTCOME
- *  stream, not a restatement of intent, and it costs one event per top-level item
- *  rather than one list per operation. An item the operation never reached before a
- *  cancel still emits nothing — nothing was decided about it.
- *
- *  The frontend uses it for gradual deselection during an operation, and
- *  `source_removed` additionally drives the search-snapshot purge
- *  (`#lib/search/snapshot-purge.ts`). Why the outcome rides on this event rather
- *  than a sibling one, and where each non-`Done` verdict comes from: `DETAILS.md`
- *  § "Per-source outcomes".
+ *  The [`WriteSourceItemDoneEvent`]s one operation emitted in a short window,
+ *  in order: what reaches the frontend (`write-source-items-done`). The app's
+ *  sink gathers them (`operations_host/source_item_batch.rs`), so a 200,000-item
+ *  move sends a few thousand events instead of 200,000 (#1968). A consumer handles
+ *  every item of a batch, the way it handled one event per item.
  */
-export type WriteSourceItemDoneEvent = {
+export type WriteSourceItemsDoneEvent = {
   operationId: string
-  sourcePath: string
-  /**
-   *  Whether `source_path` is GONE from its original location now.
-   *
-   *  ⚠️ Not "is this a move or a delete": a cross-FS move emits once when the
-   *  item finishes STAGING (the source is still there, and a Skip in the
-   *  rename phase may mean it stays) and again when the source-delete phase
-   *  removes it. Anything that acts on a vanished file must read this flag,
-   *  not infer removal from the operation type. ⚠️ Nor is it implied by
-   *  `outcome`: a source skipped because it vanished under us reports
-   *  `Skipped` AND `source_removed: true`.
-   */
-  sourceRemoved: boolean
-  // How the item ended. See [`SourceItemOutcome`].
-  outcome: SourceItemOutcome
-  /**
-   *  Why a `Skipped` item was left alone, when the engine knows a typed reason:
-   *  a reviewed batch's re-check right before acting (a source that drifted, a
-   *  destination that changed). `None` for every other outcome, and for a skip
-   *  whose reason isn't recorded (a conflict policy's Skip).
-   */
-  skipReason: SkipReason | null
+  // At least one, in the order the operation finished them.
+  items: SourceItemDone[]
 }
 
 /**

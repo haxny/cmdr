@@ -24,18 +24,22 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 
+pub use attributes::AttributeWriteLie;
 pub use device::InMemoryContent;
 use device::{Bandwidth, Yielder};
 use keys::{join_tail, listed_row, row_text, shown, slash};
+pub use random_reader::RandomReaderLog;
 use std::sync::atomic::{AtomicU64, Ordering};
 pub use subtree_totals::{HeldAt, SubtreeTotals};
 
+mod attributes;
 mod carry_on;
 mod device;
 mod imports;
 mod keys;
 mod links;
 mod panes;
+mod random_reader;
 mod scan;
 mod server;
 mod subtree_totals;
@@ -63,6 +67,8 @@ struct InMemoryEntry {
     /// `Some` for a symlink: what [`Volume::read_link_target`] answers, stored
     /// as given.
     link_target: Option<PathBuf>,
+    /// The DOS attributes it wears (`Volume::read_attributes`).
+    dos: crate::metadata::DosAttributes,
 }
 
 impl InMemoryEntry {
@@ -76,6 +82,7 @@ impl InMemoryEntry {
             extra: CarriedMetadata::default(),
             node: NEXT_NODE.fetch_add(1, Ordering::Relaxed),
             link_target: None,
+            dos: crate::metadata::DosAttributes::NONE,
         }
     }
 
@@ -137,6 +144,9 @@ pub struct InMemoryVolume {
     /// What [`Volume::read_range`] fails with instead of reading. Default `None`
     /// (positioned reads work). Set via [`Self::with_read_range_failing`].
     read_range_failure: Option<VolumeError>,
+    /// What [`Volume::open_random_reader`] hands out: `None` (the default)
+    /// answers `NotSupported`. Set via [`Self::with_random_readers`].
+    random_readers: Option<Arc<random_reader::RandomReaders>>,
     /// When `true`, [`Volume::create_directory_errors_on_existing_dir`] reports
     /// `false`, modeling a backend that ALLOWS same-name sibling objects (MTP).
     /// The remote-archive-edit swap uses that flag to pick delete-then-rename over
@@ -221,6 +231,8 @@ pub struct InMemoryVolume {
     renames_by_copy: bool,
     /// The server knobs' answers, all off by default (`in_memory/server.rs`).
     server: server::ServerAnswers,
+    /// The "Change attributes" knobs, all off by default (`in_memory/attributes.rs`).
+    attributes: attributes::AttributeAnswers,
     /// What [`Volume::can_hold_links`] reports, and whether
     /// [`Volume::create_symlink`] makes one. Default `false`, a store with no
     /// links. Set via [`Self::with_links`].
@@ -301,6 +313,7 @@ impl InMemoryVolume {
             routes_over_a_parent: false,
             read_range_log: std::sync::Mutex::new(Vec::new()),
             read_range_failure: None,
+            random_readers: None,
             sibling_duplicates_allowed: false,
             held_folders_only: false,
             delete_fails: false,
@@ -322,6 +335,7 @@ impl InMemoryVolume {
             cut_off_writes_land_late: false,
             renames_by_copy: false,
             server: server::ServerAnswers::default(),
+            attributes: attributes::AttributeAnswers::default(),
             holds_links: false,
             refuses_links: false,
             delete_batches: std::sync::Mutex::new(Vec::new()),

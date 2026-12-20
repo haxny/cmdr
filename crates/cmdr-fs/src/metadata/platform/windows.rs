@@ -22,11 +22,15 @@ use windows_sys::Win32::Storage::FileSystem::{
     FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_WRITE_ATTRIBUTES,
 };
 
+use super::super::attribute_steps::AttributeSyscalls;
+use super::super::local_attributes::{kind_of, refused_read, unsupported, write_through};
 use super::super::{
-    ClassOutcome, LandedMetadata, MARK_OF_THE_WEB_XATTR, MetadataCaps, MetadataClasses, ParentOpening, RemovalLock,
-    StagedItem, StagedTimes, Unblock, UserFlags, Xattr,
+    AttributeModel, AttributeState, AttributeWriteError, ClassOutcome, DosAttributes, LandedMetadata,
+    MARK_OF_THE_WEB_XATTR, MetadataCaps, MetadataClasses, ParentOpening, RemovalLock, StagedItem, StagedTimes, Unblock,
+    UserFlags, Xattr,
 };
-use super::windows_attributes::{attributes_adding, flags_of_attributes, settable_flags};
+use super::windows_attributes::{attributes_adding, attributes_with_dos, flags_of_attributes, settable_flags};
+use crate::file_identity::FileId;
 use crate::log_private::LogPrivate;
 use crate::os_error::OsErrorClass;
 
@@ -55,6 +59,8 @@ pub(crate) fn probe_umask() -> u32 {
 pub(crate) fn carries_xattr(_name: &OsString) -> bool {
     false
 }
+
+pub(crate) use super::no_forks::{local_xattrs_leaving_large_fork, stream_fork};
 
 pub(crate) fn local_xattrs(_file: &File) -> Vec<Xattr> {
     Vec::new()
@@ -207,6 +213,16 @@ pub(crate) fn add_flags(path: &Path, flags: UserFlags) -> ClassOutcome {
     }
 }
 
+/// Gives `path` exactly the four DOS attributes `dos`, in one `SetFileAttributesW` on its own
+/// entry (a link answers `symlink_metadata` as itself, and the caller refuses one before),
+/// every other attribute bit kept as it reads ([`attributes_with_dos`]).
+fn set_dos_attributes(path: &Path, dos: DosAttributes) -> std::io::Result<()> {
+    let native = native_spelling(path);
+    let path = native.as_deref().unwrap_or(path);
+    let meta = std::fs::symlink_metadata(path)?;
+    set_attributes(path, attributes_with_dos(meta.file_attributes(), dos))
+}
+
 /// `SetFileAttributesW` on `path` (the verbatim spelling, so past `MAX_PATH` too).
 fn set_attributes(path: &Path, attributes: u32) -> std::io::Result<()> {
     use std::os::windows::ffi::OsStrExt as _;
@@ -254,6 +270,17 @@ pub(crate) fn removal_lock(path: &Path) -> RemovalLock {
         _ => RemovalLock::Free,
     }
 }
+
+/// [`removal_lock`] off an `lstat` the caller already holds.
+pub(crate) fn removal_lock_of(_path: &Path, lstat: &Metadata) -> RemovalLock {
+    if is_locked_file(lstat) {
+        RemovalLock::Locked
+    } else {
+        RemovalLock::Free
+    }
+}
+
+pub(crate) use super::no_bulk_acls::{folder_acls, removal_lock_given_acl};
 
 fn is_locked_file(meta: &Metadata) -> bool {
     meta.is_file() && meta.permissions().readonly()
@@ -322,3 +349,48 @@ pub(crate) fn is_unsupported(e: &std::io::Error) -> bool {
 #[cfg(test)]
 #[path = "windows_tests.rs"]
 mod tests;
+
+/// What `path` itself wears for "Change attributes": the four DOS attributes and the node. No
+/// mode and no user flag here. A link is any name-surrogate reparse point (a symlink or a
+/// junction), as `std` and the listing read it; a OneDrive placeholder is a file.
+pub(crate) fn read_attributes(path: &Path) -> std::io::Result<AttributeState> {
+    let meta = std::fs::symlink_metadata(path)?;
+    Ok(AttributeState {
+        mode: None,
+        flags: UserFlags::NONE,
+        dos: DosAttributes::from_windows_word(meta.file_attributes()),
+        kind: kind_of(&meta),
+        has_acl: false,
+        system_locked: false,
+        identity: FileId::of_lstat(&meta, path),
+    })
+}
+
+/// The four DOS attributes in one `SetFileAttributesW`, the rest of the word kept
+/// ([`set_dos_attributes`]).
+pub(crate) fn write_attributes(path: &Path, target: &AttributeState) -> Result<AttributeState, AttributeWriteError> {
+    let current = read_attributes(path).map_err(|e| refused_read(&e, path))?;
+    write_through(path, &current, target, &AttributeModel::DOS, &mut PathSyscalls { path })
+}
+
+struct PathSyscalls<'a> {
+    path: &'a Path,
+}
+
+impl AttributeSyscalls for PathSyscalls<'_> {
+    fn set_flags(&mut self, _flags: UserFlags) -> std::io::Result<()> {
+        Err(unsupported())
+    }
+
+    fn set_mode(&mut self, _mode: u32) -> std::io::Result<()> {
+        Err(unsupported())
+    }
+
+    fn set_dos(&mut self, dos: DosAttributes) -> std::io::Result<()> {
+        set_dos_attributes(self.path, dos)
+    }
+
+    fn reread(&mut self) -> std::io::Result<AttributeState> {
+        read_attributes(self.path)
+    }
+}

@@ -93,6 +93,8 @@ const EVERY_PANE_FACT: PaneFacts = PaneFacts {
     can_tag: true,
     can_favorite: true,
     can_share_link: true,
+    can_open_in_new_tab: true,
+    can_change_attributes: true,
 };
 
 fn facts<'a>(filename: &'a str, is_directory: bool, pane: PaneFacts) -> FileMenuFacts<'a> {
@@ -136,6 +138,7 @@ item file_move menu.file.move [own]
 item file_duplicate menu.file.duplicate [own]
 item file_compress menu.file.compress [own]
 item rename menu.file.rename [own]
+item change_attributes menu.file.changeAttributes [own]
 separator
 item file_new_folder menu.file.newFolder [own]
 item file_new_file menu.file.newFile [own]
@@ -233,6 +236,7 @@ fn an_archive_a_rule_covers_names_the_rule_app_on_open_in_default_app() {
 const WINDOWS_AND_LINUX_FOLDER_ROW: &str = "\
 header \"Photos\"
 separator
+item open_in_new_tab menu.context.openInNewTab [own]
 submenu - menu.context.selection
   item toggle_selection menu.context.toggleSelection [own]
   item select_all_files menu.select.all [own]
@@ -248,6 +252,7 @@ item file_move menu.file.move [own]
 item file_duplicate menu.file.duplicate [own]
 item file_compress menu.file.compress [own]
 item rename menu.file.rename [own]
+item change_attributes menu.file.changeAttributes [own]
 separator
 item file_new_folder menu.file.newFolder [own]
 item file_new_file menu.file.newFile [own]
@@ -326,6 +331,8 @@ fn the_default_pane_offers_nothing_gated() {
         "slot Services",
         "favorites_add_context",
         "show_search_result",
+        "open_in_new_tab",
+        "change_attributes",
     ] {
         assert!(!rendered.contains(absent), "{absent} in\n{rendered}");
     }
@@ -762,11 +769,26 @@ fn slots_appear_where_the_os_fills_them() {
     assert!(mac.contains(&Slot::OpenWith) && mac.contains(&Slot::Services));
 }
 
-/// A folder has no "Open with" on any platform.
+/// On macOS a folder offers "Open with" (#772: Finder's own list for a folder, plus the
+/// remembered apps), first, in one group with `Selection`, so a host that leaves the slot out
+/// (the demo, a folder only a route serves) leaves no separator behind. File Explorer has no
+/// "Open with" for a folder, so Windows offers none; Linux has no slot at all.
 #[test]
-fn a_folder_offers_no_open_with() {
-    for platform in [Platform::MacOs, Platform::Windows] {
-        let rows = file_menu(&facts("a", true, EVERY_PANE_FACT), platform);
+fn a_folder_offers_open_with_on_macos_only() {
+    let rows = file_menu(&facts("Photos", true, EVERY_PANE_FACT), Platform::MacOs);
+    let rendered = render(&rows);
+    assert!(
+        rendered.starts_with(
+            "header \"Photos · 2.1 MB\"\n\
+             separator\n\
+             item open_in_new_tab menu.context.openInNewTab [own]\n\
+             slot OpenWith\n\
+             submenu - menu.context.selection\n"
+        ),
+        "{rendered}"
+    );
+    for platform in [Platform::Windows, Platform::Linux] {
+        let rows = file_menu(&facts("Photos", true, EVERY_PANE_FACT), platform);
         assert!(!rows.contains(&ContextRow::Slot(Slot::OpenWith)), "on {platform:?}");
     }
 }
@@ -946,4 +968,42 @@ fn truncate_handles_a_budget_smaller_than_the_extension() {
     assert!(truncated.contains('\u{2026}'));
     assert_eq!(truncate_for_menu_label("anything.txt", 1), "\u{2026}");
     assert_eq!(truncate_for_menu_label("anything.txt", 0), "");
+}
+
+/// A folder row opens in a new tab of its pane (#160), first, where a file's Open sits; a file row
+/// never offers it, and the pick runs the palette's command on the cursor row.
+#[test]
+fn a_folder_row_opens_in_a_new_tab() {
+    let folder = render(&file_menu(&facts("Photos", true, EVERY_PANE_FACT), Platform::Linux));
+    assert!(
+        folder.contains("separator\nitem open_in_new_tab menu.context.openInNewTab [own]\nsubmenu"),
+        "{folder}"
+    );
+    let file = render(&file_menu(&facts("a.txt", false, EVERY_PANE_FACT), Platform::Linux));
+    assert!(!file.contains("open_in_new_tab"), "{file}");
+    assert_eq!(
+        menu_id_to_command("open_in_new_tab"),
+        Some(("nav.openInNewTab", crate::ids::CommandScope::FileScoped))
+    );
+}
+
+/// "Change attributes…" sits after Rename where the pane's volume can change attributes, and is
+/// absent elsewhere (a phone, an archive's insides, the search-results snapshot).
+#[test]
+fn change_attributes_shows_only_where_the_volume_can() {
+    let can = render(&file_menu(&facts("a.txt", false, EVERY_PANE_FACT), Platform::Linux));
+    assert!(
+        can.contains("item rename menu.file.rename [own]\nitem change_attributes menu.file.changeAttributes [own]\n"),
+        "{can}"
+    );
+    let cannot = PaneFacts {
+        can_change_attributes: false,
+        ..EVERY_PANE_FACT
+    };
+    let rendered = render(&file_menu(&facts("a.txt", false, cannot), Platform::Linux));
+    assert!(!rendered.contains("change_attributes"), "{rendered}");
+    assert_eq!(
+        menu_id_to_command("change_attributes"),
+        Some(("file.changeAttributes", crate::ids::CommandScope::FileScoped))
+    );
 }

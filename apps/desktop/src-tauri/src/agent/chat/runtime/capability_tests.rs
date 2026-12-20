@@ -27,6 +27,7 @@ const FRONTEND_EVENTS: &[&str] = &[
     "focus-about",
     "focus-confirmation",
     "focus-file-viewer",
+    "mcp-change-attributes",
     "mcp-close-dialog",
     "mcp-compress",
     "mcp-confirm-dialog",
@@ -102,7 +103,7 @@ fn pane_holding(dir: &str, names: &[&str]) -> PaneState {
     PaneState {
         path: dir.to_string(),
         files: names.iter().map(|name| file(dir, name)).collect(),
-        selected_indices: vec![0],
+        selection: crate::ui_state::pane_state::PaneSelection::rows(vec![0]),
         ..Default::default()
     }
 }
@@ -231,6 +232,7 @@ fn play(app: &AppHandle<MockRuntime>, event: &str, payload: &Value, person: &Too
         }
         "mcp-copy" | "mcp-move" | "mcp-compress" => opens("transfer-confirmation"),
         "mcp-delete" => opens("delete-confirmation"),
+        "mcp-change-attributes" => opens("change-attributes"),
         "mcp-sync" => opens("synchronize-folders"),
         "mcp-rename" => opens("rename"),
         "mcp-mkdir" if payload.get("name").is_none() => opens("mkdir-confirmation"),
@@ -290,6 +292,12 @@ fn dialog_openers() -> Vec<(ToolId, Value, &'static str, &'static str)> {
         (ToolId::Move, pane.clone(), "mcp-move", "transfer-confirmation"),
         (ToolId::Compress, pane.clone(), "mcp-compress", "transfer-confirmation"),
         (ToolId::Delete, pane.clone(), "mcp-delete", "delete-confirmation"),
+        (
+            ToolId::ChangeAttributes,
+            json!({ "pane": "left", "symbolic": "u+x" }),
+            "mcp-change-attributes",
+            "change-attributes",
+        ),
         (
             ToolId::Rename,
             json!({ "pane": "left", "name": "a.txt", "newName": "b.txt" }),

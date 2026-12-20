@@ -21,6 +21,8 @@ impl UserFlags {
     pub const APPEND_ONLY: Self = Self(1 << 2);
     /// `UF_NODUMP`.
     pub const NO_DUMP: Self = Self(1 << 3);
+    /// All four.
+    pub const ALL: Self = Self(Self::HIDDEN.0 | Self::LOCKED.0 | Self::APPEND_ONLY.0 | Self::NO_DUMP.0);
     /// The flags that refuse a rename or an unlink of the item wearing them.
     pub const RENAME_BLOCKERS: Self = Self(Self::LOCKED.0 | Self::APPEND_ONLY.0);
 
@@ -42,6 +44,11 @@ impl UserFlags {
     /// This set without the flags in `other`.
     pub const fn without(self, other: Self) -> Self {
         Self(self.0 & !other.0)
+    }
+
+    /// The flags in this set or in `other` (`|`, usable in a `const`).
+    pub const fn union(self, other: Self) -> Self {
+        Self(self.0 | other.0)
     }
 }
 

@@ -18,8 +18,13 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
   `notify_mutation` and a redundant full re-read after every transfer (the FE's `refreshPanesAfterTransfer`) wedges slow
   volumes (MTP 17 s + USB session collision). Forced (⌘R and the MCP `refresh` tool) it always re-reads: `EveryWriter`
   is a claim about the volume's own writes, so on SMB a cached answer to "re-read this" would be a lie. Logs at debug
-  `target: "refresh_listing"` on short-circuit.
+  `target: "refresh_listing"` on short-circuit. The FE skips the top-up entirely where nothing changed: a cancel that
+  processed no file re-reads no source folder (a local re-read is a full listing, 6 s at 200,000 entries, #1978).
   `write_ops.rs`: create, copy, move, delete, trash, scan preview, conflict resolution, synthetic diff helpers.
+  `attributes.rs`: Change attributes: the dialog's read (`get_attributes_summary`, `cancel_attributes_summary`) and the
+  start (`change_attributes`, a pass-through to `Operations::start_change_attributes`; the wire request becomes the
+  engine's change in `apps/desktop/src-tauri/src/file_system/attributes_change.rs`).
+  `move_rename_probe.rs`: `local_move_is_rename`, the Move dialog's "does this move within the local disk rename?" (#1949), a pass-through to `cmdr_operations`'s `rename_probe.rs` under a 2 s timeout and a `BlockingBudget`; any doubt answers `false`.
   `operations.rs`: the operation manager (list, cancel, pause, resume, reorder, dismiss, retry) and the transfer tree
   (`get_transfer_tree_view`, `release_transfer_tree`), mirroring the frontend's `tauri-commands/operations.ts`.
   `volume_copy.rs`: cross-volume copy/move/compress/scan. The three transfer commands are pass-throughs that build the
@@ -248,7 +253,7 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
   (`crates/cmdr-operations/src/mutation_reply.rs`). Each has a `*_replying` twin taking the settle delivery, which the tests and
   the MCP rename tool call; the logic and the managed instant op live
   in `cmdr-operations`' `create.rs` and `rename.rs`. For a non-root `volume_id`, `delete_files` uses the volume-aware
-  delete and skips local `validate_sources` (MTP virtual paths fail `symlink_metadata`), and `rename_file` passes the id
+  delete and skips the local existence check (MTP virtual paths fail `symlink_metadata`), and `rename_file` passes the id
   through. The local rename notifies the listing cache via `notify_rename_in_listing`, the volume one via its own
   `notify_mutation`. `check_rename_permission` takes the id too, and hands the whole decision to
   `Operations::check_rename_permission_for_volume`: its three syscalls only speak plain POSIX paths, so a

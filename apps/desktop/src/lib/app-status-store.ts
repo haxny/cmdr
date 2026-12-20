@@ -603,6 +603,73 @@ export async function saveProgressDialogHeight(height: number): Promise<void> {
 }
 
 // ============================================================================
+// AI suggestions dialog place
+// ============================================================================
+
+const SUGGESTED_OPS_PLACE_KEY = 'suggestedOpsPlace'
+
+/** One group's place in the AI suggestions dialog: the cursor row, by path with its index as the hint, and the scroll. */
+export interface SuggestedOpsGroupPlace {
+  path: string
+  index: number
+  scrollTop: number
+}
+
+/**
+ * Where the AI suggestions dialog was (#1929), so reopening it, after a reveal or a restart,
+ * lands on the same row. Keyed by group id (as a string: JSON keys), and pruned to the groups
+ * still waiting each time the dialog saves.
+ */
+export interface SuggestedOpsPlace {
+  activeGroupId: number | null
+  groups: Record<string, SuggestedOpsGroupPlace>
+}
+
+function isGroupPlace(raw: unknown): raw is SuggestedOpsGroupPlace {
+  if (typeof raw !== 'object' || raw === null) return false
+  const obj = raw as Record<string, unknown>
+  return (
+    typeof obj.path === 'string' &&
+    typeof obj.index === 'number' &&
+    Number.isInteger(obj.index) &&
+    obj.index >= 0 &&
+    typeof obj.scrollTop === 'number' &&
+    Number.isFinite(obj.scrollTop) &&
+    obj.scrollTop >= 0
+  )
+}
+
+/** The dialog's remembered place; empty before it was ever used, and for anything malformed. */
+export async function loadSuggestedOpsPlace(): Promise<SuggestedOpsPlace> {
+  const empty: SuggestedOpsPlace = { activeGroupId: null, groups: {} }
+  try {
+    const store = await getStore()
+    const raw = await store.get(SUGGESTED_OPS_PLACE_KEY)
+    if (typeof raw !== 'object' || raw === null) return empty
+    const obj = raw as Record<string, unknown>
+    const groups: Record<string, SuggestedOpsGroupPlace> = {}
+    if (typeof obj.groups === 'object' && obj.groups !== null) {
+      for (const [id, place] of Object.entries(obj.groups)) if (isGroupPlace(place)) groups[id] = place
+    }
+    const activeGroupId = typeof obj.activeGroupId === 'number' ? obj.activeGroupId : null
+    return { activeGroupId, groups }
+  } catch {
+    return empty
+  }
+}
+
+/** Remembers the dialog's place. The caller debounces: it saves as the cursor moves and the lists scroll. */
+export async function saveSuggestedOpsPlace(place: SuggestedOpsPlace): Promise<void> {
+  try {
+    const store = await getStore()
+    await store.set(SUGGESTED_OPS_PLACE_KEY, place)
+    await store.save()
+  } catch {
+    // Silently fail - persistence is nice-to-have
+  }
+}
+
+// ============================================================================
 // Tag editor write kind (fork: the opt-in Tags tab of Multi-Rename)
 // ============================================================================
 
@@ -675,11 +742,7 @@ export async function saveTagNamePatterns(patterns: readonly NamePattern[]): Pro
 
 // ============================================================================
 // Tag editor field history (fork: values suggested in the value editor)
-// =====================================================================  } catch {
-    return {}
-  }
-}
-
+// ============================================================================
 
 const TAG_FIELD_HISTORY_KEY = 'tagFieldHistory'
 
@@ -707,17 +770,6 @@ export async function loadTagFieldHistory(): Promise<TagFieldHistory> {
   try {
     const store = await getStore()
     return parseTagFieldHistory(await store.get(TAG_FIELD_HISTORY_KEY))
-=======
-// Tag editor tracks-pane column widths (fork)
-// ============================================================================
-
-const TAG_TRACK_COLUMNS_KEY = 'tagTrackColumns'
-
-/** The widths the user dragged the Tags window's track columns to; empty before any or when the stored value is unusable. */
-export async function loadTagTrackColumns(): Promise<ColumnWidths> {
-  try {
-    const store = await getStore()
-    return parseColumnWidths(await store.get(TAG_TRACK_COLUMNS_KEY))
   } catch {
     return {}
   }
@@ -731,6 +783,22 @@ export async function saveTagFieldHistory(history: TagFieldHistory): Promise<voi
     await store.save()
   } catch {
     // Silently fail - persistence is nice-to-have
+  }
+}
+
+// ============================================================================
+// Tag editor tracks-pane column widths (fork)
+// ============================================================================
+
+const TAG_TRACK_COLUMNS_KEY = 'tagTrackColumns'
+
+/** The widths the user dragged the Tags window's track columns to; empty before any or when the stored value is unusable. */
+export async function loadTagTrackColumns(): Promise<ColumnWidths> {
+  try {
+    const store = await getStore()
+    return parseColumnWidths(await store.get(TAG_TRACK_COLUMNS_KEY))
+  } catch {
+    return {}
   }
 }
 

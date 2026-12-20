@@ -47,6 +47,30 @@
   "@main.dockPinNudge.notAdded": {
     "sourceHash": "0b863ad"
   },
+  "main.functionKeysNudge.title": "F1, F2 und Co. in Cmdr als echte F-Tasten verwenden?",
+  "@main.functionKeysNudge.title": {
+    "sourceHash": "e8a33ec"
+  },
+  "main.functionKeysNudge.body": "Gerade steuern sie Helligkeit und Lautstärke, außer du hältst Fn gedrückt. Cmdr nutzt sie oft, deshalb kann es sie auf F-Tasten umstellen, solange du in Cmdr bist, und wieder zurückstellen, sobald du zu einer anderen App wechselst.",
+  "@main.functionKeysNudge.body": {
+    "sourceHash": "6f15c38"
+  },
+  "main.functionKeysNudge.note": "Für Helligkeit und Lautstärke hältst du in Cmdr Fn gedrückt. Du kannst das jederzeit unter Einstellungen › Tastaturkurzbefehle ändern.",
+  "@main.functionKeysNudge.note": {
+    "sourceHash": "979bb48"
+  },
+  "main.functionKeysNudge.decline": "Nein, danke",
+  "@main.functionKeysNudge.decline": {
+    "sourceHash": "e1a0936"
+  },
+  "main.functionKeysNudge.accept": "Ja, F-Tasten verwenden",
+  "@main.functionKeysNudge.accept": {
+    "sourceHash": "ce19969"
+  },
+  "main.functionKeysNudge.accepted": "Fertig. Solange du in Cmdr bist, funktionieren deine F-Tasten als F-Tasten.",
+  "@main.functionKeysNudge.accepted": {
+    "sourceHash": "c65d152"
+  },
   "main.revealNudge.title": "„Im Finder anzeigen“ in Cmdr öffnen?",
   "@main.revealNudge.title": {
     "sourceHash": "45a5b47"

@@ -11,7 +11,10 @@ use crate::app_path::PathArithmetic;
 use crate::entry::FileEntry;
 use crate::ignore_poison::IgnorePoison;
 use crate::ignore_poison::RwLockIgnorePoison;
-use crate::metadata::{CarriedMetadata, ClassOutcome, MetadataCaps, MetadataClasses, MetadataReport};
+use crate::metadata::{
+    AttributeModelAnswer, AttributeState, AttributeWriteError, CarriedMetadata, ClassOutcome, MetadataCaps,
+    MetadataClasses, MetadataReport,
+};
 use crate::volume::{
     BackendKind, ConnectionState, CopyScanResult, IndexWalk, LaneKey, NodeIdentity, Presence, RenameWork, ScanConflict,
     SourceItemInfo, SpaceInfo, StreamLength, StreamWriteProgress, StreamWritten, SupportedDates, Volume, VolumeError,
@@ -381,6 +384,47 @@ impl Volume for InMemoryVolume {
         Box::pin(async move { self.remove_xattr_impl(path, name) })
     }
 
+    /// The reference: every class, everywhere, unless a knob says otherwise
+    /// (`in_memory/attributes.rs`).
+    fn supports_attribute_changes(&self) -> bool {
+        true
+    }
+
+    fn attribute_model_at<'a>(
+        &'a self,
+        path: &'a AppPath,
+    ) -> Pin<Box<dyn Future<Output = AttributeModelAnswer> + Send + 'a>> {
+        Box::pin(async move { self.attribute_model_at_impl(path) })
+    }
+
+    fn read_attributes<'a>(
+        &'a self,
+        path: &'a AppPath,
+    ) -> Pin<Box<dyn Future<Output = Result<AttributeState, VolumeError>> + Send + 'a>> {
+        Box::pin(async move {
+            self.breathe().await;
+            self.read_attributes_impl(path)
+        })
+    }
+
+    fn write_attributes<'a>(
+        &'a self,
+        path: &'a AppPath,
+        target: &'a AttributeState,
+    ) -> Pin<Box<dyn Future<Output = Result<AttributeState, AttributeWriteError>> + Send + 'a>> {
+        Box::pin(async move {
+            self.breathe().await;
+            self.write_attributes_impl(path, target)
+        })
+    }
+
+    fn leads_to_another_drive<'a>(
+        &'a self,
+        path: &'a AppPath,
+    ) -> Pin<Box<dyn Future<Output = Result<bool, VolumeError>> + Send + 'a>> {
+        Box::pin(async move { Ok(self.leads_to_another_drive_impl(path)) })
+    }
+
     fn apply_metadata<'a>(
         &'a self,
         path: &'a AppPath,
@@ -717,6 +761,20 @@ impl Volume for InMemoryVolume {
         self.copy_within_impl(from, to, on_progress)
     }
 
+    fn supports_write_at_offset(&self) -> bool {
+        self.server.writes_at_offset
+    }
+
+    fn write_at_offset<'a>(
+        &'a self,
+        target: &'a AppPath,
+        at: u64,
+        stream: Box<dyn VolumeReadStream>,
+        on_progress: &'a (dyn Fn(u64) -> std::ops::ControlFlow<()> + Sync),
+    ) -> Pin<Box<dyn Future<Output = Result<u64, VolumeError>> + Send + 'a>> {
+        self.write_at_offset_impl(target, at, stream, on_progress)
+    }
+
     fn open_read_stream<'a>(
         &'a self,
         path: &'a AppPath,
@@ -829,6 +887,14 @@ impl Volume for InMemoryVolume {
                 .as_ref()
                 .map_or_else(Vec::new, |content| content.read_at(offset, len)))
         })
+    }
+
+    fn open_random_reader<'a>(
+        &'a self,
+        path: &'a AppPath,
+    ) -> Pin<Box<dyn Future<Output = Result<Box<dyn crate::volume::VolumeRandomReader>, VolumeError>> + Send + 'a>>
+    {
+        Box::pin(async move { self.open_random_reader_impl(path) })
     }
 
     /// Refuses a taken `dest` under BOTH modes: `create_file` never replaces.

@@ -96,7 +96,7 @@ display-only keys, swaps) are the native bar's, so macOS's; the rows themselves 
   macOS also draws "Cmdr rule for .ext files" at the end of the submenu (Cmdr's own open rule, #729) when every row shares
   one extension: `append_always_submenu` over the rows `apps/desktop/src-tauri/src/file_system/open_rules/platform/always.rs` models (the rule's app a check
   item, "Other…", "Remove the rule", ids `open-with-always:<bundle_id>`, `open-with-always-other`,
-  `open-with-always-stop`). The offer rides on `OpenWithChoices.always`, so the pending → filled swap appends it below
+  `open-with-always-stop`). The offer rides on `OpenWithMenu.choices.always`, so the pending → filled swap appends it below
   "Other…" (nothing above moves). `platform/macos_always.rs` handles the pick before `handle_pick`'s plain ones: launch via
   `launch_with`, save off the main thread, then `open-rule-set-by-menu` makes the frontend's toast
   (`apps/desktop/src/lib/open-rules/rule-set-bridge.ts`). No app icons in that submenu: a check mark takes the image's place.
@@ -235,6 +235,23 @@ Exceptions that do NOT use `"execute-command"`. Every context-menu lane among th
   `MenuState.context.paths`. The "Other…" entry shows an `NSOpenPanel` filtered to `.app`
   bundles and launches the chosen app the same way. `launch_with` swaps a file inside an archive for a fresh read-only
   copy first, off the main thread (`../file_viewer/DETAILS.md` § "Open with on a routed file").
+- **Open with on a folder, and "Send to"** (macOS, #772): a folder row gets the slot too (the crate's `file_menu` puts
+  it first, beside `Selection`, with no separator of its own), except when any row is a folder only a route serves
+  (`FactsRequest::offers_open_with`, from `open_with::routed_rows_hold_a_folder`: a routed row's kind comes from the
+  pane's listing in memory, the right-clicked row's from the request). No app reads the inside of an archive, and
+  `launch_with` copies files only, so the slot is left out rather than offering "Other…" over nothing; `launch_with`
+  itself refuses such a folder (`OpenWithLaunchError::RoutedFolder`) if the listing changed under the open menu. The
+  submenu reads, top to bottom: the remembered "Send to" apps (`open-with-send-to:<index>`, resolved through
+  `MenuContext.macos.send_to_apps`; an index because an app with no bundle id can be remembered), a separator, the
+  candidates not already above (`OpenWithMenu::listed`), a separator, "Other…", and the rule submenu, which still offers
+  every candidate. The OS default keeps "(default)" in whichever group it's in. `platform/macos_send_to.rs` runs a "Send
+  to" pick and remembers picks that launched (`send_to::remember::should_remember`: "Send to" and "Other…" always, a
+  listed app only when a row is a folder). **A row is a folder** when it's a directory macOS doesn't show as a package:
+  `ClickTargets.rows_hold_a_folder` is every row's answer once the list lands (`row_kind`, `NSURLIsPackageKey`), and
+  until then the right-clicked row's, read off its name (`remember::kind_by_name`: a known package suffix is a
+  package), so a `.rtfd` or `.app` counts as a file on both paths. "Other…"'s panel says "the selected items" when a
+  row is a folder, else "the selected files".
+  The list itself: `../file_system/DETAILS.md` § "Send to".
 - **Finder tag colors** (macOS): the file context menu carries seven circle items
   (`file_context_menu.rs::append_tag_color_group`, shown for files AND folders wherever `can_tag` says the row can hold one:
   hidden on a phone, ADB, SFTP, WebDAV, an archive's insides, and a `.git`-portal row, and on a share with no named
@@ -314,8 +331,10 @@ Shared state managed via `tauri::State<MenuState<Wry>>`. Holds:
 - `requested_sort`: the focused pane's requested sort, which View > Sort by checks ("View > Sort by checkmarks").
 - `context: MenuContext` for right-click context menu: `path` (primary right-clicked file),
   `filename`, `paths` (full selection if the right-clicked file is part of it, else `[path]`),
-  and (macOS) `open_with_apps` (`bundle_id → app_path` map populated when "Open with" submenu
-  is built, consumed by `on_menu_event` on click)
+  and `open_with_apps` (`bundle_id → app_path` map populated when "Open with" submenu
+  is built, consumed by `on_menu_event` on click; on Windows the Shell handlers' ids), plus (macOS) `macos`
+  (`context_menu_facts::ClickTargets`: the File Provider offer, the "Send to" apps, and whether a row is a folder),
+  all stored through `OpenWithPicks::store_in` as the menu is built and again as a late list lands
 - The pushed facts a page bar draws that the native items keep only inside muda: `show_hidden_checked`,
   `pin_tab_pinned`, `same_kind_target`, `undo_trash_target` (also the Undo item's enabled input), and
   `pushed_shortcuts` (every rebind as pushed). `page_bar` holds the page bar's feed. See "The bar a page draws".
@@ -748,7 +767,8 @@ hint reinforcing the focus guard in `on_menu_event`.
 
 Every main-menu item's enabled state comes from `apply_menu_item_states` in `item_states.rs`, which derives it from
 stored inputs through the pure `menu_item_enabled`: whether the explorer owns the menu, `file_operations_blocked`, the
-"Open terminal here" and "Reopen closed tab" verdicts, and `commands_refused_over_dialog`. Each input's writer stores it
+"Reopen closed tab" verdict, `commands_refused_over_dialog`, and `commands_unavailable_here` (the commands the focused
+pane's place can't do). Each input's writer stores it
 and calls the recompute. **Decision/Why:** when each input wrote its items directly, the last writer won, so a focus
 round-trip through Settings once re-offered Copy with a dialog still up, and every later input had to be "re-applied
 LAST". One derivation makes the order irrelevant.
@@ -1075,8 +1095,9 @@ highlighted row.
 - **Sizes**: 16 × 16 pt for logos, app icons (32 px, so 2× on Retina), and share icons, the box the
   neighbouring symbols take; 18 pt for the tag circles (36 px). A share icon is macOS's own `NSImage`,
   copied before sizing because the system shares it.
-- **The OS default's " (default)" draws dimmed**, like Finder's. The "Open with" run carries the first
-  item's label as `LabelPart`s (`open_with::default_label` splits the translated `{app} (default)` at
+- **The OS default's " (default)" draws dimmed**, like Finder's. "Open with" is two runs, "Send to" and the
+  candidates (a separator apart, so not one contiguous stretch), and the run holding the default carries that
+  item's label, by its place in the run, as `LabelPart`s (`open_with::default_label` splits the translated `{app} (default)` at
   `{app}`: the name plain, the words around it dim), and `apply` sets it as an attributed title in the
   menu font with `secondaryLabelColor` on the dim parts. It rides this pass because it needs the same
   live `NSMenuItem`; neither muda nor Tauri can style a title (muda 0.21 swapped its `set_styled_text`
@@ -1510,12 +1531,19 @@ class of bug.
   `MenuState.undo_trash_available` (§ Dialog refusals), and the target relabels it (§ "Items whose LABEL changes").
   The frontend's only pusher is `file-operations/delete/trash-undo.ts`.
 - **Open terminal here item** (`OPEN_TERMINAL_HERE_ID` → `file.openTerminalHere`, macOS only): sits in the File menu
-  right after Show in Finder (F9, with ⌥⌘T as a second binding), and in the file context menu next to it. It's the one item whose enabled state
-  follows the FOCUSED PANE rather than the window: a pane on MTP or ADB has no path a shell can `cd` into. The verdict
-  arrives through `set_open_terminal_here_enabled` and is STORED in `MenuState.open_terminal_here_enabled`, not just
-  applied, because every recompute derives the item from all its inputs at once (§ Dialog refusals). That is also what
+  right after Show in Finder (F9, with ⌥⌘T as a second binding), and in the file context menu next to it. Its enabled
+  state follows the FOCUSED PANE rather than the window: a pane on MTP or ADB has no path a shell can `cd` into. See
+  "Items the focused pane's place greys" below for how that verdict arrives. That is also what
   restores it after a menu-bar rebuild, since the frontend's `menu-bar-rebuilt` handler calls
   `activate_window_menu('main')`. The context-menu copy needs no channel: it's built
   per right-click, so `show_file_context_menu` carries the answer in `PaneContextMenuFacts.can_open_terminal_here`.
   ⚠️ Greying is CHROME: a disabled item's accelerator still fires, and the palette has no disabled state at all, so
   the real refusal is the frontend handler (`apps/desktop/src/lib/open-terminal/CLAUDE.md`).
+- **Items the focused pane's place greys** (Open terminal here, Change attributes): one generic input,
+  `MenuState.commands_unavailable_here`, the command ids that mean nothing where the focused pane is. The frontend's
+  only writer, `apps/desktop/src/lib/file-explorer/pane/volume/focused-pane-availability.svelte.ts`, holds one rule per
+  command and pushes the whole set through `set_commands_unavailable_here` whenever the focused pane's place changes;
+  the fold (`cmdr_menu::enabled::menu_item_enabled`) greys each listed command's item like a dialog refusal. The set is
+  STORED, not just applied, because every recompute derives each item from all its inputs at once (§ Dialog refusals),
+  which is also what restores it after a menu-bar rebuild (the frontend's `menu-bar-rebuilt` handler calls
+  `activate_window_menu('main')`). A new place-gated command is a rule in that frontend file; nothing changes here.

@@ -767,16 +767,28 @@
   "@errors.listing.archiveUnreadable.suggestion": {
     "sourceHash": "67b7e70"
   },
-  "errors.listing.nestedArchive.title": "Cmdr пока не умеет открывать архивы внутри архивов",
+  "errors.listing.nestedArchive.title": "Этот архив вложен слишком глубоко",
   "@errors.listing.nestedArchive.title": {
-    "sourceHash": "7ede157"
+    "sourceHash": "559e562"
   },
-  "errors.listing.nestedArchive.explanation": "Этот файл упакован в другой архив. Cmdr открывает архивы, которые лежат на диске или сервере, а открытие архивов внутри других архивов пока только в планах.",
+  "errors.listing.nestedArchive.explanation": "Этот файл упакован в несколько других архивов. Cmdr открывает архивы с вложенностью до четырех уровней, а этот лежит глубже.",
   "@errors.listing.nestedArchive.explanation": {
-    "sourceHash": "e838896"
+    "sourceHash": "e2a90a4"
   },
   "errors.listing.nestedArchive.suggestion": "Скопируйте его из этого архива в папку, а затем откройте копию.",
   "@errors.listing.nestedArchive.suggestion": {
+    "sourceHash": "11d55a6"
+  },
+  "errors.listing.nestedArchiveTooLarge.title": "Этот архив слишком большой, чтобы открыть его здесь",
+  "@errors.listing.nestedArchiveTooLarge.title": {
+    "sourceHash": "fa7fea1"
+  },
+  "errors.listing.nestedArchiveTooLarge.explanation": "Он лежит внутри другого архива, поэтому Cmdr распаковывает его, прежде чем показать содержимое. Но он больше, чем место, которое Cmdr отводит для этого на вашем диске.",
+  "@errors.listing.nestedArchiveTooLarge.explanation": {
+    "sourceHash": "0d28b93"
+  },
+  "errors.listing.nestedArchiveTooLarge.suggestion": "Скопируйте его из этого архива в папку, а затем откройте копию.",
+  "@errors.listing.nestedArchiveTooLarge.suggestion": {
     "sourceHash": "11d55a6"
   },
   "errors.listing.missingArchivePart.title": "Не хватает части этого архива",
@@ -1769,6 +1781,26 @@
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": {
     "sourceHash": "d582f73"
   },
+  "errors.write.trashRefused.message.cloudDriveRefused": "{count, plural, one {Ваше облачное хранилище не позволило Cmdr переместить # объект в Корзину.} few {Ваше облачное хранилище не позволило Cmdr переместить # объекта в Корзину.} many {Ваше облачное хранилище не позволило Cmdr переместить # объектов в Корзину.} other {Ваше облачное хранилище не позволило Cmdr переместить # объекта в Корзину.}}",
+  "@errors.write.trashRefused.message.cloudDriveRefused": {
+    "sourceHash": "97cb345"
+  },
+  "errors.write.trashRefused.message.finderNotAllowed": "{count, plural, one {У Cmdr нет разрешения просить Finder переместить # объект в Корзину.} few {У Cmdr нет разрешения просить Finder переместить # объекта в Корзину.} many {У Cmdr нет разрешения просить Finder переместить # объектов в Корзину.} other {У Cmdr нет разрешения просить Finder переместить # объекта в Корзину.}}",
+  "@errors.write.trashRefused.message.finderNotAllowed": {
+    "sourceHash": "a4b5e7e"
+  },
+  "errors.write.trashRefused.suggestion.cloudDriveRefusedWithKey": "Некоторые облачные хранилища, например OneDrive, разрешают перемещать файл в Корзину только приложению, которое его создало. Объекты также можно удалить безвозвратно, нажав {deletePermanentlyKey}: облачное хранилище какое-то время хранит удаленные файлы, так что их еще можно вернуть.",
+  "@errors.write.trashRefused.suggestion.cloudDriveRefusedWithKey": {
+    "sourceHash": "2a80a9b"
+  },
+  "errors.write.trashRefused.suggestion.cloudDriveRefusedWithoutKey": "Некоторые облачные хранилища, например OneDrive, разрешают перемещать файл в Корзину только приложению, которое его создало. Объекты также можно удалить командой «Удалить безвозвратно»: облачное хранилище какое-то время хранит удаленные файлы, так что их еще можно вернуть.",
+  "@errors.write.trashRefused.suggestion.cloudDriveRefusedWithoutKey": {
+    "sourceHash": "e77a4b1"
+  },
+  "errors.write.trashRefused.suggestion.finderNotAllowed": "Чтобы Cmdr мог обращаться к Finder, включите Finder под Cmdr в разделе «Системные настройки > Конфиденциальность и безопасность > Автоматизация».",
+  "@errors.write.trashRefused.suggestion.finderNotAllowed": {
+    "sourceHash": "b4a3df7"
+  },
   "errors.write.trashRefused.suggestion.inUse": "Закройте их в этом приложении и повторите попытку.",
   "@errors.write.trashRefused.suggestion.inUse": {
     "sourceHash": "5254176"
@@ -2473,9 +2505,13 @@
   "@errors.volume.archiveDamaged": {
     "sourceHash": "a7de585"
   },
-  "errors.volume.nestedArchive": "«{path}» — архив внутри другого архива, а такие архивы Cmdr пока не умеет открывать.",
+  "errors.volume.nestedArchive": "Архив «{path}» вложен в слишком много других архивов, поэтому Cmdr не может его открыть.",
   "@errors.volume.nestedArchive": {
-    "sourceHash": "d648960"
+    "sourceHash": "6e0afb0"
+  },
+  "errors.volume.nestedArchiveTooLarge": "Архив «{path}» слишком большой, чтобы открыть его внутри другого архива. Сначала скопируйте его из внешнего архива, затем попробуйте еще раз.",
+  "@errors.volume.nestedArchiveTooLarge": {
+    "sourceHash": "71903bb"
   },
   "errors.volume.notADirectory": "По пути «{path}», где нужна папка, находится файл.",
   "@errors.volume.notADirectory": {

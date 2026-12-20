@@ -159,8 +159,8 @@ opens the sync dialog filled in, with nothing running until a person confirms, i
 - A wake gets `refusedInBackground`, and the name joins `EXPECTED_INITIATE_TOOL_NAMES`.
 
 It'd be `Propose` only if it staged a card on the spine, which a wake could do: then `EXPECTED_PROPOSE_TOOL_NAMES`, a capped
-payload, and `readyForReview`. `compare_folders` compares names, sizes, and dates, so it stays `Read`. Comparing bytes is out
-of scope for the agent's entries; a tool that returned file text would be `ReadContents`, through `sensitive.rs`.
+payload, and `readyForReview`. `compare_folders` compares names, sizes, and dates, so it stays `Read`. Bytes are `find_copies`'
+job (§ The tool catalog), which is `ReadContents`; a tool that returned file text would be too, through `sensitive.rs`.
 
 ## Lazy loading (`meta.rs`)
 
@@ -298,7 +298,10 @@ or a handler reads it. Handlers keep reading strings; the strings are the resolv
   is by volume: the same registry root holds both places, or the physical place sits under the text volume's OWN
   physical root with no other registered root nested between (a root registered behind a link, `/tmp/x` on macOS, a
   `subst` drive or a mapped share on Windows, still holds its own folders). A non-Unicode physical name compares by
-  its nearest Unicode ancestor, and a walk that can't finish refuses `pathUnanswered`.
+  its nearest Unicode ancestor, and a walk that can't finish refuses `pathUnanswered`. A dangling link in the walk
+  (`canonicalize` fails on it) is followed by its `read_link` text, relative to its folder, so a create through it (a
+  folder made below it, an `O_CREAT` on the link itself) is judged where it lands; more than 32 in a row (a loop) fails
+  closed as `pathUnanswered` (#1354).
 - **A review re-checks a stored destination** (#1354): a link can appear under it while the group waits, so the review
   read (`commands/agent/suggested_ops_checks.rs::destination_lands_on`, every render) re-runs the `WriteTarget` walk through
   `write_lands_off_volume` and the card names `destinationLandsOn`, where the files really go. Disclosed, ❌ never
@@ -616,6 +619,25 @@ tool-result JSON the model reads.
   - **❌ No drive-wide content index**, until something measures the gap the `search` → `inspect_file` chain leaves. It
     would be a second index with its own enrichment pass, storage budget, and incremental reconcile, on the scale of
     `media_index`.
+- **`find_copies`** (`actions/find_copies.rs`): for up to 20 files (each `path` + optional `volumeId`), the files elsewhere
+  holding the same bytes, so "a duplicate" or "already on the NAS" is proved before a trash group (`system.md` § Filing
+  and cleanup).
+  - **Candidates by size from the index, proof by bytes.** Each connected, indexed volume (or each `scope` place's index)
+    gets one index-only size search (`search::run_blocking_on`: the arena, exact `min_size` = `max_size`, files only),
+    so there's no size index, no migration, and no stored hash; a NULL-size row (hardlink-deduped) never matches, as a
+    second link holds no second copy. Same size only nominates: `cmdr_sync::content::compare_content` (⌘S's own
+    byte compare) decides, so a stall or failed read is `unreadable`, ❌ never `sameSizeDifferent`. Another volume's
+    candidates go first.
+  - **❗ A copy must keep the bytes.** The search's system tier stays on (it holds `.Trash` and the caches), recycle
+    folders (``, `#recycle`, `$RECYCLE.BIN`, …) are excluded on top, and a symlink on a local disk isn't a copy
+    (its bytes are its target's: trashing the target breaks it). Remote backends aren't asked (their metadata read
+    can't be dropped early).
+  - **Bounded and honest.** At most 200 rows per volume search, 50 comparisons per file, 1 GiB of candidate bytes and
+    45 s per call, all cancelable with the turn's Stop; whatever those leave is `notChecked`, with `stopped` naming the
+    budget. `notSearched` names every volume skipped (`notConnected`, `notIndexed`, `indexUnreadable`), ❌ never a
+    silent omission: it fans out across volumes where `search` refuses to, because it names each one.
+  - **`ReadContents`, `Load::Deferred`.** It returns no byte or hash, but through Cmdr's access it would answer "same
+    bytes as that file?" about files an outside client can't read, so an outside client gets it only in direct mode.
 - **`important_folders`** (`read/importance.rs`) — top-N or above-threshold across scored volumes, reusing
   `tools::resources::importance::{snapshot_top, snapshot_threshold, snapshot_overview}` (which read offline volumes too).
   Every row is a `location` on its volume's root (§ The location contract), with a terse `why` (its top three signals)
@@ -652,9 +674,13 @@ tool-result JSON the model reads.
   the header `version` still answered. Images give `format` + dimensions, the camera's `exif` when the container carries a block (`dateTaken`,
   `cameraMake`, `cameraModel`, `lens`, `orientation { value, spoken }`, `exposureTime`, `fNumber`, `iso`,
   `focalLength`, and `gps { latitude, longitude }` in decimal degrees: a photo's coordinates are a home address, and
-  they egress on request), and point at `image_facts`; an archive (`.zip`, tar, 7z, rar), or a directory inside
+  they egress on request), and point at `image_facts`. `fields` (those key names) keeps only the keys named, on every
+  image row and every `photoDates` entry: the way to leave `gps` out, and an unknown or empty list is
+  `INVALID_PARAMS` naming the valid ones. An archive (`.zip`, tar, 7z, rar), or a directory inside
   one, lists its immediate children (`format`, `inner`, up to 200 `entries` with `isDir`, `size` + `sizeHuman`,
-  `modified` + `modifiedHuman`, `encrypted`, plus `total` / `returned` / `truncated` and `hasEncryptedEntries`), and a
+  `modified` + `modifiedHuman`, `encrypted`, plus `total` / `returned` / `truncated` and `hasEncryptedEntries`), and
+  with `photoDates: true` adds `photoDates`, when every photo and video under it at any depth was taken (§ Reading a
+  file the way the viewer does, Photo dates), and a
   FILE inside an archive is read as its own kind through the viewer's bounded temp; empty and binary carry metadata
   only. Per-path statuses: `ok` / `folder` / `missing` / `noVolumeAtPath` /
   `unreadable { permission | io | encrypted | corrupt | unsupported | tooLargeToExtract }` / `unreachable` /
@@ -710,7 +736,12 @@ tool-result JSON the model reads.
   size contract), reporting `total` / `returned` / `truncated` so the caller batches the rest. Backs naming/describing files the user is looking at. Same text-only DTO, same coverage
   honesty (it reuses `photos.rs`'s helpers), and a typed per-path `indexed` / `notIndexed` so a not-yet-enriched file
   is never read as an empty one. Privacy: this is the widest derived-content egress the agent has (full recognized
-  text, not a snippet) — same cloud consent gate, same disclosure.
+  text, not a snippet) — same cloud consent gate, same disclosure. With image indexing OFF it looks instead
+  (`actions/image_look.rs`): the first 20 paths go through `cmdr_index::ImageLook`, the indexing engine with nothing
+  stored, each passing `path_gate_within` and the image-search exclusions before a decode. Rows answer `analyzed` /
+  `unreadable` / `excluded` / `protected`, the rest a visible cut. Stop ends the batch, and a look past 60 s (a cold
+  model load is ~34 s) ends it too, since its engine thread may be stuck. Same content kinds, so no consent bump. A
+  platform with no engine answers `imageIndexingOff` with a note saying so.
 
 - **`list_suggestions` / `get_suggestion_group` / `propose_suggestions`** (`suggestions/`) — the suggested-ops surface
   over the proposal spine: what the agent has already put in front of the user (summaries and counts, never op rows),
@@ -814,7 +845,7 @@ delete lives on the wake path, after the turn (`agent/wake/`), and a rail turn c
 auto-dispatched ones the user never previews, and `redact::RedactionContext::redact_line` is path-shaped, so it does
 nothing to a sentence about which of the user's folders were boring. Log that a wake was quiet, never what it said.
 
-**What it costs everyone else.** The schema is prefix, so all 21 declarations are paid on every rail turn: this one is
+**What it costs everyone else.** The schema is prefix, so all 22 declarations are paid on every rail turn: this one is
 97 tokens of the fixed overhead (`agent/chat/DETAILS.md` § What the budgets buy). That's the price of the wake
 being able to stay silent, and it's why the description is two sentences.
 
@@ -834,6 +865,8 @@ verbatim. Same rule as `error-string-match`, pointed at the model instead of at 
 A landed write answers `{ saved: true, path, bytes, remainingBytes }`. `remainingBytes` is what the folder has left
 against its 64 KB disk cap, so the model can see pruning coming rather than discovering it at a refusal.
 
+**Decision: both are `Load::Core`.** Why: the prompt names both (save, then prune). Deferred, `memory_edit` was reached through `use_tool` with no `tool_details` first, so the model guessed the file-edit tools' `old_string` / `new_string` and was refused once per thread (#1925). Its schema costs about 200 tokens a call; aliasing the snake_case names instead would have broken the camelCase rule for one tool and still left the schema unseen.
+
 ⚠️ **Both are callable from the RAIL, not only from a wake.** "Remember that I keep invoices by year" is what the
 folder is for. It is also the mechanism behind the injection risk the prompt fences against
 (`../agent/memory/DETAILS.md` § The injection surface), so it is stated rather than implied.
@@ -850,16 +883,24 @@ The tool re-derives nothing the viewer already ships. Per behavior, the symbol i
   `Image` → `content_kind::media_mime` for the format and `media::read_image_dimensions` for the size (`None` for HEIC).
   `Pdf` → `pdf.rs` (below).
 - **EXIF** (`exif.rs`): for a JPEG / TIFF / HEIC / PNG / WebP row (by the format above; GIF and BMP carry none and are
-  never opened for it), a second open through `exif::Reader::read_from_container` on a `BufReader<File>`
-  (`kamadak-exif` needs a seekable reader: HEIF boxes point across the file), then the pure `exif_facts`. `dateTaken`
-  is `DateTimeOriginal`, else `DateTime`, the camera's own `YYYY:MM:DD HH:MM:SS` with no time zone invented (a blank
-  or malformed date is absent); the strings come from the raw ASCII value, not `display_value` (which quotes and
-  escapes); the numbers are `display_value().with_unit()` ("1/250 s", "f/2.8", "400", "50 mm"); `orientation`
-  is the 1–8 code plus a spoken twin from a fixed table (a code outside it is absent); `gps` needs BOTH coordinates
-  (three rationals each, signed by the `Ref`, a zero denominator or an out-of-range value drops it) and rounds to six
-  decimals so the JSON carries no float noise. No block, a block that doesn't parse, and a block with none of these
-  fields are all "no `exif` key", never an error row. Inside an archive the same branch runs on the extracted
-  temp, so a photo in a zip carries its EXIF too.
+  never opened for it), a second open on a `BufReader<File>` through `cmdr_media_meta::read_photo`, Multi-Rename's own
+  reader (by content, walks that never read pixels: `crates/cmdr-media-meta/DETAILS.md` § The readers), then the pure
+  `exif_facts` over its `MediaFacts`. **Decision/Why (#1924): one EXIF reader**, so "date taken" means the same thing to
+  Multi-Rename and to the agent, and a bounded prefix of a photo inside an archive parses with no file behind it.
+  `dateTaken` is `DateTimeOriginal`, else `DateTimeDigitized`, else `DateTime`, the camera's own `YYYY:MM:DD HH:MM:SS`
+  with no time zone invented (a blank or malformed date is absent); text is trimmed of spaces and NULs, blank is absent;
+  the numbers are `kamadak-exif`'s `display_value().with_unit(())` of a field rebuilt from the reader's rational ("1/250
+  s", "f/2.8", "400", "6.765 mm"); `orientation` is the 1–8 code plus a spoken twin from a fixed table (a code outside
+  it is absent); `gps` needs BOTH coordinates (three rationals each, signed by the `Ref`, a zero denominator or an
+  out-of-range value drops it), six decimals so the JSON carries no float noise. No block, a block that doesn't parse,
+  and a block with none of these fields are all "no `exif` key", never an error row; so is a block `fields` cut to
+  nothing. Inside an archive the same branch runs on the extracted temp, so a photo in a zip carries its EXIF too. A
+  photo the viewer doesn't render (CR3, RAF, ORF, RW2, AVIF, JPEG XL) is still an image row: when the viewer's
+  classifier says text, `cmdr_media_meta::photo_mime` (the EXIF reader's own signatures) names its container by the
+  bytes, and the row's `format` is that MIME (`image/x-canon-cr3`, `image/avif`, …). The row's size is the reader's
+  (a RAW's frame or directory size, never its IFD0 thumbnail), else the `image` crate's header read; a format
+  `cmdr-image-formats` marks `states_size: false` (SR2, MEF) gets none. About's look inside reads the same row, so a
+  loose CR3 shows its camera details there too.
 - **Text vs binary**: `content_kind::looks_binary(head, encoding)`, the seam the viewer doesn't need (it leaves the
   warning to the FE's extension list). UTF-16 is never binary; a NUL or a control-byte share over 5% is.
 - **Encoding**: `encoding::detect_from_head` → `FileEncoding::label()` is the string the row carries. Never
@@ -952,6 +993,28 @@ The tool re-derives nothing the viewer already ships. Per behavior, the symbol i
   (the archive layer's unsupported-codec / non-archive / over-cap collapse) → `unsupported`: an unsupported codec is
   not a damaged file. `materialize` preserves that same distinction when the codec refusal appears only at EXTRACT
   time. The extract step is injected (`ExtractFn`) so the tests shrink the cap and watch the temp dir.
+- **Photo dates** (`photo_dates.rs`, `photoDates: true` on an archive or a folder inside one): every photo and video
+  under the folder at any depth (`cmdr_media_meta::media_kind`, music skipped), a folder's own files first, then each
+  subfolder's. A name with a time (`IMG_20261128_143012`) dates its entry with no I/O (`cmdr_media_meta::date_in_name`):
+  it's the shot itself. A name with a day alone (WhatsApp's `IMG-20261128-WA0001`, never a midnight) is the day the
+  photo ARRIVED, so the photo is read and its EXIF date wins, the name's day the fallback (WhatsApp usually strips
+  EXIF). **Gotcha/Why**: testing found WhatsApp-named photos whose EXIF said 2010 and 2007, dated 2026 by name, and the
+  agent had to read them one by one. A photo whose name has no date or a day alone (or every photo, when `fields` asks
+  for more than `dateTaken`) is read: before any byte, its encrypted flag, the 256 MiB
+  refuse-before-extract cap, and `sensitive::path_gate` on its full path (a refusal is logged like any other), then a
+  256 KiB PREFIX of its decoded bytes, never extracted to disk, parsed in memory by `read_photo`. A zip opens each
+  entry on its own; a sequential archive (`extraction_is_sequential`) decodes ONCE over every wanted entry, as
+  `one_pass.rs` does. EXIF sits at the start of every format the reader takes, so a block past the prefix reads as
+  undated, never guessed. The section: `media`, `dated`, `fromName`, `fromExif`, `earliest` / `latest`, `days` (a
+  count per day, oldest first, cut at 120 with `daysTruncated`), and `entries` (`path` relative to the folder,
+  `dateTaken` as `2026-11-28T14:30:12` or `2026-11-28`, `source` `name` / `exif`, `unread` for a photo its name
+  doesn't date and whose bytes weren't read: `encrypted` / `tooLargeToExtract` / `protected` / `unreadable` /
+  `stopped`, and `exif` with only the keys `fields` named besides the date). **GPS never rides along unless `fields`
+  names it** (#210). Bounds, each visible: the path's cancel flag (the runner's deadline), 128 MiB of prefixes, and
+  10,000 photos and videos stop reading with `stopped { reason: timeLimit | byteLimit | entryLimit, unread }`; the
+  entries are cut to the row's 16,000 characters with `returned` / `truncated`, while the counts and `days` still cover
+  every entry. Egress is what the rest of the tool already sends (entry names, a photo's EXIF), only more of it per
+  call: `docs/security.md` § Cloud AI egress.
 - **Every other route** (`inspect_routed_path` in `mod.rs`): a file in a repo's virtual `.git` trees has no inode to
   `stat` either, so once the archive branch declines, `volume::manager::path_routes_over_its_parent` gates the same
   cancellable route extraction and the row is built from the temp with the ordinary per-kind pipeline. It reports no
@@ -1040,7 +1103,7 @@ FOLDER is a Python venv. `com.veszelovszki.cmdr*` matches every instance's data 
   OS answers it, and the agent's path door (`agent_path.rs`) resolves it first, so one reaching the gate is a bug. A
   scheme path is the one typed `ComponentsOnly` reach: its names are the whole check. `inspect_file` answers an
   unresolved row `unreadable`; `multi_rename` refuses the media read (its job's path is read back from the session's
-  folder plus the listed name, `job_app_text`); the card reads it as `unresolved`.
+  folder plus the listed name); the card reads it as `unresolved`.
 - `path_gate_within(path, budget)`: the same on a thread it abandons at `budget`, failing closed, for a caller with no
   deadline of its own. `multi_rename`'s loader joins its reads, so a hung resolve there would wedge the call.
 - `names_gate(path)`: `path_gate` minus the realpath (the rules plus Cmdr's data dir on the path as given), pure, for a
@@ -1055,7 +1118,8 @@ FOLDER is a Python venv. `com.veszelovszki.cmdr*` matches every instance's data 
   `unreachable`, which reads nothing either.
 - `image_facts`, `search_photos`: `classify` on stored paths. They run DB-only and promise a dead NAS can't hang them, and
   that's enough: `facts_for_paths` matches paths exactly, so a symlink's path only finds what the index stored under that
-  same path. `image_facts` answers a `protected` row. `search_photos` drops the hit and reports `protectedHidden`, since a
+  same path (with indexing off, `image_facts` looks live instead, and runs `path_gate_within` on each path before the
+  engine opens it). `image_facts` answers a `protected` row. `search_photos` drops the hit and reports `protectedHidden`, since a
   snippet in a hit would leak, and widens its read when hiding left a volume short: the read API's own limit would
   otherwise let a hidden hit eat the answer.
 - `about_item` (no contents, but name-level facts only for a protected path): `about::model::gate_within`, the one
@@ -1404,13 +1468,16 @@ index: folder rows and the folder's own `size` are ABSENT, never the inode's 4 K
   `VolumeManager::resolve_to_list`). An archive route lists through its `ArchiveVolume` with `coverage.source: archive`
   (no drive index looks inside one); a name that only looks like an archive (a folder `foo.zip`) resolves plain and is
   gated and listed whole. A resolve that couldn't decide an archive (`unconfirmed`, its parent hung) answers
-  `unreachable`, ❌ never a plain read off a guess. An archive inside an archive answers `notAFolder` naming #1549.
+  `unreachable`, ❌ never a plain read off a guess. An archive inside an archive lists through its own route; one
+  nested past the depth cap, too large to unpack, or that can't be opened (damaged, or a file only named like an
+  archive: `ArchiveDamaged`, or `NotSupported` from an archive route) answers `notAFolder` saying which, ❌ never
+  `unreachable`.
 
 Its misses ride the same shape as the resolver's (`LocationMissResult::on`, `location` naming the volume):
 `needsDiskAccess` (the FDA question is open, or macOS privacy refused the read; the `detail` says which),
 `unreachable` (past the deadline, another read on the volume still stuck, or the volume dropping mid-read), `notFound`
 (nothing there, a link loop, or a link off the volume, whose `detail` names the volume and path to ask instead),
-`notAFolder` (a file, or an archive inside an archive, whose `detail` names #1549; each backend words a file read as a
+`notAFolder` (a file, or an archive nested too deeply, too large to unpack, or unreadable, whose `detail` says which; each backend words a file read as a
 folder its own way, macOS `ENOTDIR` and Windows a missing path, so `live.rs::names_a_file` asks the volume what is there
 after a vague failure),
 `excluded` (names the folder the index skips), `permissionDenied`

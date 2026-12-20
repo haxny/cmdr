@@ -684,6 +684,18 @@
   "@fileExplorer.listingStalled.detailDrive": {
     "sourceHash": "e2f3046"
   },
+  "fileExplorer.listingStalled.titleCloudFile": "Téléchargement de « {fileName} » depuis {provider}",
+  "@fileExplorer.listingStalled.titleCloudFile": {
+    "sourceHash": "60d504d"
+  },
+  "fileExplorer.listingStalled.titleCloudFileUnknownProvider": "Téléchargement de « {fileName} » depuis le cloud",
+  "@fileExplorer.listingStalled.titleCloudFileUnknownProvider": {
+    "sourceHash": "32a4f19"
+  },
+  "fileExplorer.listingStalled.detailCloudFile": "Ce fichier n’est que dans le cloud, il est donc d’abord téléchargé ({size}). Il s’ouvre dès qu’il est là, ou revenez en arrière et ouvrez-le plus tard.",
+  "@fileExplorer.listingStalled.detailCloudFile": {
+    "sourceHash": "24f9984"
+  },
   "fileExplorer.listingStalled.tryAgain": "Réessayer",
   "@fileExplorer.listingStalled.tryAgain": {
     "sourceHash": "d8b8392"
@@ -931,6 +943,14 @@
   "fileExplorer.readOnly.archiveMessage": "Cmdr parcourt et extrait les archives tar et 7z, mais seules les archives zip sont modifiables.",
   "@fileExplorer.readOnly.archiveMessage": {
     "sourceHash": "32a03f0"
+  },
+  "fileExplorer.readOnly.nestedArchiveTitle": "Archive dans une archive",
+  "@fileExplorer.readOnly.nestedArchiveTitle": {
+    "sourceHash": "0ade5dc"
+  },
+  "fileExplorer.readOnly.nestedArchiveMessage": "Cmdr ne peut pas modifier une archive contenue dans une autre archive. Pour la changer, copiez-la dans un dossier, modifiez-la à cet endroit, puis recopiez-la à sa place.",
+  "@fileExplorer.readOnly.nestedArchiveMessage": {
+    "sourceHash": "8dca086"
   },
   "fileExplorer.readOnly.deviceTitle": "Appareil en lecture seule",
   "@fileExplorer.readOnly.deviceTitle": {
@@ -1543,6 +1563,22 @@
   "fileExplorer.fileIcon.symlinkBadge": "Lien symbolique",
   "@fileExplorer.fileIcon.symlinkBadge": {
     "sourceHash": "fbd07df"
+  },
+  "fileExplorer.fileIcon.archiveBadge": "Ceci est une archive. Appuyez sur {shortcut} pour l’ouvrir comme un dossier.",
+  "@fileExplorer.fileIcon.archiveBadge": {
+    "sourceHash": "583627a"
+  },
+  "fileExplorer.fileIcon.archiveBadgeNoKey": "Ceci est une archive. Choisissez « {command} » dans la palette de commandes pour l’ouvrir comme un dossier.",
+  "@fileExplorer.fileIcon.archiveBadgeNoKey": {
+    "sourceHash": "f7371e5"
+  },
+  "fileExplorer.fileIcon.packageBadge": "Ceci est un document ou un paquet d’app qui contient des fichiers. Appuyez sur {shortcut} pour l’ouvrir comme un dossier.",
+  "@fileExplorer.fileIcon.packageBadge": {
+    "sourceHash": "3492d6c"
+  },
+  "fileExplorer.fileIcon.packageBadgeNoKey": "Ceci est un document ou un paquet d’app qui contient des fichiers. Choisissez « {command} » dans la palette de commandes pour l’ouvrir comme un dossier.",
+  "@fileExplorer.fileIcon.packageBadgeNoKey": {
+    "sourceHash": "da0877a"
   },
   "fileExplorer.fileIcon.sync.synced": "Synchronisé",
   "@fileExplorer.fileIcon.sync.synced": {
@@ -2365,6 +2401,10 @@
   "fileExplorer.dragOut.failed": "{count, plural, =1 {Copie de « {name} » impossible.} one {Copie de {countText} élément impossible.} many {Copie de {countText} éléments impossible.} other {Copie de {countText} éléments impossible.}}",
   "@fileExplorer.dragOut.failed": {
     "sourceHash": "73468bd"
+  },
+  "fileExplorer.dragOut.downloading": "{count, plural, one {Récupération de {countText} élément…} many {Récupération de {countText} éléments…} other {Récupération de {countText} éléments…}}",
+  "@fileExplorer.dragOut.downloading": {
+    "sourceHash": "020266e"
   },
   "fileExplorer.dragOut.partial": "{summary} {count, plural, =1 {Copie de « {name} » impossible.} one {Copie de {countText} élément impossible.} many {Copie de {countText} éléments impossible.} other {Copie de {countText} éléments impossible.}}",
   "@fileExplorer.dragOut.partial": {

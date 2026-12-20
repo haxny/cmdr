@@ -18,9 +18,19 @@
  * ordering, so the race is the test's rather than the scheduler's.
  */
 
+import { summarizeDeleteItems } from './delete-dialog-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount, tick } from 'svelte'
 import DeleteDialog from './DeleteDialog.svelte'
+import { pinMintedIds, unpinMintedIds } from '../test-minted-ids'
+
+// The dialog mints its own preview id; the scan events these tests emit name it.
+beforeEach(() => {
+  pinMintedIds('preview-1')
+})
+afterEach(() => {
+  unpinMintedIds()
+})
 
 /** Resolved by the test, so "the IPC hasn't answered yet" is a state it holds
  *  rather than a window it hopes for. */
@@ -72,7 +82,7 @@ function mountDialog(onConfirm: (previewId: string | null, isPermanent: boolean)
   mount(DeleteDialog, {
     target,
     props: {
-      sourceItems: [{ name: 'notes.txt', isDirectory: false, isSymlink: false, size: 12 }],
+      items: summarizeDeleteItems([{ name: 'notes.txt', isDirectory: false, isSymlink: false, size: 12 }]),
       sourcePaths: [`${FOLDER}/notes.txt`],
       sourceFolderPath: FOLDER,
       isPermanent: true,
@@ -111,7 +121,7 @@ describe('DeleteDialog confirmed before its scan preview answers', () => {
     await flushMicrotasks()
     expect(startScanPreviewMock, 'the scan starts on mount').toHaveBeenCalledTimes(1)
 
-    // Confirm while the IPC is still in flight: the id does not exist yet.
+    // Confirm while the IPC is still in flight: the backend doesn't hold the preview yet.
     const dialog = target.querySelector<HTMLElement>('[role="dialog"], [role="alertdialog"]') ?? target
     dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
     await flushMicrotasks()

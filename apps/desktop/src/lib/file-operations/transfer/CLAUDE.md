@@ -25,7 +25,8 @@ Copy (F5), move (F6), compress (⌥F5): setup, conflict scan, progress, errors. 
   `pane/file-operations/transfer-entry.ts`. Paste's scheme-path refusal stays SEPARATE and BEFORE the shared guard.
 - **Single Copy/Move names its leaf; a trailing slash means "into"**. Forward `destinationName`. DETAILS § "Single-item
   destinations".
-- **Batch, revision-checked selection reads** (`get_selection_snapshot` / `get_selection_entries`), ❌ never per index.
+- **Batch, revision-checked selection reads** (`get_selection_snapshot` / `get_selection_entries` /
+  `get_delete_selection`), ❌ never per index.
 - **Speed, ETA, and bars are backend-owned and SHARED with the queue window** (`../TransferProgressReadout.svelte`): ❌
   no second rate.
 - **A stall drops the ETA and says why** (`transfer-stall.ts`): the BACKEND classifies, this side owns the threshold. ❌
@@ -40,7 +41,8 @@ Copy (F5), move (F6), compress (⌥F5): setup, conflict scan, progress, errors. 
   `disabled`**, which hides it from a keyboard. A cancel close waits for both `write-cancelled` AND `write-settled` — ❌
   but never as the ONLY exit: `progress.dismiss()` leaves at once.
 - **The progress dialog does NOT wait for the scan; the BACKEND does.** It dispatches on mount. ❌ Never cancel the
-  preview on teardown; confirm ALWAYS awaits `scan.scanStarted`. DETAILS § Scan.
+  preview on teardown; confirm ALWAYS awaits `scan.scanStarted`, Cancel stays live, ❌ a cancelled confirm never
+  dispatches. DETAILS § Scan.
 - **"Skip confirmation" confirms copy/move unmounted**, into the FOLDER with no leaf. A new must-see notice needs a case
   in `../../file-explorer/pane/dialogs/confirmation-skip.ts`.
 - **Only a confirm saves the remembered policy, per "Remember this choice"**; ❌ never MCP, whose `onConflict` is a

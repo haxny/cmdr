@@ -473,9 +473,9 @@ though every check passed. `continue-on-error: true` doesn't help: a job cancell
 run `cancelled` (probed 2026-11-05). In a workflow of its own, an upkeep failure is its own red run, and `main`'s CI
 verdict is about the code alone.
 
-- **Trigger**: `workflow_run` on `CI`, `completed`, branch `main`, and each job's `if:` keeps only a `push` from this
-  repo. The nightly schedule, dispatches, and PR runs don't trigger it (no upkeep job ran there before either). It runs
-  whatever CI concluded, as the jobs did inside CI: a red lane doesn't say the caches are fresh.
+- **Trigger**: `workflow_run` on `CI`, `completed`, branch `main`, and each cache job's `if:` keeps only a `push` from
+  this repo. Dispatches and PR runs start no job, and a nightly only `retry-lost-nightly-macos` (§ Nightly full run).
+  The cache jobs run whatever CI concluded, as they did inside CI: a red lane doesn't say the caches are fresh.
 - **Ordering**: it starts after CI's whole run, so every lane that restores or saves an entry is done before a prune
   looks. Each `prune-after-*` job `needs` one warm job (`always()`), since rust-cache and actions/cache save in a post
   step that only a later job sees; prunes are idempotent, so their overlap is harmless.
@@ -498,21 +498,69 @@ verdict is about the code alone.
 
 ## Nightly full run
 
-`ci.yml`'s `schedule` (02:17 UTC daily) runs it in full on `main`: `changes`' `full` output is on for a schedule as for
-a `run_all` dispatch, so every lane runs, lane markers and the Rust test scope are ignored, the paths filter doesn't
-run, and `CI OK` reds any skipped lane. A `main` tree no single run tested (two PRs that each passed alone, then landed
-as `verified` pushes; a scoped PR run that never reached a crate a landed PR broke; a scope rule that missed a read) is
-caught within a day instead of at the next release's gate. Its lanes save fresh markers and Rust caches into `main`'s
-scope, which seeds every PR. It builds the browser demo's engines for wasm unconditionally (`rust-lane.yml`'s `wasm`
-job, `build-wasm`; a PR builds them only when its scope reaches them, § Browser engines for wasm), and saves the
-`website-demo` Rust cache and the wasm toolchain cache that job and the release's `demo` job restore. Likewise the
-website lane's `demo-suite` job (`demo-suite` input) builds the demo from `main` and runs the full demo suite
-(`website-demo-e2e`), which other runs do only when their change touches the demo's own sources (`ci.yml`'s
-`website-demo` filter: `lib/demo/`, `crates/cmdr-demo`, the demo specs and build scripts). The rest smoke-test the
-released demo image only, since its tests can't know features `main` added after that release. It doesn't deploy: the
-deploy jobs run on pushes and dispatches only. A red one reaches David the way a red `main` push does: through the
-digest (§ How a red `main` reaches David). A schedule rather than a dispatch from another workflow: dispatching needs
-`actions: write`, which Scorecard's Token-Permissions flags.
+`ci.yml`'s `schedule` (15:17 UTC daily, § When it starts) runs it in full on `main`: `changes`' `full` output is on for
+a schedule as for a `run_all` dispatch, so every lane runs, lane markers and the Rust test scope are ignored, the paths
+filter doesn't run, and `CI OK` reds any skipped lane. The nightly keeps three jobs the release gate's `run_all` drops
+(the hosted Finder extension job, the hosted macOS lane's module cycles, and the Windows lanes while no release ships
+Windows; `docs/guides/releasing.md` § The CI gate), so it still catches what they catch. A `main` tree no single run
+tested (two PRs that each passed alone, then landed as `verified` pushes; a scoped PR run that never reached a crate a
+landed PR broke; a scope rule that missed a read) is caught within a day instead of at the next release's gate. Its
+lanes save fresh markers and Rust caches into `main`'s scope, which seeds every PR. It builds the browser demo's engines
+for wasm unconditionally (`rust-lane.yml`'s `wasm` job, `build-wasm`; a PR builds them only when its scope reaches them,
+§ Browser engines for wasm), and saves the `website-demo` Rust cache and the wasm toolchain cache that job and the
+release's `demo` job restore. Likewise the website lane's `demo-suite` job (`demo-suite` input) builds the demo from
+`main` and runs the full demo suite (`website-demo-e2e`), which other runs do only when their change touches the demo's
+own sources (`ci.yml`'s `website-demo` filter: `lib/demo/`, `crates/cmdr-demo`, the demo specs and build scripts). The
+rest smoke-test the released demo image only, since its tests can't know features `main` added after that release. It
+doesn't deploy: the deploy jobs run on pushes and dispatches only. A red one reaches David the way a red `main` push
+does: through the digest (§ How a red `main` reaches David). A schedule rather than a dispatch from another workflow:
+dispatching needs `actions: write`, which Scorecard's Token-Permissions flags.
+
+### When it starts
+
+The cron is `17 15 * * *` (15:17 UTC), because GitHub starts this repo's schedules hours late, and by about the same lag
+for every scheduled workflow on a given day, whatever its slot: over the 41 nightlies of 2026-11-06 to 12-17
+(`gh run list --workflow CI --event schedule`, slot `17 2`), the median start was 8.1 h late (p25 7.5, p75 10.9, p90
+15.1; 0.9–22.2 h), and `slow-checks`, `advisories`, and `renovate-finisher-sweep` lagged within ~1 h of it each day.
+November was steady (6.5–10.2 h); December drifted from 8 h up to 22 and back to 6. The 02:17 slot started 3 of those 41
+runs in the Stockholm night (22:00–05:45 CET); 15:17 would have started 33 (all 25 in November, 8 of 16 in December). A
+short lag starts it in the Stockholm afternoon instead, which costs nothing but a tree a few lands older. Caveat: the
+lag was measured on 02:00–07:00 UTC slots only, so re-measure after a couple of weeks on this one. GitHub throttles this
+repo's schedules hard (the `*/10` CLA sweep fired about four times a day), so no slot makes it punctual.
+
+### A macOS job GitHub never gave a runner
+
+GitHub sometimes never hands a hosted `macos-26` job a runner: it cancels the job after ~19 min ("The job was not
+acquired by Runner of type hosted even after multiple attempts"), and the nightly reads red with nothing wrong in the
+code (runs 49347054743, 50009894893, and the nightlies of 2026-12-01, 12-09, and 12-10). `ci-upkeep.yml`'s
+`retry-lost-nightly-macos` re-runs such a nightly:
+
+- **Only that cause.** It acts when attempt 1 is red and EVERY red job but `CI OK` is a lost one: `cancelled`, no runner
+  (`runner_id` 0), no steps, on a `macos-*` label. These typed fields tell it from a timeout (a runner, steps run) or a
+  failed test; never the annotation's words. Verified against the real jobs of five nightlies (2026-12-17): it re-runs
+  50009894893 and 49347054743 and leaves 49653943359 (a real 90-min timeout beside the lost job), 48328650696 (a website
+  failure beside it), and 44891348774 alone.
+- **Hosted once more, then the M1 if it's online.** On a nightly, `ci.yml`'s `macos-nightly-runner` job picks the macOS
+  lane's runner per attempt (a job of its own, since a re-run keeps every passed job's outputs). Attempt 2 re-runs the
+  failed jobs, so that job's attempt-1 answer (hosted) stands. If attempt 2 again lost only macOS runners, attempt 3
+  re-runs `macos-nightly-runner` by job id, which re-runs the macOS lane and `CI OK` after it with a fresh answer: the
+  M1 while any `cmdr-m1` slot is online (busy is fine, it queues for a free one; `RUNNER_STATUS_TOKEN`, as `changes`
+  reads it), else hosted for a third try, because a job queued for an offline M1 waits 24 h with the run "in progress"
+  and ci-health silent. A missing token or a failed lookup goes hosted too. The answer is a `::notice::` on that job,
+  and each macOS job's first step logs the attempt, `$RUNNER_NAME`, and its inputs, so a lost-runner night shows where
+  each attempt ran. A third attempt David starts by hand asks the same. On the M1, `macos-lane.yml`'s `m1-fallback`
+  input compiles the Finder extension in its own job (10-min timeout there, 5 hosted), whether or not GitHub's re-run
+  repeats `lane` beside it.
+- **The M1 is fine for a full run.** Its 60-min timeout covers an unscoped suite (every `main` push already runs one
+  there), it queues for a free slot behind land runs (the timeout starts when a slot picks it up), and it skips only
+  module cycles (the Linux lane measures them). The price is one night without macOS 26 coverage, only when GitHub had
+  no runner twice.
+- **One job drives every attempt.** It waits for attempt 2 itself (180-min timeout): a re-run its `GITHUB_TOKEN` starts
+  may not fire another `workflow_run`, so its `if:` takes attempt 1 only. A re-run is the same run, so `CI OK` and the
+  runs API carry the final attempt's verdict, and ci-health holds a red nightly for its first 15 min while a retry may
+  still start (`apps/api-server/DETAILS.md` § CI health).
+- **The nightly only.** The release gate's `run_all` gates a release on the shipping image, so an M1 fallback would
+  defeat it, and `release-finish.sh` is watched; re-run its lost job by hand.
 
 ### How a red `main` reaches David
 
@@ -614,13 +662,16 @@ It also runs `desktop-finder-extension-compile`: both slices of the Swift Finder
 Nothing else compiles it before a release build, which is where `Logger` (macOS 11) broke the 10.15 x86_64 slice
 (`v0.58.1-pipelinetest.1`, 2026-11-03). It took 65 s on a cold runner (mostly `swiftc` loading the macOS frameworks; 4 s
 on a warm Mac, 2026-11-03), so it runs only when the `finder-extension` filter matches (the extension, its check, the
-lane file, `ci.yml`, or `.mise.toml`) or on `run_all`, which the release gate always is. On the M1 it's a step of the
-main job, first, so it never waits for a second free slot; hosted, it's a parallel job of its own (`finder-extension`),
-so its cold minute doesn't lengthen the lane. The x86_64 slice links only against full Xcode's Swift runtime (the
-Command Line Tools lack the x86_64 `swiftCompatibility*` libs), which the M1 has (§ The M1 runner). The lane file's
-`marker` job saves the lane marker once the main job passed and `finder-extension` passed or wasn't asked for, so
-neither can vouch for the other. The `rust` filter carries `apps/desktop/finder-extension/**` too, so a Swift-only
-change starts the lane at all.
+lane file, `ci.yml`, or `.mise.toml`) or on the nightly. On the M1 it's a step of the main job, first, so it never waits
+for a second free slot; hosted, it's a parallel job of its own (`finder-extension`, 5 min timeout against its usual
+1–2), so its cold minute doesn't lengthen the lane. The release gate skips that job (the `release-gate` input): the
+release pipeline's compile jobs build the extension on the same `macos-26` image, and the job hung waiting for a runner
+until its old 15-min timeout three times in about 30 runs (2026-12-01; 2026-12-10, nightly run 48597850360 and release
+CI run 48629847554), stopping `release-finish.sh`. A release gate that skipped it saves no lane marker. The x86_64 slice
+links only against full Xcode's Swift runtime (the Command Line Tools lack the x86_64 `swiftCompatibility*` libs), which
+the M1 has (§ The M1 runner). The lane file's `marker` job saves the lane marker once the main job passed and
+`finder-extension` passed or wasn't asked for, so neither can vouch for the other. The `rust` filter carries
+`apps/desktop/finder-extension/**` too, so a Swift-only change starts the lane at all.
 
 Gotcha for any second run of `ci.yml` on a commit (a dispatched run, a light run, a merge queue): GitHub's ruleset reads
 only the newest run of a workflow on a commit, so a newer run without a green `CI OK` hides an older green one. Separate
@@ -632,11 +683,12 @@ and the check analyzes for `aarch64-apple-darwin` on every host, so the Linux Ru
 every PR run, light or land. Verified equivalent: the DOT cargo-modules printed on ubuntu was byte-identical to an M1's
 for all 33 library crates, the app crate included (run 44935394792 against a local run, cargo-modules 0.27.0,
 2026-11-21); against a Linux target the app crate has 784 modules instead of 884. Decision: the M1 skips it, saving ~3
-min of its time per landing; a hosted macOS run (the nightly, the release gate, a land while the M1 is busy) still runs
-it last, so a host drift shows there. The one way the two could part: a build script that can't run on Linux for the
-macOS target, whose `rustc-cfg` (like `cmdr_host`) would then gate modules out of the Linux graph. It first installs the
-cargo-modules version the check pins; rust-cache carries `~/.cargo/bin`, so that multi-minute build runs only on a cold
-entry or a bump.
+min of its time per landing; a hosted macOS run (the nightly, a land while the M1 is busy) still runs it last, so a host
+drift shows there. The release gate skips it too (~5 min of its critical path; David's call, 2026-12-10): a drift
+detector isn't a release check, and its Linux `module-cycles` job still runs. The one way the two could part: a build
+script that can't run on Linux for the macOS target, whose `rustc-cfg` (like `cmdr_host`) would then gate modules out of
+the Linux graph. It first installs the cargo-modules version the check pins; rust-cache carries `~/.cargo/bin`, so that
+multi-minute build runs only on a cold entry or a bump.
 
 Why one job: a split-out tests job saved ~5 min of wall time, but the account runs at most five macOS jobs at once, and
 with several PRs in flight the second macOS job per run queued for longer than that (§ Build caching, Critical path).
@@ -682,14 +734,15 @@ tests 154 s, module cycles 174 s). Hosted, the same lane took 29–50 min, media
 - **Always hosted, on purpose**: a full run (the release gate's `run_all`, the nightly). The M1 runs macOS 27, so these
   runs are our only macOS 26 coverage, and a release is gated on the release builder's own image and SDK. A test that
   depends on the OS version can pass on one and fail on the other; the nightly and the release gate catch the hosted
-  side.
+  side. One exception: a nightly whose hosted macOS job GitHub twice gave no runner falls back to the M1 while it's
+  online (§ Nightly full run).
 - **Xcode**: the box has full Xcode (selected, license accepted, first launch done), which the Finder extension's x86_64
   slice needs (§ macOS lane). The `ci_runner` role fails its play if `ci-runner` can't use it (verified as `ci-runner`,
   Xcode 27.2, both slices built, 2026-11-05).
 - **What the M1 path changes** (`self-hosted` input): no rust-cache and no mise Actions cache (the box keeps both); the
   pinned toolchain installs under a `shlock` (four slots share one rustup home, and rustup has no lock of its own);
-  `timeout-minutes` is 60 instead of 90, so a box dying mid-job fails the run instead of hanging it (30 cancelled
-  healthy runs when all four slots were busy; `macos-lane.yml` has the numbers).
+  `timeout-minutes` is 60 instead of hosted's 120, so a box dying mid-job fails the run instead of hanging it (30
+  cancelled healthy runs when all four slots were busy; `macos-lane.yml` has the numbers).
 - **The race**: two runs can see the same idle slot; the loser queues for the next free one. A box that goes offline
   between `changes` and the lane's start leaves the job queued until it's back (GitHub doesn't time out a queued job for
   24 h); cancel and re-run, and it routes hosted.
@@ -699,6 +752,11 @@ tests 154 s, module cycles 174 s). Hosted, the same lane took 29–50 min, media
   cherry-picked onto David's branch (`docs/guides/handling-prs.md`) rides a trusted run. The box itself is protected
   regardless: the jobs run as a separate non-admin user that can't read David's home, and pf blocks that user from the
   LAN and the tailnet.
+- **A stuck `fseventsd` fails the lane as a runner problem**, before any test: the `fseventsd-health` action
+  (`.github/actions/`, M1 only) measures the daemon's CPU time over 10 s and fails with "Runner unhealthy" at 90%+ of a
+  core. Why: on 2026-12-10 a stuck `fseventsd` (100% CPU, 71 days up) timed out the FSEvents tests in three land runs in
+  a row, which read as flakes (#1887). A healthy one stays near 0% even with the box at load 70 (2026-12-15). Heal it as
+  root with `killall fseventsd` (launchd respawns it, settled within ~50 s), then re-run the failed jobs.
 - **The box side** (the user, the slots, pf, the job hooks, the runner-down email, how to pause it) lives in David's
   private infra repo: the `ci_runner` Ansible role of its M1 host, and that host's CLAUDE.md § CI runner.
 
@@ -822,8 +880,10 @@ later PR happened to fix it.
   is Windows Server 2025).
 - **When it runs**: any PR run, light or land (§ Light runs and land runs), whose change matches the `rust-windows`
   filter (the Rust lanes' shared `rust-inputs`, the lane file, and the ratchet tool with its list), and every full run
-  (the nightly, the release gate's `run_all`). A lane marker skips it when its exact inputs already passed, so a land
-  after a green light run on the same tree skips it. By hand on any branch:
+  (the nightly, the release gate's `run_all`). The release gate skips it while the version being released ships no
+  Windows: `changes` asks `ShippedOSes` (`release-assets ships`) and sets `windows-lanes=skip`, the lane's `if:` reads
+  it, and `CI OK`'s `lane-markers verify -full-run-skips` accepts that one skip. A lane marker skips it when its exact
+  inputs already passed, so a land after a green light run on the same tree skips it. By hand on any branch:
   `gh workflow run windows-lane.yml --ref <branch>` (no marker saved).
 - **Cost, and why native over a Linux cross-compile**: measured on the runs of 2026-11-19, the lane takes 7–11 min cold
   (run 44462048164: 10.3 min, clippy over the whole workspace 8.7 of it), while a land run's wall clock was 17–22 min,
@@ -908,7 +968,8 @@ shared `desktop-inputs` plus its lane file). It builds the E2E app for `x86_64-p
 `apps/desktop/test/e2e-playwright/smoke.spec.ts` against it through `apps/desktop/scripts/e2e-windows.sh`: list a
 folder, enter and leave it, copy, rename, delete to the Recycle Bin (read back through the shell's namespace 10), open
 the in-page menu bar, and Quit from it, after which the script requires the process gone with exit code 0. Task 54 of
-`docs/specs/windows-port-plan.md`.
+`docs/specs/windows-port-plan.md`. Like the Windows lane, the release gate skips it while the release ships no Windows
+(`changes`' `windows-lanes`, § Windows lane).
 
 - **Runtime**: ~28 min cold (setup ~2, the `e2e`-profile build 25–26, the seven tests 11 s; run 48163412088,
   2026-12-08), before `main` had a warm `desktop-e2e-windows` entry. The `cmdr` crate itself is about half of the build

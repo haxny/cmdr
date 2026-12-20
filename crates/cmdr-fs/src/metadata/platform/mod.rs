@@ -20,6 +20,12 @@ mod unix;
 #[cfg(any(target_os = "linux", target_family = "wasm"))]
 mod std_dates;
 
+#[cfg(any(target_os = "linux", target_os = "windows", target_family = "wasm"))]
+mod no_bulk_acls;
+
+#[cfg(any(target_os = "linux", target_os = "windows", target_family = "wasm"))]
+mod no_forks;
+
 // Compiled into every OS's test run, so the attribute arithmetic is pinned everywhere.
 #[cfg(any(target_os = "windows", test))]
 mod windows_attributes;
@@ -37,6 +43,8 @@ const _: fn() -> u32 = probe_umask;
 const _: fn(&OsString) -> bool = carries_xattr;
 const _: fn(&File) -> Vec<Xattr> = local_xattrs;
 const _: fn(&File) -> Vec<Xattr> = local_xattr_names;
+const _: fn(&File) -> (Vec<Xattr>, Option<u64>) = local_xattrs_leaving_large_fork;
+const _: fn(&File, u64, StagedItem<'_>) -> ClassOutcome = stream_fork;
 const _: fn(&Path) -> Vec<Xattr> = xattrs_at;
 const _: fn(StagedItem<'_>, &[Xattr]) -> ClassOutcome = write_xattrs;
 const _: fn(&Path) -> Option<Acl> = read_acl;
@@ -45,11 +53,21 @@ const _: fn(&Metadata) -> UserFlags = flags_of;
 const _: fn(&Path, UserFlags) -> ClassOutcome = add_flags;
 const _: fn(&Path) -> Unblock = clear_blockers;
 const _: fn(&Path) -> RemovalLock = removal_lock;
+const _: fn(&Path, &Metadata) -> RemovalLock = removal_lock_of;
+const _: fn(&Path, &Metadata, bool) -> RemovalLock = removal_lock_given_acl;
+/// Each entry's name, and whether it wears an ACL (`folder_acls`).
+type AclsByName = std::collections::HashMap<OsString, bool>;
+const _: fn(&Path, usize, &dyn Fn() -> bool) -> Option<AclsByName> = folder_acls;
 const _: fn(&Path) -> ParentOpening = open_parent_folder;
 const _: bool = CREATED_SETTABLE;
 const _: MetadataCaps = LOCAL_DISK_CAPS;
 const _: fn(StagedItem<'_>, Option<SystemTime>, StagedTimes) -> std::io::Result<()> = set_dates;
 const _: fn(&std::io::Error) -> bool = imp::is_unsupported;
+#[cfg(cmdr_host)]
+const _: fn(&Path) -> std::io::Result<super::AttributeState> = read_attributes;
+#[cfg(cmdr_host)]
+const _: fn(&Path, &super::AttributeState) -> Result<super::AttributeState, super::AttributeWriteError> =
+    write_attributes;
 
 /// An ACL as the helper carries it: opaque entries, read and written whole.
 pub use imp::Acl;
@@ -71,10 +89,16 @@ pub(super) use imp::carries_xattr;
 pub(super) use imp::clear_blockers;
 /// The user flags a stat shows.
 pub(super) use imp::flags_of;
+/// Which entries of a folder wear an ACL, in one pass (macOS); `None` elsewhere.
+pub(super) use imp::folder_acls;
 /// The names of those xattrs, each with an empty value.
 pub(super) use imp::local_xattr_names;
 /// The xattrs worth carrying off the open `file`. A file with none costs one `flistxattr`.
 pub(super) use imp::local_xattrs;
+/// [`local_xattrs`], except a resource fork past
+/// [`FORK_STREAM_THRESHOLD`](super::FORK_STREAM_THRESHOLD), whose length answers in its place
+/// (macOS; never one elsewhere). Only a file with a fork pays the call measuring it.
+pub(super) use imp::local_xattrs_leaving_large_fork;
 /// A local item's permission bits (`0o7777`), off the stat the caller holds.
 pub(super) use imp::mode_of;
 /// Opens the folder holding `child` for one removal (`blockers.rs`).
@@ -85,8 +109,15 @@ pub(super) use imp::probe_umask;
 pub(super) use imp::read_acl;
 /// Whether `path` itself wears a removal lock (`blockers.rs`).
 pub(super) use imp::removal_lock;
+/// [`removal_lock_of`] for an item a [`folder_acls`] read covered.
+pub(super) use imp::removal_lock_given_acl;
+pub(super) use imp::removal_lock_of;
 /// Birth, mtime, and atime in one call.
 pub(super) use imp::set_dates;
+/// A resource fork of `len` bytes from the open source onto the staged item, chunk by chunk:
+/// one xattr, `Refused` if any chunk was (macOS; `NotApplicable` elsewhere, where no fork is
+/// ever left at a source).
+pub(super) use imp::stream_fork;
 /// The ACL onto the landed item.
 pub(super) use imp::write_acl;
 /// `chmod` by path. Only ever a folder, which isn't a link, so following one can't reach
@@ -98,6 +129,19 @@ pub(super) use imp::write_mode_staged;
 pub(super) use imp::write_xattrs;
 /// The xattrs a copy carries off the item at `path` itself, never following a link.
 pub(super) use imp::xattrs_at;
+
+/// "Change attributes" on the host: what `path` itself wears (an `lstat`; a link answers as
+/// the link). The browser build has no host, so no arm.
+#[cfg(cmdr_host)]
+pub(super) use imp::read_attributes;
+/// "Change attributes" on the host: lands a target's classes this OS writes on `path`,
+/// through `local_attributes.rs`'s guards and `attribute_steps.rs`'s order.
+#[cfg(cmdr_host)]
+pub(super) use imp::write_attributes;
+
+/// macOS: the most of a fork one streamed chunk held, for the cells that bound it.
+#[cfg(all(test, target_os = "macos"))]
+pub(super) use imp::largest_fork_chunk_on_this_thread;
 
 /// macOS: a removal lock's verdict from a raw flags word, for the cells that pin it.
 #[cfg(all(test, target_os = "macos"))]

@@ -53,7 +53,15 @@ const EXPECTED_SESSION_TOOL_NAMES: &[&str] = &["connect_volume", "upgrade_smb_to
 /// keeps an outside client from reading through Cmdr's Full Disk Access (direct mode only), and a
 /// content tool classified `Read` would slip past that with no other signal. `about_item` reads no
 /// contents, but what only that access reaches (download records, last opened) about any path.
-const EXPECTED_READ_CONTENTS_TOOL_NAMES: &[&str] = &["inspect_file", "image_facts", "search_photos", "about_item"];
+/// `find_copies` returns no bytes, but compares them: through Cmdr's access it would answer
+/// "does this file hold the same bytes as that one" about files the client can't read.
+const EXPECTED_READ_CONTENTS_TOOL_NAMES: &[&str] = &[
+    "inspect_file",
+    "image_facts",
+    "search_photos",
+    "about_item",
+    "find_copies",
+];
 
 /// Tools that open a dialog or editor a person confirms. Hand-authored, because a handler that
 /// starts the operation anyway would quietly break the rule.
@@ -62,6 +70,7 @@ const EXPECTED_INITIATE_TOOL_NAMES: &[&str] = &[
     "move",
     "compress",
     "delete",
+    "change_attributes",
     "rename",
     "propose_sync",
     "operations_rollback",
@@ -510,12 +519,14 @@ fn every_listed_tool_carries_its_class_as_annotations() {
 #[test]
 fn the_core_stays_small_and_holds_what_the_everyday_flows_name() {
     let core = names_of_load(Load::Core);
-    assert!(core.len() <= 19, "{core:?}");
+    assert!(core.len() <= 20, "{core:?}");
     for name in [
         "list_pane_files",
         "image_facts",
         "propose_rename_plan",
         "memory_write",
+        // The prompt names it for pruning; deferred, models guessed `old_string` and were refused (#1925).
+        "memory_edit",
         "nothing_to_suggest",
         "propose_suggestions",
         "nav_to_path",

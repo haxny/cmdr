@@ -48,9 +48,9 @@ reads don't contend.
 - `TailCachedSource` (a decorator, `Volume`-free): caches the file's tail so the central-directory parse (rc-zip hunts
   the EOCD + directory near the end) is ONE ranged read of a slow backend, not many. Applied only to the remote source.
 - `BytesSource`: in-memory (tests + small resident archives).
-- The REMOTE byte source (`VolumeByteSource`) lives in the `Volume`-aware `../volume.rs`; it bridges the blocking
-  `read_at` to the parent volume's async `read_range`. See `../../DETAILS.md` § "Remote-backed archives (read path)". No
-  change to the parser or reader.
+- The REMOTE byte source (`VolumeByteSource`) lives in the `Volume`-aware `../volume_remote_source.rs`; it bridges the
+  blocking `read_at` to the parent volume's async reads (one held handle, read-ahead windows). See `../../DETAILS.md` §
+  "Remote-backed archives (read path)". No change to the parser or reader.
 
 ## Central-directory parse → synthetic tree
 
@@ -265,6 +265,15 @@ tar parser (`tar::open_archive`) tap their INPUT: an error while the input never
 `From<io::Error>` types `Corrupt`; after an input failure the error passes as it is, so a dropped share stays `Io`.
 Typed by origin and downcast, never by message. Tests: `a_truncated_tar_in_every_codec_is_corrupt`,
 `a_source_fault_mid_tar_stays_io_in_every_codec`, and the single-file pair in `format_test.rs`.
+
+**A source answers below its size, or fails** (`ArchiveByteSource::read_at`'s contract). A `0` means end of file, so
+`LocalFileSource` turns a `0` below the size it opened at into a `SourceCameUpShort` error: the file shrank under the
+reader, or a cloud provider didn't deliver its bytes (getcmdr/cmdr#1934). Passed up as a `0`, every decoder would have
+read it as the archive ending early, `Corrupt`, "damaged"; as an error it's an input fault, so the tap above passes it
+as `Io` in every format. A file that IS short when opened still reads as `Corrupt`: its own size says it ends there.
+`ArchiveError::Io` keeps the OS's `raw_os_error`, which `to_volume_error` carries onto `VolumeError::IoError`, so the
+listing and the viewer classify it (a timeout retries). Tests: `multiformat_test.rs` § "A local file that comes up
+short".
 
 **Encryption** isn't in `rc_zip::Error` — we detect it ourselves from general-purpose flag bit 0 or the AE-x marker
 method. Browsing an encrypted archive always works (names live in the central directory). Extraction is covered below.
@@ -511,8 +520,9 @@ correct and bounded:
 
 **Remote (SMB/MTP).** tar/7z fall out of the remote seams naturally: `SourceReader` reads over any `ArchiveByteSource`,
 including the parent-backed `VolumeByteSource`, so a remote tar/7z browses and extracts through the parent's ranged
-reads with no new code. A compressed-tar index parse streams the whole file once over `read_range`; a 7z header parse
-benefits from `TailCachedSource`. The plain-tar random-access path issues one `read_range` per member read.
+reads with no new code. A compressed-tar index parse streams the whole file once, in the source's growing windows; a 7z
+header parse benefits from `TailCachedSource`. The plain-tar random-access path issues one backend read per member read
+(more for a member past one window).
 
 ## Single compressed files (`compressed.rs`)
 

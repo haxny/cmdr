@@ -684,6 +684,18 @@
   "@fileExplorer.listingStalled.detailDrive": {
     "sourceHash": "e2f3046"
   },
+  "fileExplorer.listingStalled.titleCloudFile": "Đang tải về {fileName} từ {provider}",
+  "@fileExplorer.listingStalled.titleCloudFile": {
+    "sourceHash": "60d504d"
+  },
+  "fileExplorer.listingStalled.titleCloudFileUnknownProvider": "Đang tải về {fileName} từ đám mây",
+  "@fileExplorer.listingStalled.titleCloudFileUnknownProvider": {
+    "sourceHash": "32a4f19"
+  },
+  "fileExplorer.listingStalled.detailCloudFile": "Tệp này chỉ có trên đám mây nên phải tải về trước ({size}). Tệp sẽ mở ngay khi tải về xong, hoặc bạn quay lại và mở sau.",
+  "@fileExplorer.listingStalled.detailCloudFile": {
+    "sourceHash": "24f9984"
+  },
   "fileExplorer.listingStalled.tryAgain": "Thử lại",
   "@fileExplorer.listingStalled.tryAgain": {
     "sourceHash": "d8b8392"
@@ -931,6 +943,14 @@
   "fileExplorer.readOnly.archiveMessage": "Cmdr duyệt và giải nén tệp nén tar và 7z, nhưng chỉ tệp nén zip mới có thể chỉnh sửa.",
   "@fileExplorer.readOnly.archiveMessage": {
     "sourceHash": "32a03f0"
+  },
+  "fileExplorer.readOnly.nestedArchiveTitle": "Tệp nén nằm trong tệp nén khác",
+  "@fileExplorer.readOnly.nestedArchiveTitle": {
+    "sourceHash": "0ade5dc"
+  },
+  "fileExplorer.readOnly.nestedArchiveMessage": "Cmdr không thể chỉnh sửa tệp nén nằm bên trong một tệp nén khác. Để thay đổi, hãy sao chép tệp nén đó ra một thư mục, chỉnh sửa ở đó rồi sao chép trở lại.",
+  "@fileExplorer.readOnly.nestedArchiveMessage": {
+    "sourceHash": "8dca086"
   },
   "fileExplorer.readOnly.deviceTitle": "Thiết bị chỉ đọc",
   "@fileExplorer.readOnly.deviceTitle": {
@@ -1541,6 +1561,22 @@
   "fileExplorer.fileIcon.symlinkBadge": "Liên kết mềm",
   "@fileExplorer.fileIcon.symlinkBadge": {
     "sourceHash": "fbd07df"
+  },
+  "fileExplorer.fileIcon.archiveBadge": "Đây là tệp nén. Nhấn {shortcut} để mở như một thư mục.",
+  "@fileExplorer.fileIcon.archiveBadge": {
+    "sourceHash": "583627a"
+  },
+  "fileExplorer.fileIcon.archiveBadgeNoKey": "Đây là tệp nén. Chọn lệnh “{command}” trong bảng lệnh để mở như một thư mục.",
+  "@fileExplorer.fileIcon.archiveBadgeNoKey": {
+    "sourceHash": "f7371e5"
+  },
+  "fileExplorer.fileIcon.packageBadge": "Đây là tài liệu hoặc gói ứng dụng có tệp bên trong. Nhấn {shortcut} để mở như một thư mục.",
+  "@fileExplorer.fileIcon.packageBadge": {
+    "sourceHash": "3492d6c"
+  },
+  "fileExplorer.fileIcon.packageBadgeNoKey": "Đây là tài liệu hoặc gói ứng dụng có tệp bên trong. Chọn lệnh “{command}” trong bảng lệnh để mở như một thư mục.",
+  "@fileExplorer.fileIcon.packageBadgeNoKey": {
+    "sourceHash": "da0877a"
   },
   "fileExplorer.fileIcon.sync.synced": "Đã đồng bộ hóa",
   "@fileExplorer.fileIcon.sync.synced": {
@@ -2357,6 +2393,10 @@
   "fileExplorer.dragOut.failed": "{count, plural, =1 {Không thể sao chép “{name}”.} other {Không thể sao chép {countText} mục.}}",
   "@fileExplorer.dragOut.failed": {
     "sourceHash": "73468bd"
+  },
+  "fileExplorer.dragOut.downloading": "{count, plural, other {Đang tải về {countText} mục…}}",
+  "@fileExplorer.dragOut.downloading": {
+    "sourceHash": "020266e"
   },
   "fileExplorer.dragOut.partial": "{summary} {count, plural, =1 {Không thể sao chép “{name}”.} other {Không thể sao chép {countText} mục.}}",
   "@fileExplorer.dragOut.partial": {

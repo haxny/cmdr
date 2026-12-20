@@ -504,7 +504,7 @@
   },
   "download": {
     "chosen": "stáhnout",
-    "accept": ["stáh", "stahov", "stažen"],
+    "accept": ["stáh", "stahov", "stažen", "stahuj"],
     "forms": "button → Stáhnout; progress → Stahování…; the Downloads folder → Stahování (Finder Go menu)",
     "confidence": "high",
     "sources": "macOS SystemSettings/AppKit (Stáhnout), Finder (Downloads → Stahování); MS (stáhnout, stahování)"
@@ -624,7 +624,8 @@
     "forms": "command → Extrahovat; progress → Extrahování…; in running prose rozbalit reads fine",
     "confidence": "high",
     "sources": "Total Commander (Unpack → Extrahovat… Alt+F9); MS (extract → extrahovat); Double Commander and Nautilus say Rozbalit",
-    "decision": "Extract: extrahovat"
+    "decision": "Extract: extrahovat",
+    "note": "Aria pair: `ui.loadingIcon.unpackingArchiveAria` (Extrahuje se archiv) is the text of `ui.loadingIcon.unpackingArchive` before its colon; reword both together."
   },
   "favorites": {
     "chosen": "oblíbené",
@@ -3278,7 +3279,7 @@
   },
   "cloud-provider": {
     "chosen": "cloudová služba",
-    "accept": ["cloud"],
+    "accept": ["cloud", "cloudové úložiště", "cloudová úložiště"],
     "forms": "f.: cloud storage → cloudové úložiště; managed by a cloud provider → spravuje cloudová služba",
     "confidence": "tentative",
     "sources": "macOS SystemSettings (Vyberte cloudovou službu); MS (cloud → cloud)",
@@ -4304,8 +4305,7 @@
     "accept": ["sledov"],
     "forms": "toggle label → Sledovat; Tail mode → režim sledování; F tail hint → F sledování; Auto-follow → Automaticky sledovat",
     "confidence": "confirmed",
-    "sources": "No tail equivalent in TC/DC/MC; Midnight Commander/Dolphin/Double Commander render follow as „Následovat“ (symlinks, dir switch) and the catalog uses „sledování změn souborů“ for the file watcher (settings.advanced.card.fileWatching), so „sledovat“ is the natural verb for following a growing file; confirmed by native reviewer (cs review queue, 2026-11)",
-    "note": "Aria pair: viewer.toolbar.tail.label „Sledovat“ is contained in viewer.toolbar.tail.ariaLabel „Režim sledování: sledovat změny souboru“ via the substring „sledovat“."
+    "sources": "No tail equivalent in TC/DC/MC; Midnight Commander/Dolphin/Double Commander render follow as „Následovat“ (symlinks, dir switch) and the catalog uses „sledování změn souborů“ for the file watcher (settings.advanced.card.fileWatching), so „sledovat“ is the natural verb for following a growing file; confirmed by native reviewer (cs review queue, 2026-11)"
   },
   "checklist": {
     "chosen": "seznam úkolů",
@@ -5024,5 +5024,16 @@
     "forms": "m.: isn't plain text → není prostý text",
     "confidence": "high",
     "sources": "macOS Finder (Plain Text → Prostý text); MS terminology (plain text → prostý text); Dolphin, Double Commander (Prostý text)"
+  },
+  "cloud": {
+    "chosen": "cloud",
+    "confidence": "high",
+    "forms": "in the cloud → v cloudu; from the cloud → z cloudu; adjective → cloudový (Cloudové úložiště)",
+    "sources": "macOS Finder (ukládání … do cloudu, Cloudové úložiště, cloudovou službu); Microsoft TBX cloud; Dolphin Cloud"
+  },
+  "automation": {
+    "chosen": "Automatizace",
+    "confidence": "high",
+    "sources": "macOS SecurityPrivacyExtension.appex Localizable.loctable AUTOMATION → Automatizace (macOS 27, 2026-12-18); MS TBX Automation → Automatizace"
   }
 }

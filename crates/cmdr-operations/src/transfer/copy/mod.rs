@@ -720,6 +720,7 @@ pub(crate) fn copy_files_with_progress_inner(
                 durability_unconfirmed,
                 locked_kept: None,
                 already_gone: None,
+                attribute_skips: None,
             });
             Ok(())
         }
@@ -806,7 +807,7 @@ pub(crate) fn copy_files_with_progress_inner(
                     .host()
                     .events()
                     .error_report(OperationErrorReport::LocalCopyFailed {
-                        operation_id: operation_id.into(),
+                        operation_id: cmdr_operation_log::types::OperationId::from_wire(operation_id),
                         error: e.clone(),
                         kept_files: transaction.created_files().len(),
                     });

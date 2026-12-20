@@ -45,6 +45,34 @@ pub(super) fn emit_completion_analytics(event: &WriteCompleteEvent) {
         Some(CompletionCategory::ArchiveEdit) => {
             crate::analytics::events::capture("archive_edit_completed", json!({ "item_count": bucket }));
         }
+        Some(CompletionCategory::Attributes) => {
+            // Which kinds of skip happened, never how many or where: a categorical list.
+            let skip_reasons: Vec<&str> = event
+                .attribute_skips
+                .iter()
+                .flat_map(|s| {
+                    [
+                        ("not_owner", s.not_owner),
+                        ("no_access", s.no_access),
+                        ("locked", s.locked),
+                        ("read_only_volume", s.read_only_volume),
+                        ("link", s.link),
+                        ("other_drive", s.other_drive),
+                        ("unreadable", s.unreadable),
+                        ("vanished", s.vanished),
+                        ("not_fully_applied", s.not_fully_applied),
+                        ("unavailable", s.unavailable),
+                        ("other", s.other),
+                    ]
+                })
+                .filter(|(_, count)| *count > 0)
+                .map(|(reason, _)| reason)
+                .collect();
+            crate::analytics::events::capture(
+                "attributes_changed",
+                json!({ "item_count": bucket, "skip_reasons": skip_reasons }),
+            );
+        }
         None => {}
     }
 }
@@ -58,6 +86,8 @@ pub(super) enum CompletionCategory {
     Delete,
     /// `archive_edit_completed`.
     ArchiveEdit,
+    /// `attributes_changed`.
+    Attributes,
 }
 
 /// The completion category for `operation_type`, `None` for an instant op.
@@ -78,5 +108,6 @@ pub(super) fn completion_category(operation_type: WriteOperationType) -> Option<
         WriteOperationType::Rename | WriteOperationType::CreateFolder | WriteOperationType::CreateFile => None,
         // Only a tag write's reversal runs managed; the write reports its own facts.
         WriteOperationType::Tag => None,
+        WriteOperationType::Attributes => Some(CompletionCategory::Attributes),
     }
 }

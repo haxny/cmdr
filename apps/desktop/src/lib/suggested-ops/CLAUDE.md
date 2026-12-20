@@ -1,8 +1,8 @@
 # AI suggestions (`lib/suggested-ops/`)
 
 The review surface for what Ask Cmdr proposed (titled "AI suggestions"; code says "suggested ops"): a soft dialog
-listing pending sweeps and the groups inside them, every group's files shown at once, with per-group approve and reject
-and per-op selection. Backend: `apps/desktop/src-tauri/src/commands/agent/suggested_ops.rs` over the proposal spine
+listing pending sweeps and their groups, with per-group approve and reject and per-op selection. Backend:
+`apps/desktop/src-tauri/src/commands/agent/suggested_ops.rs` over the proposal spine
 (`apps/desktop/src-tauri/src/agent/store/proposals/CLAUDE.md`). Depth: `DETAILS.md`.
 
 ## Module map
@@ -13,10 +13,11 @@ and per-op selection. Backend: `apps/desktop/src-tauri/src/commands/agent/sugges
 - `SuggestedOpsDialog.svelte` → `SuggestedOpsGroup.svelte` (one `SectionCard` per group; `SizedLabel` evens its button)
   → `SuggestedOpFiles.svelte` (the `ColumnList`, Show more / Show all), or for a server card
   `SuggestedServerFacts.svelte` (what the click saves, no files). `AgentReason`: the labelled AI words; `VolumePill`: a
-  volume with the picker's icon.
+  volume with its icon. `RejectWithReason`: a no plus why.
 - `suggested-ops-copy.ts`: pure verb → button / undo-reason keys, a row's live-vs-snapshot facts, a sweep's age.
+- `suggested-ops-row-actions.ts`: row keys; `suggested-ops-place.svelte.ts`: the remembered cursor.
 - `suggested-ops-badge.svelte.ts` / `SuggestedOpsIndicator.svelte`: the status-corner count and its subscription.
-- `suggested-ops-failure.ts` / `suggested-ops-refusal.ts`: the typed failure, and a refused approval's reason.
+- `suggested-ops-failure.ts` / `suggested-ops-refusal.ts`: the typed failure; a refusal's reason.
 
 ## Must-knows
 
@@ -48,4 +49,4 @@ and per-op selection. Backend: `apps/desktop/src-tauri/src/commands/agent/sugges
 - **A server card takes no input and pages nothing.** ❌ No field that types, least of all a password; no `GroupReview`
   window (`ensureOpWindow` skips it). Its refusals read through the servers sheet's own sentences.
 
-Flows, decisions, and the gallery preview: `DETAILS.md`.
+Flows and decisions: `DETAILS.md`.

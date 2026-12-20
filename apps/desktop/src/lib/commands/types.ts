@@ -7,6 +7,7 @@ import type { BadgeStatus } from '#lib/feature-status.js'
 import type { MessageKey } from '#lib/intl/keys.gen.js'
 import type { Capability } from '#lib/platform/index.js'
 import type { Initiator } from '#lib/tauri-commands/index.js'
+import type { AttributeChangeRequest } from '#lib/ipc/bindings.js'
 import type { CompareOptions, SyncLocation, SyncMode } from '#lib/tauri-commands/sync.js'
 import type { CommandId } from './command-ids'
 import type { PlatformShortcuts } from './platform-shortcuts'
@@ -152,6 +153,13 @@ export interface CommandArgsOptionalOverrides {
   'pane.swap': { by: 'tool' }
   'file.copy': { pane?: PaneId; onConflict?: string; mcpRequestId?: string; initiator: Initiator; guard?: boolean }
   'file.move': { pane?: PaneId; onConflict?: string; mcpRequestId?: string; initiator: Initiator; guard?: boolean }
+  'file.changeAttributes': {
+    pane?: PaneId
+    prefill?: AttributeChangeRequest
+    mcpRequestId?: string
+    initiator: Initiator
+    guard?: boolean
+  }
   'file.compress': { pane?: PaneId; mcpRequestId?: string; initiator: Initiator; guard?: boolean }
   'file.delete': { pane?: PaneId; permanent?: boolean; mcpRequestId?: string; initiator: Initiator; guard?: boolean }
   'file.rename': {
@@ -288,7 +296,8 @@ export interface Command {
   /**
    * A condition the palette shows this command under, for one that only means
    * something somewhere or sometimes (`'focusedPaneSharesLinks'`: the focused pane
-   * is on a volume that can mint share links; `'trashUndoAvailable'`: a trash this
+   * is on a volume that can mint share links; `'focusedPaneChangesAttributes'`: the
+   * focused pane is somewhere attributes can change; `'trashUndoAvailable'`: a trash this
    * session waits to be undone). The palette asks the condition when it opens
    * (`getPaletteCommands(holds)`); every other surface lists the command
    * regardless. Omitted: always shown.
@@ -308,6 +317,7 @@ export interface Command {
 export type PaletteCondition =
   | 'focusedPaneSharesLinks'
   | 'focusedPaneOnSmbShare'
+  | 'focusedPaneChangesAttributes'
   | 'trashUndoAvailable'
   | 'tagEditorOn'
 

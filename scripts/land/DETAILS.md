@@ -149,7 +149,7 @@ the lock when the process ends, however it ends, so there's no stale lock to cle
   committed, and landed again. The first land, still running, saw its run cancelled by the new push's concurrency group,
   gave up after `successorWithin`, and wrote its error into the shared log, where it read as the new land's failure.
   Worse cases need no new code: a stale land that goes green lands its older head, and its `finish` cancels the branch's
-  unfinished runs (`stopLeftoverRuns`), the newer land's among them.
+  unfinished runs on older heads (`tidyLeftoverRuns`), the newer land's among them.
 - **Stopping one**: `land.sh` builds the binary (`cmdr-land`, in the worktree's own git dir) and `exec`s it, so the land
   is the process pnpm and a `kill` signal. Under `go run` it was a grandchild with another name: pnpm's SIGTERM and a
   `pkill -f scripts/land` both missed it.
@@ -341,11 +341,8 @@ from minute four at minute 20.
   macOS lane logs (2026-11-05), pinned in `joblog_test.go`. One extra call per failed job, only when the wait ends red.
 - **The run isn't cancelled**: the other jobs keep going, so their failures still show on the PR, and one re-run of the
   failed jobs covers them all.
-- **When to cancel it yourself** (`gh run cancel <id>`, which the early report offers): when the failure is clearly real
-  (a compile error, a test that fails for the reason the summary shows) and the jobs still running can't tell you
-  anything new, cancel to free the runners (five macOS at most for the whole account). Keep it running when another
-  failure is plausible (other lanes touch what you changed, or the red one stopped early), so one fix-up push covers
-  both instead of costing a second full round.
+- **Relaunching after a fix** is the next section's: `land` settles this run before it pushes over it, so cancelling it
+  by hand is rarely right.
 - **Required jobs come from head's own `ci.yml`** (`git show <head>:.github/workflows/ci.yml`, `requiredJobNames`): the
   `ci-ok` job's `needs`, mapped to each job's `name:` (else its ID), which is what the jobs API reports. A line-based
   read, the same layout `scripts/check/checks/ci-ok-gate.go` relies on. No hardcoded list: `ci-coverage` keeps those
@@ -361,6 +358,35 @@ from minute four at minute 20.
   hold the red jobs that re-run replaces, so a re-run then `pnpm land` waits as before.
 - **Cost**: one more call per poll at the same cadence, and an unchanged jobs list is a free 304 (`responseCache`). A
   failed jobs read skips only that poll's early look.
+
+## Decision: collect every failure before relaunching
+
+Decision: when a land is about to push a new head over the PR's land run on the older head, and that run has failed
+jobs, `settlePreviousRun` (`relaunch.go`) settles it first (`nextRelaunchStep`):
+
+1. **Failures `land` hasn't reported yet**: it names them (with log summaries, like the red report) and stops, so the
+   agent fixes them in the same push.
+2. **Every failure known, run finished**: push.
+3. **Every failure known, other lanes still going**: wait for them (polling every `relaunchPoll`) when they should
+   report within `relaunchWaitShare` (45%) of the run's own expected time from its start to `CI OK` (`estimate`, the
+   same ETA the wait prints), then back to step 1. Past that, or with no estimate, push at once, which cancels the old
+   run through the PR's concurrency group.
+
+Why: the first red stops the wait (§ Decision: stop waiting at the first required failure), and an agent used to fix and
+relaunch right away, cancelling the slower lanes before they reported. Landing Fredrik's PRs #1982–#1989 (2026-12-15),
+run 1 already held a Rust test failure, a Windows timeout, and an E2E failure; each relaunch cancelled the next one, for
+two extra rounds of about 25 min each (#2015). The cutoff is relative to this land's own ETA, so a light-ish run and a
+full macOS run each get a sensible wait.
+
+- **"Reported" is a small record**, `<git common dir>/land/reported/pr-<N>.json`: the run, its attempt, and the failed
+  job IDs every red report named (`noteReported`). A missing or unreadable one makes every failure news once, so the
+  worst case is one extra stop. A new attempt (`gh run rerun`) starts the record over.
+- **The gate's own red (`CI OK`, `CI light`) never counts**: it only echoes the lanes'.
+- **Only a waiting land settles**: `-no-wait` milestone pushes and an adopted PR's push go as before. A plain re-run on
+  the same head (exit 75, a flake re-run) has nothing to settle.
+- **Best effort**: a failed read lets the push go. It only saves CI rounds; it never guards `main`. The wait honors the
+  yield (exit 75) and `-timeout`.
+- Unit-tested in `TestNextRelaunchStep`, `TestReportedFailuresAdd`, and `TestMoreFailuresMessage`.
 
 ## Gotcha: the branch push must never overwrite commits only origin has
 
@@ -586,8 +612,9 @@ from half an hour to one minute.
   only an open PR merged); a PR head already on `main` skips to the wait for `MERGED` (up to a minute) and the tidy-up.
   A record origin already has for the exact current `main` (same parents, same tree) is reused, so a re-run doesn't push
   a fresh SHA and restart its CI. Phase 1 finds its branch landed and passes straight through.
-- **Tidy-up**: deletes the record branch on origin, stops its leftover runs, and drops the `refs/land/pr-N` and tracking
-  refs. The record PR itself turns merged with the fast-forward.
+- **Tidy-up**: deletes the record branch on origin, sorts its leftover runs like `finish` (§ Decision: drop the landed
+  head's cancelled runs), and drops the `refs/land/pr-N` and tracking refs. The record PR itself turns merged with the
+  fast-forward.
 - Tested against bare origins with a pushed `refs/pull/N/head` (`record_test.go`); the GitHub side (PR states, the
   record PR's CI) waits for the first real contributor PR.
 
@@ -595,11 +622,33 @@ from half an hour to one minute.
 
 GitHub keeps a PR's unfinished runs going after it merges and the branch is deleted (an older push's CI, CodeQL). On
 2026-10-20 two landed PRs' runs held two of the account's five macOS runners for up to 40 min while eight agents queued.
-So `finish` cancels every unfinished run on the branch (`leftoverRuns`: this repo's, not a fork's namesake).
+So `finish` cancels every unfinished run on the branch's older heads (`leftoverRuns`: this repo's, not a fork's
+namesake). Runs on the landed head keep going (§ Decision: drop the landed head's cancelled runs).
 
 - **Here, not in a workflow on `pull_request: closed`**: that would cover every way a PR closes, but it needs
   `actions: write`, a Scorecard Token-Permissions finding. `land` cancels with the user's own `gh` token. Renovate's
   automerge isn't covered, but it merges only on green, so it leaves little running.
+
+## Decision: drop the landed head's cancelled runs
+
+Decision: `finish` (and the `-record` tidy-up) deletes this repo's cancelled runs on the head that landed, and leaves
+that head's unfinished runs going. Why: the landed head becomes `main`'s tip (or a parent of its merge commit), and
+GitHub's status badge sums every check on it, so one cancelled run shows a red ❌ on the repo page though everything
+that counts passed. Two sources, both by design: the `land` label's run cancels the head's light run in the PR's
+concurrency group (§ Decision: ask for a land run), and the tidy-up's cancel of every unfinished run used to stop the
+head's own CodeQL PR analysis. Seen on `be568021eb99` and `9f110070872e` (record PRs #2045 and #2046, 2026-12-16).
+
+- **Delete, never prevent**: opening the PR with the label, or labelling before the push, would start no light run, but
+  it fights the land run's newest-run ordering (§ Gotcha: GitHub reads only the newest run on a commit), costs the PR
+  its `claude-created` label (a later label's run hides `CI OK`), and still misses a `-no-wait` milestone's light run
+  that the land's label cancels.
+- **Deleting clears the badge** (verified on `9f110070872e`, `gh api -X DELETE .../actions/runs/<id>` on its two
+  cancelled runs, 2026-12-16): its `statusCheckRollup` read `SUCCESS` right after. CodeQL's code-scanning check stays
+  neutral, which doesn't count against it.
+- **The cost**: those runs leave the Actions history. Nothing reads a cancelled run on a landed head.
+- **Only the landed head**: `deleteLandedBranch` returns origin's branch head once `main` holds it. An unknown head (the
+  branch already gone) drops nothing and stops every unfinished run. Cancelled runs on older heads stay: no badge on the
+  repo page reads those commits. Unit-tested in `TestLeftoverRuns`.
 
 ## Decision: the ETA comes from recent runs, never a number in a doc
 

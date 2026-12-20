@@ -967,9 +967,9 @@ compares the built website's `dist/` total against `website-bundle-size-baseline
 it downward when `dist/` shrinks past the 10% band; raising it is a deliberate act but needs no approval — delete the
 baseline file and run `pnpm check bundle-size` against a fresh build. A missing baseline is created on the spot locally
 and reported as a warning in CI. The same exemption covers `desktop-bundle-size`; the reasoning is in § "Allowlist
-consent". The desktop lane differs in one way (`failOnGrowth`): it's a pre-release gate, so growth past the band and a
-missing baseline in CI FAIL rather than warn, and a release that ships a bigger bundle has refreshed the baseline on
-purpose.
+consent". `desktop-bundle-size` shares the machinery (`bundle-size-baseline.go`) and is warn-only too: no bundle-size
+lane gates anything, since a raw total that's mostly locale catalogs can't tell a regression from a new language
+(`scripts/check/DETAILS.md` § Pre-release lane).
 
 ## Website CSP connect-src
 
@@ -1242,9 +1242,9 @@ Who may change an allowlist, and when. The short form is in `AGENTS.md` § Hard 
   `desktop-i18n-doc-citations` (connect the orphan, or repoint the citation).
 - **Three carve-outs**: an i18n `decisionsBytes` budget rises when new rulings need room (distill first);
   `invariant-density` is mothballed (no lane runs it, its allowlist is hand-bumpable); an `index-crate-isolation`
-  ceiling rises when the wider surface is genuinely better, said in the crate's root `DETAILS.md` (its capped-surface
-  section, for example `crates/cmdr-operations/DETAILS.md` § "The public surface is capped") and the commit, ❌ never
-  merely to pass.
+  ceiling rises when the lead agent (the session that spawned the work, or a solo session) judges the wider surface
+  reasonable, without asking David, said in the crate's root `DETAILS.md` (its capped-surface section, for example
+  `crates/cmdr-operations/DETAILS.md` § "The public surface is capped") and the commit, ❌ never merely to pass.
 
 ## svelte-tests coverage isolation
 
@@ -2253,7 +2253,8 @@ a real `fseventsd` replay is too slow under load for the default lane.
   build, over a filter built from two lists: the union of `diskImageLaneTestAtoms` (module paths ending in `::`) minus
   every `diskImageHandRunTestAtoms` entry. A run that selects zero tests fails, since a moved module would otherwise
   read as a clean run.
-- **❌ Never the FAT/exFAT `external_drive_fixture` tests.** An FSKit `msdos` unmount kernel-panicked a Mac
+- **❌ Never the FAT/exFAT tests** (`diskImageHandRunTestAtoms`: `cmdr-index`'s `external_drive_fixture`, `cmdr-local`'s
+  `fat_attributes_hand_run`). An FSKit `msdos` unmount kernel-panicked a Mac
   (`crates/cmdr-index/src/indexing/tests/CLAUDE.md`), so they stay hand-run. The filter SUBTRACTS them rather than
   merely not naming them, so nextest keeps them out whatever a later atom in the union spells.
 - **No lock in the runner.** Each real-image test holds the machine-wide `flock` for its whole body, which keeps two
@@ -2538,43 +2539,44 @@ Checks by app and tech:
   lexical rule sees app text arrive through a `let`, a closure, `.into()`, an `impl AsRef<Path>` parameter, or a
   `format!` join; the sound gate is the type's, plus the `clippy.toml` ban on the text exits. Also zero tolerance: OS
   text (`to_str()`, `to_string_lossy()`, `.display()`) handed on one line to a door that takes app spelling. The one
-  budget left is `stdJoin`, a shrink-only per-file ratchet that counts, in the production code of cmdr-operations and
-  `operations_host/` (every line outside the ONE item a `#[cfg(test)]` / `#[cfg(all(test, ...))]` gates: a gated `use`
-  or helper `fn` hides nothing below it), each `with_file_name(`, `set_file_name(`, `Path::join(` / `PathBuf::join(`
-  call form, `.push(x)` onto a path-shaped binding (`*_path`, `*_dir`, `*_root`, `*_folder`, `dir`, `root`, `dest`, ...,
-  not a tuple argument), and each `.join(x)` that no `Result` handler (`?`, `.ok()`, `.map_err(`, `.expect(`, `.unwrap`,
-  `.is_ok()`/`.is_err()`) follows, as a typed `AppPath` / `ListedFolder` join does, minus a separator-literal string
-  join, since on Windows `/share` joined with a name reads as one name in `/` on a POSIX volume; a native local join
-  opts out with `// allowed-std-join: <reason>` (an unused one fails). ❗ It can't see a path built as text
-  (`PathBuf::from(format!("{dir}/{name}"))`), a `components()` rebuild, a `.push(` onto a `PathBuf` with another name
-  (`path`, `p`), a join split from its `Result` handler by a `let`, or an `extend` of names; `crates/cmdr-fs/DETAILS.md`
-  § "App paths"), app-path-native-crossing (counts, per production Rust file, each call of an app-path native door:
-  `.to_native(`, `.to_native_plain(`, `.to_native_row(`, `.native_if_any(`, `from_native(`, `from_native_row(`; not
-  `from_native_os`, `from_native_units`, `from_native_text`, or `from_native_unicode`, which are other doors; test
-  files, `/testing/`, `test_support`, comments, and `crates/cmdr-fs/src/app_path/`, where the doors are defined, are
-  skipped. The app path crosses to the OS only at named doors, so a new crossing is a reviewed decision:
-  `app-path-native-crossing-allowlist.json` is a strict shrink-wrapping ratchet (a local run lowers an entry to the
-  current count and drops a file at zero; CI only reports), a file over its count fails naming the sites, and raising or
-  adding one needs David's OK, `§ "Allowlist consent"`. No opt-out directive; cross at an existing door instead),
-  platform-cfg-placement (negated OS cfgs, and OS cfgs outside a `platform/` seam, on a per-file ratchet; § "Platform
-  cfg placement"), os-test-gate-reason (an OS-gated test file or test module with no reason comment, on a shrink-only
-  allowlist; § "OS-gated tests say why"), log-private-values (an unmarked path, name, or identity in a log macro, strict
-  with no allowlist, and a marked value made into a `String`; § "The log-private-values check"), test-sleep (flags a
-  fixed `thread::sleep` / `tokio::time::sleep` in test code, where a condition-based `wait_until` belongs; opt out a
-  genuine sleep-is-the-subject site with `// allowed-test-sleep: <reason>`), fixed-temp-dir (flags a test fixture built
-  on `std::env::temp_dir()`, where every process on the machine shares the path and two suite runs delete each other's
-  live fixtures; the sanctioned fixture is `crate::test_support::TestDir`, and a site where the temp root is load
-  bearing opts out with `// allowed-fixed-temp-dir: <reason>`), no-hand-rolled-fixture (bans a struct literal of
-  `CachedScanResult` / `SourceHint` / `VolumePreflight` / `WrittenFile` in test code, so a fixture can only be one of
-  the shapes a named constructor actually builds; it ships with ZERO findings on purpose and is a regression fence
-  rather than a finder — the shapes are already clean, and the point is that the next test author can't undo that by
-  copy-pasting an old literal), derive-default-justified (every `#[derive(..., Default, ...)]` under `file_system/`,
-  `cmdr-fs`, `cmdr-local`, `cmdr-operations`, and the IPC twins of `cmdr-fs` file types listed in `deriveDefaultTrees`
-  carries a `// DEFAULT-OK: <why>` line, because a zero value on a fact-carrying type isn't "no information", it's a
-  claim about the disk that nobody made; it and probe-unwrap fail when a governed member scans no file,
-  `minScannedPerGovernedRoot`, so a tree moving out from under them reads red), probe-unwrap-justified (flags
-  `\.is_directory(…).await.unwrap_or(…)` in production `file_system/`, `cmdr-local`, and `cmdr-operations` code, where a
-  probe that COULDN'T answer gets collapsed into a confident "no" and picks the branch that deletes; opt out with
+  budget left is `stdJoin`, a shrink-only per-file ratchet, now empty (so any new site fails), that counts, in the
+  production code of cmdr-operations and `operations_host/` (every line outside the ONE item a `#[cfg(test)]` /
+  `#[cfg(all(test, ...))]` gates: a gated `use` or helper `fn` hides nothing below it), each `with_file_name(`,
+  `set_file_name(`, `Path::join(` / `PathBuf::join(` call form, `.push(x)` onto a path-shaped binding (`*_path`,
+  `*_dir`, `*_root`, `*_folder`, `dir`, `root`, `dest`, ..., not a tuple argument), and each `.join(x)` that no `Result`
+  handler (`?`, `.ok()`, `.map_err(`, `.expect(`, `.unwrap`, `.is_ok()`/`.is_err()`) follows, as a typed `AppPath` /
+  `ListedFolder` join does, minus a separator-literal string join, since on Windows `/share` joined with a name reads as
+  one name in `/` on a POSIX volume; a native local join opts out with `// allowed-std-join: <reason>` (an unused one
+  fails). ❗ It can't see a path built as text (`PathBuf::from(format!("{dir}/{name}"))`), a `components()` rebuild, a
+  `.push(` onto a `PathBuf` with another name (`path`, `p`), a join split from its `Result` handler by a `let`, or an
+  `extend` of names; `crates/cmdr-fs/DETAILS.md` § "App paths"), app-path-native-crossing (counts, per production Rust
+  file, each call of an app-path native door: `.to_native(`, `.to_native_plain(`, `.to_native_row(`, `.native_if_any(`,
+  `from_native(`, `from_native_row(`; not `from_native_os`, `from_native_units`, `from_native_text`, or
+  `from_native_unicode`, which are other doors; test files, `/testing/`, `test_support`, comments, and
+  `crates/cmdr-fs/src/app_path/`, where the doors are defined, are skipped. The app path crosses to the OS only at named
+  doors, so a new crossing is a reviewed decision: `app-path-native-crossing-allowlist.json` is a strict shrink-wrapping
+  ratchet (a local run lowers an entry to the current count and drops a file at zero; CI only reports), a file over its
+  count fails naming the sites, and raising or adding one needs David's OK, `§ "Allowlist consent"`. No opt-out
+  directive; cross at an existing door instead), platform-cfg-placement (negated OS cfgs, and OS cfgs outside a
+  `platform/` seam, on a per-file ratchet; § "Platform cfg placement"), os-test-gate-reason (an OS-gated test file or
+  test module with no reason comment, on a shrink-only allowlist; § "OS-gated tests say why"), log-private-values (an
+  unmarked path, name, or identity in a log macro, strict with no allowlist, and a marked value made into a `String`; §
+  "The log-private-values check"), test-sleep (flags a fixed `thread::sleep` / `tokio::time::sleep` in test code, where
+  a condition-based `wait_until` belongs; opt out a genuine sleep-is-the-subject site with
+  `// allowed-test-sleep: <reason>`), fixed-temp-dir (flags a test fixture built on `std::env::temp_dir()`, where every
+  process on the machine shares the path and two suite runs delete each other's live fixtures; the sanctioned fixture is
+  `crate::test_support::TestDir`, and a site where the temp root is load bearing opts out with
+  `// allowed-fixed-temp-dir: <reason>`), no-hand-rolled-fixture (bans a struct literal of `CachedScanResult` /
+  `SourceHint` / `VolumePreflight` / `WrittenFile` in test code, so a fixture can only be one of the shapes a named
+  constructor actually builds; it ships with ZERO findings on purpose and is a regression fence rather than a finder —
+  the shapes are already clean, and the point is that the next test author can't undo that by copy-pasting an old
+  literal), derive-default-justified (every `#[derive(..., Default, ...)]` under `file_system/`, `cmdr-fs`,
+  `cmdr-local`, `cmdr-operations`, and the IPC twins of `cmdr-fs` file types listed in `deriveDefaultTrees` carries a
+  `// DEFAULT-OK: <why>` line, because a zero value on a fact-carrying type isn't "no information", it's a claim about
+  the disk that nobody made; it and probe-unwrap fail when a governed member scans no file, `minScannedPerGovernedRoot`,
+  so a tree moving out from under them reads red), probe-unwrap-justified (flags `\.is_directory(…).await.unwrap_or(…)`
+  in production `file_system/`, `cmdr-local`, and `cmdr-operations` code, where a probe that COULDN'T answer gets
+  collapsed into a confident "no" and picks the branch that deletes; opt out with
   `// allowed-probe-unwrap: <why the guess is truthful>`), discarded-outcome (a function that returns NOTHING while
   dropping a typed answer from the free function it delegates to; three of these shipped before it existed, and each
   ended as an IPC command or MCP tool inventing a success. `Result` and `Option` returns are deliberately out of scope:
@@ -2691,9 +2693,9 @@ doubles as production code.
   translator GUIDES rather than the catalogs: the per-locale guides and termbase files justify a term by citing a
   message key as evidence, and a citation orphaned by a rename hands the next translator false authority, so every
   backticked dotted token whose first segment is a real catalog namespace must name part of a real English key. § "The
-  doc-citation check" for the namespace gate, the matcher, and the two allowlist sections), bundle-size (pre-release
-  lane, fails on growth past 10%; builds a production-shaped frontend into a private dir and compares its total against
-  a committed baseline, since the app embeds this output so every byte ships in each silent update and is parsed before
+  doc-citation check" for the namespace gate, the matcher, and the two allowlist sections), bundle-size (warn-only,
+  warns on growth past 10%; builds a production-shaped frontend into a private dir and compares its total against a
+  committed baseline, since the app embeds this output so every byte ships in each silent update and is parsed before
   first paint), vite-build-target (ERROR; `apps/desktop/vite.config.js` must pin `build.target` to a `safari<major>`,
   because Vite's default is a MOVING "widely available" baseline: leave it unset and a routine Vite major bump raises
   the browser floor above the `minimumSystemVersion` the bundle claims, silently, with a green build. It parses the

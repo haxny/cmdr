@@ -44,6 +44,7 @@ pub mod archive_format;
 pub mod attr_buf;
 pub mod benchmark;
 pub mod byte_size;
+pub mod clone_file;
 pub mod cloud_files;
 #[cfg(target_os = "macos")]
 pub mod cloud_provider;
@@ -56,6 +57,7 @@ pub mod file_extension;
 pub mod file_identity;
 pub mod file_provider;
 pub mod filesystem_kind;
+pub mod finder_automation;
 pub mod firmlinks;
 pub mod git_meta;
 pub mod go_to_path;

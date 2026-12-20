@@ -468,6 +468,14 @@
   "@commands.navBrowseInside.description": {
     "sourceHash": "c6bd8ad"
   },
+  "commands.navOpenInNewTab.label": "Megnyitás új lapon",
+  "@commands.navOpenInNewTab.label": {
+    "sourceHash": "e0af5c0"
+  },
+  "commands.navOpenInNewTab.description": "Megnyitja a kurzor alatti mappát egy új lapon. Ha a középső egérgombbal kattintasz egy mappára, ugyanez történik a háttérben.",
+  "@commands.navOpenInNewTab.description": {
+    "sourceHash": "6bb574c"
+  },
   "commands.navOpenInDefaultApp.label": "Megnyitás appban",
   "@commands.navOpenInDefaultApp.label": {
     "sourceHash": "7100b12"
@@ -660,6 +668,14 @@
   "@commands.tagsFilter.label": {
     "sourceHash": "29f1004"
   },
+  "commands.fileChangeAttributes.label": "Attribútumok módosítása…",
+  "@commands.fileChangeAttributes.label": {
+    "sourceHash": "c7bcb70"
+  },
+  "commands.fileChangeAttributes.description": "Módosítja a kijelölt elemek (vagy a kurzor alatti elem) engedélyeit vagy attribútumait, igény szerint a kijelölt mappák teljes tartalmán is",
+  "@commands.fileChangeAttributes.description": {
+    "sourceHash": "97592a4"
+  },
   "commands.fileSynchronizeFolders.label": "Mappák szinkronizálása…",
   "@commands.fileSynchronizeFolders.label": {
     "sourceHash": "6afcd31"
@@ -795,6 +811,10 @@
   "commands.viewerToggleSearchCase.label": "Kis- és nagybetűérzékeny keresés be-/kikapcsolása",
   "@commands.viewerToggleSearchCase.label": {
     "sourceHash": "f6481cb"
+  },
+  "commands.viewerToggleSearchHex.label": "Hexa keresés be-/kikapcsolása",
+  "@commands.viewerToggleSearchHex.label": {
+    "sourceHash": "3139c81"
   },
   "commands.searchNewQuery.label": "Új keresés indítása",
   "@commands.searchNewQuery.label": {

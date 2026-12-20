@@ -141,6 +141,7 @@ fn get_answers_each_field_with_its_kind_of_value() {
         description: Some("A record".into()),
         translator: vec!["Nobody".into()],
         www: vec!["https://daftpunk.com".into()],
+        ..MediaFacts::default()
     };
     assert_eq!(facts.get(MediaField::ExifTaken), Some(MediaValue::Date(taken)));
     assert_eq!(facts.get(MediaField::ExifIso), Some(MediaValue::Number(64)));
@@ -260,10 +261,23 @@ fn media_names_go_by_extension_in_any_case() {
         "a.CR2",
         "a.cr3",
         "a.nef",
+        "a.NRW",
         "a.arw",
+        "a.sr2",
+        "a.srf",
         "a.orf",
         "a.rw2",
+        "a.rwl",
         "a.raf",
+        "a.PEF",
+        "a.srw",
+        "a.3fr",
+        "a.fff",
+        "a.erf",
+        "a.dcr",
+        "a.kdc",
+        "a.mef",
+        "a.gpr",
         "song.mp3",
         "a.m4a",
         "a.m4b",

@@ -75,6 +75,18 @@
   "@viewer.pull.progressUnknownTotal": {
     "sourceHash": "548095e"
   },
+  "viewer.pull.cloudTitle": "{fileName} letöltése innen: {provider}",
+  "@viewer.pull.cloudTitle": {
+    "sourceHash": "60d504d"
+  },
+  "viewer.pull.cloudTitleUnknownProvider": "{fileName} letöltése a felhőből",
+  "@viewer.pull.cloudTitleUnknownProvider": {
+    "sourceHash": "32a4f19"
+  },
+  "viewer.pull.cloudDetail": "{size}. Az ablak bezárása nem állítja le a letöltést.",
+  "@viewer.pull.cloudDetail": {
+    "sourceHash": "bacefde"
+  },
   "viewer.content.ariaLabel": "Fájltartalom: {fileName}",
   "@viewer.content.ariaLabel": {
     "sourceHash": "57b8613"
@@ -159,6 +171,43 @@
   "viewer.search.closeTooltip": "Bezárás",
   "@viewer.search.closeTooltip": {
     "sourceHash": "7d9eb7a"
+  },
+  "viewer.search.hexInput": "Hexa bájtok",
+  "@viewer.search.hexInput": {
+    "sourceHash": "9d43eff"
+  },
+  "viewer.search.hexPlaceholder": "50 4B 03 04",
+  "@viewer.search.hexPlaceholder": {
+    "sourceHash": "9c4657e",
+    "sameAsSourceJustification": "The placeholder is only the example bytes \"50 4B 03 04\", which the source asks to keep exactly as written; the 0x toggle beside the box says it takes hex."
+  },
+  "viewer.search.bytesTextPlaceholder": "Szöveg keresése {encoding} kódolásban…",
+  "@viewer.search.bytesTextPlaceholder": {
+    "sourceHash": "621bcb8"
+  },
+  "viewer.search.bytesAriaLabel": "Bájtok keresése",
+  "@viewer.search.bytesAriaLabel": {
+    "sourceHash": "31de6fe"
+  },
+  "viewer.search.problem.empty": "Írd be a keresett bájtokat, például 50 4B",
+  "@viewer.search.problem.empty": {
+    "sourceHash": "5b3708e"
+  },
+  "viewer.search.problem.oddDigitCount": "Minden bájt két hexa számjegyből áll",
+  "@viewer.search.problem.oddDigitCount": {
+    "sourceHash": "13e6f51"
+  },
+  "viewer.search.problem.notHexDigit": "„{character}” nem hexa számjegy. Csak 0–9 és A–F lehet.",
+  "@viewer.search.problem.notHexDigit": {
+    "sourceHash": "9108a5f"
+  },
+  "viewer.search.problem.unencodable": "„{character}” nem írható le ebben a kódolásban: {encoding}",
+  "@viewer.search.problem.unencodable": {
+    "sourceHash": "19a1590"
+  },
+  "viewer.search.problem.tooLong": "Legfeljebb {maxBytes, plural, one {# bájtot} other {# bájtot}} keress",
+  "@viewer.search.problem.tooLong": {
+    "sourceHash": "8423633"
   },
   "viewer.toolbar.viewMode.ariaLabel": "Nézet módja",
   "@viewer.toolbar.viewMode.ariaLabel": {
@@ -275,13 +324,13 @@
   "@viewer.toolbar.tail.label": {
     "sourceHash": "ae9c3bd"
   },
-  "viewer.toolbar.tail.ariaLabel": "Követés mód: a fájl változásainak figyelése",
-  "@viewer.toolbar.tail.ariaLabel": {
-    "sourceHash": "af0477f"
-  },
   "viewer.toolbar.tail.tooltip": "A fájl változásainak automatikus követése",
   "@viewer.toolbar.tail.tooltip": {
     "sourceHash": "733e57f"
+  },
+  "viewer.toolbar.search.label": "Keresés",
+  "@viewer.toolbar.search.label": {
+    "sourceHash": "49c266b"
   },
   "viewer.toolbar.reindexing": "Újraindexelés…",
   "@viewer.toolbar.reindexing": {

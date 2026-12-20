@@ -312,6 +312,8 @@ const errorDisplayMetaMap: Record<WriteOperationError['type'], ErrorDisplayMeta>
   read_only_device: { category: 'needs_action', retryHint: false },
   // No Retry: the same folder refuses again. The way out is another destination.
   destination_not_writable: { category: 'needs_action', retryHint: false },
+  // No Retry: the same filesystem keeps no attributes the next time either.
+  attributes_unavailable: { category: 'needs_action', retryHint: false },
   file_locked: { category: 'needs_action', retryHint: false },
   trash_not_supported: { category: 'needs_action', retryHint: false },
   name_too_long: { category: 'needs_action', retryHint: false },
@@ -591,9 +593,11 @@ function liveShortcut(commandId: 'file.deletePermanently' | 'file.rename'): stri
   return shortcutAsText(commandId, 'errorMessage')
 }
 
-/** A refused trash's advice; the two reasons that offer deleting permanently name its live key. */
+/** A refused trash's advice; the three reasons that offer deleting permanently name its live key. */
 function trashRefusedSuggestion(reason: TrashRefusalKind): string {
-  if (reason !== 'trashNotWritable' && reason !== 'noTrashForVolume') return w(`trashRefused.suggestion.${reason}`)
+  if (reason !== 'trashNotWritable' && reason !== 'noTrashForVolume' && reason !== 'cloudDriveRefused') {
+    return w(`trashRefused.suggestion.${reason}`)
+  }
   const deletePermanentlyKey = liveShortcut('file.deletePermanently')
   return deletePermanentlyKey === undefined
     ? w(`trashRefused.suggestion.${reason}WithoutKey`)

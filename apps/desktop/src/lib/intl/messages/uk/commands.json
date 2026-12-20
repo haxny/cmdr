@@ -468,6 +468,14 @@
   "@commands.navBrowseInside.description": {
     "sourceHash": "c6bd8ad"
   },
+  "commands.navOpenInNewTab.label": "Відкрити в новій вкладці",
+  "@commands.navOpenInNewTab.label": {
+    "sourceHash": "e0af5c0"
+  },
+  "commands.navOpenInNewTab.description": "Відкриває папку під курсором у новій вкладці. Клацання середньою кнопкою миші на папці робить те саме у фоновому режимі.",
+  "@commands.navOpenInNewTab.description": {
+    "sourceHash": "6bb574c"
+  },
   "commands.navOpenInDefaultApp.label": "Відкрити в програмі",
   "@commands.navOpenInDefaultApp.label": {
     "sourceHash": "7100b12"
@@ -660,6 +668,14 @@
   "@commands.tagsFilter.label": {
     "sourceHash": "29f1004"
   },
+  "commands.fileChangeAttributes.label": "Змінити атрибути…",
+  "@commands.fileChangeAttributes.label": {
+    "sourceHash": "c7bcb70"
+  },
+  "commands.fileChangeAttributes.description": "Змінює привілеї або атрибути вибраних елементів (або елемента під курсором) і, за бажанням, усього, що лежить у вибраних папках",
+  "@commands.fileChangeAttributes.description": {
+    "sourceHash": "97592a4"
+  },
   "commands.fileSynchronizeFolders.label": "Синхронізувати папки…",
   "@commands.fileSynchronizeFolders.label": {
     "sourceHash": "6afcd31"
@@ -795,6 +811,10 @@
   "commands.viewerToggleSearchCase.label": "Увімкнути або вимкнути пошук з урахуванням регістру",
   "@commands.viewerToggleSearchCase.label": {
     "sourceHash": "f6481cb"
+  },
+  "commands.viewerToggleSearchHex.label": "Увімкнути або вимкнути шістнадцятковий пошук",
+  "@commands.viewerToggleSearchHex.label": {
+    "sourceHash": "3139c81"
   },
   "commands.searchNewQuery.label": "Почати новий пошук",
   "@commands.searchNewQuery.label": {

@@ -77,7 +77,8 @@ Registry order, primary key first. W = Windows, L = Linux. Only commands that ex
   lives. Redo stays predefined, since there's no file redo. Its own command (not a second key on Operation log) because
   the menu row and the key must tell "undo here" from "open the log", which one command id can't. Out of the palette,
   where its input would take the text undo.
-- `askCmdr.toggle` (Ask Cmdr): macOS `⌘⌥A`; W `Ctrl+Shift+K`; L `Ctrl+Shift+K`. No Ctrl+Alt letter.
+- `askCmdr.toggle` (Ask Cmdr): macOS `F10`, then `⌘⌥A`; W `Ctrl+Shift+K`; L `Ctrl+Shift+K`. No Ctrl+Alt letter. F10
+  stays macOS-only: it reaches the menu bar on Windows and Linux.
 - `view.briefMode` (Switch to Brief view): macOS `⌘2`; W `Ctrl+F1`, `Ctrl+2`; L `Ctrl+2`, `Ctrl+F1`. TC's key; Linux
   keeps `Ctrl+2` first because KDE and Xfce take `Ctrl+F1`.
 - `view.fullMode` (Switch to Full view): macOS `⌘1`; W `Ctrl+F2`, `Ctrl+1`; L `Ctrl+1`, `Ctrl+F2`. Same.
@@ -131,6 +132,9 @@ Registry order, primary key first. W = Windows, L = Linux. Only commands that ex
   `Ctrl+D` for Favorites.
 - `file.compress` (Compress): macOS `⌥F5`; W `Alt+F5`; L `Alt+F5`, `Alt+Shift+P`. `Alt+F5` is dead on GNOME and
   Cinnamon; `Alt+Shift+P` is Krusader's pack key and free on all five.
+- `file.changeAttributes` (Change attributes): macOS `⌃A`; W `Alt+Shift+A`; L `Alt+Shift+A`. TC's own `Alt+A` is a menu
+  accelerator off macOS, `Ctrl+Alt+A` is AltGr on many layouts, and `Ctrl+Shift+A` is Deselect all. Free in the default
+  keymaps, the page-owned keys, and the reserved table (checked 2026-12-17).
 - `edit.pasteAsMove` (Move here): macOS `⌘⌥V`; W `Ctrl+Shift+V`; L `Ctrl+Shift+V`. No Ctrl+Alt letter (AltGr+V is `@` on
   Hungarian and Czech). In a text field it's "paste as plain text" on Windows (Microsoft's list) and in Chromium and
   WebKitGTK, so it's in the native text keys below, the bar registers no accelerator for it there, and
@@ -179,7 +183,8 @@ New commands:
   browser history key (Chrome's `⌘Y` on macOS, `Ctrl+H` elsewhere): on macOS `⌘H` is AppKit's Hide, which shares the
   dialog's `App` ancestor, so the dialog's old `⌘H` clashed with it (David's call, 2026-11-12).
 - `viewer.search`, `viewer.toggleSearchRegex`, `viewer.toggleSearchCase` (fixed): macOS `⌘F`, `⌘⌥R`, `⌘⌥C`; W and L
-  `Ctrl+F`, `Alt+R`, `Alt+C` (§ Settled with David, item 1).
+  `Ctrl+F`, `Alt+R`, `Alt+C` (§ Settled with David, item 1). `viewer.toggleSearchHex` (fixed, the Hex and Binary views'
+  bar) follows the same split: macOS `⌘⌥X`, W and L `Alt+X`.
 
 ## macOS additions
 

@@ -40,16 +40,16 @@ import {
   volumeKindOf,
   capabilitiesForKind,
   capabilitiesFor,
-  rowCanHoldTags,
-  rowCanShareLink,
   capabilitiesForPane,
+  archiveReadOnlyReason,
   withBackendCapabilities,
   kindCanBeFavorited,
   paneFolderCanBeFavorited,
   paneFolderIsPolledForDeletion,
   paneRowsAreOsVisible,
-  rowIsOsVisible,
 } from './volume-capabilities'
+import { rowCanShareLink } from './row-capabilities'
+import { rememberSfxArchive, resetSfxArchivesForTests } from './confirmed-sfx-archives.svelte'
 
 function vol(partial: Partial<VolumeInfo> & { id: string }): VolumeInfo {
   return {
@@ -75,6 +75,7 @@ describe('capabilitiesForKind — the frozen per-kind defaults', () => {
       canShareLinks: false,
       renamesCanCopy: false,
       canStoreXattrs: true,
+      canChangeAttributes: true,
     },
     smb: {
       kind: 'smb',
@@ -88,6 +89,7 @@ describe('capabilitiesForKind — the frozen per-kind defaults', () => {
       canShareLinks: false,
       renamesCanCopy: false,
       canStoreXattrs: true,
+      canChangeAttributes: true,
     },
     sftp: {
       kind: 'sftp',
@@ -102,6 +104,7 @@ describe('capabilitiesForKind — the frozen per-kind defaults', () => {
       canShareLinks: false,
       renamesCanCopy: false,
       canStoreXattrs: false,
+      canChangeAttributes: true,
     },
     webdav: {
       kind: 'webdav',
@@ -115,6 +118,7 @@ describe('capabilitiesForKind — the frozen per-kind defaults', () => {
       canShareLinks: false,
       renamesCanCopy: false,
       canStoreXattrs: false,
+      canChangeAttributes: false,
     },
     s3: {
       kind: 's3',
@@ -128,6 +132,7 @@ describe('capabilitiesForKind — the frozen per-kind defaults', () => {
       canShareLinks: true,
       renamesCanCopy: true,
       canStoreXattrs: false,
+      canChangeAttributes: false,
     },
     nfs: {
       kind: 'nfs',
@@ -141,6 +146,7 @@ describe('capabilitiesForKind — the frozen per-kind defaults', () => {
       canShareLinks: false,
       renamesCanCopy: false,
       canStoreXattrs: false,
+      canChangeAttributes: true,
     },
     mtp: {
       kind: 'mtp',
@@ -154,6 +160,7 @@ describe('capabilitiesForKind — the frozen per-kind defaults', () => {
       canShareLinks: false,
       renamesCanCopy: false,
       canStoreXattrs: false,
+      canChangeAttributes: false,
     },
     adb: {
       kind: 'adb',
@@ -168,6 +175,7 @@ describe('capabilitiesForKind — the frozen per-kind defaults', () => {
       canShareLinks: false,
       renamesCanCopy: false,
       canStoreXattrs: false,
+      canChangeAttributes: false,
     },
     network: {
       kind: 'network',
@@ -182,6 +190,7 @@ describe('capabilitiesForKind — the frozen per-kind defaults', () => {
       canShareLinks: false,
       renamesCanCopy: false,
       canStoreXattrs: false,
+      canChangeAttributes: false,
     },
     'share-list': {
       kind: 'share-list',
@@ -197,6 +206,7 @@ describe('capabilitiesForKind — the frozen per-kind defaults', () => {
       canShareLinks: false,
       renamesCanCopy: false,
       canStoreXattrs: false,
+      canChangeAttributes: false,
     },
     'search-results': {
       kind: 'search-results',
@@ -214,6 +224,7 @@ describe('capabilitiesForKind — the frozen per-kind defaults', () => {
       canShareLinks: false,
       renamesCanCopy: false,
       canStoreXattrs: true,
+      canChangeAttributes: false,
     },
     archive: {
       kind: 'archive',
@@ -229,6 +240,7 @@ describe('capabilitiesForKind — the frozen per-kind defaults', () => {
       canShareLinks: false,
       renamesCanCopy: false,
       canStoreXattrs: false,
+      canChangeAttributes: false,
     },
     'git-portal': {
       kind: 'git-portal',
@@ -246,6 +258,7 @@ describe('capabilitiesForKind — the frozen per-kind defaults', () => {
       canShareLinks: false,
       renamesCanCopy: false,
       canStoreXattrs: false,
+      canChangeAttributes: false,
     },
     restic: {
       kind: 'restic',
@@ -262,6 +275,7 @@ describe('capabilitiesForKind — the frozen per-kind defaults', () => {
       canShareLinks: false,
       renamesCanCopy: false,
       canStoreXattrs: false,
+      canChangeAttributes: false,
     },
   }
 
@@ -509,6 +523,7 @@ describe("withBackendCapabilities — the backend's answer wins over the per-kin
         renamesCanCopy: false,
         hasOsMountFallback: false,
         canStoreXattrs: true,
+        canChangeAttributes: true,
       }),
     ).toBe(row)
   })
@@ -523,6 +538,7 @@ describe("withBackendCapabilities — the backend's answer wins over the per-kin
       renamesCanCopy: false,
       hasOsMountFallback: false,
       canStoreXattrs: false,
+      canChangeAttributes: false,
     })
     expect(folded.canWrite).toBe(false)
     expect(folded.canBeSource).toBe(false)
@@ -544,6 +560,7 @@ describe("withBackendCapabilities — the backend's answer wins over the per-kin
       renamesCanCopy: false,
       hasOsMountFallback: false,
       canStoreXattrs: false,
+      canChangeAttributes: false,
     })
     expect(folded.canBeIndexed).toBe(false)
     expect(folded.canWrite).toBe(true)
@@ -564,6 +581,7 @@ describe("withBackendCapabilities — the backend's answer wins over the per-kin
           renamesCanCopy: false,
           hasOsMountFallback: false,
           canStoreXattrs: false,
+          canChangeAttributes: false,
         },
       }),
     ]
@@ -588,6 +606,7 @@ describe("withBackendCapabilities — the backend's answer wins over the per-kin
           renamesCanCopy: false,
           hasOsMountFallback: false,
           canStoreXattrs: false,
+          canChangeAttributes: false,
         },
       }),
     ]
@@ -611,6 +630,7 @@ describe("withBackendCapabilities — the backend's answer wins over the per-kin
           renamesCanCopy: true,
           hasOsMountFallback: false,
           canStoreXattrs: false,
+          canChangeAttributes: false,
         },
       }),
       vol({
@@ -625,6 +645,7 @@ describe("withBackendCapabilities — the backend's answer wins over the per-kin
           renamesCanCopy: false,
           hasOsMountFallback: false,
           canStoreXattrs: false,
+          canChangeAttributes: false,
         },
       }),
     ]
@@ -646,6 +667,7 @@ describe("withBackendCapabilities — the backend's answer wins over the per-kin
           renamesCanCopy: true,
           hasOsMountFallback: false,
           canStoreXattrs: false,
+          canChangeAttributes: false,
         },
       }),
     ]
@@ -675,6 +697,7 @@ describe("withBackendCapabilities — the backend's answer wins over the per-kin
           renamesCanCopy: false,
           hasOsMountFallback: false,
           canStoreXattrs: false,
+          canChangeAttributes: false,
         },
       }),
     ]
@@ -734,6 +757,7 @@ describe('capabilitiesForPane — kind-from-path resolution', () => {
           renamesCanCopy: false,
           hasOsMountFallback: false,
           canStoreXattrs: false,
+          canChangeAttributes: false,
         },
       }),
     ]
@@ -763,6 +787,30 @@ describe('capabilitiesForPane — kind-from-path resolution', () => {
     }
   })
 
+  it('returns the READ-ONLY archive row inside an archive inside an archive, a zip in a zip too', () => {
+    volumes.list = [vol({ id: 'root', fsType: 'apfs', category: 'main_volume' })]
+    for (const path of ['/x/outer.zip/inner.zip', '/x/outer.zip/d/inner.tar.gz/logs', '/x/outer.tar/inner.zip']) {
+      const caps = capabilitiesForPane('root', path)
+      expect(caps.kind, path).toBe('archive')
+      expect(caps.canWrite, path).toBe(false)
+      expect(caps.canBeSource, path).toBe(true)
+    }
+    // The outer zip itself stays writable: only the levels inside it are read-only.
+    expect(capabilitiesForPane('root', '/x/outer.zip/d').canWrite).toBe(true)
+  })
+
+  it('names why an archive pane is read-only: nesting wins over the format', () => {
+    for (const path of ['/x/outer.zip/inner.zip', '/x/outer.zip/d/inner.tar.gz/logs', '/x/outer.tar/inner.zip/a']) {
+      expect(archiveReadOnlyReason(path), path).toBe('nested')
+    }
+    for (const path of ['/x/foo.tar/inner', '/x/foo.7z', '/x/foo.tar.gz/d/f.txt']) {
+      expect(archiveReadOnlyReason(path), path).toBe('format')
+    }
+    for (const path of ['/x/foo.zip/inner', '/x/outer.zip', '/x/plain/folder']) {
+      expect(archiveReadOnlyReason(path), path).toBeNull()
+    }
+  })
+
   it('returns the READ-ONLY archive row inside a DOCUMENT container, on a writable drive', () => {
     // The data-safety property, at the UI layer. A `.docx` is a zip, so nothing
     // about the format stops the mutator — only the refusal does. A user who
@@ -787,6 +835,7 @@ describe('capabilitiesForPane — kind-from-path resolution', () => {
           renamesCanCopy: false,
           hasOsMountFallback: false,
           canStoreXattrs: false,
+          canChangeAttributes: false,
         },
       }),
     ]
@@ -825,6 +874,7 @@ describe('capabilitiesForPane — kind-from-path resolution', () => {
           renamesCanCopy: false,
           hasOsMountFallback: false,
           canStoreXattrs: false,
+          canChangeAttributes: false,
         },
       }),
     ]
@@ -919,6 +969,20 @@ describe('capabilitiesForPane — kind-from-path resolution', () => {
     expect(capabilitiesForPane('root', '/repo/.git/branches/main/r/Browse snapshots/latest').kind).toBe('git-portal')
   })
 
+  it('a confirmed self-extracting `.exe` is a read-only archive pane; an unconfirmed one keeps its drive', () => {
+    volumes.list = [vol({ id: 'root', fsType: 'apfs', category: 'main_volume' })]
+    resetSfxArchivesForTests()
+    // Not probed yet: a folder that merely ends in `.exe` keeps the drive's own row.
+    expect(capabilitiesForPane('root', '/x/setup.exe/docs').kind).toBe('local')
+    rememberSfxArchive('/x/setup.exe')
+    for (const path of ['/x/setup.exe', '/x/setup.exe/docs/readme.txt']) {
+      const caps = capabilitiesForPane('root', path)
+      expect(caps.kind, path).toBe('archive')
+      expect(caps.canWrite, path).toBe(false)
+    }
+    resetSfxArchivesForTests()
+  })
+
   it('a nested zip inside a read-only tar stays read-only (the outer format governs)', () => {
     volumes.list = [vol({ id: 'root', fsType: 'apfs', category: 'main_volume' })]
     // Leftmost archive component wins: `foo.tar` is the boundary, `bar.zip` is a
@@ -960,93 +1024,6 @@ describe('paneRowsAreOsVisible — what the share sheet needs', () => {
     for (const kind of kinds) {
       expect(typeof paneRowsAreOsVisible(kind), kind).toBe('boolean')
     }
-  })
-})
-
-describe('rowCanHoldTags — the per-ROW tag gate', () => {
-  const published = (canStoreXattrs: boolean) => ({
-    backendCanWrite: true,
-    canExport: true,
-    canShareLinks: false,
-    canBeIndexed: true,
-    renamesCanCopy: false,
-    hasOsMountFallback: false,
-    canStoreXattrs,
-  })
-
-  it('follows what the backend publishes, whatever the kind', () => {
-    volumes.list = [
-      vol({ id: 'share', category: 'network', fsType: 'smbfs', capabilities: published(true) }),
-      vol({ id: 'plain-samba', category: 'network', fsType: 'smbfs', capabilities: published(false) }),
-    ]
-    expect(rowCanHoldTags('share', '/Volumes/share/a.txt')).toBe(true)
-    expect(rowCanHoldTags('plain-samba', '/Volumes/plain-samba/a.txt')).toBe(false)
-  })
-
-  it('says no on a phone and on the protocol-only servers before a backend publishes', () => {
-    for (const kind of ['mtp', 'adb', 'sftp', 'webdav', 's3', 'nfs'] as const) {
-      expect(capabilitiesForKind(kind).canStoreXattrs, kind).toBe(false)
-    }
-    expect(capabilitiesForKind('smb').canStoreXattrs).toBe(true)
-  })
-
-  it('takes the archive file itself, and not what is inside it', () => {
-    volumes.list = [vol({ id: 'disk1', category: 'main_volume' })]
-    expect(rowCanHoldTags('disk1', '/Users/me/trip.zip')).toBe(true)
-    expect(rowCanHoldTags('disk1', '/Users/me/trip.zip/IMG_0001.jpg')).toBe(false)
-  })
-
-  it('says no for a row the git portal serves', () => {
-    volumes.list = [vol({ id: 'disk1', category: 'main_volume' })]
-    gitPortal.on = true
-    expect(rowCanHoldTags('disk1', '/repo/.git/branches/main/src/main.rs')).toBe(false)
-  })
-})
-
-describe('rowIsOsVisible — the per-ROW share gate', () => {
-  it('says yes for an ordinary row on a local volume', () => {
-    volumes.list = [vol({ id: 'disk1', category: 'main_volume' })]
-    expect(rowIsOsVisible('disk1', '/Users/me/photo.jpg')).toBe(true)
-  })
-
-  it('says no for a row STRICTLY inside an archive, on the very same volume', () => {
-    // An archive pane keeps the parent drive's volumeId, so the volume alone says
-    // "local" and only the row's path knows there's no file behind it.
-    volumes.list = [vol({ id: 'disk1', category: 'main_volume' })]
-    expect(rowIsOsVisible('disk1', '/Users/me/trip.zip/IMG_0001.jpg')).toBe(false)
-  })
-
-  it('still says yes for the archive FILE itself', () => {
-    // The `.zip` is an ordinary file sitting in an ordinary folder; sharing it is
-    // exactly what someone wants after compressing a selection.
-    volumes.list = [vol({ id: 'disk1', category: 'main_volume' })]
-    expect(rowIsOsVisible('disk1', '/Users/me/trip.zip')).toBe(true)
-  })
-
-  it('says no for a row inside the virtual git portal while the portal is on', () => {
-    volumes.list = [vol({ id: 'disk1', category: 'main_volume' })]
-    gitPortal.on = true
-    expect(rowIsOsVisible('disk1', '/repo/.git/branches/main/src/main.rs')).toBe(false)
-  })
-
-  it('says yes for that same path once the portal is switched off', () => {
-    // With the portal off nothing routes it, so the path is whatever is on disk.
-    volumes.list = [vol({ id: 'disk1', category: 'main_volume' })]
-    gitPortal.on = false
-    expect(rowIsOsVisible('disk1', '/repo/.git/branches/main/src/main.rs')).toBe(true)
-    gitPortal.on = true
-  })
-
-  it("says no for a row inside a restic repo's snapshot view", () => {
-    // The row is restored from the backup's packs; no file sits at that path.
-    volumes.list = [vol({ id: 'disk1', category: 'main_volume' })]
-    expect(rowIsOsVisible('disk1', '/r/Browse snapshots/latest/Users/me/notes.txt')).toBe(false)
-    expect(rowIsOsVisible('disk1', '/r/Browse snapshots')).toBe(false)
-  })
-
-  it('says no on a phone, whatever the row looks like', () => {
-    volumes.list = [vol({ id: 'mtp-1:1', category: 'mobile_device' })]
-    expect(rowIsOsVisible('mtp-1:1', '/DCIM/IMG_0001.jpg')).toBe(false)
   })
 })
 

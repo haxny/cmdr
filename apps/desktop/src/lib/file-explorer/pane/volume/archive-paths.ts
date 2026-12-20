@@ -1,9 +1,13 @@
 /**
  * Archive-path vocabulary: which suffixes make a name an archive, which of those
  * are writable, and the two boundary checks (`pathCrossesArchiveBoundary` /
- * `pathInsideArchive`) every archive-aware site picks between. Pure, no I/O, no
- * store: a leaf `volume-capabilities.ts` and its consumers build on.
+ * `pathInsideArchive`) every archive-aware site picks between. Pure string work, no
+ * I/O: a leaf `volume-capabilities.ts` and its consumers build on. The one thing it
+ * reads besides the path is which `.exe` files the backend confirmed
+ * (`confirmed-sfx-archives.svelte.ts`).
  */
+
+import { isConfirmedSfxArchive } from './confirmed-sfx-archives.svelte'
 
 /**
  * The supported archive-name SUFFIXES, MIRRORING the backend's `format_for_name`
@@ -81,6 +85,46 @@ export const SUPPORTED_ARCHIVE_SUFFIXES: readonly string[] = [
  * and this list keeps the UI honest about it. ❌ Never add one here.
  */
 export const WRITABLE_ARCHIVE_SUFFIXES: readonly string[] = ['.zip', '.cbz']
+
+/**
+ * The SNIFF-CONFIRMED suffixes, MIRRORING the backend's `sniffed_format_for_name`
+ * (`crates/cmdr-fs/src/archive_format.rs`): a name that MAY hold an archive, which only
+ * its bytes can say. A self-extracting RAR is an `.exe` with the archive appended.
+ * ❗ Never part of `SUPPORTED_ARCHIVE_SUFFIXES`: an `.exe` row is a plain file (`isArchive`
+ * false, no Enter popup), and Enter probes it (`probeSfxArchive`) instead.
+ */
+export const SNIFFED_ARCHIVE_SUFFIXES: readonly string[] = ['.exe']
+
+/** Whether `name` MAY hold a self-extracting archive (an `.exe`): worth one probe on Enter. */
+export function mayHoldSfxArchive(name: string): boolean {
+  return SNIFFED_ARCHIVE_SUFFIXES.some((s) => nameHasSuffix(name, s))
+}
+
+/**
+ * The `.exe` a listing of `path` enters that the backend hasn't confirmed this session, as its
+ * path, or `null`: the leftmost `.exe` segment, with no archive boundary at or before it (an
+ * `.exe` inside a zip is the zip's entry). A restored tab, history, or Go to path reaches into one
+ * without Enter's probe, so the listing asks first.
+ */
+export function unconfirmedSfxArchiveOf(path: string): string | null {
+  const segments = path.split('/')
+  const exeAt = segments.findIndex(mayHoldSfxArchive)
+  if (exeAt === -1) return null
+  const boundary = archiveBoundaryIndex(segments)
+  if (boundary !== -1 && boundary <= exeAt) return null
+  return segments.slice(0, exeAt + 1).join('/')
+}
+
+/**
+ * The index of the first segment that is an archive boundary: one carrying a supported archive
+ * extension, or an `.exe` the backend confirmed. `-1` when none. Leftmost wins, as in the backend.
+ */
+export function archiveBoundaryIndex(segments: readonly string[]): number {
+  return segments.findIndex(
+    (segment, index) =>
+      hasSupportedArchiveExtension(segment) || isConfirmedSfxArchive(segments.slice(0, index + 1).join('/')),
+  )
+}
 
 /** Whether `name` ends with `suffix` and has a real stem before it. */
 function nameHasSuffix(name: string, suffix: string): boolean {
@@ -165,7 +209,7 @@ export function isWritableArchiveName(name: string): boolean {
  * mistake) and a missed one is caught by the backend `ReadOnlyDevice` net.
  */
 export function pathCrossesArchiveBoundary(path: string): boolean {
-  return path.split('/').some((segment) => hasSupportedArchiveExtension(segment))
+  return archiveBoundaryIndex(path.split('/')) !== -1
 }
 
 /**
@@ -186,7 +230,7 @@ export function pathCrossesArchiveBoundary(path: string): boolean {
  */
 export function pathInsideArchive(path: string): boolean {
   const segments = path.split('/')
-  const boundary = segments.findIndex((segment) => hasSupportedArchiveExtension(segment))
+  const boundary = archiveBoundaryIndex(segments)
   if (boundary === -1) return false
   // A trailing slash leaves an empty segment, which is still the archive ROOT —
   // so ask for a non-empty inner component rather than just a longer array.
@@ -202,9 +246,10 @@ export function pathInsideArchive(path: string): boolean {
  * fallback keeps it total). Pure, no I/O.
  */
 export function archiveNameFromPath(path: string): string {
-  const segments = path.split('/').filter((s) => s.length > 0)
-  const archiveSegment = segments.find((s) => hasSupportedArchiveExtension(s))
-  if (archiveSegment) return archiveSegment
+  const all = path.split('/')
+  const boundary = archiveBoundaryIndex(all)
+  if (boundary !== -1 && all[boundary].length > 0) return all[boundary]
+  const segments = all.filter((s) => s.length > 0)
   return segments.length > 0 ? segments[segments.length - 1] : path
 }
 
@@ -216,7 +261,7 @@ export function archiveNameFromPath(path: string): string {
  */
 export function archiveRootOf(path: string): string | null {
   const segments = path.split('/')
-  const boundary = segments.findIndex((segment) => hasSupportedArchiveExtension(segment))
+  const boundary = archiveBoundaryIndex(segments)
   return boundary === -1 ? null : segments.slice(0, boundary + 1).join('/')
 }
 
@@ -233,7 +278,7 @@ export function archiveRootOf(path: string): string | null {
  */
 export function folderContainingArchive(path: string): string {
   const segments = path.split('/')
-  const boundary = segments.findIndex((segment) => hasSupportedArchiveExtension(segment))
+  const boundary = archiveBoundaryIndex(segments)
   if (boundary === -1) return path
   const parent = segments.slice(0, boundary).join('/')
   return parent === '' ? '/' : parent

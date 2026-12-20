@@ -320,6 +320,14 @@ pub enum WriteOperationError {
         path: String,
         reason: cmdr_fs::volume::UnwritableReason,
     },
+    /// A Change attributes start named an item where nothing can change
+    /// (`Volume::attribute_model_at` said `Unavailable`): FAT, an OS-mounted share,
+    /// a read-only volume, a backend that keeps no attributes, an archive.
+    /// Refused before anything is read or written. `path` is that item.
+    AttributesUnavailable {
+        path: String,
+        reason: cmdr_fs::metadata::AttributesUnavailable,
+    },
     /// File is locked (macOS immutable flag, "Operation not permitted" on delete).
     FileLocked {
         path: String,
@@ -631,6 +639,11 @@ pub enum WriteOperationError {
         /// answer. Read at refusal time, when the item is still there to stat.
         #[serde(default)]
         online_only: bool,
+        /// The refused items Finder may still take (`CloudDriveRefused` ones, from a
+        /// batch that didn't ask Finder yet), as wire paths. The dialog's "Ask Finder
+        /// to delete" trashes exactly these, so it never retries an item that's gone.
+        #[serde(default)]
+        finder_may_trash: Vec<String>,
     },
     /// Catch-all for genuinely unexpected IO errors.
     IoError {

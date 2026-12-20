@@ -18,8 +18,14 @@ workspace = true
 testing = []
 
 [dependencies]
+# Decodes a JPEG XL's Brotli-compressed `Exif` box (`brob`), which `cjxl` writes by
+# default. Dropbox's pure-Rust decoder, the version `cmdr-archive` already uses.
+brotli-decompressor = "6.4.0"
+# Which extensions are photos whose EXIF we read: the one image-format table
+# (`exif` capability) every consumer reads.
+cmdr-image-formats = { path = "../cmdr-image-formats" }
 # The `Volume` the byte source reads through (`read_range`), its errors, and the
-# `Deadline` a file's read runs under. The only crate below this one.
+# `Deadline` a file's read runs under.
 cmdr-fs = { path = "../cmdr-fs" }
 # `MediaFacts::taken` is a local wall-clock `civil::DateTime` (no zone attached),
 # as the mask's other dates are.
@@ -30,7 +36,7 @@ exif = { package = "kamadak-exif", version = "0.6.2" }
 # Media tags (ID3, MP4 `ilst`, Vorbis comments, APE, RIFF/AIFF chunks), pure Rust,
 # MIT OR Apache-2.0. Default features; `flate2` (compressed ID3 frames) is already in
 # the graph.
-lofty = "0.25.5"
+lofty = "0.26.0"
 log = "0.4"
 # `MediaField` crosses IPC inside the app's statuses. Pinned to the EXACT version
 # `cmdr-fs` and the app use: two `specta` crates in one graph would make these
@@ -43,6 +49,9 @@ thiserror.workspace = true
 tokio = { version = "1", features = ["rt"] }
 
 [dev-dependencies]
+# The Brotli ENCODER for in-memory JPEG XL `brob` fixtures, as `cmdr-archive`'s
+# tests use it. Test builds only.
+compcol = { version = "0.8.0", default-features = false, features = ["std", "brotli"] }
 # `InMemoryVolume` and `WedgedVolume` (`testing`) for the byte source's tests.
 cmdr-fs = { path = "../cmdr-fs", features = ["testing"] }
 # The wire names the frontend keys messages off.

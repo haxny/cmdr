@@ -75,6 +75,18 @@
   "@viewer.pull.progressUnknownTotal": {
     "sourceHash": "548095e"
   },
+  "viewer.pull.cloudTitle": "Đang tải về {fileName} từ {provider}",
+  "@viewer.pull.cloudTitle": {
+    "sourceHash": "60d504d"
+  },
+  "viewer.pull.cloudTitleUnknownProvider": "Đang tải về {fileName} từ đám mây",
+  "@viewer.pull.cloudTitleUnknownProvider": {
+    "sourceHash": "32a4f19"
+  },
+  "viewer.pull.cloudDetail": "{size}. Đóng cửa sổ này không làm dừng việc tải về.",
+  "@viewer.pull.cloudDetail": {
+    "sourceHash": "bacefde"
+  },
   "viewer.content.ariaLabel": "Nội dung tệp: {fileName}",
   "@viewer.content.ariaLabel": {
     "sourceHash": "57b8613"
@@ -159,6 +171,43 @@
   "viewer.search.closeTooltip": "Đóng",
   "@viewer.search.closeTooltip": {
     "sourceHash": "7d9eb7a"
+  },
+  "viewer.search.hexInput": "Byte thập lục phân",
+  "@viewer.search.hexInput": {
+    "sourceHash": "9d43eff"
+  },
+  "viewer.search.hexPlaceholder": "50 4B 03 04",
+  "@viewer.search.hexPlaceholder": {
+    "sourceHash": "9c4657e",
+    "sameAsSourceJustification": "The placeholder is only the example bytes \"50 4B 03 04\", which the source asks to keep exactly as written; the 0x toggle beside the box says it takes hex."
+  },
+  "viewer.search.bytesTextPlaceholder": "Tìm văn bản theo mã hóa {encoding}…",
+  "@viewer.search.bytesTextPlaceholder": {
+    "sourceHash": "621bcb8"
+  },
+  "viewer.search.bytesAriaLabel": "Tìm kiếm byte",
+  "@viewer.search.bytesAriaLabel": {
+    "sourceHash": "31de6fe"
+  },
+  "viewer.search.problem.empty": "Nhập các byte cần tìm, như 50 4B",
+  "@viewer.search.problem.empty": {
+    "sourceHash": "5b3708e"
+  },
+  "viewer.search.problem.oddDigitCount": "Mỗi byte gồm hai chữ số thập lục phân",
+  "@viewer.search.problem.oddDigitCount": {
+    "sourceHash": "13e6f51"
+  },
+  "viewer.search.problem.notHexDigit": "“{character}” không phải là chữ số thập lục phân. Hãy dùng 0–9 và A–F.",
+  "@viewer.search.problem.notHexDigit": {
+    "sourceHash": "9108a5f"
+  },
+  "viewer.search.problem.unencodable": "Mã hóa {encoding} không có “{character}”",
+  "@viewer.search.problem.unencodable": {
+    "sourceHash": "19a1590"
+  },
+  "viewer.search.problem.tooLong": "Chỉ tìm kiếm tối đa {maxBytes, plural, other {# byte}}",
+  "@viewer.search.problem.tooLong": {
+    "sourceHash": "8423633"
   },
   "viewer.toolbar.viewMode.ariaLabel": "Chế độ xem",
   "@viewer.toolbar.viewMode.ariaLabel": {
@@ -275,13 +324,13 @@
   "@viewer.toolbar.tail.label": {
     "sourceHash": "ae9c3bd"
   },
-  "viewer.toolbar.tail.ariaLabel": "Chế độ theo dõi: bám theo thay đổi của tệp",
-  "@viewer.toolbar.tail.ariaLabel": {
-    "sourceHash": "af0477f"
-  },
   "viewer.toolbar.tail.tooltip": "Tự động bám theo thay đổi của tệp",
   "@viewer.toolbar.tail.tooltip": {
     "sourceHash": "733e57f"
+  },
+  "viewer.toolbar.search.label": "Tìm kiếm",
+  "@viewer.toolbar.search.label": {
+    "sourceHash": "49c266b"
   },
   "viewer.toolbar.reindexing": "Đang lập chỉ mục lại…",
   "@viewer.toolbar.reindexing": {

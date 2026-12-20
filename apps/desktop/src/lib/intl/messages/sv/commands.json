@@ -468,6 +468,14 @@
   "@commands.navBrowseInside.description": {
     "sourceHash": "c6bd8ad"
   },
+  "commands.navOpenInNewTab.label": "Öppna i ny flik",
+  "@commands.navOpenInNewTab.label": {
+    "sourceHash": "e0af5c0"
+  },
+  "commands.navOpenInNewTab.description": "Öppnar mappen under markören i en ny flik. Ett mittenklick på en mapp gör samma sak i bakgrunden.",
+  "@commands.navOpenInNewTab.description": {
+    "sourceHash": "6bb574c"
+  },
   "commands.navOpenInDefaultApp.label": "Öppna i tillhörande app",
   "@commands.navOpenInDefaultApp.label": {
     "sourceHash": "7100b12"
@@ -660,6 +668,14 @@
   "@commands.tagsFilter.label": {
     "sourceHash": "29f1004"
   },
+  "commands.fileChangeAttributes.label": "Ändra attribut…",
+  "@commands.fileChangeAttributes.label": {
+    "sourceHash": "c7bcb70"
+  },
+  "commands.fileChangeAttributes.description": "Ändrar behörigheter eller attribut för de markerade objekten (eller objektet under markören) och, om du vill, för allt inuti de markerade mapparna",
+  "@commands.fileChangeAttributes.description": {
+    "sourceHash": "97592a4"
+  },
   "commands.fileSynchronizeFolders.label": "Synkronisera mappar…",
   "@commands.fileSynchronizeFolders.label": {
     "sourceHash": "6afcd31"
@@ -795,6 +811,10 @@
   "commands.viewerToggleSearchCase.label": "Slå på eller av skiftlägeskänslig sökning",
   "@commands.viewerToggleSearchCase.label": {
     "sourceHash": "f6481cb"
+  },
+  "commands.viewerToggleSearchHex.label": "Slå på eller av hexadecimal sökning",
+  "@commands.viewerToggleSearchHex.label": {
+    "sourceHash": "3139c81"
   },
   "commands.searchNewQuery.label": "Starta en ny sökning",
   "@commands.searchNewQuery.label": {

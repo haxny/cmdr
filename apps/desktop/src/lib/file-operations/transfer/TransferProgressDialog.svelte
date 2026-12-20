@@ -7,7 +7,13 @@
         WriteOperationError,
         ConflictResolution,
     } from '#lib/file-explorer/types.js'
-    import type { OsJunkFiles, OpKind, RollbackSupport, SpaceShortfall } from '#lib/ipc/bindings.js'
+    import type {
+        AttributeChangeRequest,
+        OsJunkFiles,
+        OpKind,
+        RollbackSupport,
+        SpaceShortfall,
+    } from '#lib/ipc/bindings.js'
     import type { CompletionView, TransferCompletePayload } from '#lib/file-explorer/pane/dialogs/dialog-props.js'
     import { getSetting } from '#lib/settings/index.js'
     import { isOperationLogRecording } from '#lib/operation-log/recording.js'
@@ -18,6 +24,7 @@
     import DirectionIndicator from './DirectionIndicator.svelte'
     import { conflictDialogWidthStyle, conflictTitle, deriveTransferLabel } from './transfer-dialog-utils'
     import ScanPhaseBody from './ScanPhaseBody.svelte'
+    import { scanFileTotal } from '../scan-progress'
     import TransferConflictDialog from './TransferConflictDialog.svelte'
     import { createTransferProgressState } from './transfer-progress-state.svelte'
     import ModalDialog from '#lib/ui/ModalDialog.svelte'
@@ -96,6 +103,8 @@
         osJunkFiles?: OsJunkFiles
         /** Copy only: `proceed` when the person chose "Copy anyway" after a space shortfall. */
         spaceShortfall?: SpaceShortfall
+        /** Trash only: the person's "Ask Finder to delete" (`../delete/ask-finder.ts`). */
+        askFinderToTrash?: boolean
         /** Compress only: the zip's password, handed to the dispatch. ❌ Never logged or shown. */
         compressPassword?: string
         /** Compress only: the 7z's "Encrypt filenames" choice, handed to the dispatch with the password. */
@@ -112,6 +121,8 @@
         initiator?: Initiator
         /** Rename mode: the one source moves into `destinationPath` under this name. */
         newName?: string
+        /** Change attributes only: what the person touched in its dialog. */
+        attributesChange?: AttributeChangeRequest
         /** The operation completed. `view.keptOpen`: the dialog stays up on its
          *  done state ("Keep the progress window open when a file operation
          *  finishes"), so run the pane tail now and unmount on `onDoneClosed`. */
@@ -150,6 +161,7 @@
         preKnownConflicts,
         osJunkFiles,
         spaceShortfall,
+        askFinderToTrash,
         compressPassword,
         compressEncryptFilenames,
         itemSizes,
@@ -157,6 +169,7 @@
         folderCount,
         initiator,
         newName,
+        attributesChange,
         onComplete,
         onDoneClosed,
         onCancelled,
@@ -169,7 +182,13 @@
     const TREE_ROWS = 8
 
     /** The operation kinds whose finished run the done state offers to undo. */
-    const UNDOABLE_TYPES: ReadonlySet<TransferOperationType> = new Set(['copy', 'move', 'trash', 'compress'])
+    const UNDOABLE_TYPES: ReadonlySet<TransferOperationType> = new Set([
+        'copy',
+        'move',
+        'trash',
+        'compress',
+        'attributes',
+    ])
 
     /** The conflict prompt and a reversal take the tree's place; this brings it back as the
      *  user left it (toggles, following, scroll, height) rather than fresh. */
@@ -199,6 +218,7 @@
         trash: 'fileOperations.transferProgress.scanTitleTrash',
         compress: 'fileOperations.transferProgress.scanTitleCompress',
         sync: 'fileOperations.transferProgress.scanTitleSync',
+        attributes: 'fileOperations.transferProgress.scanTitleAttributes',
     }
     // Archive edits have no scan phase, so no scan title ever renders for them.
     const scanTitle = $derived(operationType === 'archive_edit' ? '' : tString(scanTitleMap[operationType]))
@@ -251,6 +271,7 @@
         preKnownConflicts,
         osJunkFiles,
         spaceShortfall,
+        askFinderToTrash,
         compressPassword,
         compressEncryptFilenames,
         itemSizes,
@@ -259,6 +280,7 @@
         // An adopted view starts nothing, so this reaches no log. ❌ Never `user`: it isn't one's.
         initiator: initiator ?? 'aiClient',
         newName,
+        attributesChange,
         // Asked at the moment of completion, so flipping it mid-transfer counts.
         keepOpenWhenDone: () => getSetting('fileOperations.keepProgressOpenWhenDone'),
         onComplete,
@@ -401,6 +423,9 @@
      *  phase: the preview the backend waits on and its own foolproof re-scan
      *  both arrive as `write-progress` in `phase: 'scanning'`. */
     const isScanning = $derived(phase === 'scanning')
+    /** The start command hasn't answered: nothing to read yet, so the dialog says it's
+     *  starting rather than showing a scan of zeros. */
+    const isStarting = $derived(progress.starting)
     const isIndeterminate = $derived(isIndeterminateProgressPhase(phase) && !isScanning)
     const archivePhaseText = $derived.by(() => {
         const label = archivePhaseLabel(phase, progress.step)
@@ -685,6 +710,8 @@
                  "Scanning to copy..." over it would describe a walk that isn't
                  walking. -->
             {tString('fileOperations.transferProgress.titlePaused')}
+        {:else if isStarting}
+            {tString('fileOperations.transferProgress.titleStarting')}
         {:else if isScanning}
             <!-- After cancelling and rolling back, not before: the phase stays
                  `scanning` while a cancel issued mid-count winds down, and the
@@ -694,6 +721,10 @@
             {archivePhaseText}
         {:else if phase === 'flushing'}
             {tString('fileOperations.transferProgress.titleFlushing')}
+        {:else if phase === 'preparing'}
+            <!-- The start's one check of the selection (`crates/cmdr-operations/src/preflight.rs`),
+                 with its own bar: n of the selected items. -->
+            {tString('fileOperations.transferProgress.titlePreparing')}
         {:else if isMove && phase === 'deleting'}
             <!-- The closing stage of a move BETWEEN disks: the files are all at
                  the destination and the originals are going. It has its own bar
@@ -775,6 +806,11 @@
             {#if doneUndo.refusal !== null}
                 <p class="undo-refusal type-small" role="status">{tString(doneUndo.refusal)}</p>
             {/if}
+        {:else if isStarting}
+            <!-- No operation to read yet: a spinner under the title, ❌ never a scan of zeros. -->
+            <div class="phase-banner type-small">
+                <Spinner size="sm" />
+            </div>
         {:else if isScanning}
             <!-- Scanning phase: what's happening, then tallies, throughput, and
                  the current dir/file. There's no matching banner for the active
@@ -802,6 +838,8 @@
                     {currentFile}
                     paused={isPaused}
                     {waitLine}
+                    fileTotal={scanFileTotal({ indexed: scan.expectedFilesTotal, fileCount, folderCount })}
+                    countsItems={operationType === 'attributes'}
                 />
             </div>
         {:else if isIndeterminate && archivePhaseText !== null}

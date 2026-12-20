@@ -32,8 +32,8 @@ pub(super) const NAMES: &[&str] = &[
     "cancel_write_operation",
     "start_scan_preview",
     "cancel_scan_preview",
-    "check_scan_preview_status",
     "scan_volume_for_conflicts",
+    "cancel_conflict_check",
     "destination_write_access",
     "edited_destination",
     "resolve_write_conflict",
@@ -160,7 +160,7 @@ impl DemoOperations {
             }
             "cancel_write_operation" => {
                 let a: CancelArgs = parse(command, args)?;
-                e.cancel_write_operation(&OperationId::from(a.operation_id), a.rollback);
+                e.cancel_write_operation(&OperationId::from_wire(a.operation_id), a.rollback);
                 Ok(Value::Null)
             }
             "start_scan_preview" => {
@@ -171,6 +171,7 @@ impl DemoOperations {
                     Arc::new(DemoScanPreviewSink {
                         sink: Arc::clone(&self.sink),
                     }),
+                    a.preview_id,
                     // A row the page can't have sent has nothing to preview; the start refuses it.
                     a.sources.iter().filter_map(|text| self.wire_path(text).ok()).collect(),
                     None,
@@ -185,15 +186,17 @@ impl DemoOperations {
                 e.cancel_scan_preview(&a.preview_id);
                 Ok(Value::Null)
             }
-            "check_scan_preview_status" => {
-                let a: PreviewIdArgs = parse(command, args)?;
-                ok(e.get_scan_preview_totals(&a.preview_id))
+            "cancel_conflict_check" => {
+                let a: CheckIdArgs = parse(command, args)?;
+                e.cancel_conflict_check(&a.check_id);
+                Ok(Value::Null)
             }
             "scan_volume_for_conflicts" => {
                 let a: ConflictScanArgs = parse(command, args)?;
                 answer(
                     e.scan_volume_for_conflicts_within(
                         Deadline::new(CONFLICT_CHECK_BUDGET),
+                        a.check_id,
                         a.volume_id,
                         a.source_items,
                         a.dest_path,
@@ -235,7 +238,7 @@ impl DemoOperations {
             "resolve_write_conflict" => {
                 let a: ResolveConflictArgs = parse(command, args)?;
                 let outcome: ConflictResolutionOutcome = e.resolve_write_conflict(
-                    &OperationId::from(a.operation_id),
+                    &OperationId::from_wire(a.operation_id),
                     a.conflict_id,
                     a.resolution,
                     a.apply_to_all,
@@ -245,13 +248,13 @@ impl DemoOperations {
             "continue_without_gone_sources" => {
                 let a: OperationIdArgs = parse(command, args)?;
                 let outcome: SourcesGoneAnswerOutcome =
-                    e.continue_without_gone_sources(&OperationId::from(a.operation_id));
+                    e.continue_without_gone_sources(&OperationId::from_wire(a.operation_id));
                 ok(outcome)
             }
             "answer_locked_sources" => {
                 let a: LockedArgs = parse(command, args)?;
                 let outcome: LockedSourcesAnswerOutcome =
-                    e.answer_locked_sources(&OperationId::from(a.operation_id), a.answer);
+                    e.answer_locked_sources(&OperationId::from_wire(a.operation_id), a.answer);
                 ok(outcome)
             }
             // The page has one volume, so every path's space is its space.
@@ -316,6 +319,7 @@ struct CancelArgs {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct ScanPreviewArgs {
+    preview_id: String,
     sources: Vec<String>,
     source_volume_id: Option<String>,
     progress_interval_ms: Option<u64>,
@@ -341,11 +345,18 @@ struct PreviewIdArgs {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct ConflictScanArgs {
+    check_id: String,
     volume_id: String,
     source_items: Vec<SourceItemInput>,
     dest_path: String,
     source_volume_id: Option<String>,
     source_paths: Option<Vec<String>>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CheckIdArgs {
+    check_id: String,
 }
 
 #[derive(Deserialize)]

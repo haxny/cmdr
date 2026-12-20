@@ -21,7 +21,7 @@ use cmdr_fs::volume::{ResolvedVolume, Volume};
 use cmdr_listing::host::{ListingVolumes, Unregistered};
 use cmdr_listing::{
     CompareDirectoriesError, CompareDirectoriesMode, DirectorySortMode, ListingId, ListingRequest, Listings, OnNoMatch,
-    PaneMarks, RefreshOutcome, RowBeside, RowSpan, SortColumn, SortOrder,
+    PaneMarks, PaneSelection, RefreshOutcome, RowBeside, RowSpan, SortColumn, SortOrder,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -61,6 +61,7 @@ pub const COMMANDS: &[&str] = &[
     "set_listing_include_hidden",
     "get_selection_snapshot",
     "get_selection_entries",
+    "get_delete_selection",
     "set_listing_name_filter",
     "refresh_listing",
     "get_listing_stats",
@@ -328,8 +329,7 @@ impl Demo {
                     a.include_hidden,
                     PaneMarks {
                         cursor_filename: a.cursor_filename.as_deref(),
-                        selected: a.selected_indices.as_deref(),
-                        all_selected: a.all_selected.unwrap_or(false),
+                        selection: a.selection.map(PaneSelection::normalized).as_ref(),
                     },
                     a.expected_sequence,
                 ))
@@ -398,8 +398,7 @@ impl Demo {
                     a.expected_sequence,
                     PaneMarks {
                         cursor_filename: a.cursor_filename.as_deref(),
-                        selected: a.selected_indices.as_deref(),
-                        all_selected: a.all_selected.unwrap_or(false),
+                        selection: a.selection.map(PaneSelection::normalized).as_ref(),
                     },
                 ))
             }
@@ -421,6 +420,16 @@ impl Demo {
                     a.expected_sequence,
                 ))
             }
+            "get_delete_selection" => {
+                let a: DeleteSelectionArgs = parse(command, args)?;
+                answer(l.delete_selection(
+                    &ListingId::new(a.listing_id),
+                    a.include_hidden,
+                    &a.selected_indices,
+                    a.expected_sequence,
+                    a.preview_limit,
+                ))
+            }
             "set_listing_name_filter" => {
                 let a: FilterArgs = parse(command, args)?;
                 answer(l.set_name_filter_guarded(
@@ -429,8 +438,7 @@ impl Demo {
                     a.include_hidden,
                     PaneMarks {
                         cursor_filename: a.cursor_filename.as_deref(),
-                        selected: Some(&a.selected_indices),
-                        all_selected: false,
+                        selection: Some(&PaneSelection::rows(a.selected_indices)),
                     },
                     if a.refuse_empty {
                         OnNoMatch::Refuse
@@ -449,8 +457,7 @@ impl Demo {
             }
             "get_listing_stats" => {
                 let a: StatsArgs = parse(command, args)?;
-                let selected = a.selected_indices.as_deref();
-                answer(l.stats(&ListingId::new(a.listing_id), a.include_hidden, selected))
+                answer(l.stats(&ListingId::new(a.listing_id), a.include_hidden, a.selection.as_ref()))
             }
             "refresh_listing_index_sizes" => {
                 let a: IdArgs = parse(command, args)?;
@@ -639,8 +646,7 @@ struct ResortArgs {
     directory_sort_mode: Option<DirectorySortMode>,
     cursor_filename: Option<String>,
     include_hidden: bool,
-    selected_indices: Option<Vec<usize>>,
-    all_selected: Option<bool>,
+    selection: Option<PaneSelection>,
     expected_sequence: Option<u64>,
 }
 
@@ -711,8 +717,7 @@ struct HiddenArgs {
     include_hidden: bool,
     expected_sequence: Option<u64>,
     cursor_filename: Option<String>,
-    selected_indices: Option<Vec<usize>>,
-    all_selected: Option<bool>,
+    selection: Option<PaneSelection>,
 }
 
 #[derive(Deserialize)]
@@ -722,6 +727,16 @@ struct SelectionArgs {
     include_hidden: bool,
     selected_indices: Vec<usize>,
     expected_sequence: u64,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct DeleteSelectionArgs {
+    listing_id: String,
+    include_hidden: bool,
+    selected_indices: Vec<usize>,
+    expected_sequence: u64,
+    preview_limit: usize,
 }
 
 #[derive(Deserialize)]
@@ -762,5 +777,5 @@ struct FontIdArgs {
 struct StatsArgs {
     listing_id: String,
     include_hidden: bool,
-    selected_indices: Option<Vec<usize>>,
+    selection: Option<PaneSelection>,
 }

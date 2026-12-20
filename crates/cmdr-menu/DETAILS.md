@@ -35,6 +35,12 @@ command item, tracked or not, `field_item_enabled` for the explorer items the de
 tab, show hidden, the four view-mode checks), and `submenu_enabled` for the pane submenus and Sort by. `entry_enabled`
 is that rule over one row, which is what the demo and `bar_states_test.rs` read.
 
+**Decision**: an item the focused pane's PLACE decides (Open terminal here, Change attributes) greys through one generic
+input, `MenuItemInputs::unavailable_here` (command ids, like `refused`), ❌ never a bool per command. **Why**: the
+frontend holds one rule per command
+(`apps/desktop/src/lib/file-explorer/pane/volume/focused-pane-availability.svelte.ts`) and pushes the set
+(`set_commands_unavailable_here`), so the next place-gated command needs no new input, push, or `MenuState` field.
+
 **Decision**: tracking decides only whether a rebind can reach a row, never whether it greys. **Why**: macOS builds the
 app menu's rows (About, Settings, the license, Acknowledgements) and the Zoom presets untracked, and while untracked
 meant "never written" they stayed live with a dialog refusing their command, so a click did nothing; the same rows on
@@ -137,8 +143,10 @@ the one submenu that had been made data. Now `context_test.rs` snapshots every m
 - **Slots**: a group only the OS can fill sits in the rows as a `Slot` at its position, macOS only: Open with, the tag
   colors, Share, Google Drive, iCloud eviction, the File Provider's actions, and Services. The desktop builds each from
   its slow facts (`file_context_menu.rs`'s `fill_slot`), placeholders the live menu fills in included; a slot brings its
-  own separators, since only the host knows whether it shows. The demo has no OS and leaves every slot out. Drive's and
-  iCloud's items are still single-sourced here (`DRIVE_ITEMS`, `EVICTION_ITEMS`).
+  own separators, since only the host knows whether it shows. Open with is Windows' too (a page fills it), and on macOS
+  a folder row has it as well (#772): first, in one group with `Selection`, no separator of its own, so a host that
+  leaves it out (the demo, a folder inside an archive) leaves nothing dangling. The demo has no OS and leaves every slot
+  out. Drive's and iCloud's items are still single-sourced here (`DRIVE_ITEMS`, `EVICTION_ITEMS`).
 - **Picks**: `context_click` reads the id. A plain command is `Command` (the bar's unified lane); the rest act on what
   the popup went up over (a path, a volume), which the host stashed at popup time, or on what the id itself carries (a
   tab action, a date-sort pane). A slot's rows (`open-with:…`, `tag-color:…`, `share-service:…`, `fp-action:…`) are the

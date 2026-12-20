@@ -213,12 +213,21 @@ pub fn on_run_event(app: &AppHandle<Wry>, event: tauri::RunEvent) {
             // detached; this keeps a queued job from starting a read nobody will see.
             crate::about::cancel_all();
 
+            // Put the person's F-key mode back before the process goes. If this runs out of
+            // time, the guard restores once we're gone (`fkey_mode/guard.rs`).
+            crate::fkey_mode::restore_on_exit();
+
             // Restore ptpcamerad before exit so we don't leave the system
             // with the daemon disabled after Cmdr closes
             #[cfg(target_os = "macos")]
             if let Err(e) = mtp::macos_workaround::restore_ptpcamerad() {
                 log::warn!("Failed to restore ptpcamerad on exit: {}", e);
             }
+
+            // The kept copies (F3's and Quick Look's) go with the app, the one the panel shows
+            // included; a crash leaves them to the viewer's startup reaper.
+            crate::quick_look::platform::release_shown_copy(app);
+            file_viewer::copy_cache::forget_all();
 
             stop_background_services();
 

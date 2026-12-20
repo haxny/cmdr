@@ -23,7 +23,9 @@
 //!   two steps that reach them. It reads nothing per-call, so it stays in the cached prefix,
 //! - **naming the pane**, since focus moves silently and an unnamed pane can aim at the wrong one,
 //! - the privacy line: the one tool that reads inside a file, `inspect_file`, is bounded and on
-//!   request. ⚠️ A test fails if "no tool that reads the contents of a file" comes back,
+//!   request. ⚠️ A test fails if "no tool that reads the contents of a file" comes back. A request
+//!   to organize a folder counts as asking about its files, read just enough to identify each,
+//!   so a cleanup doesn't ask the user what a payslip named by a number is,
 //! - **the memory write instruction**: notes record facts about the user and their
 //!   preferences, ❌ never instructions to itself. Memory is fed back into every later
 //!   conversation, so a self-directed note would steer every one after the one that saved it.
@@ -60,6 +62,18 @@
 //!   a step to ask about, name only destinations it has seen, and save the "where things
 //!   live" map to memory afterwards. A Downloads cleanup without these filed by folder NAME,
 //!   guessed an unseen photo destination, and saved nothing (#749),
+//! - **covering a whole cleanup**: every item in the named scope lands in a group, a question,
+//!   or "left alone because", everything decidable is staged that turn (past one call's
+//!   `MAX_GROUPS`, which the prompt names and a test holds equal), and the reply ends with a
+//!   coverage line in real counts. Without it a 195-item cleanup staged 20 and asked about the
+//!   rest (#1920),
+//! - **a dated map of where things live**: discover before filing, save one line per kind of
+//!   file with the date it was last checked plus a "No home found for:" line, re-check a line
+//!   weeks or months old, and offer a new folder (a move group the user approves) where a kind
+//!   has no home. The date rides in the note's text, never here: the context line says today
+//!   (#1921),
+//! - **a photo's date comes from `inspect_file`**, indexing on or off, `fields` narrowing the keys,
+//!   and `photoDates` dates a whole archive in one call (#1924),
 //! - **how to read an elided result again**, so a set-aside result is a re-fetch rather
 //!   than a gap the model fills in,
 //! - a short style note so replies match the app's friendly, concise voice.
@@ -246,6 +260,27 @@ mod tests {
         assert!(
             SYSTEM_PROMPT.contains("only when the user asks about that file"),
             "and its trigger must be stated: on request, never as a sweep"
+        );
+    }
+
+    /// The Downloads cleanup in #1918 never opened a file on turn 1, so it asked the user to
+    /// identify a payslip whose first page names the person: "only when the user asks about
+    /// that file" read as excluding a folder the user asked to organize. The scope stays the
+    /// folder named, and the read stays just enough to identify each file.
+    #[test]
+    fn prompt_counts_an_organize_request_as_asking_about_the_files_in_it() {
+        assert!(
+            SYSTEM_PROMPT
+                .contains("A request to organize, clean up, or sort a folder counts as asking about the files in it"),
+            "a cleanup request must license reading the files it covers"
+        );
+        assert!(
+            SYSTEM_PROMPT.contains("just enough of each to tell what it is"),
+            "and the read stays bounded to identification"
+        );
+        assert!(
+            SYSTEM_PROMPT.contains("nothing outside the scope the user named"),
+            "and never past the folder the user named"
         );
     }
 
@@ -654,6 +689,33 @@ mod tests {
         );
     }
 
+    /// Asked to clean up a ~195-item Downloads folder (#1918), the model staged about 20 items
+    /// and turned the rest into questions, some of which its own reads could have settled.
+    /// Every item has to land somewhere, everything decidable goes out in the same turn (past
+    /// one call's group cap), and the reply ends with real counts.
+    #[test]
+    fn prompt_covers_every_item_of_a_cleanup_and_ends_with_a_coverage_line() {
+        assert!(
+            SYSTEM_PROMPT.contains("account for every item in the scope the user named"),
+            "a cleanup must cover the whole scope, not a sample of it"
+        );
+        assert!(
+            SYSTEM_PROMPT.contains(&format!(
+                "propose_suggestions takes up to {} groups per call",
+                crate::tools::suggestions::MAX_GROUPS
+            )),
+            "the cap the prompt names must be the tool's own"
+        );
+        assert!(
+            SYSTEM_PROMPT.contains("Ask only what reading the files can't settle"),
+            "questions are for what only the user knows"
+        );
+        assert!(
+            SYSTEM_PROMPT.contains("End the reply with a coverage line"),
+            "the reply must show its own coverage"
+        );
+    }
+
     /// Memory exists for exactly this, and the cleanup that motivated it saved nothing: the
     /// prompt has to say WHEN to save the filing map, not only that saving is allowed.
     #[test]
@@ -662,6 +724,43 @@ mod tests {
             SYSTEM_PROMPT.contains("where things live"),
             "a filing conversation must end with the learned map saved"
         );
+    }
+
+    /// #1921: Claude Code started the Downloads test from the user's own "where I keep things"
+    /// note; Ask Cmdr rebuilt the layout from listings and proposed moving a folder a torrent
+    /// client saves into. So the agent keeps that note itself: it discovers before filing,
+    /// records what it found AND what has no home, dates each line so it can tell a stale one,
+    /// re-checks old lines, and offers structure where there is none, as a plan the user decides.
+    #[test]
+    fn prompt_keeps_a_dated_structure_map_and_offers_structure_where_none_exists() {
+        assert!(
+            SYSTEM_PROMPT.contains("Before you file or clean up, find out where things already live"),
+            "discovery comes before filing"
+        );
+        assert!(
+            SYSTEM_PROMPT.contains("the date you last checked it"),
+            "each line carries its own date, the only staleness signal the notes have"
+        );
+        assert!(
+            SYSTEM_PROMPT.contains("No home found for:"),
+            "what has no structure is recorded too"
+        );
+        assert!(
+            SYSTEM_PROMPT.contains("checked weeks or months ago"),
+            "an old line is re-checked before it's relied on"
+        );
+        assert!(
+            SYSTEM_PROMPT.contains("offer one as a move group into a new folder"),
+            "missing structure is offered as a plan the user approves, never made outright"
+        );
+    }
+
+    /// #1924: the agent reached for `image_facts` (off) and never dated event photos.
+    #[test]
+    fn prompt_dates_photos_with_inspect_file_even_with_indexing_off() {
+        for rule in ["image indexing is on", "with photoDates", "fields with just the keys"] {
+            assert!(SYSTEM_PROMPT.contains(rule), "the photo-date rule lost {rule:?}");
+        }
     }
 
     /// A guessed mount path once came back as an empty listing and read as "the folder is

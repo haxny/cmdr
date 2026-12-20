@@ -47,6 +47,30 @@
   "@main.dockPinNudge.notAdded": {
     "sourceHash": "0b863ad"
   },
+  "main.functionKeysNudge.title": "Використовувати F1, F2 та інші в Cmdr як справжні функціональні клавіші?",
+  "@main.functionKeysNudge.title": {
+    "sourceHash": "e8a33ec"
+  },
+  "main.functionKeysNudge.body": "Зараз вони змінюють яскравість і гучність, якщо не тримати Fn. Cmdr часто ними користується, тож може перемикати їх на функціональні клавіші, поки ви в Cmdr, і повертати назад, коли ви переходите в іншу програму.",
+  "@main.functionKeysNudge.body": {
+    "sourceHash": "6f15c38"
+  },
+  "main.functionKeysNudge.note": "Щоб змінювати яскравість і гучність у Cmdr, тримайте Fn. Це можна будь-коли змінити в розділі «Параметри › Клавіатурні скорочення».",
+  "@main.functionKeysNudge.note": {
+    "sourceHash": "979bb48"
+  },
+  "main.functionKeysNudge.decline": "Ні, дякую",
+  "@main.functionKeysNudge.decline": {
+    "sourceHash": "e1a0936"
+  },
+  "main.functionKeysNudge.accept": "Так, використати F1–F12",
+  "@main.functionKeysNudge.accept": {
+    "sourceHash": "ce19969"
+  },
+  "main.functionKeysNudge.accepted": "Готово. Поки ви в Cmdr, клавіші F1–F12 працюють як функціональні.",
+  "@main.functionKeysNudge.accepted": {
+    "sourceHash": "c65d152"
+  },
   "main.revealNudge.title": "Відкривати «Показати у Finder» у Cmdr?",
   "@main.revealNudge.title": {
     "sourceHash": "45a5b47"

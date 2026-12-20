@@ -47,6 +47,30 @@
   "@main.dockPinNudge.notAdded": {
     "sourceHash": "0b863ad"
   },
+  "main.functionKeysNudge.title": "F1, F2 en de rest in Cmdr als echte functietoetsen gebruiken?",
+  "@main.functionKeysNudge.title": {
+    "sourceHash": "e8a33ec"
+  },
+  "main.functionKeysNudge.body": "Nu regelen ze helderheid en volume, tenzij je Fn ingedrukt houdt. Cmdr gebruikt ze veel, dus het kan ze omzetten naar functietoetsen zolang je in Cmdr bent, en ze weer terugzetten als je naar een andere app gaat.",
+  "@main.functionKeysNudge.body": {
+    "sourceHash": "6f15c38"
+  },
+  "main.functionKeysNudge.note": "Houd in Cmdr Fn ingedrukt voor helderheid en volume. Je kunt dit altijd wijzigen in Instellingen › Sneltoetsen.",
+  "@main.functionKeysNudge.note": {
+    "sourceHash": "979bb48"
+  },
+  "main.functionKeysNudge.decline": "Nee, bedankt",
+  "@main.functionKeysNudge.decline": {
+    "sourceHash": "e1a0936"
+  },
+  "main.functionKeysNudge.accept": "Ja, gebruik functietoetsen",
+  "@main.functionKeysNudge.accept": {
+    "sourceHash": "ce19969"
+  },
+  "main.functionKeysNudge.accepted": "Klaar. Zolang je in Cmdr bent, werken F1–F12 als echte functietoetsen.",
+  "@main.functionKeysNudge.accepted": {
+    "sourceHash": "c65d152"
+  },
   "main.revealNudge.title": "‘Toon in Finder’ in Cmdr openen?",
   "@main.revealNudge.title": {
     "sourceHash": "45a5b47"

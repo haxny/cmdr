@@ -114,6 +114,41 @@ id-based surface.
 
 Reach for a sheet when you have a multi-step flow the user must commit to. Reach for `ModalDialog` for everything else.
 
+## A slot-fed dialog holds its last props
+
+A host renders a dialog under `{#if slot}` and passes `prop={slot.field}` (or the slot itself, read as `card.x` inside).
+Each prop is a live getter into the slot, so once a close nulls the slot, any re-run of the dialog's code reads through
+`null` and throws into the `DialogBoundary`, which closes the dialog (in `DialogManager`, every pane dialog). Two
+re-runs land in the close's own flush, BEFORE the `{#if}` tears the dialog down:
+
+- **A portaled part.** Ark's `Portal` mounts with `tick().then(() => mount(...))`, outside the parent effect tree, so
+  its root has no order relative to the `{#if}` and can update first (sveltejs/svelte#19526; the maintainers call it out
+  of the reactivity contract, so it won't be "fixed"). That covers every `Select` and `Combobox` (their content is
+  always mounted) and an OPEN `Menu`. It only throws if the portal's template reads the slot, directly or through a
+  derived.
+- **A closing dialog's deriveds re-checked for dirtiness** (svelte 5.60, `file-operations/DETAILS.md` § "A dialog's
+  async start can outlive it").
+
+The fix is `held-slot.svelte.ts`: `heldSlot(() => slot)` returns `current`, the live slot while set and the last
+non-null value after it clears, released one `setTimeout(0)` later (a slot can hold a 50k-path selection). The host
+renders `{#if slot}{#if held.current}<Dialog prop={held.current.field}>`. It's a getter, ❌ not a `$derived`, so the
+release really drops the value.
+
+Where it's wired, and the sites checked and left bare (verified on svelte 5.60.2, the `*.slot-close.svelte.test.ts`
+tests below, 2026-12-14):
+
+- **Held**: `TransferDialog` in `pane/dialogs/DialogManager.svelte` (its destination `Select` reads `sourcePaths`),
+  `AboutThisDialog` in `routes/(main)/+layout.svelte` (a "More" pick nulls the card while its menu is open; pinned by
+  `about-this/AboutThisDialog.slot-close.svelte.test.ts`, which also shows the bare slot throwing), and the dev
+  `dialog-gallery/DialogGallery.svelte` (the plan, which renders both).
+- **Bare, safe**: `SignInSheet` (no portal reads the request; `servers/SignInSheet.slot-close.svelte.test.ts` fails if
+  one starts to), `MultiRenameDialog` and `SyncDialog` (read their slot once at init, into their own state), every other
+  `DialogManager` dialog and `SelectionDialog` (no portal inside), and the compare window's result (never goes back to
+  `null`).
+
+A new slot-fed dialog with a `Select`, `Combobox`, or `Menu` inside: hold its slot, or test it with
+`test/fixtures/nullable-slot-host-fixture.svelte`.
+
 ## ModalDialog
 
 Props:
@@ -389,7 +424,8 @@ the Mac markup and keys, so a convention change can't move them unnoticed.
     viewer's Copy and "Save as file", the finished transfer's Close. Same Return as before.
   - Default, marking the button their Return already pressed: the alert's OK, trash, copy and move, new file, new
     folder, unlock, go to folder, license activate and try again, sign in, crash report Send, the MTP and ptpcamerad
-    Retry, the rename clash's Continue or Move-to-trash overwrite, the extension change's Use.
+    Retry, the rename clash's Continue or Move-to-trash overwrite, the extension change's Use, and Change attributes'
+    Change (only once a control is touched; `ChangeAttributesDialog.return-safety.svelte.test.ts`).
   - No default, unchanged: locked sources (Move anyway clears a Locked flag, so Return mustn't press it), the What's
     new, reminder, expiration, Move to Applications, SMB link consent, acknowledgements, About, About this, and
     suggested-ops dialogs (Return pressed nothing there before either), multi-rename and the bulk-rename review (Return
@@ -1775,7 +1811,8 @@ Progressive status text driven by props (mutually exclusive, evaluated top-down)
 1. `finalizingCount` set → "All N file/files loaded. Sorting your files, preparing view..."
 2. `phase` set (the listing's typed `ListingPhase`, today only a restic backup's `loadingIndex`) → "Loading the backup
    index: 48 MB of 312 MB" plus a `ProgressBar` of the bytes. Above `loadedCount` because the progress events of a phase
-   still carry a `loadedCount` of 0.
+   still carry a `loadedCount` of 0. An `unpackingArchive` phase with `totalBytes: null` shows the bytes alone over an
+   indeterminate bar.
 3. `loadedCount` set → "Loaded N file/files..."
 4. `openingFolder` true → "Opening folder..."
 5. Default → "Loading..."
@@ -1793,7 +1830,7 @@ Props:
 
 | Prop            | Type           | Notes                                                                                         |
 | --------------- | -------------- | --------------------------------------------------------------------------------------------- |
-| `value`         | `number`       | 0–1 fractional progress                                                                       |
+| `value`         | `number\|null` | 0–1 fractional progress; `null` = unknown total, an indeterminate (busy) bar                  |
 | `size`          | `'sm' \| 'md'` | Bar height + radius. `sm` = 4px / `--radius-xs`, `md` = 8px / `--radius-sm`. Default `'md'`   |
 | `ariaLabel`     | `string?`      | Accessible label for screen readers                                                           |
 | `ariaValuetext` | `string?`      | The amount shown beside the bar ("1.2 GB of 3 GB"); without it a reader says only the percent |
@@ -1806,6 +1843,11 @@ The shimmer (a highlight stripe sweeping the fill) says "this is moving", so it'
 inside `@media (prefers-reduced-motion: no-preference)`, and it only attaches to `.fill.animated`. Pass
 `animated={false}` for a bar that's stopped where it is (a paused operation) — a sweeping bar under a "Paused" label
 contradicts itself.
+
+`value={null}` is the indeterminate bar, for work whose total is unknown (an unpack of a lone `.gz`): ARIA drops
+`aria-valuenow` / `-valuemin` / `-valuemax` (a reader says "busy", not "0 percent"; `ariaValuetext` still carries the
+count), and a 35% segment slides across the track. Under reduced motion it holds still as a faint full-width fill. An
+empty bar under a climbing count reads as stuck, so don't pass `0` for "unknown".
 
 Consumers: `IndexingStatusIndicator` (size `sm`, in the indexing tooltip), `TransferProgressDialog` (size `md`, dual
 bars for size + file count), `#lib/status-corner/OperationChip` (size `sm`, `animated` off while paused).
@@ -2191,8 +2233,10 @@ table or data grid, and its `Listbox` owns selection and keys itself, which is e
   cursor keys, and `mouseenter` when `hoverMovesCursor` is on. Writing it back to `cursorIndex` is what makes them one
   cursor. **Decision/Why: hover is opt-in.** Search turns it on (the mouse and the arrows share the cursor); the
   Multi-rename preview leaves it off, because its cursor drives the range examples and they mustn't jump while the
-  pointer passes over. `onRowClick(index)` fires after the cursor move, and `onRowContextMenu({ index, row, event })`
-  `preventDefault`s for you.
+  pointer passes over. `onRowClick(index)` fires after the cursor move, `onRowDoubleClick(index)` on a double-click
+  (after the click's cursor move), and `onRowContextMenu({ index, row, event })` `preventDefault`s for you.
+- **Remembering where a list was**: `onScroll(scrollTop)` reports each scroll, and the `ColumnListApi`'s
+  `scrollToOffset(px)` and `focus()` put a list back (AI suggestions, `suggested-ops-place.svelte.ts`).
 - **Cursor keys** (`list-cursor.ts`, pure, tested): ↑/↓ step, PageUp/PageDown page by `visibleRowCount() - 1` (the file
   panes' step, so a row of context stays), Home/End go to the ends, and group headings are stepped over (a windowed row
   still loading takes the cursor). Bare keys only: ⇧↓, ⌘↓, ⌥↓, ⌃↓ are somebody else's and pass through, which is why
@@ -2633,6 +2677,12 @@ deliberate one and the reveal silently does nothing. The onboarding terms checkb
 
 `aria-label` goes on the INPUT for the same reason it does on `Switch` (a dangling `aria-labelledby` when there are no
 `children` would leave the control unnamed).
+
+**A controlled tri-state box moves its props a microtask after `onCheckedChange`, never inside it.** Ark (zag 1.49.2)
+drops a controlled `checked` set in the same tick as its own change: a box cycled from unchecked back to mixed stayed
+checked (verified in happy-dom, `ChangeAttributesDialog.svelte.test.ts`, 2026-12-17). A caller that owns the state
+(`indeterminate` from a model, `onCheckedChange` ignoring the boolean) updates it with `queueMicrotask`, as the Change
+attributes dialog does.
 
 ## Switch
 

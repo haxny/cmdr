@@ -48,7 +48,9 @@ Depth and rationale for the frontend file viewer. `CLAUDE.md` holds the must-kno
   it and `resolveViewerRect` (`lib/window-positioning-utils.ts`) places the new viewer: at the frame when no other
   viewer is open; cascaded +24 pt per open viewer (wrapping at 8) otherwise, like TextEdit and Preview cascade new
   documents; then fitted onto one connected monitor (moved off an unplugged display, shrunk to a smaller one). With
-  nothing saved, the default 800 × 600 cascades from main's top-left as before.
+  nothing saved, the default 800 × 600 cascades from main's top-left. The window's minimum is 720 × 300
+  (`VIEWER_MIN_WIDTH`), so the toolbar's labelled buttons and pickers always fit; a saved frame narrower than that opens
+  widened to it, so no viewer starts below the minimum.
 - **Text mode decodes bytes, while Binary and Hex read originals.** Text/log files still use the three indexed text
   backends; the route's `RawByteView` reads bounded byte ranges from the same session for byte-accurate inspection.
 - **Search uses byte offsets internally, converted to UTF-16 code units for JS.** Rust searches over raw bytes for
@@ -68,8 +70,9 @@ Depth and rationale for the frontend file viewer. `CLAUDE.md` holds the must-kno
 
 ## Binary-warning suppression
 
-`binary-warning.ts` classifies image / document / binary extensions by name. The viewer page shows the banner only in
-Text mode when the extension is flagged and the backend's current or remembered kind has no dedicated image/PDF viewer.
-Thus a supported image or PDF never warns, even after switching to Text; unsupported formats (`.cr2`, `.avif`, `.ico`,
-`.docx`, `.epub`, archives, etc.) still warn. Don't trim the extension lists to suppress rendered formats: that would
-silence the unrendered ones too.
+`binary-warning.ts` classifies image / document / binary extensions by name. Its image set holds every row of
+`crates/cmdr-image-formats` (the test reads the Rust source, so a new row fails until it's added), plus `icns` and
+`raw`. The viewer page shows the banner only in Text mode when the extension is flagged and the backend's current or
+remembered kind has no dedicated image/PDF viewer. Thus a supported image or PDF never warns, even after switching to
+Text; unsupported formats (`.cr2`, `.avif`, `.ico`, `.docx`, `.epub`, archives, etc.) still warn. Don't trim the
+extension lists to suppress rendered formats: that would silence the unrendered ones too.

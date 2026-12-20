@@ -302,7 +302,7 @@ impl<'a> ConcurrentDriver<'a> {
     /// clash, or on the conflict-dispatch mutex while another task's prompt is
     /// up. The tasks don't need the driver to move (they're spawned), but their
     /// bookkeeping does: a source that lands meanwhile gets its
-    /// `write-source-item-done`, its journal rows, and its files-axis tick now,
+    /// `source_item_done`, its journal rows, and its files-axis tick now,
     /// not minutes later when the person answers. Pinned by
     /// `copy_concurrent_tests.rs::a_top_level_conflict_prompt_holds_back_its_source_and_every_later_one`.
     ///
@@ -383,7 +383,7 @@ impl<'a> ConcurrentDriver<'a> {
                 result = crate::rt::time::timeout_at(deadline, self.in_flight.join_next_with_id()) => match result {
                     Ok(next) => next,
                     Err(_) => {
-                        let operation_id = operation_id.into();
+                        let operation_id = cmdr_operation_log::types::OperationId::from_wire(operation_id);
                         let tasks = self.in_flight.len();
                         let deadline = drain_deadline_for(self.drain_shortened);
                         let probe_dump = self

@@ -99,6 +99,10 @@
   "@operationLog.tree.statusTagsRestored": {
     "sourceHash": "062e231"
   },
+  "operationLog.tree.statusAttributesRestored": "Атрибуты восстановлены",
+  "@operationLog.tree.statusAttributesRestored": {
+    "sourceHash": "4eaabad"
+  },
   "operationLog.tree.statusSkipped": "Пропущено",
   "@operationLog.tree.statusSkipped": {
     "sourceHash": "12698ce"
@@ -288,6 +292,10 @@
   "@operationLog.summary.tag": {
     "sourceHash": "6409218"
   },
+  "operationLog.summary.attributes": "{count, plural, one {Изменены атрибуты у {countText} объекта} few {Изменены атрибуты у {countText} объектов} many {Изменены атрибуты у {countText} объектов} other {Изменены атрибуты у {countText} объекта}}",
+  "@operationLog.summary.attributes": {
+    "sourceHash": "51fcd4f"
+  },
   "operationLog.summary.archiveEdit": "Изменен архив",
   "@operationLog.summary.archiveEdit": {
     "sourceHash": "a1bbfcb"
@@ -392,6 +400,10 @@
   "@operationLog.rollback.rollbackableNoticeTagsBack": {
     "sourceHash": "d45b11b"
   },
+  "operationLog.rollback.rollbackableNoticeAttributesBack": "При откате выбранные объекты получат прежние атрибуты.",
+  "@operationLog.rollback.rollbackableNoticeAttributesBack": {
+    "sourceHash": "33292dc"
+  },
   "operationLog.rollback.refusalAlreadyRollingBack": "Эта операция уже откатывается. Следите за ней в очереди операций.",
   "@operationLog.rollback.refusalAlreadyRollingBack": {
     "sourceHash": "282a49a"
@@ -431,6 +443,10 @@
   "operationLog.rollback.refusalStagedConflictResolved": "При этом перемещении оказалось, что такое имя уже занято, и Cmdr спросил, что делать. Ваш ответ теперь часть результата, поэтому однозначного способа отката нет.",
   "@operationLog.rollback.refusalStagedConflictResolved": {
     "sourceHash": "03ddd6e"
+  },
+  "operationLog.rollback.refusalTrashLocationUnknown": "{platform, select, windows {Система Windows не сообщила, куда именно в Корзине попали эти объекты, поэтому Cmdr не может вернуть их на место. Но вы можете сами восстановить их из Корзины.} other {Система не сообщила, куда именно в Корзине попали эти объекты, поэтому Cmdr не может вернуть их на место. Но вы можете сами восстановить их из Корзины.}}",
+  "@operationLog.rollback.refusalTrashLocationUnknown": {
+    "sourceHash": "aaeec90"
   },
   "operationLog.rollback.refusalVolumeUnavailable": "Подключите диск, с которым работала эта операция, и попробуйте еще раз.",
   "@operationLog.rollback.refusalVolumeUnavailable": {

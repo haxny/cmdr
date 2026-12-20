@@ -532,6 +532,19 @@ export interface SettingsValues {
   'behavior.finderExtensionNudgeOfferedAt': string
 
   /**
+   * When the once-ever "use F1, F2, etc. as standard keys in Cmdr?" offer was made, as an ISO
+   * 8601 instant, or `''` when it never was. Stamped by `#lib/function-keys/function-keys-nudge`.
+   * macOS-only.
+   */
+  'behavior.functionKeysNudgeOfferedAt': string
+
+  /**
+   * Standard F-keys while Cmdr is the active app, on a Mac whose F-row sends media keys. The
+   * backend switches the live mode and puts it back (`src-tauri/src/fkey_mode/`). macOS-only.
+   */
+  'keyboard.standardFunctionKeys': boolean
+
+  /**
    * Whether the once-ever notice that fires the FIRST time a reveal from another
    * app lands in Cmdr has been shown. ❌ Not a nudge: it explains something the
    * user turned on themselves, so it takes no part in the nudge cooldown.
@@ -578,6 +591,7 @@ export interface SettingsValues {
   'fileOperations.skipConfirmation': boolean
   'fileOperations.defaultConflictPolicy': DefaultConflictPolicy
   'fileOperations.keepProgressOpenWhenDone': boolean
+  'fileOperations.trashThroughFinder': boolean
   'fileOperations.progressUpdateInterval': number
   'fileOperations.maxConflictsToShow': number
   /** Whether a delete or trash that found items already gone says so in a short toast. */
@@ -733,6 +747,7 @@ export interface SettingsValues {
 
   // Behavior › Notifications - on-screen notifications, downloads notifications + global go-to-latest shortcut.
   'behavior.notifications.keepUntilClosed': boolean
+  'behavior.notifications.operationDone': boolean
   // (The `fileSystemWatching` id prefix is a stable persistence key, kept across the section's rename.)
   'behavior.fileSystemWatching.downloadsNotifications': DownloadsNotificationsMode
   /** Internal: remembers whether the user last collapsed the new-download toast, so a new toast opens the same way. */

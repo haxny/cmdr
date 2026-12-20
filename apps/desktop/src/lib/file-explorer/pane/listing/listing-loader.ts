@@ -28,7 +28,7 @@
  */
 import { tick } from 'svelte'
 import type { ConnectionState, FriendlyError } from '../../types'
-import type { ListingPhase, StalledOn } from '#lib/ipc/bindings.js'
+import type { CloudDownload, ListingPhase, StalledOn } from '#lib/ipc/bindings.js'
 import type { BrowseUnlockRequest } from '../dialogs/dialog-props'
 import type { CancelLoadingPayload, ListingLoad, LoadDirectoryArgs, SwapState, VolumeChangePayload } from '../types'
 import {
@@ -37,6 +37,7 @@ import {
   findFileIndex,
   findPathIndex,
   pathExistsChecked,
+  probeSfxArchive,
   resolvePathVolume,
   listDirectoryEnd,
   listDirectoryStart,
@@ -76,6 +77,8 @@ import * as benchmark from '#lib/benchmark.js'
 import { isEventForCurrentLoad } from './listing-token'
 import { trackLiveListing, untrackLiveListing } from './listing-liveness'
 import { beforeFirstDotDot, lastName } from '#lib/path/grammar.js'
+import { unconfirmedSfxArchiveOf } from '../volume/archive-paths'
+import { rememberSfxArchive } from '../volume/confirmed-sfx-archives.svelte'
 
 const log = getAppLogger('fileExplorer')
 
@@ -101,6 +104,16 @@ export class NavigationCancelled extends Error {
     super('Navigation cancelled')
     this.name = 'NavigationCancelled'
   }
+}
+
+/**
+ * What a stalled listing waits on (`listing-stalled`): the mount under its folder, and, for a
+ * listing inside an archive whose file is only in the cloud, that download, which the screen
+ * says instead (getcmdr/cmdr#1934).
+ */
+export interface PaneStall {
+  stalledOn: StalledOn
+  cloudDownload: CloudDownload | null
 }
 
 export interface ListingLoaderDeps {
@@ -151,7 +164,7 @@ export interface ListingLoaderDeps {
   setOpeningFolder: (opening: boolean) => void
   /** What the folder waits on once its volume stopped answering mid-read (`listing-stalled`), or `null`;
    *  cleared by anything else heard for the load. */
-  setStalled: (stalledOn: StalledOn | null) => void
+  setStalled: (stall: PaneStall | null) => void
   setLoadingCount: (count: number | undefined) => void
   /** The work the listing does before its first entry (a backup's index load), or `null` while it only enumerates. */
   setLoadingPhase: (phase: ListingPhase | null) => void
@@ -398,6 +411,22 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
     return true
   }
 
+  /**
+   * Asks the backend whether the `.exe` at `exe` is a self-extracting archive (`probeSfxArchive`:
+   * bounded, at most 1 MiB once, remembered, 2 s at most) and remembers a hit. The listing would
+   * probe it anyway; asking first costs nothing extra and also lets the backend route a listing of
+   * the `.exe` itself, which on its own only reads the remembered verdict.
+   */
+  async function confirmSfxArchive(volumeId: string, exe: string): Promise<void> {
+    try {
+      if ((await probeSfxArchive(volumeId, exe, `sfx-listing-${crypto.randomUUID()}`)) === 'archive') {
+        rememberSfxArchive(exe)
+      }
+    } catch {
+      // No answer: the listing goes ahead and says what's wrong, if anything is.
+    }
+  }
+
   async function loadDirectory(args: LoadDirectoryArgs) {
     if (landedBeforeDotDot(args.path)) return
     await loadDirectoryAt(args)
@@ -474,6 +503,16 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
     // returns immediately), so no double-RAF paint wait is needed.
     await tick()
 
+    // A path inside an `.exe` this session never confirmed (a restored tab, history, Go to path):
+    // ask before listing, so the pane's archive checks see the archive, and the backend has its
+    // verdict before the listing routes. Enter's own probe already confirmed it on the usual way in.
+    // Only such a path waits here, so every other load keeps its timing.
+    const unconfirmedExe = unconfirmedSfxArchiveOf(path)
+    if (unconfirmedExe !== null) {
+      await confirmSfxArchive(volumeId, unconfirmedExe)
+      if (thisGeneration !== loadGeneration) return
+    }
+
     const includeHidden = deps.getIncludeHidden()
 
     try {
@@ -505,7 +544,7 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
         // SAYS: the load stays in flight and lands through the handlers below.
         onListingStalled((payload) => {
           if (isEventForCurrentLoad(payload.listingId, captured, loadGeneration)) {
-            deps.setStalled(payload.stalledOn)
+            deps.setStalled({ stalledOn: payload.stalledOn, cloudDownload: payload.cloudDownload })
             deps.syncMcp()
           }
         }),

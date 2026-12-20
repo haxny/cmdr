@@ -72,12 +72,16 @@ fallback contract, and the snapshot-pane note.
 
 ### Implementation
 
-- **State**: `SvelteSet<number>` (from `svelte/reactivity`) in `FilePane.svelte`. O(1) add/remove/has
-- **Preserved on sort/filter**: `resort_listing` accepts `selectedIndices[]`, returns `newSelectedIndices[]`
+- **State**: `IndexSelection` (`selection/index-selection.svelte.ts`), owned by `selection-state.svelte.ts`, created in
+  `FilePane.svelte`. See § Selection store below.
+- **Preserved on sort/filter**: `resort_listing` and `set_listing_include_hidden` take a `selection` and return
+  `newSelection`, both `PaneSelection` (see § The selection on the wire); the quick filter still sends and returns
+  indices
 - **Write operations receive indices**: backend resolves to paths from cached listing
 - **Visible-index ascending order**: `selection-state.svelte.ts::getSelectedIndices()` sorts ascending before returning,
-  so write ops process selections top-to-bottom in pane sort order regardless of Cmd+click sequence. The `SvelteSet`
-  itself remains insertion-ordered; only the read-out for callers is sorted.
+  so write ops process selections top-to-bottom in pane sort order regardless of Cmd+click sequence. The store itself
+  iterates in insertion order (ascending in the all-except shape); only the read-out for callers is sorted, and cached
+  until the next write (an F5 reads it several times per press).
 - **`applyIndices(idxs, mode, hasParent)`**: bulk add/remove without disturbing the range anchor/end state. Skips `..`
   per `hasParent`, same rule as `selectAll`. Fires `onChanged?.()` exactly once per call. Exposed on `FilePane` as
   `applyIndices(idxs, mode)` and on `DualPaneExplorer` as `applyIndicesToFocusedPane(idxs, mode)`, which the Selection
@@ -103,6 +107,30 @@ fallback contract, and the snapshot-pane note.
     color (`app-file-list.css`).
   - All combinations clear WCAG AA 4.5:1; verified by the row-state matrix in `scripts/check-a11y-contrast/`.
 
+### Selection store
+
+- **Shape**: a plain `Set<number>` plus one `$state` version. Every read (`has`, `size`, iteration) depends on the
+  version; every write goes through `mutate(draft => …)`, which bumps it at most once, and only when something changed.
+  `selection-state`'s gestures each run in one `mutate`; `version` is exposed so tests pin "one write per gesture"
+  (`selection-state.test.ts`).
+- **Why not `SvelteSet`**: each `add` writes two signals (`#size`, `#version`), and each write re-walks every derived
+  reading the set: each visible row's `has`, `markRunEdges`, the row props. ⌘A over 200k rows took ~4 s and froze the
+  webview (benchmarked on svelte 5.60.2: 200k adds with no subscribers 42 ms; 300 rows × three deriveds 6.4 s, #1947).
+- **All-except shape**: `selectAll` stores `[start, end)` minus `skip` (overlay rows) minus `excluded` (deselected
+  since), so it's O(1) at any size; invert of an empty selection takes the same path. Adding an index outside the range
+  turns it back into an explicit set. `isAllSelected` is `size === selectable count`, O(1) either way.
+- **The selection on the wire**: the MCP pane mirror, the stats IPC (`get_listing_stats`' `selection`), and the Services
+  push (`SelectedRows::Listing.selection`) carry `IndexSelection.toMirror()`'s shape (`PaneSelection`: a range minus
+  exceptions, or the rows, whichever is shorter; the latter two in backend rows via `toBackendSelection`), so ⌘A plus
+  any deselections costs a few numbers (#1969). The re-sort and the hidden-files resync send it too
+  (`collectSortState`), and the backend answers in the shorter shape (`PaneSelection::compact`), which
+  `setMirrorSelection` installs as the store's all-except shape after `toFrontendSelection` (#1972).
+- **Draft reads are untracked**: a gesture that reads the selection (`toggleAt`'s `has`) inside an effect subscribes to
+  nothing, and the bump writes from a plain counter, so it never reads its own signal.
+- **Views take `SelectionReader`** (`size`, `has`, iterable), which a plain `Set` satisfies, so view tests pass a `Set`.
+  The lowest selected index (drag preview icon) is `lowestIndex`, a loop: `Math.min(...rows)` threw `RangeError` at
+  200k.
+
 ### Operation lifecycle
 
 - **Snapshot**: when an operation is confirmed, FilePane snapshots selected filenames into `operationSelectedNames` (or
@@ -115,14 +143,18 @@ fallback contract, and the snapshot-pane note.
   followed row can land off-screen, so that case (and only that case, `cursorFollowedMove`) also scrolls it back into
   view; an ordinary index shift leaves the row where it already was on screen. Rust's side of the contract:
   `src-tauri/src/file_system/DETAILS.md` § "Reordered rows".
-- **Source-item-done deselection**: `write-source-item-done` events individually deselect completed items (for copy and
+- **Source-item-done deselection**: each item a `write-source-items-done` batch carries deselects its row (for copy and
   other ops that don't trigger diffs), but only the events of the operation this pane started: the one its foreground
   progress dialog owns (`getForegroundOperationId()`), the only operation a pane snapshot exists for. **Why**: the queue
   runs operations on other lanes at once, and one finishing a same-named file deselected this pane's row. An event that
   beats the start command's answer (`isForegroundClaimPending()`) waits for the name, then is kept or dropped
   (`pane/listing/listing-diff-sync.svelte.ts`). A ⌘A operation (`'all'` sentinel) deselects the same way: each event
-  finds its own row by filename, so the snapshot only has to exist. The selection stays an explicit `SvelteSet`, so
-  leaving "all" costs one O(1) delete per finished item.
+  finds its own row by filename, so the snapshot only has to exist. Finished names gather for
+  `GRADUAL_DESELECT_BATCH_MS` (16 ms), then ONE `findFileIndices`, ONE `getSelectionSnapshot` revision fence, and ONE
+  `removeIndices` write take the whole batch, with at most one lookup out at a time
+  (`pane/listing/gradual-deselect-batcher.ts`). Rows found under a revision that moved mid-lookup go round again, up to
+  `GRADUAL_DESELECT_TRIES`; a name queued in rows the pane has since left is dropped. **Why**: a 200k-file operation
+  reports each source alone; a lookup per source was 400k IPC calls, and a write per source re-walks every visible row.
 - **Clear on complete/error**: safety net clears all selection on the source pane
 - **Cancel behavior**: selection reflects survivors. For `'all'` sentinel: calls `selectAll()` (move/delete/trash) or
   leaves untouched (copy), so a cancelled ⌘A copy keeps its unfinished items selected, same as a hand selection
@@ -211,7 +243,8 @@ Full history-stack contract and the volume-breadcrumb detail live in `navigation
 ### Gotchas
 
 - **A and B cleared after sort**: range selection anchor/end reset (sorting is "new context")
-- **Selected indices remapped**: backend returns `newSelectedIndices[]`, frontend updates `Set`
+- **Selection remapped**: backend returns `newSelection` (a range plus exceptions, or rows), frontend installs it with
+  `setMirrorSelection`
 - **Dir size = `recursive_size`**: for sorting, dirs use `recursive_size` (from drive index), not `size` (always None)
 
 ## Command palette (`../command-palette/`)

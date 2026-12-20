@@ -670,7 +670,7 @@ describe('a delete or trash whose items were already gone', () => {
   it('says nothing about a finished delete when every item was already gone', () => {
     const plan = planCompletionToasts(
       { operationType: 'delete', filesProcessed: 0, filesSkipped: 0, alreadyGone: allGone },
-      false,
+      { keptOpen: false, doneToasts: true },
     )
     expect(plan.message).toBeNull()
   })
@@ -678,7 +678,7 @@ describe('a delete or trash whose items were already gone', () => {
   it('says nothing about a trash when every item was already gone', () => {
     const plan = planCompletionToasts(
       { operationType: 'trash', filesProcessed: 0, filesSkipped: 0, alreadyGone: allGone },
-      false,
+      { keptOpen: false, doneToasts: true },
     )
     expect(plan.message).toBeNull()
   })
@@ -691,8 +691,98 @@ describe('a delete or trash whose items were already gone', () => {
         filesSkipped: 0,
         alreadyGone: { itemCount: 1, totalCount: 2, name: 'gone.txt' },
       },
-      false,
+      { keptOpen: false, doneToasts: true },
     )
     expect(plan.message).toBe('Delete complete: 1 file')
+  })
+})
+
+describe('with the done notifications turned off', () => {
+  const off = { keptOpen: false, doneToasts: false }
+
+  it('says nothing about a clean copy, move, or delete', () => {
+    const copy = planCompletionToasts(
+      { operationType: 'copy', filesProcessed: 2, filesSkipped: 0, fileCount: 2, folderCount: 0 },
+      off,
+    )
+    const trash = planCompletionToasts({ operationType: 'trash', filesProcessed: 1, filesSkipped: 0 }, off)
+    const del = planCompletionToasts({ operationType: 'delete', filesProcessed: 3, filesSkipped: 0 }, off)
+    expect([copy.message, trash.message, del.message]).toEqual([null, null, null])
+  })
+
+  it('still speaks when every item was skipped, since nothing happened', () => {
+    const plan = planCompletionToasts(
+      { operationType: 'copy', filesProcessed: 2, filesSkipped: 2, fileCount: 2, folderCount: 0 },
+      off,
+    )
+    expect(plan.level).toBe('info')
+    expect(plan.message).not.toBeNull()
+  })
+
+  it('still speaks when the toast carries more than the counts', () => {
+    const plan = planCompletionToasts(
+      { operationType: 'move', filesProcessed: 1, filesSkipped: 0, lockedKept: { skipped: 1, systemLocked: 0 } },
+      off,
+    )
+    expect(plan.message).not.toBeNull()
+  })
+
+  it('still warns about a partial trash and an unconfirmed copy', () => {
+    const trash = planCompletionToasts(
+      { operationType: 'trash', filesProcessed: 2, filesSkipped: 0, refused: { itemCount: 1, reason: 'other' } },
+      off,
+    )
+    expect(trash.message).not.toBeNull()
+    expect(trash.refused).not.toBeNull()
+    const copy = planCompletionToasts(
+      { operationType: 'copy', filesProcessed: 1, filesSkipped: 0, durabilityUnconfirmed: { volumeName: null } },
+      off,
+    )
+    expect(copy.durability).not.toBeNull()
+  })
+})
+
+describe('a Change attributes run', () => {
+  const skips = {
+    notOwner: 2,
+    noAccess: 0,
+    locked: 0,
+    readOnlyVolume: 0,
+    link: 0,
+    otherDrive: 0,
+    unreadable: 0,
+    vanished: 0,
+    notFullyApplied: 0,
+    unavailable: 0,
+    other: 0,
+  }
+
+  it('says what changed in its own words, never a copy or move verb', () => {
+    expect(
+      composeTransferCompleteToast({
+        operationType: 'attributes',
+        filesProcessed: 4,
+        filesSkipped: 0,
+        fileCount: 2,
+        folderCount: 1,
+      }),
+    ).toBe('Changed the attributes of 4 items.')
+  })
+
+  it('adds why some items stayed as they were', () => {
+    expect(
+      composeTransferCompleteToast({
+        operationType: 'attributes',
+        filesProcessed: 4,
+        filesSkipped: 2,
+        attributeSkips: skips,
+      }),
+    ).toBe('Changed the attributes of 2 items. You don’t own 2 of these, so they stayed as they were.')
+  })
+
+  it('speaks about its skips with the done notifications off, and on a done state kept open', () => {
+    const input = { operationType: 'attributes' as const, filesProcessed: 4, filesSkipped: 2, attributeSkips: skips }
+    expect(planCompletionToasts(input, { keptOpen: false, doneToasts: false }).message).not.toBeNull()
+    expect(planCompletionToasts(input, { keptOpen: true, doneToasts: true }).message).toBeNull()
   })
 })

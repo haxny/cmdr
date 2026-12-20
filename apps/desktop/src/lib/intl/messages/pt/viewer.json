@@ -75,6 +75,18 @@
   "@viewer.pull.progressUnknownTotal": {
     "sourceHash": "548095e"
   },
+  "viewer.pull.cloudTitle": "Baixando {fileName} do serviço {provider}",
+  "@viewer.pull.cloudTitle": {
+    "sourceHash": "60d504d"
+  },
+  "viewer.pull.cloudTitleUnknownProvider": "Baixando {fileName} da nuvem",
+  "@viewer.pull.cloudTitleUnknownProvider": {
+    "sourceHash": "32a4f19"
+  },
+  "viewer.pull.cloudDetail": "{size}. Fechar esta janela não interrompe o download.",
+  "@viewer.pull.cloudDetail": {
+    "sourceHash": "bacefde"
+  },
   "viewer.content.ariaLabel": "Conteúdo do arquivo: {fileName}",
   "@viewer.content.ariaLabel": {
     "sourceHash": "57b8613"
@@ -159,6 +171,43 @@
   "viewer.search.closeTooltip": "Fechar",
   "@viewer.search.closeTooltip": {
     "sourceHash": "7d9eb7a"
+  },
+  "viewer.search.hexInput": "Bytes hexadecimais",
+  "@viewer.search.hexInput": {
+    "sourceHash": "9d43eff"
+  },
+  "viewer.search.hexPlaceholder": "50 4B 03 04",
+  "@viewer.search.hexPlaceholder": {
+    "sourceHash": "9c4657e",
+    "sameAsSourceJustification": "The placeholder is only the example bytes \"50 4B 03 04\", which the source asks to keep exactly as written; the 0x toggle beside the box says it takes hex."
+  },
+  "viewer.search.bytesTextPlaceholder": "Buscar texto em {encoding}…",
+  "@viewer.search.bytesTextPlaceholder": {
+    "sourceHash": "621bcb8"
+  },
+  "viewer.search.bytesAriaLabel": "Buscar bytes",
+  "@viewer.search.bytesAriaLabel": {
+    "sourceHash": "31de6fe"
+  },
+  "viewer.search.problem.empty": "Digite os bytes que quer buscar, como 50 4B",
+  "@viewer.search.problem.empty": {
+    "sourceHash": "5b3708e"
+  },
+  "viewer.search.problem.oddDigitCount": "Cada byte usa dois dígitos hexadecimais",
+  "@viewer.search.problem.oddDigitCount": {
+    "sourceHash": "13e6f51"
+  },
+  "viewer.search.problem.notHexDigit": "“{character}” não é um dígito hexadecimal. Use 0–9 e A–F.",
+  "@viewer.search.problem.notHexDigit": {
+    "sourceHash": "9108a5f"
+  },
+  "viewer.search.problem.unencodable": "A codificação {encoding} não tem “{character}”",
+  "@viewer.search.problem.unencodable": {
+    "sourceHash": "19a1590"
+  },
+  "viewer.search.problem.tooLong": "Busque no máximo {maxBytes, plural, one {# byte} many {# bytes} other {# bytes}}",
+  "@viewer.search.problem.tooLong": {
+    "sourceHash": "8423633"
   },
   "viewer.toolbar.viewMode.ariaLabel": "Modo de visualização",
   "@viewer.toolbar.viewMode.ariaLabel": {
@@ -275,13 +324,13 @@
   "@viewer.toolbar.tail.label": {
     "sourceHash": "ae9c3bd"
   },
-  "viewer.toolbar.tail.ariaLabel": "Modo de acompanhamento: seguir as alterações do arquivo",
-  "@viewer.toolbar.tail.ariaLabel": {
-    "sourceHash": "af0477f"
-  },
   "viewer.toolbar.tail.tooltip": "Seguir automaticamente as alterações do arquivo",
   "@viewer.toolbar.tail.tooltip": {
     "sourceHash": "733e57f"
+  },
+  "viewer.toolbar.search.label": "Buscar",
+  "@viewer.toolbar.search.label": {
+    "sourceHash": "49c266b"
   },
   "viewer.toolbar.reindexing": "Reindexando…",
   "@viewer.toolbar.reindexing": {

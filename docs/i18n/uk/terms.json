@@ -1544,7 +1544,8 @@
         "form": "видобути",
         "why": "TC 98 and MS's data-extraction sense; reads as mining"
       }
-    ]
+    ],
+    "note": "Aria pair: `ui.loadingIcon.unpackingArchiveAria` (Розпакування архіву) is the text of `ui.loadingIcon.unpackingArchive` before its colon; reword both together."
   },
   "failed": {
     "chosen": "не вдалося",
@@ -4408,7 +4409,7 @@
   },
   "tab": {
     "chosen": "вкладка",
-    "accept": ["вкладк", "вкладок"],
+    "accept": ["вкладк", "вкладок", "вкладц"],
     "confidence": "high",
     "sources": "macOS AppKit New Tab → «Нова вкладка», tab → «вкладка»; TC «Вкладки тек»; Nautilus, Dolphin New Tab → «Нова вкладка»",
     "avoid": [
@@ -5271,5 +5272,12 @@
       }
     ],
     "note": "Names both modes so it reads apart from the Тема picker in the same card."
+  },
+  "cloud": {
+    "chosen": "хмара",
+    "accept": ["хмар"],
+    "confidence": "high",
+    "forms": "in the cloud → у хмарі (в хмарі after a vowel); from the cloud → із хмари; adjective → хмарний (Хмарне сховище)",
+    "sources": "macOS Finder (у хмарі, Хмарне сховище, хмарний сервіс); Microsoft TBX хмара; Dolphin Хмара"
   }
 }

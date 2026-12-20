@@ -116,6 +116,59 @@ mod macos {
         assert_eq!(removal_lock(&fixture.join("missing")), RemovalLock::Free);
     }
 
+    #[test]
+    fn a_folder_read_in_bulk_sees_each_acl_and_agrees_with_the_one_by_one_answer() {
+        let fixture = MetadataFixture::new("metadata_folder_acls");
+        let locked = fixture.locked_file("locked.txt");
+        let acl = fixture.deny_delete_file("acl.txt");
+        let plain = fixture.rich_file("plain.txt");
+        let inheriting = fixture.join("inheriting");
+        std::fs::create_dir(&inheriting).expect("mkdir");
+        crate::testing::metadata_fixture::add_acl_entry(&inheriting, "everyone deny delete,only_inherit,file_inherit");
+        let link = fixture.join("link");
+        crate::testing::symlink(&locked, &link).expect("symlink");
+        let folder = locked.parent().expect("the fixture folder").to_path_buf();
+
+        let read = platform::folder_acls(&folder, 100, &|| false).expect("an APFS folder reads in bulk");
+        let wears = |path: &Path| read.get(path.file_name().expect("a name")).copied();
+        assert_eq!(wears(&acl), Some(true));
+        assert_eq!(wears(&inheriting), Some(true), "an inherit-only entry is still an ACL");
+        assert_eq!(wears(&plain), Some(false), "no ACL reads as none, ❌ never as unknown");
+        assert_eq!(wears(&locked), Some(false));
+        assert_eq!(wears(&link), Some(false));
+
+        let acls = FolderAcls::read(&folder, 100, &|| false).expect("the same read");
+        for path in [&locked, &acl, &plain, &inheriting, &link] {
+            let lstat = std::fs::symlink_metadata(path).expect("lstat");
+            assert_eq!(
+                acls.removal_lock_of(path, &lstat),
+                removal_lock(path),
+                "{} reads the same either way",
+                path.display()
+            );
+        }
+        let elsewhere = fixture.join("not-listed.txt");
+        std::fs::write(&elsewhere, b"").expect("write");
+        crate::testing::metadata_fixture::add_acl_entry(&elsewhere, "everyone deny delete");
+        let lstat = std::fs::symlink_metadata(&elsewhere).expect("lstat");
+        assert_eq!(
+            acls.removal_lock_of(&elsewhere, &lstat),
+            RemovalLock::Locked,
+            "a name the read never saw asks the disk, ❌ never assumes Free"
+        );
+    }
+
+    #[test]
+    fn a_folder_read_gives_up_past_its_entry_cap_or_when_told_to_stop() {
+        let fixture = MetadataFixture::new("metadata_folder_acls_cap");
+        let first = fixture.rich_file("a.txt");
+        fixture.rich_file("b.txt");
+        fixture.rich_file("c.txt");
+        let folder = first.parent().expect("the fixture folder").to_path_buf();
+        assert!(platform::folder_acls(&folder, 2, &|| false).is_none());
+        assert!(platform::folder_acls(&folder, 100, &|| true).is_none());
+    }
+
     /// A non-root test can't set `schg`, so the system arm is read off the word.
     #[test]
     fn a_system_flag_outranks_the_users_lock() {
@@ -361,8 +414,10 @@ mod macos {
         let file = std::fs::File::open(&path).expect("open");
         let meta = file.metadata().expect("fstat");
 
-        let carried = CarriedMetadata::of_local_file(&file, &meta);
+        let local = LocalCarried::read(&file, &meta);
+        let carried = local.carried();
 
+        assert_eq!(local.streamed_fork_len(), None, "a small fork is read whole");
         assert_eq!(carried.created, Some(at(BIRTH_SECS)));
         assert_eq!(carried.mode, Some(0o750));
         assert_eq!(carried.flags, UserFlags::HIDDEN);
@@ -373,6 +428,117 @@ mod macos {
             .collect();
         assert_eq!(names.len(), 5, "{names:?}");
         assert!(!names.iter().any(|n| n == PROVENANCE_XATTR));
+    }
+
+    // ── A resource fork too large to hold (#410) ───────────────────────────
+
+    use crate::testing::metadata_fixture::RESOURCE_FORK_XATTR;
+
+    /// A fork one chunk and a bit past the threshold, every byte telling its offset apart, so
+    /// a chunk landing at the wrong position can't compare equal.
+    fn large_fork() -> Vec<u8> {
+        let len = usize::try_from(FORK_STREAM_THRESHOLD).expect("16 MiB fits") + (1 << 20) + 123;
+        (0..len)
+            .map(|i| u8::try_from((i * 31 + i / 4096) % 251).expect("< 251"))
+            .collect()
+    }
+
+    /// A fork past the 4 KiB the `xattr` crate's read stops at, under the threshold, is read
+    /// whole by both local reads: the copy's own and the stream's. Before #410 both handed
+    /// back its first 4,096 bytes as if they were all of it.
+    #[test]
+    fn a_resource_fork_past_4_kib_is_read_whole() {
+        let fixture = MetadataFixture::new("metadata_fork_past_4k");
+        let path = fixture.rich_file("f.bin");
+        let fork: Vec<u8> = (0..100_000_u32)
+            .map(|i| u8::try_from(i % 251).expect("< 251"))
+            .collect();
+        crate::testing::metadata_fixture::set_xattr(&path, RESOURCE_FORK_XATTR, &fork);
+        let file = std::fs::File::open(&path).expect("open");
+        let meta = file.metadata().expect("fstat");
+        let fork_of = |carried: &CarriedMetadata| {
+            carried
+                .xattrs
+                .iter()
+                .find(|x| x.name == RESOURCE_FORK_XATTR)
+                .map(|x| x.value.len())
+        };
+
+        let local = LocalCarried::read(&file, &meta);
+        let streamed = CarriedMetadata::of_local_file_wanting(&file, &meta, MetadataClasses::ALL);
+
+        assert_eq!(local.streamed_fork_len(), None, "under the threshold: read whole");
+        assert_eq!(fork_of(local.carried()), Some(fork.len()), "the copy's read");
+        assert_eq!(fork_of(&streamed), Some(fork.len()), "the stream's read");
+        let whole = streamed
+            .xattrs
+            .iter()
+            .find(|x| x.name == RESOURCE_FORK_XATTR)
+            .expect("the fork");
+        assert!(whole.value == fork, "byte for byte");
+    }
+
+    /// The source side leaves a fork past the threshold where it is, measured but unread,
+    /// and still reads every other xattr whole.
+    #[test]
+    fn a_large_resource_fork_stays_at_the_source() {
+        let fixture = MetadataFixture::new("metadata_large_fork_read");
+        let path = fixture.rich_file("f.bin");
+        let fork = large_fork();
+        crate::testing::metadata_fixture::set_xattr(&path, RESOURCE_FORK_XATTR, &fork);
+        let file = std::fs::File::open(&path).expect("open");
+        let meta = file.metadata().expect("fstat");
+
+        let local = LocalCarried::read(&file, &meta);
+
+        assert_eq!(local.streamed_fork_len(), Some(fork.len() as u64));
+        let names: Vec<String> = local
+            .carried()
+            .xattrs
+            .iter()
+            .map(|x| x.name.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(names.len(), 4, "every xattr but the fork, read whole: {names:?}");
+        assert!(!names.iter().any(|n| n == RESOURCE_FORK_XATTR), "{names:?}");
+    }
+
+    /// The fork lands byte-identical, beside the xattrs read whole, and only in chunks of a
+    /// bounded size: the most of it ever in memory at once is one chunk.
+    #[test]
+    fn a_large_resource_fork_streams_onto_the_copy_byte_identical_in_bounded_chunks() {
+        let fixture = MetadataFixture::new("metadata_large_fork_stream");
+        let source_path = fixture.rich_file("source.bin");
+        let fork = large_fork();
+        crate::testing::metadata_fixture::set_xattr(&source_path, RESOURCE_FORK_XATTR, &fork);
+        let source = std::fs::File::open(&source_path).expect("open the source");
+        let meta = source.metadata().expect("fstat");
+        let dest_path = fixture.join("temp");
+        let dest = std::fs::File::create(&dest_path).expect("create the temp");
+        let local = LocalCarried::read(&source, &meta);
+
+        let before = platform::largest_fork_chunk_on_this_thread();
+        let report = apply_staged_local(StagedItem::File(&dest), &local, fixture_times());
+
+        assert_eq!(report.xattrs, ClassOutcome::Kept, "{report:?}");
+        assert_eq!(report.mode, ClassOutcome::Kept, "{report:?}");
+        let landed = xattrs(&dest_path);
+        let landed_fork = landed
+            .iter()
+            .find(|(name, _)| name == RESOURCE_FORK_XATTR)
+            .map(|(_, value)| value.as_slice());
+        assert!(
+            landed_fork == Some(fork.as_slice()),
+            "the fork must land byte-identical"
+        );
+        assert_eq!(landed.len(), 5, "the fork beside the four read whole: {landed:?}");
+        assert_eq!(
+            modified_secs(&dest_path),
+            MODIFIED_SECS,
+            "the dates go on after the fork"
+        );
+        let largest = platform::largest_fork_chunk_on_this_thread();
+        assert!(largest > before, "the fork must have streamed");
+        assert!(largest <= 1 << 20, "the largest chunk, {largest}, is past one MiB");
     }
 
     /// A folder's source side: the stat's classes and its xattrs by path.

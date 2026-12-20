@@ -788,9 +788,9 @@
   "@settings.openingFiles.card.enter": {
     "sourceHash": "44afc6a"
   },
-  "settings.archives.zip.label": "Zip-archieven",
+  "settings.archives.zip.label": "Archieven",
   "@settings.archives.zip.label": {
-    "sourceHash": "ec0fd54"
+    "sourceHash": "e404aa8"
   },
   "settings.behavior.archiveEnter.zip.keywords": "archief, archieven, bladeren, openen, uitpakken, binnengaan, gecomprimeerd, ingepakt",
   "@settings.behavior.archiveEnter.zip.keywords": {
@@ -1373,6 +1373,18 @@
   "settings.behavior.notifications.keepUntilClosed.keywords": "melding, meldingen, time-out, tijd, verdwijnen, sluiten, laten staan, bewaren, toegankelijkheid",
   "@settings.behavior.notifications.keepUntilClosed.keywords": {
     "sourceHash": "f681b77"
+  },
+  "settings.behavior.notifications.operationDone.label": "Melding tonen als kopiëren, verplaatsen of verwijderen klaar is",
+  "@settings.behavior.notifications.operationDone.label": {
+    "sourceHash": "e85d98c"
+  },
+  "settings.behavior.notifications.operationDone.description": "Waarschuwingen en alles waarvoor je nodig bent, verschijnen nog steeds.",
+  "@settings.behavior.notifications.operationDone.description": {
+    "sourceHash": "f6c2070"
+  },
+  "settings.behavior.notifications.operationDone.keywords": "pop-up, notificatie, klaar, voltooid, gelukt, succes, gekopieerd, verplaatst, verwijderd, stil, rustig, afleidend, storend, verbergen",
+  "@settings.behavior.notifications.operationDone.keywords": {
+    "sourceHash": "bd0596e"
   },
   "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.label": "Waarschuwing bij weinig schijfruimte",
   "@settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.label": {
@@ -2646,6 +2658,38 @@
   "@settings.behavior.openRules.keywords": {
     "sourceHash": "e9c33dd"
   },
+  "settings.sendTo.card.title": "Onthouden apps",
+  "@settings.sendTo.card.title": {
+    "sourceHash": "ca58816"
+  },
+  "settings.sendTo.intro": "Apps waarmee je mappen opent, of die je kiest via ‘Open met → Andere…’, worden de volgende keer bovenaan in ‘Open met’ getoond.",
+  "@settings.sendTo.intro": {
+    "sourceHash": "1aecfdc"
+  },
+  "settings.sendTo.empty": "Nog geen apps. Open een map met een app, of kies er een via ‘Open met → Andere…’, en hij verschijnt hier.",
+  "@settings.sendTo.empty": {
+    "sourceHash": "8674a8b"
+  },
+  "settings.sendTo.remove": "Verwijder",
+  "@settings.sendTo.remove": {
+    "sourceHash": "c3812fc"
+  },
+  "settings.sendTo.appMissing": "{appName} is niet geïnstalleerd",
+  "@settings.sendTo.appMissing": {
+    "sourceHash": "9cf5112"
+  },
+  "settings.sendTo.appNotChecked": "Cmdr kon {appName} niet op tijd controleren. Misschien reageert de schijf waarop de app staat niet.",
+  "@settings.sendTo.appNotChecked": {
+    "sourceHash": "e5950ee"
+  },
+  "settings.sendTo.announce.removed": "{appName} verwijderd uit onthouden apps.",
+  "@settings.sendTo.announce.removed": {
+    "sourceHash": "1f8b9a3"
+  },
+  "settings.behavior.sendTo.keywords": "open met, openen met, verstuur naar, andere, app kiezen, recente apps, map, applijst, bestanden openen",
+  "@settings.behavior.sendTo.keywords": {
+    "sourceHash": "e8a203c"
+  },
   "settings.revealHandler.description": "Wanneer een andere app ‘Toon in Finder’ uitvoert, opent Cmdr die map met het bestand onder de cursor. Voor al het andere blijft Finder je standaard bestandsbeheer.",
   "@settings.revealHandler.description": {
     "sourceHash": "9522e41"
@@ -2846,6 +2890,30 @@
   "settings.behavior.finderExtensionNudgeOfferedAt.description": "Wanneer het eenmalige aanbod om ‘Open in Cmdr’ aan het contextmenu van Finder toe te voegen is gedaan.",
   "@settings.behavior.finderExtensionNudgeOfferedAt.description": {
     "sourceHash": "18bb28e"
+  },
+  "settings.behavior.functionKeysNudgeOfferedAt.label": "Functietoetsenaanbod gedaan op",
+  "@settings.behavior.functionKeysNudgeOfferedAt.label": {
+    "sourceHash": "60908b9"
+  },
+  "settings.behavior.functionKeysNudgeOfferedAt.description": "Wanneer het eenmalige aanbod om de functietoetsen in Cmdr als standaard functietoetsen te gebruiken is gedaan.",
+  "@settings.behavior.functionKeysNudgeOfferedAt.description": {
+    "sourceHash": "d468613"
+  },
+  "settings.keyboard.card.functionKeys": "Functietoetsen",
+  "@settings.keyboard.card.functionKeys": {
+    "sourceHash": "f69e00d"
+  },
+  "settings.keyboard.standardFunctionKeys.label": "F1, F2 en de rest in Cmdr als functietoetsen gebruiken",
+  "@settings.keyboard.standardFunctionKeys.label": {
+    "sourceHash": "42a6d45"
+  },
+  "settings.keyboard.standardFunctionKeys.description": "Zolang Cmdr vooraan staat, stuurt de bovenste rij F1–F12 en geeft Fn je helderheid en volume. Ga je naar een andere app, dan werken de toetsen weer zoals je ze hebt ingesteld.",
+  "@settings.keyboard.standardFunctionKeys.description": {
+    "sourceHash": "550048d"
+  },
+  "settings.keyboard.standardFunctionKeys.keywords": "functietoetsen, F-toetsen, Fn, mediatoetsen, helderheid, volume, bovenste rij, standaardtoetsen, toetsenbord",
+  "@settings.keyboard.standardFunctionKeys.keywords": {
+    "sourceHash": "977e6f9"
   },
   "settings.behavior.revealNudgeOfferedAt.label": "‘Toon in Finder’-aanbod gedaan op",
   "@settings.behavior.revealNudgeOfferedAt.label": {
@@ -3636,6 +3704,18 @@
   "settings.advanced.card.input": "Invoer",
   "@settings.advanced.card.input": {
     "sourceHash": "36ecb4f"
+  },
+  "settings.fileOperations.trashThroughFinder.label": "Vraag Finder om te verwijderen wat een clouddienst Cmdr niet naar de prullenmand laat verplaatsen",
+  "@settings.fileOperations.trashThroughFinder.label": {
+    "sourceHash": "1ed9645"
+  },
+  "settings.fileOperations.trashThroughFinder.description": "Sommige clouddiensten, zoals OneDrive, laten Cmdr geen bestanden naar de prullenmand verplaatsen die Cmdr niet zelf heeft aangemaakt. Cmdr vraagt Finder dat dan te doen, en als dit is ingeschakeld, zonder het je elke keer te vragen. De eerste keer vraagt macOS of Cmdr Finder mag bedienen.",
+  "@settings.fileOperations.trashThroughFinder.description": {
+    "sourceHash": "f655db3"
+  },
+  "settings.fileOperations.trashThroughFinder.keywords": "prullenmand, verwijderen, weggooien, cloud, geweigerd, toestemming, automatisering, terugvaloptie",
+  "@settings.fileOperations.trashThroughFinder.keywords": {
+    "sourceHash": "9d4f1cc"
   },
   "settings.advanced.card.fileOperations": "Bestandsbewerkingen",
   "@settings.advanced.card.fileOperations": {

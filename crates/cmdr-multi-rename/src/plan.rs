@@ -458,6 +458,8 @@ fn example_media(taken: Option<DateTime>) -> MediaFacts {
         description: Some("The second studio album".to_string()),
         translator: vec!["Anna Novak".to_string()],
         www: vec!["https://example.com".to_string()],
+        // No placeholder reads exposure, aperture, the unrounded focal length, or GPS.
+        ..MediaFacts::default()
     }
 }
 

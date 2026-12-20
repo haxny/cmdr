@@ -98,7 +98,7 @@
       "outsideSeam": 5
     },
     "apps/desktop/src-tauri/src/file_system/get_info.rs": {
-      "outsideSeam": 6
+      "outsideSeam": 3
     },
     "apps/desktop/src-tauri/src/file_system/google_drive/mod.rs": {
       "negated": 1,
@@ -202,7 +202,7 @@
     },
     "apps/desktop/src-tauri/src/menu/file_context_menu.rs": {
       "negated": 3,
-      "outsideSeam": 26
+      "outsideSeam": 24
     },
     "apps/desktop/src-tauri/src/menu/install.rs": {
       "outsideSeam": 9
@@ -451,9 +451,6 @@
     },
     "crates/cmdr-operations/src/error_classification.rs": {
       "outsideSeam": 1
-    },
-    "crates/cmdr-operations/src/home_folder.rs": {
-      "outsideSeam": 2
     },
     "crates/cmdr-operations/src/lib.rs": {
       "outsideSeam": 1

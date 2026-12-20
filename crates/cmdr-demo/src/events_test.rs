@@ -90,6 +90,7 @@ fn every_event_matches_the_generated_bindings() {
     let stalled = ListingStalledEvent {
         listing_id,
         stalled_on: StalledOn::Unknown,
+        cloud_download: None,
     };
     assert_matches("listing-stalled", stalled);
     let read = ListingReadCompleteEvent {
@@ -155,7 +156,7 @@ fn every_write_event_name_matches_the_generated_bindings() {
         (wire::WRITE_ERROR, "WriteErrorEvent"),
         (wire::WRITE_CONFLICT, "WriteConflictEvent"),
         (wire::WRITE_CONFLICT_RESOLVED, "WriteConflictResolvedEvent"),
-        (wire::WRITE_SOURCE_ITEM_DONE, "WriteSourceItemDoneEvent"),
+        (wire::WRITE_SOURCE_ITEMS_DONE, "WriteSourceItemsDoneEvent"),
         (wire::WRITE_SOURCES_GONE, "WriteSourcesGoneEvent"),
         (wire::WRITE_LOCKED_SOURCES, "WriteLockedSourcesEvent"),
         (wire::SCAN_PROGRESS, "ScanProgressEvent"),

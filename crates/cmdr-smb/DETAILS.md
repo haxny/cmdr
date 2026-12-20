@@ -188,16 +188,17 @@ on", not by watching a number.
   as chunks), `write_stream` (a stream written into a file), `checkpointed_write` (the streamed upload a long outage
   carries on, § "Carrying an upload on"; `write_stream` calls down into it, never the reverse), `write_carries` (the
   values both pass around: what a write carries onto its file and learns closing it, a leaf so that edge stays one-way),
-  `random_reader` (one held-open `FileReader` read by offset, which the file viewer keeps for a whole session, #303),
-  `resume` (how a held handle waits for the session after the one it lost), `scan`, `scan_pool`, `transfer_session` (the
-  extra session byte-moving calls ride), `dfs_links` (any call through a DFS link inside the share), `link_watch` (a
-  shown link's own watch), `watcher`, `foreground_yield`, `links` (what a stat reads as through a link), `slow_calls`
-  (the rolled-up `warn` for a metadata call the server held over a second), `space_refusal` (§ "A share that refuses the
-  space query"), `attributes` (Hidden and Locked by path), `xattrs` (`Volume`'s xattr methods, over named streams),
-  `apple_double` (a deleted file's `._` sidecar), and the stateless `mapping`. Splitting further needs a responsibility
-  you can name the same way; a line count is not one. `e5ea10d02` reverted four splits invented to satisfy the counter,
-  and every one of them had widened a visibility or torn a struct from its trait impl to do it. These carry the same
-  `pub(super)` the crate already used and leave no module reaching into another's internals.
+  `random_reader` (one held-open `FileReader` read by offset, which the file viewer keeps for a whole session, #303, and
+  a remote archive's byte source for one parse or entry read), `resume` (how a held handle waits for the session after
+  the one it lost), `scan`, `scan_pool`, `transfer_session` (the extra session byte-moving calls ride), `dfs_links` (any
+  call through a DFS link inside the share), `link_watch` (a shown link's own watch), `watcher`, `foreground_yield`,
+  `links` (what a stat reads as through a link), `slow_calls` (the rolled-up `warn` for a metadata call the server held
+  over a second), `space_refusal` (§ "A share that refuses the space query"), `attributes` (Hidden and Locked by path),
+  `xattrs` (`Volume`'s xattr methods, over named streams), `apple_double` (a deleted file's `._` sidecar), and the
+  stateless `mapping`. Splitting further needs a responsibility you can name the same way; a line count is not one.
+  `e5ea10d02` reverted four splits invented to satisfy the counter, and every one of them had widened a visibility or
+  torn a struct from its trait impl to do it. These carry the same `pub(super)` the crate already used and leave no
+  module reaching into another's internals.
 - **`volume/foreground_yield.rs` answers "should a background transfer stand aside?" from the WORK, not the transport.**
   MTP has an explicit holder for its single scarce USB pipe; SMB frames just interleave over a connection, so there is
   nothing on the transport to count. It survives the transfer session because the copy and the pane still share the link
@@ -399,12 +400,28 @@ hooks close that, both funneling through the ONE reconnect path (`do_attempt_rec
   disconnected); a rescan restores Fresh. Canonical detail lives in `indexing/DETAILS.md` § "SMB indexing and the
   freshness model"; this bullet is the volume-side trigger map.
 
+### Unmounted, then served again
+
+`on_unmount` stops this instance for good: `unmounted` makes every reconnect bail, and the transfer session is closed.
+Right for a share that left, wrong for one a long outage only knocked off its mount: macOS drops a dead SMB mount, the
+registry lets the instance go (and retires it), and once the share answers again macOS mounts it back and a NEW instance
+takes the id, while a transfer waiting out the outage still holds the old one.
+
+`SmbVolume::rejoin_as_superseded(successor)` is how that holder carries on (asked by the transfer's outage wait:
+`crates/cmdr-operations/src/transfer/DETAILS.md` § "Waiting out a volume that went away"). It says yes only when this
+instance is RETIRED (the registry let it go; a registered one isn't a holder's to revive) and `successor` is an
+`SmbVolume` on the same volume id (server, port, and share). Then it reopens the transfer session and clears
+`unmounted`, leaving the instance exactly as `on_superseded` would: retired, so the watcher, the scan pool, the link
+watches, and the id's events stay off, but its own reconnect and transfer session work for its holders, on its OWN
+credentials, until the last `Arc` drops. Cells: `reconnect_test.rs` `an_unmounted_share_*`.
+
 ### Carrying a handle across a reconnect
 
 A handle outlives the call that opened it in two places: the random reader (`random_reader.rs`, held by the viewer for a
-whole session and by restic per pack) and a streaming download's producer (`read_stream.rs`). Before smb2 0.43 a
-reconnect killed both: every later `read_at` failed, and a copy failed its file and the transfer engine ran it again
-from byte 0. Now each carries on, on the next session, from where it was (`resume.rs`).
+whole session, by restic per pack, and by a remote archive's byte source per entry read) and a streaming download's
+producer (`read_stream.rs`). Before smb2 0.43 a reconnect killed both: every later `read_at` failed, and a copy failed
+its file and the transfer engine ran it again from byte 0. Now each carries on, on the next session, from where it was
+(`resume.rs`).
 
 - **Same funnel, then wait.** The loss goes through `note_smb_error` / `note_error` with the handle's own generation
   like any call's, which marks its session lost. Then `Reattach` hands out tries on `REATTACH_BACKOFF` (at once, then 1,
@@ -1152,6 +1169,59 @@ Append-only and no-dump have no attribute and drop.
   app's pipeline: `apps/desktop/src-tauri/src/operations_host/backend_suites/smb_flags_test.rs` (onto and off the share,
   and a rollback of Locked copies). The QNAP answer is unverified.
 
+## Changing attributes
+
+"Change attributes" (`change_attributes.rs`): the four DOS attributes, so `uniform_attribute_model` answers
+`AttributeModel::DOS`; Read-only applies to files only (`AttributeChange::target` never writes it on a folder, where
+it's Explorer's customization marker). A share has no mode. The shared contract: `crates/cmdr-fs/DETAILS.md` § "Changing
+attributes".
+
+- **Read** is one `stat_with_identity` (`FILE_OPEN_REPARSE_POINT`: a link reads as the link), through `or_through_link`
+  for a path behind a DFS link. `identity` is the volume serial and `FileInternalInformation`'s index (Samba answers it,
+  so a swapped-in item refuses as `NotTheScannedItem`).
+- **Write** reads, runs the shared guards (`refusal_before_writing`: a link refuses before anything is sent), then sends
+  the item's WHOLE word with the four replaced (`word_with_dos`) in one SET_INFO, since SET_INFO replaces every settable
+  attribute: `TEMPORARY`, `OFFLINE`, and `NOT_CONTENT_INDEXED` survive. smb2's `FileTimes::set_attributes` masks to
+  `SETTABLE` and sends `NORMAL` for an empty word (0 would mean "don't change"), so nothing here re-implements either.
+  The SET_INFO opens the item itself (`FILE_OPEN_REPARSE_POINT`), so even a link swapped in after the read is changed as
+  the link, never its target.
+- ❗ **It notifies nothing**: `set_basic_info_quietly`, ❌ never `set_basic_info_impl`, which notifies, while the engine
+  notifies once per change. Pinned by
+  `host_seam_test.rs::an_attribute_write_reports_nothing_and_leaves_the_notice_to_its_caller`.
+- ❗ **A DFS link is a wall.** Its folder reads as a link (`kind: Symlink`, so a selected one is skipped), and
+  `Volume::leads_to_another_drive` answers `true` for it, so a recursive walk counts it `OtherDrive` and never enters.
+  How it's told, cheaply: only on a DFS share (`Tree::is_dfs`; any other share answers with nothing on the wire), a
+  `stat` on the share's OWN tree is refused with `STATUS_PATH_NOT_COVERED` at or behind a link, and the link's own
+  folder is the one whose parent still answers there. A path behind the link (the selection already inside one) is no
+  new crossing, unless the link's target share is a DFS root itself: then the same question moves there
+  (`is_a_link_folder`), with the link resolved on the main client (`SmbVolumeInner::resolve_on_main`, from smb2's
+  referral cache once known, so nothing on the wire), and a link inside it is a wall too (#2068). Why it has to: smb2
+  follows a link once per call, and the target share's own `SmbClient` call follows the next, so a nested link folder
+  read through the outer one came back as a plain folder on yet another share. Anything that can't answer (a referral
+  refused, the session gone, links nested past `MAX_LINK_DEPTH`) is a wall. Costs one `stat` per folder on a DFS share,
+  two at a link; behind a link, a cached resolve plus, only where the target is a DFS root, one `stat` there (two at a
+  nested link). The listing can't say it: Samba lists an `msdfs:` link as a plain folder. Verified against smb2's
+  `smb-dfs-root` → `smb-dfs-target` fixture
+  (`dfs_links_integration_test.rs::smb_dfs_change_attributes_treats_the_link_as_a_wall`, smb2 0.44.0, 2026-12-17), and
+  nested (`smb_dfs_change_attributes_treats_a_nested_link_as_a_wall`, which seeds a `nest` DFS-root share with an
+  `inner` link on the target through `docker exec`, Samba 4.20.6, 2026-12-17).
+- **What Samba did** (verified on the guest fixture, Samba 4.23.8 with its defaults `store dos attributes = Yes`,
+  `map archive = Yes`, `map hidden = No`, `map system = No`, `map readonly = no`, asserted by each cell through
+  `testparm`, `change_attributes_integration_test.rs`, 2026-12-17): the shared contract holds (a symlink to a file and
+  to a folder refused, target untouched); all four set then all four cleared read back exactly; a folder takes Hidden,
+  System, and Archive and keeps its Read-only bit; a dotfile stays `HIDDEN` whatever is written (`hide dot files`), so
+  the write answers what resulted and the engine counts it not fully applied.
+- **Known limit, Samba 4.20 and older**: they ignore `FILE_OPEN_REPARSE_POINT`, so a Unix symlink reads as its target
+  (`kind: File`, the TARGET's identity) and a DOS-attribute write lands on the target (inside the share unless
+  `wide links` is on), the same gap § "Junctions and symlinks" records for a delete (verified on Samba 4.20.6, smb2's
+  `smb-dfs-root` container, `link.txt -> target.txt`: `read_attributes` on the link answered the target's node, and
+  Hidden written there read back on `target.txt`, smb2 0.44.0, 2026-12-17). Accepted: the change is only the four DOS
+  bits, stays inside the share by default, and History undoes it exactly (journaled with the target's before and after).
+  Nothing cheap tells such a server apart: SMB2 carries no server version, and a probe needs a known link to open. The
+  fix is the SMB3 POSIX extensions, which report the link as one (#2062; decided in #2067).
+- **Skips**: a refusal is `PermissionDenied` with no errno (SMB words its own), so the engine counts `NoAccess` (#2066);
+  `ReadOnly` (a read-only share) counts as such.
+
 ## Extended attributes
 
 `src/volume/xattrs.rs`, behind `Volume::read_xattr_many` / `write_xattr` / `remove_xattr`. An xattr is a named stream of
@@ -1344,6 +1414,12 @@ beside `identity()`, saving the stat at the first checkpoint, and `WriteCheckpoi
 and check it, so the reborn-inode case is closed inside smb2 for every consumer.
 
 ## Server-side copy (copychunk)
+
+`write_at.rs` implements `Volume::write_at_offset` with smb2's writer opened at an offset (`create_file_writer_at`,
+`FileOpenIf`, no truncation), the second half of a remote zip add: copychunk copies the archive, then only the tail is
+written over it (`crates/cmdr-operations/src/archive_edit/DETAILS.md` § "Remote edit: the lean commit"). A DFS link
+answers `NotSupported`, so the caller uploads whole. Pinned on the Docker fixture by
+`copy_test.rs::smb_integration_copy_then_write_at_an_offset_rebuilds_the_file`.
 
 `copy.rs` implements `Volume::copy_within` and `copy_on_server` with `FSCTL_SRV_COPYCHUNK`, so duplicating a file inside
 one share, or between two shares of one server, sends no file bytes over the link. A move between shares rides it too

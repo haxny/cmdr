@@ -38,6 +38,7 @@ var diskImageLaneTestAtoms = []string{
 	"file_system::index_provider::real_image::",
 	"transfer::real_image::",
 	"delete::real_image::",
+	"attributes::real_image::",
 	"indexing::tests::vanish_tests::",
 	"volumes::platform::imp::unmount_approver::real_image::",
 	"volumes::platform::imp::rename_real_image::",
@@ -57,6 +58,7 @@ var diskImageLaneTestAtoms = []string{
 // keeps them out whatever a later atom in the union happens to spell.
 var diskImageHandRunTestAtoms = []string{
 	"indexing::tests::external_drive_fixture::",
+	"fat_attributes_hand_run::",
 }
 
 // diskImageLaneFilter builds the lane's nextest filterset: the union of

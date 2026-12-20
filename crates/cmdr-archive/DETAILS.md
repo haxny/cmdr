@@ -56,13 +56,15 @@ specific to retrofitting an existing backend:
 
 `src/volume.rs` is the one file in this backend that touches the `Volume` trait, with its stream adapters in the private
 child `src/volume_streams.rs` (`ArchiveVolumeReadStream`, the sequential extract's `MemberStream`, and
-`VolumeByteSource`, none of which touches `ArchiveVolume`'s fields), and its copy scan in `src/volume_scan.rs`: sizes
-from the central directory, plus every entry handed to a transfer tree's recorder from the same index, so a copy out of
-an archive draws a full tree rather than one opaque row per source. Every read stream reports its entry's date from the
-parsed index, so an extract keeps it (contract: `crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "Copies keep
-the source's metadata"). It maps the archive-native core (`ArchiveIndex` / `ArchiveNode` / `ArchiveEntryReader` /
-`ArchiveError`) onto `FileEntry` / `VolumeReadStream` / `VolumeError`, and holds an `Arc<dyn Volume>` **parent** (the
-volume physically storing the `.zip`), the archive path, the display name, and an `Arc<ArchiveIndexCache>`.
+`LocalArchiveFile`), the remote byte source in `src/volume_remote_source.rs` (`VolumeByteSource`; none of these touches
+`ArchiveVolume`'s fields), the password and its unlock seam in `src/volume_password.rs`, the `ArchiveError` →
+`VolumeError` mapping in `src/volume_errors.rs`, and its copy scan in `src/volume_scan.rs`: sizes from the central
+directory, plus every entry handed to a transfer tree's recorder from the same index, so a copy out of an archive draws
+a full tree rather than one opaque row per source. Every read stream reports its entry's date from the parsed index, so
+an extract keeps it (contract: `crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "Copies keep the source's
+metadata"). It maps the archive-native core (`ArchiveIndex` / `ArchiveNode` / `ArchiveEntryReader` / `ArchiveError`)
+onto `FileEntry` / `VolumeReadStream` / `VolumeError`, and holds an `Arc<dyn Volume>` **parent** (the volume physically
+storing the `.zip`), the archive path, the display name, and an `Arc<ArchiveIndexCache>`.
 
 **The namer is the format's, not the kind's**: `Volume::namer` answers `ArchiveFormat::namer` (a 7z stores UTF-16 names,
 a zip or tar bytes), where `BackendKind::Archive` alone would say bytes for all three. The operation log reads a
@@ -190,21 +192,23 @@ pinned for this phase. Raise it later if a real workload wants parallel extract.
 
 ### Decision: typed `ArchiveError → VolumeError` mapping, no message strings
 
-**Why**: `to_volume_error` maps the path-shaped errors to their `VolumeError` twins (`NotFound → NotFound`,
-`IsADirectory → IsADirectory`) so path-aware callers keep working, damaged data (`Corrupt → ArchiveDamaged`, typed so a
-copy says "this archive entry is damaged" with no Retry and no auto-sent report, cmdr-reports#142), a faulted byte
-source (`Io → IoError`), the encryption pair (`Encrypted → NeedsPassword { container: Archive, wrong_attempt: false }`,
+**Why**: `to_volume_error` (`src/volume_errors.rs`) maps the path-shaped errors to their `VolumeError` twins
+(`NotFound → NotFound`, `IsADirectory → IsADirectory`) so path-aware callers keep working, damaged data
+(`Corrupt → ArchiveDamaged`, typed so a copy says "this archive entry is damaged" with no Retry and no auto-sent report,
+cmdr-reports#142), a faulted byte source (`Io → IoError`, with the OS's errno), the encryption pair
+(`Encrypted → NeedsPassword { container: Archive, wrong_attempt: false }`,
 `WrongPassword → NeedsPassword { container: Archive, wrong_attempt: true }` — the typed signal the frontend prompts on,
 see below), and the rejection family (`NotAnArchive` / `Unsupported` / the `TooLarge` DoS cap `→ NotSupported`). This is
 a **mid-browse backstop** (the archive was swapped or corrupted after navigation). The user-facing "damaged archive"
 copy is NOT produced here: the listing seam (`apps/desktop/src-tauri/src/listing_host/events.rs`) turns a failed `.zip`
-browse into `ListingErrorReason::ArchiveUnreadable`: `ArchiveDamaged` by its type, and from the PATH + the collapsed
-error kind (an integrity collapse, `NotSupported`/`IoError`, on a path that
-`archive::boundary::path_targets_archive_file` says targets a real archive file). A valid archive with a missing inner
-path stays `NotFound` (not an integrity fault). This mapping stays message-string-free and keeps only the coarse family
-the FE needs, because a SINGLE combined message ("damaged, encrypted, or an unsupported format") covers the whole family
-— the same wording the viewer uses (`viewer.error.archiveUnreadable`), so recovering the fine `ArchiveError` distinction
-downstream isn't needed.
+browse into `ListingErrorReason::ArchiveUnreadable`: `ArchiveDamaged` by its type, and from the PATH + the error
+(`NotSupported`, or `ENOTDIR` from a mislabeled file the sniff didn't route, on a path that targets a real archive file;
+`events.rs::reads_as_unreadable_archive`). Any other `IoError` is a read that failed, not the archive's fault, so it
+takes the generic errno path with its Retry and cloud-provider hint (getcmdr/cmdr#1934). A valid archive with a missing
+inner path stays `NotFound` (not an integrity fault). This mapping stays message-string-free and keeps only the coarse
+family the FE needs, because a SINGLE combined message ("damaged, encrypted, or an unsupported format") covers the whole
+family — the same wording the viewer uses (`viewer.error.archiveUnreadable`), so recovering the fine `ArchiveError`
+distinction downstream isn't needed.
 
 The match is **exhaustive on purpose — no wildcard**. It's a compile-time tripwire (the repo convention, per
 `apps/desktop/src-tauri/src/analytics/mod.rs`): a new `ArchiveError` variant must fail to compile here and force a
@@ -227,13 +231,41 @@ locally": a direct-SMB volume keeps its `/Volumes/...` mount point, so the `.zip
 mount — but reading it that way defeats the direct connection and can block on a hung mount. Keying on the capability
 forces the read through the parent volume.
 
-**The bridge (`VolumeByteSource`, `src/volume_streams.rs`).** The core's `ArchiveByteSource::read_at` is blocking (the
-parse and every decompress run on the host runtime's blocking pool), but `Volume::read_range` is async.
+**The bridge (`VolumeByteSource`, `src/volume_remote_source.rs`).** The core's `ArchiveByteSource::read_at` is blocking
+(the parse and every decompress run on the host runtime's blocking pool), but the parent's reads are async.
 `VolumeByteSource` holds the host's runtime (`host.runtime()`, handed in by `open_remote_source`, never an ambient
-`Handle::current()`) and `block_on`s the parent's `read_range` inside the blocking read. In the browser build, where a
-page can't block, it answers `NotSupported`. Sound because `read_at` only ever runs on a `spawn_blocking` thread (never
-a runtime worker), so `block_on` doesn't reenter the executor: the same bridge the viewer's archive extractor uses. It
-clamps requests to the known size so rc-zip's read-ahead past EOF doesn't ask the backend for absent bytes.
+`Handle::current()`) and `block_on`s the parent inside the blocking read. In the browser build, where a page can't
+block, it answers `NotSupported`. Sound because `read_at` only ever runs on a `spawn_blocking` thread (never a runtime
+worker), so `block_on` doesn't reenter the executor: the same bridge the viewer's archive extractor uses. It clamps
+requests to the known size so rc-zip's read-ahead past EOF doesn't ask the backend for absent bytes.
+
+**One held handle and a read-ahead window per source.** A decoder refills 256 KiB at a time, so a source that sent each
+`read_at` to the parent's `read_range` paid, on SMB, a CREATE + READ + CLOSE per 256 KiB: a 20 MB stored entry came out
+at ~10 MB/s on a 3.5 ms link. Now each source:
+
+- Opens ONE `Volume::open_random_reader` handle on its first read and reads through it until its lease closes it. A
+  parent that answers `NotSupported` (every backend but SMB) gets `read_range` per backend read instead; any other open
+  failure stays an error, and the next read tries again.
+- Keeps the last backend read as a window and serves reads inside it from memory. A read that carries on where the
+  window ends fetches twice the last fetch, up to `MAX_READ_AHEAD` (4 MiB); any other read (a seek: the tail, a 7z
+  header, a sidecar, a RAR walk's next header) fetches only what it asks. So random access pays for nothing extra, a big
+  entry reaches 4 MiB windows after four reads, and the bytes fetched past a small entry's end stay bounded by the ramp.
+- Holds at most one window: the old one goes before the next fetch.
+- Serializes its reads behind a tokio lock held across the backend call, so `close` waits out a read in flight and ❌
+  never drops one (an MTP read dropped mid-transfer wedges the phone). Cancel stays between chunks: a dropped stream's
+  producer stops at its next send, at most one window later.
+- Measured: the 20 MB entry 2,017 → ~590 ms, about raw `smb2 get` speed; a 748 KB deflated one 136 → 58 ms
+  (`docs/notes/performance/zip-on-smb-extraction-bench.md`). Pinned by `src/volume_remote_source_test.rs` and the
+  held-handle RAR set test in `src/volume_rar_volumes_test.rs`.
+
+**The lease closes the handle when the work ends, ❌ not at drop.** `open_remote_source` returns a `SourceLease` with
+the source, and whoever owns the work closes it: `index()` after the parse, `load()`'s callers at their end (the entry
+stream at its last chunk or first error, the one-pass extract at `Done` or an error, `folder_metadata` after its sidecar
+read, `open_stream` when the open fails). The parse and the entry read inside one `load()` share the source, so an
+uncached read opens one handle. A source nobody closed (a dropped stream, whose producer lets go of it at its next
+failed send; a multi-volume set's later part, which `sibling` opens with a handle of its own) closes from `Drop`,
+spawned on the host runtime. A new `load()` caller closes its lease too: the `Drop` backstop leaves the handle open
+until the producer notices.
 
 **One tail read for the central directory (`TailCachedSource`, `src/read/source.rs`).** rc-zip's sans-IO fsm finds the
 EOCD by reading backward from the end, then reads the central directory that precedes it — all near the tail. Without
@@ -243,26 +275,19 @@ whole tail once and serves every subsequent tail read from memory. A read before
 or a central directory larger than 256 KiB) falls through to a real ranged read. So a normal remote browse issues ONE
 `read_range` for the CD parse (plus one `get_metadata` for size/mtime, which isn't a `read_range`); a giant directory
 adds a second. Pinned by `src/read/source.rs`'s fetch-count tests and `src/volume_test.rs`'s
-`remote_central_directory_parse_is_a_single_tail_read`. Entry extraction opens its own (uncached) source and streams the
-entry's compressed range through the parent's `read_range` in bounded chunks.
+`remote_central_directory_parse_is_a_single_tail_read`. Entry extraction streams the entry's compressed range through
+the source's windows (above).
 
-**The positioned-read primitive (`Volume::read_range(path, offset, len)`).** Optional trait method, `NotSupported`
-default. `LocalPosixVolume` implements it as a `pread` (`FileExt::read_at` loop), `MtpVolume` as one bounded
-`GetPartialObject64` window opened at the offset, and `SmbVolume` via `smb2::FileReader` — an open handle that serves
-positioned `read_at(offset, len)`s (the SMB analog of `pread`) then an explicit `close`. `SmbVolume::read_range` does
-one `open_file_reader` → `read_at` → `close` per call: the `Volume` trait is stateless (no handle persists across
-calls), so opening per call is the simple, correct shape. `FileReader` itself serves many reads per open, so caching an
-open reader per path is a cheap future optimization if the round-trip ever matters; a normal remote browse issues only a
-handful of `read_range`s (the `TailCachedSource` collapses the CD parse to ~1). Pinned end to end by the app's
+**The parent's two read primitives.** `Volume::open_random_reader(path)` (a held handle: `SmbVolume` only, one
+`smb2::FileReader`, which also carries itself across a reconnect, `crates/cmdr-smb/DETAILS.md` § "Carrying a handle
+across a reconnect") and `Volume::read_range(path, offset, len)` (stateless: `LocalPosixVolume` a `pread`, `MtpVolume`
+one bounded `GetPartialObject64`, `SmbVolume` a CREATE + READ + CLOSE, ADB a bounded `dd`). Both default to
+`NotSupported`. The source prefers the handle and falls back to ranges. Pinned end to end by the app's
 `smb_integration_archive_browse_and_extract_via_read_range` (browse + extract a zip on a real Docker Samba share). The
 freshness key for the remote index cache comes from the parent's `get_metadata` (`size` + second-granularity
-`modified_at` widened to nanos) — a remote `.zip` can't be `std::fs`-stat'd.
-
-**`smb2::FileReader` (published crate).** `smb2` exposes `FileReader`, an open handle serving positioned
-`read_at(offset, len)`s plus an explicit `close` — the primitive `SmbVolume::read_range` needs. `smb2 = "0.12.0"` in
-`apps/desktop/src-tauri/Cargo.toml` pulls it straight from crates.io; there is no workspace `[patch.crates-io]`
-override. (A hand-rolled `read_at` would need `Tree::close_handle`, which stays `pub(crate)`, so it'd leak an SMB handle
-per call — `FileReader` owns the close.)
+`modified_at` widened to nanos): a remote `.zip` can't be `std::fs`-stat'd. That stat runs once per `index()` and once
+per `load()`, so a Quick Look pays two (one round trip each, under 1% of a big entry's read); sharing one across calls
+would key the cache on a stat that may be stale.
 
 ## Password-protected archives (decryption)
 
@@ -334,19 +359,50 @@ disk the message tables must be there (`file_matches_archive_magic`). Enter, F5,
 as for `.zfo` and `.rar`. SQLite is only ever opened on a local disk (`src/host_fs/`); anything else is copied to a
 private temp file first.
 
+## Archives inside archives (`src/volume_local_copy.rs` + the host's `resolve_nested_archives`)
+
+`backup.zip/logs.tar.gz/` browses like a top-level archive (getcmdr/cmdr#1549), up to
+`cmdr_fs::archive_format::MAX_ARCHIVE_NESTING` (4) levels, the outermost included.
+
+- **Each level is an `ArchiveVolume` whose PARENT is the archive around it.** The host walks down after the outer
+  archive routes (`apps/desktop/src-tauri/src/file_system/volume/manager/archive_routing.rs::resolve_nested_archives`):
+  the next archive-named FILE below the current root (a stat through it, a cached index lookup) registers as
+  `RoutedKind::NestedArchive`, keyed on the outer volume by identity, the way an archive in a snapshot keys on its view.
+  An inner archive's own path stays a FILE in the one around it unless a listing enters it (`resolve_to_list`).
+- **It reads through a local copy.** An archive serves its entries as streams only (`Volume::reads_need_a_local_copy`),
+  and a zip or 7z parse reads the tail first and then seeks back, so a positioned read over a replayed decode would be
+  quadratic. The inner archive is unpacked ONCE into the host's scratch space (`VolumeHost::scratch`,
+  `crates/cmdr-fs/src/volume/host/scratch.rs`) and then parses as a local file, the `LocalFileSource` path. The copy
+  lives as long as the volume (the archive LRU bounds both), is remade when the outer entry's size or date changes, and
+  its folder goes when the volume drops. There's no magic sniff for an inner archive: the unpack is the confirm, and a
+  mislabeled one lists as unreadable.
+- **One budget for every level of every stack**, the host's (the app sizes it like the viewer's kept copies). A declared
+  size over it is refused before a byte is written; a source that declares none (a single `.gz`) or lies (a zip's
+  central directory is only checked at the end) stops AT the cap. Both answer the typed
+  `VolumeError::NestedArchiveTooLarge`. ❌ Never write past `ScratchDir::cap`. The per-level decoder caps are unchanged,
+  and only one level decodes at a time.
+- **Progress is a listing phase** (`ListingPhase::UnpackingArchive`), so the pane shows the unpack moving and the stall
+  watch counts it as progress. An encrypted outer entry answers `NeedsPassword` for the OUTER archive, typed, through
+  the usual unlock prompt.
+- **Read-only, a nested zip too**: an edit would have to rewrite every archive around it. `RoutedKind::NestedArchive`
+  takes no write and gives up no file, and the host's archive-edit gates (`path_is_inside_archive`,
+  `path_crosses_archive_boundary`, a transfer's `resolve_folder`) answer false for a path inside one, so the write meets
+  the routed refusal, ❌ never the outer archive's edit driver.
+
 ## Routing and lifecycle (`src/boundary.rs` + `src/boundary_on_parent.rs` + `VolumeManager::resolve`)
 
 An `ArchiveVolume` is never constructed here directly in production — it's minted on demand by
 `VolumeManager::resolve(volume_id, path)` when a path crosses a `.zip` boundary. The detector is `src/boundary.rs`:
 
 - **Two tiers.** `archive_boundary_candidate` (in `cmdr_fs::archive_format`, so the listing engine asks it without
-  depending on this crate) is a pure string split (extension-only, leftmost `.zip` component wins so a nested
-  `a.zip/b.zip` treats the inner as a plain file; nested archives are out of scope, getcmdr/cmdr#1549). Listing one
-  (Enter on its row, which reads as an archive) answers the typed `VolumeError::NestedArchive`, never `NotFound`
-  (`ArchiveVolume::unlistable`), so the pane says why it can’t open. `confirm_archive_boundary` adds the I/O: the
-  component must be a real FILE (a directory named `foo.zip` loses to normal navigation) whose first bytes are a zip
-  signature (a mislabeled file isn't routed). Extension-only feeds `FileEntry.is_archive` at listing time (no per-entry
-  byte read — that's a round-trip-per-file on a remote backend); confirm runs once at navigation time.
+  depending on this crate) is a pure string split (extension-only, leftmost `.zip` component wins: the outermost archive
+  is the one on the disk; the levels below it route one at a time, see "Archives inside archives" below). Listing an
+  archive-named FILE no route took (past the depth cap, or a host with no scratch space) answers the typed
+  `VolumeError::NestedArchive`, never `NotFound` (`ArchiveVolume::unlistable`), so the pane says why it can’t open.
+  `confirm_archive_boundary` adds the I/O: the component must be a real FILE (a directory named `foo.zip` loses to
+  normal navigation) whose first bytes are a zip signature (a mislabeled file isn't routed). Extension-only feeds
+  `FileEntry.is_archive` at listing time (no per-entry byte read — that's a round-trip-per-file on a remote backend);
+  confirm runs once at navigation time.
 - **A later RAR part is no archive, by name.** `format_for_name("x.part2.rar")` is `None` (a guard before the suffix
   table, so reshaping the table can't drop it), so its row isn't `is_archive` and no route ever mints a volume for it;
   only the set's first part (`x.part1.rar`, `x.part01.rar`, `x.rar`) browses. Enter on a later part opens the set from
@@ -368,10 +424,10 @@ An `ArchiveVolume` is never constructed here directly in production — it's min
   calls into these two functions. Tests: `src/boundary_on_parent_test.rs`, on `InMemoryVolume` parents.
   - **Refuse-typed when the primitive is missing.** If `read_range` is `NotSupported` (a backend without a positioned
     read) or hits a transient remote fault, we can't rule the file out, so we route it anyway. The archive layer then
-    re-attempts the read while parsing and surfaces a clean typed "unreadable archive" (`NotSupported`/`IoError` →
-    `ArchiveUnreadable`) rather than mis-listing the `.zip` as a plain file — and it starts browsing for real, with no
-    code change, the moment the backend's `read_range` works. Only a _successful_ read whose bytes AREN'T a zip
-    signature (a genuinely mislabeled remote file) declines the route.
+    re-attempts the read while parsing and surfaces it typed (`NotSupported` → `ArchiveUnreadable`; a read fault stays
+    `IoError`, with its errno's Retry) rather than mis-listing the `.zip` as a plain file — and it starts browsing for
+    real, with no code change, the moment the backend's `read_range` works. Only a _successful_ read whose bytes AREN'T
+    a zip signature (a genuinely mislabeled remote file) declines the route.
   - **The sync `resolve_local_only`** confirms only LOCAL boundaries (no async I/O) for the one caller that can't
     `.await`: the write-op fresh-listing oracle (`cmdr_listing::Listings::authoritative_listing`), which runs on sync
     recursive scan walkers. That oracle guards a REMOTE archive-inner path itself (a non-local parent's volume-level
@@ -407,6 +463,14 @@ An `ArchiveVolume` is never constructed here directly in production — it's min
   `the_typed_split_takes_the_first_archive_name_and_keeps_a_remote_root_spelled_exactly`.
 - **`SUPPORTED_ARCHIVE_EXTENSIONS` is the one source of truth** shared by `is_archive` and boundary detection; confirm's
   magic check carries a sibling signature per format.
+- **The local sniff reads only what's cheap, and a failed read isn't a verdict** (`boundary.rs::sniff_verdict`,
+  getcmdr/cmdr#1934). A cloud-only file (`cmdr_fs::cloud_files::is_online_only_at`: `SF_DATALESS`, or a Windows
+  online-only placeholder, read off metadata) is confirmed by its name, unread: its first bytes would make the provider
+  download the whole file to check four of them, so the archive's own load, which the person asked for, does the
+  download. A read that FAILS confirms by name too, logged with its errno, so the load meets the same fault and reports
+  it typed. Before, it said "not an archive", the parent listed the `.zip` as a folder, and `ENOTDIR` showed as a
+  damaged archive: a OneDrive stub's first read fails fast (verified from a tester's log, macOS + OneDrive, 2026-12-11).
+  Only bytes that were READ decide against an archive (a mislabeled file, an empty one).
 - **Write-routing reuses the same parent-aware confirm.** The write seams (delete / rename / create / copy-out-source)
   don't `resolve` — they need only a yes/no "is this archive-inner?" — so they call
   `VolumeManager::path_is_inside_archive` / `path_crosses_archive_boundary` (in
@@ -441,6 +505,56 @@ against an archive target: the local `copy`/`move`/`delete`/`trash` fast-paths a
 seams are the archive-edit routing points when the target is a writable zip. The live watch turns the edit's final
 atomic rename into the post-edit refresh; see `src/watch/DETAILS.md`.
 
+## Self-extracting RAR (an `.exe` with an archive appended)
+
+Old SFX installers (a Windows stub with a RAR appended, `setup.exe`) open like any RAR. Decision (the contributor's and
+the maintainer's, getcmdr/cmdr#1591): **every `.exe` row stays a plain file**, and the bytes decide only when Enter
+asks.
+
+- **A second tier in the ONE suffix vocabulary** (`cmdr_fs::archive_format`): `format_for_name` / `is_archive` / the
+  pure splits believe the direct table alone, so `setup.exe` is never an archive by name (no Enter popup, no `archive`
+  role, no write route). `sniffed_format_for_name` (`.exe` → `Rar`) and `sfx_boundary_candidate_at` (the split that also
+  stops at an `.exe`) are the sniff tier, asked only where bytes are read anyway. Never a second detector.
+- **The probe** (`src/sfx.rs`, `ArchiveVolume::sniff_sfx_offset`): ONE read of the file's first 1 MiB plus eight bytes
+  (`SFX_SCAN_LIMIT`; one `pread` locally, one ranged read on a remote parent; a source that returns short is looped), an
+  in-memory search for a RAR 5 or RAR 4 signature that STARTS inside the limit, then a full parse from each hit (the
+  first four) through `OffsetSource`; the archive must parse (a header-encrypted one counts, it needs a password). So a
+  fake marker in the stub, a truncated archive, or a signature past 1 MiB stays a plain file. **Why 1 MiB:** real stubs
+  are tens to a few hundred KiB, and a plain `.exe` (the common case, a miss) must cost a bounded read, never a walk
+  over a multi-gigabyte installer; erring past the bound is the safe side (the file launches as it always did).
+- **The verdict cache** (`SfxVerdicts` in the host's `sfx_routing.rs`, owned by its `VolumeManager`; this crate keeps no
+  state and only asks through `ArchiveVolume::sniff_sfx_offset`'s lookup closure): by path, valid for the
+  `(size, mtime)` it was read at, so a replaced file is scanned again; a plain verdict is kept too; 256 entries, oldest
+  out. A timeout, a cancel, or an unopenable file is never cached.
+- **Where the probe runs, and where it doesn't.** Only (1) Enter on an `.exe` (`probe_sfx_archive`, the FE
+  `entry-activation.ts`), which leaves the verdict behind, and (2) a path genuinely INSIDE an `.exe` (a non-empty inner
+  path no plain file has: history, a restored tab, Go to path, an F3 or a copy of an entry), which probes on demand. So
+  the host's cheap lexical gate (`app_path_routes_over_its_parent`) passes a path inside an `.exe`, or the viewer, copy,
+  and stat open it with `std::fs` and fail (`notFound`, `Not a directory`). The `.exe` ITSELF (a copy's source, the
+  viewer, a stat, a watcher, `resolve` of its path) only consults the cache, with no I/O, so a path that merely ends in
+  `.exe` costs nothing. `resolve_local_only` (the sync walkers) and every pure split ignore the tier.
+- **The FE's memory.** A hit is remembered by path (`confirmed-sfx-archives.svelte.ts`, reactive), and every pure
+  boundary check in `archive-paths.ts` reads it, so pane capabilities (read-only), drag (copy), and transfers agree with
+  the backend. Enter's probe fills it; a listing that enters an `.exe` it doesn't hold yet (a restored tab, history, Go
+  to path) asks the same probe first (`listing-loader.ts`), which also lets the backend route a listing of the `.exe`
+  itself, which reads only the cache.
+- **Enter:** a hit browses the archive; a miss launches as before. Past `SFX_PROBE_DEADLINE` (2 s, `sfx_routing.rs`) the
+  file counts as a plain program, so the worst case is an SFX that launches as one, today's behavior. A stall (300 ms)
+  shows the existing "Opening {file}…" toast; Esc (the pane's loading-cancel route) cancels and launches nothing.
+- **Read-only.** SFX reuses `ArchiveFormat::Rar`, so it is read-only everywhere; the host mints the volume with
+  `with_sfx_offset` and every byte source it opens (local `pread`, remote parent, later reads) is shifted by it. Its
+  registry id carries the offset. A multi-volume SFX isn't supported: `OffsetSource` opens no siblings.
+- **Measuring the cost.** One debug line per probe, target `sfx_probe`:
+  `SFX probe: backend=Smb bytes_read=… elapsed_ms=… verdict=sfx-rar|not-an-archive|timeout|cancelled|unreadable`, no
+  path. The file log always has it (`cmdr.log`, Debug); on the terminal, `RUST_LOG=sfx_probe=debug pnpm dev` (the target
+  is the bare `sfx_probe`, so a `cmdr_lib::` prefix matches nothing; the verbose toggle shows it too). `backend` is the
+  parent volume's kind: an OS-mounted share (`/Volumes/<share>`) reads as `Local`; a direct session reads `Smb`. A cache
+  hit reads `bytes_read=0`. Model: about one round trip plus 1 MiB over the link's bandwidth (LAN ~5–20 ms, VPN ~50–200
+  ms, MTP ~100 ms–1 s).
+- Tests: `src/sfx_test.rs` (the fixtures: a fake PE stub plus an appended RAR, a plain `.exe`, a fake marker, a
+  signature past 1 MiB, the single-read window, the cache hit, local and remote browsing) and `sfx_routing.rs`'s tests
+  (no scan on a pass-through, read-only, cancel).
+
 ## Testing
 
 `src/volume_test.rs` (colocated with `src/volume.rs`) drives `ArchiveVolume` against real zips written to a temp file
@@ -464,9 +578,9 @@ The reading-core, mutation, and watch tests live with their modules.
 
 `ArchiveVolume` (browse + extract + `scan_for_copy`) and backend routing (§ "Routing and lifecycle") are landed:
 `VolumeManager::resolve`, the shared `src/boundary.rs` detector, the archive LRU, the read-only write guards, the live
-content watch, and zip mutation (browse + extract + edit, local and remote-hosted). What's still ahead is tracked in
-GitHub issues [#258](https://github.com/getcmdr/cmdr/issues/258) and [#260](https://github.com/getcmdr/cmdr/issues/260);
-the settled design for the fast zip tail-add in #258 is `docs/notes/m-append-spike.md`.
+content watch, zip mutation (browse + extract + edit, local and remote-hosted), and the lean append that adds to a zip
+without rewriting it (`src/mutation/DETAILS.md` § "Adding without rewriting"). What's still ahead is tracked in GitHub
+issue [#260](https://github.com/getcmdr/cmdr/issues/260).
 
 "Open with" on a file inside an archive launches the app on a fresh read-only copy, with its own
 persist-until-next-launch lifecycle: `apps/desktop/src-tauri/src/file_viewer/DETAILS.md` § "Open with on a routed file".

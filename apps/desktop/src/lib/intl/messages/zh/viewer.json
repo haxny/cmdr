@@ -75,6 +75,18 @@
   "@viewer.pull.progressUnknownTotal": {
     "sourceHash": "548095e"
   },
+  "viewer.pull.cloudTitle": "正在从 {provider} 下载“{fileName}”",
+  "@viewer.pull.cloudTitle": {
+    "sourceHash": "60d504d"
+  },
+  "viewer.pull.cloudTitleUnknownProvider": "正在从云端下载“{fileName}”",
+  "@viewer.pull.cloudTitleUnknownProvider": {
+    "sourceHash": "32a4f19"
+  },
+  "viewer.pull.cloudDetail": "{size}。关闭这个窗口不会停止下载。",
+  "@viewer.pull.cloudDetail": {
+    "sourceHash": "bacefde"
+  },
   "viewer.content.ariaLabel": "文件内容：{fileName}",
   "@viewer.content.ariaLabel": {
     "sourceHash": "57b8613"
@@ -158,6 +170,43 @@
   "viewer.search.closeTooltip": "关闭",
   "@viewer.search.closeTooltip": {
     "sourceHash": "7d9eb7a"
+  },
+  "viewer.search.hexInput": "十六进制字节",
+  "@viewer.search.hexInput": {
+    "sourceHash": "9d43eff"
+  },
+  "viewer.search.hexPlaceholder": "50 4B 03 04",
+  "@viewer.search.hexPlaceholder": {
+    "sourceHash": "9c4657e",
+    "sameAsSourceJustification": "The placeholder is only the example bytes \"50 4B 03 04\", which the source asks to keep exactly as written; the 0x toggle beside the box says it takes hex."
+  },
+  "viewer.search.bytesTextPlaceholder": "查找 {encoding} 文本…",
+  "@viewer.search.bytesTextPlaceholder": {
+    "sourceHash": "621bcb8"
+  },
+  "viewer.search.bytesAriaLabel": "搜索字节",
+  "@viewer.search.bytesAriaLabel": {
+    "sourceHash": "31de6fe"
+  },
+  "viewer.search.problem.empty": "输入要查找的字节，比如 50 4B",
+  "@viewer.search.problem.empty": {
+    "sourceHash": "5b3708e"
+  },
+  "viewer.search.problem.oddDigitCount": "每个字节需要两个十六进制数字",
+  "@viewer.search.problem.oddDigitCount": {
+    "sourceHash": "13e6f51"
+  },
+  "viewer.search.problem.notHexDigit": "“{character}”不是十六进制数字。请使用 0–9 和 A–F。",
+  "@viewer.search.problem.notHexDigit": {
+    "sourceHash": "9108a5f"
+  },
+  "viewer.search.problem.unencodable": "{encoding} 编码中没有“{character}”",
+  "@viewer.search.problem.unencodable": {
+    "sourceHash": "19a1590"
+  },
+  "viewer.search.problem.tooLong": "最多搜索 {maxBytes, plural, other {# 字节}}",
+  "@viewer.search.problem.tooLong": {
+    "sourceHash": "8423633"
   },
   "viewer.toolbar.viewMode.ariaLabel": "查看模式",
   "@viewer.toolbar.viewMode.ariaLabel": {
@@ -274,13 +323,13 @@
   "@viewer.toolbar.tail.label": {
     "sourceHash": "ae9c3bd"
   },
-  "viewer.toolbar.tail.ariaLabel": "跟随模式：跟随文件变化",
-  "@viewer.toolbar.tail.ariaLabel": {
-    "sourceHash": "af0477f"
-  },
   "viewer.toolbar.tail.tooltip": "自动跟随文件变化",
   "@viewer.toolbar.tail.tooltip": {
     "sourceHash": "733e57f"
+  },
+  "viewer.toolbar.search.label": "搜索",
+  "@viewer.toolbar.search.label": {
+    "sourceHash": "49c266b"
   },
   "viewer.toolbar.reindexing": "正在重建索引…",
   "@viewer.toolbar.reindexing": {

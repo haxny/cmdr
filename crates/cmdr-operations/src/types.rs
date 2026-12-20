@@ -8,7 +8,8 @@
 //! The event payloads, the error family, the queue row's summary, `KnownSize`,
 //! where a transfer's sources land, and what a stopped write left behind live
 //! one level down in `types/events.rs`, `types/errors.rs`, `types/queue_row.rs`,
-//! `types/known_size.rs`, `types/transfer_leaves.rs`, `types/archive_password.rs`
+//! `types/known_size.rs`, `types/transfer_leaves.rs`, `types/scan_preview.rs` (what a
+//! scan preview walks for, and its start answers), `types/archive_password.rs`
 //! (a compress's level and redacted password), `types/kept_aside.rs` (an
 //! original left off its name, and why), and `types/leftovers.rs`
 //! (a leaf both events and errors carry, so neither imports the other) and are
@@ -19,21 +20,27 @@ use cmdr_operation_log::types::OpKind;
 use serde::{Deserialize, Serialize};
 
 mod archive_password;
+mod attribute_skips;
 mod errors;
 mod events;
 mod kept_aside;
 mod known_size;
 mod leftovers;
 mod queue_row;
+mod scan_preview;
+mod source_items;
 mod transfer_leaves;
 pub use archive_password::{ArchivePassword, CompressEncryption};
 pub(crate) use archive_password::{CompressFormat, CompressSettings};
+pub(crate) use attribute_skips::AttributeSkips;
 pub use errors::*;
 pub use events::*;
 pub(crate) use kept_aside::*;
 pub use known_size::KnownSize;
 pub(crate) use leftovers::*;
 pub use queue_row::*;
+pub use scan_preview::*;
+pub use source_items::{SourceItemOutcome, WriteSourceItemDoneEvent, WriteSourceItemsDoneEvent};
 pub use transfer_leaves::TransferLeaves;
 
 // ============================================================================
@@ -50,14 +57,18 @@ pub use transfer_leaves::TransferLeaves;
 ///
 /// `ArchiveEdit` is the zip-mutation op (add / delete / rename / mkdir / mkfile
 /// inside a `.zip`, and copy/move INTO one), while `Compress` identifies a fresh
-/// archive built from selected sources. Both are O(archive) temp+rename rewrites
-/// that flow through `spawn_managed` with a real progress bar and the parent
+/// archive built from selected sources. Both are temp+rename writes (an add to
+/// an existing zip rewrites only its tail) that flow through `spawn_managed` with a real progress bar and the parent
 /// drive's lane, NOT the instant path (a rewrite is not a metadata syscall).
 ///
 /// `Sync` is a synchronize run between two folders (`synchronize/`): one managed op over
 /// both volumes' lanes whose items are copies, deletes, trashes, and set-asides.
 /// It journals no row of its own; each kind of work it does journals as the
 /// ordinary operation it is (DETAILS § "Synchronize").
+///
+/// `Attributes` changes items' mode, macOS Locked and Hidden, or DOS attributes in place,
+/// recursively if asked: a managed op (a tree can take minutes) that moves no bytes, and
+/// journals each item it changed with the values before and after.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, specta::Type)]
 #[serde(rename_all = "snake_case")]
 #[allow(
@@ -76,6 +87,7 @@ pub enum WriteOperationType {
     Compress,
     Tag,
     Sync,
+    Attributes,
 }
 
 /// Whether cancelling an operation can also UNDO what it wrote, and when it
@@ -123,6 +135,10 @@ pub enum RollbackSupport {
     /// History undoes the parts that can be undone (its trashes, its new
     /// copies, what it set aside), each as the ordinary operation it journaled.
     Synchronize,
+    /// A change of attributes: a cancel stops before the next item and keeps what
+    /// changed so far. History undoes it, each item back to exactly what it wore,
+    /// so there's no in-flight rollback to offer.
+    AttributeChange,
 }
 
 impl RollbackSupport {
@@ -152,6 +168,10 @@ pub enum ProgressAxis {
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, specta::Type)]
 #[serde(rename_all = "snake_case")]
 pub enum WriteOperationPhase {
+    /// Checking the top-level sources once before any work (`preflight.rs`): each
+    /// one's existence, kind, device, and Locked flags. `files_done` / `files_total`
+    /// count the sources checked of all of them; no bytes.
+    Preparing,
     /// Scanning source files to calculate total size
     Scanning,
     /// Copying files (for copy and cross-filesystem move)
@@ -179,6 +199,14 @@ pub enum WriteOperationPhase {
     /// piece…" so the bar doesn't sit frozen at 100% pretending the work is
     /// done. See `transfer/CLAUDE.md` § "Durability".
     Flushing,
+    /// The one volume call of an instant op (a rename, a new folder, a new
+    /// file). Only ever on the events that say it's waiting for its volume to
+    /// come back, and that the wait is over (`instant_outage.rs`). Both totals
+    /// are zero: there's nothing to count.
+    InstantChange,
+    /// Changing items' attributes. `files_done` / `files_total` count ITEMS,
+    /// folders included; both byte counts are zero.
+    ChangingAttributes,
 }
 
 /// Lifecycle status of a managed operation, as shown in the queue window.
@@ -629,6 +657,12 @@ pub struct WriteOperationConfig {
     /// out of its destination. See `cmdr_fs::os_junk_files`.
     #[serde(default)]
     pub os_junk_files: cmdr_fs::os_junk_files::OsJunkFiles,
+    /// Trash only: whether a cloud-drive item every in-process route refused may go
+    /// through Finder (`delete/trash/platform/macos/finder.rs`). On from the person's
+    /// "Ask Finder to delete" click, or their "Always do this" setting; off for
+    /// everything else, so macOS's one-time automation prompt never comes as a surprise.
+    #[serde(default)]
+    pub ask_finder_to_trash: bool,
 }
 
 impl Default for WriteOperationConfig {
@@ -644,6 +678,7 @@ impl Default for WriteOperationConfig {
             space_shortfall: SpaceShortfall::Refuse,
             source_kinds: None,
             os_junk_files: cmdr_fs::os_junk_files::OsJunkFiles::Include,
+            ask_finder_to_trash: false,
         }
     }
 }
@@ -659,91 +694,6 @@ fn default_progress_interval() -> u64 {
 
 fn default_max_conflicts_to_show() -> usize {
     100
-}
-
-// ============================================================================
-// Scan preview results
-// ============================================================================
-
-/// Which dialog a scan preview walks for, which decides what the walk keeps
-/// beyond its totals.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub enum ScanPreviewPurpose {
-    /// A copy or a move: the walk also builds the transfer's live tree
-    /// (`transfer_tree/`), so the operation that consumes the preview has it
-    /// from its first moment.
-    Transfer,
-    /// A compress: the local walk samples a compressed-size estimate. The tree
-    /// comes from the compress plan instead.
-    Compress,
-    /// A delete or a trash: totals only. ❌ Never a tree, which only transfers
-    /// show.
-    Delete,
-}
-
-/// Result of starting a scan preview.
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-#[allow(
-    missing_docs,
-    reason = "a wire type: every `///` here reaches `bindings.ts` as JSDoc, so its fields and variants stay as they ship"
-)]
-pub struct ScanPreviewStartResult {
-    pub preview_id: String,
-}
-
-/// Why a scan preview wouldn't start. Nothing is walked and no preview exists.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(tag = "type", rename_all = "snake_case", rename_all_fields = "camelCase")]
-#[allow(
-    missing_docs,
-    reason = "a wire type: every `///` here reaches `bindings.ts` as JSDoc, so its fields and variants stay as they ship"
-)]
-pub enum ScanPreviewRefusal {
-    /// No volume answers for the source's (non-local) volume id: a phone that was
-    /// unplugged, or one listed but not connected, typically under a
-    /// search-results pane still showing its files. Walking the path on the Mac
-    /// instead is what this exists to stop: it can only fail, and the dialog
-    /// would then offer a Retry that never works.
-    SourceNotConnected { volume_id: String },
-    /// A delete or trash preview over the person's own home folder, or a folder
-    /// holding it. The delete itself would refuse the same way
-    /// (`WriteOperationError::HomeFolder`), so the dialog shows why and offers no
-    /// Delete button, and nothing sizes up the whole disk first.
-    HomeFolder { path: String, relation: HomeFolderRelation },
-}
-
-/// Cached scan-preview totals, returned by `check_scan_preview_status` when the
-/// scan has already completed. Lets the FE recover from a race where events
-/// fired between IPC dispatch and listener registration (the watcher-backed
-/// oracle can finish a scan in ~5 ms, so the FE sometimes registers its
-/// listeners too late and never sees the progress/complete events).
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-#[allow(
-    missing_docs,
-    reason = "a wire type: every `///` here reaches `bindings.ts` as JSDoc, so its fields and variants stay as they ship"
-)]
-pub struct ScanPreviewTotals {
-    pub files_total: usize,
-    pub dirs_total: usize,
-    pub bytes_total: u64,
-    /// `du`-equivalent source footprint (hardlinks counted once). See
-    /// `ScanPreviewCompleteEvent::dedup_bytes_total`.
-    pub dedup_bytes_total: u64,
-    /// Estimated compressed size, mirroring
-    /// `ScanPreviewCompleteEvent::estimated_compressed_bytes`, so the recovery
-    /// path (`check_scan_preview_status`) hydrates the estimate too when the FE
-    /// missed the complete event. `None` for non-compress or remote scans.
-    #[serde(default)]
-    pub estimated_compressed_bytes: Option<CompressedSizeEstimate>,
-    /// Mirrors `ScanPreviewCompleteEvent::name_portability`.
-    #[serde(default)]
-    pub name_portability: Option<NamePortabilityTally>,
-    /// Mirrors `ScanPreviewCompleteEvent::unknown_length_files`.
-    #[serde(default)]
-    pub unknown_length_files: usize,
 }
 
 /// The names a transfer's scan found that Windows can't use as they are, per

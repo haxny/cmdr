@@ -139,6 +139,9 @@ export const appAnswers = {
     nameLimit: { max: 255, unit: 'bytes' },
     pathLimit: null,
   }),
+  // The demo's one volume is one in-memory filesystem: a move within it renames in place,
+  // so the Move dialog skips the scan preview, as the desktop does on one disk.
+  localMoveIsRename: on,
   getIsolatedStorePath: none,
   whatsNewDevOverride: none,
   // The viewer window's native-menu plumbing: a panel has no native menu to sync.
@@ -195,6 +198,8 @@ export const appAnswers = {
   getLaunchDayCount: () => 1,
   getRevealHandlerState: () => ({ state: { kind: 'notRegistered' }, blockedBy: null }),
   getDockPinState: () => ({ kind: 'alreadyPinned' }),
+  // A page can't switch the visitor's keyboard; `unknown` keeps the F-keys offer quiet.
+  getFunctionKeyMode: () => 'unknown',
   getFinderExtensionStatus: none,
   getCliCommandStatus: none,
   getWhatsNew: empty,

@@ -11,6 +11,7 @@
         CopyPathBetweenPanesArgs,
         FilePaneAPI,
         OpenDeleteDialogArgs,
+        OpenChangeAttributesDialogArgs,
         OpenNamingDialogArgs,
         OpenTransferDialogArgs,
         StartRenameOptions,
@@ -43,6 +44,7 @@
     import TabBar from '../tabs/TabBar.svelte'
     import TabDragOverlay from '../tabs/TabDragOverlay.svelte'
     import { createTabDragController } from '../tabs/tab-drag-controller.svelte'
+    import { openLocationInNewTab, type FolderTabRequest } from '../tabs/open-folder-in-tab'
     import {
         getActiveTab,
         getAllTabs,
@@ -100,6 +102,7 @@
     import type { RenameAsMoveRequest } from '../rename/rename-flow.svelte'
     import { createClipboardOperations } from './file-operations/clipboard-operations'
     import { createFileOperationCommands } from './file-operations/file-operation-commands'
+    import { createPendingPressKeys } from './file-operations/pending-press-keys'
     import { createPaneCommands, type MultiRenameSelection, type TagsTarget } from './pane-commands'
     import type { SelectedPathsRead } from '../selection/selected-paths-read'
     import type { SelectionAttachmentsRead } from '../selection/selection-attachments-read'
@@ -112,7 +115,7 @@
     import { createEdgeFlowHandlers } from './navigate/edge-flow-handlers'
     import { createPaneMirror } from './pane-mirror'
     import type { SmbHandOff } from '#lib/servers/open-sign-in.js'
-    import type { NfsMountSource } from '#lib/ipc/bindings.js'
+    import type { AttributeChangeRequest, NfsMountSource } from '#lib/ipc/bindings.js'
     import { connectThroughServers } from '../network/nfs-mount-refusal'
     import { createKeyDispatch } from './input/key-dispatch'
     import {
@@ -299,7 +302,9 @@
     }
 
     const clipboardOps = createClipboardOperations(paneAccess, dialogs)
-    const fileOps = createFileOperationCommands(paneAccess, dialogs)
+    // F5/F6 holds the Enter or Escape typed while it waits; the key dispatch below feeds it.
+    const pendingPressKeys = createPendingPressKeys()
+    const fileOps = createFileOperationCommands(paneAccess, dialogs, pendingPressKeys)
     const paneCommands = createPaneCommands(paneAccess, dialogs)
     const sortOps = createSortOperations({
         getPaneRef,
@@ -351,6 +356,7 @@
         getPaneRef,
         getFocusedPane: () => focusedPane,
         getContainerElement: () => containerElement,
+        pendingPressKeys,
     })
 
     // "Copy path from <source> to <target> pane": mirror location + network state
@@ -868,6 +874,11 @@
         await fileOps.openDeleteDialog(args)
     }
 
+    /** Opens the Change attributes dialog for a pane's selection or cursor item. */
+    export async function openChangeAttributesDialog(args: OpenChangeAttributesDialogArgs) {
+        await fileOps.openChangeAttributesDialog(args)
+    }
+
     // Focus the pane once, after initialization, so keyboard events work. Untracked: a `.focus()`
     // runs focus handlers synchronously, and whatever `$state` they read (the menu bar's `active`)
     // would re-run this later and pull focus out of a text field (#1464).
@@ -1072,6 +1083,11 @@
     // noinspection JSUnusedGlobalSymbols -- Used dynamically by the `nav.openInDefaultApp` handler
     export async function openItemUnderCursorInDefaultApp(): Promise<void> {
         await paneCommands.openItemUnderCursorInDefaultApp()
+    }
+
+    // noinspection JSUnusedGlobalSymbols -- Used dynamically by the `nav.openInNewTab` handler
+    export async function openFolderUnderCursorInNewTab(): Promise<void> {
+        await paneCommands.openFolderUnderCursorInNewTab()
     }
 
     /**
@@ -1544,6 +1560,7 @@
                             exact,
                         })
                     }}
+                    onOpenInNewTab={(request: FolderTabRequest) => openLocationInNewTab({ pane: paneId, getTabMgr, ...request })}
                     onGoToLocation={(location: Location) => {
                         // A search-results row opening a real entry: `{ location }` routes
                         // itself (cross-volume → switch arm), landing on the entry's real
@@ -1681,6 +1698,7 @@
         dialogs.handleTransferErrorRetry()
     }}
     onTransferErrorCopyAnyway={() => { dialogs.handleTransferErrorCopyAnyway(); }}
+    onTransferErrorAskFinder={() => { dialogs.handleTransferErrorAskFinder(); }}
     onUnlockSubmit={(answer: { password: string; remember: boolean }) => {
         dialogs.handleUnlockSubmit(answer)
     }}
@@ -1710,6 +1728,13 @@
     onTrashInBackground={(previewId: string | null, origin?: ConfirmOrigin) => { dialogs.handleTrashInBackground(previewId, origin); }}
     onDeleteCancel={() => {
         dialogs.handleDeleteCancel()
+    }}
+    attributesDialogProps={dialogs.attributesDialogProps}
+    onAttributesConfirm={(change: AttributeChangeRequest) => {
+        dialogs.handleAttributesConfirm(change)
+    }}
+    onAttributesCancel={() => {
+        dialogs.handleAttributesCancel()
     }}
 />
 

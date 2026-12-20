@@ -1,7 +1,6 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { emit } from '@tauri-apps/api/event'
 import type { TransferOperationType } from '../../types'
-import type { FilePaneAPI } from '../types'
 
 // Stubs and fixtures live in `file-operation-commands.test-harness.ts`, shared
 // with `file-operation-commands.search-results.test.ts`. Every factory below
@@ -16,7 +15,7 @@ vi.mock('#lib/tauri-commands/index.js', async () => {
     DEFAULT_VOLUME_ID: 'root',
     asListingLookupError,
     getFileAt: spies.getFileAt,
-    getSelectionEntries: spies.getSelectionEntries,
+    getDeleteSelection: spies.getDeleteSelection,
     trashRoutingForPaths: spies.trashRoutingForPaths,
     checkHomeFolderGuard: spies.checkHomeFolderGuard,
   }
@@ -82,19 +81,21 @@ vi.mock('#lib/logging/logger.js', async () => {
 })
 
 import { createFileOperationCommands } from './file-operation-commands'
+import { createPendingPressKeys } from './pending-press-keys'
 import {
   spies,
   buildAccess,
   buildDialogs,
   buildPaneRef,
   fileEntry,
+  deleteSelectionOf,
   volume,
   type DialogsStub,
 } from './file-operation-commands.test-harness'
 
 const {
   getFileAt: getFileAtSpy,
-  getSelectionEntries: getSelectionEntriesSpy,
+  getDeleteSelection: getDeleteSelectionSpy,
   openFileViewer: openFileViewerSpy,
   getInitialFolderName: getInitialFolderNameSpy,
   getInitialFileName: getInitialFileNameSpy,
@@ -105,7 +106,11 @@ const {
 } = spies
 
 function create(access: ReturnType<typeof buildAccess>, dialogs: DialogsStub) {
-  return createFileOperationCommands(access, dialogs as unknown as Parameters<typeof createFileOperationCommands>[1])
+  return createFileOperationCommands(
+    access,
+    dialogs as unknown as Parameters<typeof createFileOperationCommands>[1],
+    createPendingPressKeys(),
+  )
 }
 
 beforeEach(() => {
@@ -204,6 +209,50 @@ describe('startRename', () => {
       'This is a read-only volume. Renaming isn’t possible here.',
     )
     expect(startRename).not.toHaveBeenCalled()
+  })
+})
+
+describe('the read-only archive alert, worded by why the archive is read-only', () => {
+  const NESTED_ALERT = [
+    'Archive inside an archive',
+    'Cmdr can’t edit an archive that’s inside another archive. To change it, copy it out to a folder, edit it there, and copy it back.',
+  ]
+  const FORMAT_ALERT = [
+    'Read-only archive',
+    'Cmdr browses and extracts tar and 7z archives, but only zip archives can be edited.',
+  ]
+
+  // Every write action that asks `readOnlyRefusal`: F2, F7, ⇧F4, F8.
+  const actions = {
+    rename: (commands: ReturnType<typeof create>) => {
+      commands.startRename()
+    },
+    'new folder': (commands: ReturnType<typeof create>) => commands.openNewFolderDialog({ initiator: 'user' }),
+    'new file': (commands: ReturnType<typeof create>) => commands.openNewFileDialog({ initiator: 'user' }),
+    delete: (commands: ReturnType<typeof create>) => commands.openDeleteDialog({ permanent: false, initiator: 'user' }),
+  }
+
+  async function alertFor(action: keyof typeof actions, path: string): Promise<[string, string] | undefined> {
+    const access = buildAccess({
+      paneRefs: { left: buildPaneRef({ listingId: 'lst-1', cursorIndex: 1 }) },
+      volumes: [volume()],
+      paths: { left: path },
+    })
+    const dialogs = buildDialogs()
+    await actions[action](create(access, dialogs))
+    return dialogs.showAlert.mock.calls[0] as [string, string] | undefined
+  }
+
+  it.each(Object.keys(actions) as (keyof typeof actions)[])(
+    '%s in a zip inside a zip names the nesting, not the format',
+    async (action) => {
+      expect(await alertFor(action, '/left/outer.zip/inner.zip')).toEqual(NESTED_ALERT)
+      expect(await alertFor(action, '/left/outer.zip/inner.zip/docs')).toEqual(NESTED_ALERT)
+    },
+  )
+
+  it.each(Object.keys(actions) as (keyof typeof actions)[])('%s in a tar names the format', async (action) => {
+    expect(await alertFor(action, '/left/backup.tar/inner')).toEqual(FORMAT_ALERT)
   })
 })
 
@@ -631,18 +680,7 @@ describe('openTransferDialog', () => {
   it('an MCP delete acts on the pane it named, and remembers it past the dialog', async () => {
     const left = buildPaneRef({ listingId: 'lst-left', selectedIndices: [], cursorIndex: 1 })
     const right = buildPaneRef({ listingId: 'lst-right', selectedIndices: [], cursorIndex: 1 })
-    spies.getSelectionEntries.mockResolvedValue([
-      {
-        name: 'a.txt',
-        path: '/right/a.txt',
-        isDirectory: false,
-        isSymlink: false,
-        permissions: 0o644,
-        owner: 'me',
-        group: 'staff',
-        iconId: 'file',
-      },
-    ])
+    spies.getDeleteSelection.mockResolvedValue(deleteSelectionOf([fileEntry({ name: 'a.txt', path: '/right/a.txt' })]))
     const access = buildAccess({ focusedPane: 'left', paneRefs: { left, right }, volumes: [volume()] })
     const dialogs = buildDialogs()
 
@@ -712,79 +750,6 @@ describe('openTransferDialog', () => {
 // F5 / F6 pressed while the pane's rows are still settling (a listing reload, a resort, a
 // watcher diff) used to return silently: the key did nothing. It was the top Linux E2E flake
 // (12 of 17 retry-rescued flakes in 109 CI runs, #557), and for a user it's a dead key.
-describe('openTransferDialog while the source rows settle', () => {
-  it('opens the dialog once the selected rows settle, rather than dropping the press', async () => {
-    buildFromSelectionSpy.mockResolvedValue({ operationType: 'copy' })
-    let ready = false
-    let settle: (value: boolean) => void = () => {}
-    const paneRef = buildPaneRef({
-      listingId: 'lst-1',
-      selectedIndices: [3, 4],
-      isRowStateReady: () => ready,
-      whenRowStateReady: () =>
-        new Promise<boolean>((resolve) => {
-          settle = (value) => {
-            ready = value
-            resolve(value)
-          }
-        }),
-    })
-    const access = buildAccess({ focusedPane: 'left', paneRefs: { left: paneRef }, volumes: [volume()] })
-    const dialogs = buildDialogs()
-
-    const opening = create(access, dialogs).openTransferDialog('copy', { initiator: 'user' })
-    await Promise.resolve()
-    expect(dialogs.showTransfer).not.toHaveBeenCalled()
-
-    settle(true)
-    await opening
-
-    expect(buildFromSelectionSpy).toHaveBeenCalledTimes(1)
-    expect(dialogs.showTransfer).toHaveBeenCalledTimes(1)
-  })
-
-  it('says so with a toast when the rows never settle in time, never a silent no-op', async () => {
-    const paneRef = buildPaneRef({
-      listingId: 'lst-1',
-      selectedIndices: [3, 4],
-      isRowStateReady: () => false,
-      whenRowStateReady: () => Promise.resolve(false),
-      unsettledBy: () => ['asyncWork', 'operation'],
-    })
-    const access = buildAccess({ focusedPane: 'left', paneRefs: { left: paneRef }, volumes: [volume()] })
-    const dialogs = buildDialogs()
-
-    await create(access, dialogs).openTransferDialog('copy', { initiator: 'user' })
-
-    expect(dialogs.showTransfer).not.toHaveBeenCalled()
-    expect(buildFromSelectionSpy).not.toHaveBeenCalled()
-    expect(spies.addToast).toHaveBeenCalledWith(
-      'The list here is still updating, so nothing started. Try again in a moment.',
-      { level: 'info' },
-    )
-    // ERR-VC6Q7: five refusals with an idle backend, and the log couldn't say what held the rows.
-    expect(spies.logInfo).toHaveBeenCalledWith(expect.stringContaining('{heldBy}'), { heldBy: 'asyncWork, operation' })
-  })
-
-  it('rebuilds from the new rows when they move while the dialog is being prepared', async () => {
-    buildFromSelectionSpy.mockResolvedValue({ operationType: 'copy' })
-    // The view generation moves once between reading the selection and showing the dialog.
-    const generations = [0, 1]
-    const paneRef = buildPaneRef({
-      listingId: 'lst-1',
-      selectedIndices: [3, 4],
-      getViewGeneration: () => generations.shift() ?? 1,
-    })
-    const access = buildAccess({ focusedPane: 'left', paneRefs: { left: paneRef }, volumes: [volume()] })
-    const dialogs = buildDialogs()
-
-    await create(access, dialogs).openTransferDialog('copy', { initiator: 'user' })
-
-    expect(buildFromSelectionSpy).toHaveBeenCalledTimes(2)
-    expect(dialogs.showTransfer).toHaveBeenCalledTimes(1)
-  })
-})
-
 describe('openCopyDialog / openMoveDialog', () => {
   it('openCopyDialog delegates with copy semantics', async () => {
     buildFromCursorSpy.mockImplementation((...args: unknown[]) =>
@@ -813,313 +778,14 @@ describe('openCopyDialog / openMoveDialog', () => {
   })
 })
 
-describe('openDeleteDialog', () => {
-  it('bails when the focused pane has no listing id', async () => {
-    const access = buildAccess({ paneRefs: { left: buildPaneRef({ listingId: null }) }, volumes: [volume()] })
-    const dialogs = buildDialogs()
-
-    await create(access, dialogs).openDeleteDialog({ permanent: false, initiator: 'user' })
-
-    expect(dialogs.showDeleteConfirmation).not.toHaveBeenCalled()
-  })
-
-  it('refuses on a read-only volume with the exact alert', async () => {
-    const access = buildAccess({
-      paneRefs: { left: buildPaneRef({ listingId: 'lst-1' }) },
-      volumes: [volume({ mountIsReadOnly: true })],
-    })
-    const dialogs = buildDialogs()
-
-    await create(access, dialogs).openDeleteDialog({ permanent: false, initiator: 'user' })
-
-    expect(dialogs.showAlert).toHaveBeenCalledWith(
-      'Read-only volume',
-      'This is a read-only volume. Deleting files isn’t possible here.',
-    )
-    expect(dialogs.showDeleteConfirmation).not.toHaveBeenCalled()
-  })
-
-  it('opens a PERMANENT delete confirm inside a zip (no trash, archive flag)', async () => {
-    // Deleting an entry inside a zip is permanent: there's no Trash inside an
-    // archive. Even with the trash preselect (F8, `permanent: false`) and a
-    // trash-capable parent drive, the confirm forces permanent, drops trash, and
-    // sets the archive flag so the dialog shows the archive warning.
-    getSelectionEntriesSpy.mockResolvedValue([fileEntry({ name: 'inner.txt' })])
-    const access = buildAccess({
-      paneRefs: { left: buildPaneRef({ listingId: 'lst-1', selectedIndices: [0] }) },
-      volumes: [volume({ supportsTrash: true })],
-      paths: { left: '/left/foo.zip/inner' },
-    })
-    const dialogs = buildDialogs()
-
-    await create(access, dialogs).openDeleteDialog({ permanent: false, initiator: 'user' })
-
-    expect(dialogs.showAlert).not.toHaveBeenCalled()
-    expect(dialogs.showDeleteConfirmation.mock.calls[0][0]).toMatchObject({
-      isPermanent: true,
-      supportsTrash: false,
-      isArchive: true,
-      sourceFolderPath: '/left/foo.zip/inner',
-    })
-  })
-
-  it('deletes the selection (hasSelection branch) and is not flagged as from-cursor', async () => {
-    getSelectionEntriesSpy.mockResolvedValue([fileEntry({ name: 'a.txt' }), fileEntry({ name: 'b.txt' })])
-    const paneRef = buildPaneRef({ listingId: 'lst-1', selectedIndices: [1, 2], hasParent: true })
-    const access = buildAccess({
-      paneRefs: { left: paneRef },
-      volumes: [volume()],
-      paths: { left: '/left/dir' },
-    })
-    const dialogs = buildDialogs()
-
-    await create(access, dialogs).openDeleteDialog({ permanent: true, initiator: 'user' })
-
-    expect(dialogs.showDeleteConfirmation).toHaveBeenCalledTimes(1)
-    expect(dialogs.showDeleteConfirmation.mock.calls[0][0]).toMatchObject({
-      isFromCursor: false,
-      isPermanent: true,
-      sourceFolderPath: '/left/dir',
-      sourceVolumeId: 'root',
-    })
-  })
-
-  it('deletes the cursor item (no-selection branch) flagged as from-cursor', async () => {
-    getSelectionEntriesSpy.mockResolvedValue([fileEntry({ name: 'cur.txt' })])
-    const paneRef = buildPaneRef({ listingId: 'lst-1', selectedIndices: [], cursorIndex: 3 })
-    const access = buildAccess({ paneRefs: { left: paneRef }, volumes: [volume()] })
-    const dialogs = buildDialogs()
-
-    await create(access, dialogs).openDeleteDialog({ permanent: false, initiator: 'user' })
-
-    expect(dialogs.showDeleteConfirmation.mock.calls[0][0]).toMatchObject({ isFromCursor: true })
-  })
-
-  it('looks up supportsTrash from the source volume', async () => {
-    getSelectionEntriesSpy.mockResolvedValue([fileEntry()])
-    const paneRef = buildPaneRef({ listingId: 'lst-1', selectedIndices: [0] })
-    const access = buildAccess({
-      paneRefs: { left: paneRef },
-      volumes: [volume({ supportsTrash: false })],
-    })
-    const dialogs = buildDialogs()
-
-    await create(access, dialogs).openDeleteDialog({ permanent: false, initiator: 'user' })
-
-    expect(dialogs.showDeleteConfirmation.mock.calls[0][0]).toMatchObject({ supportsTrash: false })
-  })
-
-  it('bails when getSelectionEntries throws something other than a listing refusal', async () => {
-    getSelectionEntriesSpy.mockRejectedValue(new Error('boom'))
-    const paneRef = buildPaneRef({ listingId: 'lst-1', selectedIndices: [0] })
-    const access = buildAccess({ paneRefs: { left: paneRef }, volumes: [volume()] })
-    const dialogs = buildDialogs()
-
-    await create(access, dialogs).openDeleteDialog({ permanent: false, initiator: 'user' })
-
-    expect(dialogs.showDeleteConfirmation).not.toHaveBeenCalled()
-  })
-
-  it('a press about one item reads the cursor row alone, whatever is selected', async () => {
-    getSelectionEntriesSpy.mockResolvedValue([fileEntry({ name: 'cur.txt', path: '/left/cur.txt' })])
-    const paneRef = buildPaneRef({ listingId: 'lst-1', selectedIndices: [1, 2], cursorIndex: 4 })
-    const access = buildAccess({ paneRefs: { left: paneRef }, volumes: [volume()] })
-    const dialogs = buildDialogs()
-
-    await create(access, dialogs).openDeleteDialog({ permanent: false, initiator: 'user', cursorPath: '/left/cur.txt' })
-
-    expect(getSelectionEntriesSpy.mock.calls[0][2]).toEqual([4])
-    expect(dialogs.showDeleteConfirmation.mock.calls[0][0]).toMatchObject({
-      sourcePaths: ['/left/cur.txt'],
-      isFromCursor: true,
-    })
-  })
-
-  it('opens nothing when the cursor row is no longer the item the press named', async () => {
-    getSelectionEntriesSpy.mockResolvedValue([fileEntry({ name: 'other.txt', path: '/left/other.txt' })])
-    const paneRef = buildPaneRef({ listingId: 'lst-1', cursorIndex: 4 })
-    const access = buildAccess({ paneRefs: { left: paneRef }, volumes: [volume()] })
-    const dialogs = buildDialogs()
-
-    await create(access, dialogs).openDeleteDialog({ permanent: false, initiator: 'user', cursorPath: '/left/cur.txt' })
-
-    expect(dialogs.showDeleteConfirmation).not.toHaveBeenCalled()
-  })
-
-  it('bails when all fetched entries are the parent ".." entry', async () => {
-    getSelectionEntriesSpy.mockResolvedValue([fileEntry({ name: '..' })])
-    const paneRef = buildPaneRef({ listingId: 'lst-1', selectedIndices: [0] })
-    const access = buildAccess({ paneRefs: { left: paneRef }, volumes: [volume()] })
-    const dialogs = buildDialogs()
-
-    await create(access, dialogs).openDeleteDialog({ permanent: false, initiator: 'user' })
-
-    expect(dialogs.showDeleteConfirmation).not.toHaveBeenCalled()
-  })
-})
-
-/** A watcher insert above the selection, landing between the pane applying its
- *  rows and F8: the old row numbers now name the neighbor (`moved-listing.test-fixtures.ts`). */
-describe('openDeleteDialog when the rows moved under the press', () => {
-  afterEach(() => {
-    vi.useRealTimers()
-  })
-
-  async function pressDelete(options: { onSelection: boolean; catchesUp: boolean }) {
-    const moved = await import('../listing/moved-listing.test-fixtures')
-    const pane = moved.createMovedPane({ onSelection: options.onSelection })
-    getSelectionEntriesSpy.mockImplementation(
-      options.catchesUp ? moved.catchingUpAfterRefusal(pane, moved.selectionEntries) : moved.selectionEntries,
-    )
-    const paneRef = { ...buildPaneRef({ listingId: moved.MOVED_LISTING_ID }), ...pane } as unknown as FilePaneAPI
-    const access = buildAccess({ paneRefs: { left: paneRef }, volumes: [volume()] })
-    const dialogs = buildDialogs()
-    await create(access, dialogs).openDeleteDialog({ permanent: true, initiator: 'user' })
-    return { dialogs, moved }
-  }
-
-  it.each([true, false])(
-    'waits for the pane to apply the diff and offers the file it picked (selection: %s)',
-    async (onSelection) => {
-      const { dialogs, moved } = await pressDelete({ onSelection, catchesUp: true })
-
-      expect(dialogs.showDeleteConfirmation).toHaveBeenCalledTimes(1)
-      expect(dialogs.showDeleteConfirmation.mock.calls[0][0]).toMatchObject({ sourcePaths: [moved.SELECTED_PATH] })
-      expect(spies.addToast).not.toHaveBeenCalled()
-    },
-  )
-
-  it('refuses with the toast once the rows never settle within the budget', async () => {
-    vi.useFakeTimers()
-    const pressed = pressDelete({ onSelection: true, catchesUp: false })
-    await vi.advanceTimersByTimeAsync(3_500)
-    const { dialogs } = await pressed
-
-    expect(dialogs.showDeleteConfirmation).not.toHaveBeenCalled()
-    expect(spies.addToast).toHaveBeenCalledWith(
-      'The list here is still updating, so nothing started. Try again in a moment.',
-      { level: 'info' },
-    )
-  })
-})
-
-/** Online-only content in a cloud-storage folder can't reach the Trash without
- *  being downloaded first, so F8 there runs the permanent delete instead. The
- *  backend decides (`cloud_trash.rs`); this is how the answer reaches the dialog. */
-describe('openDeleteDialog in a cloud-storage folder', () => {
-  const cloudEntry = (name: string) => fileEntry({ name, path: `/Users/x/Library/CloudStorage/Dropbox/Work/${name}` })
-
-  function cloudAccess() {
-    return buildAccess({
-      paneRefs: { left: buildPaneRef({ listingId: 'lst-1', selectedIndices: [0, 1] }) },
-      volumes: [volume({ supportsTrash: true })],
-      paths: { left: '/Users/x/Library/CloudStorage/Dropbox/Work' },
-    })
-  }
-
-  beforeEach(() => {
-    getSelectionEntriesSpy.mockResolvedValue([cloudEntry('a.pkg'), cloudEntry('b.pkg')])
-  })
-
-  it('turns F8 into the permanent delete, and says why', async () => {
-    trashRoutingSpy.mockResolvedValue({ routing: 'permanentDeleteAllOnlineOnly', folderMayHoldOnlineOnly: false })
-    const dialogs = buildDialogs()
-
-    await create(cloudAccess(), dialogs).openDeleteDialog({ permanent: false, initiator: 'user' })
-
-    expect(trashRoutingSpy).toHaveBeenCalledWith([
-      '/Users/x/Library/CloudStorage/Dropbox/Work/a.pkg',
-      '/Users/x/Library/CloudStorage/Dropbox/Work/b.pkg',
-    ])
-    expect(dialogs.showDeleteConfirmation.mock.calls[0][0]).toMatchObject({
-      isPermanent: true,
-      supportsTrash: false,
-      cloudOnlineOnly: 'all',
-    })
-  })
-
-  /** Shift+F8 was already permanent, but the in-dialog switch back to trash would
-   *  hit the same refusal, so the trash stays off here too. */
-  it('keeps the trash switch away from a Shift+F8 dialog too', async () => {
-    trashRoutingSpy.mockResolvedValue({ routing: 'permanentDeleteAllOnlineOnly', folderMayHoldOnlineOnly: false })
-    const dialogs = buildDialogs()
-
-    await create(cloudAccess(), dialogs).openDeleteDialog({ permanent: true, initiator: 'user' })
-
-    expect(dialogs.showDeleteConfirmation.mock.calls[0][0]).toMatchObject({
-      isPermanent: true,
-      supportsTrash: false,
-      cloudOnlineOnly: 'all',
-    })
-  })
-
-  /** The banner's two wordings differ in what they can offer as a way out, so the
-   *  routing variant has to reach the dialog rather than collapsing to a boolean. */
-  it('tells the dialog when only part of the selection is online-only', async () => {
-    trashRoutingSpy.mockResolvedValue({ routing: 'permanentDeleteMixedOnlineOnly', folderMayHoldOnlineOnly: false })
-    const dialogs = buildDialogs()
-
-    await create(cloudAccess(), dialogs).openDeleteDialog({ permanent: false, initiator: 'user' })
-
-    expect(dialogs.showDeleteConfirmation.mock.calls[0][0]).toMatchObject({
-      isPermanent: true,
-      supportsTrash: false,
-      cloudOnlineOnly: 'mixed',
-    })
-  })
-
-  /** Nothing evicted anywhere in the selection: the backend says `trash` and
-   *  nothing about the dialog changes. */
-  it('leaves everything else on the trash', async () => {
-    trashRoutingSpy.mockResolvedValue({ routing: 'trash', folderMayHoldOnlineOnly: false })
-    const dialogs = buildDialogs()
-
-    await create(cloudAccess(), dialogs).openDeleteDialog({ permanent: false, initiator: 'user' })
-
-    expect(dialogs.showDeleteConfirmation.mock.calls[0][0]).toMatchObject({
-      isPermanent: false,
-      supportsTrash: true,
-      cloudOnlineOnly: null,
-    })
-  })
-
-  /** A selected FOLDER can't carry the flag itself, so the backend says "not yet"
-   *  and the dialog's own scan walk finishes the answer. The dialog needs to know
-   *  to wait, so the flag has to reach it. */
-  it('forwards the unfinished answer for a folder, so the dialog waits on its walk', async () => {
-    trashRoutingSpy.mockResolvedValue({ routing: 'trash', folderMayHoldOnlineOnly: true })
-    const dialogs = buildDialogs()
-
-    await create(cloudAccess(), dialogs).openDeleteDialog({ permanent: false, initiator: 'user' })
-
-    expect(dialogs.showDeleteConfirmation.mock.calls[0][0]).toMatchObject({
-      isPermanent: false,
-      supportsTrash: true,
-      cloudOnlineOnly: null,
-      cloudFolderMayHoldOnlineOnly: true,
-    })
-  })
-
-  it('keeps the trash when the question itself fails', async () => {
-    trashRoutingSpy.mockRejectedValue(new Error('IPC gone'))
-    const dialogs = buildDialogs()
-
-    await create(cloudAccess(), dialogs).openDeleteDialog({ permanent: false, initiator: 'user' })
-
-    expect(dialogs.showDeleteConfirmation.mock.calls[0][0]).toMatchObject({
-      isPermanent: false,
-      supportsTrash: true,
-      cloudOnlineOnly: null,
-    })
-  })
-})
-
 describe('the home-folder guard, asked before any confirm UI', () => {
   const homeRefusal = (action: string) => ({ type: 'home_folder', path: '/Users/me', relation: 'isHome', action })
 
   it('refuses a delete of the home folder in place of its dialog', async () => {
     homeGuardSpy.mockResolvedValue(homeRefusal('delete'))
-    getSelectionEntriesSpy.mockResolvedValue([fileEntry({ name: 'me', path: '/Users/me', isDirectory: true })])
+    getDeleteSelectionSpy.mockResolvedValue(
+      deleteSelectionOf([fileEntry({ name: 'me', path: '/Users/me', isDirectory: true })]),
+    )
     const access = buildAccess({
       paneRefs: { left: buildPaneRef({ listingId: 'lst-1', selectedIndices: [0] }) },
       volumes: [volume()],
@@ -1135,7 +801,9 @@ describe('the home-folder guard, asked before any confirm UI', () => {
 
   it('answers an MCP delete with a typed refusal and opens nothing', async () => {
     homeGuardSpy.mockResolvedValue(homeRefusal('delete'))
-    getSelectionEntriesSpy.mockResolvedValue([fileEntry({ name: 'me', path: '/Users/me', isDirectory: true })])
+    getDeleteSelectionSpy.mockResolvedValue(
+      deleteSelectionOf([fileEntry({ name: 'me', path: '/Users/me', isDirectory: true })]),
+    )
     const access = buildAccess({
       paneRefs: { left: buildPaneRef({ listingId: 'lst-1', selectedIndices: [0] }) },
       volumes: [volume()],
@@ -1154,7 +822,13 @@ describe('the home-folder guard, asked before any confirm UI', () => {
 
   it('refuses a move of the home folder in place of its dialog', async () => {
     homeGuardSpy.mockResolvedValue(homeRefusal('move'))
-    buildFromCursorSpy.mockResolvedValue({ operationType: 'move', sourcePaths: ['/Users/me'], sourceVolumeId: 'root' })
+    buildFromCursorSpy.mockResolvedValue({
+      operationType: 'move',
+      sourcePaths: ['/Users/me'],
+      sourceVolumeId: 'root',
+      fileCount: 0,
+      folderCount: 1,
+    })
     const access = buildAccess({ focusedPane: 'left', volumes: [volume()] })
     const dialogs = buildDialogs()
 
@@ -1163,6 +837,38 @@ describe('the home-folder guard, asked before any confirm UI', () => {
     expect(homeGuardSpy).toHaveBeenCalledWith(['/Users/me'], 'root', 'move')
     expect(dialogs.showTransfer).not.toHaveBeenCalled()
     expect(dialogs.showHomeFolderRefusal).toHaveBeenCalledWith('move', homeRefusal('move'))
+  })
+
+  /** #1948: a file is never the home folder, and 200,000 of them cost seconds to ask about. */
+  it('never asks about a move of files alone', async () => {
+    buildFromCursorSpy.mockResolvedValue({
+      operationType: 'move',
+      sourcePaths: ['/Users/me/a.txt'],
+      sourceVolumeId: 'root',
+      fileCount: 1,
+      folderCount: 0,
+    })
+    const access = buildAccess({ focusedPane: 'left', volumes: [volume()] })
+    const dialogs = buildDialogs()
+
+    await create(access, dialogs).openMoveDialog({ initiator: 'user' })
+
+    expect(homeGuardSpy).not.toHaveBeenCalled()
+    expect(dialogs.showTransfer).toHaveBeenCalledTimes(1)
+  })
+
+  it('never asks about a delete of files alone', async () => {
+    getDeleteSelectionSpy.mockResolvedValue(deleteSelectionOf([fileEntry({ name: 'a.txt', path: '/Users/me/a.txt' })]))
+    const access = buildAccess({
+      paneRefs: { left: buildPaneRef({ listingId: 'lst-1', selectedIndices: [0] }) },
+      volumes: [volume()],
+    })
+    const dialogs = buildDialogs()
+
+    await create(access, dialogs).openDeleteDialog({ permanent: false, initiator: 'user' })
+
+    expect(homeGuardSpy).not.toHaveBeenCalled()
+    expect(dialogs.showDeleteConfirmation).toHaveBeenCalledTimes(1)
   })
 
   it('never asks about a copy, which leaves the home folder where it is', async () => {

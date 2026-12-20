@@ -258,10 +258,10 @@ pub struct MenuContext {
     /// `open-with:<bundle-id>` item. On Windows the key and the path are both the Shell
     /// handler's id, filled by the page's menu (`menu/page_slots/`).
     pub open_with_apps: HashMap<String, PathBuf>,
-    /// The File Provider actions the most recent file context menu offered, which an
-    /// `fp-action:<index>` click indexes into. Set when the menu is built.
+    /// What the most recent file context menu's other clicks resolve through: its File
+    /// Provider actions and its "Send to" apps (`context_menu_facts::ClickTargets`).
     #[cfg(target_os = "macos")]
-    pub file_provider_offer: Option<crate::file_system::file_provider_actions::ProviderOffer>,
+    pub macos: context_menu_facts::ClickTargets,
     /// The focused pane's `listing_id` at the time the menu was shown, so a
     /// `tag-color:N` click can refresh that listing's cache after writing tags, and
     /// an "Open with" click can ask the listing's volume whether other apps can open
@@ -370,13 +370,14 @@ pub struct MenuState<R: Runtime> {
     /// is never the guard: the refusals in `tools/actions`, `pane/file-operations/operation-start-gate.ts`,
     /// and `pane/dialogs/dialog-state.svelte.ts` are.
     pub file_operations_blocked: AtomicBool,
-    /// Whether the FOCUSED PANE sits somewhere a shell can `cd` into, deciding
-    /// "Open terminal here". Pushed by the frontend
-    /// (`lib/open-terminal/menu-gate.svelte.ts`), its only writer. Stored for the
-    /// same reason as `file_operations_blocked`: `set_menu_context` enables every
-    /// explorer item, so the verdict has to be re-appliable after a focus round-trip
-    /// or a menu-bar rebuild. Starts `true`, matching the item as it's built.
-    pub open_terminal_here_enabled: AtomicBool,
+    /// The frontend commands that mean nothing where the FOCUSED PANE is (its volume or place):
+    /// "Open terminal here" on a phone, "Change attributes" on a drive that keeps no permissions.
+    /// Pushed by `set_commands_unavailable_here`, whose only writer is
+    /// `lib/file-explorer/pane/volume/focused-pane-availability.svelte.ts`. Stored for the same
+    /// reason as `file_operations_blocked`: `set_menu_context` enables every explorer item, so the
+    /// verdict has to be re-appliable after a focus round-trip or a menu-bar rebuild. Starts empty,
+    /// matching the items as they're built.
+    pub commands_unavailable_here: Mutex<HashSet<String>>,
     /// Per-pane submenus that hold the Full/Brief CheckMenuItems. The View submenu
     /// itself just nests these two (`Left pane >` and `Right pane >`).
     /// Each pane's Full item is at position 0, Brief at position 1.
@@ -396,7 +397,7 @@ pub struct MenuState<R: Runtime> {
     /// Pin/unpin tab menu item (label toggles based on active tab state)
     pub pin_tab: Mutex<Option<MenuItem<R>>>,
     /// Whether the focused pane's closed-tab stack has entries, deciding "Reopen closed tab". Pushed by
-    /// `set_reopen_closed_tab_enabled`, and stored for the same reason as `open_terminal_here_enabled`: every
+    /// `set_reopen_closed_tab_enabled`, and stored for the same reason as `commands_unavailable_here`: every
     /// item's enabled state is recomputed from all its inputs at once. Starts `false`, matching the item as
     /// it's built.
     pub reopen_closed_tab_enabled: AtomicBool,
@@ -532,7 +533,7 @@ impl<R: Runtime> Default for MenuState<R> {
             explorer_menu_active: AtomicBool::new(true),
             tags_window_active: AtomicBool::new(false),
             file_operations_blocked: AtomicBool::new(false),
-            open_terminal_here_enabled: AtomicBool::new(true),
+            commands_unavailable_here: Mutex::new(HashSet::new()),
             view_left_pane_submenu: Mutex::new(None),
             view_right_pane_submenu: Mutex::new(None),
             view_mode_active_pane: Mutex::new("left".to_string()),

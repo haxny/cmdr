@@ -98,7 +98,9 @@ impl MissingSource {
             | WriteOperationType::Tag
             | WriteOperationType::ArchiveEdit
             | WriteOperationType::Compress
-            | WriteOperationType::Sync => Self::Fails,
+            | WriteOperationType::Sync
+            // It changes the sources themselves, so one that's gone has nothing to change.
+            | WriteOperationType::Attributes => Self::Fails,
         }
     }
 }
@@ -131,6 +133,9 @@ pub(super) async fn await_claimed_preview(
     let previews = engine.stores().previews();
 
     let outcome = tokio::select! {
+        // Cancel first: a cancel and a finished walk both ready is a cancel, ❌ never a
+        // coin flip that starts the work the person just stopped (#1952).
+        biased;
         // A cancel while the operation waits: stop the walk it was waiting on
         // rather than letting it finish for nobody.
         () = state.backend_cancel.cancelled() => ScanOutcome::Cancelled,

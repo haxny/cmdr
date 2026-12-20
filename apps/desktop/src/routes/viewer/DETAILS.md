@@ -18,6 +18,10 @@ Per-file inventory for the route. Locate symbols via `codegraph_search`; this is
   macOS's shared native bar follows the same state through the `viewer_set_*` pushes.
 - **`ViewerRow.svelte`**: one rendered ROW: the gutter number (only where a line starts), the text split into
   search-highlight and selection spans, and the continuation marker. See § "Rows, not lines".
+- **`viewer-byte-search.svelte.ts`**: the Hex and Binary views' byte search (start/poll/cancel/step over offsets), its
+  fields mirroring `viewer-search`'s so one `ViewerSearchBar` draws either (`kind` tells them apart);
+  `byte-query-problem.ts` words its typed refusals, `viewer-raw-search-keys.ts` answers its keys, `hex-query-format.ts`
+  spells the hex field as the Hex view does. § "Byte search (Hex and Binary)".
 - **`RawByteView.svelte` / `raw-byte-view.ts`**: bounded raw-byte window, fixed-width binary and hex formatting, and a
   scaled scrollbar for huge files. It takes a reader, not a session, so the compare window's byte pane reuses it.
   `viewer-view-mode.ts` maps the unmodified `1` / `2` / `3` keys.
@@ -69,7 +73,9 @@ Per-file inventory for the route. Locate symbols via `codegraph_search`; this is
 - Links between documents: **`viewer-navigation.svelte.ts`** (`createViewerNavigation`: follow a link, Back / Forward,
   the Go menu's enabled push) over **`viewer-history.ts`** (pure history with scroll positions). See § "Links and
   history".
-- Presentational: **`ViewerToolbar`** (title-bar overlay, owns `data-tauri-drag-region`, disabled-not-hidden in media),
+- Presentational: **`ViewerToolbar`** (title-bar overlay, owns `data-tauri-drag-region`, disabled-not-hidden in media;
+  its "Search" button toggles the current view's find bar, `aria-pressed` while open: it opens it as ⌘F does, for people
+  who don't know the shortcut, and closes it as Escape does, focus back on the view (`toggleFindBar`)),
   **`ViewerStatusBar`** (keeps `user-select: text`), **`ViewerSearchBar`** (the house `FindBar` plus the viewer's
   toggles, counter, Stop, and progress, bound whole to the `createViewerSearch` composable; `FindBar`'s `.search-bar`
   class is what the page's copy handler lets through), **`ViewerCopyDialogs`**, **`EncodingPicker`**,
@@ -272,9 +278,9 @@ single position: the wheel (pixel deltas carry their sub-row remainder) and the 
 keys step it by whole rows, then move the thumb to match, and the echo `scroll` event of that write is ignored. Only a
 user drag of the thumb sets `topRow` from `scrollTop`. Below the cap the browser's native scrolling is already
 row-precise, so the view leaves it alone. The text viewer has the same coarse-thumb limit and doesn't step rows yet. The
-top byte offset survives a Binary ↔ Hex switch. Text search, decoded selection, encoding, word wrap, and tail controls
-only run in Text mode. Raw rows allow native selection of the currently rendered bytes; the dedicated text
-selection/copy model does not interpret them.
+top byte offset survives a Binary ↔ Hex switch. Decoded selection, encoding, word wrap, and tail controls only run in
+Text mode; Binary and Hex have their own search over the bytes (§ "Byte search (Hex and Binary)"). Raw rows allow native
+selection of the currently rendered bytes; the dedicated text selection/copy model does not interpret them.
 
 - **The image stage's checkerboard needs an explicit `background-repeat: repeat`.** The `ress` reset in `app-reset.css`
   sets `background-repeat: no-repeat` on `*`, so the four 20px hard-stop gradients paint ONCE each in the top-left
@@ -761,6 +767,13 @@ The viewer window opens with `titleBarStyle: 'overlay'` and `trafficLightPositio
 `+page.svelte` reserves 80 px of left padding for the macOS traffic lights and lets the empty space remain draggable via
 `data-tauri-drag-region`. The pickers and indexing status sit on the right; the filename occupies the flexible middle.
 
+The Search and Tail toggles (in that order, Tail in the corner) each show their word plus the live key as a
+`ShortcutChip` in an `aria-hidden` slot, the way `Button`'s `keyHint` does: the visible word is the whole accessible
+name (no `aria-label`, WCAG 2.5.3) and the key rides `aria-keyshortcuts`. The chips always show: the window's 720 px
+minimum width (`VIEWER_MIN_WIDTH` in `open-viewer.ts`, which also widens a narrower saved frame) leaves room for them
+and the non-shrinking pickers group beside the macOS traffic-light gutter. At the old 400 px minimum they overflowed by
+about 60 px (estimated from measured 12 px system-font text widths, 2026-12-15).
+
 The encoding picker fetches its options once via `commands.viewerGetEncodingOptions(sessionId)` on open; the list is
 backend-authoritative (no FE-side encoding catalog). Switching encoding calls `commands.viewerSetEncoding`, clears the
 line cache, and triggers `scroll.fetchVisibleNow()` so the user sees re-decoded lines immediately. If the swap requires
@@ -840,6 +853,35 @@ inspects the message text (per the no-error-string-match rule).
 In regex mode, `getLineMatches` reads spans straight from the backend's authoritative `searchMatches` array instead of
 recomputing them client-side; the regex compile already happened in the backend, and re-running it per line in JS would
 either duplicate work or risk a different result.
+
+### Byte search (Hex and Binary)
+
+⌘F (or the toolbar's search button) in Binary or Hex opens the same `ViewerSearchBar` over `createViewerByteSearch`
+instead of `createViewerSearch`. The query is hex digit pairs (`50 4B 03 04`, the default, the `0x` toggle on) or text,
+which the backend encodes in the session's current encoding (the placeholder names it) and matches as bytes; `Aa` folds
+ASCII letters for text and is hidden for hex (greyed out beside `0x`, it read as the way to switch to text). Keys
+(`viewer-raw-search-keys.ts`, from the page's non-text branch, whatever has focus): `viewer.search` opens, Enter /
+⇧Enter step, `viewer.toggleSearchHex` (`⌘⌥X` / `Alt+X`, fixed) flips hex input, `viewer.toggleSearchCase` flips the
+shared case choice (text only), and Escape stops a running search, then closes the bar, then the window.
+
+- **The hex field reads like the Hex view.** `attachHexQueryFormatting` (`hex-query-format.ts`, wired by
+  `ViewerSearchBar` while hex input is on) rewrites each input upper case, one space between byte pairs, dropping
+  whitespace the person typed, and keeps the caret after the same digit. Backspace just after a separator (Delete just
+  before one) steps over it first, or the field would put the space back and the key would seem dead. A non-hex
+  character stays, so the bar can still name it. A text query is never touched.
+- **The backend answers offsets, the view marks them.** `RawByteView`'s `matches` prop (`RawMatches`: ascending offsets,
+  one length, the current index) is cut per row by `rawMatchOwners`, a binary search, so a row with no match stays one
+  plain string and 100,000 matches cost the same per row as ten. Touched rows render `markRawRow`'s runs as `<mark>`
+  (the text view's highlight tokens); a match's hex run takes the spaces between its own bytes only, so two touching
+  matches still read as two.
+- **Stepping reveals, never recentres an on-screen match.** `revealOffset` (`revealRawTopRow`) leaves the view alone
+  when the match's row already shows, else puts it a third of the way down, and reports the new offset so a Binary ↔ Hex
+  switch keeps it. The first match is revealed as it arrives, as a browser's find does.
+- **A refusal is typed, worded here.** `viewer_byte_search_start` answers `refused` with a `ByteQueryProblem`;
+  `byteQueryProblemMessage` maps the variant to copy (`searchStatus === 'invalidQuery'` + `searchError`, as the text bar
+  shows a bad regex). A generation counter drops the answer of a search the person already typed past.
+- **One search per session, either kind**, in the backend too: Binary ↔ Hex keeps the byte search (offsets don't depend
+  on the row width), and a switch to Text or media closes it, as entering Binary or Hex closes the text one.
 
 ## Scroll-to-match
 
@@ -951,6 +993,13 @@ so the page shows how far it got. Backend half: `apps/desktop/src-tauri/src/file
   (`stoppedResponding`, after 45 s), and it lands as a retryable error.
 - Cancel and Escape call `closeWindow()`, which works mid-pull because `canClose` flips right after mount. The window's
   destruction abandons the backend's pending open, which stops the pull and removes its temp.
+- A cloud-only file's open, or an entry's inside a cloud-only archive, waits for its provider instead (backend:
+  `apps/desktop/src-tauri/src/file_viewer/DETAILS.md` § "A cloud-only file"). `onViewerCloudDownload` sets
+  `pull.cloudDownload(news.download)`, which makes the panel visible after the same second with no bytes, and
+  `PullProgressPanel` names the downloading file (the archive, for an entry) and its provider ("Downloading backup.zip
+  from OneDrive", or "from the cloud") over a `Spinner`, with the size and "Closing this window doesn't stop the
+  download" under it, without a byte line. A pull's progress that arrives later doesn't replace the cloud variant. A
+  pane's `ListingStalledView` says the same download in the same words.
 
 ## Gotchas
 
@@ -960,8 +1009,11 @@ so the page shows how far it got. Backend half: `apps/desktop/src-tauri/src/file
   scroll keys work, through `focusQuietly` (`quiet-focus.ts`). WebKit matches `:focus-visible` on a programmatic focus
   that follows a key press, so the `0`–`3` mode switch painted a window-sized accent ring (#761). The helper marks the
   element `data-quiet-focus` until its next blur and passes `focusVisible: false`; each view's ring rule reads
-  `:focus-visible:not([data-quiet-focus])`, so Tab focus still rings. The image stage only takes Tab or click focus. E2E
-  key presses are synthetic and never trip the heuristic, so Vitest pins this, not Playwright.
+  `:focus-visible:not([data-quiet-focus])`, so Tab focus still rings. The image stage only takes Tab or click focus.
+  Closing a find bar (Escape, its close button, the toolbar's Search) hands focus back the same way: each search's
+  `closeSearch` calls its `focusView` dep while the bar was open, since the removed input leaves focus nowhere and the
+  scroll keys go dead until a click. E2E key presses are synthetic and never trip the heuristic, so Vitest pins this,
+  not Playwright.
 - **`user-select: none` on `.file-content` is deliberate.** The viewer owns its own selection model (above); the
   browser's native selection would render a competing-and-broken one on top of ours that loses its anchor as soon as the
   line scrolls out. `.status-bar` opts back in with `user-select: text` so users can still copy the filename or line

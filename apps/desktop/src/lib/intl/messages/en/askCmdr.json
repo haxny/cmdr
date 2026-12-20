@@ -47,6 +47,14 @@
   "@askCmdr.thinking": {
     "description": "Shown while the assistant is reasoning before it starts replying. Ends with an ellipsis character (…)."
   },
+  "askCmdr.copyMessage.prompt": "Copy your message as Markdown",
+  "@askCmdr.copyMessage.prompt": {
+    "description": "Accessible name and hover hint of a small copy icon button on one of the user's own messages in the Ask Cmdr chat. It copies the message text exactly as the user typed it. Keep \"Markdown\" as is (a text format)."
+  },
+  "askCmdr.copyMessage.reply": "Copy this reply as Markdown",
+  "@askCmdr.copyMessage.reply": {
+    "description": "Accessible name and hover hint of a small copy icon button below one of the AI's replies in the Ask Cmdr chat. It copies the reply's text, without the tool steps. Keep \"Markdown\" as is (a text format)."
+  },
   "askCmdr.stalled": "This is taking longer than usual. You can keep waiting or stop.",
   "@askCmdr.stalled": {
     "description": "Ask Cmdr status shown after 30 seconds with no visible assistant text or tool progress. It reassures the user and points to the existing Stop control; avoid the words error and failed."
@@ -2818,6 +2826,24 @@
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
+  "askCmdr.tool.changeAttributes.doing": "Opening the Change attributes dialog",
+  "@askCmdr.tool.changeAttributes.doing": {
+    "description": "Present-tense label on a tool line in the Ask Cmdr chat rail, shown while the assistant opens the Change attributes dialog (file permissions, macOS Locked and Hidden, Windows file attributes), filled in with a change for the person to confirm. It says “opening” on purpose: nothing has changed yet. “Change attributes” is the dialog’s name, as in the File menu. Pairs with askCmdr.tool.changeAttributes.done.",
+    "screenshot": "ask-cmdr-tools.png",
+    "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
+  },
+  "askCmdr.tool.changeAttributes.done": "Opened the Change attributes dialog",
+  "@askCmdr.tool.changeAttributes.done": {
+    "description": "Past-tense label on the same tool line once that came back. Pairs with askCmdr.tool.changeAttributes.doing; askCmdr.tool.changeAttributes.tried replaces it when it didn’t work.",
+    "screenshot": "ask-cmdr-tools.png",
+    "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
+  },
+  "askCmdr.tool.changeAttributes.tried": "Tried to open the Change attributes dialog",
+  "@askCmdr.tool.changeAttributes.tried": {
+    "description": "Label on the same tool line when that did NOT work (a short reason follows it on the line). It must not claim it happened.",
+    "screenshot": "ask-cmdr-tools.png",
+    "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
+  },
   "askCmdr.tool.compareFolders.doing": "Comparing two folder trees",
   "@askCmdr.tool.compareFolders.doing": {
     "description": "Present-tense label on a tool line in the Ask Cmdr chat rail, shown while the assistant reads two folders, subfolders included, and counts which files exist on one side only, which differ, and which are equal. It only reads: nothing is copied, changed, or deleted. Not the ⇧F2 Compare folders command, which selects differences in the two panes; keep the wording apart from that command. Pairs with askCmdr.tool.compareFolders.done.",
@@ -2827,6 +2853,18 @@
   "askCmdr.tool.compareFolders.done": "Compared two folder trees",
   "@askCmdr.tool.compareFolders.done": {
     "description": "Past-tense label on the same tool line once the comparison came back. Pairs with askCmdr.tool.compareFolders.doing. Not the ⇧F2 Compare folders command.",
+    "screenshot": "ask-cmdr-tools.png",
+    "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
+  },
+  "askCmdr.tool.findCopies.doing": "Checking for exact copies",
+  "@askCmdr.tool.findCopies.doing": {
+    "description": "Present-tense label on a tool line in the Ask Cmdr chat rail, shown while the assistant looks for other files that hold exactly the same bytes as the files it named: it finds files of the same size on the user's drives, then compares their contents byte by byte to prove they're identical. It only reads: nothing is copied, changed, or deleted. \"Copies\" means identical duplicate files, not a copy operation. Pairs with askCmdr.tool.findCopies.done.",
+    "screenshot": "ask-cmdr-tools.png",
+    "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
+  },
+  "askCmdr.tool.findCopies.done": "Checked for exact copies",
+  "@askCmdr.tool.findCopies.done": {
+    "description": "Past-tense label on the same tool line once the check came back. Pairs with askCmdr.tool.findCopies.doing. \"Copies\" means identical duplicate files, not a copy operation.",
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },

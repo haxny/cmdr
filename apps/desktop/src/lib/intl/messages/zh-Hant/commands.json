@@ -468,6 +468,14 @@
   "@commands.navBrowseInside.description": {
     "sourceHash": "c6bd8ad"
   },
+  "commands.navOpenInNewTab.label": "在新分頁中開啟",
+  "@commands.navOpenInNewTab.label": {
+    "sourceHash": "e0af5c0"
+  },
+  "commands.navOpenInNewTab.description": "在新分頁中開啟游標所在的資料夾。用滑鼠中鍵按一下資料夾也一樣，但會在背景開啟。",
+  "@commands.navOpenInNewTab.description": {
+    "sourceHash": "6bb574c"
+  },
   "commands.navOpenInDefaultApp.label": "用 App 開啟",
   "@commands.navOpenInDefaultApp.label": {
     "sourceHash": "7100b12"
@@ -660,6 +668,14 @@
   "@commands.tagsFilter.label": {
     "sourceHash": "29f1004"
   },
+  "commands.fileChangeAttributes.label": "更改屬性⋯",
+  "@commands.fileChangeAttributes.label": {
+    "sourceHash": "c7bcb70"
+  },
+  "commands.fileChangeAttributes.description": "更改所選項目（或游標所在的項目）的權限或屬性，也可以一併更改所選資料夾裡的所有內容",
+  "@commands.fileChangeAttributes.description": {
+    "sourceHash": "97592a4"
+  },
   "commands.fileSynchronizeFolders.label": "同步資料夾⋯",
   "@commands.fileSynchronizeFolders.label": {
     "sourceHash": "6afcd31"
@@ -795,6 +811,10 @@
   "commands.viewerToggleSearchCase.label": "開啟或關閉區分大小寫搜尋",
   "@commands.viewerToggleSearchCase.label": {
     "sourceHash": "f6481cb"
+  },
+  "commands.viewerToggleSearchHex.label": "開啟或關閉十六進位搜尋",
+  "@commands.viewerToggleSearchHex.label": {
+    "sourceHash": "3139c81"
   },
   "commands.searchNewQuery.label": "開始新的搜尋",
   "@commands.searchNewQuery.label": {

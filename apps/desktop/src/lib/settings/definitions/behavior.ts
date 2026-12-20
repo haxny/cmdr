@@ -147,6 +147,20 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     needsCapability: 'finderExtension',
   },
   {
+    // Internal (FE-owned): when the once-ever "use F1, F2, etc. as standard keys in Cmdr?"
+    // offer was made. Same shape and the same cooldown as the three stamps above.
+    id: 'behavior.functionKeysNudgeOfferedAt',
+    kind: 'state',
+    section: ['Behavior', 'Navigation & file ops'],
+    labelKey: 'settings.behavior.functionKeysNudgeOfferedAt.label',
+    descriptionKey: 'settings.behavior.functionKeysNudgeOfferedAt.description',
+    type: 'string',
+    default: '',
+    component: 'text-input',
+    hidden: true,
+    needsCapability: 'standardFunctionKeys',
+  },
+  {
     id: 'fileOperations.allowFileExtensionChanges',
     section: ['Behavior', 'Navigation & file ops'],
     cardKey: 'settings.navigationAndFileOps.card.fileOperations',
@@ -551,6 +565,20 @@ export const behaviorSettings: SettingDefinitionSource[] = [
     keywordsKey: 'settings.behavior.notifications.keepUntilClosed.keywords',
     type: 'boolean',
     default: false,
+    component: 'switch',
+  },
+  {
+    // Read by `planCompletionToasts` (`#lib/file-operations/transfer/transfer-complete-toast.ts`) and the
+    // drag-out bridge: off, a clean copy, move, compress, or delete finishes without a toast. Warnings,
+    // all-skipped outcomes, and anything that needs the person still show.
+    id: 'behavior.notifications.operationDone',
+    section: ['Behavior', 'Notifications'],
+    labelKey: 'settings.behavior.notifications.operationDone.label',
+    descriptionKey: 'settings.behavior.notifications.operationDone.description',
+    cardKey: 'settings.notifications.cardOnScreen',
+    keywordsKey: 'settings.behavior.notifications.operationDone.keywords',
+    type: 'boolean',
+    default: true,
     component: 'switch',
   },
   {

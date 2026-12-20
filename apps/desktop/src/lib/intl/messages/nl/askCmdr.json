@@ -37,6 +37,14 @@
   "@askCmdr.thinking": {
     "sourceHash": "a02f1ce"
   },
+  "askCmdr.copyMessage.prompt": "Kopieer je bericht als Markdown",
+  "@askCmdr.copyMessage.prompt": {
+    "sourceHash": "5f80622"
+  },
+  "askCmdr.copyMessage.reply": "Kopieer dit antwoord als Markdown",
+  "@askCmdr.copyMessage.reply": {
+    "sourceHash": "26b34ef"
+  },
   "askCmdr.stalled": "Dit duurt langer dan gewoonlijk. Je kunt blijven wachten of stoppen.",
   "@askCmdr.stalled": {
     "sourceHash": "c171aab"
@@ -1700,6 +1708,18 @@
   "@askCmdr.tool.compress.tried": {
     "sourceHash": "05ee679"
   },
+  "askCmdr.tool.changeAttributes.doing": "Opent het venster ‘Wijzig kenmerken’",
+  "@askCmdr.tool.changeAttributes.doing": {
+    "sourceHash": "399541d"
+  },
+  "askCmdr.tool.changeAttributes.done": "Venster ‘Wijzig kenmerken’ geopend",
+  "@askCmdr.tool.changeAttributes.done": {
+    "sourceHash": "c7d7a7e"
+  },
+  "askCmdr.tool.changeAttributes.tried": "Probeerde het venster ‘Wijzig kenmerken’ te openen",
+  "@askCmdr.tool.changeAttributes.tried": {
+    "sourceHash": "6c5e472"
+  },
   "askCmdr.tool.compareFolders.doing": "Vergelijkt twee mappen met hun submappen",
   "@askCmdr.tool.compareFolders.doing": {
     "sourceHash": "f8f196a"
@@ -1707,6 +1727,14 @@
   "askCmdr.tool.compareFolders.done": "Twee mappen met hun submappen vergeleken",
   "@askCmdr.tool.compareFolders.done": {
     "sourceHash": "45d5aee"
+  },
+  "askCmdr.tool.findCopies.doing": "Controleert op exacte kopieën",
+  "@askCmdr.tool.findCopies.doing": {
+    "sourceHash": "40876d6"
+  },
+  "askCmdr.tool.findCopies.done": "Op exacte kopieën gecontroleerd",
+  "@askCmdr.tool.findCopies.done": {
+    "sourceHash": "855447d"
   },
   "askCmdr.tool.proposeSync.doing": "Opent het venster ‘Synchroniseer mappen’",
   "@askCmdr.tool.proposeSync.doing": {

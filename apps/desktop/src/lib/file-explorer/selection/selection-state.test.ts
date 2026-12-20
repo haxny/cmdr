@@ -9,6 +9,26 @@ describe('createSelectionState', () => {
     expect(state.getSelectedIndices()).toEqual([])
   })
 
+  describe('setMirrorSelection', () => {
+    it('keeps a range and its exceptions in the all-except shape, in one write', () => {
+      const state = createSelectionState()
+      const before = state.version
+      state.setMirrorSelection({ kind: 'range', start: 1, end: 200_001, except: [7] })
+      expect(state.version).toBe(before + 1)
+      expect(state.selectedIndices.size).toBe(199_999)
+      expect(state.selectedIndices.has(7)).toBe(false)
+      expect(state.selectedIndices.has(8)).toBe(true)
+      // What the next re-sort sends: the same few numbers, not 200k indices.
+      expect(state.getMirrorSelection()).toEqual({ kind: 'range', start: 1, end: 200_001, except: [7] })
+    })
+
+    it('installs rows as exactly those rows', () => {
+      const state = createSelectionState()
+      state.setMirrorSelection({ kind: 'rows', indices: [2, 5] })
+      expect(state.getSelectedIndices()).toEqual([2, 5])
+    })
+  })
+
   describe('toggleAt', () => {
     it('selects an unselected index', () => {
       const state = createSelectionState()
@@ -613,5 +633,81 @@ describe('createSelectionState', () => {
       state.setSelectedIndices([])
       expect(state.selectedIndices.size).toBe(0)
     })
+  })
+})
+
+// #1947: ⌘A at 200k rows took ~4 s because every row was its own reactive write.
+describe('one reactive write per bulk gesture', () => {
+  const N = 200_000
+
+  it('selectAll, invertSelection, deselectAll', () => {
+    const state = createSelectionState()
+    let v = state.version
+    state.selectAll(true, N)
+    expect(state.version).toBe(++v)
+    state.invertSelection(true, N)
+    expect(state.version).toBe(++v)
+    state.invertSelection(true, N)
+    expect(state.version).toBe(++v)
+    state.deselectAll()
+    expect(state.version).toBe(v + 1)
+  })
+
+  it('setSelectedIndices, applyIndices, selectRange, removeIndices', () => {
+    const state = createSelectionState()
+    const all = Array.from({ length: N }, (_, i) => i)
+    let v = state.version
+    state.setSelectedIndices(all)
+    expect(state.version).toBe(++v)
+    state.applyIndices(all, 'remove', false)
+    expect(state.version).toBe(++v)
+    state.selectRange(0, N - 1, false)
+    expect(state.version).toBe(++v)
+    state.removeIndices(all.slice(0, 1000))
+    expect(state.version).toBe(v + 1)
+    expect(state.selectedIndices.size).toBe(N - 1000)
+  })
+
+  it('a Shift+click across the whole folder', () => {
+    const state = createSelectionState()
+    const v = state.version
+    state.handleShiftMouseNavigation(N - 1, 0, false)
+    expect(state.version).toBe(v + 1)
+    expect(state.selectedIndices.size).toBe(N)
+    // Shrinking it back is one write too, and linear (it was quadratic).
+    state.handleShiftMouseNavigation(1, 0, false)
+    expect(state.version).toBe(v + 2)
+    expect(state.getSelectedIndices()).toEqual([0, 1])
+  })
+})
+
+describe('select all at any size', () => {
+  it('is O(1): ten million rows select at once', () => {
+    const state = createSelectionState()
+    state.selectAll(true, 10_000_001)
+    expect(state.selectedIndices.size).toBe(10_000_000)
+    expect(state.isAllSelected(true, 10_000_001)).toBe(true)
+    expect(state.selectedIndices.has(0)).toBe(false)
+  })
+
+  it('reads back ascending, skipping `..` and the skip rows', () => {
+    const state = createSelectionState()
+    state.selectAll(true, 6, new Set([3]))
+    expect(state.getSelectedIndices()).toEqual([1, 2, 4, 5])
+    expect(state.isAllSelected(true, 6)).toBe(false)
+  })
+
+  it('deselecting one row after ⌘A leaves the rest', () => {
+    const state = createSelectionState()
+    state.selectAll(false, 5)
+    state.toggleAt(2, false)
+    expect(state.getSelectedIndices()).toEqual([0, 1, 3, 4])
+    expect(state.isAllSelected(false, 5)).toBe(false)
+  })
+
+  it('inverting an empty selection selects all', () => {
+    const state = createSelectionState()
+    state.invertSelection(true, 4, new Set([2]))
+    expect(state.getSelectedIndices()).toEqual([1, 3])
   })
 })

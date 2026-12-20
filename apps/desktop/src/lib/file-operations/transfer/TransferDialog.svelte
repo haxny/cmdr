@@ -4,6 +4,7 @@
     import { getHomeFolder, getVolumeSpace, DEFAULT_VOLUME_ID, type SpaceInfo } from '#lib/tauri-commands/index.js'
     import type { ConflictResolution, TransferOperationType } from '#lib/file-explorer/types.js'
     import type { ConfirmOptions, TransferConfirmPayload, TransferConfirmer } from '#lib/file-explorer/pane/dialogs/dialog-props.js'
+    import type { QueuedPressKey } from '#lib/file-explorer/pane/file-operations/pending-press-keys.js'
     import { isStillConnecting } from '#lib/adb/device-readiness.js'
     import StartInBackgroundButton from '../StartInBackgroundButton.svelte'
     import { isStartInBackgroundKey, swallowHeldKeyRepeat } from '../start-in-background-key'
@@ -31,6 +32,8 @@
     import { COMPRESS_FORMATS, compressFormatFromPath, withArchiveExtension } from './compress-format'
     import TransferConflictsSection from './TransferConflictsSection.svelte'
     import S3CostLine from '../S3CostLine.svelte'
+    import ScanRateLine from '../ScanRateLine.svelte'
+    import { scanFileTotal } from '../scan-progress'
     import { costRequestFor } from '../s3-cost-line'
     import ModalDialog from '#lib/ui/ModalDialog.svelte'
     import type { ToolInitiator } from '#lib/ui/started-elsewhere-guard.js'
@@ -63,6 +66,7 @@
     } from './transfer-dialog-utils'
     import { getPathValidationError, formatSpaceInfo } from './transfer-dialog-logic'
     import { createTransferScanState } from './transfer-scan-state.svelte'
+    import { createTransferRenameProbe } from './transfer-rename-probe.svelte'
     import { createTransferConflictCheck } from './transfer-conflict-check.svelte'
     import { getVolumes } from '#lib/stores/volume-store.svelte.js'
     import { capabilitiesFor } from '#lib/file-explorer/pane/volume/volume-capabilities.js'
@@ -106,6 +110,11 @@
          * Copy/Move/Compress toggle is gone, and confirm splits the box back.
          */
         newName?: string
+        /**
+         * The Enter or Escape typed while the F5/F6 that opened this waited for its rows
+         * (`pending-press-keys.ts`). Acted on once, as soon as the dialog can take it.
+         */
+        queuedKey?: QueuedPressKey
         onConfirm: (payload: TransferConfirmPayload) => void
         /** Takes this dialog's own confirm for as long as it's mounted, so an MCP
          *  `dialog_confirm` presses the same button a person does. Returns the
@@ -131,6 +140,7 @@
         presetOnConflict,
         startedBy,
         newName,
+        queuedKey,
         onConfirm,
         registerConfirmer,
         onCancel,
@@ -204,9 +214,18 @@
     // Volume space info
     let volumeSpace = $state<SpaceInfo | null>(null)
 
-    // Whether the user confirmed (so we don't cancel the scan on destroy)
+    // Whether a confirm has started (so a second can't, and the scan effects don't restart a walk).
     let confirmed = false
+    // Whether `onConfirm` ran: from then on the operation owns the preview, so teardown and
+    // Cancel leave it alone. Separate from `confirmed` because a confirm awaits the scan's start
+    // first, and Cancel stays live through that wait.
+    let dispatched = false
+    // Whether the person backed out (Cancel, ×, Escape), possibly while a confirm was pending.
+    // A pending confirm that wakes to this dispatches NOTHING: the data-safety line of #1950.
+    let cancelled = false
     let destroyed = false
+    /** Read through a call: an await may have flipped either flag, which TS's narrowing can't see. */
+    const backedOut = (): boolean => cancelled || destroyed
     // Whether a confirm is mid-flight, still awaiting something before it can
     // dispatch. Reactive (unlike `confirmed`) because the confirm button reads it
     // to disable itself and show a spinner: a button that looks live while the
@@ -262,33 +281,37 @@
         getDestroyed: () => destroyed,
     })
 
-    /** A same-volume move: the source and destination are the SAME NON-DEFAULT
-     *  volume (one smb2 share / one MTP device) and the active operation is Move.
-     *  The backend handles this as a server-side rename (instant, zero bytes), so
-     *  the deep recursive scan preview — which exists only to feed a Size bar — is
-     *  pure waste here and used to cost 30–40 s of "Verifying before move…" on a
-     *  NAS. For this case we dispatch immediately and skip the deep scan; the
-     *  cheap top-level conflict check still runs.
-     *
-     *  The DEFAULT_VOLUME_ID exclusion is load-bearing: a local→local move (root →
-     *  root) is NOT a server-side rename. The backend's local move path CONSUMES
-     *  the preview cache via `config.preview_id`, and the dialog's own tallies come
-     *  from the preview — cancelling it both zeroes the counters and forces a BE
-     *  re-scan. So local→local must keep the deep preview running, matching the
-     *  same guard in `TransferProgressDialog`'s `isSameVolumeMove`. Derived from
-     *  what the dialog already knows (no extra prop). */
-    //  Rename mode is never this fast path: its move copies every object (that's
-    //  why the editor sent it here), and the backend consumes the preview the
-    //  dialog's counts come from. Nor is a volume whose renames copy (S3,
-    //  `renamesCanCopy`): its move is billed server-side copying, so it scans for
-    //  the counts and the cost line, and hands that preview to the backend the
-    //  same way rename mode does.
+    // Within the local disk, whether the move renames in place is a filesystem question
+    // (a mount under a folder is another disk), so the backend answers it per destination.
+    const renameProbe = createTransferRenameProbe({
+        getApplies: () => !isRenameMode && sourceVolumeId === DEFAULT_VOLUME_ID && targetVolumeId === DEFAULT_VOLUME_ID,
+        getSourcePaths: () => sourcePaths,
+        getTargetPath: () => targetPath,
+        getDestroyed: () => destroyed,
+    })
+
+    /** A move that renames in place, so the deep scan preview (which exists only to feed
+     *  the Size bar and tallies) is pure waste: the backend's rename reads none. It cost
+     *  30–40 s of "Verifying before move…" on a NAS, and 19 s for 200,000 files on the local
+     *  disk (#1949). For this case we dispatch immediately with no preview; the cheap
+     *  top-level conflict check still runs. Two shapes:
+     *   - One NON-DEFAULT volume (one smb2 share, one MTP device): a server-side rename.
+     *   - The local disk (`root` → `root`) where the backend says every source's folder
+     *     shares the destination's filesystem (`transfer-rename-probe.svelte.ts`). A mount
+     *     under a folder is another filesystem: that move copies, so it keeps the scan.
+     *  Rename mode is never this fast path: its move copies every object (that's why the
+     *  editor sent it here), and the backend consumes the preview the dialog's counts come
+     *  from. Nor is a volume whose renames copy (S3, `renamesCanCopy`): its move is billed
+     *  server-side copying, so it scans for the counts and the cost line, and hands that
+     *  preview to the backend the same way rename mode does. ❌ Not the progress dialog's
+     *  `isSameVolumeMove`, which is about rollback: a local rename keeps real rollback. */
     const isSameVolumeMove = $derived(
         !isRenameMode &&
             activeOperationType === 'move' &&
-            sourceVolumeId !== DEFAULT_VOLUME_ID &&
             sourceVolumeId === targetVolumeId &&
-            !capabilitiesFor(sourceVolumeId).renamesCanCopy,
+            (sourceVolumeId === DEFAULT_VOLUME_ID
+                ? renameProbe.renames
+                : !capabilitiesFor(sourceVolumeId).renamesCanCopy),
     )
 
     function changeOperation(next: string) {
@@ -433,9 +456,8 @@
      *  counter line (no new wire event — this is the existing `scanComplete` /
      *  `isSameVolumeMove` state surfaced to the DOM):
      *   - `done`     → the deep scan finished; the tallies are final.
-     *   - `skipped`  → no deep scan runs (a same-volume move renames server-side,
-     *                  zero bytes), so the tallies legitimately stay at 0 — there's
-     *                  nothing to count.
+     *   - `skipped`  → no deep scan runs (the move renames in place, zero bytes), so
+     *                  the tallies are the selection's own top-level counts, and no size shows.
      *   - `counting` → a scan is in flight (or about to start on mount).
      *   - `unavailable` → the scan stopped without an answer; the tallies are a
      *                  floor, and the notice under them says so. Also a preview
@@ -444,6 +466,10 @@
     const scanState = $derived<'counting' | 'done' | 'skipped' | 'unavailable'>(
         scanComplete ? 'done' : scan.scanFailure || scan.sourceRefusal ? 'unavailable' : isSameVolumeMove ? 'skipped' : 'counting',
     )
+    // A rename walks nothing, so the file and folder tallies are what the person selected (the
+    // pane's top-level counts); the size cell hides, since nothing measured one.
+    const shownFiles = $derived(scanState === 'skipped' ? fileCount : filesFound)
+    const shownDirs = $derived(scanState === 'skipped' ? folderCount : dirsFound)
 
     /** Settle state of the top-level conflict check, exposed as `data-conflict-state`
      *  on the dialog body. The conflicts section renders NOTHING when the check comes
@@ -654,17 +680,27 @@
         // own reads would throw. `../DETAILS.md` § "A dialog's async start can
         // outlive it".
         if (destroyed) return
+        // An Escape typed while the press waited closes this before any scan starts.
+        if (queuedKey === 'Escape') {
+            handleCancel()
+            return
+        }
         pathInputRef?.focus()
         pathInputRef?.select()
 
         // Volume space is loaded by the $effect watching targetVolumeId
 
-        // Start the deep scan preview immediately — UNLESS this is a same-volume
-        // move, where the backend does a server-side rename (zero bytes) and the
-        // recursive byte scan is pure waste (the 30–40 s "Verifying before move…"
-        // this fast path eliminates). The scan factory tracks the promise so
-        // handleConfirm can await it: this ensures previewId is set before
-        // onConfirm fires.
+        // Within the local disk, ask whether the move renames in place BEFORE deciding on
+        // the scan, so a rename never starts a preview it would cancel. One `stat` per
+        // holding folder; a no or a doubt keeps the scan.
+        await renameProbe.checkNow()
+        // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- `onDestroy` sets it during the await
+        if (destroyed) return
+
+        // Start the deep scan preview immediately — UNLESS this is a move that renames
+        // in place (`isSameVolumeMove`), where the recursive byte scan is pure waste.
+        // The scan factory tracks the promise so handleConfirm can await it: this
+        // ensures previewId is set before onConfirm fires.
         scan.start()
 
         // Run the cheap top-level conflict check in parallel with the scan preview
@@ -673,22 +709,34 @@
         if (activeOperationType !== 'compress' && !isRenameMode && !pathError) {
             conflictCheckPromise ??= conflicts.check()
         }
+
+        // An Enter typed while the press waited is the person's confirm: the same road as the
+        // Enter key, once the destination check has answered, so a folder that takes no writes
+        // stops it at the red notice like it would stop a person's Enter.
+        if (queuedKey === 'Enter') {
+            await destExists.whenAnswered()
+            // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- `onDestroy` sets it during the await; TS keeps the narrowing from the check above
+            if (!destroyed) confirmFromUser()
+        }
     })
 
     onDestroy(() => {
         destroyed = true
         unregisterConfirmer?.()
         destExists.cancel()
-        // Free the scan preview unless the user confirmed (then the
+        renameProbe.cancel()
+        conflicts.cancel()
+        // Free the scan preview unless the confirm dispatched (then the
         // TransferProgressDialog / the started op takes over the same scan and
         // consumes the cached result). We call this regardless of `isScanning`:
         // `cancelScanPreview` also evicts the cached `CachedScanResult`, so a
         // dialog dismissed AFTER the scan completed doesn't leak the cache until
-        // quit.
-        if (!confirmed) {
+        // quit. A confirm still pending when the dialog goes sees `destroyed` and
+        // dispatches nothing, so its preview is ours to free too.
+        if (!dispatched) {
             scan.freeAndCleanup()
         } else {
-            // Confirmed: the progress dialog consumes the scan, so only drop our
+            // Dispatched: the progress dialog consumes the scan, so only drop our
             // listeners without cancelling the (still-needed) preview.
             scan.cleanup()
         }
@@ -719,17 +767,22 @@
         // The box's text read back to its address by the backend first (`destination-box.svelte.ts`):
         // an Enter right after a keystroke must send what the person meant, ❌ never the shown text.
         if (!(await box.whenSettled())) return false
-        if (pathError || scan.sourceRefusal || confirmed || compressPasswordBlocksConfirm) return false
+        // Asked afresh for the destination being confirmed: a debounced answer may still
+        // be for the path before the last edit. A no-op (no round trip) off the local disk.
+        await renameProbe.checkNow()
+        if (backedOut() || pathError || scan.sourceRefusal || confirmed || compressPasswordBlocksConfirm) return false
         // Taken NOW: a field edited while the confirm awaits the scan must never unprotect an archive.
         const compressFields = compress.forConfirm(activeOperationType === 'compress')
         confirmed = true
         confirmPending = true
-        // Same-volume move: dispatch IMMEDIATELY. No deep scan ever ran (the
-        // backend renames server-side, zero bytes), so there's nothing to wait
-        // for and no cached preview to consume — pass `previewId = null`, which
-        // the backend reads as "no preview" rather than a miss.
+        // A move that renames in place: dispatch IMMEDIATELY. No deep scan ran (the
+        // backend renames, zero bytes), so there's nothing to wait for and no cached
+        // preview to consume. Pass `previewId = null`, which the backend reads as "no
+        // preview" rather than a miss. Should the move cross filesystems after all (a
+        // source that is itself a mount point), its engine walks for itself.
         if (isSameVolumeMove) {
             scan.cancelPreview()
+            dispatched = true
             confirmTransfer({ previewId: null, startInBackground, confirmRequestId, compressFields })
             return true
         }
@@ -739,10 +792,11 @@
         // preview to claim, fall into the backend's miss case, and re-walk the
         // tree CONCURRENTLY with the preview this dialog already started — the
         // exact contention the wait exists to prevent, and worst on MTP and SMB.
-        // The orphan would also have no owner and nothing to cancel it, because
-        // the `confirmed` guard keeps `handleCancel` away from `freeAndCleanup`,
-        // so its result would sit until a TTL sweep. The IPC only mints an id
-        // and spawns the walk, so it returns promptly even on a wedged share.
+        // The IPC carries every source path, so at 200k files it takes seconds;
+        // Cancel, ×, and Escape stay live meanwhile (`handleCancel`), and a
+        // confirm that wakes to `cancelled` (or a closed dialog) dispatches
+        // nothing. The preview id is the dialog's own, so that Cancel frees it
+        // even before the backend has it (`transfer-scan-state.svelte.ts`).
         // The conflict check does NOT gate a confirm: it's a dest listing that can
         // take minutes on a big remote dir. Nobody reaches `skip` while it's running
         // (the radios only render once it's done, and a remembered or preset one
@@ -750,6 +804,9 @@
         // the backend reads under that one policy, so an MCP `dialog_confirm` naming
         // `skip_all` early costs a little time, never safety.
         await scan.scanStarted
+        // ❌ Never dispatch past this line after a cancel: the preview is freed and the person said no.
+        if (backedOut()) return false
+        dispatched = true
         confirmTransfer({ previewId: scan.previewId, startInBackground, confirmRequestId, compressFields })
         return true
     }
@@ -802,12 +859,16 @@
         return (await handleConfirm(options)) ? 'pressed' : 'notStarted'
     })
 
+    /**
+     * Cancel, ×, and Escape. Live even while a confirm waits for the scan's start (#1950): it
+     * marks the dialog `cancelled`, so the pending confirm dispatches nothing, then frees the
+     * preview and closes. Only once `onConfirm` ran does it do nothing: the operation owns the
+     * preview then, and freeing it would pull the scan from under it.
+     */
     function handleCancel() {
-        // A confirm already committed and is only waiting to dispatch: the pending
-        // `onConfirm` owns the preview now. Freeing it here (Cancel, Escape, or the
-        // dialog's own close path) would cancel the scan out from under that
-        // dispatch, and the progress dialog would open onto a dead preview.
-        if (confirmed) return
+        if (dispatched || cancelled) return
+        cancelled = true
+        confirmPending = false
         // Free the scan preview (cancels an in-flight scan and evicts any cached
         // result). Regardless of `isScanning`, so a dismiss after the scan
         // completed doesn't leak the cache.
@@ -1000,29 +1061,37 @@
 
         <!-- Scan stats (live counting) -->
         <div class="scan-stats type-small" data-scan-state={scanState}>
-            <div class="scan-stat">
-                <span class="scan-value">
-                    {#if unknownLengthFiles > 0}<Trans
-                            key="fileOperations.transferDialog.scanSizeFloor"
-                            params={{ known: bytesFound > 0 ? 'yes' : 'no' }}
-                            snippets={{ size: knownSize }}
-                        />{:else}<Size bytes={bytesFound} />{/if}
-                </span>
-            </div>
-            <span class="scan-divider">/</span>
-            <div class="scan-stat">
-                <span class="scan-value">{formatNumber(filesFound)}</span>
-                <span class="scan-label">{t('fileOperations.transferDialog.scanFile', { count: filesFound })}</span>
+            <!-- A rename measures nothing, so it shows no size: "0 bytes" would be a number nobody measured. -->
+            {#if scanState !== 'skipped'}
+                <div class="scan-stat" data-stat="size">
+                    <span class="scan-value">
+                        {#if unknownLengthFiles > 0}<Trans
+                                key="fileOperations.transferDialog.scanSizeFloor"
+                                params={{ known: bytesFound > 0 ? 'yes' : 'no' }}
+                                snippets={{ size: knownSize }}
+                            />{:else}<Size bytes={bytesFound} />{/if}
+                    </span>
+                </div>
+                <span class="scan-divider">/</span>
+            {/if}
+            <div class="scan-stat" data-stat="files">
+                <span class="scan-value">{formatNumber(shownFiles)}</span>
+                <span class="scan-label">{t('fileOperations.transferDialog.scanFile', { count: shownFiles })}</span>
                 <span class="conflict-check-status">
                     {#if isCheckingConflicts && showConflictSpinner}
-                        <Spinner size="sm" label={tString('fileOperations.transferDialog.checkingConflicts')} />
+                        <span
+                            class="conflict-check-spinner"
+                            use:tooltip={{ text: tString('fileOperations.transferDialog.checkingConflicts') }}
+                        >
+                            <Spinner size="sm" label={tString('fileOperations.transferDialog.checkingConflicts')} />
+                        </span>
                     {/if}
                 </span>
             </div>
             <span class="scan-divider">/</span>
-            <div class="scan-stat">
-                <span class="scan-value">{formatNumber(dirsFound)}</span>
-                <span class="scan-label">{t('fileOperations.transferDialog.scanDir', { count: dirsFound })}</span>
+            <div class="scan-stat" data-stat="folders">
+                <span class="scan-value">{formatNumber(shownDirs)}</span>
+                <span class="scan-label">{t('fileOperations.transferDialog.scanDir', { count: shownDirs })}</span>
             </div>
             {#if isScanning}
                 <span
@@ -1035,6 +1104,14 @@
                 </span>
             {/if}
         </div>
+        {#if isScanning}
+            <ScanRateLine
+                {filesFound}
+                filesPerSecond={scan.filesPerSecond}
+                bytesPerSecond={scan.bytesPerSecond}
+                fileTotal={scanFileTotal({ indexed: scan.expectedFilesTotal, fileCount, folderCount })}
+            />
+        {/if}
         <S3CostLine request={costRequest} />
 
         <!-- The size scan couldn't finish. Said plainly, because the tallies
@@ -1117,10 +1194,9 @@
     </div>
 
     {#snippet footer()}
-        <!-- Cancel goes inert for the same window: the confirm has committed, so a
-             press could only look like it did something (`handleCancel` refuses to
-             free a preview the pending dispatch is about to consume). -->
-        <Button variant="secondary" onclick={handleCancel} disabled={confirmPending}
+        <!-- Cancel stays live while a confirm is pending: backing out then stops the
+             confirm before it dispatches (`handleCancel`). -->
+        <Button variant="secondary" onclick={handleCancel}
             >{tString('fileOperations.button.cancel')}</Button
         >
         <!-- A pending confirm disables and grows a spinner beside the SAME label: the
@@ -1312,6 +1388,10 @@
         width: 12px;
         height: 12px;
         flex: 0 0 auto;
+    }
+
+    .conflict-check-spinner {
+        display: inline-flex;
     }
 
     /* Keeps the pending spinner on the label's baseline row inside the confirm

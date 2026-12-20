@@ -20,6 +20,7 @@ pub mod file_actions;
 pub mod file_compare;
 pub mod file_system;
 pub mod file_viewer;
+pub mod fkey_mode;
 pub mod font_metrics;
 pub mod go_to_path;
 pub mod icons;
@@ -53,6 +54,8 @@ pub mod restricted_paths;
 pub mod search;
 pub mod security_log;
 pub mod selection;
+// "Open with"'s remembered "Send to" apps (`../file_system/send_to/`).
+pub mod send_to;
 pub mod state_recovery;
 // `Cmdr > Services` has no counterpart off macOS, so there's no stub either: the
 // frontend's wrapper no-ops elsewhere (`tauri-commands/app-state.ts`).

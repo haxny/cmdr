@@ -6,12 +6,12 @@ use std::io::{self, Cursor, Read, Seek, SeekFrom};
 use lofty::config::WriteOptions;
 use lofty::tag::TagType;
 
-use crate::read::{read_media, read_media_in};
+use crate::read::{MediaKind, format_of, media_kind, read_media, read_media_in};
 use crate::test_fixtures::{
     CountingReader, at, atom, concat, el, flac_stream, ftyp, info_with_date, m4a_file, mac_seconds, matroska_nanos,
     mp3_frames, music_tag, mvhd_v0, tagged, two_hours_ahead,
 };
-use crate::types::{MediaFacts, ReadError};
+use crate::types::{MediaFacts, ReadError, media_extensions};
 
 fn read(bytes: Vec<u8>, name: &str) -> Result<MediaFacts, ReadError> {
     read_media_in(&mut Cursor::new(bytes), name, &two_hours_ahead)
@@ -106,8 +106,99 @@ fn matroska_and_photos_dispatch_to_their_readers() {
 }
 
 #[test]
+fn a_picture_reads_as_a_photo_exactly_when_the_format_table_says_its_exif_is_read() {
+    for format in cmdr_image_formats::IMAGE_FORMATS {
+        let name = format!("x.{}", format.extension.to_ascii_uppercase());
+        let photo = media_kind(&name) == Some(MediaKind::Photo);
+        assert_eq!(photo, format.exif, "{}", format.extension);
+        assert_eq!(crate::is_media_name(&name), format.exif, "{}", format.extension);
+    }
+}
+
+#[test]
+fn every_media_extension_has_a_reader() {
+    for extension in media_extensions() {
+        assert!(
+            format_of(&format!("x.{extension}")).is_some(),
+            "no reader takes the media extension {extension}"
+        );
+    }
+}
+
+#[test]
+fn a_name_says_which_kind_of_media_it_is() {
+    for (name, kind) in [
+        ("IMG_0001.JPG", Some(MediaKind::Photo)),
+        ("a.heic", Some(MediaKind::Photo)),
+        ("a.CR3", Some(MediaKind::Photo)),
+        ("VID_0001.mp4", Some(MediaKind::Video)),
+        ("a.MOV", Some(MediaKind::Video)),
+        ("a.webm", Some(MediaKind::Video)),
+        ("a.mkv", Some(MediaKind::Video)),
+        ("a.mka", Some(MediaKind::Audio)),
+        ("a.m4a", Some(MediaKind::Audio)),
+        ("a.mp3", Some(MediaKind::Audio)),
+        ("notes.txt", None),
+        (".jpg", None),
+    ] {
+        assert_eq!(media_kind(name), kind, "{name}");
+    }
+    for extension in media_extensions() {
+        assert!(
+            media_kind(&format!("x.{extension}")).is_some(),
+            "{extension} has no kind"
+        );
+    }
+}
+
+#[test]
+fn the_tiff_based_raws_read_as_photos() {
+    for name in [
+        "a.pef", "a.SRW", "a.nrw", "a.rwl", "a.3fr", "a.fff", "a.sr2", "a.srf", "a.gpr", "a.erf", "a.dcr", "a.kdc",
+        "a.mef",
+    ] {
+        let bytes = crate::test_fixtures::exif_tiff(&[exif::Field {
+            tag: exif::Tag::Model,
+            ifd_num: exif::In::PRIMARY,
+            value: exif::Value::Ascii(vec![b"Test Camera".to_vec()]),
+        }]);
+        assert_eq!(
+            read(bytes, name).unwrap().model.as_deref(),
+            Some("Test Camera"),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn an_sr2_or_mef_states_no_size_since_its_size_is_a_thumbnails() {
+    let field = |tag: exif::Tag, value: exif::Value| exif::Field {
+        tag,
+        ifd_num: exif::In::PRIMARY,
+        value,
+    };
+    // An SR2 states its preview's size as `PixelXDimension`; a MEF its
+    // thumbnail's as IFD0's `ImageWidth`. Both name the full image nowhere we read.
+    let bytes = crate::test_fixtures::exif_tiff(&[
+        field(exif::Tag::Model, exif::Value::Ascii(vec![b"Test Camera".to_vec()])),
+        field(exif::Tag::ImageWidth, exif::Value::Long(vec![144])),
+        field(exif::Tag::ImageLength, exif::Value::Long(vec![192])),
+        field(exif::Tag::PixelXDimension, exif::Value::Long(vec![640])),
+        field(exif::Tag::PixelYDimension, exif::Value::Long(vec![424])),
+    ]);
+    for name in ["a.sr2", "a.MEF"] {
+        let facts = read(bytes.clone(), name).unwrap();
+        assert_eq!((facts.width, facts.height), (None, None), "{name}");
+        assert_eq!(facts.model.as_deref(), Some("Test Camera"), "{name}");
+    }
+    // Any other TIFF-based RAW keeps the size it states.
+    let facts = read(bytes, "a.arw").unwrap();
+    assert_eq!((facts.width, facts.height), (Some(640), Some(424)));
+}
+
+#[test]
 fn unread_formats_are_not_supported_without_reading_a_byte() {
-    for name in ["photo.CR3", "photo.raf", "notes.txt", "no-extension", ".jpg"] {
+    for name in ["notes.txt", "photo.x3f", "no-extension", ".jpg"] {
         let (mut reader, read) = CountingReader::new(vec![0xFF; 64]);
         assert_eq!(read_media(&mut reader, name), Err(ReadError::NotSupported), "{name}");
         assert_eq!(read.get(), 0, "{name}");

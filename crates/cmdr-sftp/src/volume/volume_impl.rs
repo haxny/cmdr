@@ -9,7 +9,9 @@
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::log_error::LogError;
-use cmdr_fs::metadata::{CarriedMetadata, ClassOutcome, MetadataReport};
+use cmdr_fs::metadata::{
+    AttributeModel, AttributeState, AttributeWriteError, CarriedMetadata, ClassOutcome, MetadataReport,
+};
 use cmdr_fs::volume::Presence;
 use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
@@ -357,6 +359,35 @@ impl Volume for SftpVolume {
                 };
             }
             report
+        })
+    }
+
+    /// The mode alone: a POSIX server keeps no flags or DOS attributes a person sets
+    /// (`attributes.rs`, `DETAILS.md` § "Changing attributes").
+    fn uniform_attribute_model(&self) -> Option<AttributeModel> {
+        Some(AttributeModel::POSIX)
+    }
+
+    fn read_attributes<'a>(
+        &'a self,
+        path: &'a AppPath,
+    ) -> Pin<Box<dyn Future<Output = Result<AttributeState, VolumeError>> + Send + 'a>> {
+        Box::pin(async move { self.noting(self.read_attributes_impl(path)).await })
+    }
+
+    /// `noting`'s rule, over the write's typed refusal.
+    fn write_attributes<'a>(
+        &'a self,
+        path: &'a AppPath,
+        target: &'a AttributeState,
+    ) -> Pin<Box<dyn Future<Output = Result<AttributeState, AttributeWriteError>> + Send + 'a>> {
+        Box::pin(async move {
+            let ran_on = self.inner.connection.generation();
+            let outcome = self.write_attributes_impl(path, target).await;
+            if let Some(error) = outcome.as_ref().err().and_then(AttributeWriteError::volume_error) {
+                self.note_lost_session(error, ran_on);
+            }
+            outcome
         })
     }
 

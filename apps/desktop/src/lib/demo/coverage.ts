@@ -47,6 +47,8 @@ export const answeredCommands: ReadonlySet<string> = new Set<string>([
 // Why a command stays out. One line each, so a reader sees what the demo lacks at a glance.
 const OS_SHELL =
   'asks the OS shell (Finder, Explorer, Quick Look, the Dock, System Settings), which a page has no door to'
+const SFX_PROBE =
+  "reads a real `.exe`'s first megabyte for a self-extracting archive: the demo's `.exe` rows hold no bytes to probe, and Enter on one launches (or toasts) as it always did"
 const OS_CLIPBOARD = "the OS file clipboard: a page can't put files on it or read them back"
 const CLIPBOARD_READ =
   "a page reads the clipboard only behind the browser's permission prompt, which opening Go to path mustn't raise, so it opens without the prefill"
@@ -64,6 +66,8 @@ const SUBSYSTEM_SETTING = "a setting pushed to a backend subsystem the demo does
 const COMPARE_WINDOW = 'The compare window is a desktop window of its own, which the demo does not open'
 const SYNC =
   "Synchronize folders' sessions and runs live in the app's backend (`src-tauri/src/sync/`), which the demo doesn't host"
+const ATTRIBUTES =
+  "Change attributes reads through the app's operations engine (`cmdr_operations::attributes`), which the demo doesn't host"
 const IN_PAGE_MENUS =
   "the demo draws its bar and menus itself (`menu-bar.svelte.ts`, `context-menu.ts`); answer these from `DemoMenuBar` once the app's own in-page bar asks them (task 63 steps 6 and 7)"
 
@@ -103,11 +107,18 @@ export const notInDemo = {
   // Cmdr's own open rules: they name apps on the visitor's Mac, which a page can't see or launch.
   openPathIgnoringRules: OS_SHELL,
   openRulesList: OS_SHELL,
+  // Enter on an `.exe` probes it for a self-extracting RAR (`pane/opening/entry-activation.ts`).
+  probeSfxArchive: SFX_PROBE,
+  cancelSfxProbe: SFX_PROBE,
   openRulesSave: OS_SHELL,
   openRulesRemove: OS_SHELL,
   openRulesAppsForExtensions: OS_SHELL,
   openRulesPickApp: OS_SHELL,
+  // "Open with"'s remembered apps: the same story.
+  sendToList: OS_SHELL,
+  sendToRemove: OS_SHELL,
   addCmdrToDock: OS_SHELL,
+  setStandardFunctionKeys: OS_SHELL,
   openPrivacySettings: OS_SHELL,
   openAppearanceSettings: OS_SHELL,
   openSystemSettingsUrl: OS_SHELL,
@@ -412,6 +423,9 @@ export const notInDemo = {
   moveSyncPreset: SYNC,
   getSyncLastSettings: SYNC,
   saveSyncLastSettings: SYNC,
+  getAttributesSummary: ATTRIBUTES,
+  cancelAttributesSummary: ATTRIBUTES,
+  changeAttributes: ATTRIBUTES,
 } satisfies Record<Unanswered, string>
 
 /**

@@ -16,6 +16,7 @@ pub(crate) fn capabilities() -> PlatformCapabilities {
     PlatformCapabilities {
         quick_look: true,
         get_info: true,
+        ask_finder_to_trash: true,
         open_terminal_here: true,
         text_editor_choice: true,
         open_with_rules: true,
@@ -27,6 +28,7 @@ pub(crate) fn capabilities() -> PlatformCapabilities {
         finder_extension: true,
         reveal_handler: true,
         dock_pin: true,
+        standard_function_keys: true,
         cli_command: true,
         overlay_title_bar: true,
         // `NSVisualEffectView` behind the child windows.

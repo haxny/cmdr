@@ -80,6 +80,15 @@ describe('the source pane still shows the folder the operation was born in', () 
     expect(right.spies.selectAll).toHaveBeenCalled()
   })
 
+  it('leaves a cancelled Change attributes run alone: it changed items in place, the rows still hold', () => {
+    const { effects, right } = makeEffects(BIRTH_FOLDER, 'all')
+
+    effects.adjustSelectionAfterCancel('attributes')
+
+    expect(right.spies.selectAll).not.toHaveBeenCalled()
+    expect(right.spies.clearSelection).not.toHaveBeenCalled()
+  })
+
   it('leaves a cancelled COPY alone: the source listing never changed', () => {
     const { effects, right } = makeEffects(BIRTH_FOLDER, 'all')
 
@@ -138,6 +147,46 @@ describe('refreshing panes after a transfer', () => {
 
     expect(refreshListing).toHaveBeenCalledWith('listing-left', false)
     expect(refreshListing).toHaveBeenCalledWith('listing-right', false)
+  })
+
+  // A cancelled 200,000-file move that moved nothing re-read the whole source
+  // folder (6 s) for no change (#1978). The watcher still covers anything the op did touch.
+  it('skips the source re-read after a cancelled move that moved nothing, and keeps the destination one', () => {
+    const { effects } = makeEffects(BIRTH_FOLDER)
+
+    effects.refreshPanesAfterTransfer({ sourceUnchanged: true })
+
+    expect(vi.mocked(refreshListing).mock.calls).toEqual([['listing-left', false]])
+  })
+
+  it.each(['delete', 'trash'] as const)('re-reads neither pane after a %s that removed nothing', (operationType) => {
+    const right = makePaneRef(BIRTH_FOLDER, 'source-listing')
+    const left = makePaneRef('/Users/me/backup', 'other-listing')
+    const props = { ...moveProps(), operationType }
+    const effects = createTransferPaneEffects(
+      { getLeftPaneRef: () => left.ref, getRightPaneRef: () => right.ref },
+      () => props,
+    )
+
+    effects.refreshPanesAfterTransfer({ sourceUnchanged: true })
+
+    expect(refreshListing).not.toHaveBeenCalled()
+    expect(right.spies.refreshVolumeSpace).toHaveBeenCalled()
+  })
+
+  it('re-reads nothing after a Change attributes run: the engine already told the listings, and it has no destination', () => {
+    const right = makePaneRef(BIRTH_FOLDER, 'source-listing')
+    const left = makePaneRef('/Users/me/backup', 'other-listing')
+    const props: TransferProgressPropsData = { ...moveProps(), operationType: 'attributes', destinationPath: undefined }
+    const effects = createTransferPaneEffects(
+      { getLeftPaneRef: () => left.ref, getRightPaneRef: () => right.ref },
+      () => props,
+    )
+
+    effects.refreshPanesAfterTransfer()
+
+    expect(refreshListing).not.toHaveBeenCalled()
+    expect(right.spies.refreshVolumeSpace).not.toHaveBeenCalled()
   })
 
   it('is inert once the operation has settled and the slot is empty', () => {

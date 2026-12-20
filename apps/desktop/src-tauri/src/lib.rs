@@ -101,6 +101,7 @@ mod fda_gate;
 mod feedback;
 mod file_system;
 pub mod file_viewer;
+mod fkey_mode;
 mod font_metrics;
 mod go_to_path;
 pub mod icons;
@@ -255,6 +256,13 @@ use tauri::Manager;
 // one point on the spine; anything else keeps its own line here.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // A launch as the F-key guard (`fkey_mode/guard.rs`) is a tiny process that waits for its
+    // parent Cmdr to go and then restores the keyboard: it must branch off before any setup,
+    // so it never opens a window, a log, or a lock.
+    if let Some(code) = fkey_mode::guard::run_if_requested() {
+        std::process::exit(code);
+    }
+
     // Before anything in this crate can panic. It can't write a crash file until
     // `crash_reporter::init` resolves the data dir; see `crash_reporter/CLAUDE.md`.
     crash_reporter::install_panic_hook();
@@ -450,6 +458,9 @@ pub fn run() {
                 // Promised drops (a browser image) land in a per-drop folder here until the copy
                 // out of it ends; per instance, and swept at startup (`drop_in/folders.rs`).
                 drop_in::init_drop_folder_root(data_dir.join("drops"));
+                // An archive inside an archive unpacks here before it parses; per instance,
+                // and any copy a crash left is reaped now (`file_system::archive_scratch`).
+                file_system::archive_scratch::init_archive_scratch_dir(data_dir.join("nested-archives"));
             }
 
             // The write engine claims its leftover ledger: points it at the data dir
@@ -568,6 +579,10 @@ pub fn run() {
             // Apply MTP enabled setting (default: true) before starting the watcher
             mtp::set_mtp_enabled_flag(saved_settings.mtp_enabled.unwrap_or(true));
 
+            // Standard F-keys while Cmdr is active: first undoes a flip a crashed session left,
+            // then follows activation. On the main thread (it installs AppKit observers).
+            fkey_mode::start(app.handle(), saved_settings.standard_function_keys);
+
             // Start MTP device hotplug watcher (Android device support).
             // This also auto-connects any devices already plugged in at startup,
             // which probes the USB bus and trips the MacDroid File Provider TCC
@@ -635,6 +650,9 @@ pub fn run() {
             // Cmdr's own open rules (`open-with-rules.json`): pointed at their file, read on
             // first use.
             file_system::open_rules::OPEN_RULES.attach(app.handle());
+            // "Open with"'s remembered "Send to" apps (`send-to-apps.json`): the same, read on
+            // first use.
+            file_system::send_to::SEND_TO.attach(app.handle());
 
             // Same for recent paths (Go to path dialog history).
             go_to_path::history::RECENT_PATHS.load(app.handle());

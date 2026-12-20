@@ -34,6 +34,8 @@ pub(crate) fn carries_xattr(name: &OsString) -> bool {
     name.as_encoded_bytes().starts_with(b"user.")
 }
 
+pub(crate) use super::no_forks::{local_xattrs_leaving_large_fork, stream_fork};
+
 pub(crate) fn local_xattrs(_file: &File) -> Vec<Xattr> {
     Vec::new()
 }
@@ -77,6 +79,12 @@ pub(crate) fn clear_blockers(_path: &Path) -> Unblock {
 pub(crate) fn removal_lock(_path: &Path) -> RemovalLock {
     RemovalLock::Free
 }
+
+pub(crate) fn removal_lock_of(_path: &Path, _lstat: &Metadata) -> RemovalLock {
+    RemovalLock::Free
+}
+
+pub(crate) use super::no_bulk_acls::{folder_acls, removal_lock_given_acl};
 
 pub(crate) fn open_parent_folder(_child: &Path) -> ParentOpening {
     ParentOpening::NothingToOpen

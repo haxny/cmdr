@@ -1,0 +1,56 @@
+name: Check fseventsd is healthy
+description: >-
+  Fails the job with a "runner unhealthy" error when `fseventsd` is stuck pegging a core, before any test runs: its CPU
+  time over the window is at least `max-percent` of a core. Report-only: restarting a system daemon needs root, which
+  the job's user doesn't have. Run it right after checkout on macOS.
+
+# Why: a stuck `fseventsd` (100% CPU on the M1 after 71 days up, 2026-12-10) made every FSEvents-dependent test time
+# out (`cmdr-viewer`'s `watcher_test`, `themes::watch::tests`), and three land runs in a row read as flaky tests, which
+# cost hours of retries (#1887). A healthy one barely registers even on a busy box: 0.3% on the M1 at load 42–71, 32
+# CPU-minutes over 5.4 days up (2026-12-15). The window is long enough that a burst doesn't count.
+# `docs/tooling/ci.md` § The M1 runner.
+inputs:
+  max-percent:
+    description: The share of one core (percent) over the window at or above which the daemon counts as stuck.
+    default: '90'
+  window-seconds:
+    description: How long to measure.
+    default: '10'
+  process:
+    description: The process name to measure. Only for testing the check against a stand-in.
+    default: fseventsd
+runs:
+  using: composite
+  steps:
+    - name: Check fseventsd is healthy
+      shell: bash
+      env:
+        MAX_PERCENT: ${{ inputs.max-percent }}
+        WINDOW: ${{ inputs.window-seconds }}
+        PROCESS: ${{ inputs.process }}
+      run: |
+        # Total CPU seconds of every process named $PROCESS. macOS `ps` prints `time` as
+        # [[hh:]mm:]ss.cc; `comm` is the full path, so match its last part.
+        cpu_seconds() {
+          ps -A -o time=,comm= | awk -v name="$PROCESS" '{
+            comm = $0; sub(/^ *[^ ]+ +/, "", comm); n = split(comm, part, "/")
+            if (part[n] != name) next
+            found = 1; k = split($1, t, ":"); s = 0
+            for (i = 1; i <= k; i++) s = s * 60 + t[i]
+            total += s
+          } END { if (found) printf "%.2f", total }'
+        }
+        before=$(cpu_seconds)
+        if [ -z "$before" ]; then
+          echo "No $PROCESS process running, so nothing to check."
+          exit 0
+        fi
+        sleep "$WINDOW"
+        after=$(cpu_seconds)
+        percent=$(awk -v a="$before" -v b="$after" -v w="$WINDOW" 'BEGIN { printf "%d", (b - a) / w * 100 }')
+        if [ "$percent" -lt "$MAX_PERCENT" ]; then
+          echo "$PROCESS used ${percent}% of a core over ${WINDOW} s: healthy."
+          exit 0
+        fi
+        echo "::error title=Runner unhealthy::$PROCESS used ${percent}% of a core over ${WINDOW} s, so it's stuck, and every FSEvents-dependent test would time out. This is the runner, not the change. Restart it on the box as root (\`killall $PROCESS\`; launchd starts it again and it settles within a minute), then re-run the failed jobs."
+        exit 1

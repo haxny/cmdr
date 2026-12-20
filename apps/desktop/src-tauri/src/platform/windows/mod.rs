@@ -28,6 +28,7 @@ pub(crate) fn capabilities() -> PlatformCapabilities {
     PlatformCapabilities {
         quick_look: false,
         get_info: false,
+        ask_finder_to_trash: false,
         // Windows Terminal, PowerShell, and Command Prompt (`file_system/terminal/`).
         open_terminal_here: true,
         // The Shell's plain-text handlers, F4 through `IAssocHandler` (`file_system/text_editor/platform/windows.rs`).
@@ -43,6 +44,7 @@ pub(crate) fn capabilities() -> PlatformCapabilities {
         finder_extension: false,
         reveal_handler: false,
         dock_pin: false,
+        standard_function_keys: false,
         cli_command: false,
         overlay_title_bar: false,
         // Mica on Windows 11 (Tauri's `Effect::Mica`, which `#lib/child-window-material` adds to

@@ -99,6 +99,10 @@
   "@operationLog.tree.statusTagsRestored": {
     "sourceHash": "062e231"
   },
+  "operationLog.tree.statusAttributesRestored": "Atributos restaurados",
+  "@operationLog.tree.statusAttributesRestored": {
+    "sourceHash": "4eaabad"
+  },
   "operationLog.tree.statusSkipped": "Omitido",
   "@operationLog.tree.statusSkipped": {
     "sourceHash": "12698ce"
@@ -288,6 +292,10 @@
   "@operationLog.summary.tag": {
     "sourceHash": "6409218"
   },
+  "operationLog.summary.attributes": "{count, plural, one {Se cambiaron los atributos de {countText} elemento} many {Se cambiaron los atributos de {countText} elementos} other {Se cambiaron los atributos de {countText} elementos}}",
+  "@operationLog.summary.attributes": {
+    "sourceHash": "51fcd4f"
+  },
   "operationLog.summary.archiveEdit": "Se editó un archivo comprimido",
   "@operationLog.summary.archiveEdit": {
     "sourceHash": "a1bbfcb"
@@ -392,6 +400,10 @@
   "@operationLog.rollback.rollbackableNoticeTagsBack": {
     "sourceHash": "d45b11b"
   },
+  "operationLog.rollback.rollbackableNoticeAttributesBack": "Al revertir, los elementos seleccionados recuperan los atributos que tenían antes.",
+  "@operationLog.rollback.rollbackableNoticeAttributesBack": {
+    "sourceHash": "33292dc"
+  },
   "operationLog.rollback.refusalAlreadyRollingBack": "Esta ya se está revirtiendo. Puedes seguirla en la cola.",
   "@operationLog.rollback.refusalAlreadyRollingBack": {
     "sourceHash": "282a49a"
@@ -431,6 +443,10 @@
   "operationLog.rollback.refusalStagedConflictResolved": "Al mover, un nombre ya estaba ocupado en el destino y Cmdr preguntó qué hacer. Esa respuesta ya forma parte del resultado, así que no hay una única forma de volver atrás.",
   "@operationLog.rollback.refusalStagedConflictResolved": {
     "sourceHash": "03ddd6e"
+  },
+  "operationLog.rollback.refusalTrashLocationUnknown": "{platform, select, windows {Windows no indicó en qué parte de la Papelera de reciclaje acabaron estos elementos, así que Cmdr no puede devolverlos a su sitio. Aun así, puedes restaurarlos por tu cuenta desde la Papelera de reciclaje.} other {El sistema no indicó en qué parte de la papelera acabaron estos elementos, así que Cmdr no puede devolverlos a su sitio. Aun así, puedes restaurarlos por tu cuenta desde la papelera.}}",
+  "@operationLog.rollback.refusalTrashLocationUnknown": {
+    "sourceHash": "aaeec90"
   },
   "operationLog.rollback.refusalVolumeUnavailable": "Conecta la unidad que usó esta operación y vuelve a intentarlo.",
   "@operationLog.rollback.refusalVolumeUnavailable": {

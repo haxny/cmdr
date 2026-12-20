@@ -7,6 +7,7 @@ import {
   type CompareDirectoriesResult,
   type Initiator,
   type NameFilterResult,
+  type PaneSelection,
   type RowBeside,
 } from '#lib/ipc/bindings.js'
 import type {
@@ -100,8 +101,8 @@ export const cancelListing = forwardIpc(() => commands.cancelListing)
  * @param sortOrder - Ascending or descending.
  * @param cursorFilename - Optional filename to track; returns its new index after sorting.
  * @param includeHidden - Whether to include hidden files when calculating cursor index.
- * @param selectedIndices - Optional indices of selected files to track through re-sort.
- * @param allSelected - If true, all files are selected (optimization).
+ * @param selection - The selection to track through the re-sort, in BACKEND rows and the shape
+ *   `IndexSelection.toMirror()` chose; the result's `newSelection` comes back in the shorter shape.
  * @param directorySortMode - Where directories go: first (like files, or always by name), or mixed with files.
  * @public
  */
@@ -111,8 +112,7 @@ export async function resortListing(
   sortOrder: SortOrder,
   cursorFilename: string | undefined,
   includeHidden: boolean,
-  selectedIndices?: number[],
-  allSelected?: boolean,
+  selection?: PaneSelection,
   directorySortMode?: ListingDirectorySortMode,
   expectedSequence: number | null = null,
 ): Promise<ResortResult> {
@@ -123,8 +123,7 @@ export async function resortListing(
     directorySortMode ?? null,
     cursorFilename ?? null,
     includeHidden,
-    selectedIndices ?? null,
-    allSelected ?? null,
+    selection ?? null,
     expectedSequence,
   )
   if (res.status === 'error') throwListingLookupError(res.error)
@@ -272,6 +271,17 @@ export async function getArchiveSetFirstPart(
 }
 
 /**
+ * What Enter does with the `.exe` at `path` on `volumeId`, after one bounded look (at most 1 MiB, once;
+ * the backend remembers the answer, and gives up after 2 s): `archive` browses it as a self-extracting
+ * RAR, `program` launches it as ever, `cancelled` means `cancelSfxProbe(probeId)` stopped it. The row's
+ * `isArchive` stays false for every `.exe`.
+ */
+export const probeSfxArchive = forwardIpc(() => commands.probeSfxArchive)
+
+/** Stops the probe `probeId` names (Esc): it answers `cancelled`. A no-op once it answered. */
+export const cancelSfxProbe = forwardIpc(() => commands.cancelSfxProbe)
+
+/**
  * Ends a directory listing and cleans up the cache.
  * @param listingId - The listing ID to clean up.
  */
@@ -297,13 +307,13 @@ export const setListingIncludeHidden = unwrapIpc(() => commands.setListingInclud
  * the pane's applied `expectedSequence` and its own hidden-files setting. A typed
  * `changed` refusal means the rows moved since the pane applied them, so the old
  * row numbers would name other files. Every read of a selection goes through here
- * or `getSelectionEntries`.
+ * or `getSelectionEntries` (or `getDeleteSelection`).
  */
 export const getSelectionSnapshot = unwrapIpc(() => commands.getSelectionSnapshot, throwListingLookupError)
 
 /**
  * The full entries on the selected backend rows, under the same revision guard as
- * `getSelectionSnapshot`: the delete dialog's input, which shows names, sizes, and kinds.
+ * `getSelectionSnapshot`: a cursor row's or attachment's whole entry. F8 reads `getDeleteSelection`.
  */
 export async function getSelectionEntries(
   listingId: string,
@@ -314,6 +324,38 @@ export async function getSelectionEntries(
   const res = await commands.getSelectionEntries(listingId, includeHidden, selectedIndices, expectedSequence)
   if (res.status === 'error') throwListingLookupError(res.error)
   return res.data as FileEntry[]
+}
+
+/** The delete dialog's input: every selected path in selection order, the counts, and only the first `previewLimit` entries whole. */
+export interface DeleteSelection {
+  paths: string[]
+  preview: FileEntry[]
+  fileCount: number
+  folderCount: number
+  symlinkCount: number
+  itemSizes: number[] | null
+}
+
+/**
+ * The delete dialog's input, under the same revision guard as `getSelectionSnapshot`. Costs one path per
+ * selected row and `previewLimit` whole entries, so F8 on 200,000 rows doesn't ship 200,000 entries (#1965).
+ */
+export async function getDeleteSelection(
+  listingId: string,
+  includeHidden: boolean,
+  selectedIndices: number[],
+  expectedSequence: number,
+  previewLimit: number,
+): Promise<DeleteSelection> {
+  const res = await commands.getDeleteSelection(
+    listingId,
+    includeHidden,
+    selectedIndices,
+    expectedSequence,
+    previewLimit,
+  )
+  if (res.status === 'error') throwListingLookupError(res.error)
+  return res.data as DeleteSelection
 }
 
 /**
@@ -362,23 +404,24 @@ export async function setListingNameFilter(
  */
 export const refreshListing = forwardIpc(() => commands.refreshListing)
 
-/**
- * Gets statistics about a cached listing.
- * Returns total file/dir counts and sizes. If selectedIndices is provided,
- * also returns statistics for the selected items.
- * @param listingId - The listing ID from listDirectoryStart.
- * @param includeHidden - Whether to include hidden files in calculations.
- * @param selectedIndices - Optional indices of selected files to calculate selection stats.
- */
 /** Re-enriches cached listing entries with fresh drive index data (recursive_size). */
 export const refreshListingIndexSizes = unwrapVoidIpc(() => commands.refreshListingIndexSizes)
 
+/**
+ * Gets statistics about a cached listing.
+ * Returns total file/dir counts and sizes. If `selection` is given, also returns
+ * statistics for the selected rows.
+ * @param listingId - The listing ID from listDirectoryStart.
+ * @param includeHidden - Whether to include hidden files in calculations.
+ * @param selection - The selection in BACKEND rows (`toBackendSelection`), in the shape
+ *   `IndexSelection.toMirror()` chose: ⌘A plus some deselections is a range and its exceptions.
+ */
 export async function getListingStats(
   listingId: string,
   includeHidden: boolean,
-  selectedIndices?: number[],
+  selection?: PaneSelection,
 ): Promise<ListingStats> {
-  const res = await commands.getListingStats(listingId, includeHidden, selectedIndices ?? null)
+  const res = await commands.getListingStats(listingId, includeHidden, selection ?? null)
   if (res.status === 'error') throwListingLookupError(res.error)
   return res.data
 }

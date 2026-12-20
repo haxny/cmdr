@@ -123,6 +123,17 @@ pub struct MediaFacts {
     pub height: Option<i64>,
     /// The EXIF orientation, 1–8.
     pub orientation: Option<i64>,
+    /// The exposure time in seconds, as the camera wrote it (`1/250`). Never a
+    /// placeholder; the agent's `inspect_file` speaks it.
+    pub exposure_time: Option<Ratio>,
+    /// The f-number, as the camera wrote it (`28/10` for f/2.8).
+    pub f_number: Option<Ratio>,
+    /// The focal length in millimeters, unrounded (`6765/1000`); `focal_mm` is
+    /// its whole-millimeter twin.
+    pub focal_length: Option<Ratio>,
+    /// Where it was taken. The sensitive one: a home address in two numbers, so
+    /// a caller that shows it to anyone decides that on purpose.
+    pub gps: Option<GpsPosition>,
     /// The title.
     pub title: Option<String>,
     /// The artists, in the file's order.
@@ -159,6 +170,26 @@ pub struct MediaFacts {
     pub translator: Vec<String>,
     /// The web addresses.
     pub www: Vec<String>,
+}
+
+/// An EXIF rational as written: never zero, never over a zero denominator.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Ratio {
+    /// The numerator.
+    pub num: u32,
+    /// The denominator.
+    pub denom: u32,
+}
+
+/// A position in whole micro-degrees, WGS 84 as EXIF has it, north and east
+/// positive: six decimals (about 11 cm), which is what the rationals carry, held
+/// as integers so the facts stay `Eq`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GpsPosition {
+    /// Latitude × 10⁶, within ±90°.
+    pub latitude_e6: i64,
+    /// Longitude × 10⁶, within ±180°.
+    pub longitude_e6: i64,
 }
 
 /// Why a file's facts couldn't be read.
@@ -458,17 +489,33 @@ impl ReadError {
     }
 }
 
-/// The extensions [`is_media_name`] takes, lowercase. CR3 and RAF are here
-/// though no reader takes them yet: such a photo is honestly unreadable, never
-/// a photo without a date.
-const MEDIA_EXTENSIONS: &[&str] = &[
-    // Photos (EXIF).
-    "jpg", "jpeg", "heic", "heif", "tif", "tiff", "png", "webp", "dng", "cr2", "cr3", "nef", "arw", "orf", "rw2", "raf",
+/// The audio and video extensions [`is_media_name`] takes, lowercase. Its photos
+/// are `cmdr_image_formats`' table, the formats marked `exif`
+/// ([`is_photo_extension`]). ❗ `read.rs`'s `format_of` has a reader for every
+/// one of both, which a test holds.
+pub(crate) const AUDIO_VIDEO_EXTENSIONS: &[&str] = &[
     // Audio (tags).
     "mp3", "m4a", "m4b", "flac", "ogg", "oga", "opus", "wav", "aif", "aiff", "ape", "wv", "mpc", "aac",
     // Video (capture date, and tags where the container has them).
     "mp4", "mov", "m4v", "3gp", "mkv", "webm", "mka",
 ];
+
+/// Whether `extension` (no dot, any case) names a photo whose EXIF we read: the
+/// image-format table's `exif` capability.
+pub(crate) fn is_photo_extension(extension: &str) -> bool {
+    cmdr_image_formats::image_format(extension).is_some_and(|format| format.exif)
+}
+
+/// Every extension [`is_media_name`] takes: the table's EXIF photos, then audio
+/// and video.
+#[cfg(test)]
+pub(crate) fn media_extensions() -> impl Iterator<Item = &'static str> {
+    cmdr_image_formats::IMAGE_FORMATS
+        .iter()
+        .filter(|format| format.exif)
+        .map(|format| format.extension)
+        .chain(AUDIO_VIDEO_EXTENSIONS.iter().copied())
+}
 
 /// Whether a file with this name is one we read, by its extension, in any case.
 /// A leading dot belongs to the name (`.jpg` has no extension), as in the mask.
@@ -476,9 +523,10 @@ pub fn is_media_name(file_name: &str) -> bool {
     match file_name.rfind('.') {
         Some(dot) if dot > 0 => {
             let extension = &file_name[dot + 1..];
-            MEDIA_EXTENSIONS
-                .iter()
-                .any(|known| known.eq_ignore_ascii_case(extension))
+            is_photo_extension(extension)
+                || AUDIO_VIDEO_EXTENSIONS
+                    .iter()
+                    .any(|known| known.eq_ignore_ascii_case(extension))
         }
         _ => false,
     }

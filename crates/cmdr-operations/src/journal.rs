@@ -16,7 +16,7 @@ use cmdr_fs::volume::{DEFAULT_VOLUME_ID, LandedModified, NodeIdentity};
 use cmdr_operation_log::capture::FinalizeInputs;
 use cmdr_operation_log::types::RowRole;
 use cmdr_operation_log::types::{
-    ArchiveSubkind, EntryType, ExecutionStatus, Initiator, ItemOutcome, NotRollbackableReason, OpKind,
+    ArchiveSubkind, EntryType, ExecutionStatus, Initiator, ItemOutcome, NotRollbackableReason, OpKind, OperationId,
 };
 use cmdr_operation_log::writer::{JournalItem, OpenOperation};
 
@@ -66,6 +66,7 @@ pub(super) fn op_kind_of(t: WriteOperationType) -> Option<OpKind> {
         WriteOperationType::CreateFile => OpKind::CreateFile,
         WriteOperationType::ArchiveEdit | WriteOperationType::Compress => OpKind::ArchiveEdit,
         WriteOperationType::Tag => OpKind::Tag,
+        WriteOperationType::Attributes => OpKind::Attributes,
         WriteOperationType::Sync => return None,
     })
 }
@@ -113,14 +114,14 @@ use split::{journal_split, journal_split_app};
 /// delete/trash (no destination volume).
 pub(super) fn open_local_op(
     scope: &OpScope,
-    op_id: &str,
+    op_id: &OperationId,
     kind: OpKind,
     initiator: Initiator,
     item_count: u64,
     dest_volume_id: Option<&str>,
 ) {
     scope.open_journal(OpenOperation {
-        op_id: op_id.into(),
+        op_id: op_id.clone(),
         kind,
         initiator,
         source_volume_id: Some(scope.local_header_ids().0.to_string()),
@@ -141,7 +142,7 @@ pub(super) fn open_local_op(
 /// which bakes in `"root"`. A same-volume move passes the one id as both.
 pub(super) fn open_volume_op(
     scope: &OpScope,
-    op_id: &str,
+    op_id: &OperationId,
     kind: OpKind,
     initiator: Initiator,
     source_volume_id: &str,
@@ -149,7 +150,7 @@ pub(super) fn open_volume_op(
     item_count: u64,
 ) {
     scope.open_journal(OpenOperation {
-        op_id: op_id.into(),
+        op_id: op_id.clone(),
         kind,
         initiator,
         source_volume_id: Some(source_volume_id.to_string()),
@@ -194,14 +195,13 @@ pub(super) fn record_local_leaf(
     );
 }
 
-/// Record the `rollback_unit` row of one top-level item the OS moved to the Trash,
-/// with its in-Trash location `in_trash` as the dest.
+/// Record the `rollback_unit` row of one top-level item the OS moved to the Trash, with its in-Trash location
+/// `in_trash` as the dest. Without one there's no way back, so the op is noted not rollbackable (#1737).
 ///
-/// Also records WHICH node landed there, read with one `lstat` right after the
-/// trash, so an undo moves back only that node: the Trash hands a freed name to the
-/// next item trashed under it (`cmdr-operation-log` DETAILS § "A trashed item must
-/// still be the one trashed"). A stat that fails here records no identity, and the
-/// undo keeps the checks a row from before identities gets.
+/// Also records WHICH node landed there, read with one `lstat` right after the trash, so an undo moves back only
+/// that node: the Trash hands a freed name to the next item trashed under it (`cmdr-operation-log` DETAILS § "A
+/// trashed item must still be the one trashed"). A stat that fails here records no identity, and the undo keeps the
+/// checks a row from before identities gets.
 pub(super) fn record_trashed(
     scope: &OpScope,
     entry_type: EntryType,
@@ -210,11 +210,13 @@ pub(super) fn record_trashed(
     size: Option<i64>,
     mtime: Option<i64>,
 ) {
+    if in_trash.is_none() {
+        note_not_rollbackable(scope, NotRollbackableReason::TrashLocationUnknown);
+    }
     let dest_identity = in_trash
         .and_then(|path| Some((path, std::fs::symlink_metadata(path).ok()?)))
         .and_then(|(path, metadata)| NodeIdentity::of_at(&metadata, path));
-    // Under the op's own volume, as the header names it: `root` on a Mac, the drive on
-    // Windows' `D:` (#1433). An undo reads each row's volume id.
+    // Under the op's own volume, as the header names it: `root` on a Mac, Windows' `D:` drive (#1433).
     record_row(
         scope,
         entry_type,
@@ -264,6 +266,41 @@ pub(super) fn record_volume_leaf(
         overwrote,
         outcome,
         None,
+    );
+}
+
+/// Record one Change attributes row: the item at `path` on `volume_id` (its REAL id), what
+/// it wore before the write, and what the write LEFT. Called right after each write, so
+/// `seq` is write order, which the undo's `seq DESC` stream relies on to restore folders in
+/// an access-safe order (`attributes/DETAILS.md` § "Access order").
+pub(super) fn record_attributes_change(
+    scope: &OpScope,
+    entry_type: EntryType,
+    volume_id: &str,
+    path: &AppPath,
+    change: cmdr_fs::metadata::AttributesChange,
+) {
+    let (source_dir, source_name) = journal_split_app(path);
+    journal_record_items(
+        scope,
+        vec![JournalItem {
+            seq: 0,
+            entry_type,
+            row_role: RowRole::RollbackUnit,
+            source_volume_id: volume_id.to_string(),
+            source_dir,
+            source_name,
+            dest_volume_id: None,
+            dest_dir: None,
+            dest_name: None,
+            size: None,
+            mtime: None,
+            outcome: ItemOutcome::Done,
+            overwrote: false,
+            dest_identity: None,
+            tags: None,
+            attributes: Some(change),
+        }],
     );
 }
 
@@ -503,6 +540,7 @@ fn record_split_row(
             overwrote,
             dest_identity,
             tags: None,
+            attributes: None,
         }],
     );
 }
@@ -723,7 +761,7 @@ impl ArchiveProvenance {
 /// records the parent (archive) volume, which may be remote (SMB / MTP). The
 /// op opens `not_rollbackable` until [`finalize_archive_op`] computes eligibility
 /// from the subkind + net-new flag.
-pub(super) fn open_archive_op(scope: &OpScope, op_id: &str, initiator: Initiator, parent_volume_id: &str) {
+pub(super) fn open_archive_op(scope: &OpScope, op_id: &OperationId, initiator: Initiator, parent_volume_id: &str) {
     open_archive_op_between(scope, op_id, initiator, parent_volume_id, parent_volume_id, 0);
 }
 
@@ -733,7 +771,7 @@ pub(super) fn open_archive_op(scope: &OpScope, op_id: &str, initiator: Initiator
 /// [`finalize_archive_op`] refines it to what was packed.
 pub(super) fn open_compress_op(
     scope: &OpScope,
-    op_id: &str,
+    op_id: &OperationId,
     initiator: Initiator,
     source_volume_id: &str,
     parent_volume_id: &str,
@@ -744,14 +782,14 @@ pub(super) fn open_compress_op(
 
 fn open_archive_op_between(
     scope: &OpScope,
-    op_id: &str,
+    op_id: &OperationId,
     initiator: Initiator,
     source_volume_id: &str,
     dest_volume_id: &str,
     item_count: u64,
 ) {
     scope.open_journal(OpenOperation {
-        op_id: op_id.into(),
+        op_id: op_id.clone(),
         kind: OpKind::ArchiveEdit,
         initiator,
         source_volume_id: Some(source_volume_id.to_string()),
@@ -794,6 +832,7 @@ pub(super) fn record_compress_archive(
             overwrote: !net_new,
             dest_identity: None,
             tags: None,
+            attributes: None,
         }],
     );
 }

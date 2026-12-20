@@ -6,7 +6,7 @@
 
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect } from 'vitest'
 import {
   isDatovkaDbName,
   pathCrossesArchiveBoundary,
@@ -17,7 +17,11 @@ import {
   isArchiveContinuationName,
   SUPPORTED_ARCHIVE_SUFFIXES,
   WRITABLE_ARCHIVE_SUFFIXES,
+  mayHoldSfxArchive,
+  unconfirmedSfxArchiveOf,
+  archiveRootOf,
 } from './archive-paths'
+import { rememberSfxArchive, resetSfxArchivesForTests } from './confirmed-sfx-archives.svelte'
 
 describe('pathCrossesArchiveBoundary — the WIDE, navigate-into check', () => {
   it('is true at the archive root and anywhere inside it', () => {
@@ -243,5 +247,49 @@ describe('archiveNameFromPath — the archive display name for a prompt', () => 
 
   it('falls back to the basename when no segment is an archive', () => {
     expect(archiveNameFromPath('/a/b/c.txt')).toBe('c.txt')
+  })
+})
+
+describe('a self-extracting `.exe` (sniff-confirmed, never a plain archive name)', () => {
+  afterEach(() => {
+    resetSfxArchivesForTests()
+  })
+
+  it('names `.exe` as worth a probe, with a stem, in any case', () => {
+    expect(mayHoldSfxArchive('setup.exe')).toBe(true)
+    expect(mayHoldSfxArchive('SETUP.EXE')).toBe(true)
+    expect(mayHoldSfxArchive('.exe')).toBe(false)
+    expect(mayHoldSfxArchive('setup.zip')).toBe(false)
+  })
+
+  it('is never an archive by name: a listing row stays a plain file', () => {
+    expect(hasSupportedArchiveExtension('setup.exe')).toBe(false)
+    expect(SUPPORTED_ARCHIVE_SUFFIXES).not.toContain('.exe')
+    expect(pathCrossesArchiveBoundary('/a/setup.exe')).toBe(false)
+    expect(pathInsideArchive('/a/setup.exe/inner')).toBe(false)
+  })
+
+  it('names the unconfirmed `.exe` a listing would enter, and nothing once confirmed', () => {
+    expect(unconfirmedSfxArchiveOf('/a/setup.exe')).toBe('/a/setup.exe')
+    expect(unconfirmedSfxArchiveOf('/a/setup.exe/docs/readme.txt')).toBe('/a/setup.exe')
+    // Leftmost wins: the first `.exe` is the archive, a second one is its entry.
+    expect(unconfirmedSfxArchiveOf('/a/setup.exe/inner.exe/x')).toBe('/a/setup.exe')
+    // An `.exe` inside a zip is the zip's entry, never a probe on the drive.
+    expect(unconfirmedSfxArchiveOf('/a/b.zip/setup.exe/x')).toBeNull()
+    expect(unconfirmedSfxArchiveOf('/a/docs')).toBeNull()
+    expect(unconfirmedSfxArchiveOf('/a/.exe/x')).toBeNull()
+    rememberSfxArchive('/a/setup.exe')
+    expect(unconfirmedSfxArchiveOf('/a/setup.exe/docs')).toBeNull()
+  })
+
+  it('crosses the boundary once the backend confirmed it, and only that one', () => {
+    rememberSfxArchive('/a/setup.exe')
+    expect(pathCrossesArchiveBoundary('/a/setup.exe')).toBe(true)
+    expect(pathCrossesArchiveBoundary('/a/setup.exe/docs')).toBe(true)
+    expect(pathInsideArchive('/a/setup.exe')).toBe(false)
+    expect(pathInsideArchive('/a/setup.exe/docs/readme.txt')).toBe(true)
+    expect(archiveRootOf('/a/setup.exe/docs')).toBe('/a/setup.exe')
+    expect(archiveNameFromPath('/a/setup.exe/docs')).toBe('setup.exe')
+    expect(pathCrossesArchiveBoundary('/a/other.exe')).toBe(false)
   })
 })

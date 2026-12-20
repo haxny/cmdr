@@ -9,6 +9,7 @@ use crate::store::{
     OperationLogStore, operation_log_db_path, ops_in_rolling_back, read_inverse_op, read_operation,
     read_operation_items, read_typed_rollback_units, reconstruct_dir_path,
 };
+use crate::types::OperationId;
 
 /// Open a fresh store + writer over one temp-dir DB. The store owns the schema
 /// lifecycle; the writer opens its own write connection. Shared with
@@ -38,6 +39,7 @@ fn file_item(seq: i64, src_dir: &str, name: &str, dst_dir: &str) -> JournalItem 
         overwrote: false,
         dest_identity: None,
         tags: None,
+        attributes: None,
     }
 }
 
@@ -51,7 +53,7 @@ fn open_record_finalize_round_trips_one_operation() {
 
     writer
         .open_operation(OpenOperation {
-            op_id: "op-1".into(),
+            op_id: OperationId::from_wire("op-1"),
             kind: OpKind::Copy,
             initiator: Initiator::User,
             source_volume_id: Some("vol-1".to_string()),
@@ -81,10 +83,11 @@ fn open_record_finalize_round_trips_one_operation() {
         overwrote: false,
         dest_identity: None,
         tags: None,
+        attributes: None,
     };
     writer
         .record_items(
-            "op-1",
+            &OperationId::from_wire("op-1"),
             vec![
                 file_item(0, "/src", "Photo.JPG", "/dst"),
                 file_item(1, "/src", "notes.txt", "/dst"),
@@ -95,7 +98,7 @@ fn open_record_finalize_round_trips_one_operation() {
 
     let outcome = writer
         .finalize_operation(FinalizeOperation {
-            op_id: "op-1".to_string(),
+            op_id: OperationId::from_wire("op-1"),
             execution_status: ExecutionStatus::Done,
             rollback_state: RollbackState::Rollbackable,
             not_rollbackable_reason: None,
@@ -177,7 +180,7 @@ fn finalize_counts_split_by_row_role() {
     let (_store, writer, _dir) = fresh();
     writer
         .open_operation(OpenOperation {
-            op_id: "op-trash".into(),
+            op_id: OperationId::from_wire("op-trash"),
             kind: OpKind::Trash,
             initiator: Initiator::User,
             source_volume_id: Some("vol-1".to_string()),
@@ -205,6 +208,7 @@ fn finalize_counts_split_by_row_role() {
         overwrote: false,
         dest_identity: None,
         tags: None,
+        attributes: None,
     };
     let leaf = |seq: i64, name: &str| JournalItem {
         seq,
@@ -222,14 +226,18 @@ fn finalize_counts_split_by_row_role() {
         overwrote: false,
         dest_identity: None,
         tags: None,
+        attributes: None,
     };
     writer
-        .record_items("op-trash", vec![unit, leaf(1, "a.jpg"), leaf(2, "b.jpg")])
+        .record_items(
+            &OperationId::from_wire("op-trash"),
+            vec![unit, leaf(1, "a.jpg"), leaf(2, "b.jpg")],
+        )
         .expect("record");
 
     let outcome = writer
         .finalize_operation(FinalizeOperation {
-            op_id: "op-trash".to_string(),
+            op_id: OperationId::from_wire("op-trash"),
             execution_status: ExecutionStatus::Done,
             rollback_state: RollbackState::Rollbackable,
             not_rollbackable_reason: None,
@@ -263,7 +271,7 @@ fn rollback_units_page_streams_reverse_and_excludes_search_leaves() {
     let (store, writer, _dir) = fresh();
     writer
         .open_operation(OpenOperation {
-            op_id: "op".into(),
+            op_id: OperationId::from_wire("op"),
             kind: OpKind::Move,
             initiator: Initiator::User,
             source_volume_id: Some("vol-1".to_string()),
@@ -292,6 +300,7 @@ fn rollback_units_page_streams_reverse_and_excludes_search_leaves() {
         overwrote: false,
         dest_identity: None,
         tags: None,
+        attributes: None,
     };
     let leaf = JournalItem {
         row_role: RowRole::SearchOnly,
@@ -302,7 +311,10 @@ fn rollback_units_page_streams_reverse_and_excludes_search_leaves() {
         ..unit(4, "untouched.txt")
     };
     writer
-        .record_items("op", vec![unit(0, "a"), unit(1, "b"), unit(2, "c"), leaf, skipped])
+        .record_items(
+            &OperationId::from_wire("op"),
+            vec![unit(0, "a"), unit(1, "b"), unit(2, "c"), leaf, skipped],
+        )
         .expect("record");
     writer.flush_blocking().expect("flush");
 
@@ -344,7 +356,7 @@ fn rollback_unit_keeps_the_exact_spelling_of_a_case_twin_folder() {
     for (op_id, dst_dir) in [("op-upper", "/srv/Media"), ("op-lower", "/srv/media")] {
         writer
             .open_operation(OpenOperation {
-                op_id: op_id.into(),
+                op_id: OperationId::from_wire(op_id),
                 kind: OpKind::Copy,
                 initiator: Initiator::User,
                 source_volume_id: Some("vol-1".to_string()),
@@ -356,7 +368,10 @@ fn rollback_unit_keeps_the_exact_spelling_of_a_case_twin_folder() {
             })
             .expect("open");
         writer
-            .record_items(op_id, vec![file_item(0, "/home", "report.pdf", dst_dir)])
+            .record_items(
+                &OperationId::from_wire(op_id),
+                vec![file_item(0, "/home", "report.pdf", dst_dir)],
+            )
             .expect("record");
     }
     writer.flush_blocking().expect("flush");
@@ -380,7 +395,7 @@ fn set_rollback_state_and_item_outcomes_persist() {
     let (store, writer, _dir) = fresh();
     writer
         .open_operation(OpenOperation {
-            op_id: "op".into(),
+            op_id: OperationId::from_wire("op"),
             kind: OpKind::Copy,
             initiator: Initiator::User,
             source_volume_id: Some("vol-1".to_string()),
@@ -392,11 +407,14 @@ fn set_rollback_state_and_item_outcomes_persist() {
         })
         .expect("open");
     writer
-        .record_items("op", vec![file_item(0, "/s", "a", "/d"), file_item(1, "/s", "b", "/d")])
+        .record_items(
+            &OperationId::from_wire("op"),
+            vec![file_item(0, "/s", "a", "/d"), file_item(1, "/s", "b", "/d")],
+        )
         .expect("record");
     writer
         .finalize_operation(FinalizeOperation {
-            op_id: "op".to_string(),
+            op_id: OperationId::from_wire("op"),
             execution_status: ExecutionStatus::Done,
             rollback_state: RollbackState::Rollbackable,
             not_rollbackable_reason: None,
@@ -413,14 +431,14 @@ fn set_rollback_state_and_item_outcomes_persist() {
 
     // Transition to rolling_back, then to partially_rolled_back.
     writer
-        .set_rollback_state("op", RollbackState::RollingBack, None)
+        .set_rollback_state(&OperationId::from_wire("op"), RollbackState::RollingBack, None)
         .expect("set rolling_back");
     let op = read_operation(store.conn(), "op").expect("read").expect("row");
     assert_eq!(op.rollback_state, RollbackState::RollingBack);
 
     writer
         .set_item_outcomes(
-            "op",
+            &OperationId::from_wire("op"),
             vec![
                 ItemOutcomeUpdate {
                     seq: 0,
@@ -436,7 +454,7 @@ fn set_rollback_state_and_item_outcomes_persist() {
         )
         .expect("set outcomes");
     writer
-        .set_rollback_state("op", RollbackState::PartiallyRolledBack, None)
+        .set_rollback_state(&OperationId::from_wire("op"), RollbackState::PartiallyRolledBack, None)
         .expect("set partial");
 
     let op = read_operation(store.conn(), "op").expect("read").expect("row");
@@ -452,7 +470,7 @@ fn set_rollback_state_and_item_outcomes_persist() {
     // never explains an outcome that no longer holds.
     writer
         .set_item_outcomes(
-            "op",
+            &OperationId::from_wire("op"),
             vec![ItemOutcomeUpdate {
                 seq: 1,
                 outcome: ItemOutcome::RolledBack,
@@ -477,14 +495,14 @@ fn set_rollback_state_and_item_outcomes_persist() {
 fn reconcile_reads_find_rolling_back_ops_and_their_inverse() {
     let (store, writer, _dir) = fresh();
     let open = |op_id: &str, rolls_back: Option<String>| OpenOperation {
-        op_id: op_id.into(),
+        op_id: OperationId::from_wire(op_id),
         kind: OpKind::Copy,
         initiator: Initiator::User,
         source_volume_id: Some("vol-1".to_string()),
         dest_volume_id: Some("vol-1".to_string()),
         item_count: 0,
         started_at: 1,
-        rolls_back_op_id: rolls_back.map(Into::into),
+        rolls_back_op_id: rolls_back.map(OperationId::from_wire),
         execution_status: ExecutionStatus::Running,
     };
     writer.open_operation(open("orig", None)).expect("open orig");
@@ -493,7 +511,7 @@ fn reconcile_reads_find_rolling_back_ops_and_their_inverse() {
         .expect("open inv");
     // Leave `orig` mid-rollback; `inv` is the (unfinalized) inverse.
     writer
-        .set_rollback_state("orig", RollbackState::RollingBack, None)
+        .set_rollback_state(&OperationId::from_wire("orig"), RollbackState::RollingBack, None)
         .expect("set");
 
     let rolling: Vec<_> = ops_in_rolling_back(store.conn())
@@ -525,7 +543,7 @@ fn a_recorded_dest_identity_round_trips_through_the_journal() {
     let (store, writer, _dir) = fresh();
     writer
         .open_operation(OpenOperation {
-            op_id: "op".into(),
+            op_id: OperationId::from_wire("op"),
             kind: OpKind::Trash,
             initiator: Initiator::User,
             source_volume_id: Some("vol-1".to_string()),
@@ -543,10 +561,14 @@ fn a_recorded_dest_identity_round_trips_through_the_journal() {
     let trashed = JournalItem {
         dest_identity: Some(landed),
         tags: None,
+        attributes: None,
         ..file_item(0, "/work", "a.pdf", "/.Trash")
     };
     writer
-        .record_items("op", vec![trashed, file_item(1, "/work", "b.pdf", "/.Trash")])
+        .record_items(
+            &OperationId::from_wire("op"),
+            vec![trashed, file_item(1, "/work", "b.pdf", "/.Trash")],
+        )
         .expect("record");
     writer.flush_blocking().expect("flush");
 
@@ -555,10 +577,80 @@ fn a_recorded_dest_identity_round_trips_through_the_journal() {
     assert_eq!(identities, vec![(1, None), (0, Some(landed))]);
 }
 
+/// An attributes change's values go in as typed values and come back the same, and a
+/// column someone damaged reads as no change at all, so the undo never acts on a guess.
+#[test]
+fn an_attributes_change_round_trips_and_a_damaged_one_reads_as_none() {
+    use cmdr_fs::metadata::{AttributeValues, AttributesChange, DosAttributes, UserFlags};
+
+    let (store, writer, _dir) = fresh();
+    writer
+        .open_operation(OpenOperation {
+            op_id: OperationId::from_wire("op"),
+            kind: OpKind::Attributes,
+            initiator: Initiator::User,
+            source_volume_id: Some("vol-1".to_string()),
+            dest_volume_id: None,
+            item_count: 2,
+            started_at: 1,
+            rolls_back_op_id: None,
+            execution_status: ExecutionStatus::Running,
+        })
+        .expect("open");
+    let change = AttributesChange {
+        before: AttributeValues {
+            mode: Some(0o644),
+            flags: UserFlags::LOCKED,
+            dos: DosAttributes::NONE,
+        },
+        after: AttributeValues {
+            mode: Some(0o604),
+            flags: UserFlags::LOCKED,
+            dos: DosAttributes::NONE,
+        },
+    };
+    let changed = |seq: i64, name: &str| JournalItem {
+        dest_volume_id: None,
+        dest_dir: None,
+        dest_name: None,
+        attributes: Some(change),
+        ..file_item(seq, "/work", name, "/unused")
+    };
+    writer
+        .record_items(
+            &OperationId::from_wire("op"),
+            vec![changed(0, "a.txt"), changed(1, "b.txt")],
+        )
+        .expect("record");
+    writer.flush_blocking().expect("flush");
+
+    let stored: String = store
+        .conn()
+        .query_row("SELECT attrs_after FROM operation_items WHERE seq = 0", [], |row| {
+            row.get(0)
+        })
+        .expect("the column");
+    assert_eq!(
+        stored, r#"{"mode":388,"flags":["locked"],"dos":[]}"#,
+        "sqlite3 reads it as is"
+    );
+    store
+        .conn()
+        .execute(
+            "UPDATE operation_items SET attrs_after = '{\"mode\":388}' WHERE seq = 1",
+            [],
+        )
+        .expect("damage one row");
+
+    let units = read_typed_rollback_units(store.conn(), "op", i64::MAX, 10).expect("units");
+    let read: Vec<_> = units.iter().map(|u| (u.seq, u.attributes)).collect();
+    assert_eq!(read, vec![(1, None), (0, Some(change))]);
+}
+
 fn open_copy(writer: &OperationLogWriter, op_id: &str) {
     writer
         .open_operation(OpenOperation {
-            op_id: op_id.into(),
+            op_id: OperationId::from_wire(op_id),
             kind: OpKind::Copy,
             initiator: Initiator::User,
             source_volume_id: Some("vol-1".to_string()),
@@ -574,7 +666,7 @@ fn open_copy(writer: &OperationLogWriter, op_id: &str) {
 fn finalize_done(writer: &OperationLogWriter, op_id: &str) -> FinalizeOutcome {
     writer
         .finalize_operation(FinalizeOperation {
-            op_id: op_id.to_string(),
+            op_id: OperationId::from_wire(op_id),
             execution_status: ExecutionStatus::Done,
             rollback_state: RollbackState::Rollbackable,
             not_rollbackable_reason: None,
@@ -601,7 +693,7 @@ fn batches_past_the_channel_capacity_all_land_in_order() {
     for seq in 0..batches {
         writer
             .record_items(
-                "op-many",
+                &OperationId::from_wire("op-many"),
                 vec![file_item(seq as i64, "/src", &format!("f{seq}"), "/dst")],
             )
             .expect("record");

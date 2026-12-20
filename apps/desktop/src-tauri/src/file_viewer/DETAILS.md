@@ -20,10 +20,15 @@ Must-knows: `CLAUDE.md`.
   same JSON as the facts (`wire_events_test.rs` pins it).
 - `media_protocol.rs`: the `cmdr-media://` scheme handler, a Tauri shell over the core's `media_serve.rs` (§ "Media
   rendering" in the core's docs has the token model and the `Range` rules).
-- `materialize.rs` + the core's `pending_open.rs`: pulling a file the OS can't open into a bounded temp. § "Preview of a
-  routed file".
+- `materialize.rs` (+ `materialize_stream.rs`, its byte-streaming half) and the core's `pending_open.rs`: pulling a file
+  the OS can't open into a bounded temp. § "Preview of a routed file". Every pull is `stat_for_pull` then
+  `StatedPull::pull`.
+- `copy_cache.rs` + `source_stamp.rs`: the kept copies F3 and Quick Look share, and the one entry point both pull
+  through (`SharedCopies::copy_out`). § "Kept copies".
 - `markdown_image_fetch.rs`: `VolumeImage` and `RemoteImage`, how a rendered document's pictures are reached.
 - `open_with_extract.rs`, `open_with_copies.rs`: "Open with" on a routed file. § "Open with on a routed file".
+- `cloud_wait.rs`: a file that's only in the cloud, or an entry inside an archive whose file is, waits for its provider
+  with no deadline. § "A cloud-only file".
 - `analytics.rs`: `viewer_opened`, ❌ never a filename or extension.
 - Tests here need the app (its volume manager, routes, log markers, scheme): `snapshot_open_test.rs`,
   `smb_open_test.rs`, `log_view_test.rs`, `markdown_session_test.rs`, `media_volume_test.rs`, and the rest beside
@@ -48,7 +53,7 @@ way.
 
 Flow (in `open_session_inner`, before the media/text split):
 
-1. `materialize_for_viewer(requested, volume_id, open)` calls `VolumeManager::resolve(volume_id, requested)` — the SAME shared
+1. `AppPulls` asks the kept copies (`COPIES.copy_out`, § "Kept copies"), whose `stat_for_pull` calls `VolumeManager::resolve(volume_id, requested)` — the SAME shared
    routes + on-demand volume registration + LRUs the listing and copy paths use, so the pane label and the preview
    target can't disagree. An unrouted path returns `None` and the open flows through unchanged. `volume_id` is threaded
    from `viewer_open` (command → FE `viewerOpen` wrapper → the viewer window's `volume` URL param, sourced from the
@@ -67,16 +72,56 @@ Flow (in `open_session_inner`, before the media/text split):
    `Arc<PreviewTemp>`; a media open threads the same value through `try_open_media`. Extracted sessions spawn NO
    watcher (the temp is immutable for the session's life).
 
-**A temp lives as long as the last session holding it.** `PreviewTemp`'s `Drop` removes the subdir, and a session
-drops its share in `close_session` (the single choke point both teardown paths funnel through). An open that fails
-after its pull drops the temp on the spot. **A view switch shares, a fresh open re-pulls.** "View as text" (or back to
-the image) reopens the file for the same window before the frontend closes the old session; `open_for_window` asks
-`reusable_temp` for the window's current session's copy, and when `PreviewTemp::is_copy_of` matches the path and
-volume, the new session shares it and reads nothing from the source. The reuse is scoped to one window: a second window
-on the same file pulls its own copy, and closing and reopening a viewer re-pulls, which is how a user gets a newer copy.
-Pinned by `materialize_test::switching_the_view_mode_reuses_the_windows_temp_and_reads_nothing_from_the_phone` (a
-counting slow volume: zero chunks on the switch, one shared temp, gone after the last close) and
-`another_window_on_the_same_file_pulls_its_own_copy`.
+**A temp is held as long as the last session holding it.** The session's `PreviewTemp` is a lease on a kept copy, and
+a session drops its share in `close_session` (the single choke point both teardown paths funnel through); the last
+drop starts the copy's two minutes (§ "Kept copies"). An open that fails after its pull lets go on the spot. **A view
+switch shares the window's copy.** "View as text" (or back to the image) reopens the file for the same window before
+the frontend closes the old session; `open_for_window` asks `reusable_temp` for the window's current session's copy,
+and when `PreviewTemp::is_copy_of` matches the path and volume, the new session shares it and reads nothing from the
+source (no re-stat either). Any other open goes through the kept copies: a second window, a reopen, or Quick Look on
+the same unchanged file gets the kept copy with no pull, and a changed source misses and pulls fresh, which is how a
+user gets a newer copy. Pinned by
+`materialize_test::switching_the_view_mode_reuses_the_windows_temp_and_reads_nothing_from_the_phone` (a counting slow
+volume: zero chunks on the switch, one shared temp, kept after the last close until its time runs out) and
+`another_window_on_the_same_file_shares_the_kept_copy`.
+
+## Kept copies
+
+`copy_cache.rs` keeps each copy F3 (and Compare by content) or Quick Look pulls (an archive entry, a file on a phone or
+server; not a `.git` blob, see the stamp below) for two minutes after its last holder lets go, so opening it again, in either, skips the pull. Process-wide
+(`COPIES`), cross-platform. Decisions:
+
+- **One entry point, `SharedCopies::copy_out`**: stat (`stat_for_pull`), then the CALLER's size limit (F3:
+  `PREVIEW_CAP_BYTES`; Quick Look: `advanced.quickLookSizeLimitMb`), then a kept copy, and only then a pull, whose copy
+  is kept. A hit still answers `TooLargeToPreview` past a lower limit (Quick Look on a 200 MB file F3 kept), and a stale
+  request still answers `Cancelled` (the stat checks the flag). Every call re-stats, so a changed source misses.
+- **The cache owns the subdir; holders get leases.** A caller gets a keyed `PreviewTemp` (so the viewer's view switch
+  still matches it) whose `TempRemoval` is a `Lease`: dropping it releases one holder, and the last release starts the
+  copy's `TTL` (two minutes) instead of deleting. A reuse resets it; a held copy never expires nor gets evicted. The
+  core `crates/cmdr-viewer` is untouched: to it, a lease is any other `TempRemoval`. A copy with no stamp, or bigger than
+  the whole budget, comes back owning its subdir (`Owned`) and goes with its last holder.
+  - A lease names its entry's id, so a lease on an entry since replaced under the same key (its temp vanished, then a
+    fresh pull) releases nothing.
+- **Keyed on what it's a copy of**: volume id, app path, and a `SourceStamp` (`source_stamp.rs`): size and modified
+  time, plus the archive FILE's size and modified time for an entry inside one (the leftmost archive in the path,
+  which any edit inside rewrites). A phone or server file with no modified time, a `.git`-portal blob, and a restic
+  snapshot file get no stamp and are pulled every time (a branch tip moves under the same path). Not
+  `cmdr_fs::volume::SourceVersion`: that's named by an open read stream, the cost a reuse skips. Modified times are
+  whole seconds, so a same-size rewrite within one second still matches (the trade every size+mtime check makes).
+- **Capped** at the smaller of 1% of the temp dir's drive and 10% of its free space (`budget_for`, measured on each
+  new copy through `platform::drive_space`: `cmdr_local::live_space` on macOS, `statvfs` or `GetDiskFreeSpaceExW`
+  elsewhere, all cheap); past it, the least recently used idle copy goes first.
+- **One timer, aimed at the next deadline** (subscribe, don't poll). Quit removes every copy, leased or not
+  (`copy_cache::forget_all`, from `app_lifecycle.rs`'s `Exit`, on every OS, after Quick Look lets go of the copy it
+  shows); a crash leaves them to the `.cmdr-viewer-*` startup reaper.
+- **Open-with copies stay out**: another temp family (`open_with_extract.rs`, up to 2 GiB, handed to another app that
+  may save into it).
+- **Nested-archive copies stay out too, and share only the budget's rule**: an archive inside an archive is unpacked by
+  its own volume through the host's scratch seam (`apps/desktop/src-tauri/src/file_system/archive_scratch.rs`, sized by `budget_at` here), held for
+  the volume's life, not two minutes. Why not through `copy_out`: `crates/cmdr-fs/src/volume/host/DETAILS.md` §
+  `ScratchSpace`.
+- **Tests drive the clock**: the core `CopyCache` takes `now` and the budget; `SharedCopies` has test-only
+  `next_deadline`, `expire_as_of`, and `run_out_the_clock`, so a test sees a closed session's copy go with no sleep.
 
 **The second caller: the agent's `inspect_file`** (`tools/read/inspect/`). Archives route first because they have
 richer rows to give; every remaining route or non-OS-visible connected volume goes through
@@ -101,7 +146,7 @@ Pinned on both sides (`materialize_test.rs`, `viewer-i18n-parity.test.ts`).
 
 ### A file on a volume the OS can't open
 
-A phone over ADB or MTP and an SFTP or WebDAV server hand out paths no `std::fs` call can open (`adb://R58M1/sdcard/notes.txt`, `mtp://…`, `sftp://…`). `materialize_for_viewer` (for what `open_ranged_for_media` didn't take: `crates/cmdr-viewer/DETAILS.md` § "Media on a volume") and
+A phone over ADB or MTP and an SFTP or WebDAV server hand out paths no `std::fs` call can open (`adb://R58M1/sdcard/notes.txt`, `mtp://…`, `sftp://…`). The viewer's pull (for what `open_ranged_for_media` didn't take: `crates/cmdr-viewer/DETAILS.md` § "Media on a volume") and
 `materialize_for_inspect` try the route first (so a `.zip` ON a phone still routes), then `resolve` the path and, when
 the volume's `paths_are_os_visible()` is false, pull the file through that volume with the same `pull_to_temp` a routed
 entry uses. Same cap, refused from the volume's stat before a temp exists; same `.cmdr-viewer-<uuid>/` subdir; same
@@ -263,6 +308,33 @@ paths by `materialize_test.rs`, and the git half by
 `file_viewer::session_test::opens_a_file_out_of_a_git_snapshot_and_reads_its_lines` plus
 `tools::read::inspect::git_snapshot_tests`.
 
+### A cloud-only file
+
+A local file whose bytes live only in the cloud (a File Provider stub, `SF_DATALESS`; a Windows online-only placeholder)
+makes its provider download the whole file on its first read, and the read blocks meanwhile. Under the plain open's 2 s
+`VIEWER_TIMEOUT` every big one answered "timed out", and a Retry worked once the bytes had arrived: an iCloud Drive
+file of 400 MB missed the deadline by about 0.4 s (verified by the maintainer on macOS + iCloud Drive, 2026-12-12,
+getcmdr/cmdr#1934). So `open_viewer` asks `cloud_wait::cloud_download_of` first, for every open: one `stat` of the
+file a read of the path downloads first (`cmdr_fs::cloud_files::online_only_file_behind`: the file itself, or for an
+entry inside an archive, the archive's), metadata only so it downloads nothing, off the async threads and bounded at
+500 ms (a `stat` on a hung network mount blocks; a timeout reads as "not cloud-only"). For such a file:
+
+- A plain local file opens with NO deadline (`open_waiting_on_provider`): the person asked for this file, and only they
+  know how long is too long.
+- An entry inside a cloud-only archive takes the pull path as before, but with NO stall rule (`NO_STALL_LIMIT`): the
+  archive's load blocks for the whole download with no bytes Cmdr can count, so the 45 s `PULL_STALL_LIMIT` gave up on
+  every big zip.
+- The window hears `viewer-cloud-download` once, before the open starts: a `cmdr_fs::cloud_files::CloudDownload` naming
+  the downloading file (the archive, for an entry), its size, and the provider where Cmdr knows the folder
+  (`cloud_provider::locate`). A pane's `listing-stalled` carries the same facts, so both say it alike. The window shows it
+  over a spinner with Cancel and the line "Closing this window doesn't stop the download".
+- That line is true: Cancel or closing the window abandons the pending open, as for every open, so a session that lands
+  late is closed, but the blocking read itself can't be taken back, so its thread is detached, ❌ never dropped, and the
+  provider downloads on.
+- A provider whose first read FAILS rather than blocks answers that failure, typed and retryable (`cmdr-viewer`'s
+  `map_volume_error`). On OneDrive the plain read blocks until the whole file is down (a tester's run, macOS +
+  OneDrive, 2026-12-12).
+
 ## Tauri commands
 
 - `viewer_open(path)` → `ViewerOpenResult` (session ID, metadata, initial lines, backend type)
@@ -294,7 +366,12 @@ paths by `materialize_test.rs`, and the git half by
   is fine because it only affects `^` / `$` within a line slice.
 - `viewer_search_poll(session_id)` → `SearchPollResult` (matches, progress, status). `status` is a tagged union
   `{ status: "running" | "done" | "cancelled" | "idle" | "invalidQuery", message?: string }`.
-- `viewer_search_cancel(session_id)` → cancels running search
+- `viewer_search_cancel(session_id)` → cancels running search, text or byte
+- `viewer_byte_search_start(session_id, query)` → `Result<ByteSearchStart, ViewerError>`: the Hex and Binary views'
+  search over the original bytes (`query` is hex digit pairs or text in the session's encoding), `async` + blocking +
+  the 2 s deadline, since a media session opens its file here. A query that can't become bytes answers
+  `Refused { problem }`, typed. `viewer_byte_search_poll(session_id, since_index)` → `ByteSearchPoll` (offsets since
+  `since_index`, progress, status). Core: `crates/cmdr-viewer/DETAILS.md` § "Byte search"
 - `viewer_close(session_id)` → frees resources (also signals every in-flight read to cancel)
 - `viewer_set_word_wrap(label, checked)`: syncs macOS's shared viewer bar (elsewhere the viewer page draws its own bar)
 - `viewer_forward_edit_action_to_page(action)` (in `commands/menu.rs`): sends Edit > Copy or Select all to the first responder as the native

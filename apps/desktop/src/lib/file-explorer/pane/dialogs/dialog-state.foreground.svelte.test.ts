@@ -15,6 +15,7 @@
  *    operation snapshot. `pane/DETAILS.md` § "Birth context" argues why.
  */
 
+import { summarizeDeleteItems } from '#lib/file-operations/delete/delete-dialog-utils.js'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createDialogState } from './dialog-state.svelte'
 import type { AdoptedOperationData, TransferProgressPropsData } from './dialog-props'
@@ -213,7 +214,7 @@ describe('adopting an operation into the progress dialog', () => {
     dialogs.showDeleteConfirmation({
       sourcePaneSide: 'left',
       initiator: 'user',
-      sourceItems: [],
+      items: summarizeDeleteItems([]),
       sourcePaths: [`${SOURCE_FOLDER}/a.jpg`],
       sourceFolderPath: SOURCE_FOLDER,
       isPermanent: false,
@@ -249,7 +250,7 @@ describe('an operation born while an adopted one is showing', () => {
     dialogs.showDeleteConfirmation({
       sourcePaneSide: 'left',
       initiator: 'user',
-      sourceItems: [],
+      items: summarizeDeleteItems([]),
       sourcePaths: [`${SOURCE_FOLDER}/a.jpg`],
       sourceFolderPath: SOURCE_FOLDER,
       isPermanent: true,
@@ -270,7 +271,7 @@ describe('an operation born while an adopted one is showing', () => {
     dialogs.showDeleteConfirmation({
       sourcePaneSide: 'left',
       initiator: 'user',
-      sourceItems: [],
+      items: summarizeDeleteItems([]),
       sourcePaths: [`${SOURCE_FOLDER}/a.jpg`],
       sourceFolderPath: SOURCE_FOLDER,
       isPermanent: true,
@@ -301,6 +302,7 @@ describe("an adopted view's outcomes touch no pane", () => {
       lockedKept: null,
       durabilityUnconfirmed: null,
       alreadyGone: null,
+      attributeSkips: null,
     })
 
     expect(rightPane.spies.clearSelection).not.toHaveBeenCalled()
@@ -331,6 +333,7 @@ describe("an adopted view's outcomes touch no pane", () => {
       lockedKept: null,
       durabilityUnconfirmed: null,
       alreadyGone: null,
+      attributeSkips: null,
     })
 
     dialogs.startTransferProgress(moveProps())
@@ -345,6 +348,7 @@ describe("an adopted view's outcomes touch no pane", () => {
       lockedKept: null,
       durabilityUnconfirmed: null,
       alreadyGone: null,
+      attributeSkips: null,
     })
 
     expect(removeEntryFromAllSnapshots).not.toHaveBeenCalled()
@@ -411,6 +415,7 @@ describe('a view whose pane has moved on since the operation was born', () => {
       lockedKept: null,
       durabilityUnconfirmed: null,
       alreadyGone: null,
+      attributeSkips: null,
     })
 
     expect(refreshListing).toHaveBeenCalled()
@@ -434,6 +439,7 @@ describe('a view whose pane has moved on since the operation was born', () => {
       lockedKept: null,
       durabilityUnconfirmed: null,
       alreadyGone: null,
+      attributeSkips: null,
     })
 
     expect(rightPane.spies.clearSelection).toHaveBeenCalled()
@@ -449,5 +455,15 @@ describe('a view whose pane has moved on since the operation was born', () => {
     expect(refreshListing).toHaveBeenCalled()
     expect(rightPane.spies.clearOperationSnapshot).not.toHaveBeenCalled()
     expect(rightPane.spies.selectAll).not.toHaveBeenCalled()
+  })
+
+  it('re-reads only the destination after a cancelled move that moved nothing (#1978)', () => {
+    const { dialogs } = makeState()
+    dialogs.startTransferProgress(moveProps())
+    vi.mocked(refreshListing).mockClear()
+
+    dialogs.handleTransferCancelled(0)
+
+    expect(refreshListing).toHaveBeenCalledTimes(1)
   })
 })

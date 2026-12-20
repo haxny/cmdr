@@ -4,10 +4,10 @@ Depth and rationale. `CLAUDE.md` holds the must-knows; the decision detail lives
 
 ## Volume-delete internals
 
-**Each top-level source reports `write-source-item-done` once its last entry is gone** (`SourceCountdown`, keyed on the
-scan's entries, a folder's own included), as the local walker's `SourceItemTracker` does over its file list. A folder
-the best-effort directory pass left standing reports `source_removed: false`. Without it a volume delete reported no
-source at all, and an approved AI suggestion's ops stayed `pending` with their files gone. Regression anchor:
+**Each top-level source reports `source_item_done` once its last entry is gone** (`SourceCountdown`, keyed on the scan's
+entries, a folder's own included), as the local walker's `SourceItemTracker` does over its file list. A folder the
+best-effort directory pass left standing reports `source_removed: false`. Without it a volume delete reported no source
+at all, and an approved AI suggestion's ops stayed `pending` with their files gone. Regression anchor:
 `volume_source_done_tests.rs`.
 
 `delete_volume_files_with_progress_probed` (the walk; tests enter through the `_inner` wrapper, gated
@@ -121,15 +121,20 @@ frontend-only rule would let MCP through.
 - **The frontend asks first** through `Operations::home_folder_guard` (the `check_home_folder_guard` command, on the
   desktop and in the demo), before a delete or move dialog or a folder's rename editor renders, so no confirm UI ever
   shows for a refused one: `apps/desktop/src/lib/file-operations/delete/DETAILS.md` § "The home folder refuses up
-  front". Cheap: the lexical compare plus a few `stat`s.
+  front". Async (`blocking_with_timeout`, 2 s, a `BlockingBudget`): a timeout answers "go ahead", and the start refuses
+  the same way.
 
 - **The home comes from the host** (`OperationsBuilder::home_folder`): the app's `dirs::home_dir()`, the demo's
   `/Users/you` from its tree. No home guards nothing. Only the default volume (`root`) is checked.
 - **Compared lexically, then by file identity on the local disk**: `~` expanded, `.`/`..` folded, trailing slashes
   dropped; then the source's `lstat` (dev, inode) against `stat` of the home and every folder above it, under both its
   canonical path and its `/System/Volumes/Data` firmlink twin. That catches a path through a symlinked folder, another
-  letter case, and the firmlink spelling. `lstat`, so a SYMLINK pointing at the home stays deletable: removing it
-  removes only the link. The demo (no local disk) is lexical only; its volume has no links.
+  letter case, and the firmlink spelling. The source's `lstat` runs only when its PARENT (one followed `stat` per
+  distinct parent, `ParentVerdicts`) is a folder above the home: a folder that is or holds the home has such a parent,
+  and folders aren't hard linked, so 200,000 siblings in `~/Downloads` cost one `stat` (#1948: 5 s of `lstat`s on the
+  main thread before). Not on Linux, where a bind mount shows the home folder at an unrelated path with the same
+  identity: there every source keeps its `lstat`. `lstat`, so a SYMLINK pointing at the home stays deletable: removing
+  it removes only the link. The demo (no local disk) is lexical only; its volume has no links.
 - **Other users' homes stay deletable, movable, and renamable**, and a COPY of the home folder goes ahead: it leaves the
   original where macOS expects it.
 
@@ -223,20 +228,21 @@ the journal rollback's `RemoveDir`, both through `unblocked_removal.rs` with `No
 
 A delete or trash whose top-level item is already gone (another app, a sync client, or a script moved or deleted it,
 often while a pane still showed it) completes instead of failing. **Why**: ERR-X84HN (2026-10-28): a file moved out by
-another app stayed in the pane, the person deleted it, and `validate_sources` stopped the delete with `SourceNotFound`,
+another app stayed in the pane, the person deleted it, and the existence check stopped the delete with `SourceNotFound`,
 which the FE logged at ERROR twice and auto-sent as an error report. The file was gone, which is what the person asked
 for.
 
 - **Where**: the first step of each starter's body (local delete and trash in `../local_start.rs`, the volume delete in
   `volume_start.rs::run_volume_delete`), BEFORE the source binding and the queue check. A queued delete whose items left
   meanwhile therefore completes, and ❌ never asks "delete the rest?" about items whose absence is the goal.
-- **The probe**: one per top-level source. Local: the queue check's own (`queued_sources::local_source_is_gone`).
-  Volume: the walk's own top-level probe (`volume_scan::top_level_entry`, link-aware, so a dangling link is there, not
-  gone), and the walk takes its answer as the top-level hint (`delete_volume_files_with_progress_probed`). ❌ Never a
-  second probe per item: on S3 it cost a HEAD (a folder, a listing too) the cost estimate doesn't count
+- **The probe**: one per top-level source. Local: the start's one read of each source (`../preflight.rs`,
+  `SourceEntry::is_gone`: `NotFound`, ❌ never an unreadable item). Volume: the walk's own top-level probe
+  (`volume_scan::top_level_entry`, link-aware, so a dangling link is there, not gone), and the walk takes its answer as
+  the top-level hint (`delete_volume_files_with_progress_probed`). ❌ Never a second probe per item: on S3 it cost a
+  HEAD (a folder, a listing too) the cost estimate doesn't count
   (`s3_integration_the_engine_sends_what_the_estimate_counts_*`). Only a POSITIVE `NotFound` counts; "we couldn't look"
   stays in the batch, so the engine's typed error says what happened (a dead mount must never read as "already gone").
-- **What it reports**: each gone source gets a `Skipped` `write-source-item-done` with `source_removed: true` (so search
+- **What it reports**: each gone source gets a `Skipped` `source_item_done` with `source_removed: true` (so search
   snapshots drop it, and an approved suggestion's op isn't recorded as deleted: a moved-away file still exists), and the
   completion carries `already_gone: Some(AlreadyGone { item_count, total_count, name })`, `name` only for a single one.
   All gone: a completion with nothing done (`complete_all_gone`). Some gone: `AlreadyGoneSink` wraps the sink and stamps
@@ -343,19 +349,25 @@ and where it sits can, asked in this order:
 - **A sticky parent (`+t`) where neither the item nor the folder is ours** → `OwnedByAnotherUser`. `access(W_OK)` passes
   there, so only the ownership rule (`sticky_rule_refuses`) sees it. Finder gets through by asking for an admin password
   (its usual prompt, not re-tested for this case).
-- **The item's trash folder (`trash_dir_for_path`) failing `access(W_OK)`** → `TrashNotWritable`, as after a migration
-  leaves `~/.Trash` owned by someone else. The only one offered a permanent delete: the source folder is fine. Once per
-  such batch, `note_unwritable_trash` logs that folder's facts at info (`platform::trash_folder_facts`, macOS: home or
-  volume trash, owner uid against our euid, mode, symlink, `st_flags`), numbers only, so a report tells the migration
-  case from a mode or flag change (cmdr-reports#121). The dialog's advice says how to repair the folder, beside the
-  permanent delete.
+- **A cloud-drive item** (strictly inside a known `~/Library/CloudStorage/<domain>/`, the online-only routing's own
+  predicate) that every fallback route refused → `CloudDriveRefused`, from 513 AND 3328 alike, ahead of the Trash check:
+  the provider refuses the app, not the Trash. See "A cloud drive refuses the trash" below.
+- **The item's trash folder (`trash_dir_for_path`) EXISTING and refusing `access(W_OK)` with `EACCES` or `EPERM`**
+  (`routes::trash_folder_refuses_writes`) → `TrashNotWritable`, as after a migration leaves `~/.Trash` owned by someone
+  else. ❌ A missing folder (errno 2) is not it: a File Provider names a `<root>/.Trash` that often doesn't exist, and
+  reading that as "your Trash takes no writes" sent a OneDrive user off to repair a Trash that was fine (ERR-AM9QW,
+  cmdr-reports#164; pinned by `only_a_trash_folder_that_exists_and_refuses_is_unwritable`). The only one offered a
+  permanent delete: the source folder is fine. Once per such batch, `note_unwritable_trash` logs that folder's facts at
+  info (`platform::trash_folder_facts`, macOS: home or volume trash, owner uid against our euid, mode, symlink,
+  `st_flags`), numbers only, so a report tells the migration case from a mode or flag change (cmdr-reports#121). The
+  dialog's advice says how to repair the folder, beside the permanent delete.
 - **Else** it stays `NotPermitted`.
 
 (verified on macOS 27.0 with `trashItemAtURL`: a `chflags uchg` file and a file in a `0555` folder, 2026-10-14; a
 root-owned file hard-linked into `/private/tmp`, and a file on a disk image whose `.Trashes/501` is `0500`, both 513
 over `NSOSStatusErrorDomain -5000`, 2026-11-10.) Rank in `strongest_refusal`: `NotPermitted` (may be a grant away),
-`Locked`, `FolderNotWritable`, `OwnedByAnotherUser`, `TrashNotWritable`, `InUse` (Windows), `NoTrashForVolume`, `Other`.
-Regression anchors: ERR-JQK62, ERR-KKQHK.
+`Locked`, `FolderNotWritable`, `OwnedByAnotherUser`, `FinderNotAllowed`, `CloudDriveRefused`, `TrashNotWritable`,
+`InUse` (Windows), `NoTrashForVolume`, `Other`. Regression anchors: ERR-JQK62, ERR-KKQHK.
 
 **The refusal carries the `NSError` codes as their own field**, underlying chain included (`error_codes`:
 `NSCocoaErrorDomain 513 < NSOSStatusErrorDomain -5000`), in `MutationError::TrashRefused::codes`, and a batch's
@@ -384,12 +396,65 @@ what happened rather than what was asked for.
 `search_only` leaves are persisted only on a successful `move_to_trash_sync`, so a refused item leaves no row: a
 rollback restores what really moved, and a search snapshot never reports a trash that never happened. `items_done`
 likewise counts successes alone, so `files_processed` and `bytes_processed` describe what landed. Beyond the summary,
-every refused item also emits its own `Failed` `write-source-item-done` event, since the terminal event speaks for the
-batch and not for any one source. Pinned by `a_partly_refused_batch_reports_what_it_left_behind` and
+every refused item also emits its own `Failed` `source_item_done` event, since the terminal event speaks for the batch
+and not for any one source. Pinned by `a_partly_refused_batch_reports_what_it_left_behind` and
 `a_batch_the_os_took_in_full_reports_nothing_left_behind` in `trash_tests.rs`.
 
 Frontend counterpart (which toast, at which level): `apps/desktop/src/lib/file-operations/delete/DETAILS.md` § Edge
 cases.
+
+## A cloud drive refuses the trash (`trash/platform/routes.rs`, `trash/platform/macos/`)
+
+cmdr-reports#164 (ERR-AM9QW). Root cause, verified on macOS 27.2.1 (26B131) with OneDrive 26.228.1122, `log stream` of
+`fileproviderd` and Finder plus Swift and C probes, 2026-12-17:
+
+- **`fileproviderd` refuses `trashItemAtURL` for an item the calling app didn't create**: Foundation sends the call over
+  XPC, and `fileproviderd` answers `NSCocoaErrorDomain 513` (no underlying error) in under 1 ms, without ever asking
+  OneDrive. Every refused file lacked a `com.apple.macl` naming the caller (cloud-origin files carry none); folders
+  aren't gated this way. The same file and API from the app that made it trashes fine.
+- **Not fixable from our side of the API**: `NSFileProviderDomainUsageDescription` and granted File Provider consent
+  still get 513; `NSWorkspace.recycle` gives the same 513; wrapping in `NSFileCoordinator` still refuses (and Apple DTS
+  says not to, thread 128381). `URLForDirectory(.trashDirectory)` for these items flips between 3328 and a provider
+  `<root>/.Trash` that often doesn't exist, which is where the misread errno 2 came from.
+- **Finder never calls `trashItemAtURL`**: it takes a coordination claim, moves the item into `~/.Trash`, and writes Put
+  Back; `fileproviderd` then sends the provider a delete, so the item lands in its online recycle bin.
+
+**Decision: fall back, in order, only for a cloud-drive item** (`routes::fallback_routes`; the routes run only for a
+513-or-3328 refusal of an unlocked item strictly inside a known `~/Library/CloudStorage/<domain>/`, the same predicate
+the online-only routing uses):
+
+1. **`FSMoveObjectToTrashSync`** (`trash/platform/macos/carbon.rs`): CarbonCore, deprecated since 10.8 and resolved at
+   run time with `dlsym`, so a macOS that drops it turns the route off instead of stopping Cmdr from launching. It's the
+   only non-Finder route that does a REAL trash: `~/.Trash`, name de-duplication, Put Back (Finder restored one into
+   OneDrive, which re-uploaded it), the provider's online recycle bin, no Apple Event. It needs only the File Provider
+   consent listing the folder already needs (denied: `-5000`). It also took an online-only web-made file, with
+   materialization on. Its in-trash location comes back from `FSRefMakePath`, so the journal row's dest (and History's
+   rollback) is real.
+2. **Finder over `osascript`** (`trash/platform/macos/finder.rs`), only with `FinderFallback::On`: the person's "Ask
+   Finder to delete" click, or the `fileOperations.trashThroughFinder` setting ("Always do this"). Its first ask raises
+   macOS's one-time "Cmdr wants access to control Finder" prompt, which must never come as a surprise. A denied
+   automation answer (`cmdr_fs::finder_automation`, read without prompting) refuses as `FinderNotAllowed` without
+   asking. A symlink never goes here (Finder would trash its target). The in-trash path is Finder's own answer. While
+   macOS's prompt is up (automation `NotAskedYet`), the batch's clock pauses (`HumanWaitSource::FinderPrompt` through
+   `BatchPersonWait`, re-announced like every person wait), so the ETA doesn't charge a person's reading time to the
+   trash.
+
+The whole chain runs with the thread's dataless-materialization I/O policy ON (`carbon::MaterializeDataless`, restored
+on drop): a process launched from a shell that turned it off (Claude Code's does, so a dev build would) otherwise gets
+`EDEADLK` and folder `-8013` from a File Provider (Apple TN3150). Each landed fallback logs its route at info (`trash`
+target, codes only), and a full refusal logs every route's code and carries them in `codes`
+(`…513; FSMoveObjectToTrashSync OSStatus -5000; Finder automation denied`).
+
+**What the person sees when every route said no**: `CloudDriveRefused`, whose words blame the cloud drive, offer the
+permanent delete (the provider keeps deleted files), and ❌ never send anyone off to Finder. A batch that didn't ask
+Finder yet carries the refused items' paths as `finder_may_trash` (on `WriteOperationError::TrashRefused` and on a
+partial completion's `TrashRefusedItems`), and the frontend offers "Ask Finder to delete" for exactly those
+(`apps/desktop/src/lib/file-operations/delete/ask-finder.ts`). A batch that did ask carries none, so the offer can't
+loop.
+
+Rejected: a plain `rename` into `~/.Trash` (no Put Back, no de-duplication) and into `<root>/.Trash` (the provider
+adopts it as its unsynced trash and the item vanishes locally: effectively a delete). Not verified: other providers than
+OneDrive (Dropbox likely, per sxyazi/yazi#4406).
 
 ## Where a trash is (`trash_dir_for_path`)
 
@@ -408,8 +473,34 @@ and "Go to trash" silently stops working. `trash_dir_for_path_answers_for_a_path
 `trash_dir_for_path_matches_where_the_item_actually_landed` pins the resolved directory against where a real trash move
 puts a file.
 
-`None` stays the ordinary answer for a volume with no trash (FAT32, SMB) and on non-macOS, so callers say "nowhere to
-go" rather than reporting something went wrong.
+`None` stays the ordinary answer for a volume with no trash (FAT32, SMB) and on Linux, so callers say "nowhere to go"
+rather than reporting something went wrong.
+
+## Linux: the XDG trash (`trash/platform/linux.rs`, `xdg.rs`)
+
+The `trash` crate does the move (freedesktop.org Trash spec: the mount's `.Trash/<uid>` or `.Trash-<uid>`, else the home
+trash `$XDG_DATA_HOME/Trash`) but doesn't say where the item went, so the arm reads it back from the layout it writes
+(`xdg.rs`). A trash folder holds `files/<slot>` and `info/<slot>.trashinfo` (`Path=` the original, percent-encoded); the
+crate's slot is the item's name on its first try, then `<name>.2`, `<name>.3`, …, the first whose record AND entry are
+both free (`trash` 5.4 `freedesktop.rs::move_to_trash`).
+
+- **Before the move**, each candidate trash folder's next free slot: the home trash plus every ancestor's `.Trash/<uid>`
+  and `.Trash-<uid>`. Every ancestor rather than the mount table's pick, so the arm can't disagree with the crate about
+  which mount holds the item; it costs a few `lstat`s per item.
+- **After**, the one slot that now holds an entry and a record naming the item's canonical path (canonical parent plus
+  its own name, as the crate records it) is the in-trash location, journaled as the row's dest like macOS's, so the undo
+  is the same rename back. None, or two (a race with another trash of the same path), answer `None`.
+- **A trash row with no location makes the op not rollbackable** (`journal::record_trashed` notes
+  `TrashLocationUnknown`), so History says why instead of offering a Roll back that can only skip every item (#1737).
+  Any OS: macOS and Windows report a location, so it fires there only when theirs doesn't.
+- **A restore drops the record** (`forget_restored` → `xdg::record_of`), or the desktop's trash lists an item that's
+  gone. Shape-checked hard, since the rollback runner calls it after every same-volume restore rename: only an entry in
+  `files/` of a folder named like a trash (`Trash`, `.Trash-<uid>`, `.Trash/<uid>`), whose `info/` record starts
+  `[Trash Info]`.
+- `trash_dir_for_path` stays `None` here: which trash an item WILL go to depends on the crate's mount-table pick, and
+  "Go to trash" has nothing to show for a volume.
+- (verified against `trash` 5.4.0's source, 2026-12-15; `linux_tests.rs` pins it against the real crate on the Linux
+  lanes, `xdg_tests.rs` pins the layout rules on every Unix.)
 
 ## Windows: the Recycle Bin (`trash/platform/windows/`)
 
@@ -551,11 +642,14 @@ symlink unfollowed, matching the rule below.
 
 **A selected FOLDER is answered by the walk the dialog already runs.** `SF_DATALESS` lives on files, so a folder never
 carries it. `routing_for` reports `folder_may_hold_online_only` instead, and the confirmation's scan preview tallies
-evicted entries as it descends (`scan_walker.rs`'s `OnlineOnlyWatch`, armed by `selection_touches_known_cloud_drive`),
-publishing `online_only_found` on `scan-preview-progress` and `-complete`. ❌ Never a second walk, and ❌ never a walk
-for a plain-file selection: one `symlink_metadata` per selected item is the whole cost there. The arming gate is what
-keeps every ordinary scan byte-for-byte what it was, including the extra `lstat` the oracle-served (cached-listing) path
-needs, since a cached `FileEntry` carries no `st_flags`. One hit ends the probing.
+evicted entries as it descends (`scan_walker.rs`'s `OnlineOnlyWatch`, armed only for a `Delete`-purpose preview, by
+`selection_touches_known_cloud_drive`), publishing `online_only_found` on `scan-preview-progress` and `-complete`. ❌
+Never a second walk, and ❌ never a walk for a plain-file selection: one `symlink_metadata` per selected item is the
+whole cost there. The arming gate is what keeps every ordinary scan byte-for-byte what it was, including the extra
+`lstat` the oracle-served (cached-listing) path needs, since a cached `FileEntry` carries no `st_flags`. One hit ends
+the probing. Both the gate and the routing resolve symlinks once per distinct PARENT folder (`SiblingResolver`): per
+source, ⌘A on 200,000 siblings spent ~9 s in `realpath` before the walk started, and a transfer paid it too for a flag
+nothing reads (#1951).
 
 **All or nothing across the selection.** One online-only item routes the whole gesture. ❌ Not per item: splitting one
 keystroke into "these go to the Trash, those get deleted permanently" is two mental models in one confirmation, and no

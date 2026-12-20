@@ -34,6 +34,7 @@ mod name_order;
 mod own_writes;
 mod pacing;
 mod sinks;
+mod source_item_batch;
 pub(crate) mod terminal_effects;
 mod volumes;
 // Which app side effects each terminal event fires, and in what order around its emit.
@@ -181,8 +182,8 @@ pub(crate) fn refuse_instant_not_installed(_: NotInstalled) -> cmdr_operations::
 /// couldn't start), so it never spins.
 pub(crate) fn refuse_scan_preview_not_installed(
     events: &dyn cmdr_operations::ScanPreviewEventSink,
+    preview_id: String,
 ) -> cmdr_operations::ScanPreviewStartResult {
-    let preview_id = uuid::Uuid::new_v4().to_string();
     events.emit_error(cmdr_operations::ScanPreviewErrorEvent {
         preview_id: preview_id.clone(),
         message: "the write engine isn't ready yet".to_string(),
@@ -238,7 +239,7 @@ mod tests {
     use cmdr_fs::ignore_poison::IgnorePoison;
     use cmdr_operation_log::OperationLog;
     use cmdr_operation_log::capture::CapturingJournal;
-    use cmdr_operation_log::types::{ExecutionStatus, Initiator, OpKind};
+    use cmdr_operation_log::types::{ExecutionStatus, Initiator, OpKind, OperationId};
     use cmdr_operation_log::writer::OpenOperation;
 
     use cmdr_operations::Operations;
@@ -246,7 +247,7 @@ mod tests {
 
     fn header(op_id: &str) -> OpenOperation {
         OpenOperation {
-            op_id: op_id.into(),
+            op_id: OperationId::from_wire(op_id),
             kind: OpKind::Copy,
             initiator: Initiator::User,
             source_volume_id: None,

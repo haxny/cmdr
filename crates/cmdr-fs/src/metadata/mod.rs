@@ -34,18 +34,29 @@
 //! nothing ever needs clearing. Background and the measurements behind each
 //! rule: `DETAILS.md` § "`metadata`: what a copy keeps, and when it goes on".
 
+// The step order is the host write's; compiled for tests everywhere so its cells run on every OS.
+#[cfg(any(cmdr_host, test))]
+mod attribute_steps;
+mod attributes;
 mod blockers;
 mod caps;
 mod carried;
 mod classes;
 mod flags;
 mod items;
+#[cfg(cmdr_host)]
+mod local_attributes;
+mod local_carried;
 mod mode;
 mod platform;
 mod staged;
 
 use std::path::Path;
 
+pub use attributes::{
+    AttributeChange, AttributeModel, AttributeModelAnswer, AttributeRefusal, AttributeState, AttributeValues,
+    AttributeWriteError, AttributesChange, AttributesUnavailable, BitChange, DosAttributes, MODE_BITS,
+};
 pub use blockers::{
     OpenedFolder, ParentOpening, RemovalLock, RemovalRefusal, Unblock, remove_dir_clearing_blockers,
     remove_file_clearing_blockers, remove_tree_clearing_blockers,
@@ -55,8 +66,11 @@ pub use carried::CarriedMetadata;
 pub use classes::MetadataClasses;
 pub use flags::UserFlags;
 pub use items::{MARK_OF_THE_WEB_XATTR, QUARANTINE_XATTR, StagedItem, StagedTimes, Xattr, is_download_mark};
+#[cfg(cmdr_host)]
+pub use local_attributes::{read_local_attributes, write_local_attributes};
+pub use local_carried::{FORK_STREAM_THRESHOLD, LocalCarried};
 pub use mode::{default_file_mode, default_folder_mode, routed_mode};
-pub use staged::apply_staged;
+pub use staged::{apply_staged, apply_staged_local};
 
 // The blockers' public doors sit here, not in `blockers.rs`: that module holds the types the
 // per-OS arms answer in, so a door there would make it and `platform/` import each other.
@@ -81,6 +95,42 @@ pub fn removal_lock(path: &Path) -> RemovalLock {
     platform::removal_lock(path)
 }
 
+/// [`removal_lock`] off `path`'s own `lstat`, which the caller already holds: a pass over
+/// 200,000 sources reads each one once, ❌ never again here (#1952). On macOS only an item
+/// whose flags don't decide pays the ACL read.
+pub fn removal_lock_of(path: &Path, lstat: &std::fs::Metadata) -> RemovalLock {
+    platform::removal_lock_of(path, lstat)
+}
+
+/// Which entries of one folder wear an ACL, read for all of them in one pass, so a
+/// Locked check over many of its items pays no per-item ACL read: at 200,000 items
+/// that read was ~30% of a move's pre-flight (#1968). macOS only (`getattrlistbulk`);
+/// no other OS reads an ACL for a lock, so [`FolderAcls::read`] is `None` there.
+#[derive(Debug)]
+pub struct FolderAcls(std::collections::HashMap<std::ffi::OsString, bool>);
+
+impl FolderAcls {
+    /// `folder`'s entries, or `None` when the read isn't worth it or can't be trusted:
+    /// the folder holds more than `max_entries` (a caller passes a multiple of the
+    /// items it asks about, so a few items in a huge folder never list all of it), it
+    /// can't be read in bulk, or `stop` says so between batches.
+    pub fn read(folder: &Path, max_entries: usize, stop: &dyn Fn() -> bool) -> Option<Self> {
+        platform::folder_acls(folder, max_entries, stop).map(Self)
+    }
+
+    /// [`removal_lock_of`] for `path`, an item of this folder: one the read saw wear no
+    /// ACL costs no syscall. One the read didn't see (its record errored, or its name's
+    /// bytes differ from the listing's) takes [`removal_lock_of`]'s own read, ❌ never a
+    /// guess: a missed lock would meet `rename(2)`'s refusal mid-move instead of the
+    /// question before it.
+    pub fn removal_lock_of(&self, path: &Path, lstat: &std::fs::Metadata) -> RemovalLock {
+        match path.file_name().and_then(|name| self.0.get(name)) {
+            Some(&wears_acl) => platform::removal_lock_given_acl(path, lstat, wears_acl),
+            None => platform::removal_lock_of(path, lstat),
+        }
+    }
+}
+
 /// Opens the folder holding `child` so `child` can leave it: clears its own
 /// `uchg`/`uappnd`, strips its ACL (a `deny delete_child` refuses the unlink),
 /// and adds owner write and search when it lacks them (a `0500` folder refuses
@@ -103,6 +153,21 @@ pub enum ClassOutcome {
     NotApplicable,
     /// The source had nothing of this class to carry.
     Absent,
+}
+
+impl ClassOutcome {
+    /// The outcome that says more about what the copy lost, for one class written in several
+    /// steps (each xattr): a refusal outranks a class the destination can't hold, which
+    /// outranks a kept one.
+    pub(in crate::metadata) fn worse(self, other: ClassOutcome) -> ClassOutcome {
+        use ClassOutcome::{Kept, NotApplicable, Refused};
+        match (self, other) {
+            (Refused, _) | (_, Refused) => Refused,
+            (NotApplicable, _) | (_, NotApplicable) => NotApplicable,
+            (Kept, other) | (other, Kept) => other,
+            (a, _) => a,
+        }
+    }
 }
 
 /// Per class, what one apply call did. Returned by every apply function in

@@ -28,14 +28,16 @@ included, § "One-pass sequential extract"). Only the layout facts that none of 
   wrapper journals the op canceled rather than done. Pinned by
   `move_op_tests.rs::a_rollback_clicked_as_the_last_item_lands_puts_the_move_back`. Pre-flight scan, dry-run,
   disk-space, and bulk-skip filtering stay OUTSIDE the driver, in `copy/mod.rs`.
-- **`move_op/` splits the local move by engine**: `mod.rs` picks between them on `is_same_filesystem` (one device; on
-  Windows read by path, `cmdr_fs::file_identity::same_device_at`, since `Metadata` carries no device there) and owns
-  what both need (`MoveTransaction`, `move_resolved_into_place`, `merge_move_directory` — the last is written for two
-  callers at once), `same_fs.rs` holds the `rename(2)` engine, `cross_fs.rs` the five-phase staging engine, and
-  `source_sweep.rs` its Phase 4 (the ledger-driven source delete). Both engine tests all attach to `mod.rs`, so each can
-  reach both engines: `move_op/move_op_tests.rs` (engine behavior), `move_op/move_source_sweep_tests.rs` (what Phase 4
-  may remove), `move_op/safety_matrix_tests.rs` (one data-safety invariant swept over both engines × every resolution),
-  and `move_op/move_journal_tests.rs` (the journal + reversal full loop), over the rig in `move_op/test_support.rs`.
+- **`move_op/` splits the local move by engine**: `preflight.rs` reads each source once (`../preflight.rs`, plus the
+  self-landing probe and the lock) and `dispatch.rs` picks between the engines on `shares_filesystem` (`move_gathered`:
+  one device, the destination read once; on Windows read by path, `cmdr_fs::file_identity::same_device_at`, since
+  `Metadata` carries no device there); `mod.rs` owns what both need (`MoveTransaction`, `move_resolved_into_place`,
+  `merge_move_directory` — the last is written for two callers at once), `same_fs.rs` holds the `rename(2)` engine,
+  `cross_fs.rs` the five-phase staging engine, and `source_sweep.rs` its Phase 4 (the ledger-driven source delete). Both
+  engine tests all attach to `mod.rs`, so each can reach both engines: `move_op/move_op_tests.rs` (engine behavior),
+  `move_op/move_source_sweep_tests.rs` (what Phase 4 may remove), `move_op/safety_matrix_tests.rs` (one data-safety
+  invariant swept over both engines × every resolution), and `move_op/move_journal_tests.rs` (the journal + reversal
+  full loop), over the rig in `move_op/test_support.rs`.
 - **`volume/` holds the whole cross-volume engine and is a facade** (`volume/mod.rs`): copy phases (`copy.rs` + the two
   drivers, serial in `copy_serial.rs` and concurrent across `copy_concurrent{,_source,_task}.rs`), move (`move.rs`,
   declared `mod r#move;` because `move` is a keyword, and only the strategy dispatcher; the cross-volume
@@ -58,10 +60,11 @@ included, § "One-pass sequential extract"). Only the layout facts that none of 
   in; the live table stays in `transfer_probe.rs`, the registry and the watchdog in their own children (below). The seam
   is that nothing in the vocabulary takes a lock, holds an `Arc`, or reads the registry. ❌ Don't put a probe field or a
   counter here.
-- **`volume_outage.rs` is the wait for a volume that went away** (§ "Waiting out a volume that went away"), with
-  `volume_outage_tests.rs` beside it and `outage_volume_test_support.rs`'s `OutageVolume` as the double: a volume whose
-  session a test drops and restores, like the SMB share in `#398` (its arming API there, the `impl Volume` that fires it
-  in `outage_volume_test_support_impl.rs`). It has two modes: `OutageVolume::wrap` is SMB-shaped (it answers the
+- **`volume_outage.rs` is the wait for a volume that went away** (§ "Waiting out a volume that went away"), its lane's
+  shared outage record in `volume_outage_record.rs` (`Outages`), with `volume_outage_tests.rs` beside it and
+  `outage_volume_test_support.rs`'s `OutageVolume` as the double: a volume whose session a test drops and restores, like
+  the SMB share in `#398` (its arming API there, the `impl Volume` that fires it in
+  `outage_volume_test_support_impl.rs`). It has two modes: `OutageVolume::wrap` is SMB-shaped (it answers the
   capabilities from its own arming flags and takes the trait default for the rest, so an inner double's knobs vanish
   under it), and `OutageVolume::forwarding` (`outage_volume_test_support_forwarding.rs`) is transparent (every answer is
   the inner volume's, through `forward_volume_methods!`' full forward, and only the session is the wrapper's), so an
@@ -70,9 +73,10 @@ included, § "One-pass sequential extract"). Only the layout facts that none of 
   The operation-side slot it fills lives one level up, in `../outage_slot.rs`, so the activity classifier can read it
   without reaching into this layer. `interrupted_landing.rs` holds the proofs a landing or a single-shot write the drop
   cut off is settled by, and `staged_write_landing_cut_off.rs` the landing's settle itself,
-  `CutOffLanding::{resume, give_up}` (§ "A landing the drop cut off"). `leftover_cleanup.rs` is the background pass that
-  finishes a stopped transfer's cleanup (§ "File writes are staged"), one level above `volume/` because its engine store
-  (`LeftoverCleanups`, in `EngineStores`) is the crate root's.
+  `CutOffLanding::{resume, give_up}` (§ "A landing the drop cut off"). `cut_off_call.rs` is the loop for ONE call the
+  drop cut off (call, wait, look, run again or done), shared by a same-volume move's renames and the instant ops.
+  `leftover_cleanup.rs` is the background pass that finishes a stopped transfer's cleanup (§ "File writes are staged"),
+  one level above `volume/` because its engine store (`LeftoverCleanups`, in `EngineStores`) is the crate root's.
 - **`transfer_probe_ends.rs` is what the probe asks the two volumes**, another `#[path]` child: `TransferEnds` (the
   source and destination, held only for their connections' liveness and the source's received-byte count) and
   `InboundWindow` (the receive rate across the last few ticks, pure and tested on its own).
@@ -737,16 +741,16 @@ makes the symlinked-parent case work, so ❌ don't "fix" it to `Follow::NotLinks
 
 **Only a PROVEN `Same` is a self-collision; `Unknown` is a name clash that asks** (a filesystem whose ids read as zero,
 some SMB servers; never macOS, Linux, or a Windows local disk). Every top-level site asks `lands_on_itself` (copy's
-duplicate, move's already-in-place, the dry run, free space, `routing::transfer_would_land_on_its_source`), so the
-preview and the engine agree. Then a replace the person picks refuses with `CantTellIfSameFile` before anything is
-written: copy's per-file guard (`copy/single_item.rs`, asked only of the name that was TAKEN, since a Keep-both landing
-is this copy's own placeholder), move's same-type overwrite (`move_op::refuse_if_cant_tell`, plus the cross-FS landing,
-which asks of the ORIGINAL source because the staged copy is a new node), and a move of a folder onto a folder of its
-name, refused up front since folders merge without a question and a self-merge walks a tree into itself. A folder and a
-file are never one node, so `file_sameness` answers that pair `Different` with no ids. ❌ Never a skip, which reported
-the person's Overwrite as done (#1291). Pinned by `copy/overwrite_identity_tests.rs` and `unknown_identity_tests.rs`,
-which run on every OS. (`rename/` answers a narrower question with `symlink_metadata` because it must treat a symlink as
-its own entry; the two are deliberately different.)
+duplicate, move's already-in-place, the dry run, free space, `routing::landings_on_a_source`), so the preview and the
+engine agree. Then a replace the person picks refuses with `CantTellIfSameFile` before anything is written: copy's
+per-file guard (`copy/single_item.rs`, asked only of the name that was TAKEN, since a Keep-both landing is this copy's
+own placeholder), move's same-type overwrite (`move_op::refuse_if_cant_tell`, plus the cross-FS landing, which asks of
+the ORIGINAL source because the staged copy is a new node), and a move of a folder onto a folder of its name, refused up
+front since folders merge without a question and a self-merge walks a tree into itself. A folder and a file are never
+one node, so `file_sameness` answers that pair `Different` with no ids. ❌ Never a skip, which reported the person's
+Overwrite as done (#1291). Pinned by `copy/overwrite_identity_tests.rs` and `unknown_identity_tests.rs`, which run on
+every OS. (`rename/` answers a narrower question with `symlink_metadata` because it must treat a symlink as its own
+entry; the two are deliberately different.)
 
 **The guard and the identity rule are one change, and a self-collision never reaches the conflict machinery.** An
 operation-level lexical verdict (`source.parent() == destination`) answers the wrong question at the wrong altitude: it
@@ -792,23 +796,23 @@ precisely to reach the concurrent driver).
 every one of its own sources as conflicting; under `Skip` the bulk-skip prelude would drop them all and the duplicate
 would silently do nothing. The prelude excludes the sources the redirect covers.
 
-**Move drops the item above the same-FS / cross-FS split**, in `move_files_with_progress_inner`, so neither engine can
-ever see a self-collision. `move_with_rename` would otherwise hand a directory to `merge_move_directory`, which threads
-`dest_dir` down through recursion and would self-merge the tree (every leaf renaming onto itself or getting shuffled
-aside to `name (1)`, depending on policy). `move_with_staging` is reachable for a self-colliding source only in a mixed
-batch where another source sits on a different filesystem, and there it is destructive: Phase 3 lands the staged copy
-over the original and Phase 4 then deletes that source, which is now the landed file. Dropped items still emit
-`write-source-item-done` as `Done` with `source_removed: false`, and both engines add them to `files_processed` so the
-completion tally matches what the user asked for.
+**Move drops the item above the same-FS / cross-FS split**, in `move_gathered` (off the pre-flight's probe), so neither
+engine can ever see a self-collision. `move_with_rename` would otherwise hand a directory to `merge_move_directory`,
+which threads `dest_dir` down through recursion and would self-merge the tree (every leaf renaming onto itself or
+getting shuffled aside to `name (1)`, depending on policy). `move_with_staging` is reachable for a self-colliding source
+only in a mixed batch where another source sits on a different filesystem, and there it is destructive: Phase 3 lands
+the staged copy over the original and Phase 4 then deletes that source, which is now the landed file. Dropped items
+still emit `source_item_done` as `Done` with `source_removed: false`, and both engines add them to `files_processed` so
+the completion tally matches what the user asked for.
 
 **The pre-flight scan has to give the same answer, or the feature is unreachable.** `TransferDialog` runs a top-level
 conflict check before confirm (`scan_volume_for_conflicts`), a single destination listing matched by NAME, so a
 same-folder copy comes back with every source listed as its own conflict: the dialog announces a conflict count, shows
 the overwrite/skip/rename radios, and hands the backend a pre-known-conflict list naming every source.
 `scan_volume_for_conflicts_within` (`commands/file_system/volume_copy.rs`) drops those collisions with
-`routing::transfer_would_land_on_its_source`. It lives one level ABOVE the per-backend `scan_for_conflicts`, which is
-handed `SourceItemInfo` (a name and a size, no source path) and so cannot answer at all; widening that DTO would mean
-touching three backends and every test double for a question one place can answer. That one place has to fork the way
+`routing::landings_on_a_source`. It lives one level ABOVE the per-backend `scan_for_conflicts`, which is handed
+`SourceItemInfo` (a name and a size, no source path) and so cannot answer at all; widening that DTO would mean touching
+three backends and every test double for a question one place can answer. That one place has to fork the way
 `copy_between_volumes` forks, because the two engines answer identity differently: both-local goes to the local engine
 and `lands_on_itself`'s file ids, everything else to the cross-volume engine and `is_the_same_item`'s one volume, same
 parent, folded leaf. The filter is inert when the caller sends no `source_paths`, which is the pre-`sourceVolumeId`
@@ -841,12 +845,12 @@ out of a folder the user never selected (`~/work/app/node_modules -> ~/shared/no
 `<dest>/<link>` lands the user's files wherever the link points, outside the destination they chose.
 
 **Where the one question lives, locally.** `validation.rs::is_real_directory` (`symlink_metadata` + `is_dir`), asked at
-all four sites that could descend: `same_fs.rs`'s top-level dir-vs-dir test, `move_op/mod.rs::merge_move_directory`'s
-per-child test, `cross_fs.rs`'s phase-3 test against the STAGED tree (a staged link is still a link), and
-`move_op/mod.rs::move_resolved_into_place`, whose source/dest type split decides between a plain rename and the
-`safe_overwrite_dir` type-mismatch dance. `conflict.rs`'s `is_file_to_folder` classification asks the same question of
-the entries with `symlink_metadata`, so the apply-to-all latch buckets a link as the leaf it is. Pinned by
-`move_op/move_symlink_tests.rs`.
+all four sites that could descend: `same_fs.rs`'s top-level dir-vs-dir test (asked once its rename found the name
+taken), `move_op/mod.rs::merge_move_directory`'s per-child test, `cross_fs.rs`'s phase-3 test against the STAGED tree (a
+staged link is still a link), and `move_op/mod.rs::move_resolved_into_place`, whose source/dest type split decides
+between a plain rename and the `safe_overwrite_dir` type-mismatch dance. `conflict.rs`'s `is_file_to_folder`
+classification asks the same question of the entries with `symlink_metadata`, so the apply-to-all latch buckets a link
+as the leaf it is. Pinned by `move_op/move_symlink_tests.rs`.
 
 **And on the volume side.** The same-volume rename-merge can't stat: it decides from the LISTING, and `cmdr-local`'s
 `reading.rs` reports a link-to-directory as `is_directory: true` (`metadata.is_dir() || target_is_dir`).
@@ -944,10 +948,12 @@ and an `lstat` one, plus the cross-volume move, which must also keep the unlande
 
 **Decision.** Every rename a move makes onto a name it believes is FREE goes through
 `move_op/mod.rs::rename_onto_free_name`, which is `overwrite::rename_no_replace` (`renamex_np(RENAME_EXCL)` on macOS,
-`renameat2(RENAME_NOREPLACE)` on Linux). Three sites: `same_fs`'s top-level no-conflict branch, `merge_move_directory`'s
-per-child one, and `cross_fs`'s staging-to-final rename. The inline rename (`../rename.rs`, the local branch) does the
-same, keeping its `force` bypass for the caller who asked to replace and for a case-only self-rename that folds onto its
-own target.
+`renameat2(RENAME_NOREPLACE)` on Linux). Three sites: `same_fs`'s top-level rename, `merge_move_directory`'s per-child
+one, and `cross_fs`'s staging-to-final rename. `same_fs` renames FIRST and probes nothing: a refusal with something at
+the destination is the clash (merge or conflict prompt) a probe would have found, so an occupant that appears in the
+window meets the prompt instead of failing the move, and a free name costs no `lstat` (#1968). The inline rename
+(`../rename.rs`, the local branch) does the same, keeping its `force` bypass for the caller who asked to replace and for
+a case-only self-rename that folds onto its own target.
 
 **Why.** "Is this name taken?" and "take it" are two operations, and a plain POSIX `rename` replaces its target without
 a word. A file another process creates in that window is destroyed with no prompt, no conflict entry, and no backup: the
@@ -955,10 +961,10 @@ exact loss the conflict machinery exists to prevent, reached by walking around i
 this is rare rather than theoretical — and the fix is the primitive every copy landing and bulk rename already used.
 Refusing fails the item and leaves both copies on disk, which the user can still sort out.
 
-**What the refusal looks like.** An `AlreadyExists` from the three transfer sites rides out as the engine's ordinary
-`IoError` and fails the operation. `../rename.rs` maps it to `MutationError::AlreadyExists { name }` (❌ never a
-sentence — the frontend words it in ten locales) exactly as its volume branch does. Pinned by
-`move_op/move_race_tests.rs` and
+**What the refusal looks like.** An `AlreadyExists` from `merge_move_directory` and `cross_fs` rides out as the engine's
+ordinary `IoError` and fails the operation (`same_fs` settles it as a clash, above). `../rename.rs` maps it to
+`MutationError::AlreadyExists { name }` (❌ never a sentence — the frontend words it in ten locales) exactly as its
+volume branch does. Pinned by `move_op/move_race_tests.rs` and
 `rename/tests.rs::{rename_managed_local_conflict_without_force_is_transparent, rename_managed_local_force_overwrites}`.
 
 ### An item the batch itself placed
@@ -1133,9 +1139,9 @@ own, on both engines.
 
 ## What a transfer says about each top-level source
 
-Every engine, local and volume, emits `write-source-item-done` per top-level source, carrying an outcome as well as
-`source_removed` (`../../DETAILS.md` § "Per-source outcomes", which also says which volume code reports which verdict).
-Three of the local engine's four emit points are non-obvious:
+Every engine, local and volume, emits a `source_item_done` per top-level source (the app sends them in batches,
+`write-source-items-done`), carrying an outcome as well as `source_removed` (`../../DETAILS.md` § "Per-source outcomes",
+which also says which volume code reports which verdict). Three of the local engine's four emit points are non-obvious:
 
 - **A copy bulk-skipped by a pre-known conflict** emits `Skipped` from the bulk-skip prelude, before `SourceItemTracker`
   is built. Those sources are removed from `scan_result.files` up front, so nothing later in the run would ever speak
@@ -1143,9 +1149,11 @@ Three of the local engine's four emit points are non-obvious:
 - **A cross-filesystem move emits TWICE for one source**: `Done` with `source_removed: false` when it finishes staging,
   then either `Done` with `true` from the source-delete phase or `Skipped` when the rename phase left the source
   standing. Staging succeeding says nothing about where the item ended up, which is why the LAST event is the verdict.
-- **A same-filesystem move's `source_removed` is an `lstat`, not an inference.** A directory MERGE whose children were
+- **A same-filesystem merge's `source_removed` is an `lstat`, not an inference.** A directory MERGE whose children were
   partly skipped leaves the source directory on disk, so the flag is read rather than derived from the operation type.
-  Pinned by `move_op_tests.rs`'s `a_same_fs_merge_that_skipped_a_child_reports_the_source_still_there`.
+  Every other landing renamed the source node away, so it reports `true` without asking (that `lstat` per item was ~2.5%
+  of a 200,000-item loop, #1968). Pinned by `move_op_tests.rs`'s
+  `a_same_fs_merge_that_skipped_a_child_reports_the_source_still_there`.
 
 ## OS junk files a transfer leaves out
 
@@ -1369,7 +1377,7 @@ ETA's barrier time (`durable/tests.rs::time_spent_leaves_the_passs_file_syncs_ou
     original stayed), the cause mapped as the DESTINATION's. Earlier batches stay swept.
   - A sweep that refuses one original stops there with `SourceNotRemoved` for that item; the rest of its batch stays.
   - A cancel (before or during a batch) sweeps nothing more: every held source stays in both places, its last
-    `write-source-item-done` the copy's `source_removed: false`, and `write-cancelled` counts them in
+    `source_item_done` the copy's `source_removed: false`, and `write-cancelled` counts them in
     `originals_still_in_place`. ❌ A cancel never runs a barrier or a delete it didn't have to (a stop means stop).
   - A loop that FAILS on something else (a full destination, one unreadable file) still runs the closing barrier and
     sweeps the held batch, best effort: those copies had nothing to do with the failure, and leaving them in both places
@@ -1378,7 +1386,7 @@ ETA's barrier time (`durable/tests.rs::time_spent_leaves_the_passs_file_syncs_ou
     nothing unproven goes). A failure that IS a held source's (`SourceNotRemoved`) isn't retried, so its report stays
     true. What a failure still leaves held carries no count on the error: `WriteFailure` holds only the error, and the
     one count on the wire (`ProgressAtStop::sources_left`) means every original still standing, a different number.
-    Their last `write-source-item-done` still says `source_removed: false`.
+    Their last `source_item_done` still says `source_removed: false`.
   - Between a batch's barrier and its first delete, the sweeps ask the mount table the local move's question ("The
     destination-listed gate", below) about each side that is a local mount (`volume/local_mounts.rs`, through
     `TransferSide::has_left`). A destination that left keeps the whole batch, and so does a source that left; either
@@ -1396,8 +1404,8 @@ ETA's barrier time (`durable/tests.rs::time_spent_leaves_the_passs_file_syncs_ou
     isn't reported removed).
   - Pause parks the driver with the batch held, and the next due barrier takes it.
   - Per source, the post-sweep steps run in one order (`left_in_source`, `displaced.landed_under`, the closing
-    `write-source-item-done`, the journal rows), and sources keep copy order, so the journal's `seq` and the "last event
-    is the verdict" rule hold. Across sources, a batch's first words all come before its last ones.
+    `source_item_done`, the journal rows), and sources keep copy order, so the journal's `seq` and the "last event is
+    the verdict" rule hold. Across sources, a batch's first words all come before its last ones.
   - The trade: an original whose copy hasn't met its barrier can stay up to one interval (plus one source's copy)
     longer, so a save over it in that window is caught by the same `SourceStamp` check as before
     (`move_source_drift_tests.rs::an_original_saved_over_while_its_sweep_is_held_survives`). The move runs only through
@@ -1855,6 +1863,33 @@ arrival or a later launch tries again.
 **The sweep reports.** `SweepHandle::wait()` answers a `SweepTally` (swept / already gone / deferred / left alone) and
 the same numbers go out as one `info` line. Every record lands in exactly one counter, which is what makes a "the sweep
 quietly did nothing" regression visible instead of inferred.
+
+## A rename never waits on a preview
+
+`same_fs.rs` builds its tree from the sources and never reads a scan preview; only `cross_fs.rs` does
+(`take_cached_scan_result`). So a preview walked for a local move that renames is pure delay, and the op used to wait on
+it through `await_claimed_preview`: 19 s for 200,000 files in one folder (#1949). `rename_probe.rs` answers "does this
+move rename in place?" from the folders HOLDING the sources (one `stat` each, usually one) against the destination's
+nearest existing folder, with `validation::is_same_filesystem`, the comparator the engine's `shares_filesystem` asks off
+each source's pre-flight read. Two callers:
+
+- The Move dialog, through the `local_move_is_rename` command (`cmdr_operations::local_move_is_rename`): on a yes it
+  starts no preview and confirms with `preview_id: None`.
+- `local_move_start` (`free_preview_a_rename_never_reads`), for a preview it was handed anyway: on a yes it frees the
+  preview (`cancel_scan_preview`, before registration, so nothing has claimed it) and starts without one.
+
+**A hint, ❌ never the engine's choice.** `move_gathered` still picks the engine per source. A source that is itself a
+mount point (or a symlink onto another disk) reads "rename" by its folder and takes `cross_fs` by itself; that engine
+finds no preview and walks for itself, the fail-closed miss every walker has. A wrong "no" costs only the wait it always
+cost. Any doubt answers no: an unreadable folder, a device the OS won't name (Windows without ids, `Sameness::Unknown`),
+the command's 2 s timeout or spent `BlockingBudget`.
+
+The startup disk (verified on macOS 27.2.1, `stat -f %d`, 2026-12-13): firmlinked folders (`/Users`, `/Applications`)
+and the data volume's own spelling (`/System/Volumes/Data/…`) report the data volume's device, and the sealed system
+volume `/` reports the SAME device (one APFS volume group), so the probe and the engine agree that these rename. A
+separate APFS volume on the same disk (`/System/Volumes/VM`) is another device. Pinned by `rename_probe_tests.rs`
+(including `/dev` as a real second filesystem on every Unix) and `rename_preview_tests.rs` (a rename frees its preview
+and finishes while the preview still walks; a move that can't prove a rename still waits).
 
 ## Pause in the local move engine
 
@@ -2466,6 +2501,18 @@ with no session to lose (a local disk, an OS-mounted share, MTP) answers `None` 
   fresh session's state: SMB (`crates/cmdr-smb/DETAILS.md` § "Which session a loss is about"), and SFTP, WebDAV, S3, and
   ADB through the shared `cmdr_fs::volume::ConnectionCell` (`crates/cmdr-fs/DETAILS.md` § "Three questions a remote
   volume gets asked"; ADB, with no session, counts the times a reconnect brought the device back).
+- **A volume the registry let go comes back under its successor.** A long outage can outlast the share's MOUNT: macOS
+  drops a dead SMB mount, the registry lets its volume go (`on_unmount`, then retired), and once the share is reachable
+  macOS mounts it again and a NEW instance takes the id. The operation still holds the old one, whose reconnect
+  `on_unmount` stopped for good, so before this the wait dialed it for the whole budget while the share was back
+  (2026-12-15, a New folder on a share that remounted). Now each attempt tick, a RETIRED volume asks the registry for
+  the volume at its root (`OperationVolumes::find_by_root`); one on the same lane that isn't itself is the successor,
+  and `Volume::rejoin_as_superseded` lets the held instance dial again as a superseded one (SMB:
+  `crates/cmdr-smb/DETAILS.md` § "Unmounted, then served again"). **Decision**: carry on with the HELD instance, ❌
+  never swap in the successor: every task holds its `Arc`s for the whole run (no seam to swap them through), and the
+  held one's credentials keep the rights the work started with (the successor may have signed in as someone else). With
+  no successor at the root (none yet, or a remount at another path) the wait gives up at its budget, as before. Cells:
+  `volume_outage_tests.rs` `a_volume_unmounted_mid_outage_*`.
 - **A wait that ends the work says it was the connection.** When the wait gives up (`OutageEnd::GaveUp { waited }`, the
   lane outage's length, fixed by the first waiter to give up so every task reports one wait) or has nothing to wait for
   (`NotWaitable`: a sign-in, or the item's outages spent), `volume_outage::lost_connection` reads what it saw: a
@@ -2531,11 +2578,12 @@ again:
   compress's displaced publish): the rename the transport cut off is settled by one stat of the aside after the wait
   (`volume/DETAILS.md`, the aside bullets).
 - A same-volume move's renames, top-level (`volume/move_same.rs`) and each merged child (`volume/rename_merge.rs`),
-  through `volume/cut_off_rename.rs::rename_riding_out_drops`: a rename the transport cut off waits, then looks at both
-  ends. Source gone and something at the destination is the rename landing (the name was free, and a rename is atomic);
-  anything else runs it again, which a `force = false` rename makes safe. A look the share refuses ends the item with
-  that answer, and a give-up reads as "Lost the connection". A NAS stalling 30 s on a folder rename used to report a
-  move that had landed as `device_disconnected` (ERR-QYM6X, cmdr-reports#131). Pinned by
+  through `volume/cut_off_rename.rs::rename_riding_out_drops`, on the shared cut-off loop (`cut_off_call.rs`: a refusal
+  ends it, a cut-off waits and then asks a look whether the call landed): a rename the transport cut off waits, then
+  looks at both ends. Source gone and something at the destination is the rename landing (the name was free, and a
+  rename is atomic); anything else runs it again, which a `force = false` rename makes safe. A look the share refuses
+  ends the item with that answer, and a give-up reads as "Lost the connection". A NAS stalling 30 s on a folder rename
+  used to report a move that had landed as `device_disconnected` (ERR-QYM6X, cmdr-reports#131). Pinned by
   `volume/move_same_outage_tests.rs`.
 - Outside the transfer engine, the archive edits take the same wait and settle: a remote zip edit's pull, upload, and
   swap (a `StageOverOriginal` landing), and a fresh compress's production, upload, validation, and publish
@@ -2549,10 +2597,16 @@ again:
   merged folder's "is the source gone?"), and each rename-merge level's listing (`volume/rename_merge.rs::volume_list`).
   Pinned by `volume/move_same_outage_tests.rs`.
 
-**Not covered, deliberately.** Trash, the local engines, and the instant ops (rename, new folder, new file). Each fails
-on an outage as it always did. A volume delete has its own wait, which re-checks each entry against its walk before
-deleting again (`../delete/DETAILS.md` § "Waiting out a dropped share"), and a compress's planning walk waits per read
-(`../archive_edit/DETAILS.md` § "The driver, op by op", its compress bullet).
+- Outside the transfer engine, the instant ops (rename, new folder, new file; `../instant_outage.rs`, #571): their one
+  volume call, on the same cut-off loop, with the op's own state registered for its duration so the queue row's Cancel
+  reaches the wait. A rename settles by the move's look; a new folder or new file counts as made when a folder, or an
+  empty file, holds the name (the create placed it on a free name), and reads as taken when anything else does. The
+  reads before the call and Paste as file stay out (the module's "Not covered").
+
+**Not covered, deliberately.** Trash and the local engines. Each fails on an outage as it always did. A volume delete
+has its own wait, which re-checks each entry against its walk before deleting again (`../delete/DETAILS.md` § "Waiting
+out a dropped share"), and a compress's planning walk waits per read (`../archive_edit/DETAILS.md` § "The driver, op by
+op", its compress bullet).
 
 **A landing the drop cut off (`interrupted_landing.rs`, `staged_write_landing_cut_off.rs`).** A rename or a delete whose
 reply never arrives may have happened or not: the drop can come before the server saw it, or after it performed it. Run

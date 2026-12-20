@@ -17,7 +17,10 @@ use super::{SmbVolume, foreground_yield};
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::entry::FileEntry;
-use cmdr_fs::metadata::{CarriedMetadata, MetadataCaps, MetadataClasses, MetadataReport, Unblock, UserFlags};
+use cmdr_fs::metadata::{
+    AttributeModel, AttributeState, AttributeWriteError, CarriedMetadata, MetadataCaps, MetadataClasses,
+    MetadataReport, Unblock, UserFlags,
+};
 
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::{
@@ -429,6 +432,35 @@ impl Volume for SmbVolume {
         Box::pin(async move { self.clear_blockers_impl(path).await })
     }
 
+    /// The four DOS attributes, Read-only on files only (`change_attributes.rs`,
+    /// `DETAILS.md` § "Changing attributes").
+    fn uniform_attribute_model(&self) -> Option<AttributeModel> {
+        Some(AttributeModel::DOS)
+    }
+
+    fn read_attributes<'a>(
+        &'a self,
+        path: &'a AppPath,
+    ) -> Pin<Box<dyn Future<Output = Result<AttributeState, VolumeError>> + Send + 'a>> {
+        Box::pin(async move { self.read_attributes_impl(path).await })
+    }
+
+    fn write_attributes<'a>(
+        &'a self,
+        path: &'a AppPath,
+        target: &'a AttributeState,
+    ) -> Pin<Box<dyn Future<Output = Result<AttributeState, AttributeWriteError>> + Send + 'a>> {
+        Box::pin(async move { self.write_attributes_impl(path, target).await })
+    }
+
+    /// A DFS link to another share (`change_attributes.rs`).
+    fn leads_to_another_drive<'a>(
+        &'a self,
+        path: &'a AppPath,
+    ) -> Pin<Box<dyn Future<Output = Result<bool, VolumeError>> + Send + 'a>> {
+        Box::pin(async move { self.leads_to_another_drive_impl(path).await })
+    }
+
     fn delete<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         Box::pin(async move { self.delete_impl(path).await })
     }
@@ -558,6 +590,21 @@ impl Volume for SmbVolume {
         true
     }
 
+    /// smb2's writer opened at an offset (`write_at.rs`).
+    fn supports_write_at_offset(&self) -> bool {
+        true
+    }
+
+    fn write_at_offset<'a>(
+        &'a self,
+        target: &'a AppPath,
+        at: u64,
+        stream: Box<dyn VolumeReadStream>,
+        on_progress: &'a (dyn Fn(u64) -> std::ops::ControlFlow<()> + Sync),
+    ) -> Pin<Box<dyn Future<Output = Result<u64, VolumeError>> + Send + 'a>> {
+        Box::pin(self.write_at_offset_impl(target, at, stream, on_progress))
+    }
+
     /// This share through any mount root, or a sibling share on the same server
     /// and account (`copy.rs`, `server_copy_peer`). Whether the server copies
     /// across shares shows only in its answer.
@@ -683,13 +730,12 @@ impl Volume for SmbVolume {
                 len
             );
 
-            // One open -> one positioned read -> close per call. `smb2::FileReader`
-            // itself serves many `read_at`s per open, but `Volume::read_range` is
-            // stateless (no handle persists across calls), so opening per call is
-            // the simple, correct shape for now: a remote-zip browse issues only a
-            // handful of ranged reads (the `TailCachedSource` collapses the
-            // central-directory parse to ~1). Caching an open `FileReader` per path
-            // is the future optimization; see the archive backend DETAILS.
+            // One open -> one positioned read -> close per call: `read_range` is
+            // stateless, so it suits a one-off read (a boundary sniff). A caller
+            // that reads one file many times holds `open_random_reader` instead
+            // (the viewer, restic, a remote archive's byte source), which pays
+            // the CREATE and CLOSE once: per call they cost ~2x on a 3.5 ms link
+            // (`docs/notes/performance/zip-on-smb-extraction-bench.md`).
             let SessionLease { tree, conn, generation } = self.clone_session().await?;
             let first = tree.open_file_reader(conn, &smb_path);
             let opened = self
@@ -869,9 +915,36 @@ impl Volume for SmbVolume {
         );
     }
 
+    /// An unmounted share comes back for the holders still waiting on it once
+    /// `successor` serves the SAME share (its volume id names server, port, and
+    /// share), as a superseded one: still retired, so the watcher, the scan
+    /// pool, and the id's events stay off, but its reconnect and transfer
+    /// session work again, on its own credentials. Refused while the registry
+    /// still serves this instance: only a holder of a let-go volume asks.
+    fn rejoin_as_superseded(&self, successor: &dyn Volume) -> bool {
+        let same_share = successor
+            .as_any()
+            .downcast_ref::<SmbVolume>()
+            .is_some_and(|successor| successor.inner.volume_id == self.inner.volume_id);
+        if !same_share || !self.inner.is_retired() {
+            return false;
+        }
+        // The transfer session first, so the first reconnect let through finds
+        // one it may open.
+        self.inner.transfer.reopen();
+        if self.inner.unmounted.swap(false, Ordering::Relaxed) {
+            debug!(
+                "SmbVolume share={:?}: unmounted, now served again by a successor; rejoining as superseded for its holders",
+                LogPrivate::volume(&self.inner.share_name)
+            );
+        }
+        true
+    }
+
     fn on_unmount(&self) {
-        // Mark the volume permanently dead so any in-flight reconnect bails
-        // out before installing a session into an orphaned volume.
+        // Mark the volume dead so any in-flight reconnect bails out before
+        // installing a session into an orphaned volume. Only a successor
+        // serving the same share undoes it (`rejoin_as_superseded`).
         self.inner.unmounted.store(true, Ordering::Relaxed);
 
         // Transition to Disconnected, whichever session is installed. We

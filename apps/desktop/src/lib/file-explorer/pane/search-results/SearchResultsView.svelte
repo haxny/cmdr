@@ -40,6 +40,7 @@
     import { boundShortcuts } from '#lib/shortcuts/index.js'
     import type { SearchResultEntry } from '#lib/ipc/bindings.js'
     import type { ListViewAPI } from '../types'
+    import type { SelectionReader } from '../../selection/index-selection.svelte'
 
     interface Props {
         /** Full pane path, expected shape `search-results://<id>`. */
@@ -51,9 +52,11 @@
          * `FilePane.selection` state with normal panes; indices are 0-based (no `..`
          * row). Drives source-side copy / move / cut / delete.
          */
-        selectedIndices?: Set<number>
+        selectedIndices?: SelectionReader
         /** Called when the user activates a row (Enter / double-click). */
         onNavigate: (entry: FileEntry) => void
+        /** A middle click on a row (opens a folder in a background tab). */
+        onMiddleClick?: (entry: FileEntry) => void
         /**
          * Called when the user clicks / shift-clicks / cmd-clicks a row. Mirrors
          * `FullList`'s signature so the host pane can route to selection state.
@@ -75,6 +78,7 @@
         isFocused = false,
         selectedIndices = new Set<number>(),
         onNavigate,
+        onMiddleClick,
         onSelect,
         onVisibleRangeChange,
         listLabel,
@@ -257,6 +261,7 @@
         }}
         {onSelect}
         {onNavigate}
+        {onMiddleClick}
         {onVisibleRangeChange}
         {listLabel}
         {onCursorRowLanded}
@@ -291,7 +296,12 @@
                 entry.isDirectory,
                 paths,
                 // Every snapshot row is a real file, so Share and the tag colors work on it.
-                { restrictDestinationActions: !caps.canWrite, canShowInFolder: true, ...SEARCH_HIT_MENU_FACTS },
+                {
+                    restrictDestinationActions: !caps.canWrite,
+                    canShowInFolder: true,
+                    canOpenInNewTab: true,
+                    ...SEARCH_HIT_MENU_FACTS,
+                },
                 {
                     countText: contextMenuCountText(paths.length),
                     sizeText: contextMenuSizeText(contextMenuSizeBytes(targets)),

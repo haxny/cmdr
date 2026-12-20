@@ -16,6 +16,9 @@ pub struct PlatformCapabilities {
     pub quick_look: bool,
     /// The OS's own Get Info panel for a file (`file.getInfo`).
     pub get_info: bool,
+    /// Asking Finder to trash what a cloud drive refused Cmdr ("Ask Finder to delete" and its
+    /// Settings > Advanced switch, cmdr-reports#164).
+    pub ask_finder_to_trash: bool,
     /// "Open terminal here": the known-terminals table, the F9 slot, and the Terminal settings card.
     pub open_terminal_here: bool,
     /// Picking the app F4 opens files in (the Text editor settings card and its first-use hint).
@@ -43,6 +46,9 @@ pub struct PlatformCapabilities {
     pub reveal_handler: bool,
     /// The offer to keep Cmdr in the Dock.
     pub dock_pin: bool,
+    /// Cmdr can switch the keyboard's live F-key mode while it's active (the setting and its
+    /// one-time prompt, `fkey_mode/`).
+    pub standard_function_keys: bool,
     /// Installing the `cmdr` terminal command (`app.toggleCliCommand`).
     pub cli_command: bool,
     /// The window's title bar is drawn by the page, under the OS's window buttons, so the page

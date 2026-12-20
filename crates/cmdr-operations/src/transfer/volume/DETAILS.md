@@ -267,7 +267,7 @@ group (`StagedLeftovers` carries a count and one example per volume and fate, so
 its volume).
 
 The clauses, narrowest first so a fault trips the clause that names it before the broad one does (messages in
-`step.rs::messages`, each a mutant record's `expect`):
+`messages.rs`, reached as `step::messages`, each a mutant record's `expect`):
 
 0. **"the operation ended with no outcome"** (9's third arm): an operation that settled with no terminal event before
    its settle (`Outcome::Silent`: a driver that returned without emitting, or a panic, which settles through the guard's
@@ -316,6 +316,41 @@ The clauses, narrowest first so a fault trips the clause that names it before th
    removal goes through `cleanup.rs::remove_tree`, whose `entry_kind` and listing come before any delete, so one of
    those failing at an aside counts as that removal turned down (`fuzzing/interrupt.rs::Fired::refused_deletes`): the
    sweep fails on it (only `NotFound` reads as gone) and the aside keeps its record (#881).
+
+#### The attributes clauses
+
+A Change attributes step (`StepAct::ChangeAttributes`) and its undo (`StepAct::UndoAttributes`) move no byte, so every
+byte clause above holds them with nothing authorized. Their bits are judged by `attributes.rs` (clauses A1–A6, run
+before the byte clauses) from what each snapshot read off every held entry (`Snapshot::attributes`,
+`Volume::read_attributes`, a link as the link), what the person asked for, the rows the engine journaled (in `seq`
+order), and every `write_attributes` the step made (in order, off the harness's trace). ❗ The expected bits come from
+the change's per-bit answers (`mode_bit`, `flag`, `dos_attribute`) and the rules written out there (smart execute, a
+folder's DOS read-only), ❌ never from `AttributeChange::target`: an oracle that asked the code it judges agrees with
+any bug in it.
+
+- **The scope** is the selected items (never a link) and, with `inside`, every item under a selected folder whose kind
+  `inside` takes. Nothing lies under a link's path, so a walk that never follows one reaches exactly these. A refused
+  start has an empty scope.
+- **A1 "an attributes change reached outside its selection"**: every entry outside the scope, on every volume, wears
+  what it wore: a link, and what it points at outside the selection, included (the message names the link). An undo's
+  scope is its rows.
+- **A2 "an attributes change moved a bit nobody asked for"**: every item in scope wears what it wore or exactly its
+  target; never a mix, never an untouched bit moved.
+- **A3 "an attributes row disagrees with the volume"**: each row names an item in scope once, its before is what the
+  item wore, its after is what the volume reads now, and they differ; every item that changed has its row; rows come in
+  write order (`seq` is write order, so the undo's `seq DESC` is access-safe).
+- **A4 "an attributes skip went uncounted"**, on `write-complete`: every item the walk wrote that still wears what it
+  wore (the volume refused it) is in `files_skipped`. An item refused at its read, or under a folder never listed, is
+  counted only by its reason in `attribute_skips`, which has no per-item total to hold it to.
+- **A5 "an attributes write broke the access order"**: a folder its owner can't enter (no `r` or `x`, by what it wore
+  before) is written before everything under it, every other folder after (`../../attributes/DETAILS.md` § "Access
+  order"); an undo's writes are its rows reversed.
+- **A6 "an undo didn't restore exactly"**: each row's item either wears what it wore before the undo, or wore the row's
+  after and now wears its before; and an undo whose interrupt didn't fire counts every row it left at the change's after
+  as skipped.
+
+Accepted: an undo restores a node that took the item's name since if it reads the row's after (the journal keeps no
+identity; the planner's live read carries the new node's), the same by-path rule every undo follows.
 
 `ProgramWatch` runs clause 1 over a whole program with the same message: every starting content no step released (all
 its places authorized at once) is still reachable at the end, so damage split across two steps can't hide.
@@ -611,15 +646,15 @@ on"). So "inside the source?" is never an app-path question: the local guard com
 both sides (`to_native`, then `canonicalize`; ❌ never one canonical native path against an app path). `canonicalize`
 folds `subst`, junctions, symlinks, and 8.3 into the drive path, but leaves a loopback or mapped share as
 `\\?\UNC\localhost\D$\x` (verified on Windows 10 22H2, the builder, by hand, 2026-11-18), so the prefix check alone let
-`D:/x` copy into `//localhost/D$/x/sub` and recurse until the disk filled (#1639). So on Windows the guard also walks
-the canonical destination's ancestors by file identity (`validation.rs::source_at_or_above_by_identity`: volume serial
-plus 128-bit file id, links followed, which a share shows as the disk under it) and refuses when one IS a source folder.
-A level not there yet, or an id the filesystem won't give (zero), is skipped, since the prefix check already spoke for
-it; a level that exists but won't open fails closed like `canonicalize`. POSIX keeps the prefix check alone:
-`canonicalize` folds every alias there. Pinned by `validation_identity_tests.rs` (its `windows` cells go through
-`\\localhost\<drive>$`, skipping without an administrator token). A move asks `same_device` (copy then delete when it
-can't tell), and a selection deduped by app path keeps two aliases as two items, whose second op meets an already-gone
-source, never a different file.
+`D:/x` copy into `//localhost/D$/x/sub` and recurse until the disk filled (#1639). So the guard asks file identity
+instead, on every OS (`validation.rs::validate_destination_not_inside_sources`): each level of the canonical destination
+is read for its id (volume serial plus 128-bit file id, links followed, which a share shows as the disk under it), and
+it refuses when one IS a source folder. A level not there yet, or an id the filesystem won't give (zero), is skipped; a
+source folder with no id falls back to the canonical-prefix check; a level that exists but won't open fails closed like
+`canonicalize`. Pinned by `validation_identity_tests.rs` (its `windows` cells go through `\\localhost\<drive>$`,
+skipping without an administrator token). A move asks `same_device` (copy then delete when it can't tell), and a
+selection deduped by app path keeps two aliases as two items, whose second op meets an already-gone source, never a
+different file.
 
 **Self-collision: a source that would land on ITSELF duplicates, and never prompts.** The rule, why it isn't a conflict,
 and why no policy answer is acceptable for it: `../DETAILS.md` § "Self-collision (duplicating in place)". What's
@@ -674,9 +709,9 @@ represent the case. Only the same-volume path can reach one at all: `move_betwee
 FIRST, the both-local branch hands off to `local_move_start` (whose own rule lives in `../DETAILS.md`), and a genuine
 cross-volume move names two different volumes, so no two paths there name one item. Without the drop a folder reaches
 `rename_merge_directory`, which merges the destination into itself level by level and renames every leaf onto itself or
-shuffles it aside to `name (1)`. Dropped items still emit `write-source-item-done` as `Done` with
-`source_removed: false`, and they count in `files_total` and `files_processed` so the tally matches what was asked for.
-Pinned by `self_collision_tests.rs`.
+shuffles it aside to `name (1)`. Dropped items still emit `source_item_done` as `Done` with `source_removed: false`, and
+they count in `files_total` and `files_processed` so the tally matches what was asked for. Pinned by
+`self_collision_tests.rs`.
 
 **Dir-vs-dir is NEVER a conflict — it always merges, silently.** `resolve_volume_conflict`'s first check after the
 self-collision one, and still before any policy lookup or `write-conflict` emit, is "are both sides directories?" — if
@@ -1160,11 +1195,11 @@ Two rules keep that queue from wedging or re-asking:
   waited on itself: the person's answer landed in the slot, the merge never woke to read it, and Cancel had nothing to
   wake either (ERR-8MEX6, 21 minutes with no I/O). While it prepares, the driver still records what the window hands
   back (`copy_concurrent.rs::prepare_while_draining`), so a source that lands during a prompt gets its
-  `write-source-item-done`, journal rows, and files-axis tick at once; that's bookkeeping, not liveness (later failures
-  record too: the first error stands). Preparing has no cancel arm on purpose: dropping a resolver mid-answer can strand
-  a reserved name or a set-aside destination, and a cancel ends preparation anyway (it abandons the prompt, and a
-  resolver checks the intent once it holds the mutex). So a top-level prompt holds back its own source and every later
-  one, while the sources already in flight run on, exactly as they do during a deep prompt.
+  `source_item_done`, journal rows, and files-axis tick at once; that's bookkeeping, not liveness (later failures record
+  too: the first error stands). Preparing has no cancel arm on purpose: dropping a resolver mid-answer can strand a
+  reserved name or a set-aside destination, and a cancel ends preparation anyway (it abandons the prompt, and a resolver
+  checks the intent once it holds the mutex). So a top-level prompt holds back its own source and every later one, while
+  the sources already in flight run on, exactly as they do during a deep prompt.
 - **The resolver takes the op-wide latch CELL, ❌ never a copy.** It reads the cell up front, re-reads it under the
   mutex, and records the answer into it the moment it lands. Callers used to copy the latch out, run the resolver on the
   copy, and store it back: a prompt queued behind another task's "Skip all" re-checked a stale copy and asked again, and
@@ -1468,7 +1503,7 @@ chain proves it). The local walks: `local_deep_tree_tests.rs`, `../move_op/move_
 
 ## What the drivers report while they run
 
-Every driver reports each file's transfer-tree row and each top-level source's verdict on `write-source-item-done`, both
+Every driver reports each file's transfer-tree row and each top-level source's verdict on `source_item_done`, both
 observation only. Who reports what: `../../transfer_tree/DETAILS.md` § "How drivers report" and `../../../DETAILS.md` §
 "Per-source outcomes". Pinned by `copy_tree_rows_tests.rs` (several files in flight across folders under the concurrent
 driver, skip-all, a mid-walk skip, a failure naming its file, a cancel leaving rows waiting, and each driver's
@@ -1851,8 +1886,9 @@ unquarantined zip, the sequential `.tar.gz`, a cancelled extract, and a move-out
 **The rule: the source REPORTS what its file carries on the read stream, the destination WRITES the classes it can
 store.** This is the canonical home of the contract, for every engine: the trait docs, the conformance assertions, the
 backend docs, and the code comments that cite an invariant by number point here. Local → local copies keep everything on
-their own path (`chunked_copy.rs`, copyfile/clonefile, `cmdr_fs::metadata`); their folders are below. The invariants,
-what each pair keeps, and the decisions behind both close this section. Measured evidence:
+their own path (`chunked_copy.rs`, copyfile/clonefile, `cmdr_fs::metadata`), which streams a resource fork too large to
+hold (`crates/cmdr-fs/DETAILS.md` § "`metadata`: what a copy keeps, and when it goes on"); their folders are below. The
+invariants, what each pair keeps, and the decisions behind both close this section. Measured evidence:
 `docs/notes/transfer-metadata-experiments-2026-10-11.md`. Moving a Locked item asks first and unlocks only with consent:
 `crates/cmdr-operations/DETAILS.md` § "Moving Locked items".
 

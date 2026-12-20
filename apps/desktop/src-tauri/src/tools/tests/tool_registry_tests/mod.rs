@@ -36,6 +36,7 @@ const EXPECTED_TOOL_NAMES: &[&str] = &[
     "move",
     "compress",
     "delete",
+    "change_attributes",
     "rename",
     "multi_rename",
     "mkdir",
@@ -93,5 +94,6 @@ const EXPECTED_TOOL_NAMES: &[&str] = &[
     "list_volumes",
     "connect_volume",
     "compare_folders",
+    "find_copies",
     "propose_sync",
 ];

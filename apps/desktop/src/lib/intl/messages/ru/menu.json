@@ -508,6 +508,10 @@
   "@menu.context.browseInside": {
     "sourceHash": "b6bbb73"
   },
+  "menu.context.openInNewTab": "Открыть в новой вкладке",
+  "@menu.context.openInNewTab": {
+    "sourceHash": "e0af5c0"
+  },
   "menu.context.openInDefaultApp": "Открыть в приложении по умолчанию",
   "@menu.context.openInDefaultApp": {
     "sourceHash": "9e0b4d6"
@@ -611,6 +615,18 @@
   "menu.context.openWithOther": "Другое…",
   "@menu.context.openWithOther": {
     "sourceHash": "1e37529"
+  },
+  "menu.context.openWithPanelTitle": "Выбрать приложение",
+  "@menu.context.openWithPanelTitle": {
+    "sourceHash": "8b9b4f5"
+  },
+  "menu.context.openWithPanelMessageFiles": "Выберите приложение, чтобы открыть выделенные файлы",
+  "@menu.context.openWithPanelMessageFiles": {
+    "sourceHash": "5d28da2"
+  },
+  "menu.context.openWithPanelMessageItems": "Выберите приложение, чтобы открыть выделенные объекты",
+  "@menu.context.openWithPanelMessageItems": {
+    "sourceHash": "5f0d975"
   },
   "menu.context.openWithAlways": "Правило Cmdr для файлов .{ext}",
   "@menu.context.openWithAlways": {
@@ -812,6 +828,10 @@
   "menu.file.editTags": "Edit tags…",
   "@menu.file.editTags": {
     "sourceHash": "ca536ed"
+  },
+  "menu.file.changeAttributes": "Изменить атрибуты…",
+  "@menu.file.changeAttributes": {
+    "sourceHash": "c7bcb70"
   },
   "menu.file.synchronizeFolders": "Синхронизировать папки…",
   "@menu.file.synchronizeFolders": {

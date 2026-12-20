@@ -784,9 +784,9 @@
   "@settings.openingFiles.card.enter": {
     "sourceHash": "44afc6a"
   },
-  "settings.archives.zip.label": "Tệp nén zip",
+  "settings.archives.zip.label": "Tệp nén",
   "@settings.archives.zip.label": {
-    "sourceHash": "ec0fd54"
+    "sourceHash": "e404aa8"
   },
   "settings.behavior.archiveEnter.zip.keywords": "tệp nén, nén, tệp lưu trữ, duyệt, mở, giải nén, vào trong",
   "@settings.behavior.archiveEnter.zip.keywords": {
@@ -1368,6 +1368,18 @@
   "settings.behavior.notifications.keepUntilClosed.keywords": "thông báo, thời gian chờ, thời gian, biến mất, bỏ qua, đóng, giữ, trợ năng",
   "@settings.behavior.notifications.keepUntilClosed.keywords": {
     "sourceHash": "f681b77"
+  },
+  "settings.behavior.notifications.operationDone.label": "Hiển thị thông báo khi sao chép, di chuyển hoặc xóa xong",
+  "@settings.behavior.notifications.operationDone.label": {
+    "sourceHash": "e85d98c"
+  },
+  "settings.behavior.notifications.operationDone.description": "Cảnh báo và mọi thứ cần đến bạn vẫn hiển thị.",
+  "@settings.behavior.notifications.operationDone.description": {
+    "sourceHash": "f6c2070"
+  },
+  "settings.behavior.notifications.operationDone.keywords": "thông báo nhỏ, xong, hoàn tất, thành công, đã sao chép, đã di chuyển, đã xóa, yên tĩnh, làm phiền, xao nhãng, ẩn",
+  "@settings.behavior.notifications.operationDone.keywords": {
+    "sourceHash": "bd0596e"
   },
   "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.label": "Cảnh báo sắp hết dung lượng đĩa",
   "@settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.label": {
@@ -2636,6 +2648,38 @@
   "@settings.behavior.openRules.keywords": {
     "sourceHash": "e9c33dd"
   },
+  "settings.sendTo.card.title": "Ứng dụng đã ghi nhớ",
+  "@settings.sendTo.card.title": {
+    "sourceHash": "ca58816"
+  },
+  "settings.sendTo.intro": "Ứng dụng bạn dùng để mở thư mục, hoặc chọn qua “Mở bằng → Khác…”, sẽ xuất hiện đầu tiên trong “Mở bằng” vào lần sau.",
+  "@settings.sendTo.intro": {
+    "sourceHash": "1aecfdc"
+  },
+  "settings.sendTo.empty": "Chưa có ứng dụng nào. Hãy mở một thư mục bằng một ứng dụng, hoặc chọn một ứng dụng qua “Mở bằng → Khác…”, và ứng dụng đó sẽ xuất hiện ở đây.",
+  "@settings.sendTo.empty": {
+    "sourceHash": "8674a8b"
+  },
+  "settings.sendTo.remove": "Gỡ bỏ",
+  "@settings.sendTo.remove": {
+    "sourceHash": "c3812fc"
+  },
+  "settings.sendTo.appMissing": "{appName} không được cài đặt",
+  "@settings.sendTo.appMissing": {
+    "sourceHash": "9cf5112"
+  },
+  "settings.sendTo.appNotChecked": "Cmdr không kiểm tra được {appName} kịp thời. Có thể ổ đĩa chứa ứng dụng này đang không phản hồi.",
+  "@settings.sendTo.appNotChecked": {
+    "sourceHash": "e5950ee"
+  },
+  "settings.sendTo.announce.removed": "Đã gỡ bỏ {appName} khỏi ứng dụng đã ghi nhớ.",
+  "@settings.sendTo.announce.removed": {
+    "sourceHash": "1f8b9a3"
+  },
+  "settings.behavior.sendTo.keywords": "mở bằng, gửi tới, gửi đến, khác, chọn ứng dụng, ứng dụng gần đây, thư mục, danh sách ứng dụng, mở tệp",
+  "@settings.behavior.sendTo.keywords": {
+    "sourceHash": "e8a203c"
+  },
   "settings.revealHandler.description": "Khi một ứng dụng khác chạy “Hiển thị trong Finder”, Cmdr sẽ mở thư mục đó với con trỏ ở ngay tệp. Ngoài ra, Finder vẫn là trình quản lý tệp mặc định của bạn.",
   "@settings.revealHandler.description": {
     "sourceHash": "9522e41"
@@ -2835,6 +2879,30 @@
   "settings.behavior.finderExtensionNudgeOfferedAt.description": "Thời điểm đưa ra đề nghị một lần về việc thêm “Mở trong Cmdr” vào menu chuột phải của Finder.",
   "@settings.behavior.finderExtensionNudgeOfferedAt.description": {
     "sourceHash": "18bb28e"
+  },
+  "settings.behavior.functionKeysNudgeOfferedAt.label": "Thời điểm đề nghị về phím chức năng",
+  "@settings.behavior.functionKeysNudgeOfferedAt.label": {
+    "sourceHash": "60908b9"
+  },
+  "settings.behavior.functionKeysNudgeOfferedAt.description": "Thời điểm đưa ra đề nghị một lần về việc dùng các phím F làm phím chức năng tiêu chuẩn trong Cmdr.",
+  "@settings.behavior.functionKeysNudgeOfferedAt.description": {
+    "sourceHash": "d468613"
+  },
+  "settings.keyboard.card.functionKeys": "Phím chức năng",
+  "@settings.keyboard.card.functionKeys": {
+    "sourceHash": "f69e00d"
+  },
+  "settings.keyboard.standardFunctionKeys.label": "Dùng F1, F2 và các phím còn lại làm phím chức năng trong Cmdr",
+  "@settings.keyboard.standardFunctionKeys.label": {
+    "sourceHash": "42a6d45"
+  },
+  "settings.keyboard.standardFunctionKeys.description": "Khi Cmdr ở phía trước, hàng phím trên cùng gửi F1–F12, còn Fn cho bạn chỉnh độ sáng và âm lượng. Chuyển sang ứng dụng khác thì các phím trở lại như bạn đã thiết lập.",
+  "@settings.keyboard.standardFunctionKeys.description": {
+    "sourceHash": "550048d"
+  },
+  "settings.keyboard.standardFunctionKeys.keywords": "phím chức năng, phím F, Fn, phím đa phương tiện, độ sáng, âm lượng, hàng trên cùng, phím tiêu chuẩn, bàn phím",
+  "@settings.keyboard.standardFunctionKeys.keywords": {
+    "sourceHash": "977e6f9"
   },
   "settings.behavior.revealNudgeOfferedAt.label": "Thời điểm đề nghị về “Hiển thị trong Finder”",
   "@settings.behavior.revealNudgeOfferedAt.label": {
@@ -3622,6 +3690,18 @@
   "settings.advanced.card.input": "Nhập liệu",
   "@settings.advanced.card.input": {
     "sourceHash": "36ecb4f"
+  },
+  "settings.fileOperations.trashThroughFinder.label": "Nhờ Finder xóa những gì dịch vụ đám mây không cho Cmdr chuyển vào thùng rác",
+  "@settings.fileOperations.trashThroughFinder.label": {
+    "sourceHash": "1ed9645"
+  },
+  "settings.fileOperations.trashThroughFinder.description": "Một số dịch vụ đám mây, như OneDrive, không cho Cmdr chuyển vào thùng rác những tệp mà Cmdr không tạo ra. Khi đó Cmdr sẽ nhờ Finder làm việc này, và khi mục này bật, Cmdr làm vậy mà không hỏi bạn mỗi lần. Lần đầu tiên, macOS sẽ hỏi Cmdr có được điều khiển Finder không.",
+  "@settings.fileOperations.trashThroughFinder.description": {
+    "sourceHash": "f655db3"
+  },
+  "settings.fileOperations.trashThroughFinder.keywords": "thùng rác, xóa, đám mây, bị từ chối, quyền, tự động hóa, phương án dự phòng",
+  "@settings.fileOperations.trashThroughFinder.keywords": {
+    "sourceHash": "9d4f1cc"
   },
   "settings.advanced.card.fileOperations": "Thao tác tệp",
   "@settings.advanced.card.fileOperations": {

@@ -38,10 +38,10 @@
 
 use crate::accelerators::{same_chord, to_accelerator, to_menu_text};
 use crate::ids::{
-    ABOUT_ID, ACKNOWLEDGEMENTS_ID, APP_MENU_ID, ASK_CMDR_ID, CALCULATE_FOLDER_SIZES_ID, CHANGELOG_ID,
-    CHECK_FOR_UPDATES_ID, CLI_INSTALL_ID, CLONE_PANE_ID, CLOSE_OTHER_TABS_ID, CLOSE_TAB_ID, COMMAND_PALETTE_ID,
-    COMPARE_DIRECTORIES_ID, COPY_FILENAME_ID, COPY_PATH_ID, DESELECT_ALL_ID, DESELECT_FILES_ID, EDIT_COPY_ID,
-    EDIT_CUT_ID, EDIT_ID, EDIT_MENU_ID, EDIT_PASTE_ID, EDIT_PASTE_MOVE_ID, EDIT_TAGS_ID, EDIT_UNDO_ID,
+    ABOUT_ID, ACKNOWLEDGEMENTS_ID, APP_MENU_ID, ASK_CMDR_ID, CALCULATE_FOLDER_SIZES_ID, CHANGE_ATTRIBUTES_ID,
+    CHANGELOG_ID, CHECK_FOR_UPDATES_ID, CLI_INSTALL_ID, CLONE_PANE_ID, CLOSE_OTHER_TABS_ID, CLOSE_TAB_ID,
+    COMMAND_PALETTE_ID, COMPARE_DIRECTORIES_ID, COPY_FILENAME_ID, COPY_PATH_ID, DESELECT_ALL_ID, DESELECT_FILES_ID,
+    EDIT_COPY_ID, EDIT_CUT_ID, EDIT_ID, EDIT_MENU_ID, EDIT_PASTE_ID, EDIT_PASTE_MOVE_ID, EDIT_TAGS_ID, EDIT_UNDO_ID,
     ENTER_LICENSE_KEY_ID, FAVORITES_ADD_ID, FAVORITES_OPEN_ID, FILE_COMPARE_BY_CONTENT_ID, FILE_COMPRESS_ID,
     FILE_COPY_ID, FILE_DELETE_ID, FILE_DELETE_PERMANENTLY_ID, FILE_DUPLICATE_ID, FILE_MENU_ID, FILE_MOVE_ID,
     FILE_NEW_FILE_ID, FILE_NEW_FOLDER_ID, FILE_VIEW_ID, GET_INFO_ID, GO_BACK_ID, GO_FORWARD_ID, GO_HOME_ID,
@@ -321,6 +321,13 @@ pub const MENU_BAR: &[BarMenu] = &[
             SEPARATOR,
             item(RENAME_ID, "menu.file.rename", macos("F2")).shown(shown_off_macos("F2")),
             item(MULTI_RENAME_ID, "menu.file.multiRename", same_on_all("Ctrl+M")),
+            // Total Commander's Change attributes (Alt+A there). ⌃A on macOS, like ⌃M; off macOS
+            // Alt+Shift+A: Ctrl+Alt is AltGr on many layouts, and Ctrl+Shift+A is Deselect all.
+            item(
+                CHANGE_ATTRIBUTES_ID,
+                "menu.file.changeAttributes",
+                split("Ctrl+A", "Alt+Shift+A", "Alt+Shift+A"),
+            ),
             // Fork. Built disabled; `set_edit_tags_enabled` turns it on while the tag editor setting is.
             item(EDIT_TAGS_ID, "menu.file.editTags", macos("Cmd+Shift+E")).disabled(),
             // ⌥⇧F5 everywhere, beside F5 (copy); off macOS left to keydown dispatch like the other
@@ -338,7 +345,7 @@ pub const MENU_BAR: &[BarMenu] = &[
                 SHOW_IN_FILE_MANAGER_ACCELERATOR,
             ),
             // Next to Show in Finder: the same gesture aimed at another app. macOS and Windows, like
-            // the launch module behind it. Built enabled; `set_open_terminal_here_enabled` greys it
+            // the launch module behind it. Built enabled; `set_commands_unavailable_here` greys it
             // out while the focused pane sits somewhere a shell can't `cd` into.
             macos_and_windows(item(
                 OPEN_TERMINAL_HERE_ID,
@@ -623,14 +630,14 @@ pub const MENU_BAR: &[BarMenu] = &[
                 "menu.view.operationLog",
                 split("Cmd+Alt+L", "Ctrl+Shift+L", "Ctrl+Shift+L"),
             ),
-            // No default: the status-corner indicator is the everyday way in, and a suggestion waits
-            // indefinitely, so this isn't a key anyone reaches for mid-task. A user who wants one
-            // binds it.
-            item(SUGGESTED_OPS_ID, "menu.view.suggestedOps", NONE),
+            // The AI actions share F10 on macOS (#1930). Off macOS, F10 reaches the menu bar and
+            // Shift+F10 is the context-menu key, so suggestions have no default there and Ask
+            // Cmdr keeps Ctrl+Shift+K.
+            item(SUGGESTED_OPS_ID, "menu.view.suggestedOps", macos("Shift+F10")),
             item(
                 ASK_CMDR_ID,
                 "menu.view.askCmdr",
-                split("Cmd+Alt+A", "Ctrl+Shift+K", "Ctrl+Shift+K"),
+                split("F10", "Ctrl+Shift+K", "Ctrl+Shift+K"),
             ),
         ],
     ),

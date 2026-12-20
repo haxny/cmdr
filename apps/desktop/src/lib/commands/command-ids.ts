@@ -85,6 +85,7 @@ export const COMMAND_IDS = [
   'viewer.search',
   'viewer.toggleSearchRegex',
   'viewer.toggleSearchCase',
+  'viewer.toggleSearchHex',
 
   // The compare window's change-navigation keys (`sources/compare-window.ts`), remappable.
   'compare.nextChange',
@@ -203,6 +204,7 @@ export const COMMAND_IDS = [
   'nav.open',
   'nav.browseInside',
   'nav.openInDefaultApp',
+  'nav.openInNewTab',
   'nav.parent',
   'nav.home',
   'nav.end',
@@ -237,6 +239,7 @@ export const COMMAND_IDS = [
   'file.rename',
   'file.multiRename',
   'file.editTags',
+  'file.changeAttributes',
   'file.synchronizeFolders',
   // Keys the Multi-rename sheet answers itself
   'multiRename.openPresets',

@@ -9,6 +9,7 @@ import type { CursorReadOptions } from './listing/pressed-rows'
 import type { CreatePress } from './dialogs/dialog-props'
 import type { CursorItemDescription, ToolOpenAnswer, ToolOpenGate } from './opening/entry-activation'
 import type { ResortResult, SortColumn } from '../types'
+import type { AttributeChangeRequest, PaneSelection } from '#lib/ipc/bindings.js'
 
 /** Options for `startRename`. */
 export interface StartRenameOptions {
@@ -165,6 +166,18 @@ export interface OpenDeleteDialogArgs {
   cursorPath?: string
 }
 
+/** Args for `ExplorerAPI.openChangeAttributesDialog`. `pane`, `mcpRequestId`, and `guard` as in `OpenTransferDialogArgs`. */
+export interface OpenChangeAttributesDialogArgs {
+  pane?: 'left' | 'right'
+  /** The change the dialog starts from, set as if clicked (the `change_attributes` tool). */
+  prefill?: AttributeChangeRequest
+  mcpRequestId?: string
+  initiator: Initiator
+  guard?: boolean
+  /** As in `OpenDeleteDialogArgs`: the "Tell me about this" card's Permissions line. */
+  cursorPath?: string
+}
+
 /** Args for `ExplorerAPI.openNewFolderDialog` and `.openNewFileDialog`. */
 export interface OpenNamingDialogArgs {
   pane?: 'left' | 'right'
@@ -276,6 +289,8 @@ export interface FilePaneAPI {
   selectServerRowWhenListed(rowId: string): void
 
   getSelectedIndices(): number[]
+  /** The selection in the mirror's shape (frontend rows): a range and its exceptions after ⌘A, never every row. */
+  getMirrorSelection(): PaneSelection
   isAllSelected(): boolean
   setSelectedIndices(indices: number[]): void
   clearSelection(): void
@@ -302,6 +317,8 @@ export interface FilePaneAPI {
   browseInsideCursorItem(): Promise<void>
   /** Open the cursor's entry in its default app (⇧⏎). No-op with nothing under the cursor. */
   openCursorItemInDefaultApp(): Promise<void>
+  /** Open the cursor's folder in a new tab of this pane and switch to it. No-op on anything but a folder. */
+  openCursorFolderInNewTab(): Promise<void>
   toggleSelectionAtCursor(): void
   toggleSelectionAndMoveDownAtCursor(): void
   selectRange(startIndex: number, endIndex: number): void

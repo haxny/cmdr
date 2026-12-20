@@ -15,7 +15,7 @@ use std::time::Duration;
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, RelativeAppPath};
 use cmdr_fs::volume::{Volume, WriteAccess};
-use cmdr_operation_log::types::{Initiator, OperationId};
+use cmdr_operation_log::types::Initiator;
 
 use super::super::event_sinks::OperationEventSink;
 use super::super::manager::{OperationDescriptor, OperationSummaryText};
@@ -34,7 +34,7 @@ impl crate::Operations {
     /// Every item is re-checked right before it acts, against what the plan saw:
     /// a copy's source against its fingerprint and its landing against its
     /// expectation, a delete's item against its expectation. A mismatch skips that
-    /// item (`write-source-item-done` with its typed `skip_reason`) and the run
+    /// item (`source_item_done` with its typed `skip_reason`) and the run
     /// goes on. One terminal event and one `write-settled` end it.
     ///
     /// # Errors
@@ -73,7 +73,7 @@ impl crate::Operations {
         let plan = plan_of(&run)?;
         self.refuse_unsafe_sides(&run, &plan, [&left, &right]).await?;
 
-        let operation_id = OperationId::from(cmdr_operation_log::new_operation_id());
+        let operation_id = cmdr_operation_log::new_operation_id();
         let parts = Parts::minted(plan.part_order());
         let part_operation_ids = parts.ids();
         let targets = Arc::new(ExpectedTargets::new(plan.copy_landings()));

@@ -681,6 +681,18 @@
   "@fileExplorer.listingStalled.detailDrive": {
     "sourceHash": "e2f3046"
   },
+  "fileExplorer.listingStalled.titleCloudFile": "正在从 {provider} 下载“{fileName}”",
+  "@fileExplorer.listingStalled.titleCloudFile": {
+    "sourceHash": "60d504d"
+  },
+  "fileExplorer.listingStalled.titleCloudFileUnknownProvider": "正在从云端下载“{fileName}”",
+  "@fileExplorer.listingStalled.titleCloudFileUnknownProvider": {
+    "sourceHash": "32a4f19"
+  },
+  "fileExplorer.listingStalled.detailCloudFile": "这个文件只存放在云端，所以要先下载（{size}）。一下载完就会打开，你也可以先返回，之后再打开。",
+  "@fileExplorer.listingStalled.detailCloudFile": {
+    "sourceHash": "24f9984"
+  },
   "fileExplorer.listingStalled.tryAgain": "重试",
   "@fileExplorer.listingStalled.tryAgain": {
     "sourceHash": "d8b8392"
@@ -928,6 +940,14 @@
   "fileExplorer.readOnly.archiveMessage": "Cmdr 可以浏览和解压 tar 和 7z 压缩文件，但只有 zip 压缩文件可以编辑。",
   "@fileExplorer.readOnly.archiveMessage": {
     "sourceHash": "32a03f0"
+  },
+  "fileExplorer.readOnly.nestedArchiveTitle": "压缩文件中的压缩文件",
+  "@fileExplorer.readOnly.nestedArchiveTitle": {
+    "sourceHash": "0ade5dc"
+  },
+  "fileExplorer.readOnly.nestedArchiveMessage": "Cmdr 无法编辑位于另一个压缩文件中的压缩文件。如需更改，请将它拷贝到文件夹，在那里编辑，再拷贝回去。",
+  "@fileExplorer.readOnly.nestedArchiveMessage": {
+    "sourceHash": "8dca086"
   },
   "fileExplorer.readOnly.deviceTitle": "只读设备",
   "@fileExplorer.readOnly.deviceTitle": {
@@ -1534,6 +1554,22 @@
   "fileExplorer.fileIcon.symlinkBadge": "符号链接",
   "@fileExplorer.fileIcon.symlinkBadge": {
     "sourceHash": "fbd07df"
+  },
+  "fileExplorer.fileIcon.archiveBadge": "这是一个压缩文件。按 {shortcut} 可以像文件夹一样打开它。",
+  "@fileExplorer.fileIcon.archiveBadge": {
+    "sourceHash": "583627a"
+  },
+  "fileExplorer.fileIcon.archiveBadgeNoKey": "这是一个压缩文件。在命令面板中选择“{command}”，就能像文件夹一样打开它。",
+  "@fileExplorer.fileIcon.archiveBadgeNoKey": {
+    "sourceHash": "f7371e5"
+  },
+  "fileExplorer.fileIcon.packageBadge": "这是一个内含文件的文稿或软件包。按 {shortcut} 可以像文件夹一样打开它。",
+  "@fileExplorer.fileIcon.packageBadge": {
+    "sourceHash": "3492d6c"
+  },
+  "fileExplorer.fileIcon.packageBadgeNoKey": "这是一个内含文件的文稿或软件包。在命令面板中选择“{command}”，就能像文件夹一样打开它。",
+  "@fileExplorer.fileIcon.packageBadgeNoKey": {
+    "sourceHash": "da0877a"
   },
   "fileExplorer.fileIcon.sync.synced": "已同步",
   "@fileExplorer.fileIcon.sync.synced": {
@@ -2350,6 +2386,10 @@
   "fileExplorer.dragOut.failed": "{count, plural, =1 {无法拷贝“{name}”。} other {无法拷贝 {countText} 个项目。}}",
   "@fileExplorer.dragOut.failed": {
     "sourceHash": "73468bd"
+  },
+  "fileExplorer.dragOut.downloading": "{count, plural, other {正在获取 {countText} 个项目…}}",
+  "@fileExplorer.dragOut.downloading": {
+    "sourceHash": "020266e"
   },
   "fileExplorer.dragOut.partial": "{summary}{count, plural, =1 {无法拷贝“{name}”。} other {无法拷贝 {countText} 个项目。}}",
   "@fileExplorer.dragOut.partial": {

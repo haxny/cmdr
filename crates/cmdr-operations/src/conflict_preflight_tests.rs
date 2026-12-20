@@ -2,7 +2,7 @@
 //! module itself stays readable. `super::` here is `conflict_preflight`.
 #![cfg(unix)] // POSIX-only cells: `LocalPosixVolume`, POSIX modes, or errnos (windows-port plan, tasks 35 and 36).
 
-use super::{Deadline, SourceItemInput, VolumeScanError, merge_source_types_from_stats};
+use super::{Deadline, SourceItemInput, VolumeScanError, merge_source_sides_from_stats};
 use crate::host::testing::PaneListings;
 use crate::testing::TestOperations;
 use cmdr_fs::app_path;
@@ -11,7 +11,7 @@ use cmdr_fs::entry::FileEntry;
 use cmdr_fs::testing::WedgedVolume;
 use cmdr_fs::volume::Volume;
 use cmdr_fs::volume::WatchCoverage;
-use cmdr_fs::volume::{InMemoryVolume, SourceItemInfo};
+use cmdr_fs::volume::{InMemoryVolume, ScanConflict};
 use cmdr_listing::testing::{TestListing, WatchCoverageVolume};
 use cmdr_local::LocalPosixVolume;
 use std::sync::Arc;
@@ -42,6 +42,7 @@ async fn a_check_against_volumes_that_never_answer_gives_up_inside_its_budget() 
         Duration::from_secs(5),
         engine.scan_volume_for_conflicts_within(
             Deadline::new(budget),
+            String::from("test-check"),
             String::from("wedged-dest"),
             vec![SourceItemInput {
                 name: String::from("holiday.mov"),
@@ -101,6 +102,7 @@ async fn a_source_that_never_answers_still_lets_the_destination_answer() {
     let conflicts = engine
         .scan_volume_for_conflicts_within(
             Deadline::new(budget),
+            String::from("test-check"),
             String::from("starving-dest"),
             vec![input("photo.jpg")],
             dest_dir.path().to_string_lossy().into_owned(),
@@ -114,6 +116,51 @@ async fn a_source_that_never_answers_still_lets_the_destination_answer() {
         conflicts.len(),
         1,
         "the clash is real and the dialog still has to say so, name-only hints or not"
+    );
+}
+
+/// The source side is read for the COLLISIONS only, after the destination answered: a
+/// paste into a folder holding none of its names reads no source at all. Before, every
+/// top-level source was stated first, so 200,000 of them cost seconds before the
+/// destination was even asked; here a source that never answers would spend its whole
+/// share if it were asked.
+#[tokio::test]
+async fn a_check_with_no_collisions_never_asks_the_source() {
+    let engine = TestOperations::new();
+    let dest_dir = tempfile::tempdir().expect("dest dir");
+    engine.volumes().register(
+        "unasked-source",
+        Arc::new(WedgedVolume::new("WedgedSource")) as Arc<dyn Volume>,
+    );
+    engine.volumes().register(
+        "empty-dest",
+        Arc::new(LocalPosixVolume::local_folder(
+            "Dest",
+            dest_dir.path(),
+            crate::host::testing::pane_order_host(),
+        )) as Arc<dyn Volume>,
+    );
+
+    let budget = Duration::from_secs(3);
+    let started = std::time::Instant::now();
+    let conflicts = engine
+        .scan_volume_for_conflicts_within(
+            Deadline::new(budget),
+            String::from("test-check"),
+            String::from("empty-dest"),
+            vec![input("photo.jpg")],
+            dest_dir.path().to_string_lossy().into_owned(),
+            Some(String::from("unasked-source")),
+            Some(crate::testing::app_paths_of([String::from("/media/photo.jpg")])),
+        )
+        .await
+        .expect("an empty destination answers");
+
+    assert!(conflicts.is_empty());
+    assert!(
+        started.elapsed() < budget / 3,
+        "the source's stat share was never spent: took {:?}",
+        started.elapsed()
     );
 }
 
@@ -143,6 +190,7 @@ async fn a_same_folder_copy_finds_no_conflicts() {
     let conflicts = engine
         .scan_volume_for_conflicts_within(
             Deadline::new(Duration::from_secs(5)),
+            String::from("test-check"),
             String::from("self-collision-scan"),
             vec![input("photo.jpg"), input("docs")],
             dir.path().to_string_lossy().into_owned(),
@@ -190,6 +238,7 @@ async fn a_different_file_of_the_same_name_is_still_a_conflict() {
     let conflicts = engine
         .scan_volume_for_conflicts_within(
             Deadline::new(Duration::from_secs(5)),
+            String::from("test-check"),
             String::from("self-collision-scan-dest"),
             vec![input("photo.jpg")],
             dest_dir.path().to_string_lossy().into_owned(),
@@ -205,6 +254,52 @@ async fn a_different_file_of_the_same_name_is_still_a_conflict() {
 
     assert_eq!(conflicts.len(), 1, "a real clash still reaches the dialog");
     assert_eq!(conflicts[0].source_path, "photo.jpg");
+}
+
+/// One batch holding both kinds: the items landing on themselves drop, and the one
+/// a different file blocks stays, whichever source the batch lists it beside. The
+/// filter hashes identities instead of pairing every source with every clash, so this
+/// pins that the batch answer is the per-pair one.
+#[tokio::test]
+async fn a_batch_drops_only_the_clashes_that_are_its_own_sources() {
+    let engine = TestOperations::new();
+    let dir = tempfile::tempdir().expect("temp dir");
+    let here = dir.path().join("here");
+    let elsewhere = dir.path().join("elsewhere");
+    std::fs::create_dir(&here).expect("create here");
+    std::fs::create_dir(&elsewhere).expect("create elsewhere");
+    for name in ["a.txt", "b.txt", "c.txt"] {
+        std::fs::write(here.join(name), b"here").expect("write a dest file");
+    }
+    std::fs::write(elsewhere.join("b.txt"), b"elsewhere").expect("write the other b");
+    engine.volumes().register(
+        "mixed-batch",
+        Arc::new(LocalPosixVolume::local_folder(
+            "Mixed",
+            dir.path(),
+            crate::host::testing::pane_order_host(),
+        )) as Arc<dyn Volume>,
+    );
+
+    let conflicts = engine
+        .scan_volume_for_conflicts_within(
+            Deadline::new(Duration::from_secs(5)),
+            String::from("test-check"),
+            String::from("mixed-batch"),
+            vec![input("a.txt"), input("b.txt"), input("c.txt")],
+            here.to_string_lossy().into_owned(),
+            Some(String::from("mixed-batch")),
+            Some(crate::testing::app_paths_of([
+                here.join("a.txt"),
+                elsewhere.join("b.txt"),
+                here.join("c.txt"),
+            ])),
+        )
+        .await
+        .expect("the scan answers");
+
+    let found: Vec<&str> = conflicts.iter().map(|c| c.source_path.as_str()).collect();
+    assert_eq!(found, ["b.txt"], "only the clash with a different file stays");
 }
 
 /// A source reached through a symlinked parent is the same file, and the
@@ -232,6 +327,7 @@ async fn a_source_reached_through_a_symlinked_parent_finds_no_conflicts() {
     let conflicts = engine
         .scan_volume_for_conflicts_within(
             Deadline::new(Duration::from_secs(5)),
+            String::from("test-check"),
             String::from("self-collision-scan-symlink"),
             vec![input("photo.jpg")],
             real.to_string_lossy().into_owned(),
@@ -271,6 +367,7 @@ async fn a_same_folder_copy_on_a_remote_volume_finds_no_conflicts() {
     let conflicts = engine
         .scan_volume_for_conflicts_within(
             Deadline::new(Duration::from_secs(5)),
+            String::from("test-check"),
             String::from("self-collision-scan-device"),
             vec![input("photo.jpg")],
             String::from("/photos"),
@@ -317,6 +414,7 @@ async fn a_source_from_a_case_differing_folder_is_still_a_conflict() {
     let conflicts = engine
         .scan_volume_for_conflicts_within(
             Deadline::new(Duration::from_secs(5)),
+            String::from("test-check"),
             String::from("self-collision-scan-case-parent"),
             vec![input("photo.jpg")],
             String::from("/photos"),
@@ -353,6 +451,7 @@ async fn the_same_path_on_two_volumes_is_still_a_conflict() {
     let conflicts = engine
         .scan_volume_for_conflicts_within(
             Deadline::new(Duration::from_secs(5)),
+            String::from("test-check"),
             String::from("self-collision-scan-two-dest"),
             vec![input("photo.jpg")],
             String::from("/photos"),
@@ -403,6 +502,7 @@ async fn source_stats_come_from_the_watched_pane_they_were_picked_in() {
     let conflicts = engine
         .scan_volume_for_conflicts_within(
             Deadline::new(Duration::from_secs(5)),
+            String::from("test-check"),
             String::from("pane-stat-dest"),
             vec![input("a.jpg"), input("Burst")],
             String::from("/"),
@@ -451,60 +551,131 @@ fn stat(path: &str, is_dir: bool, bytes: u64) -> (app_path::AppPathBuf, FileEntr
     )
 }
 
-fn item(name: &str) -> SourceItemInfo {
-    SourceItemInfo {
-        name: name.to_string(),
-        size: 0,
-        modified: None,
-        is_directory: false,
+fn clash(name: &str) -> ScanConflict {
+    ScanConflict {
+        source_path: name.to_string(),
+        dest_path: format!("/dest/{name}"),
+        source_size: 0,
+        dest_size: 1,
+        source_modified: None,
+        dest_modified: None,
+        source_is_directory: false,
+        dest_is_directory: false,
     }
 }
 
 #[test]
-fn overlays_real_directory_flag_onto_placeholder_items() {
-    let mut items = vec![item("photos"), item("readme.txt")];
+fn overlays_the_real_directory_flag_onto_each_collisions_source_side() {
+    let mut conflicts = vec![clash("photos"), clash("readme.txt")];
     let stats = vec![stat("/src/photos", true, 999_999), stat("/src/readme.txt", false, 42)];
 
-    merge_source_types_from_stats(&mut items, &stats, None);
+    merge_source_sides_from_stats(&mut conflicts, &stats, None);
 
-    // The directory item is now flagged as such; whatever size the stat
-    // reported for it is deliberately NOT copied (a dir's conflict size is
-    // meaningless).
-    assert!(items[0].is_directory);
-    assert_eq!(items[0].size, 0);
-    // The file item gets its real size.
-    assert!(!items[1].is_directory);
-    assert_eq!(items[1].size, 42);
+    // The directory is now flagged as such; whatever size the stat reported for
+    // it is deliberately NOT copied (a dir's conflict size is meaningless).
+    assert!(conflicts[0].source_is_directory);
+    assert_eq!(conflicts[0].source_size, 0);
+    // The file gets its real size.
+    assert!(!conflicts[1].source_is_directory);
+    assert_eq!(conflicts[1].source_size, 42);
 }
 
 #[test]
 fn keeps_caller_values_when_no_stat_hit() {
-    let mut items = vec![SourceItemInfo {
-        name: "ghost".to_string(),
-        size: 7,
-        modified: Some(123),
-        is_directory: true,
+    let mut conflicts = vec![ScanConflict {
+        source_size: 7,
+        source_modified: Some(123),
+        source_is_directory: true,
+        ..clash("ghost")
     }];
     let stats = vec![stat("/src/other", false, 1)];
 
-    merge_source_types_from_stats(&mut items, &stats, None);
+    merge_source_sides_from_stats(&mut conflicts, &stats, None);
 
     // No matching name → the caller's values survive untouched.
-    assert!(items[0].is_directory);
-    assert_eq!(items[0].size, 7);
-    assert_eq!(items[0].modified, Some(123));
+    assert!(conflicts[0].source_is_directory);
+    assert_eq!(conflicts[0].source_size, 7);
+    assert_eq!(conflicts[0].source_modified, Some(123));
 }
 
 #[test]
 fn a_named_target_keeps_its_original_sources_type_and_size() {
-    let mut items = vec![item("new-name.txt")];
+    let mut conflicts = vec![clash("new-name.txt")];
     let stats = vec![stat("/src/original.txt", false, 42)];
-    merge_source_types_from_stats(&mut items, &stats, Some(app_path!("/src/original.txt")));
-    assert_eq!(items[0].name, "new-name.txt");
-    assert_eq!(items[0].size, 42);
-    assert!(!items[0].is_directory);
+    merge_source_sides_from_stats(&mut conflicts, &stats, Some(app_path!("/src/original.txt")));
+    assert_eq!(conflicts[0].source_path, "new-name.txt");
+    assert_eq!(conflicts[0].source_size, 42);
+    assert!(!conflicts[0].source_is_directory);
 
     let stats = vec![stat("/src/original-folder", true, 999)];
-    merge_source_types_from_stats(&mut items, &stats, Some(app_path!("/src/original-folder")));
-    assert!(items[0].is_directory);
+    merge_source_sides_from_stats(&mut conflicts, &stats, Some(app_path!("/src/original-folder")));
+    assert!(conflicts[0].source_is_directory);
+}
+
+/// A dialog that closes (or retargets) stops its check: the check answers
+/// `Cancelled` at once instead of waiting out its legs. A closed dialog's
+/// 200,000-path check used to run on for 10.9 s beside the next one (#1950).
+#[tokio::test]
+async fn a_cancelled_check_answers_cancelled_without_waiting_out_its_legs() {
+    let engine = TestOperations::new();
+    engine.volumes().register(
+        "wedged-source",
+        Arc::new(WedgedVolume::new("WedgedSource")) as Arc<dyn Volume>,
+    );
+    engine.volumes().register(
+        "wedged-dest",
+        Arc::new(WedgedVolume::new("WedgedDest")) as Arc<dyn Volume>,
+    );
+    let cancelling: crate::Operations = (*engine).clone();
+    tokio::spawn(async move {
+        // allowed-test-sleep: the canceller's head start, so the check is mid-leg when the cancel lands.
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        cancelling.cancel_conflict_check("dialog-check");
+    });
+
+    let started = std::time::Instant::now();
+    let outcome = engine
+        .scan_volume_for_conflicts_within(
+            Deadline::new(Duration::from_secs(30)),
+            String::from("dialog-check"),
+            String::from("wedged-dest"),
+            vec![input("holiday.mov")],
+            String::from("/incoming"),
+            Some(String::from("wedged-source")),
+            Some(crate::testing::app_paths_of([String::from("/media/holiday.mov")])),
+        )
+        .await;
+
+    assert!(matches!(outcome, Err(VolumeScanError::Cancelled)), "got {outcome:?}");
+    assert!(
+        started.elapsed() < Duration::from_secs(5),
+        "took {:?}",
+        started.elapsed()
+    );
+}
+
+/// The dialog mints the check's id, so its cancel can land before the check's
+/// IPC (which carries every source path). The late check stops at once.
+#[tokio::test]
+async fn a_check_whose_cancel_arrived_first_stops_at_once() {
+    let engine = TestOperations::new();
+    engine.volumes().register(
+        "wedged-dest",
+        Arc::new(WedgedVolume::new("WedgedDest")) as Arc<dyn Volume>,
+    );
+    engine.cancel_conflict_check("early");
+
+    let outcome = engine
+        .scan_volume_for_conflicts_within(
+            Deadline::new(Duration::from_secs(30)),
+            String::from("early"),
+            String::from("wedged-dest"),
+            vec![input("holiday.mov")],
+            String::from("/incoming"),
+            None,
+            None,
+        )
+        .await;
+
+    assert!(matches!(outcome, Err(VolumeScanError::Cancelled)), "got {outcome:?}");
 }

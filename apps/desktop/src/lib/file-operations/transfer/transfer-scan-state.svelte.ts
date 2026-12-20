@@ -22,16 +22,15 @@
  * factory body (the `initListingDiffSync` pattern, landmine L3) so it lands in
  * the component's effect-tracking context — it must NOT move into `start()`.
  *
- * The `DEFAULT_VOLUME_ID` exclusion that defines `isSameVolumeMove` is owned by
- * the dialog (it's a derivation over props), not this factory; the factory only
- * reacts to the boolean.
+ * What makes a move a rename (one non-default volume, or the local disk's
+ * `localMoveIsRename` answer) is the dialog's `isSameVolumeMove`, not this
+ * factory's; the factory only reacts to the boolean.
  */
 
 import { untrack } from 'svelte'
 import {
   startScanPreview,
   cancelScanPreview,
-  checkScanPreviewStatus,
   onScanPreviewProgress,
   onScanPreviewComplete,
   onScanPreviewError,
@@ -44,6 +43,7 @@ import {
 } from '#lib/tauri-commands/index.js'
 import type { NamePortabilityTally } from '#lib/ipc/bindings.js'
 import { getSetting } from '#lib/settings/index.js'
+import { ScanThroughput } from '../scan-throughput'
 
 export interface TransferScanStateDeps {
   /** Source paths to scan (static prop). */
@@ -51,10 +51,9 @@ export interface TransferScanStateDeps {
   /** Real source volume id, forwarded so the scan stats the right volume. */
   getSourceVolumeId: () => string
   /**
-   * Whether the active operation is a same-volume move (server-side rename, zero
-   * bytes). Reactive: read inside the toggle `$effect` so a Copy/Move flip
-   * (re)starts or cancels the preview. The `DEFAULT_VOLUME_ID` exclusion is
-   * folded into this boolean by the dialog.
+   * Whether the active operation is a move that renames in place (zero bytes).
+   * Reactive: read inside the toggle `$effect` so a Copy/Move flip, a new
+   * destination, or the rename probe's answer (re)starts or cancels the preview.
    */
   getIsSameVolumeMove: () => boolean
   /** Whether the user has confirmed (so the toggle effect doesn't restart a scan mid-confirm). */
@@ -98,6 +97,12 @@ export function createTransferScanState(deps: TransferScanStateDeps) {
   // destination-blind: the dialog asks the destination which classes it warns about. `null`
   // while scanning and for a compress's or delete's walk.
   let namePortability = $state<NamePortabilityTally | null>(null)
+  // The honest-progress extras (`../scan-progress.ts`): the walk's rate while it
+  // counts, and the index's file total when it covers every source.
+  let filesPerSecond = $state<number | null>(null)
+  let bytesPerSecond = $state<number | null>(null)
+  let expectedFilesTotal = $state<number | null>(null)
+  const throughput = new ScanThroughput()
   let isScanning = $state(false)
   let scanComplete = $state(false)
   // Why the scan stopped without an answer, or `null` while all is well. A scan
@@ -114,11 +119,11 @@ export function createTransferScanState(deps: TransferScanStateDeps) {
   let sourceRefusal = $state<ScanPreviewRefusal | null>(null)
   let unlisteners: UnlistenFn[] = []
 
-  // Promise that resolves once startScanPreview IPC has returned and previewId is set.
-  // handleConfirm awaits this to guarantee previewId is non-null when passed to
-  // TransferProgressDialog, otherwise a fast confirm races with IPC and leaves the
-  // progress dialog stuck in "Scanning 0 files" forever. Kept outside $state — it's a
-  // handle the confirm path awaits, not a rendered value.
+  // Promise that resolves once the startScanPreview IPC has returned, so the backend has
+  // registered the preview before an operation names it. handleConfirm awaits this; a
+  // confirm that dispatched sooner would find no preview to claim and re-walk the tree
+  // beside the one already running. Kept outside $state: it's a handle the confirm path
+  // awaits, not a rendered value.
   let scanStarted: Promise<void> = Promise.resolve()
 
   /** Cleans up event listeners for scan preview. */
@@ -131,10 +136,7 @@ export function createTransferScanState(deps: TransferScanStateDeps) {
 
   /** Accepts the event if it belongs to our scan, filtering stale events from previous scans. */
   function isOurScanEvent(eventPreviewId: string): boolean {
-    // Don't accept events until we know our previewId from the IPC return.
-    // This prevents adopting stale events from previous orphaned scans.
-    if (!previewId) return false
-    return eventPreviewId === previewId
+    return previewId !== null && eventPreviewId === previewId
   }
 
   /** Bumped by every start and by `cancelPreview()`, so a start can tell it was overtaken. */
@@ -150,7 +152,12 @@ export function createTransferScanState(deps: TransferScanStateDeps) {
    * props, both parents (`DialogManager`, `DialogGallery`) null their props object on close, and
    * a prop read after that throws. Past each await, an overtaken start keeps nothing: late
    * listeners go straight back, no scan starts, and a preview whose id lands late is freed here,
-   * since whatever overtook the start had no id to free.
+   * since a cancel can cross the start on its way to the backend.
+   *
+   * The id is minted HERE, before the IPC, and set as `previewId` at once: the listeners match
+   * the walk's events from the first one (no "events before the id came back" window), and a
+   * Cancel can free the preview by id while the start is still on its way. The backend reads a
+   * cancel that beat its start as "walk nothing" (`ScanPreviews::register_preview`).
    */
   async function startScan() {
     const generation = ++startGeneration
@@ -171,6 +178,10 @@ export function createTransferScanState(deps: TransferScanStateDeps) {
         filesFound = event.filesFound
         dirsFound = event.dirsFound
         bytesFound = event.bytesFound
+        expectedFilesTotal = event.expectedFilesTotal ?? null
+        const rates = throughput.push({ timestampMs: Date.now(), files: event.filesFound, bytes: event.bytesFound })
+        filesPerSecond = rates.filesPerSecond
+        bytesPerSecond = rates.bytesPerSecond
       }),
     )
     keepListener(
@@ -185,12 +196,14 @@ export function createTransferScanState(deps: TransferScanStateDeps) {
         namePortability = event.namePortability ?? null
         isScanning = false
         scanComplete = true
+        clearRates()
       }),
     )
     keepListener(
       await onScanPreviewError((event) => {
         if (!isOurScanEvent(event.previewId)) return
         isScanning = false
+        clearRates()
         // Keep whatever stats we have, and record WHY they stopped: the dialog
         // owes the user the difference between "that's all of it" and "I lost
         // the volume partway through".
@@ -201,6 +214,7 @@ export function createTransferScanState(deps: TransferScanStateDeps) {
       await onScanPreviewCancelled((event) => {
         if (!isOurScanEvent(event.previewId)) return
         isScanning = false
+        clearRates()
       }),
     )
 
@@ -208,45 +222,35 @@ export function createTransferScanState(deps: TransferScanStateDeps) {
 
     // Start the scan
     isScanning = true
+    clearRates()
+    expectedFilesTotal = null
     scanFailure = null
     sourceRefusal = null
+    const mintedId = crypto.randomUUID()
+    previewId = mintedId
     const progressIntervalMs = getSetting('fileOperations.progressUpdateInterval')
-    const result = await startScanPreview(sourcePaths, purpose, progressIntervalMs, sourceVolumeId, osJunkFiles)
+    const result = await startScanPreview(
+      mintedId,
+      sourcePaths,
+      purpose,
+      progressIntervalMs,
+      sourceVolumeId,
+      osJunkFiles,
+    )
     if ('refusal' in result) {
       // Nothing started, so there's nothing to free and no event to wait for.
       if (!isOvertaken()) {
+        previewId = null
         isScanning = false
         sourceRefusal = result.refusal
       }
       return
     }
     if (isOvertaken()) {
-      // The backend leaves a preview an operation already claimed alone, so this frees only an orphan.
-      void cancelScanPreview(result.previewId)
-      return
-    }
-    previewId = result.previewId
-
-    // Check if the scan already completed while we were awaiting the IPC return.
-    // Events that arrived before previewId was set were dropped (isOurScanEvent returned false),
-    // so we need to read the backend's cached totals and hydrate the dialog from them.
-    // Without this, the watcher-backed oracle (a ~5 ms scan) lands its events
-    // before we register listeners and the dialog shows "✓ 0 files" forever.
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- may have changed during await
-    if (isScanning) {
-      const totals = await checkScanPreviewStatus(previewId)
-      // Overtaken meanwhile: whatever overtook it already freed this preview and reset the tallies.
-      if (totals && !isOvertaken()) {
-        filesFound = totals.filesTotal
-        dirsFound = totals.dirsTotal
-        bytesFound = totals.bytesTotal
-        dedupBytesFound = totals.dedupBytesTotal
-        unknownLengthFiles = totals.unknownLengthFiles ?? 0
-        estimatedBytes = totals.estimatedCompressedBytes ?? null
-        namePortability = totals.namePortability ?? null
-        isScanning = false
-        scanComplete = true
-      }
+      // Whatever overtook this start freed the id already, but that cancel may have reached the
+      // backend first and left a tombstone; this second free drops it. The backend leaves a
+      // preview an operation already claimed alone, so this frees only an orphan.
+      void cancelScanPreview(mintedId)
     }
   }
 
@@ -270,9 +274,18 @@ export function createTransferScanState(deps: TransferScanStateDeps) {
     unknownLengthFiles = 0
     estimatedBytes = null
     namePortability = null
+    clearRates()
+    expectedFilesTotal = null
     scanFailure = null
     sourceRefusal = null
     scanStarted = Promise.resolve()
+  }
+
+  /** A walk that isn't moving has no rate, and the next one starts from fresh samples. */
+  function clearRates() {
+    throughput.reset()
+    filesPerSecond = null
+    bytesPerSecond = null
   }
 
   /** Walks the source again after a scan that couldn't finish. The old preview
@@ -359,7 +372,7 @@ export function createTransferScanState(deps: TransferScanStateDeps) {
     /** Drops the scan-preview listeners WITHOUT cancelling the preview. Used on
      *  destroy after the user confirmed: the progress dialog consumes the scan. */
     cleanup,
-    /** Awaitable handle: resolves once `startScanPreview` IPC has returned and `previewId` is set. */
+    /** Awaitable handle: resolves once the `startScanPreview` IPC has returned (the backend holds the preview). */
     get scanStarted() {
       return scanStarted
     },
@@ -371,6 +384,17 @@ export function createTransferScanState(deps: TransferScanStateDeps) {
     },
     get dirsFound() {
       return dirsFound
+    },
+    /** `ScanThroughput`'s rate while the walk counts, else `null`. */
+    get filesPerSecond() {
+      return filesPerSecond
+    },
+    get bytesPerSecond() {
+      return bytesPerSecond
+    },
+    /** The index's file total for these sources, or `null` when it doesn't cover them all. */
+    get expectedFilesTotal() {
+      return expectedFilesTotal
     },
     get bytesFound() {
       return bytesFound

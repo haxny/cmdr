@@ -573,6 +573,14 @@
   "@commands.navBrowseInside.description": {
     "description": "Help text for the “Browse inside” command (commands.navBrowseInside.label) in the command palette and keyboard-shortcuts list. “Enter” is the Return/Enter key; “whatever Enter is set to do” refers to the Settings > Behavior > Opening files choice of what Enter does on an archive."
   },
+  "commands.navOpenInNewTab.label": "Open in new tab",
+  "@commands.navOpenInNewTab.label": {
+    "description": "Command name (an action, imperative) that opens the folder under the cursor in a new tab of the same pane and switches to that tab. Appears in the command palette, the keyboard-shortcuts list, and the right-click menu on a folder. Keep it short."
+  },
+  "commands.navOpenInNewTab.description": "Opens the folder under the cursor in a new tab. A middle click on a folder does the same in the background.",
+  "@commands.navOpenInNewTab.description": {
+    "description": "Help text for the “Open in new tab” command (commands.navOpenInNewTab.label) in the command palette and keyboard-shortcuts list. “A middle click” is pressing the mouse's middle button (or scroll wheel) on a folder row; “in the background” means the new tab opens without switching to it."
+  },
   "commands.navOpenInDefaultApp.label": "Open in app",
   "@commands.navOpenInDefaultApp.label": {
     "description": "Command name (an action, imperative) that opens the item under the cursor in its app, even for an archive that Enter would step into. \"Its app\" is the app the user's own Cmdr rule names for that file type, else the one the operating system picks, so the name says neither \"default\" nor a specific app. Appears in the command palette and the keyboard-shortcuts list. Keep it short. Make it differ from your Open With submenu's label (menu.context.openWith), and don't let \"app\" read as \"inside Cmdr\".",
@@ -791,6 +799,14 @@
   "@commands.tagsFilter.label": {
     "description": "Row in the Keyboard shortcuts list: what Command+F does in the tag editor window. It opens a filter field above the list of audio files (tracks) that narrows it to the tracks matching the typed text; the tag tools then work on the tracks it shows. Read-only (the key can’t be rebound)."
   },
+  "commands.fileChangeAttributes.label": "Change attributes…",
+  "@commands.fileChangeAttributes.label": {
+    "description": "Command name (Control+A on a Mac, Alt+Shift+A elsewhere, like Total Commander’s “Change attributes”) in the command palette and the File menu: opens a dialog to change the selected items’ permissions (read, write, execute), macOS Locked and Hidden, or Windows attributes (Read-only, Hidden, System, Archive). The ellipsis says it opens a dialog that asks before changing anything."
+  },
+  "commands.fileChangeAttributes.description": "Changes the permissions or attributes of the selected items (or the item under the cursor), and optionally of everything inside the selected folders",
+  "@commands.fileChangeAttributes.description": {
+    "description": "Longer help text for “Change attributes…”, shown as a secondary line in the command palette."
+  },
   "commands.fileSynchronizeFolders.label": "Synchronize folders…",
   "@commands.fileSynchronizeFolders.label": {
     "description": "Command name (Option+Shift+F5 on a Mac, like Total Commander’s “Synchronize dirs”) in the command palette and the File menu: opens a dialog that compares the folders in the two panes, file by file and down through their subfolders, and copies or deletes files so both sides match. The ellipsis says it opens a dialog that asks before doing anything.",
@@ -959,6 +975,10 @@
   "@commands.viewerToggleSearchCase.label": {
     "description": "Row in the Keyboard shortcuts list: what the key does while the file viewer's find bar is open. It switches whether the search tells capital and small letters apart. Read-only (the key can’t be rebound).",
     "screenshot": "settings-keyboard-shortcuts-page-27.png"
+  },
+  "commands.viewerToggleSearchHex.label": "Turn hex search on or off",
+  "@commands.viewerToggleSearchHex.label": {
+    "description": "Row in the Keyboard shortcuts list: what the key does while the file viewer's find bar is open in the Hex or Binary view. It switches whether the query is hex bytes (like 50 4B 03 04) or text. Read-only (the key can’t be rebound). \"Hex\" is short for hexadecimal."
   },
   "commands.searchNewQuery.label": "Start a new search",
   "@commands.searchNewQuery.label": {

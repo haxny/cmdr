@@ -111,9 +111,12 @@ macro_rules! forward_volume_methods {
             folder_metadata, clear_blockers, delete, delete_with_cancel, delete_directory, rename, rename_work,
             renames_can_copy, tally_subtree, delete_files, delete_batch_size, notify_mutation, connection_state,
             connection_generation, backend_kind, namer, sign_in_prompt, retirement, on_unmount, on_superseded,
+            rejoin_as_superseded,
             attempt_reconnect, reconnect_with_credentials, remember_sign_in, can_watch_listings,
             supports_local_fs_access, paths_are_os_visible, supports_xattrs, read_xattr_many, write_xattr,
-            remove_xattr, has_trash, listing_watch_coverage, watch_listing, listing_path, supports_export,
+            remove_xattr, uniform_attribute_model, supports_attribute_changes, attribute_model_at, read_attributes,
+            write_attributes,
+            leads_to_another_drive, has_trash, listing_watch_coverage, watch_listing, listing_path, supports_export,
             supports_share_links, share_link, metadata_caps, supported_dates, is_writable, mount_class,
             capabilities, max_concurrent_ops, operations_are_local, extraction_is_sequential, unknown_length_files,
             open_sequential_extract, sequential_extract_order, scan_for_copy, scan_for_copy_batch,
@@ -122,12 +125,13 @@ macro_rules! forward_volume_methods {
             local_backing_file, supports_streaming, supports_unknown_length_writes, supports_atomic_replace_rename,
             create_directory_errors_on_existing_dir, composes_new_names, matches_names_in_any_unicode_form,
             spell_new_name, open_read_stream, open_read_stream_with_hint, open_read_stream_for_copy,
-            open_read_stream_for_scan, open_read_stream_at_offset, resume_read_stream, read_range,
+            open_read_stream_for_scan, open_read_stream_at_offset, resume_read_stream, reads_need_a_local_copy, read_range,
             open_random_reader, pause_releases_read_stream, hold_for_transfer, supports_foreground_yield,
             supports_foreground_yield_as_destination, connection_liveness, connection_bytes_received,
             foreground_pending, wait_until_foreground_idle, write_is_single_shot, publishes_writes_whole,
             cut_off_write_may_land_late, write_from_stream, continues_writes, continue_write_from_stream,
-            flush_writes, copy_within, copy_on_server, supports_copy_within, may_copy_on_server_from
+            flush_writes, copy_within, copy_on_server, supports_copy_within, may_copy_on_server_from,
+            supports_write_at_offset, write_at_offset
         ] }
     };
 
@@ -373,6 +377,9 @@ macro_rules! forward_volume_methods {
     (@one $i:ident $w:tt, retirement) => { $crate::forward_volume_methods!(@sync $i $w, retirement() -> Option<&::cmdr_fs::volume::Retirement>); };
     (@one $i:ident $w:tt, on_unmount) => { $crate::forward_volume_methods!(@sync $i $w, on_unmount()); };
     (@one $i:ident $w:tt, on_superseded) => { $crate::forward_volume_methods!(@sync $i $w, on_superseded()); };
+    (@one $i:ident $w:tt, rejoin_as_superseded) => {
+        $crate::forward_volume_methods!(@sync $i $w, rejoin_as_superseded(successor: &dyn ::cmdr_fs::volume::Volume) -> bool);
+    };
     (@one $i:ident $w:tt, attempt_reconnect) => {
         $crate::forward_volume_methods!(@async $i $w, 'a, attempt_reconnect() -> Result<(), ::cmdr_fs::volume::VolumeError>);
     };
@@ -404,6 +411,30 @@ macro_rules! forward_volume_methods {
     (@one $i:ident $w:tt, remove_xattr) => {
         $crate::forward_volume_methods!(@async $i $w, 'a, remove_xattr(path: &'a ::cmdr_fs::app_path::AppPath, name: &'a str)
             -> Result<(), ::cmdr_fs::volume::VolumeError>);
+    };
+    (@one $i:ident $w:tt, uniform_attribute_model) => {
+        $crate::forward_volume_methods!(@sync $i $w, uniform_attribute_model() -> Option<::cmdr_fs::metadata::AttributeModel>);
+    };
+    (@one $i:ident $w:tt, supports_attribute_changes) => {
+        $crate::forward_volume_methods!(@sync $i $w, supports_attribute_changes() -> bool);
+    };
+    (@one $i:ident $w:tt, attribute_model_at) => {
+        $crate::forward_volume_methods!(@async $i $w, 'a, attribute_model_at(path: &'a ::cmdr_fs::app_path::AppPath)
+            -> ::cmdr_fs::metadata::AttributeModelAnswer);
+    };
+    (@one $i:ident $w:tt, read_attributes) => {
+        $crate::forward_volume_methods!(@async $i $w, 'a, read_attributes(path: &'a ::cmdr_fs::app_path::AppPath)
+            -> Result<::cmdr_fs::metadata::AttributeState, ::cmdr_fs::volume::VolumeError>);
+    };
+    (@one $i:ident $w:tt, write_attributes) => {
+        $crate::forward_volume_methods!(@async $i $w, 'a, write_attributes(
+            path: &'a ::cmdr_fs::app_path::AppPath,
+            target: &'a ::cmdr_fs::metadata::AttributeState
+        ) -> Result<::cmdr_fs::metadata::AttributeState, ::cmdr_fs::metadata::AttributeWriteError>);
+    };
+    (@one $i:ident $w:tt, leads_to_another_drive) => {
+        $crate::forward_volume_methods!(@async $i $w, 'a, leads_to_another_drive(path: &'a ::cmdr_fs::app_path::AppPath)
+            -> Result<bool, ::cmdr_fs::volume::VolumeError>);
     };
     (@one $i:ident $w:tt, has_trash) => { $crate::forward_volume_methods!(@sync $i $w, has_trash() -> bool); };
     (@one $i:ident $w:tt, listing_watch_coverage) => {
@@ -536,6 +567,7 @@ macro_rules! forward_volume_methods {
             offset: u64
         ) -> Result<Box<dyn ::cmdr_fs::volume::VolumeReadStream>, ::cmdr_fs::volume::VolumeError>);
     };
+    (@one $i:ident $w:tt, reads_need_a_local_copy) => { $crate::forward_volume_methods!(@sync $i $w, reads_need_a_local_copy() -> bool); };
     (@one $i:ident $w:tt, read_range) => {
         $crate::forward_volume_methods!(@async $i $w, 'a, read_range(path: &'a ::cmdr_fs::app_path::AppPath, offset: u64, len: usize)
             -> Result<Vec<u8>, ::cmdr_fs::volume::VolumeError>);
@@ -671,5 +703,16 @@ macro_rules! forward_volume_methods {
                 self.$i.copy_on_server(source, from, to, mode, progress).await
             })
         }
+    };
+
+    // A tail written in place, after a server copy (a remote zip edit's lean commit).
+    (@one $i:ident $w:tt, supports_write_at_offset) => { $crate::forward_volume_methods!(@sync $i $w, supports_write_at_offset() -> bool); };
+    (@one $i:ident $w:tt, write_at_offset) => {
+        $crate::forward_volume_methods!(@async $i $w, 'a, write_at_offset(
+            target: &'a ::cmdr_fs::app_path::AppPath,
+            at: u64,
+            stream: Box<dyn ::cmdr_fs::volume::VolumeReadStream>,
+            on_progress: &'a (dyn Fn(u64) -> ::std::ops::ControlFlow<()> + Sync)
+        ) -> Result<u64, ::cmdr_fs::volume::VolumeError>);
     };
 }

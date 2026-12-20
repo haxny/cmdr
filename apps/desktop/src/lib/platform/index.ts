@@ -80,6 +80,7 @@ export const CAPABILITIES_GLOBAL = '__CMDR_CAPABILITIES__'
 export const NO_CAPABILITIES: Readonly<PlatformCapabilities> = Object.freeze({
   quickLook: false,
   getInfo: false,
+  askFinderToTrash: false,
   openTerminalHere: false,
   textEditorChoice: false,
   openWithRules: false,
@@ -91,6 +92,7 @@ export const NO_CAPABILITIES: Readonly<PlatformCapabilities> = Object.freeze({
   finderExtension: false,
   revealHandler: false,
   dockPin: false,
+  standardFunctionKeys: false,
   cliCommand: false,
   overlayTitleBar: false,
   windowMaterial: false,

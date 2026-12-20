@@ -336,11 +336,13 @@ country; `0031_install_country_channel_summary.sql`, the heartbeat's `country` /
 `install_summary` table, both `src/admin/DETAILS.md` § Install summary; `0026_feedback_error_report_id.sql`, the logs a
 feedback message came with, § The reports repo; `0025_feedback_answered_at.sql`, when a feedback message stopped owing a
 reply, § Feedback replies; `0023_card_ratings.sql`, the triage comments the rating job has applied or flagged, § Card
-ratings; `0034_error_report_log_watch.sql`, `error_reports.log_watch` (`log-watch.ts`); `0022_report_outbox.sql`, the
-report outbox: `error_reports`, `error_report_amendments`, `ops_events`, and `issue_number` on crashes and feedback, §
-The reports repo; `0021_license_adjustments.sql` is the refund and chargeback record `/webhook/paddle` keeps beside the
-ledger (`src/licensing/DETAILS.md` § Refunds); `0020_heartbeat_uptime_and_events.sql` is `heartbeat.uptime_seconds` and
-the `analytics_event` table `/heartbeat` relays feature events into; `0017_manual_licenses.sql` is the `source` /
+ratings; `0034_error_report_log_watch.sql`, `error_reports.log_watch` (`log-watch.ts`);
+`0036_pane_navigated_volume_kind_index.sql`, the partial index `/admin/feature-usage` reads `pane_navigated` through
+(`src/admin/DETAILS.md` § Feature usage); `0022_report_outbox.sql`, the report outbox: `error_reports`,
+`error_report_amendments`, `ops_events`, and `issue_number` on crashes and feedback, § The reports repo;
+`0021_license_adjustments.sql` is the refund and chargeback record `/webhook/paddle` keeps beside the ledger
+(`src/licensing/DETAILS.md` § Refunds); `0020_heartbeat_uptime_and_events.sql` is `heartbeat.uptime_seconds` and the
+`analytics_event` table `/heartbeat` relays feature events into; `0017_manual_licenses.sql` is the `source` /
 `organization_name` / `expires_at` / `revoked_at` / `note` columns that turn `license_issuance` into the ledger for
 hand-issued licenses as well as purchases; `0016_feedback_notified_at.sql` is the `feedback.notified_at` column the
 report digest reads, which also stamps the pre-existing rows so the first tick doesn't mail the backlog;
@@ -831,8 +833,14 @@ three-hour job), `ci-brief.ts` (the brief's line), `ci-github.ts` (the reads). O
   while the file 404s), `slow-checks.yml`, `advisories.yml`. Per signal, the newest run that decided something:
   `success` green; `failure`, `timed_out`, `startup_failure` red; cancelled, skipped, and running runs passed over.
   Always `status`/`conclusion`, ❌ never a title or log.
+- **A retried nightly**: `ci-upkeep.yml` re-runs a nightly whose only failure was a hosted macOS job GitHub gave no
+  runner (`docs/tooling/ci.md` § Nightly full run). A re-run is the same run, running again, so the verdict is the final
+  attempt's. To cover the minute or two before the retry starts, a red nightly whose attempt ended under 15 min ago
+  (`updated_at`) and isn't the last one (`run_attempt` < 3) leaves the state as it was for that tick (`awaitingRetry`).
 - **Change-only**: `ci_health` holds the last state per signal. An ops event on green→red (workflow, commit, failed
   jobs, run link), red→green ("back to green"), and a red on first sight; nothing while a state holds.
+- **Failed jobs** in a red alert: `failure`, `timed_out`, `startup_failure`, and `cancelled`, since GitHub concludes a
+  job its `timeout-minutes` stopped `cancelled` (the macOS lane on nightly 49653943359 read as only `CI OK` before).
 - **Silence**: the nightly not started in 26 h (judged only once GitHub lists one schedule run, so a brand-new schedule
   doesn't alarm), or `main`'s head commit older than an hour by committer date with no `ci.yml` push run. Each alerts
   once, and once more when it clears.

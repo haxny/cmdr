@@ -2,12 +2,17 @@
 import { vi, expect, beforeEach, afterEach } from 'vitest'
 import { mount, unmount, tick } from 'svelte'
 import TransferDialog from './TransferDialog.svelte'
+import { pinMintedIds, unpinMintedIds } from '../test-minted-ids'
 import * as commands from '#lib/tauri-commands/index.js'
 import type { VolumeConflictInfo } from '#lib/tauri-commands/index.js'
 import type { TransferConfirmPayload, TransferConfirmer } from '#lib/file-explorer/pane/dialogs/dialog-props.js'
 
 export const startScanPreviewMock = vi.mocked(commands.startScanPreview)
 export const cancelScanPreviewMock = vi.mocked(commands.cancelScanPreview)
+export const cancelConflictCheckMock = vi.mocked(commands.cancelConflictCheck)
+
+/** The id the dialog mints for its preview in these tests (`../test-minted-ids.ts`). */
+export const MINTED_ID = 'preview-1'
 export const estimateOperationCostMock = vi.mocked(commands.estimateOperationCost)
 
 // Captured scan-preview-complete callback, so a test can decide WHEN the
@@ -73,6 +78,12 @@ export const destinationRootEchoMock = vi.fn<
   (payload: { volumeId: string; path: string }) => Promise<RootEchoAnswer | null>
 >(() => Promise.resolve(null))
 
+// Whether a move within the local disk renames in place (`localMoveIsRename`, #1949).
+// Defaults to "no" so a root-to-root move scans, as most tests expect; a test overrides it.
+export const localMoveIsRenameMock = vi.fn<
+  (payload: { sourceFolders: string[]; destination: string }) => Promise<boolean>
+>(() => Promise.resolve(false))
+
 // The home folder a `~` destination expands against, as the backend spells it (an app path).
 export const getHomeFolderMock = vi.fn<() => Promise<string>>(() => Promise.resolve('/Users/test'))
 
@@ -91,12 +102,10 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
   notifyDialogOpened: vi.fn(() => Promise.resolve()),
   notifyDialogClosed: vi.fn(() => Promise.resolve()),
   getVolumeSpace: vi.fn(() => Promise.resolve({ data: { totalBytes: 1_073_741_824, availableBytes: 524_288_000 } })),
-  startScanPreview: vi.fn(() => Promise.resolve({ previewId: 'preview-1' })),
+  // Echoes the caller's id, as the backend does.
+  startScanPreview: vi.fn((previewId: string) => Promise.resolve({ previewId })),
   cancelScanPreview: vi.fn(() => Promise.resolve()),
-  // Returns null so the dialog keeps waiting on the (captured) complete event
-  // instead of hydrating from cached totals — lets a test hold the byte scan
-  // open while the conflict check resolves.
-  checkScanPreviewStatus: vi.fn(() => Promise.resolve(null)),
+  cancelConflictCheck: vi.fn(() => Promise.resolve()),
   onScanPreviewProgress: vi.fn(() => Promise.resolve(() => {})),
   onScanPreviewComplete: vi.fn((cb: (e: ScanCompleteEvent) => void) => {
     scanCompleteCb = cb
@@ -107,6 +116,7 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
   onScanPreviewError: vi.fn(() => Promise.resolve(() => {})),
   onScanPreviewCancelled: vi.fn(() => Promise.resolve(() => {})),
   scanVolumeForConflicts: (
+    _checkId: string,
     volumeId: string,
     sourceItems: unknown[],
     destPath: string,
@@ -118,6 +128,8 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
   destinationRootEcho: (volumeId: string, path: string) => destinationRootEchoMock({ volumeId, path }),
   editedDestination: (prefill: string, edited: string, sourcePaths: string[]) =>
     editedDestinationMock({ prefill, edited, sourcePaths }),
+  localMoveIsRename: (sourceFolders: string[], destination: string) =>
+    localMoveIsRenameMock({ sourceFolders, destination }),
   DEFAULT_VOLUME_ID: 'root',
 }))
 
@@ -185,6 +197,7 @@ vi.mock('#lib/stores/volume-store.svelte.js', () => ({
         renamesCanCopy: true,
         hasOsMountFallback: false,
         canStoreXattrs: false,
+        canChangeAttributes: false,
       },
     },
   ],
@@ -246,6 +259,11 @@ interface MountOpts {
   sourcePaths?: string[]
   /** Takes the dialog's own confirm, as the MCP `dialog_confirm` does. */
   registerConfirmer?: (confirm: TransferConfirmer) => () => void
+  /** The Enter or Escape typed while the opening F5/F6 waited (`pending-press-keys.ts`). */
+  queuedKey?: 'Enter' | 'Escape'
+  /** The selection's top-level counts, as the pane hands them over. Default one each. */
+  fileCount?: number
+  folderCount?: number
 }
 
 export type ConfirmFn = (payload: TransferConfirmPayload) => void
@@ -262,8 +280,8 @@ export function mountDialog(opts: MountOpts = {}): HTMLDivElement {
       sourcePaths: opts.sourcePaths ?? ['/Users/test/photos', '/Users/test/notes.txt'],
       destinationPath: opts.destinationPath ?? '/Users/test/dest',
       currentVolumeId: opts.currentVolumeId ?? 'root',
-      fileCount: 1,
-      folderCount: 1,
+      fileCount: opts.fileCount ?? 1,
+      folderCount: opts.folderCount ?? 1,
       sourceFolderPath: opts.sourceFolderPath ?? '/Users/test',
       sourceVolumeId: opts.sourceVolumeId ?? 'root',
       destVolumeId: opts.currentVolumeId ?? 'root',
@@ -271,6 +289,7 @@ export function mountDialog(opts: MountOpts = {}): HTMLDivElement {
       newName: opts.newName,
       onConfirm: opts.onConfirm ?? (() => {}),
       registerConfirmer: opts.registerConfirmer,
+      queuedKey: opts.queuedKey,
       onCancel: opts.onCancel ?? (() => {}),
     },
   })
@@ -301,15 +320,20 @@ beforeEach(() => {
   destinationRootEchoMock.mockResolvedValue(null)
   editedDestinationMock.mockReset()
   editedDestinationMock.mockImplementation((payload) => Promise.resolve(payload.edited))
+  localMoveIsRenameMock.mockReset()
+  localMoveIsRenameMock.mockResolvedValue(false)
   startScanPreviewMock.mockClear()
-  startScanPreviewMock.mockResolvedValue({ previewId: 'preview-1' })
+  startScanPreviewMock.mockImplementation((previewId) => Promise.resolve({ previewId }))
   cancelScanPreviewMock.mockClear()
+  cancelConflictCheckMock.mockClear()
+  pinMintedIds(MINTED_ID)
   document.body.innerHTML = ''
 })
 
 afterEach(async () => {
   await Promise.all(cleanupDialogs.splice(0).map((cleanup) => cleanup()))
   document.body.innerHTML = ''
+  unpinMintedIds()
 })
 
 /** A promise plus its resolver, so a test decides exactly when an async

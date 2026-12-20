@@ -150,6 +150,7 @@ function completionPayload(event: WriteCompleteEvent): TransferCompletePayload {
     lockedKept: event.lockedKept ?? null,
     durabilityUnconfirmed: event.durabilityUnconfirmed ?? null,
     alreadyGone: event.alreadyGone ?? null,
+    attributeSkips: event.attributeSkips ?? null,
   }
 }
 
@@ -160,6 +161,7 @@ const EMPTY_SCAN: ScanReadout = {
   currentDir: null,
   filesPerSecond: null,
   bytesPerSecond: null,
+  expectedFilesTotal: null,
 }
 
 export function createTransferProgressState(config: TransferProgressStateConfig) {
@@ -175,6 +177,7 @@ export function createTransferProgressState(config: TransferProgressStateConfig)
     archive_edit: 'Archive edit',
     compress: 'Compress',
     sync: 'Synchronize',
+    attributes: 'Change attributes',
   }
   const operationLabel = operationLabelMap[config.operationType]
 
@@ -1092,6 +1095,10 @@ export function createTransferProgressState(config: TransferProgressStateConfig)
      *  dialog needs it to exclude itself from the queue it's asking about. */
     get operationId(): string | null {
       return operationId
+    },
+    /** No id yet (an adopted view always has one): the view says it's starting (#1952). */
+    get starting(): boolean {
+      return operationId === null && adoptedOperationId === null
     },
   }
 }

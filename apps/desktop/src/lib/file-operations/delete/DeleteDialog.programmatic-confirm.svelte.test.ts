@@ -5,10 +5,20 @@
  * with. The transfer dialog's twin: `pane/dialogs/dialog-state.transfer-confirm.svelte.test.ts`.
  */
 
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { summarizeDeleteItems } from './delete-dialog-utils'
+import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest'
 import { mount, tick, unmount } from 'svelte'
 import DeleteDialog from './DeleteDialog.svelte'
 import type { ConfirmOrigin, DeleteConfirmer } from '#lib/file-explorer/pane/dialogs/dialog-props.js'
+import { pinMintedIds, unpinMintedIds } from '../test-minted-ids'
+
+// The dialog mints its own preview id; the scan events these tests emit name it.
+beforeEach(() => {
+  pinMintedIds('preview-1')
+})
+afterEach(() => {
+  unpinMintedIds()
+})
 
 vi.mock('#lib/tauri-commands/index.js', () => ({
   estimateOperationCost: vi.fn(() => Promise.resolve([])),
@@ -52,7 +62,7 @@ function mountDialog() {
   component = mount(DeleteDialog, {
     target,
     props: {
-      sourceItems: [{ name: 'notes.txt', isDirectory: false, isSymlink: false, size: 12 }],
+      items: summarizeDeleteItems([{ name: 'notes.txt', isDirectory: false, isSymlink: false, size: 12 }]),
       sourcePaths: ['/Users/test/notes.txt'],
       sourceFolderPath: '/Users/test',
       isPermanent: false,

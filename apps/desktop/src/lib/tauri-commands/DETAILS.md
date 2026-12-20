@@ -13,6 +13,10 @@ commands, and notable non-obvious placements.
   command family ships its own typed enum, and a refusal a person reads crosses the throw as a `TypedFailure`
   (`#lib/ipc/typed-failure.ts`).
 - **`index.ts`**: barrel re-export of everything below.
+- **`attributes.ts`**: the Change attributes dialog's read: `getAttributesSummary` (the selection's attributes, folded
+  in Rust; the listing's `changed` / `gone` is THROWN so `readPressedRows` waits out a busy folder) and
+  `cancelAttributesSummary` (the dialog closed), and the operation's start, `changeAttributes` (only what the person
+  touched, as `AttributeChangeRequest`; a refusal throws the typed `WriteOperationError` like every start).
 - **`home-folder.ts`**: `getHomeFolder`, the home folder as an app path, asked once and shared. Its own module so
   `src/test-setup.ts` stands one in for every suite. ❌ Never Tauri's `homeDir()`: its native `C:\Users\…` is no app
   path on Windows (#1292).
@@ -26,11 +30,12 @@ commands, and notable non-obvious placements.
   in `refused`, ❌ never as native text. `no-restricted-imports` sends new callers here; an OS-only path (the adb
   binary, an SFTP key file, a macOS `.app`) opts out with a reasoned disable.
 - **`file-listing.ts`**: virtual-scroll listing API, the revision-checked selection reads `getSelectionSnapshot` (atomic
-  selected paths and counts) and `getSelectionEntries` (full entries, for delete), the only way a selection's row
-  numbers reach the backend (pane protocol in `../file-explorer/pane/DETAILS.md` § Compare directories), `getFileBeside`
-  (the row next to a named one, resolved and read under one backend lock), drag-and-drop, `pathExists`,
-  `createDirectory`, `createFile`, sync status, font metrics, `getBriefColumnTextWidths` (Brief-view column
-  measurement), `setListingIncludeHidden` (the pane's hidden-files setting, which picks its `directory-diff` rows).
+  selected paths and counts), `getSelectionEntries` (full entries), and `getDeleteSelection` (every path, the counts,
+  and only a preview's entries whole: F8's read), the only way a selection's row numbers reach the backend (pane
+  protocol in `../file-explorer/pane/DETAILS.md` § Compare directories), `getFileBeside` (the row next to a named one,
+  resolved and read under one backend lock), drag-and-drop, `pathExists`, `createDirectory`, `createFile`, sync status,
+  font metrics, `getBriefColumnTextWidths` (Brief-view column measurement), `setListingIncludeHidden` (the pane's
+  hidden-files setting, which picks its `directory-diff` rows).
 - **`file-viewer.ts`**: viewer session only: open, seek, search (with `useRegex` / `caseSensitive` modes), close, word
   wrap menu, `viewerSetSearchInputFocused` (the search box's claim on the viewer bar's Edit > Cut / Paste), encoding
   pickers (`viewerSetEncoding` / `viewerGetEncodingOptions`), tail mode (`viewerSetTailMode`), `viewerReload`,
@@ -40,6 +45,11 @@ commands, and notable non-obvious placements.
   (`openRulesList`, `openRulesAppsForExtensions`, `openRulesPickApp`) fall back to `[]` / `null` elsewhere; changes
   (`openRulesSave`, `openRulesRemove`) answer the list after or throw `OpenRuleRefused` (`asOpenRuleRefusal`);
   `onOpenRulesChanged` hands over the whole new list.
+- **`send-to.ts`**: "Open with"'s remembered "Send to" apps (macOS, behind the same `openWithRules`). `sendToList`
+  rejects when the backend can't answer (so a caller can tell that from an empty list); `sendToRemove(app)` removes by
+  identity and answers the list after, or throws `SendToRefused` (`notListed`); `onSendToChanged` hands over the whole
+  new list. Every answer and event is a `SendToList` with a revision: keep the highest. Only the native context menu
+  adds an app.
 - **`file-actions.ts`**: open file/URL (`openFile(path, volumeId)` throws an `OpenPathFailure`, read back with
   `asOpenPathError`, when the row's volume, an open rule whose app is gone, or the OS opener refuses;
   `openFileIgnoringRules` is the same open past the rules), Finder reveal, Quick Look, Get Info, context menu (file /
@@ -93,9 +103,10 @@ commands, and notable non-obvious placements.
 - **`mutation-reply.ts`**: `awaitMutation` (behind `renameFile`, `createDirectory`, `createFile`) and
   `awaitClipboardPaste` (behind `pasteClipboardAsFile`, which also carries the created file). Those commands answer
   `stillRunning` past their deadline, and this waits for the matching `mutation-settled` event, so the promise resolves
-  or throws with the real end, and `onStillRunning` tells the caller when to say the volume is slow. It listens BEFORE
-  invoking, since the event can overtake the reply. Backend: `crates/cmdr-operations/DETAILS.md` § "A slow instant
-  mutation says it is still running".
+  or throws with the real end, and `onStillRunning(operationId)` tells the caller when to say the volume is slow, and
+  which queue operation the work runs as (to read its outage wait and cancel it). It listens BEFORE invoking, since the
+  event can overtake the reply. Backend: `crates/cmdr-operations/DETAILS.md` § "A slow instant mutation says it is still
+  running".
 - **`operations.ts`**: the operation manager (queue window): `listOperations`, `cancelOperation(s)`, `pauseOperation` /
   `resumeOperation`, `pauseAll` / `resumeAll`, `dismissFailedOperation` / `dismissAllFailedOperations`,
   `retryFailedOperation` (a failed row's Retry, rejecting with the typed `WriteOperationError` on a refused start), and
@@ -240,6 +251,9 @@ commands, and notable non-obvious placements.
   `addCmdrToDock`. Both turn an unreachable backend into a typed answer rather than a throw — `preferencesUnreadable`
   and `timedOut` — because their callers are a startup gate and a toast button, neither of which can hold an exception.
   `../../../src-tauri/src/dock/CLAUDE.md`.
+- **`function-keys.ts`**: standard F-keys while Cmdr is active: `getFunctionKeyMode` (the person's own mode; an
+  unreachable backend reads as `unknown`, keeping the one-time prompt quiet) and `setStandardFunctionKeys` (the
+  setting's live apply; a throw is logged, not raised). `../../../src-tauri/src/fkey_mode/CLAUDE.md`.
 - **`notifications.ts`**: `getNotificationPermission` (whether macOS will show Cmdr's banners; an unreachable backend
   reads as `unknown`) and `showNotification` (passes the typed `Result` through). Feature code calls
   `sendMacosNotification` in `#lib/notifications/` instead, which combines the two and never throws. Why the permission
@@ -282,6 +296,7 @@ commands, and notable non-obvious placements.
 - The `cmdr` terminal command's install link → `cli-command.ts`.
 - ⌘G path resolution and recent paths → `go-to-path.ts`.
 - macOS Finder color tags → `tags.ts`.
+- Change attributes (the dialog's read, the start) → `attributes.ts`.
 - App updater → `updates.ts`.
 - OS appearance/environment reads → `appearance.ts`.
 - Custom themes → `themes.ts`.

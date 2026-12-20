@@ -1296,7 +1296,8 @@
     ],
     "confidence": "high",
     "sources": "standard",
-    "decision": "Archivos comprimidos"
+    "decision": "Archivos comprimidos",
+    "note": "Aria pair: `ui.loadingIcon.unpackingArchiveAria` (Extrayendo el archivo comprimido) is the text of `ui.loadingIcon.unpackingArchive` before its colon; reword both together."
   },
   "failed": {
     "chosen": "No se ha podido",
@@ -3379,7 +3380,7 @@
   "tail": {
     "chosen": "Seguir",
     "accept": ["seguimiento"],
-    "forms": "the toolbar button and the status-bar hint → Seguir / seguir; the mode as a noun → el modo seguimiento (viewer.toolbar.tail.ariaLabel, commands.viewerToggleTail.label)",
+    "forms": "the toolbar button and the status-bar hint → Seguir / seguir; the mode as a noun → el modo seguimiento (commands.viewerToggleTail.label)",
     "confidence": "tentative",
     "sources": "composed (no macOS equivalent)"
   },
@@ -4549,5 +4550,19 @@
     "chosen": "texto sin formato",
     "confidence": "high",
     "sources": "macOS Finder KIND_FORMATTER_4_1 Plain Text → Texto sin formato; Microsoft TBX plain text → texto sin formato; Dolphin, Double Commander agree"
+  },
+  "cloud": {
+    "chosen": "nube",
+    "confidence": "high",
+    "forms": "in the cloud → en la nube; from the cloud → desde la nube",
+    "sources": "macOS Finder (en la nube, Almacenamiento en la nube); Microsoft TBX nube; Dolphin Nube"
+  },
+  "attribute": {
+    "chosen": "atributo",
+    "accept": ["atributos"],
+    "forms": "the dialog and command Change attributes… → Cambiar atributos… (named unquoted, like el diálogo Cambiar atributos); Change attributes of {phrase} → Cambiar los atributos de {phrase}; its noun → el cambio de atributos; progress Cambiando atributos; putting the old attributes back → Restaurando los atributos anteriores",
+    "confidence": "high",
+    "sources": "macOS AppKit Undo.json `Change Attributes` → `cambiar atributos`; Double Commander es `Change attributes` → `Cambiar atributos`, `Attributes` → `Atributos` (Unix and Windows groups); Microsoft TBX attributes → atributos",
+    "note": "Change attributes dialog labels (no concept of their own): permission grid headings are nouns Lectura / Escritura / Ejecución (DC, Nautilus Lectura y escritura), named bare in prose (sin Lectura ni Ejecución); rows Propietario / Grupo / Otros; macOS flags group Marcas (MS TBX flag → marca, tentative); mixed owner or group → varios (masculine like Propietario / Grupo); Windows Archive attribute → Listo para archivar (tentative, see the archive exception); setuid / setgid / sticky / Octal kept as chmod writes them."
   }
 }

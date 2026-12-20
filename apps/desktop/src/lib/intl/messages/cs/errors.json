@@ -767,16 +767,28 @@
   "@errors.listing.archiveUnreadable.suggestion": {
     "sourceHash": "67b7e70"
   },
-  "errors.listing.nestedArchive.title": "Cmdr zatím neumí otevírat archivy uvnitř archivů",
+  "errors.listing.nestedArchive.title": "Tento archiv je vnořený příliš hluboko",
   "@errors.listing.nestedArchive.title": {
-    "sourceHash": "7ede157"
+    "sourceHash": "559e562"
   },
-  "errors.listing.nestedArchive.explanation": "Tento soubor je zabalený uvnitř jiného archivu. Cmdr otevírá archivy, které leží na disku nebo na serveru, a otevírání archivů uvnitř jiných archivů je zatím v plánu.",
+  "errors.listing.nestedArchive.explanation": "Tento soubor je zabalený uvnitř několika dalších archivů. Cmdr otevírá archivy vnořené až do čtyř úrovní a tento leží ještě hlouběji.",
   "@errors.listing.nestedArchive.explanation": {
-    "sourceHash": "e838896"
+    "sourceHash": "e2a90a4"
   },
   "errors.listing.nestedArchive.suggestion": "Zkopírujte ho z tohoto archivu do složky a pak otevřete kopii.",
   "@errors.listing.nestedArchive.suggestion": {
+    "sourceHash": "11d55a6"
+  },
+  "errors.listing.nestedArchiveTooLarge.title": "Tento archiv je příliš velký, aby se tu dal otevřít",
+  "@errors.listing.nestedArchiveTooLarge.title": {
+    "sourceHash": "fa7fea1"
+  },
+  "errors.listing.nestedArchiveTooLarge.explanation": "Je zabalený uvnitř jiného archivu, takže ho Cmdr musí před zobrazením obsahu rozbalit, a je větší než místo, které si na to Cmdr na vašem disku vyhrazuje.",
+  "@errors.listing.nestedArchiveTooLarge.explanation": {
+    "sourceHash": "0d28b93"
+  },
+  "errors.listing.nestedArchiveTooLarge.suggestion": "Zkopírujte ho z tohoto archivu do složky a pak otevřete kopii.",
+  "@errors.listing.nestedArchiveTooLarge.suggestion": {
     "sourceHash": "11d55a6"
   },
   "errors.listing.missingArchivePart.title": "Chybí část tohoto archivu",
@@ -1769,6 +1781,26 @@
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": {
     "sourceHash": "d582f73"
   },
+  "errors.write.trashRefused.message.cloudDriveRefused": "{count, plural, one {Vaše cloudové úložiště nedovolilo Cmdru přesunout # položku do koše.} few {Vaše cloudové úložiště nedovolilo Cmdru přesunout # položky do koše.} many {Vaše cloudové úložiště nedovolilo Cmdru přesunout # položky do koše.} other {Vaše cloudové úložiště nedovolilo Cmdru přesunout # položek do koše.}}",
+  "@errors.write.trashRefused.message.cloudDriveRefused": {
+    "sourceHash": "97cb345"
+  },
+  "errors.write.trashRefused.message.finderNotAllowed": "{count, plural, one {Cmdr nemá povoleno požádat Finder, aby přesunul # položku do koše.} few {Cmdr nemá povoleno požádat Finder, aby přesunul # položky do koše.} many {Cmdr nemá povoleno požádat Finder, aby přesunul # položky do koše.} other {Cmdr nemá povoleno požádat Finder, aby přesunul # položek do koše.}}",
+  "@errors.write.trashRefused.message.finderNotAllowed": {
+    "sourceHash": "a4b5e7e"
+  },
+  "errors.write.trashRefused.suggestion.cloudDriveRefusedWithKey": "Některá cloudová úložiště, třeba OneDrive, dovolí přesunout soubor do koše jen aplikaci, která ho vytvořila. Položky můžete také trvale smazat zkratkou {deletePermanentlyKey}: cloudové úložiště smazané soubory nějakou dobu uchovává, takže je pořád můžete získat zpět.",
+  "@errors.write.trashRefused.suggestion.cloudDriveRefusedWithKey": {
+    "sourceHash": "2a80a9b"
+  },
+  "errors.write.trashRefused.suggestion.cloudDriveRefusedWithoutKey": "Některá cloudová úložiště, třeba OneDrive, dovolí přesunout soubor do koše jen aplikaci, která ho vytvořila. Položky můžete také smazat příkazem „Smazat trvale“: cloudové úložiště smazané soubory nějakou dobu uchovává, takže je pořád můžete získat zpět.",
+  "@errors.write.trashRefused.suggestion.cloudDriveRefusedWithoutKey": {
+    "sourceHash": "e77a4b1"
+  },
+  "errors.write.trashRefused.suggestion.finderNotAllowed": "Aby mohl Cmdr požádat Finder, zapněte Finder u Cmdru v Nastavení systému > Soukromí a zabezpečení > Automatizace.",
+  "@errors.write.trashRefused.suggestion.finderNotAllowed": {
+    "sourceHash": "b4a3df7"
+  },
   "errors.write.trashRefused.suggestion.inUse": "Zavřete je v té aplikaci a zkuste to znovu.",
   "@errors.write.trashRefused.suggestion.inUse": {
     "sourceHash": "5254176"
@@ -2473,9 +2505,13 @@
   "@errors.volume.archiveDamaged": {
     "sourceHash": "a7de585"
   },
-  "errors.volume.nestedArchive": "„{path}“ je archiv uvnitř jiného archivu a Cmdr takové archivy zatím neumí otevřít.",
+  "errors.volume.nestedArchive": "Archiv „{path}“ je vnořený v příliš mnoha archivech, takže ho Cmdr nemůže otevřít.",
   "@errors.volume.nestedArchive": {
-    "sourceHash": "d648960"
+    "sourceHash": "6e0afb0"
+  },
+  "errors.volume.nestedArchiveTooLarge": "Archiv „{path}“ je příliš velký na to, aby se dal otevřít uvnitř jiného archivu. Nejdřív ho zkopírujte ven a pak to zkuste znovu.",
+  "@errors.volume.nestedArchiveTooLarge": {
+    "sourceHash": "71903bb"
   },
   "errors.volume.notADirectory": "Na cestě „{path}“ je soubor, ale má tam být složka.",
   "@errors.volume.notADirectory": {

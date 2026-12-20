@@ -67,6 +67,8 @@ pub const OPEN_ID: &str = "open";
 pub const BROWSE_INSIDE_ID: &str = "browse_inside";
 /// The file context menu's "Open in default app", beside Open on an archive. No menu-bar twin.
 pub const OPEN_IN_DEFAULT_APP_ID: &str = "open_in_default_app";
+/// The file context menu's "Open in new tab", first on a folder row. No menu-bar twin.
+pub const OPEN_IN_NEW_TAB_ID: &str = "open_in_new_tab";
 pub const EDIT_ID: &str = "edit";
 pub const FILE_VIEW_ID: &str = "file_view";
 pub const FILE_COMPARE_BY_CONTENT_ID: &str = "file_compare_by_content";
@@ -82,10 +84,8 @@ pub const SHOW_IN_FINDER_ID: &str = "show_in_finder";
 /// Search-results-only context item. Emits the stashed primary row path directly;
 /// it is not a command-registry action because cursor/selection state is intentionally irrelevant.
 pub const SHOW_SEARCH_RESULT_IN_FOLDER_ID: &str = "show_search_result_in_folder";
-/// "Open terminal here". macOS only (the launch module is), and the one item whose
-/// enabled state follows the FOCUSED PANE rather than the window: a pane on MTP or
-/// ADB has no path a shell can `cd` into. `set_open_terminal_here_enabled` owns it,
-/// and `set_menu_context` skips it in the enable-everything loop for that reason.
+/// "Open terminal here". Its enabled state follows the FOCUSED PANE rather than the window: a
+/// pane on MTP or ADB has no path a shell can `cd` into (`set_commands_unavailable_here`).
 pub const OPEN_TERMINAL_HERE_ID: &str = "open_terminal_here";
 pub const COPY_PATH_ID: &str = "copy_path";
 pub const COPY_CURRENT_DIR_PATH_ID: &str = "copy_current_dir_path";
@@ -105,6 +105,9 @@ pub const RENAME_ID: &str = "rename";
 pub const MULTI_RENAME_ID: &str = "multi_rename";
 /// Menu item ID for Edit tags (File menu, ⌘⇧E; fork, does nothing with the tag editor setting off).
 pub const EDIT_TAGS_ID: &str = "edit_tags";
+
+/// Menu item ID for Change attributes (File menu, ⌃A; Alt+Shift+A off macOS).
+pub const CHANGE_ATTRIBUTES_ID: &str = "change_attributes";
 
 /// Menu item ID for Synchronize folders (File menu, ⌥⇧F5).
 pub const SYNCHRONIZE_FOLDERS_ID: &str = "synchronize_folders";
@@ -475,8 +478,10 @@ pub fn menu_id_to_command(menu_id: &str) -> Option<(&'static str, CommandScope)>
         OPEN_ID => Some(("nav.open", CommandScope::FileScoped)),
         BROWSE_INSIDE_ID => Some(("nav.browseInside", CommandScope::FileScoped)),
         OPEN_IN_DEFAULT_APP_ID => Some(("nav.openInDefaultApp", CommandScope::FileScoped)),
+        OPEN_IN_NEW_TAB_ID => Some(("nav.openInNewTab", CommandScope::FileScoped)),
         RENAME_ID => Some(("file.rename", CommandScope::FileScoped)),
         MULTI_RENAME_ID => Some(("file.multiRename", CommandScope::FileScoped)),
+        CHANGE_ATTRIBUTES_ID => Some(("file.changeAttributes", CommandScope::FileScoped)),
         EDIT_TAGS_ID => Some(("file.editTags", CommandScope::FileScoped)),
         SYNCHRONIZE_FOLDERS_ID => Some(("file.synchronizeFolders", CommandScope::FileScoped)),
         EDIT_ID => Some(("file.edit", CommandScope::FileScoped)),
@@ -596,6 +601,7 @@ pub fn command_id_to_menu_id(command_id: &str) -> Option<&'static str> {
         "tab.closeOthers" => Some(CLOSE_OTHER_TABS_ID),
         "file.rename" => Some(RENAME_ID),
         "file.multiRename" => Some(MULTI_RENAME_ID),
+        "file.changeAttributes" => Some(CHANGE_ATTRIBUTES_ID),
         "file.editTags" => Some(EDIT_TAGS_ID),
         "file.synchronizeFolders" => Some(SYNCHRONIZE_FOLDERS_ID),
         "file.edit" => Some(EDIT_ID),

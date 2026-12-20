@@ -21,6 +21,9 @@
     import type { ViewerDisplayMode } from './viewer-view-mode'
     import { tString } from '#lib/intl/messages.svelte.js'
     import { shortcutAsText } from '#lib/shortcuts/reactive-shortcuts.svelte.js'
+    import { toAriaKeyShortcut } from '#lib/shortcuts/key-capture.js'
+    import type { CommandId } from '#lib/commands/index.js'
+    import ShortcutChip from '#lib/ui/ShortcutChip.svelte'
 
     interface Props {
         /** Filename shown in the flexible middle of the bar. */
@@ -52,6 +55,12 @@
         onEncodingChange: (encoding: FileEncoding) => void
         /** Called when the user toggles tail mode. */
         onToggleTail: () => void
+        /** Whether this view has a find bar (text, Binary, Hex); media has none, so the button is disabled there. */
+        canSearch: boolean
+        /** Whether the find bar is open: the button shows pressed (`aria-pressed`, the active look). */
+        searchOpen: boolean
+        /** Toggles the find bar: opens and focuses it as ⌘F does, or closes it as Escape does. */
+        onToggleSearch: () => void
         /** Drawn at the toolbar's trailing end: the viewer's main-menu button where its menu bar is hidden. */
         trailing?: Snippet
     }
@@ -70,10 +79,19 @@
         onModeChange,
         onEncodingChange,
         onToggleTail,
+        canSearch,
+        searchOpen,
+        onToggleSearch,
         trailing,
     }: Props = $props()
 
     const isText = $derived(mode === 'text')
+
+    /** A command's live key in ARIA's spelling, for `aria-keyshortcuts`; none while it's unbound. */
+    function ariaKeys(commandId: CommandId): string | undefined {
+        const key = shortcutAsText(commandId, 'ariaLabel')
+        return key ? toAriaKeyShortcut(key) : undefined
+    }
 </script>
 
 <header class="viewer-toolbar" data-tauri-drag-region>
@@ -94,19 +112,40 @@
             disabled={!isText || isIndexing}
             onChange={onEncodingChange}
         />
-        <!-- eslint-disable-next-line cmdr/prefer-ui-primitive -- Bespoke toolbar toggle: reads as a labelled toolbar button next to its siblings, where the Switch primitive's track-and-thumb would look out of place; aria-checked carries the on/off semantics. -->
+        <!-- Search, then Tail in the corner. Each wears its label AND its live key, the way a
+             keyed `Button` / `Chip` does: the chip sits in an `aria-hidden` slot (read into the
+             name it'd garble it: "Search ⌘F"), the key rides `aria-keyshortcuts`, and the visible
+             word is the whole name, so neither sets an `aria-label` (WCAG 2.5.3). -->
+        <!-- eslint-disable-next-line cmdr/key-hint-via-button-prop -- a toolbar toggle with `aria-pressed`, which `Button` doesn't carry; the chip sits in the same aria-hidden slot `Button`'s keyHint draws -->
+        <button
+            type="button"
+            class="viewer-toolbar-toggle"
+            class:active={searchOpen}
+            aria-pressed={searchOpen}
+            aria-keyshortcuts={ariaKeys('viewer.search')}
+            disabled={!canSearch}
+            onclick={onToggleSearch}
+            use:tooltip={{ text: tString('viewer.toolbar.search.label'), shortcut: shortcutAsText('viewer.search', 'tooltip') }}
+        >
+            <span>{tString('viewer.toolbar.search.label')}</span><span class="viewer-toolbar-key" aria-hidden="true"
+                ><ShortcutChip commandId="viewer.search" clickable={false} size="sm" /></span
+            >
+        </button>
+        <!-- eslint-disable-next-line cmdr/prefer-ui-primitive, cmdr/key-hint-via-button-prop -- Bespoke toolbar toggle: reads as a labelled toolbar button next to its siblings, where the Switch primitive's track-and-thumb would look out of place; aria-checked carries the on/off semantics. Its key chip sits in the same aria-hidden slot `Button`'s keyHint draws. -->
         <button
             type="button"
             class="viewer-toolbar-toggle"
             class:active={tailMode}
             role="switch"
             aria-checked={tailMode}
-            aria-label={tString('viewer.toolbar.tail.ariaLabel')}
+            aria-keyshortcuts={ariaKeys('viewer.toggleTail')}
             disabled={!isText}
             onclick={onToggleTail}
             use:tooltip={{ text: tString('viewer.toolbar.tail.tooltip'), shortcut: shortcutAsText('viewer.toggleTail', 'tooltip') }}
         >
-            {tString('viewer.toolbar.tail.label')}
+            <span>{tString('viewer.toolbar.tail.label')}</span><span class="viewer-toolbar-key" aria-hidden="true"
+                ><ShortcutChip commandId="viewer.toggleTail" clickable={false} size="sm" /></span
+            >
         </button>
         {#if isIndexing}
             <span class="viewer-toolbar-indexing type-small-note" role="status" aria-live="polite">{tString('viewer.toolbar.reindexing')}</span>
@@ -164,8 +203,13 @@
         font-style: italic;
     }
 
-    /* Tail toggle: same chrome as the search-bar toggles, sized for the toolbar. */
+    /* Search and Tail toggles: same chrome as the search-bar toggles, sized for the toolbar. The
+       label, then the key chip, centred on the cross axis like `Button`'s keyHint slot. */
     .viewer-toolbar-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--spacing-xs);
+        white-space: nowrap;
         background: var(--color-bg-tertiary);
         border: 1px solid var(--color-border-subtle);
         border-radius: var(--radius-sm);
@@ -185,6 +229,16 @@
     .viewer-toolbar-toggle:disabled {
         opacity: 0.5;
         cursor: not-allowed;
+    }
+
+    .viewer-toolbar-key {
+        display: inline-flex;
+        align-items: center;
+    }
+
+    /* An unbound command draws no chip, and its empty slot mustn't add a gap. */
+    .viewer-toolbar-key:empty {
+        display: none;
     }
 
     .viewer-toolbar-toggle.active {

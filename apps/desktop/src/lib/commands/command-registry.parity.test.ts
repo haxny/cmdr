@@ -96,6 +96,7 @@ const EXPECTED_NAMES: Record<string, string> = {
   'viewer.search': 'Search in the file',
   'viewer.toggleSearchRegex': 'Turn regex search on or off',
   'viewer.toggleSearchCase': 'Turn case-sensitive search on or off',
+  'viewer.toggleSearchHex': 'Turn hex search on or off',
   'help.sendErrorReport': 'Send error report…',
   'help.whatsNew': 'What’s new',
   'feedback.send': 'Send feedback',
@@ -173,6 +174,7 @@ const EXPECTED_NAMES: Record<string, string> = {
   'nav.open': 'Open file or folder',
   'nav.browseInside': 'Browse inside',
   'nav.openInDefaultApp': 'Open in app',
+  'nav.openInNewTab': 'Open in new tab',
   'nav.parent': 'Go to parent folder',
   'nav.home': 'Go to first file',
   'nav.end': 'Go to last file',
@@ -192,6 +194,7 @@ const EXPECTED_NAMES: Record<string, string> = {
   'file.rename': 'Rename',
   'file.multiRename': 'Multi-rename',
   'file.editTags': 'Edit tags',
+  'file.changeAttributes': 'Change attributes…',
   'file.synchronizeFolders': 'Synchronize folders…',
   'synchronizeFolders.copyToRight': 'Copy from left to right',
   'synchronizeFolders.copyToLeft': 'Copy from right to left',
@@ -327,6 +330,8 @@ const EXPECTED_NAMES: Record<string, string> = {
 
 /** id → exact pre-migration English `description` (only commands that had one). */
 const EXPECTED_DESCRIPTIONS: Record<string, string | undefined> = {
+  'nav.openInNewTab':
+    'Opens the folder under the cursor in a new tab. A middle click on a folder does the same in the background.',
   'nav.browseInside':
     'Steps inside the archive, document, or app bundle under the cursor, whatever Enter is set to do. Opens anything else like Enter.',
   'nav.openInDefaultApp':
@@ -337,6 +342,8 @@ const EXPECTED_DESCRIPTIONS: Record<string, string | undefined> = {
   'file.multiRename':
     'Renames the selected files (or the file under the cursor) with a name mask, counter, and search & replace',
   'file.editTags': 'Opens the selected audio files’ tags in their own window',
+  'file.changeAttributes':
+    'Changes the permissions or attributes of the selected items (or the item under the cursor), and optionally of everything inside the selected folders',
   'file.synchronizeFolders':
     'Compares the folders in the two panes and copies or deletes files so they match, after you review every change',
   'app.checkForUpdates': 'Checks whether a newer version of Cmdr is available, and downloads it if so',

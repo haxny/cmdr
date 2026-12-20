@@ -1,44 +1,67 @@
 //! Where an [`ArchiveVolume`]'s parsed index and byte source come from: the
 //! cached parse, over a LOCAL file's `pread` or a REMOTE parent's ranged reads
 //! (picked by `parent.supports_local_fs_access()`, ❌ never by whether the path
-//! opens locally). Each source can open the archive's sibling parts (a
-//! multi-volume set's later parts) through the same route.
+//! opens locally). An archive inside an archive is local too: it reads its
+//! unpacked copy (`volume_local_copy.rs`). Each source can open the archive's sibling parts (a
+//! multi-volume set's later parts) through the same route. A remote source
+//! holds one parent handle; its lease closes it when the caller's work ends.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
-use super::streams::{LocalArchiveFile, VolumeByteSource};
-use super::{ArchiveVolume, parse_blocking, to_volume_error};
+use super::local_copy::OnProgress;
+use super::remote_source::{SourceLease, VolumeByteSource};
+use super::streams::LocalArchiveFile;
+use super::{ArchiveVolume, parse_blocking, shifted_by, to_volume_error};
 use crate::{ArchiveByteSource, ArchiveError, ArchiveIndex, DEFAULT_TAIL_CACHE_LEN, TailCachedSource};
 use cmdr_fs::volume::VolumeError;
 
 impl ArchiveVolume {
     /// Builds a parent-backed byte source for a REMOTE archive, plus the
-    /// freshness fields the index cache keys on.
+    /// freshness fields the index cache keys on and the lease that closes the
+    /// source's held handle when the caller's work ends.
     ///
     /// The size and mtime come from the parent volume's metadata (a remote `.zip`
     /// can't be `std::fs`-stat'd). Async because it does one metadata round-trip
-    /// to the backend; the returned [`VolumeByteSource`] then reads ranges lazily.
-    pub(super) async fn open_remote_source(
-        &self,
-    ) -> Result<(u64, Option<i128>, Arc<dyn ArchiveByteSource>), VolumeError> {
+    /// to the backend; the returned [`VolumeByteSource`] opens its handle on the
+    /// first read.
+    pub(super) async fn open_remote_source(&self) -> Result<RemoteSource, VolumeError> {
+        self.open_remote_source_with(true).await
+    }
+
+    /// [`open_remote_source`](Self::open_remote_source), with or without the tail cache. The
+    /// `.exe` probe reads the FRONT of the file in one request and wants no tail fetch beside it.
+    async fn open_remote_source_with(&self, tail_cached: bool) -> Result<RemoteSource, VolumeError> {
         let meta = self.parent.get_metadata(&self.archive_path).await?;
         let size = meta.size.unwrap_or(0);
         // `FileEntry::modified_at` is Unix SECONDS; widen to nanos for the cache
         // key. Second granularity is enough to catch an external edit (size also
         // guards), and it round-trips the same way on every browse.
         let mtime_nanos = meta.modified_at.map(|s| i128::from(s) * 1_000_000_000);
-        let raw: Arc<dyn ArchiveByteSource> = Arc::new(VolumeByteSource::new(
+        let raw = VolumeByteSource::new(
             Arc::clone(&self.parent),
             self.archive_path.clone(),
             size,
             mtime_nanos,
             self.host.runtime(),
-        ));
+        );
+        let lease = raw.lease();
+        let raw: Arc<dyn ArchiveByteSource> = Arc::new(raw);
         // Cache the file's tail so the central-directory parse costs one ranged
         // read of the backend, not many small ones (entry reads mid-file fall
         // through to the raw parent-backed source).
-        let source: Arc<dyn ArchiveByteSource> = Arc::new(TailCachedSource::new(raw, DEFAULT_TAIL_CACHE_LEN));
-        Ok((size, mtime_nanos, source))
+        let source: Arc<dyn ArchiveByteSource> = if tail_cached {
+            Arc::new(TailCachedSource::new(raw, DEFAULT_TAIL_CACHE_LEN))
+        } else {
+            raw
+        };
+        let source = self.shifted(source);
+        Ok(RemoteSource {
+            size,
+            mtime_nanos,
+            source,
+            lease,
+        })
     }
 
     /// Loads the parsed central-directory index (cached), picking the local fast
@@ -56,21 +79,43 @@ impl ArchiveVolume {
     /// disagree. Fails as the listing does: `NeedsPassword` for a header-encrypted
     /// 7z.
     pub async fn index(&self) -> Result<Arc<ArchiveIndex>, VolumeError> {
+        self.index_reporting(None).await
+    }
+
+    /// The local file a parse reads: the archive itself on a local parent, its
+    /// unpacked copy when it sits inside another archive, or `None` for a remote
+    /// parent's ranged reads.
+    async fn local_backing(&self, on_progress: OnProgress<'_>) -> Result<Option<PathBuf>, VolumeError> {
+        if self.parent_is_local() {
+            self.native_backing().map(Some)
+        } else if self.reads_through_local_copy() {
+            self.local_copy(on_progress).await.map(Some)
+        } else {
+            Ok(None)
+        }
+    }
+
+    /// [`index`](Self::index), reporting an unpack's progress to a listing's
+    /// `on_progress` (an archive inside an archive unpacks before it parses).
+    pub(super) async fn index_reporting(&self, on_progress: OnProgress<'_>) -> Result<Arc<ArchiveIndex>, VolumeError> {
         let cache = Arc::clone(&self.cache);
         let archive_path = self.archive_path.clone();
         let format = self.format;
+        let sfx_offset = self.sfx_offset;
         // Needed only for a HEADER-encrypted 7z, whose metadata is encrypted; every
         // other archive parses (browses) with no password. `None` on a header-
         // encrypted 7z fails the parse with `Encrypted` → `NeedsPassword`, the
         // browse-time prompt.
         let password = self.password_snapshot();
         let runtime = self.host.runtime();
-        if self.parent_is_local() {
-            let native = self.native_backing()?;
+        if let Some(native) = self.local_backing(on_progress).await? {
             parse_blocking(&runtime, move || {
                 // Opened only for a parse, or to check a set's later parts.
                 let open = || -> Result<Arc<dyn ArchiveByteSource>, ArchiveError> {
-                    Ok(Arc::new(LocalArchiveFile::open(&archive_path, &native)?))
+                    Ok(shifted_by(
+                        sfx_offset,
+                        Arc::new(LocalArchiveFile::open(&archive_path, &native)?),
+                    ))
                 };
                 cache
                     .index_for_local_set(&native, format, password.as_deref().map(String::as_str), &open)
@@ -78,8 +123,13 @@ impl ArchiveVolume {
             })
             .await
         } else {
-            let (size, mtime_nanos, source) = self.open_remote_source().await?;
-            parse_blocking(&runtime, move || {
+            let RemoteSource {
+                size,
+                mtime_nanos,
+                source,
+                lease,
+            } = self.open_remote_source().await?;
+            let parsed = parse_blocking(&runtime, move || {
                 cache
                     .index_for_source(
                         &archive_path,
@@ -91,45 +141,54 @@ impl ArchiveVolume {
                     )
                     .map_err(to_volume_error)
             })
-            .await
+            .await;
+            lease.close().await;
+            parsed
         }
     }
 
     /// Loads the index AND a byte source for streaming an entry's bytes (local
-    /// `LocalFileSource` or remote [`VolumeByteSource`]). Used by
+    /// `LocalFileSource` or remote [`VolumeByteSource`]), plus the lease the
+    /// caller closes when its reads end (empty for a local source). Used by
     /// [`open_stream`](Self::open_stream); the query-only methods use
-    /// [`index`](Self::index), which skips opening a source.
-    pub(super) async fn load(&self) -> Result<(Arc<ArchiveIndex>, Arc<dyn ArchiveByteSource>), VolumeError> {
+    /// [`index`](Self::index), which skips opening a source. The parse and the
+    /// entry read share the remote source, so an uncached read opens ONE handle.
+    pub(super) async fn load(&self) -> Result<Loaded, VolumeError> {
         let cache = Arc::clone(&self.cache);
         let archive_path = self.archive_path.clone();
         let format = self.format;
+        let sfx_offset = self.sfx_offset;
         let password = self.password_snapshot();
         let runtime = self.host.runtime();
-        if self.parent_is_local() {
-            let native = self.native_backing()?;
-            parse_blocking(
-                &runtime,
-                move || -> Result<(Arc<ArchiveIndex>, Arc<dyn ArchiveByteSource>), VolumeError> {
-                    let source: Arc<dyn ArchiveByteSource> = Arc::new(
+        if let Some(native) = self.local_backing(None).await? {
+            parse_blocking(&runtime, move || -> Result<Loaded, VolumeError> {
+                let source = shifted_by(
+                    sfx_offset,
+                    Arc::new(
                         LocalArchiveFile::open(&archive_path, &native)
                             .map_err(|e| VolumeError::from_io_at(&e, &native))?,
-                    );
-                    let open = || Ok(Arc::clone(&source));
-                    let index = cache
-                        .index_for_local_set(&native, format, password.as_deref().map(String::as_str), &open)
-                        .map_err(to_volume_error)?;
-                    Ok((index, source))
-                },
-            )
+                    ),
+                );
+                let open = || Ok(Arc::clone(&source));
+                let index = cache
+                    .index_for_local_set(&native, format, password.as_deref().map(String::as_str), &open)
+                    .map_err(to_volume_error)?;
+                Ok((index, source, SourceLease::default()))
+            })
             .await
         } else {
-            let (size, mtime_nanos, source) = self.open_remote_source().await?;
+            let RemoteSource {
+                size,
+                mtime_nanos,
+                source,
+                lease,
+            } = self.open_remote_source().await?;
             let parse_source = Arc::clone(&source);
             let path_for_parse = archive_path.clone();
             // A read is where a replaced later part would feed wrong bytes, so
             // this lookup checks a set's later parts (a round trip each); a
             // listing's (`index`) trusts them.
-            let index = parse_blocking(&runtime, move || {
+            let parsed = parse_blocking(&runtime, move || {
                 cache
                     .index_for_source_checked(
                         &path_for_parse,
@@ -141,8 +200,83 @@ impl ArchiveVolume {
                     )
                     .map_err(to_volume_error)
             })
-            .await?;
-            Ok((index, source))
+            .await;
+            match parsed {
+                Ok(index) => Ok((index, source, lease)),
+                Err(err) => {
+                    lease.close().await;
+                    Err(err)
+                }
+            }
         }
     }
+}
+
+impl ArchiveVolume {
+    /// What the probe finds in this volume's `.exe`: where an appended RAR archive starts
+    /// (`offset`, `None` for a plain file) and what the look cost. `None` when the file
+    /// can't be opened or stat'ed just now. The probe behind Enter on an
+    /// `.exe`: scans at most [`SFX_SCAN_LIMIT`](crate::sfx::SFX_SCAN_LIMIT) bytes and needs
+    /// the archive to parse from there ([`crate::sfx`]), then remembers the verdict in
+    /// the host's cache by `(path, size, mtime)` (`known` is its lookup), so the next ask costs one stat.
+    ///
+    /// Reads through the same local `pread` or remote ranged-read source as a listing
+    /// would, picked by `parent_is_local`, on the host's blocking pool.
+    pub async fn sniff_sfx_offset(&self, known: crate::sfx::KnownVerdict) -> Option<crate::sfx::SfxSniff> {
+        let archive_path = self.archive_path.clone();
+        let runtime = self.host.runtime();
+        let name = self.name.clone();
+        if self.parent_is_local() {
+            let native = self.native_backing().ok()?;
+            return runtime
+                .spawn_blocking(move || {
+                    let meta = std::fs::metadata(&native).ok()?;
+                    if !meta.is_file() {
+                        return None;
+                    }
+                    let mtime = meta
+                        .modified()
+                        .ok()
+                        .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+                        .map(|since| since.as_nanos() as i128);
+                    let open = || -> std::io::Result<Arc<dyn ArchiveByteSource>> {
+                        Ok(Arc::new(LocalArchiveFile::open(&archive_path, &native)?))
+                    };
+                    crate::sfx::sniff(meta.len(), mtime, &name, &known, &open)
+                })
+                .await
+                .ok()
+                .flatten();
+        }
+        // A remote parent: `open_remote_source` is the one metadata round trip. A probe
+        // volume has no offset yet, so its source is the plain remote one.
+        debug_assert!(self.sfx_offset.is_none(), "probe an `.exe` through an unshifted volume");
+        let RemoteSource {
+            size,
+            mtime_nanos,
+            source,
+            lease,
+        } = self.open_remote_source_with(false).await.ok()?;
+        let sniffed = runtime
+            .spawn_blocking(move || {
+                let open = || -> std::io::Result<Arc<dyn ArchiveByteSource>> { Ok(Arc::clone(&source)) };
+                crate::sfx::sniff(size, mtime_nanos, &name, &known, &open)
+            })
+            .await
+            .ok()
+            .flatten();
+        lease.close().await;
+        sniffed
+    }
+}
+
+/// A loaded archive: its index, a byte source, and the source's lease.
+pub(super) type Loaded = (Arc<ArchiveIndex>, Arc<dyn ArchiveByteSource>, SourceLease);
+
+/// What [`ArchiveVolume::open_remote_source`] builds.
+pub(super) struct RemoteSource {
+    size: u64,
+    mtime_nanos: Option<i128>,
+    source: Arc<dyn ArchiveByteSource>,
+    lease: SourceLease,
 }

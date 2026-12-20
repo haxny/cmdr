@@ -5,10 +5,13 @@
     import TransferErrorDialog from '../../../file-operations/transfer/TransferErrorDialog.svelte'
     import UnlockDialog from '../../../file-operations/transfer/UnlockDialog.svelte'
     import DeleteDialog from '#lib/file-operations/delete/DeleteDialog.svelte'
+    import ChangeAttributesDialog from '#lib/file-operations/attributes/ChangeAttributesDialog.svelte'
+    import type { AttributeChangeRequest } from '#lib/ipc/bindings.js'
     import NewFolderDialog from '#lib/file-operations/mkdir/NewFolderDialog.svelte'
     import NewFileDialog from '#lib/file-operations/mkfile/NewFileDialog.svelte'
     import AlertDialog from '#lib/ui/AlertDialog.svelte'
     import DialogBoundary from '#lib/ui/boundary/DialogBoundary.svelte'
+    import { heldSlot } from '#lib/ui/held-slot.svelte.js'
     import type { TransferDialogPropsData } from '../file-operations/transfer-operations'
     import type {
         AdoptedOperationData,
@@ -19,6 +22,7 @@
         TransferErrorPropsData,
         UnlockPromptPropsData,
         DeleteDialogPropsData,
+        AttributesDialogPropsData,
         TransferConfirmPayload,
         TransferConfirmer,
         DeleteConfirmer,
@@ -68,6 +72,7 @@
         onTransferErrorClose,
         onTransferErrorRetry,
         onTransferErrorCopyAnyway,
+        onTransferErrorAskFinder,
         onUnlockSubmit,
         onUnlockCancel,
         onNewFolderCreated,
@@ -78,6 +83,9 @@
         onDeleteConfirm,
         onTrashInBackground,
         onDeleteCancel,
+        attributesDialogProps,
+        onAttributesConfirm,
+        onAttributesCancel,
     }: {
         /** Dismisses every dialog and returns focus to the pane, after one of them threw. */
         onDismissAll: () => void
@@ -132,6 +140,8 @@
         onTransferErrorRetry?: () => void
         /** The error dialog's "Copy anyway" after a space shortfall. Offered only when `transferErrorProps.retry` holds the copy to start. */
         onTransferErrorCopyAnyway?: () => void
+        /** A cloud drive's trash refusal: trash what it kept through Finder (`ask-finder.ts`). */
+        onTransferErrorAskFinder?: () => void
         onUnlockSubmit: (answer: { password: string; remember: boolean }) => void
         onUnlockCancel: () => void
         onNewFolderCreated: (folderName: string) => void
@@ -143,29 +153,18 @@
         /** The delete dialog's F2 / Background button: always a trash, never a delete. */
         onTrashInBackground: (previewId: string | null, origin?: ConfirmOrigin) => void
         onDeleteCancel: () => void
+        /** The Change attributes dialog's opening, or `null` when it isn't up. */
+        attributesDialogProps: AttributesDialogPropsData | null
+        onAttributesConfirm: (change: AttributeChangeRequest) => void
+        onAttributesCancel: () => void
     } = $props()
 
-    // The transfer dialog's props as last shown, so they never read null. When a confirm
-    // clears the slot, Svelte (5.60+) can still re-check the closing dialog's deriveds in
-    // the same flush, before the `{#if}` tears it down, and a getter over the cleared slot
-    // throws into the boundary, which closes every pane dialog, the new progress dialog
-    // included. `../../../file-operations/DETAILS.md` § "A dialog's async start can outlive it".
-    let lastTransferDialogProps: TransferDialogPropsData | null = null
-    const shownTransferProps = $derived.by(() => {
-        if (transferDialogProps) lastTransferDialogProps = transferDialogProps
-        return lastTransferDialogProps
-    })
-    // Let go of it a tick after the slot clears, once the teardown has flushed: it can
-    // hold a 50k-path selection.
-    $effect(() => {
-        if (transferDialogProps) return
-        const release = setTimeout(() => {
-            lastTransferDialogProps = null
-        }, 0)
-        return () => {
-            clearTimeout(release)
-        }
-    })
+    // The transfer dialog's props as last shown, so they never read null. A confirm clears
+    // the slot, and the dialog's portaled destination `Select` can re-run before the `{#if}`
+    // tears it down; a getter over the cleared slot would throw into the boundary, which
+    // closes every pane dialog, the new progress dialog included.
+    // `#lib/ui/DETAILS.md` § "A slot-fed dialog holds its last props".
+    const shownTransfer = heldSlot(() => transferDialogProps)
 </script>
 
 <!--
@@ -181,21 +180,22 @@
 <DialogBoundary name="paneDialogs" onClose={onDismissAll}>
     {#if showTransferDialog && transferDialogProps}
         {#key transferDialogProps}
-            {#if shownTransferProps}
+            {#if shownTransfer.current}
                 <TransferDialog
-                    operationType={shownTransferProps.operationType}
-                    sourcePaths={shownTransferProps.sourcePaths}
-                    destinationPath={shownTransferProps.destinationPath}
-                    currentVolumeId={shownTransferProps.currentVolumeId}
-                    fileCount={shownTransferProps.fileCount}
-                    folderCount={shownTransferProps.folderCount}
-                    sourceFolderPath={shownTransferProps.sourceFolderPath}
-                    sourceDisplay={shownTransferProps.sourceDisplay}
-                    sourceVolumeId={shownTransferProps.sourceVolumeId}
-                    destVolumeId={shownTransferProps.destVolumeId}
-                    presetOnConflict={shownTransferProps.presetOnConflict}
-                    startedBy={startedByWhenGuarded(shownTransferProps.initiator, shownTransferProps.guard)}
-                    newName={shownTransferProps.newName}
+                    operationType={shownTransfer.current.operationType}
+                    sourcePaths={shownTransfer.current.sourcePaths}
+                    destinationPath={shownTransfer.current.destinationPath}
+                    currentVolumeId={shownTransfer.current.currentVolumeId}
+                    fileCount={shownTransfer.current.fileCount}
+                    folderCount={shownTransfer.current.folderCount}
+                    sourceFolderPath={shownTransfer.current.sourceFolderPath}
+                    sourceDisplay={shownTransfer.current.sourceDisplay}
+                    sourceVolumeId={shownTransfer.current.sourceVolumeId}
+                    destVolumeId={shownTransfer.current.destVolumeId}
+                    presetOnConflict={shownTransfer.current.presetOnConflict}
+                    startedBy={startedByWhenGuarded(shownTransfer.current.initiator, shownTransfer.current.guard)}
+                    newName={shownTransfer.current.newName}
+                    queuedKey={shownTransfer.current.queuedKey}
                     onConfirm={onTransferConfirm}
                     registerConfirmer={registerTransferConfirmer}
                     onCancel={onTransferCancel}
@@ -247,12 +247,14 @@
             compressPassword={transferProgressProps.compressPassword}
             compressEncryptFilenames={transferProgressProps.compressEncryptFilenames}
             spaceShortfall={transferProgressProps.spaceShortfall}
+            askFinderToTrash={transferProgressProps.askFinderToTrash}
             itemSizes={transferProgressProps.itemSizes}
             fileCount={transferProgressProps.fileCount}
             folderCount={transferProgressProps.folderCount}
             mcpRequestId={transferProgressProps.mcpRequestId}
             initiator={transferProgressProps.initiator}
             newName={transferProgressProps.newName}
+            attributesChange={transferProgressProps.attributesChange}
             onComplete={onTransferComplete}
             onDoneClosed={onTransferDoneClosed}
             onCancelled={onTransferCancelled}
@@ -264,7 +266,7 @@
     {#if showDeleteDialog && deleteDialogProps}
         {#key deleteDialogProps}
             <DeleteDialog
-                sourceItems={deleteDialogProps.sourceItems}
+                items={deleteDialogProps.items}
                 sourcePaths={deleteDialogProps.sourcePaths}
                 sourceFolderPath={deleteDialogProps.sourceFolderPath}
                 isPermanent={deleteDialogProps.isPermanent}
@@ -279,6 +281,18 @@
                 onConfirmInBackground={onTrashInBackground}
                 registerConfirmer={registerDeleteConfirmer}
                 onCancel={onDeleteCancel}
+            />
+        {/key}
+    {/if}
+
+    {#if attributesDialogProps}
+        {#key attributesDialogProps}
+            <ChangeAttributesDialog
+                read={attributesDialogProps.read}
+                prefill={attributesDialogProps.prefill}
+                startedBy={startedByWhenGuarded(attributesDialogProps.initiator, attributesDialogProps.guard)}
+                onConfirm={onAttributesConfirm}
+                onCancel={onAttributesCancel}
             />
         {/key}
     {/if}
@@ -330,6 +344,7 @@
             onClose={onTransferErrorClose}
             onRetry={transferErrorProps.retry ? onTransferErrorRetry : undefined}
             onCopyAnyway={transferErrorProps.retry ? onTransferErrorCopyAnyway : undefined}
+            onAskFinder={transferErrorProps.retry ? onTransferErrorAskFinder : undefined}
         />
     {/if}
 

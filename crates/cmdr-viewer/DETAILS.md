@@ -55,6 +55,8 @@ binary-warning classifier.
   the checkpoint before the old file's last row
 - `search_matcher.rs`: `Matcher` (literal or regex), `SearchMode`, `scan_line_with_matcher` helper. One matcher built
   per search; reused across every line. Huge-line chunking (1 MB windows, 256 byte overlap) lives here.
+- `byte_search.rs`: the Hex and Binary views' search over the original bytes: `ByteQuery` (hex digit pairs or text) to a
+  `Needle`, the streaming `ByteScan`, and `byte_search_start` / `byte_search_poll`. See § "Byte search"
 - `row_text.rs`: `RowText`, how a session shows its rows. A leaf below `search_matcher.rs` and `log_view.rs`, both of
   which read it (it lived in `log_view.rs` once, which welded the matcher, the row walk, and the log view into a module
   cycle).
@@ -215,6 +217,35 @@ a volume reads through the volume. The command runs in a blocking worker behind 
 so a slow mount cannot block the IPC thread. The caller uses the byte offset as its only coordinate; text row numbers
 and UTF-16 offsets never enter this path.
 
+## Byte search
+
+The Hex and Binary views search the same bytes `get_bytes` reads (`byte_search.rs`, #300): find `50 4B 03 04` and step
+through every zip local header, in a file of any size. A match is a byte offset, never a row.
+
+- **The query**: `ByteQuery::Hex { digits }` (digit pairs, whitespace anywhere) or
+  `ByteQuery::Text { text, case_sensitive }`, encoded one character at a time into the session's CURRENT encoding
+  (`encoding::encode_char`: UTF-16 gives `48 00 69 00` for "Hi"). A query that can't become bytes answers
+  `ByteSearchStart::Refused` with a typed `ByteQueryProblem` (odd digit count, a non-hex character, a character the
+  encoding can't write, longer than `MAX_PATTERN_BYTES`), which the frontend words. No search runs then.
+- **Case folds ASCII letters only, and only where the query has one.** The `Needle` marks which of its bytes fold: in
+  UTF-16 that's the letter's own byte, never the `00` beside it or a byte of a non-ASCII character. The scan finds
+  candidates in an ASCII-lowercased copy of each read, then `Needle::matches` confirms each against the real bytes, so
+  `aŁ` (`61 00 41 01`) never matches `Aš` (`41 00 61 01`). Pinned by
+  `case_folding_in_utf16_never_bends_a_non_letter_byte`.
+- **Streaming, bounded memory**: `ByteScan::step` reads 1 MiB through the session's held handle (the same `OpenedFile`
+  at the backend's size, so a media session works too) and keeps the last `needle.len() - 1` bytes in front of the next
+  read, so a match straddling two reads is found, and found once (a full match can't fit in the carried bytes).
+  Non-overlapping, like the text search: after a match, the next starts past its end (`resume_at`). Pinned by
+  `matches_straddling_every_read_boundary_are_found_once` (every read size) and a proptest against a brute-force scan.
+- **The search model is the text search's**: one `SearchState` per session in `session.search`, whose `hits` is
+  `SearchHits::Rows` or `SearchHits::Bytes`, so a byte search and a text search cancel each other and each poll answers
+  `Idle` for the other kind. Same `search_cancel`, same sticky `Cancelled` (`finalize_search_status`), same watchdog (a
+  read stuck on a dead mount still turns a cancel into `Cancelled` within about a second). The cancel is checked per
+  read (1 MiB, milliseconds on a local disk). In the browser it runs in slices like the text search.
+- **The match limit** is `MAX_BYTE_SEARCH_MATCHES` (100,000 offsets, 800 KB), ten times the text search's: binaries
+  repeat their signatures far more than text repeats a query. Past it the search stops and the poll says
+  `match_limit_reached`.
+
 ## Media rendering (Image / PDF)
 
 The viewer renders images and PDFs inline instead of showing the binary warning, from any volume the file can be read on
@@ -290,8 +321,9 @@ order, and none of them names a backend, so a new volume gets all of this by imp
    SFTP, NFS, WebDAV, MTP, ADB): `RangeReader` stats the file, the head decides, and media stays on the volume. Anything
    else drops this open and carries on to the temp. A sniff the volume can't answer (no `read_range`, no size, a read
    refused) reads as "not media", so the pull still gets its say and its typed errors.
-3. **The temp** (`materialize_for_viewer`): a route (zip, `.git`, restic) or a volume with neither. The bytes are a
-   local file by the time anyone classifies them, so they render through the local path, under `PREVIEW_CAP_BYTES`.
+3. **The temp** (the host's `pulls`; the app's goes through its kept copies): a route (zip, `.git`, restic) or a volume
+   with neither. The bytes are a local file by the time anyone classifies them, so they render through the local path,
+   under `PREVIEW_CAP_BYTES`.
 
 A dead DFS link (`VolumeError::LinkTargetUnreachable`, and `LinkNeedsConsent`) and a file open somewhere else
 (`VolumeError::FileInUse`, cmdr-reports#110) are the open refusals that skip ways 2 and 3 and any mount fallback
@@ -317,6 +349,10 @@ third surface for the same typed signal a copy (`WriteOperationError::ArchiveNee
 (`apps/desktop/src/routes/viewer/DETAILS.md` § "A file in a locked archive"), and "Open with" can prompt and retry its
 parked launch (`apps/desktop/src-tauri/src/file_viewer/DETAILS.md`). ❌ Never fold it into `Archive`'s
 `ArchiveFailureKind`: that's the dead end the window renders without a way in.
+
+A read that FAILED (`VolumeError::IoError`) maps to `ViewerError::Io`, with Retry, on every route, an archive's
+included: the archive may be fine and its file only came up short or didn't arrive (a cloud stub's first read,
+getcmdr/cmdr#1934). `Archive` keeps what the archive's own bytes or format decided (`ArchiveDamaged`, `NotSupported`).
 
 `try_open_media` reads through the session's `OpenedFile` in all three, and through `LocalFileSource` for a local path
 too, so there is one classifier call and one place for dimensions.
@@ -936,6 +972,12 @@ plus a differs mask) replaced a one-side read the window called twice and diffed
 `set_compare_view` would couple a read to a write. The dated audit trail is in
 `scripts/check/checks/index-crate-isolation-ceilings.go`.
 
+**Decision**: the byte search is its own two `Viewer` methods and four wire types (`ByteQuery`, `ByteQueryProblem`,
+`ByteSearchStart`, `ByteSearchPoll`), raising `index-crate-isolation`'s ceilings to 60 root promises and 37 handle
+methods. **Why**: its answers are offsets, not rows, and its refusals are typed for the frontend to word; folding it
+into `search_start` / `search_poll` would bend the text search's row-shaped wire around fields it never carries. The
+cancel stays the text search's `search_cancel`, since a session runs one search of either kind.
+
 **Decision**: Three-backend architecture (FullLoad / ByteSeek / LineIndex) instead of one general-purpose backend.
 **Why**: The core constraint is that opening a file must feel instant regardless of size. FullLoad is simplest and gives
 perfect random access, but loading a 1 GB file into memory is unacceptable. ByteSeek opens any file in O(1) time but
@@ -1088,7 +1130,8 @@ into `origin.rs`, `session_store.rs`, or `markdown_document.rs`; hand them the p
   branch, titlebar-X-closed viewers leaked their `ViewerSession` (backend, line index, watcher thread) until app quit.
 - **LineIndex build is async**: `ViewerSession` upgrades backend when ready. Frontend sees backend type change via
   status query.
-- **Search state per session**: only one search can run per session. Starting a new search cancels the previous one.
+- **Search state per session**: only one search can run per session, text or byte (§ "Byte search"). Starting a new
+  search of either kind cancels the previous one.
 - **`search_cancel` must not null `session.search`**: the cancel sets the cancel flag; the spawned search thread sees it
   and writes `SearchStatus::Cancelled` into the same `SearchState`. If `search_cancel` nulled `session.search` first,
   the thread's write would land in a dropped state and `search_poll` would return `Idle` instead of `Cancelled`, so the

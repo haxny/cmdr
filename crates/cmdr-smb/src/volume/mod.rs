@@ -26,6 +26,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize};
 
 mod apple_double;
 mod attributes;
+mod change_attributes;
 mod checkpointed_write;
 mod closing_reads;
 mod copy;
@@ -57,6 +58,7 @@ mod state;
 mod transfer_session;
 mod volume_impl;
 mod watcher;
+mod write_at;
 mod write_carries;
 mod write_stream;
 mod xattrs;
@@ -723,6 +725,8 @@ mod apple_double_integration_test;
 mod attributes_integration_test;
 #[cfg(test)]
 mod black_hole_proxy;
+#[cfg(test)]
+mod change_attributes_integration_test;
 #[cfg(test)]
 mod checkpointed_write_integration_test;
 #[cfg(test)]

@@ -22,6 +22,7 @@
     import FullListHeader from './FullListHeader.svelte'
     import EmptyFolderState from './EmptyFolderState.svelte'
     import FileIcon from '../selection/FileIcon.svelte'
+    import { openableBadgeFor } from '../pane/opening/openable-badge'
     import TagDots from '../selection/TagDots.svelte'
     import InlineRenameEditor from '../rename/InlineRenameEditor.svelte'
     import RenameOverlay from '../rename/RenameOverlay.svelte'
@@ -34,6 +35,7 @@
     import { markRunEdges } from './mark-run'
     import { createGitStatusColumn } from './full-list-git-column.svelte'
     import { planRowMouseDown } from './full-list-mouse'
+    import type { SelectionReader } from '../selection/index-selection.svelte'
     import { rowSelectPayload } from './row-click'
     import { createRowActivation } from './row-activation'
     import type { PressedPane } from '../pane/listing/pressed-rows'
@@ -135,7 +137,7 @@
         indexStatusMap?: Record<string, FileIndexState>
         /** Per-folder image-index coverage, keyed by folder path (folder-icon overlay). */
         folderCoverageMap?: Record<string, FolderCoverage>
-        selectedIndices?: Set<number>
+        selectedIndices?: SelectionReader
         hasParent: boolean
         parentPath: string
         /** Path of the directory currently being listed (used to show its total on the ".." row). */
@@ -165,6 +167,8 @@
         onSelect: (args: SelectPayload) => void
         onNavigate: (entry: FileEntry) => void
         onContextMenu?: (entry: FileEntry) => void
+        /** A middle click on a row (opens a folder in a background tab). */
+        onMiddleClick?: (entry: FileEntry) => void
         onSyncStatusRequest?: (paths: string[]) => void
         onIndexStatusRequest?: (paths: string[]) => void
         onFolderCoverageRequest?: (folderPaths: string[]) => void
@@ -249,6 +253,7 @@
         onSelect,
         onNavigate,
         onContextMenu,
+        onMiddleClick,
         onSyncStatusRequest,
         onIndexStatusRequest,
         onFolderCoverageRequest,
@@ -1053,6 +1058,11 @@
                             rowActivation.onPointerDown(e, globalIndex)
                         }}
                         onmousedown={(e: MouseEvent) => {
+                            if (e.button === 1) {
+                                e.preventDefault()
+                                onMiddleClick?.(file)
+                                return
+                            }
                             handleMouseDown(e, globalIndex)
                         }}
                         onclick={() => {
@@ -1071,6 +1081,7 @@
                         <FileIcon
                             {file}
                             statusBadge={rowBadgeFor(file)}
+                            openableBadge={openableBadgeFor(file, currentPath)}
                             syncStatus={syncStatusMap[file.path]}
                             {imageIndexBadge}
                             dimmed={rowIsHiddenDimmed}

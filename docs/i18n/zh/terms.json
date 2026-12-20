@@ -614,7 +614,7 @@
     "sources": "catalog (settings.ai.provider.opt.cloud)"
   },
   "cloud-provider": {
-    "accept": ["云挂载", "云端", "云服务", "云存储"],
+    "accept": ["云挂载", "云端", "云服务", "云存储", "云盘"],
     "chosen": "云服务商",
     "confidence": "high",
     "forms": "云服务商; a cloud mount 云挂载; cloud folders 云端文件夹; cloud services 云服务; object storage in the cloud (S3 and similar) 云存储, per the storage ruling",
@@ -1152,7 +1152,10 @@
     "chosen": "下载",
     "confidence": "high",
     "forms": "the thing downloaded 下载内容; the Downloads folder “下载”文件夹",
-    "sources": "macOS"
+    "sources": "macOS",
+    "exceptions": {
+      "fileExplorer.dragOut.downloading": "The items come from a phone or a network server, not the internet: that is the fetch concept (获取), and a USB phone isn't a download."
+    }
   },
   "drag": {
     "accept": ["拖"],
@@ -1310,7 +1313,8 @@
     ],
     "chosen": "解压",
     "confidence": "high",
-    "sources": "standard"
+    "sources": "standard",
+    "note": "Aria pair: `ui.loadingIcon.unpackingArchiveAria` (正在解压压缩文件) is the text of `ui.loadingIcon.unpackingArchive` before its colon; reword both together."
   },
   "failed": {
     "accept": ["没能"],
@@ -4587,5 +4591,18 @@
     "forms": "isn’t plain text → 不是纯文本",
     "confidence": "high",
     "sources": "zh/macOS/Finder/LocalizableMerged.json (KIND_FORMATTER_4_1 Plain Text → 纯文本); zh/microsoft-terminology/CHINESE (SIMPLIFIED).tbx; zh/kde-dolphin/dolphin.po; catalog settings.theme.problem.notText"
+  },
+  "cloud": {
+    "chosen": "云端",
+    "accept": ["云"],
+    "confidence": "high",
+    "forms": "in the cloud → 在云端 / 存放在云端; from the cloud → 从云端",
+    "sources": "macOS zh-CN Finder (储存在云端, 云端储存空间, 云服务); Microsoft TBX 云; Dolphin 云服务"
+  },
+  "attribute": {
+    "chosen": "属性",
+    "confidence": "high",
+    "sources": "macOS AppKit Undo (Change Attributes → 更改属性); Double Commander zh (Change attributes → 更改属性, Attributes → 属性); Microsoft TBX (attribute, read-only attribute → 只读属性)",
+    "note": "The Change attributes dialog and its family: 更改属性 (title, menu, command), 正在更改属性 / 已更改…的属性, restoring them 恢复原来的属性 (like the tags rollback 恢复原来的标签). The Windows Archive attribute checkbox is 存档 (Windows attrib: 存档文件属性), not the zip archive 压缩文件."
   }
 }

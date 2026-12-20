@@ -64,10 +64,12 @@ mod transfer_error;
 // `volume/`; add a re-export rather than widening a submodule's visibility.
 // The cross-volume starters are `Operations` methods.
 pub use copy::copy_volumes_with_progress;
+// An instant rename settles a cut-off rename by the move's own look (`../../instant_outage.rs`).
+pub(crate) use cut_off_rename::rename_settled;
 pub(crate) use displaced_destination::{DisplacedDestination, displace_destination};
 /// The cross-volume copy body, reused as the extract phase of an out-of-zip
 /// move (`archive_edit`).
-pub(crate) use item_identity::{is_the_same_item, is_the_same_volume_path};
+pub(crate) use item_identity::{is_the_same_volume_path, same_item_key};
 /// The one way a listed name joins under a folder (the remote zip edit's temp reap).
 pub(crate) use listed_name::{ListedName, TopLevel, label_of, listed_path, own_name, top_level};
 /// Move ONE file across two volumes, staged and mid-file cancelable, with no
@@ -142,8 +144,8 @@ pub(crate) use copy::transfer_concurrency;
 /// through (`fuzzing/judge.rs`).
 #[cfg(feature = "fuzzing")]
 pub(crate) use safety_oracle::{
-    Judged, Leniency, Outcome, ProgramWatch, Snapshot, StepAct, Transfer, ZipChange, assert_step_was_safe, entry_path,
-    messages,
+    AttributesAct, JournalRow, Judged, Leniency, Outcome, ProgramWatch, Snapshot, StepAct, Transfer, UndoAct,
+    ZipChange, assert_step_was_safe, entry_path, messages,
 };
 #[cfg(any(test, feature = "testing"))]
 #[allow(unused_imports, reason = "used by the network scenario suites outside this facade")]

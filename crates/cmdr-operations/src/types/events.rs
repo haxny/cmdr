@@ -17,11 +17,10 @@
 use serde::{Deserialize, Serialize};
 
 use cmdr_operation_log::rollback::SkipBreakdown;
-use cmdr_operation_log::types::SkipReason;
 
 use super::{
-    ConflictId, KnownSize, OperationSnapshot, ProgressAxis, RecoveredOriginal, StagedLeftovers, TransferActivity,
-    TrashRefusalKind, WriteOperationError, WriteOperationPhase, WriteOperationType,
+    AttributeSkips, ConflictId, KnownSize, OperationSnapshot, ProgressAxis, RecoveredOriginal, StagedLeftovers,
+    TransferActivity, TrashRefusalKind, WriteOperationError, WriteOperationPhase, WriteOperationType,
 };
 
 // ============================================================================
@@ -198,6 +197,11 @@ pub struct WriteCompleteEvent {
     /// the ordinary case, means every item was there. See [`AlreadyGone`].
     #[serde(default)]
     pub already_gone: Option<AlreadyGone>,
+    /// What a Change attributes operation couldn't change, counted per typed reason.
+    /// `None`, the ordinary case and every other operation's, means it skipped
+    /// nothing. See [`AttributeSkips`].
+    #[serde(default)]
+    pub attribute_skips: Option<AttributeSkips>,
 }
 
 impl WriteCompleteEvent {
@@ -218,6 +222,7 @@ impl WriteCompleteEvent {
             durability_unconfirmed: None,
             locked_kept: None,
             already_gone: None,
+            attribute_skips: None,
         }
     }
 }
@@ -290,7 +295,7 @@ pub enum LostMetadataClass {
 /// otherwise read as a clean success and say nothing about what stayed.
 ///
 /// Typed, never a sentence: the FE words this in ten locales.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct TrashRefusedItems {
     /// How many top-level items stayed exactly where they were.
@@ -298,6 +303,12 @@ pub struct TrashRefusedItems {
     /// The reason that opens the most doors for the user, picked by the same
     /// `strongest_refusal` the all-refused error reports.
     pub reason: TrashRefusalKind,
+    /// The refused items Finder may still take, as wire paths: the same list
+    /// `WriteOperationError::TrashRefused::finder_may_trash` carries. Paths, ❌ not
+    /// the batch's sources: what the trash DID take is gone, and asking Finder
+    /// about it would read as "already gone".
+    #[serde(default)]
+    pub finder_may_trash: Vec<String>,
 }
 
 /// The top-level items a delete or trash found already gone when it started:
@@ -497,68 +508,6 @@ pub enum SourcesGoneNext {
     /// Every source is gone. The operation has completed with nothing to do;
     /// this event only says why.
     NothingLeft,
-}
-
-/// How one top-level source item ENDED.
-///
-/// `Done` is not "every byte moved": a directory merge that skipped three of a
-/// hundred children still lands as `Done`, because the source as a whole was
-/// carried out. `Skipped` means the operation deliberately left the item alone
-/// and wrote nothing for it; `Failed` means it tried and couldn't.
-///
-/// ⚠️ **The LAST event a source gets is its verdict**, because a cross-filesystem
-/// move speaks twice for one source and staging succeeding says nothing about where
-/// the item ended up. A consumer recording a per-source status overwrites rather
-/// than accumulating.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "snake_case")]
-#[allow(
-    missing_docs,
-    reason = "a wire type: every `///` here reaches `bindings.ts` as JSDoc, so its fields and variants stay as they ship"
-)]
-pub enum SourceItemOutcome {
-    Done,
-    Skipped,
-    Failed,
-}
-
-/// Emitted when a top-level source item is FINISHED WITH, whichever way it ended:
-/// carried out, deliberately skipped, or failed. So this is the per-path OUTCOME
-/// stream, not a restatement of intent, and it costs one event per top-level item
-/// rather than one list per operation. An item the operation never reached before a
-/// cancel still emits nothing — nothing was decided about it.
-///
-/// The frontend uses it for gradual deselection during an operation, and
-/// `source_removed` additionally drives the search-snapshot purge
-/// (`#lib/search/snapshot-purge.ts`). Why the outcome rides on this event rather
-/// than a sibling one, and where each non-`Done` verdict comes from: `DETAILS.md`
-/// § "Per-source outcomes".
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-#[allow(
-    missing_docs,
-    reason = "a wire type: every `///` here reaches `bindings.ts` as JSDoc, so its fields and variants stay as they ship"
-)]
-pub struct WriteSourceItemDoneEvent {
-    pub operation_id: String,
-    pub source_path: String,
-    /// Whether `source_path` is GONE from its original location now.
-    ///
-    /// ⚠️ Not "is this a move or a delete": a cross-FS move emits once when the
-    /// item finishes STAGING (the source is still there, and a Skip in the
-    /// rename phase may mean it stays) and again when the source-delete phase
-    /// removes it. Anything that acts on a vanished file must read this flag,
-    /// not infer removal from the operation type. ⚠️ Nor is it implied by
-    /// `outcome`: a source skipped because it vanished under us reports
-    /// `Skipped` AND `source_removed: true`.
-    pub source_removed: bool,
-    /// How the item ended. See [`SourceItemOutcome`].
-    pub outcome: SourceItemOutcome,
-    /// Why a `Skipped` item was left alone, when the engine knows a typed reason:
-    /// a reviewed batch's re-check right before acting (a source that drifted, a
-    /// destination that changed). `None` for every other outcome, and for a skip
-    /// whose reason isn't recorded (a conflict policy's Skip).
-    pub skip_reason: Option<SkipReason>,
 }
 
 /// How much of what a cancelled operation had written got undone.

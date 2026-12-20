@@ -78,7 +78,9 @@ pub struct QuickLookController {
     /// The process-wide local close-key monitor is installed on the first open.
     close_key_monitor_installed: bool,
     /// The temp copy `current_url` points at when the panel previews a copied-out file
-    /// (`platform/macos/preview_target.rs`). Replaced on every show and dropped on close, which removes it.
+    /// (`platform/macos/preview_target.rs`). Replaced on every show and dropped on close, which
+    /// starts its two minutes in the kept copies (`file_viewer/copy_cache.rs`), or removes a
+    /// copy that isn't kept.
     held_copy: Option<PreviewTemp>,
 }
 
@@ -92,8 +94,8 @@ impl QuickLookController {
         }
     }
 
-    /// Keeps `copy` (the file the panel now shows, if it's a temp copy) alive while the
-    /// panel is open, removing the copy it showed before. Dropped at once when closed.
+    /// Keeps `copy` (the file the panel now shows, if it's a temp copy) on screen while the
+    /// panel is open, letting go of the copy it showed before. Let go at once when closed.
     pub(crate) fn hold_copy(&mut self, copy: Option<PreviewTemp>) {
         self.held_copy = if self.is_open { copy } else { None };
     }

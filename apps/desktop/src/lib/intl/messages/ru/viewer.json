@@ -75,6 +75,18 @@
   "@viewer.pull.progressUnknownTotal": {
     "sourceHash": "548095e"
   },
+  "viewer.pull.cloudTitle": "Загрузка файла {fileName} из сервиса {provider}",
+  "@viewer.pull.cloudTitle": {
+    "sourceHash": "60d504d"
+  },
+  "viewer.pull.cloudTitleUnknownProvider": "Загрузка файла {fileName} из облака",
+  "@viewer.pull.cloudTitleUnknownProvider": {
+    "sourceHash": "32a4f19"
+  },
+  "viewer.pull.cloudDetail": "{size}. Если закрыть это окно, загрузка не остановится.",
+  "@viewer.pull.cloudDetail": {
+    "sourceHash": "bacefde"
+  },
   "viewer.content.ariaLabel": "Содержимое файла: {fileName}",
   "@viewer.content.ariaLabel": {
     "sourceHash": "57b8613"
@@ -159,6 +171,43 @@
   "viewer.search.closeTooltip": "Закрыть",
   "@viewer.search.closeTooltip": {
     "sourceHash": "7d9eb7a"
+  },
+  "viewer.search.hexInput": "Шестнадцатеричные байты",
+  "@viewer.search.hexInput": {
+    "sourceHash": "9d43eff"
+  },
+  "viewer.search.hexPlaceholder": "50 4B 03 04",
+  "@viewer.search.hexPlaceholder": {
+    "sourceHash": "9c4657e",
+    "sameAsSourceJustification": "The placeholder is only the example bytes \"50 4B 03 04\", which the source asks to keep exactly as written; the 0x toggle beside the box says it takes hex."
+  },
+  "viewer.search.bytesTextPlaceholder": "Найти текст в кодировке {encoding}…",
+  "@viewer.search.bytesTextPlaceholder": {
+    "sourceHash": "621bcb8"
+  },
+  "viewer.search.bytesAriaLabel": "Поиск байтов",
+  "@viewer.search.bytesAriaLabel": {
+    "sourceHash": "31de6fe"
+  },
+  "viewer.search.problem.empty": "Введите байты для поиска, например 50 4B",
+  "@viewer.search.problem.empty": {
+    "sourceHash": "5b3708e"
+  },
+  "viewer.search.problem.oddDigitCount": "Каждый байт записывается двумя шестнадцатеричными цифрами",
+  "@viewer.search.problem.oddDigitCount": {
+    "sourceHash": "13e6f51"
+  },
+  "viewer.search.problem.notHexDigit": "«{character}» — не шестнадцатеричная цифра. Используйте 0–9 и A–F.",
+  "@viewer.search.problem.notHexDigit": {
+    "sourceHash": "9108a5f"
+  },
+  "viewer.search.problem.unencodable": "В кодировке {encoding} нет символа «{character}»",
+  "@viewer.search.problem.unencodable": {
+    "sourceHash": "19a1590"
+  },
+  "viewer.search.problem.tooLong": "Максимум для поиска: {maxBytes, plural, one {# байт} few {# байта} many {# байт} other {# байта}}",
+  "@viewer.search.problem.tooLong": {
+    "sourceHash": "8423633"
   },
   "viewer.toolbar.viewMode.ariaLabel": "Режим просмотра",
   "@viewer.toolbar.viewMode.ariaLabel": {
@@ -276,13 +325,13 @@
   "@viewer.toolbar.tail.label": {
     "sourceHash": "ae9c3bd"
   },
-  "viewer.toolbar.tail.ariaLabel": "Следить: отслеживать изменения файла",
-  "@viewer.toolbar.tail.ariaLabel": {
-    "sourceHash": "af0477f"
-  },
   "viewer.toolbar.tail.tooltip": "Автоматически отслеживать изменения файла",
   "@viewer.toolbar.tail.tooltip": {
     "sourceHash": "733e57f"
+  },
+  "viewer.toolbar.search.label": "Поиск",
+  "@viewer.toolbar.search.label": {
+    "sourceHash": "49c266b"
   },
   "viewer.toolbar.reindexing": "Повторная индексация…",
   "@viewer.toolbar.reindexing": {

@@ -468,6 +468,14 @@
   "@commands.navBrowseInside.description": {
     "sourceHash": "c6bd8ad"
   },
+  "commands.navOpenInNewTab.label": "Abrir em nova aba",
+  "@commands.navOpenInNewTab.label": {
+    "sourceHash": "e0af5c0"
+  },
+  "commands.navOpenInNewTab.description": "Abre a pasta sob o cursor em uma nova aba. Um clique do meio em uma pasta faz o mesmo em segundo plano.",
+  "@commands.navOpenInNewTab.description": {
+    "sourceHash": "6bb574c"
+  },
   "commands.navOpenInDefaultApp.label": "Abrir no app",
   "@commands.navOpenInDefaultApp.label": {
     "sourceHash": "7100b12"
@@ -660,6 +668,14 @@
   "@commands.tagsFilter.label": {
     "sourceHash": "29f1004"
   },
+  "commands.fileChangeAttributes.label": "Alterar atributos…",
+  "@commands.fileChangeAttributes.label": {
+    "sourceHash": "c7bcb70"
+  },
+  "commands.fileChangeAttributes.description": "Altera as permissões ou os atributos dos itens selecionados (ou do item sob o cursor) e, se você quiser, de tudo o que está dentro das pastas selecionadas",
+  "@commands.fileChangeAttributes.description": {
+    "sourceHash": "97592a4"
+  },
   "commands.fileSynchronizeFolders.label": "Sincronizar pastas…",
   "@commands.fileSynchronizeFolders.label": {
     "sourceHash": "6afcd31"
@@ -795,6 +811,10 @@
   "commands.viewerToggleSearchCase.label": "Ativar ou desativar a busca que diferencia maiúsculas de minúsculas",
   "@commands.viewerToggleSearchCase.label": {
     "sourceHash": "f6481cb"
+  },
+  "commands.viewerToggleSearchHex.label": "Ativar ou desativar a busca hexadecimal",
+  "@commands.viewerToggleSearchHex.label": {
+    "sourceHash": "3139c81"
   },
   "commands.searchNewQuery.label": "Começar uma nova busca",
   "@commands.searchNewQuery.label": {

@@ -5,6 +5,7 @@
 import type { PaletteCondition } from '#lib/commands/index.js'
 import { getFocusedPanePath, getFocusedPaneVolumeId } from '#lib/file-explorer/pane/focused-pane-reads.js'
 import { capabilitiesForPane } from '#lib/file-explorer/pane/volume/volume-capabilities.js'
+import { commandAvailableHere } from '#lib/file-explorer/pane/volume/focused-pane-availability.svelte.js'
 import { isTrashUndoAvailable } from '#lib/file-operations/delete/trash-undo.js'
 import { isSmbShareVolume } from '#lib/file-explorer/network/share-parent-row.svelte.js'
 import { getSetting } from '#lib/settings/index.js'
@@ -21,6 +22,8 @@ const PALETTE_CONDITIONS: Record<PaletteCondition, () => boolean> = {
     const volumeId = getFocusedPaneVolumeId()
     return isSmbShareVolume(getVolumes().find((volume) => volume.id === volumeId))
   },
+  // Like the greyed-out File menu item, by the same rule.
+  focusedPaneChangesAttributes: () => commandAvailableHere('file.changeAttributes'),
   // Like the greyed-out Edit menu item: a row that could only do nothing isn't offered.
   trashUndoAvailable: isTrashUndoAvailable,
   // Fork: Edit tags is offered only while the opt-in tag editor setting is on.

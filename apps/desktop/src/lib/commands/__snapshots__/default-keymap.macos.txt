@@ -19,8 +19,8 @@ help.whatsNew
 feedback.send	
 log.operationLog	⌘⌥L
 edit.undo	⌘Z
-suggestedOps.show	
-askCmdr.toggle	⌘⌥A
+suggestedOps.show	⇧F10
+askCmdr.toggle	F10, ⌘⌥A
 search.open	⌘F, ⌥F7
 nav.goToPath	⌘G, ⌘⇧G
 favorites.add	
@@ -82,6 +82,7 @@ nav.down	↓
 nav.open	Enter
 nav.browseInside	⌘↓, ⌃PageDown
 nav.openInDefaultApp	⇧Enter
+nav.openInNewTab	
 nav.parent	Backspace, ⌘↑
 nav.home	⌥↑, Home
 nav.end	⌥↓, End
@@ -95,11 +96,11 @@ errorPane.toggleTechnicalDetails	⌘D
 nav.left	←
 nav.right	→
 nav.firstInFull	←
+nav.lastInFull	→
 file.rename	F2, ⇧F6
-pane.commandLine	⌘L
 pane.quickFilter	⌃S
 file.multiRename	⌃M
-file.editTags	⌘⇧E
+file.changeAttributes	⌃A
 file.synchronizeFolders	⌥⇧F5
 file.view	F3
 file.compareByContent	⇧F3
@@ -263,25 +264,7 @@ viewer.goForward	⌘], ⌥→
 viewer.search	⌘F
 viewer.toggleSearchRegex	⌘⌥R
 viewer.toggleSearchCase	⌘⌥C
-tags.close	Escape, ⌘W
-tags.switchPane	Tab
-tags.edit	F2, Enter
-tags.editNumber	⇧F2
-tags.play	F3, ⌥Space
-tags.openInPlayer	⇧F3
-tags.replace	F4
-tags.case	⇧F4
-tags.format	F5
-tags.cleanUp	⇧F5
-tags.fromName	F6
-tags.number	F7
-tags.clearField	F8
-tags.removeExtras	⇧F8
-tags.write	⌘Enter, ⌘S
-tags.review	⌘⇧S
-tags.undo	⌘Z
-tags.redo	⌘⇧Z
-tags.filter	⌘F
+viewer.toggleSearchHex	⌘⌥X
 compare.nextChange	⌥↓
 compare.prevChange	⌥↑
 compare.toggleIgnoreWhitespace	⌘⌥W

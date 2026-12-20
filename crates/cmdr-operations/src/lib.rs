@@ -82,10 +82,12 @@ use cmdr_operations as _;
 use criterion as _;
 
 mod archive_edit;
+mod attributes;
 #[cfg(not(target_family = "wasm"))]
 mod cancellable;
 mod compress_estimate;
 mod conflict;
+mod conflict_checks;
 mod conflict_policy_cell;
 mod conflict_preflight;
 mod conflict_slot;
@@ -102,6 +104,7 @@ mod finished_trees;
 mod free_space;
 mod handle;
 // Two engines share nothing.
+mod created_kind;
 #[cfg(test)]
 mod handle_tests;
 mod hidden_links;
@@ -109,6 +112,7 @@ mod home_folder;
 pub mod host;
 mod human_wait;
 mod in_flight_temps;
+mod instant_outage;
 mod journal;
 mod journal_landed;
 mod journal_search;
@@ -136,8 +140,10 @@ mod outage_slot;
 #[cfg(not(target_family = "wasm"))]
 mod overwrite;
 mod placed_entries;
+mod preflight;
 #[cfg(test)]
 mod rename_listing_patch_tests;
+mod source_entry;
 #[cfg(test)]
 mod typed_new_name_tests;
 // The engine half of "paste clipboard content as a file"; its only caller is macOS.
@@ -152,6 +158,7 @@ mod raised_totals;
 mod refused_name;
 mod refused_names_latch;
 mod rename;
+mod rename_probe;
 mod reversal;
 mod rollback;
 mod routed_writes;
@@ -180,6 +187,10 @@ mod shuttle_support;
 mod source_binding;
 mod source_keys;
 mod sources_gone_slot;
+#[cfg(not(target_family = "wasm"))]
+mod start_clock;
+#[cfg(not(target_family = "wasm"))]
+use start_clock::StartClock;
 mod state;
 mod status_cache;
 mod summary;
@@ -253,6 +264,10 @@ pub use source_binding::{ExpectedSources, LocalContent, RemoteContent, SourceFin
 pub use synchronize::{SyncDeleteHow, SyncRun, SyncSide, SyncStarted, SyncStep};
 pub use target_binding::TargetExpectation;
 
+// Changing attributes (`attributes/`): what `start_change_attributes` takes, and the
+// dialog's summary of the selection before it.
+pub use attributes::{AttributesConfig, AttributesInside, AttributesSummary, BitSummary};
+
 // Engine-free helpers the IPC edge asks before or beside an operation: the F8
 // routing question, where a path's trash is, the bare unjournaled trash move
 // (for the app's own leftovers, which no undo should list), the look-alike name
@@ -267,6 +282,7 @@ pub use delete::trash_routing::TrashRoutingAnswer;
 pub use leaf_validation::LandingClash;
 pub use look_alike::held_in_another_spelling;
 pub use rename::same_local_file;
+pub use rename_probe::local_move_is_rename;
 pub use routing::resolve_dest_path;
 
 // The wire vocabulary: payloads, configs, and typed outcomes.
@@ -275,16 +291,20 @@ pub use types::{
     HomeFolderAction, KnownSize, LeftoversKeptEvent, LifecycleStatus, LockedSourcesAnswer, LockedSourcesAnswerOutcome,
     OperationStatus, ReadOnlySide, RetryOutcome, ScanPreviewCancelledEvent, ScanPreviewCompleteEvent,
     ScanPreviewErrorEvent, ScanPreviewProgressEvent, ScanPreviewPurpose, ScanPreviewRefusal, ScanPreviewStartResult,
-    ScanPreviewTotals, ScanProgressEvent, SourceItemOutcome, SourcesGoneAnswerOutcome, TransferActivity,
-    TransferLeaves, VolumeCopyConfig, WriteCancelledEvent, WriteCompleteEvent, WriteConflictEvent,
-    WriteConflictResolvedEvent, WriteErrorEvent, WriteLockedSourcesEvent, WriteOperationConfig, WriteOperationError,
-    WriteOperationPhase, WriteOperationStartResult, WriteOperationType, WriteProgressEvent, WriteSettledEvent,
-    WriteSourceItemDoneEvent, WriteSourcesGoneEvent,
+    ScanProgressEvent, SourceItemOutcome, SourcesGoneAnswerOutcome, TransferActivity, TransferLeaves, VolumeCopyConfig,
+    WriteCancelledEvent, WriteCompleteEvent, WriteConflictEvent, WriteConflictResolvedEvent, WriteErrorEvent,
+    WriteLockedSourcesEvent, WriteOperationConfig, WriteOperationError, WriteOperationPhase, WriteOperationStartResult,
+    WriteOperationType, WriteProgressEvent, WriteSettledEvent, WriteSourceItemDoneEvent, WriteSourceItemsDoneEvent,
+    WriteSourcesGoneEvent,
 };
 
 // What the app-side test cells reach beyond the list above.
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
+// A settled preview's cached totals, which only a test reads back
+// (`Operations::get_scan_preview_totals`).
+#[cfg(any(test, feature = "testing"))]
+pub use types::ScanPreviewTotals;
 
 // The golden-trace scenarios and their normalizer, for every host that replays
 // them (this crate's cells and the browser demo's wasm test build).
@@ -318,7 +338,7 @@ use transfer::volume::{move_volumes_with_progress, move_within_same_volume_with_
 #[cfg(test)]
 use validation::{
     ensure_destination_dir, is_same_filesystem, lands_on_itself, validate_destination_not_inside_source,
-    validate_destination_writable, validate_landings_are_distinct, validate_path_length, validate_sources,
+    validate_destination_writable, validate_landings_are_distinct, validate_path_length,
 };
 
 // ============================================================================
@@ -367,6 +387,8 @@ pub(crate) struct Inner {
 /// this type instead.
 pub(crate) struct EngineStores {
     previews: Arc<scan_cache::ScanPreviews>,
+    /// The transfer dialog's conflict checks in flight, so a closed dialog's stops.
+    conflict_checks: Arc<conflict_checks::ConflictChecks>,
     /// What this engine has on a disk that isn't the user's file yet. In
     /// memory until the engine's one claim points it at a data dir.
     ledger: in_flight_temps::Ledger,
@@ -386,6 +408,7 @@ impl EngineStores {
     fn new() -> Self {
         Self {
             previews: Arc::new(scan_cache::ScanPreviews::new()),
+            conflict_checks: Arc::default(),
             ledger: in_flight_temps::Ledger::new(),
             ledger_claimed: std::sync::atomic::AtomicBool::new(false),
             outages: Arc::new(transfer::volume_outage::Outages::new()),
@@ -419,6 +442,11 @@ impl EngineStores {
     /// Takes the ledger's one claim: `true` the first time, `false` ever after.
     pub(crate) fn take_ledger_claim(&self) -> bool {
         !self.ledger_claimed.swap(true, std::sync::atomic::Ordering::SeqCst)
+    }
+
+    /// The transfer dialog's conflict checks in flight.
+    pub(crate) fn conflict_checks(&self) -> &Arc<conflict_checks::ConflictChecks> {
+        &self.conflict_checks
     }
 
     /// Every scan preview this engine knows about, in flight or settled.
@@ -466,6 +494,12 @@ mod trailing_separator_tests;
 mod own_write_announce_tests;
 #[cfg(test)]
 mod scan_bridge_tests;
+// How long a 200,000-file move takes to start and to cancel (#1952); ignored, run by hand.
+#[cfg(test)]
+mod move_start_scale_tests;
+// A local move that renames in place frees the scan preview it never reads (#1949).
+#[cfg(test)]
+mod rename_preview_tests;
 // A walk that stops on a missing or unreadable item fails its operation naming that item.
 #[cfg(test)]
 mod scan_failure_tests;

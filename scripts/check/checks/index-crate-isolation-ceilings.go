@@ -136,6 +136,13 @@ var surfaceGuardedCrates = []struct {
 		// lists would fork the policy. Why, in the audit doc below under "Ground the scanner
 		// skips".
 		//
+		// The free `RootPromises` slot (52 of 53) went on 2026-12-15 to ONE item, no raise:
+		// `ImageLook`, a look at a few images through the indexing engine with nothing
+		// stored, so Ask Cmdr can see a photo while image indexing is off (#1923). The
+		// engine is crate-private, so a host can't build one itself, and a scheduler
+		// method would feed a look into the passes' own backends, which must never be
+		// called concurrently.
+		//
 		// ⚠️ WHICH BUCKET a grant lands in is not a choice, so read the right counter
 		// before assuming you have headroom. A value an event carries always spends a
 		// ROOT PROMISE, never `SubsystemItems`. Why, in the audit doc below, under
@@ -405,11 +412,26 @@ var surfaceGuardedCrates = []struct {
 		// and `sort_search_rows`, a search-results pane's order. Both hosts answer
 		// `sort_search_results` (the desktop and the browser demo), and the order is
 		// this crate's comparator, so the rows and the one sort live beside it.
+		//
+		// 49th method and 42nd root promise, 2026-12-13: `delete_selection` and
+		// `DeleteSelection`, F8's guarded read (#1965): every path, the counts, and
+		// only the dialog's preview rows whole, so 200k selected rows no longer clone
+		// and ship 200k entries. ❌ Not a fold into `selection_snapshot` (transfer's
+		// counts count a link to a folder as a folder, delete's as a file, and every
+		// transfer would pay for sizes and a preview it never shows) nor into
+		// `selection_entries` (its callers want every requested row whole).
+		//
+		// 43rd root promise, 2026-12-13: `PaneSelection`, a pane's selection as rows or
+		// "a range except these", moved here from the app's `ui_state` so `stats` takes
+		// it (#1969): ⌘A plus one deselection reaches the status bar's stats and the
+		// Services push as a range and its exceptions, not 200k indices. ❌ Not a fold
+		// into `PaneMarks` (that's a resort's cursor and indices), nor a predicate on
+		// `stats` (the app would then own the range walk the engine already does).
 		Name:       "cmdr-listing",
 		HandleType: "Listings",
 		Ceilings: surfaceCeilings{
-			RootPromises:   41,
-			HandleMethods:  48,
+			RootPromises:   43,
+			HandleMethods:  49,
 			PublicModules:  1,
 			SubsystemItems: 20,
 		},
@@ -506,11 +528,24 @@ var surfaceGuardedCrates = []struct {
 		//     document's picture), now that a keyed temp's key is a typed path. Folding
 		//     the first into each host repeats the wording; folding the second into `new`
 		//     makes every keyed caller pass an `Option`.
+		//
+		// Raised on 2026-12-14 for ONE new concept, the Hex and Binary views' byte
+		// search (#300), set to exactly what it measures:
+		//
+		//   - `RootPromises` 56 → 60: its wire types, which `bindings.ts` exports: the
+		//     query (`ByteQuery`), its typed refusal (`ByteQueryProblem`, worded by the
+		//     frontend, never an English sentence), the start's answer
+		//     (`ByteSearchStart`), and the poll (`ByteSearchPoll`: offsets, not rows).
+		//   - `HandleMethods` 35 → 37: one `Viewer` method per new command
+		//     (`byte_search_start`, `byte_search_poll`); the cancel is the text search's
+		//     own `search_cancel`, since a session runs one search of either kind.
+		//     Folding into `search_start` / `search_poll` was the alternative; it bends
+		//     the text search's row-shaped wire around offsets it never carries.
 		Name:       "cmdr-viewer",
 		HandleType: "Viewer",
 		Ceilings: surfaceCeilings{
-			RootPromises:   56,
-			HandleMethods:  35,
+			RootPromises:   60,
+			HandleMethods:  37,
 			PublicModules:  22,
 			SubsystemItems: 141,
 		},
@@ -615,6 +650,31 @@ var surfaceGuardedCrates = []struct {
 		// the SAME resolver, or a share's `CON` reads fine in the field and is
 		// refused on Enter. No existing verb answers it without starting something.
 		//
+		// Raised to 100 root promises on 2026-12-13 for `local_move_is_rename` (#1949):
+		// whether a move within the local disk renames in place, which the Move dialog
+		// asks at mount to skip a scan preview the rename engine never reads (19 s for
+		// 200,000 files). The engine's own `local_move_start` asks the same probe to
+		// free a preview it was handed, and both compare with the engine's
+		// `is_same_filesystem`; an app-side copy would let the dialog and the engine
+		// disagree on which moves rename. Engine-free, so it's a function, ❌ not a
+		// handle method.
+		//
+		// Raised to 104 root promises and 63 handle methods on 2026-12-17 for the
+		// Change attributes dialog's read (#2055): `attributes_summary` and its answer
+		// (`AttributesSummary`, with `BitSummary` per attribute), which the app's
+		// `get_attributes_summary` command passes through. It needs the registered
+		// volumes, the routes, and the home-folder rule, all engine-side; an app-side
+		// copy would read differently from what the start then refuses.
+		//
+		// Raised to 102 root promises and 62 handle methods on 2026-12-17 for Change
+		// attributes (#2055): `start_change_attributes` and what it takes
+		// (`AttributesConfig`, and `AttributesInside`, which items inside the
+		// selected folders the change reaches). The app's start command (and later
+		// the MCP tool) calls it. It is one recursive, journaled managed operation
+		// with its own scan, access-ordered write, and skip tally, which no existing
+		// start expresses; the per-path `AttributeChange` is `cmdr-fs`'s, so it adds
+		// nothing here.
+		//
 		// Raised to 99 root promises and 61 handle methods on 2026-12-05 for the
 		// synchronize run (#871): `start_sync` and the plan it takes (`SyncRun`,
 		// `SyncStep`, `SyncSide`, `SyncDeleteHow`), what each landing is expected to
@@ -676,8 +736,8 @@ var surfaceGuardedCrates = []struct {
 		Name:       "cmdr-operations",
 		HandleType: "Operations",
 		Ceilings: surfaceCeilings{
-			RootPromises:   99,
-			HandleMethods:  61,
+			RootPromises:   104,
+			HandleMethods:  63,
 			PublicModules:  1,
 			SubsystemItems: 25,
 		},
@@ -780,6 +840,21 @@ var surfaceGuardedCrates = []struct {
 		},
 	},
 	{
+		// Measured 2026-12-17, at the extraction, and set to exactly what the crate
+		// exposes, with no headroom.
+		//
+		// Four root promises, the one image-format table: `IMAGE_FORMATS`, its row
+		// `ImageFormat` with `ImageFamily`, and the `image_format` lookup. A new
+		// capability is a field on the row, not an item; a new item is argued in
+		// `crates/cmdr-image-formats/DETAILS.md` first.
+		Name: "cmdr-image-formats",
+		Ceilings: surfaceCeilings{
+			RootPromises:   4,
+			PublicModules:  0,
+			SubsystemItems: 0,
+		},
+	},
+	{
 		// Measured 2026-12-05, at the skeleton (#871), and set to exactly what the
 		// crate exposes, with no headroom. Argued in `crates/cmdr-sync/DETAILS.md` §
 		// "The public surface".
@@ -816,11 +891,16 @@ var surfaceGuardedCrates = []struct {
 		// `UndecidedReason`, the wire type that says why a row shows `?`. The
 		// deviation's count itself (`plan::deviation`) stays crate-private: the
 		// guards are its one caller.
+		//
+		// Raised 2026-12-15 by one for Ask Cmdr's `find_copies` (#1922): `content`'s
+		// one-pair `compare_content`. The tool proves a file against candidates on
+		// several volumes, one pair at a time, which the batch (one left and one right
+		// volume, rows keyed by a sync session's `ItemId`) can't express.
 		Name: "cmdr-sync",
 		Ceilings: surfaceCeilings{
 			RootPromises:   8,
 			PublicModules:  8,
-			SubsystemItems: 96,
+			SubsystemItems: 97,
 		},
 	},
 	{

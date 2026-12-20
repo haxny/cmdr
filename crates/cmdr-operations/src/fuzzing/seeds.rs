@@ -8,7 +8,8 @@
 //! entries rode that aside, the cross-type Overwrite whose folder aside the
 //! share couldn't classify, the move out whose skipped entries rode an
 //! archive's aside, and the entry headed onto its own archive, now refused),
-//! as `judge_tests.rs` pins them.
+//! as `judge_tests.rs` pins them, and the Change attributes programs, whose
+//! bodies live in `seeds_attributes.rs`.
 
 use super::personality::{Backend, OUTAGE_BIT, Pair, Personality};
 use super::program::{
@@ -550,7 +551,7 @@ pub(crate) const SEEDS: &[Seed] = &[
         name: "a move out of a zip whose refused swap meets a blip takes its temp away",
         program: || {
             Program::decode(&[
-                0x02, 0x42, 0x02, 0x01, 0x00, 0x4a, 0x9f, 0x24, 0x35, 0x5a, 0x0e, 0x11, 0x06, 0x1c,
+                0x02, 0x42, 0x02, 0x01, 0x00, 0x4a, 0x9f, 0x24, 0x35, 0x5a, 0x0e, 0x11, 0x06, 0x1f,
             ])
         },
         routes: &[Route::ArchiveExtract, Route::Reconnect],
@@ -571,7 +572,7 @@ pub(crate) const SEEDS: &[Seed] = &[
         name: "a move out of an S3 zip whose session goes mid-swap names the original at its aside",
         program: || {
             Program::decode(&[
-                0x02, 0x44, 0x00, 0x00, 0x00, 0x5a, 0x38, 0xf6, 0x45, 0x0b, 0x46, 0x08, 0x07, 0x24,
+                0x02, 0x44, 0x00, 0x00, 0x00, 0x5a, 0x38, 0xf6, 0x45, 0x0b, 0x46, 0x08, 0x07, 0x28,
             ])
         },
         routes: &[Route::ArchiveExtract, Route::SwapThroughAside],
@@ -581,7 +582,7 @@ pub(crate) const SEEDS: &[Seed] = &[
         name: "a move into a zip whose session goes mid-swap keeps its dest-only entries at the named aside",
         program: || {
             Program::decode(&[
-                0x01, 0x42, 0x00, 0x00, 0x00, 0x53, 0x20, 0xbf, 0x44, 0x00, 0x0b, 0x03, 0x11, 0x08, 0x04, 0x05, 0x0a,
+                0x01, 0x42, 0x00, 0x00, 0x00, 0x53, 0x20, 0xbf, 0x44, 0x00, 0x0b, 0x03, 0x11, 0x09, 0x04, 0x05, 0x0a,
                 0x12, 0x00, 0x00, 0x25, 0x34, 0x46, 0x14, 0x00, 0x00, 0x40, 0x30, 0x5b, 0x02, 0x00, 0x00, 0xc2, 0x80,
                 0x1c, 0x00, 0x00, 0x00, 0x43, 0x81, 0x31, 0x10, 0x07, 0x1e,
             ])
@@ -603,7 +604,7 @@ pub(crate) const SEEDS: &[Seed] = &[
         name: "a move out of a zip whose session goes mid-swap keeps its skipped entries at the named aside",
         program: || {
             Program::decode(&[
-                0x01, 0x42, 0x00, 0x00, 0x00, 0x32, 0x35, 0x30, 0x35, 0x31, 0x04, 0x03, 0x07, 0x1e,
+                0x01, 0x42, 0x00, 0x00, 0x00, 0x32, 0x35, 0x30, 0x35, 0x31, 0x04, 0x03, 0x07, 0x20,
             ])
         },
         routes: &[Route::ArchiveMoveOut, Route::Reconnect],
@@ -631,7 +632,65 @@ pub(crate) const SEEDS: &[Seed] = &[
         routes: &[Route::StagedWrite, Route::CrossVolumeSweep],
         refused_at: None,
     },
+    Seed {
+        name: "an SFTP folder its owner loses access to changes after its contents, and the undo opens it first",
+        program: attributes::access_revoked,
+        routes: &[],
+        refused_at: None,
+    },
+    Seed {
+        name: "an NFS folder its owner can't enter is opened first, then what it holds changes, and the undo closes it last",
+        program: attributes::access_granted,
+        routes: &[],
+        refused_at: None,
+    },
+    Seed {
+        name: "a local disk locks a file beside a selected link, which stays as it is, then undoes it",
+        program: attributes::a_link_beside_a_locked_file,
+        routes: &[],
+        refused_at: None,
+    },
+    Seed {
+        name: "an SMB share sets read-only inside a folder, never on the folder itself, then undoes it",
+        program: attributes::smb_read_only_inside,
+        routes: &[],
+        refused_at: None,
+    },
+    Seed {
+        name: "a folders-only change changes the folder and leaves the files inside as they are",
+        program: attributes::folders_only,
+        routes: &[],
+        refused_at: None,
+    },
+    Seed {
+        name: "a change cancelled midway keeps what changed, and the undo puts exactly that back",
+        program: attributes::cancelled_midway,
+        routes: &[],
+        refused_at: None,
+    },
+    Seed {
+        name: "a write the volume refuses is counted skipped and journals nothing",
+        program: attributes::a_refused_write,
+        routes: &[],
+        refused_at: None,
+    },
+    Seed {
+        name: "an undo leaves what a later change moved on, and counts it",
+        program: attributes::undo_after_a_later_change,
+        routes: &[],
+        refused_at: None,
+    },
+    Seed {
+        name: "a change on a WebDAV server, which keeps no attributes, is refused before anything changes",
+        program: attributes::refused_on_webdav,
+        routes: &[],
+        refused_at: Some(0),
+    },
 ];
+
+/// The Change attributes programs.
+#[path = "seeds_attributes.rs"]
+mod attributes;
 
 #[cfg(test)]
 #[path = "seeds_tests.rs"]

@@ -36,6 +36,14 @@
   "@askCmdr.thinking": {
     "sourceHash": "a02f1ce"
   },
+  "askCmdr.copyMessage.prompt": "以 Markdown 格式複製你的訊息",
+  "@askCmdr.copyMessage.prompt": {
+    "sourceHash": "5f80622"
+  },
+  "askCmdr.copyMessage.reply": "以 Markdown 格式複製這則回覆",
+  "@askCmdr.copyMessage.reply": {
+    "sourceHash": "26b34ef"
+  },
   "askCmdr.stalled": "這次比平常久一些。你可以繼續等，也可以停止。",
   "@askCmdr.stalled": {
     "sourceHash": "c171aab"
@@ -1693,6 +1701,18 @@
   "@askCmdr.tool.compress.tried": {
     "sourceHash": "05ee679"
   },
+  "askCmdr.tool.changeAttributes.doing": "正在開啟更改屬性對話方塊",
+  "@askCmdr.tool.changeAttributes.doing": {
+    "sourceHash": "399541d"
+  },
+  "askCmdr.tool.changeAttributes.done": "已開啟更改屬性對話方塊",
+  "@askCmdr.tool.changeAttributes.done": {
+    "sourceHash": "c7d7a7e"
+  },
+  "askCmdr.tool.changeAttributes.tried": "沒能開啟更改屬性對話方塊",
+  "@askCmdr.tool.changeAttributes.tried": {
+    "sourceHash": "6c5e472"
+  },
   "askCmdr.tool.compareFolders.doing": "正在比對兩個資料夾和裡面的子資料夾",
   "@askCmdr.tool.compareFolders.doing": {
     "sourceHash": "f8f196a"
@@ -1700,6 +1720,14 @@
   "askCmdr.tool.compareFolders.done": "已比對兩個資料夾和裡面的子資料夾",
   "@askCmdr.tool.compareFolders.done": {
     "sourceHash": "45d5aee"
+  },
+  "askCmdr.tool.findCopies.doing": "正在檢查有沒有完全相同的副本",
+  "@askCmdr.tool.findCopies.doing": {
+    "sourceHash": "40876d6"
+  },
+  "askCmdr.tool.findCopies.done": "已檢查有沒有完全相同的副本",
+  "@askCmdr.tool.findCopies.done": {
+    "sourceHash": "855447d"
   },
   "askCmdr.tool.proposeSync.doing": "正在開啟「同步資料夾」對話方塊",
   "@askCmdr.tool.proposeSync.doing": {

@@ -1,27 +1,35 @@
 //! Tauri commands for file system operations.
 
+mod attributes;
 mod drag;
 #[cfg(any(feature = "playwright-e2e", debug_assertions))]
 mod e2e_support;
 mod edited_destination;
 mod git;
+mod home_folder_guard;
 mod listing;
+mod move_rename_probe;
 mod operations;
 mod path_checks;
+mod sfx_probe;
 mod stat;
 mod stored_spelling;
 mod unlock;
 mod volume_copy;
 mod write_ops;
 
+pub use attributes::*;
 pub use drag::*;
 #[cfg(any(feature = "playwright-e2e", debug_assertions))]
 pub use e2e_support::*;
 pub use edited_destination::*;
 pub use git::*;
+pub use home_folder_guard::*;
 pub use listing::*;
+pub use move_rename_probe::*;
 pub use operations::*;
 pub use path_checks::*;
+pub use sfx_probe::*;
 pub use stat::*;
 pub use stored_spelling::*;
 pub use unlock::*;

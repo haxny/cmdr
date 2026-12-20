@@ -82,6 +82,7 @@ export const CAPABILITIES_POSSIBLE_ON: Readonly<Record<Platform, readonly Capabi
   macos: [
     'quickLook',
     'getInfo',
+    'askFinderToTrash',
     'openTerminalHere',
     'textEditorChoice',
     'openWithRules',
@@ -93,6 +94,7 @@ export const CAPABILITIES_POSSIBLE_ON: Readonly<Record<Platform, readonly Capabi
     'finderExtension',
     'revealHandler',
     'dockPin',
+    'standardFunctionKeys',
     'cliCommand',
     'overlayTitleBar',
     'windowMaterial',

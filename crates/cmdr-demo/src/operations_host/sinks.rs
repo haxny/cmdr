@@ -10,7 +10,7 @@ use cmdr_operations::{
     ArmedConflict, ConflictInfo, DryRunResult, OperationEventSink, Operations, ScanPreviewCancelledEvent,
     ScanPreviewCompleteEvent, ScanPreviewErrorEvent, ScanPreviewEventSink, ScanPreviewProgressEvent, ScanProgressEvent,
     WriteCancelledEvent, WriteCompleteEvent, WriteConflictResolvedEvent, WriteErrorEvent, WriteLockedSourcesEvent,
-    WriteProgressEvent, WriteSettledEvent, WriteSourceItemDoneEvent, WriteSourcesGoneEvent,
+    WriteProgressEvent, WriteSettledEvent, WriteSourceItemDoneEvent, WriteSourceItemsDoneEvent, WriteSourcesGoneEvent,
 };
 
 use super::wire::{self, emit};
@@ -36,7 +36,7 @@ impl OperationEventSink for DemoOperationSink {
         // Before the event: a queue window reading on the event finds the
         // retained row already there.
         self.engine.retain_failure(
-            &OperationId::from(event.operation_id.as_str()),
+            &OperationId::from_wire(event.operation_id.as_str()),
             event.operation_type,
             &event.error,
         );
@@ -49,7 +49,13 @@ impl OperationEventSink for DemoOperationSink {
         emit(&*self.sink, wire::WRITE_CONFLICT_RESOLVED, &event);
     }
     fn emit_source_item_done(&self, event: WriteSourceItemDoneEvent) {
-        emit(&*self.sink, wire::WRITE_SOURCE_ITEM_DONE, &event);
+        // The desktop's wire shape, one item per batch: a demo's few items need no
+        // window (`apps/desktop/src-tauri/src/operations_host/source_item_batch.rs`).
+        emit(
+            &*self.sink,
+            wire::WRITE_SOURCE_ITEMS_DONE,
+            &WriteSourceItemsDoneEvent::of_one(event),
+        );
     }
     fn emit_sources_gone(&self, event: WriteSourcesGoneEvent) {
         emit(&*self.sink, wire::WRITE_SOURCES_GONE, &event);

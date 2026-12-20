@@ -684,6 +684,18 @@
   "@fileExplorer.listingStalled.detailDrive": {
     "sourceHash": "e2f3046"
   },
+  "fileExplorer.listingStalled.titleCloudFile": "Hämtar ”{fileName}” från {provider}",
+  "@fileExplorer.listingStalled.titleCloudFile": {
+    "sourceHash": "60d504d"
+  },
+  "fileExplorer.listingStalled.titleCloudFileUnknownProvider": "Hämtar ”{fileName}” från molnet",
+  "@fileExplorer.listingStalled.titleCloudFileUnknownProvider": {
+    "sourceHash": "32a4f19"
+  },
+  "fileExplorer.listingStalled.detailCloudFile": "Filen finns bara på molnet, så den hämtas först ({size}). Den öppnas så snart den är här, eller gå tillbaka och öppna den senare.",
+  "@fileExplorer.listingStalled.detailCloudFile": {
+    "sourceHash": "24f9984"
+  },
   "fileExplorer.listingStalled.tryAgain": "Försök igen",
   "@fileExplorer.listingStalled.tryAgain": {
     "sourceHash": "d8b8392"
@@ -931,6 +943,14 @@
   "fileExplorer.readOnly.archiveMessage": "Cmdr bläddrar i och extraherar tar- och 7z-arkiv, men bara zip-arkiv går att redigera.",
   "@fileExplorer.readOnly.archiveMessage": {
     "sourceHash": "32a03f0"
+  },
+  "fileExplorer.readOnly.nestedArchiveTitle": "Arkiv inuti ett arkiv",
+  "@fileExplorer.readOnly.nestedArchiveTitle": {
+    "sourceHash": "0ade5dc"
+  },
+  "fileExplorer.readOnly.nestedArchiveMessage": "Cmdr kan inte redigera ett arkiv som ligger inuti ett annat arkiv. Om du vill ändra det kopierar du ut det till en mapp, redigerar det där och kopierar tillbaka det.",
+  "@fileExplorer.readOnly.nestedArchiveMessage": {
+    "sourceHash": "8dca086"
   },
   "fileExplorer.readOnly.deviceTitle": "Skrivskyddad enhet",
   "@fileExplorer.readOnly.deviceTitle": {
@@ -1538,6 +1558,22 @@
   "fileExplorer.fileIcon.symlinkBadge": "Symlänk",
   "@fileExplorer.fileIcon.symlinkBadge": {
     "sourceHash": "fbd07df"
+  },
+  "fileExplorer.fileIcon.archiveBadge": "Det här är ett arkiv. Tryck på {shortcut} för att öppna det som en mapp.",
+  "@fileExplorer.fileIcon.archiveBadge": {
+    "sourceHash": "583627a"
+  },
+  "fileExplorer.fileIcon.archiveBadgeNoKey": "Det här är ett arkiv. Välj ”{command}” i kommandopaletten för att öppna det som en mapp.",
+  "@fileExplorer.fileIcon.archiveBadgeNoKey": {
+    "sourceHash": "f7371e5"
+  },
+  "fileExplorer.fileIcon.packageBadge": "Det här är ett dokument eller appaket med filer i. Tryck på {shortcut} för att öppna det som en mapp.",
+  "@fileExplorer.fileIcon.packageBadge": {
+    "sourceHash": "3492d6c"
+  },
+  "fileExplorer.fileIcon.packageBadgeNoKey": "Det här är ett dokument eller appaket med filer i. Välj ”{command}” i kommandopaletten för att öppna det som en mapp.",
+  "@fileExplorer.fileIcon.packageBadgeNoKey": {
+    "sourceHash": "da0877a"
   },
   "fileExplorer.fileIcon.sync.synced": "Synkroniserad",
   "@fileExplorer.fileIcon.sync.synced": {
@@ -2357,6 +2393,10 @@
   "fileExplorer.dragOut.failed": "{count, plural, =1 {Det gick inte att kopiera ”{name}”.} one {Det gick inte att kopiera {countText} objekt.} other {Det gick inte att kopiera {countText} objekt.}}",
   "@fileExplorer.dragOut.failed": {
     "sourceHash": "73468bd"
+  },
+  "fileExplorer.dragOut.downloading": "{count, plural, one {Hämtar {countText} objekt…} other {Hämtar {countText} objekt…}}",
+  "@fileExplorer.dragOut.downloading": {
+    "sourceHash": "020266e"
   },
   "fileExplorer.dragOut.partial": "{summary} {count, plural, =1 {Det gick inte att kopiera ”{name}”.} one {Det gick inte att kopiera {countText} objekt.} other {Det gick inte att kopiera {countText} objekt.}}",
   "@fileExplorer.dragOut.partial": {

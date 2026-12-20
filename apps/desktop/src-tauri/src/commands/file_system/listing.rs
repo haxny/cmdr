@@ -4,9 +4,9 @@ use crate::listing_host::listings;
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::entry::FileEntry;
 use cmdr_listing::{
-    CompareDirectoriesError, CompareDirectoriesMode, CompareDirectoriesResult, DirectorySortMode, FuzzyJumpError,
-    ListingId, ListingLookupError, ListingRequest, ListingStats, NameFilterResult, OnNoMatch, PaneMarks, ResortResult,
-    RowBeside, RowSpan, SelectionSnapshot, SortColumn, SortOrder,
+    CompareDirectoriesError, CompareDirectoriesMode, CompareDirectoriesResult, DeleteSelection, DirectorySortMode,
+    FuzzyJumpError, ListingId, ListingLookupError, ListingRequest, ListingStats, NameFilterResult, OnNoMatch,
+    PaneMarks, PaneSelection, ResortResult, RowBeside, RowSpan, SelectionSnapshot, SortColumn, SortOrder,
 };
 use serde::{Deserialize, Serialize};
 use tokio::time::Duration;
@@ -153,18 +153,17 @@ pub async fn resort_listing(
     directory_sort_mode: Option<DirectorySortMode>,
     cursor_filename: Option<String>,
     include_hidden: bool,
-    selected_indices: Option<Vec<usize>>,
-    all_selected: Option<bool>,
+    selection: Option<PaneSelection>,
     expected_sequence: Option<u64>,
 ) -> Result<ResortResult, ListingLookupError> {
+    let selection = selection.map(PaneSelection::normalized);
     listings().resort(
         &ListingId::new(listing_id),
         (sort_by, sort_order, directory_sort_mode.unwrap_or_default()),
         include_hidden,
         PaneMarks {
             cursor_filename: cursor_filename.as_deref(),
-            selected: selected_indices.as_deref(),
-            all_selected: all_selected.unwrap_or(false),
+            selection: selection.as_ref(),
         },
         expected_sequence,
     )
@@ -413,7 +412,8 @@ pub async fn keep_listings_alive(listing_ids: Vec<String>) -> Vec<String> {
 /// Tells the backend the pane showing `listing_id` now shows (or hides) hidden
 /// files. Its `directory-diff` events speak that pane's rows, and skip changes
 /// to rows it doesn't show, so the pane calls this before re-reading its rows
-/// after the hidden-files toggle.
+/// after the hidden-files toggle. `selection` is in backend rows and the shape the
+/// frontend found shorter, and comes back in the shorter shape too (#1972).
 #[tauri::command]
 #[specta::specta]
 pub async fn set_listing_include_hidden(
@@ -421,17 +421,16 @@ pub async fn set_listing_include_hidden(
     include_hidden: bool,
     expected_sequence: Option<u64>,
     cursor_filename: Option<String>,
-    selected_indices: Option<Vec<usize>>,
-    all_selected: Option<bool>,
+    selection: Option<PaneSelection>,
 ) -> Result<ResortResult, ListingLookupError> {
+    let selection = selection.map(PaneSelection::normalized);
     listings().set_include_hidden(
         &ListingId::new(listing_id),
         include_hidden,
         expected_sequence,
         PaneMarks {
             cursor_filename: cursor_filename.as_deref(),
-            selected: selected_indices.as_deref(),
-            all_selected: all_selected.unwrap_or(false),
+            selection: selection.as_ref(),
         },
     )
 }
@@ -454,7 +453,7 @@ pub async fn get_selection_snapshot(
 }
 
 /// The full entries on the selected rows, only while they still name the
-/// committed backend rows: the delete dialog's input.
+/// committed backend rows.
 #[tauri::command]
 #[specta::specta]
 pub async fn get_selection_entries(
@@ -468,6 +467,27 @@ pub async fn get_selection_entries(
         include_hidden,
         &selected_indices,
         expected_sequence,
+    )
+}
+
+/// The delete dialog's input, only while the rows still name the committed
+/// backend rows: every selected path and the counts, but only the first
+/// `preview_limit` entries whole (#1965).
+#[tauri::command]
+#[specta::specta]
+pub async fn get_delete_selection(
+    listing_id: String,
+    include_hidden: bool,
+    selected_indices: Vec<usize>,
+    expected_sequence: u64,
+    preview_limit: usize,
+) -> Result<DeleteSelection, ListingLookupError> {
+    listings().delete_selection(
+        &ListingId::new(listing_id),
+        include_hidden,
+        &selected_indices,
+        expected_sequence,
+        preview_limit,
     )
 }
 
@@ -487,14 +507,14 @@ pub async fn set_listing_name_filter(
     refuse_empty: bool,
     expected_sequence: Option<u64>,
 ) -> Result<NameFilterResult, ListingLookupError> {
+    let selection = PaneSelection::rows(selected_indices);
     listings().set_name_filter_guarded(
         &ListingId::new(listing_id),
         pattern.as_deref(),
         include_hidden,
         PaneMarks {
             cursor_filename: cursor_filename.as_deref(),
-            selected: Some(&selected_indices),
-            all_selected: false,
+            selection: Some(&selection),
         },
         if refuse_empty {
             OnNoMatch::Refuse
@@ -596,15 +616,27 @@ async fn refresh_listing_within(listing_id: String, force: bool, wait: Duration)
     TimedOut { data: (), timed_out }
 }
 
-/// Returns total file/dir counts and sizes, plus selection stats if `selected_indices` is given.
+/// Returns total file/dir counts and sizes, plus selection stats if `selection` is given.
+///
+/// `selection` is in backend rows and in the shape the frontend found shorter
+/// (`cmdr_listing::PaneSelection`), so ⌘A over 200k rows, with or without some rows taken
+/// out since, ships a range and its exceptions rather than 200k indices (#1969).
+///
+/// On the blocking pool: the tally walks every row, so it grows with the folder, and a
+/// 200k-row count held on an async worker starves every other future scheduled there.
 #[tauri::command]
 #[specta::specta]
 pub async fn get_listing_stats(
     listing_id: String,
     include_hidden: bool,
-    selected_indices: Option<Vec<usize>>,
+    selection: Option<PaneSelection>,
 ) -> Result<ListingStats, ListingLookupError> {
-    listings().stats(&ListingId::new(listing_id), include_hidden, selected_indices.as_deref())
+    let id = ListingId::new(listing_id.clone());
+    let stats = tokio::task::spawn_blocking(move || listings().stats(&id, include_hidden, selection.as_ref()));
+    // A `JoinError` means the count panicked (the panic hook has reported it) or the
+    // runtime is shutting down: either way no answer is coming, and `Gone` makes the pane
+    // re-list rather than wait.
+    stats.await.unwrap_or(Err(ListingLookupError::Gone { listing_id }))
 }
 
 /// Re-enriches cached listing entries with fresh drive index data.

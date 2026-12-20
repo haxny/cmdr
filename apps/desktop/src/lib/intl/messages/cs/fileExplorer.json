@@ -710,6 +710,18 @@
   "@fileExplorer.listingStalled.detailDrive": {
     "sourceHash": "e2f3046"
   },
+  "fileExplorer.listingStalled.titleCloudFile": "Stahuje se soubor {fileName} ze služby {provider}",
+  "@fileExplorer.listingStalled.titleCloudFile": {
+    "sourceHash": "60d504d"
+  },
+  "fileExplorer.listingStalled.titleCloudFileUnknownProvider": "Stahuje se soubor {fileName} z cloudu",
+  "@fileExplorer.listingStalled.titleCloudFileUnknownProvider": {
+    "sourceHash": "32a4f19"
+  },
+  "fileExplorer.listingStalled.detailCloudFile": "Soubor je jen v cloudu, takže se nejdřív stáhne ({size}). Otevře se, jakmile tu bude, nebo přejděte zpět a otevřete ho později.",
+  "@fileExplorer.listingStalled.detailCloudFile": {
+    "sourceHash": "24f9984"
+  },
   "fileExplorer.listingStalled.tryAgain": "Zkusit znovu",
   "@fileExplorer.listingStalled.tryAgain": {
     "sourceHash": "d8b8392"
@@ -957,6 +969,14 @@
   "fileExplorer.readOnly.archiveMessage": "Cmdr umí archivy TAR a 7z procházet a extrahovat, ale upravovat jdou jen archivy ZIP.",
   "@fileExplorer.readOnly.archiveMessage": {
     "sourceHash": "32a03f0"
+  },
+  "fileExplorer.readOnly.nestedArchiveTitle": "Archiv uvnitř archivu",
+  "@fileExplorer.readOnly.nestedArchiveTitle": {
+    "sourceHash": "0ade5dc"
+  },
+  "fileExplorer.readOnly.nestedArchiveMessage": "Cmdr neumí upravit archiv, který je uvnitř jiného archivu. Chcete-li ho změnit, zkopírujte ho do složky, tam ho upravte a zkopírujte zpět.",
+  "@fileExplorer.readOnly.nestedArchiveMessage": {
+    "sourceHash": "8dca086"
   },
   "fileExplorer.readOnly.deviceTitle": "Zařízení jen ke čtení",
   "@fileExplorer.readOnly.deviceTitle": {
@@ -1569,6 +1589,22 @@
   "fileExplorer.fileIcon.symlinkBadge": "Symbolický odkaz",
   "@fileExplorer.fileIcon.symlinkBadge": {
     "sourceHash": "fbd07df"
+  },
+  "fileExplorer.fileIcon.archiveBadge": "Toto je archiv. Klávesou {shortcut} ho otevřete jako složku.",
+  "@fileExplorer.fileIcon.archiveBadge": {
+    "sourceHash": "583627a"
+  },
+  "fileExplorer.fileIcon.archiveBadgeNoKey": "Toto je archiv. Pokud ho chcete otevřít jako složku, vyberte v paletě příkazů „{command}“.",
+  "@fileExplorer.fileIcon.archiveBadgeNoKey": {
+    "sourceHash": "f7371e5"
+  },
+  "fileExplorer.fileIcon.packageBadge": "Toto je dokument nebo balíček aplikace se soubory uvnitř. Klávesou {shortcut} ho otevřete jako složku.",
+  "@fileExplorer.fileIcon.packageBadge": {
+    "sourceHash": "3492d6c"
+  },
+  "fileExplorer.fileIcon.packageBadgeNoKey": "Toto je dokument nebo balíček aplikace se soubory uvnitř. Pokud ho chcete otevřít jako složku, vyberte v paletě příkazů „{command}“.",
+  "@fileExplorer.fileIcon.packageBadgeNoKey": {
+    "sourceHash": "da0877a"
   },
   "fileExplorer.fileIcon.sync.synced": "Synchronizováno",
   "@fileExplorer.fileIcon.sync.synced": {
@@ -2389,6 +2425,10 @@
   "fileExplorer.dragOut.failed": "{count, plural, =1 {Položku „{name}“ se nepodařilo zkopírovat.} one {{countText} položku se nepodařilo zkopírovat.} few {{countText} položky se nepodařilo zkopírovat.} many {{countText} položky se nepodařilo zkopírovat.} other {{countText} položek se nepodařilo zkopírovat.}}",
   "@fileExplorer.dragOut.failed": {
     "sourceHash": "73468bd"
+  },
+  "fileExplorer.dragOut.downloading": "{count, plural, one {Stahuje se {countText} položka…} few {Stahují se {countText} položky…} many {Stahuje se {countText} položky…} other {Stahuje se {countText} položek…}}",
+  "@fileExplorer.dragOut.downloading": {
+    "sourceHash": "020266e"
   },
   "fileExplorer.dragOut.partial": "{summary} {count, plural, =1 {Položku „{name}“ se nepodařilo zkopírovat.} one {{countText} položku se nepodařilo zkopírovat.} few {{countText} položky se nepodařilo zkopírovat.} many {{countText} položky se nepodařilo zkopírovat.} other {{countText} položek se nepodařilo zkopírovat.}}",
   "@fileExplorer.dragOut.partial": {

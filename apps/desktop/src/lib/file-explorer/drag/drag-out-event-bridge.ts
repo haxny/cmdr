@@ -21,9 +21,11 @@
  */
 
 import { type UnlistenFn } from '@tauri-apps/api/event'
-import { addToast } from '#lib/ui/toast/index.js'
+import { addToast, dismissToast } from '#lib/ui/toast/index.js'
+import { getSetting } from '#lib/settings/index.js'
 import { getAppLogger } from '#lib/logging/logger.js'
-import { pluralize } from '#lib/utils/pluralize.js'
+import { tString } from '#lib/intl/messages.svelte.js'
+import { formatInteger } from '#lib/intl/number-format.js'
 import { onDragOutEnded, onDragOutSessionComplete, onDragOutSessionStarted } from '#lib/tauri-commands/index.js'
 import { endNativeDrag } from './drag-drop'
 import { composeDragOutCompleteToast, type DragOutSessionComplete } from './drag-out-toast'
@@ -69,18 +71,16 @@ export async function startDragOutEventBridge(): Promise<UnlistenFn> {
 
 function handleSessionStarted(payload: DragOutSessionStarted): void {
   const { sessionKey, totalItems } = payload
-  const itemsLabel = pluralize(totalItems, 'item')
-  log.debug('Drag-out session {sessionKey} started ({totalItems} {itemsLabel})', {
-    sessionKey,
-    totalItems,
-    itemsLabel,
-  })
+  log.debug('Drag-out session {sessionKey} started with {totalItems} item(s)', { sessionKey, totalItems })
 
   // A neutral in-progress toast (default level, persistent until the completion
   // toast replaces it). "Downloading" covers both source kinds (phone, NAS).
   // No Cancel button — v1 has no user-cancel (Finder owns the gesture). The
   // completion event replaces this same id.
-  const message = `Downloading ${String(totalItems)} ${itemsLabel}…`
+  const message = tString('fileExplorer.dragOut.downloading', {
+    count: totalItems,
+    countText: formatInteger(totalItems),
+  })
   addToast(message, {
     id: toastIdFor(sessionKey),
     level: 'default',
@@ -103,6 +103,13 @@ function handleSessionComplete(payload: DragOutSessionComplete): void {
     payload.failures.length,
   )
   log.debug('Drag-out session {sessionKey} complete: {message}', { sessionKey, message })
+
+  // The person turned the "it worked" notifications off: a clean session takes the in-progress
+  // toast down and says nothing more. A partial or failed one still speaks.
+  if (level === 'success' && !getSetting('behavior.notifications.operationDone')) {
+    dismissToast(toastIdFor(sessionKey))
+    return
+  }
 
   // Replace the in-progress toast in place (same id). Transient so it
   // auto-dismisses; the user already has Finder's own result.

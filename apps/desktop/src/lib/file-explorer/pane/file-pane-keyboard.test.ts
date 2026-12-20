@@ -53,7 +53,7 @@ vi.mock('#lib/tauri-commands/index.js', async (importOriginal) => ({
   getTotalCount: vi.fn().mockResolvedValue(10),
   setListingIncludeHidden: vi
     .fn()
-    .mockResolvedValue({ sequence: 0, totalCount: 10, newCursorIndex: null, newSelectedIndices: null }),
+    .mockResolvedValue({ sequence: 0, totalCount: 10, newCursorIndex: null, newSelection: null }),
   getSyncStatus: vi.fn().mockResolvedValue({ data: {}, timedOut: false }),
   // FilePane's onMount registers these image-enrichment listeners.
   onMediaEnrichProgress: vi.fn().mockResolvedValue(() => {}),
@@ -99,7 +99,7 @@ vi.mock('#lib/tauri-commands/index.js', async (importOriginal) => ({
   onMtpDeviceConnected: vi.fn().mockResolvedValue(() => {}),
   onMtpDeviceDisconnected: vi.fn().mockResolvedValue(() => {}),
   onVolumeSpaceChanged: vi.fn().mockResolvedValue(() => {}),
-  onWriteSourceItemDone: vi.fn().mockResolvedValue(() => {}),
+  onWriteSourceItemsDone: vi.fn().mockResolvedValue(() => {}),
   onDirectoryDiff: vi.fn().mockResolvedValue(() => {}),
   onDirectoryDeleted: vi.fn().mockResolvedValue(() => {}),
   onListingRespelled: vi.fn().mockResolvedValue(() => {}),

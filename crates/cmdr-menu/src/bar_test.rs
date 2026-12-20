@@ -57,14 +57,15 @@ menu menu.bar.file id=menu_file
   13 separator
   14 item rename menu.file.rename [F2] tracked
   15 item multi_rename menu.file.multiRename [Ctrl+M] tracked
-  16 item edit_tags menu.file.editTags [Cmd+Shift+E] disabled tracked
-  17 item synchronize_folders menu.file.synchronizeFolders [Alt+Shift+F5] tracked
-  18 separator
-  19 item show_in_finder menu.file.showInFileManager [Alt+Cmd+O] tracked
-  20 item open_terminal_here menu.file.openTerminalHere [F9] tracked
-  21 item get_info menu.file.getInfo [Cmd+I] tracked
-  22 item tell_me_about menu.file.tellMeAbout [Cmd+Shift+I] tracked
-  23 item quick_look menu.file.quickLook [Shift+Space] tracked
+  16 item change_attributes menu.file.changeAttributes [Ctrl+A] tracked
+  17 item edit_tags menu.file.editTags [Cmd+Shift+E] disabled tracked
+  18 item synchronize_folders menu.file.synchronizeFolders [Alt+Shift+F5] tracked
+  19 separator
+  20 item show_in_finder menu.file.showInFileManager [Alt+Cmd+O] tracked
+  21 item open_terminal_here menu.file.openTerminalHere [F9] tracked
+  22 item get_info menu.file.getInfo [Cmd+I] tracked
+  23 item tell_me_about menu.file.tellMeAbout [Cmd+Shift+I] tracked
+  24 item quick_look menu.file.quickLook [Shift+Space] tracked
 menu menu.bar.edit id=menu_edit
   0 item edit_undo menu.edit.undo [Cmd+Z] tracked
   1 predefined redo menu.edit.redo
@@ -125,8 +126,8 @@ menu menu.bar.view id=menu_view
   12 item command_palette menu.view.commandPalette [Cmd+Shift+P] tracked
   13 item queue_show menu.view.operationQueue [Cmd+Alt+Q] tracked
   14 item operation_log menu.view.operationLog [Cmd+Alt+L] tracked
-  15 item suggested_ops menu.view.suggestedOps tracked
-  16 item ask_cmdr menu.view.askCmdr [Cmd+Alt+A] tracked
+  15 item suggested_ops menu.view.suggestedOps [Shift+F10] tracked
+  16 item ask_cmdr menu.view.askCmdr [F10] tracked
 menu menu.bar.go id=menu_go
   0 item go_back menu.go.back [Cmd+[] tracked
   1 item go_forward menu.go.forward [Cmd+]] tracked
@@ -184,13 +185,14 @@ menu menu.bar.file
   13 separator
   14 item rename menu.file.rename (F2) tracked
   15 item multi_rename menu.file.multiRename [Ctrl+M] tracked
-  16 item edit_tags menu.file.editTags disabled tracked
-  17 item synchronize_folders menu.file.synchronizeFolders (Alt+Shift+F5) tracked
-  18 separator
-  19 item show_in_finder menu.file.showInFileManager [Ctrl+Shift+E] tracked
-  20 item tell_me_about menu.file.tellMeAbout (Alt+Enter) tracked
-  21 separator
-  22 item quit menu.file.quit tracked
+  16 item change_attributes menu.file.changeAttributes [Alt+Shift+A] tracked
+  17 item edit_tags menu.file.editTags disabled tracked
+  18 item synchronize_folders menu.file.synchronizeFolders (Alt+Shift+F5) tracked
+  19 separator
+  20 item show_in_finder menu.file.showInFileManager [Ctrl+Shift+E] tracked
+  21 item tell_me_about menu.file.tellMeAbout (Alt+Enter) tracked
+  22 separator
+  23 item quit menu.file.quit tracked
 menu menu.bar.edit
   0 item edit_undo menu.edit.undo (Ctrl+Z) tracked
   1 item undo_trash menu.edit.undoTrash disabled tracked
@@ -317,14 +319,15 @@ menu menu.bar.file
   13 separator
   14 item rename menu.file.rename (F2) tracked
   15 item multi_rename menu.file.multiRename [Ctrl+M] tracked
-  16 item edit_tags menu.file.editTags disabled tracked
-  17 item synchronize_folders menu.file.synchronizeFolders (Alt+Shift+F5) tracked
-  18 separator
-  19 item show_in_finder menu.file.showInFileManager [Ctrl+Shift+E] tracked
-  20 item open_terminal_here menu.file.openTerminalHere [F9] tracked
-  21 item tell_me_about menu.file.tellMeAbout (Alt+Enter) tracked
-  22 separator
-  23 item quit menu.file.quit tracked
+  16 item change_attributes menu.file.changeAttributes [Alt+Shift+A] tracked
+  17 item edit_tags menu.file.editTags disabled tracked
+  18 item synchronize_folders menu.file.synchronizeFolders (Alt+Shift+F5) tracked
+  19 separator
+  20 item show_in_finder menu.file.showInFileManager [Ctrl+Shift+E] tracked
+  21 item open_terminal_here menu.file.openTerminalHere [F9] tracked
+  22 item tell_me_about menu.file.tellMeAbout (Alt+Enter) tracked
+  23 separator
+  24 item quit menu.file.quit tracked
 menu menu.bar.edit
   0 item edit_undo menu.edit.undo (Ctrl+Z) tracked
   1 item undo_trash menu.edit.undoTrash disabled tracked

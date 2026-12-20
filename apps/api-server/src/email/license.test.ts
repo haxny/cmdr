@@ -10,7 +10,9 @@ describe('getLicenseDescription', () => {
   it('promises no end date for a perpetual license', () => {
     const line = getLicenseDescription('commercial_perpetual', 'Acme')
 
-    expect(line).toBe('Your perpetual commercial license for Acme is valid forever, with no renewal and no expiry.')
+    expect(line).toBe(
+      'Your perpetual commercial license for Acme never expires. It also includes one year of updates, and you can keep those versions forever.',
+    )
   })
 
   it('names the end date for a dated license, and says nothing renews it', () => {
@@ -35,7 +37,7 @@ describe('getLicenseDescription', () => {
 
   it('leaves the organization out when there isn’t one', () => {
     expect(getLicenseDescription('commercial_perpetual')).toBe(
-      'Your perpetual commercial license is valid forever, with no renewal and no expiry.',
+      'Your perpetual commercial license never expires. It also includes one year of updates, and you can keep those versions forever.',
     )
   })
 })
@@ -75,6 +77,20 @@ describe('renderLicenseEmail', () => {
 
     expect(email.text.indexOf('first.key')).toBeLessThan(email.text.indexOf('CMDR-BBBB-BBBB-BBBB'))
     expect(email.text.indexOf('second.key')).toBeGreaterThan(email.text.indexOf('CMDR-BBBB-BBBB-BBBB'))
+  })
+
+  it('sends a reply to support, since the footer invites one and the sender is noreply@', () => {
+    const email = renderLicenseEmail({ ...base, licenses: [{ shortCode: 'CMDR-ABCD-EFGH-2345' }] })
+
+    expect(email.replyTo).toBe('hello@getcmdr.com')
+  })
+
+  it('limits the license to one person in plain text too, as the HTML does', () => {
+    const email = renderLicenseEmail({ ...base, licenses: [{ shortCode: 'CMDR-ABCD-EFGH-2345' }] })
+
+    for (const body of [email.html, email.text]) {
+      expect(body).toContain("as long as you're the only one using that license")
+    }
   })
 
   it('still sends the code alone when a seat’s full key is missing', () => {

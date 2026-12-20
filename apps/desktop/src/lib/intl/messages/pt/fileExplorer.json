@@ -684,6 +684,18 @@
   "@fileExplorer.listingStalled.detailDrive": {
     "sourceHash": "e2f3046"
   },
+  "fileExplorer.listingStalled.titleCloudFile": "Baixando {fileName} do serviço {provider}",
+  "@fileExplorer.listingStalled.titleCloudFile": {
+    "sourceHash": "60d504d"
+  },
+  "fileExplorer.listingStalled.titleCloudFileUnknownProvider": "Baixando {fileName} da nuvem",
+  "@fileExplorer.listingStalled.titleCloudFileUnknownProvider": {
+    "sourceHash": "32a4f19"
+  },
+  "fileExplorer.listingStalled.detailCloudFile": "O arquivo só está na nuvem, então primeiro ele é baixado ({size}). Ele abre assim que chegar, ou volte e abra-o mais tarde.",
+  "@fileExplorer.listingStalled.detailCloudFile": {
+    "sourceHash": "24f9984"
+  },
   "fileExplorer.listingStalled.tryAgain": "Tentar novamente",
   "@fileExplorer.listingStalled.tryAgain": {
     "sourceHash": "d8b8392"
@@ -931,6 +943,14 @@
   "fileExplorer.readOnly.archiveMessage": "O Cmdr navega e extrai arquivos tar e 7z, mas somente arquivos zip podem ser editados.",
   "@fileExplorer.readOnly.archiveMessage": {
     "sourceHash": "32a03f0"
+  },
+  "fileExplorer.readOnly.nestedArchiveTitle": "Arquivo compactado dentro de outro",
+  "@fileExplorer.readOnly.nestedArchiveTitle": {
+    "sourceHash": "0ade5dc"
+  },
+  "fileExplorer.readOnly.nestedArchiveMessage": "O Cmdr não consegue editar um arquivo compactado que está dentro de outro. Para alterá-lo, copie-o para uma pasta, edite-o lá e copie-o de volta.",
+  "@fileExplorer.readOnly.nestedArchiveMessage": {
+    "sourceHash": "8dca086"
   },
   "fileExplorer.readOnly.deviceTitle": "Dispositivo somente leitura",
   "@fileExplorer.readOnly.deviceTitle": {
@@ -1543,6 +1563,22 @@
   "fileExplorer.fileIcon.symlinkBadge": "Link simbólico",
   "@fileExplorer.fileIcon.symlinkBadge": {
     "sourceHash": "fbd07df"
+  },
+  "fileExplorer.fileIcon.archiveBadge": "Este é um arquivo compactado. Pressione {shortcut} para abri-lo como pasta.",
+  "@fileExplorer.fileIcon.archiveBadge": {
+    "sourceHash": "583627a"
+  },
+  "fileExplorer.fileIcon.archiveBadgeNoKey": "Este é um arquivo compactado. Escolha “{command}” na paleta de comandos para abri-lo como pasta.",
+  "@fileExplorer.fileIcon.archiveBadgeNoKey": {
+    "sourceHash": "f7371e5"
+  },
+  "fileExplorer.fileIcon.packageBadge": "Este é um documento ou pacote de app com arquivos dentro. Pressione {shortcut} para abri-lo como pasta.",
+  "@fileExplorer.fileIcon.packageBadge": {
+    "sourceHash": "3492d6c"
+  },
+  "fileExplorer.fileIcon.packageBadgeNoKey": "Este é um documento ou pacote de app com arquivos dentro. Escolha “{command}” na paleta de comandos para abri-lo como pasta.",
+  "@fileExplorer.fileIcon.packageBadgeNoKey": {
+    "sourceHash": "da0877a"
   },
   "fileExplorer.fileIcon.sync.synced": "Sincronizado",
   "@fileExplorer.fileIcon.sync.synced": {
@@ -2364,6 +2400,10 @@
   "fileExplorer.dragOut.failed": "{count, plural, =1 {Não foi possível copiar “{name}”.} one {Não foi possível copiar {countText} item.} many {Não foi possível copiar {countText} itens.} other {Não foi possível copiar {countText} itens.}}",
   "@fileExplorer.dragOut.failed": {
     "sourceHash": "73468bd"
+  },
+  "fileExplorer.dragOut.downloading": "{count, plural, one {Baixando {countText} item…} many {Baixando {countText} itens…} other {Baixando {countText} itens…}}",
+  "@fileExplorer.dragOut.downloading": {
+    "sourceHash": "020266e"
   },
   "fileExplorer.dragOut.partial": "{summary} {count, plural, =1 {Não foi possível copiar “{name}”.} one {Não foi possível copiar {countText} item.} many {Não foi possível copiar {countText} itens.} other {Não foi possível copiar {countText} itens.}}",
   "@fileExplorer.dragOut.partial": {

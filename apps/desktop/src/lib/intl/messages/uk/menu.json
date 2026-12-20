@@ -504,6 +504,10 @@
   "@menu.context.browseInside": {
     "sourceHash": "b6bbb73"
   },
+  "menu.context.openInNewTab": "Відкрити в новій вкладці",
+  "@menu.context.openInNewTab": {
+    "sourceHash": "e0af5c0"
+  },
   "menu.context.openInDefaultApp": "Відкрити типовою програмою",
   "@menu.context.openInDefaultApp": {
     "sourceHash": "9e0b4d6"
@@ -607,6 +611,18 @@
   "menu.context.openWithOther": "Іншою…",
   "@menu.context.openWithOther": {
     "sourceHash": "1e37529"
+  },
+  "menu.context.openWithPanelTitle": "Вибрати програму",
+  "@menu.context.openWithPanelTitle": {
+    "sourceHash": "8b9b4f5"
+  },
+  "menu.context.openWithPanelMessageFiles": "Оберіть програму, якою відкрити вибрані файли",
+  "@menu.context.openWithPanelMessageFiles": {
+    "sourceHash": "5d28da2"
+  },
+  "menu.context.openWithPanelMessageItems": "Оберіть програму, якою відкрити вибрані елементи",
+  "@menu.context.openWithPanelMessageItems": {
+    "sourceHash": "5f0d975"
   },
   "menu.context.openWithAlways": "Правило Cmdr для файлів .{ext}",
   "@menu.context.openWithAlways": {
@@ -808,6 +824,10 @@
   "menu.file.editTags": "Edit tags…",
   "@menu.file.editTags": {
     "sourceHash": "ca536ed"
+  },
+  "menu.file.changeAttributes": "Змінити атрибути…",
+  "@menu.file.changeAttributes": {
+    "sourceHash": "c7bcb70"
   },
   "menu.file.synchronizeFolders": "Синхронізувати папки…",
   "@menu.file.synchronizeFolders": {

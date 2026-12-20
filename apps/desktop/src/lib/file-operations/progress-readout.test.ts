@@ -26,6 +26,17 @@ describe('progressCountKind', () => {
     // is the selection rather than the leaf count the copy stage counted.
     expect(progressCountKind('move', 'deleting')).toBe('items')
   })
+
+  it('counts items through a Change attributes run, whose bar counts folders too', () => {
+    expect(progressCountKind('attributes', 'scanning')).toBe('items')
+    expect(progressCountKind('attributes', 'changing_attributes')).toBe('items')
+  })
+
+  it('counts items while the start checks the selection, before any file is touched', () => {
+    expect(progressCountKind('move', 'preparing')).toBe('items')
+    expect(progressCountKind('copy', 'preparing')).toBe('items')
+    expect(progressCountKind('delete', 'preparing')).toBe('items')
+  })
 })
 
 describe('createEtaSmoother', () => {

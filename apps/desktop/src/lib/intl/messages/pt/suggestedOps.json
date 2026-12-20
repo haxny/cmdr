@@ -128,6 +128,34 @@
   "@suggestedOps.reject": {
     "sourceHash": "ab604a3"
   },
+  "suggestedOps.rejectWithReason": "Recusar com motivo…",
+  "@suggestedOps.rejectWithReason": {
+    "sourceHash": "f24a68c"
+  },
+  "suggestedOps.rejectWithReason.info": "Diga o porquê, e o Ask Cmdr guarda isso. As próximas sugestões levam o seu motivo em conta, então ele não vai sugerir a mesma coisa de novo.",
+  "@suggestedOps.rejectWithReason.info": {
+    "sourceHash": "4607c34"
+  },
+  "suggestedOps.rejectWithReason.infoLabel": "Por que dar um motivo",
+  "@suggestedOps.rejectWithReason.infoLabel": {
+    "sourceHash": "a4e54d0"
+  },
+  "suggestedOps.rejectWithReason.popoverLabel": "Seu motivo para recusar",
+  "@suggestedOps.rejectWithReason.popoverLabel": {
+    "sourceHash": "5de5d02"
+  },
+  "suggestedOps.rejectWithReason.fieldLabel": "Por que você está recusando esta sugestão",
+  "@suggestedOps.rejectWithReason.fieldLabel": {
+    "sourceHash": "198b26c"
+  },
+  "suggestedOps.rejectWithReason.placeholder": "Por exemplo: ainda estou semeando esses arquivos",
+  "@suggestedOps.rejectWithReason.placeholder": {
+    "sourceHash": "2f41b7a"
+  },
+  "suggestedOps.rejectWithReason.cancel": "Cancelar",
+  "@suggestedOps.rejectWithReason.cancel": {
+    "sourceHash": "19766ed"
+  },
   "suggestedOps.facts.from": "De",
   "@suggestedOps.facts.from": {
     "sourceHash": "2181976"
@@ -287,6 +315,10 @@
   "suggestedOps.factChangedTooltip": "Na sugestão: {then} / Agora: {now}",
   "@suggestedOps.factChangedTooltip": {
     "sourceHash": "8bf4166"
+  },
+  "suggestedOps.rowGone": "“{name}” não está mais lá: algo moveu ou apagou o item desde a sugestão.",
+  "@suggestedOps.rowGone": {
+    "sourceHash": "f2263f8"
   },
   "suggestedOps.fileMissing": "Movido ou apagado",
   "@suggestedOps.fileMissing": {

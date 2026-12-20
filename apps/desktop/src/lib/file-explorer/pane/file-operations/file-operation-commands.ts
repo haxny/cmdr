@@ -1,7 +1,7 @@
 import {
   createDirectory,
   createFile,
-  getSelectionEntries,
+  getDeleteSelection,
   trashRoutingForPaths,
   type Initiator,
 } from '#lib/tauri-commands/index.js'
@@ -14,29 +14,40 @@ import { openFileViewer } from '#lib/file-viewer/open-viewer.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import { getInitialFolderName } from '#lib/file-operations/mkdir/new-folder-operations.js'
 import { getInitialFileName } from '#lib/file-operations/mkfile/new-file-operations.js'
-import type { CloudOnlineOnlyExtent, DeleteSourceItem } from '#lib/file-operations/delete/delete-dialog-utils.js'
+import {
+  MAX_VISIBLE_ITEMS,
+  summarizeDeleteItems,
+  type CloudOnlineOnlyExtent,
+  type DeleteItems,
+  type DeleteSourceItem,
+} from '#lib/file-operations/delete/delete-dialog-utils.js'
 import type { TrashRouting } from '#lib/ipc/bindings.js'
 import { getCommonParentPath, getDestinationVolumeInfo } from './transfer-operations'
 import { createTransferDialogOpener } from './transfer-dialog-opener'
-import { capabilitiesForPane, rowIsServedByGitPortal } from '../volume/volume-capabilities'
+import { capabilitiesForPane } from '../volume/volume-capabilities'
+import { rowIsServedByGitPortal } from '../volume/row-capabilities'
 import { pathCrossesArchiveBoundary } from '../volume/archive-paths'
 import { paneOffersTrash } from './trash-availability'
+import { readOnlyArchiveAlert } from './read-only-archive-alert'
 import { checkTransferDestinationGuard, checkTransferSourceGuard } from './transfer-entry'
 import { answeringDialogOpen, operationStartIsBlocked, refuseOpening } from './operation-start-gate'
 import { readCursorRow, readPressedRows, type PressedRows } from '../listing/pressed-rows'
 import { duplicateInPlace } from './duplicate-command'
+import { openChangeAttributesDialog } from './change-attributes-opener'
 import { passesHomeFolderGuard } from '../navigate/home-folder-guard'
 import { openRenameAsMove } from './rename-as-move'
+import type { PendingPressKeys } from './pending-press-keys'
 import type { RenameAsMoveRequest } from '../../rename/rename-flow.svelte'
 import type { MessageKey } from '#lib/intl/keys.gen.js'
 import type {
   FilePaneAPI,
   OpenDeleteDialogArgs,
+  OpenChangeAttributesDialogArgs,
   OpenNamingDialogArgs,
   OpenTransferDialogArgs,
   StartRenameOptions,
 } from '../types'
-import type { TransferOperationType } from '../../types'
+import type { FileEntry, TransferOperationType } from '../../types'
 import type { createDialogState } from '../dialogs/dialog-state.svelte'
 import type { PaneAccess } from '../pane-access'
 
@@ -96,8 +107,13 @@ type DialogState = ReturnType<typeof createDialogState>
  * are headless-testable. Reads pane state through `PaneAccess`; opens dialogs
  * through the explorer's dialog state.
  */
-export function createFileOperationCommands(access: PaneAccess, dialogs: DialogState) {
-  const { openUnifiedTransferDialog } = createTransferDialogOpener(access, dialogs)
+export function createFileOperationCommands(
+  access: PaneAccess,
+  dialogs: DialogState,
+  /** Shared with the explorer's key dispatch, which feeds it (`pending-press-keys.ts`). */
+  pendingPressKeys: PendingPressKeys,
+) {
+  const { openUnifiedTransferDialog } = createTransferDialogOpener(access, dialogs, pendingPressKeys)
 
   /**
    * The read-only refusal alert for a write action on the focused pane, or `null`
@@ -129,13 +145,9 @@ export function createFileOperationCommands(access: PaneAccess, dialogs: DialogS
     // - A git-portal pane is a snapshot of history with no directory behind it,
     //   so it's read-only whatever the drive under it says. A restic pane is a
     //   backup's snapshot, read-only for the same reason.
-    const paneCaps = capabilitiesForPane(volId, access.getPanePath(pane))
-    if (paneCaps.kind === 'archive' && !paneCaps.canWrite) {
-      return {
-        title: tString('fileExplorer.readOnly.archiveTitle'),
-        message: tString('fileExplorer.readOnly.archiveMessage'),
-      }
-    }
+    const panePath = access.getPanePath(pane)
+    const paneCaps = capabilitiesForPane(volId, panePath)
+    if (paneCaps.kind === 'archive' && !paneCaps.canWrite) return readOnlyArchiveAlert(panePath)
     if (paneCaps.kind === 'git-portal') {
       return {
         title: tString('fileExplorer.readOnly.gitPortalTitle'),
@@ -541,7 +553,13 @@ export function createFileOperationCommands(access: PaneAccess, dialogs: DialogS
 
     const sourceVolume = resolveSnapshotSourceVolume(snapshot.volumeId, access.getVolumes())
     // Before any confirm UI: the person's own home folder is refused in its place.
-    const homeGuard = { sources: sourcePaths, volumeId: sourceVolume.volumeId, action: 'delete' as const, mcpRequestId }
+    const homeGuard = {
+      sources: sourcePaths,
+      volumeId: sourceVolume.volumeId,
+      action: 'delete' as const,
+      mcpRequestId,
+      holdsFolders: sourceItems.some((item) => item.isDirectory),
+    }
     if (!(await passesHomeFolderGuard(dialogs, homeGuard))) return false
     // A search reaches into cloud-storage folders like anywhere else, and a hit
     // there can be online-only just the same.
@@ -549,7 +567,7 @@ export function createFileOperationCommands(access: PaneAccess, dialogs: DialogS
 
     dialogs.showDeleteConfirmation({
       sourcePaneSide: sourcePane,
-      sourceItems,
+      items: summarizeDeleteItems(sourceItems),
       sourcePaths,
       sourceFolderPath: getCommonParentPath(sourcePaths),
       isPermanent: permanent || cloud.onlineOnly !== null,
@@ -570,18 +588,22 @@ export function createFileOperationCommands(access: PaneAccess, dialogs: DialogS
   }
 
   /**
-   * The rows a delete acts on, or `null` when there are none. Full entries in one batch IPC,
-   * only while the rows are still the ones the pane applied: a watcher insert above the
-   * selection renumbers them, and the old row numbers would offer to delete the neighbor.
-   * `readPressedRows` waits out a busy folder and re-reads the press from the pane each attempt.
+   * The rows a delete acts on, or `null` when there are none. One checked batch IPC, only while the rows are
+   * still the ones the pane applied: a watcher insert above the selection renumbers them, and the old row numbers
+   * would offer to delete the neighbor. `readPressedRows` waits out a busy folder and re-reads the press from the
+   * pane each attempt.
+   *
+   * The read costs one path per row plus `MAX_VISIBLE_ITEMS` whole entries: the dialog lists that many and counts
+   * the rest, so F8 on 200,000 rows doesn't read and ship 200,000 entries first (#1965). `sourcePaths` is every
+   * path, exactly what the confirm deletes.
    */
   async function readDeleteRows(
     sourcePaneRef: FilePaneAPI,
     listingId: string,
     { mcpRequestId, cursorPath }: Pick<OpenDeleteDialogArgs, 'mcpRequestId' | 'cursorPath'>,
-  ) {
+  ): Promise<{ items: DeleteItems; sourcePaths: string[]; itemSizes?: number[]; hasSelection: boolean } | null> {
     const read = ({ backendRows, expectedSequence }: PressedRows) =>
-      getSelectionEntries(listingId, access.getShowHiddenFiles(), backendRows, expectedSequence)
+      getDeleteSelection(listingId, access.getShowHiddenFiles(), backendRows, expectedSequence, MAX_VISIBLE_ITEMS)
     let pressed
     try {
       // A press about one item (the "Tell me about this" card's Move to Trash) reads the cursor row alone, whatever is
@@ -591,7 +613,7 @@ export function createFileOperationCommands(access: PaneAccess, dialogs: DialogS
           ? await readPressedRows(sourcePaneRef, read, { cursorFallback: true, mcpRequestId })
           : await readCursorRow(sourcePaneRef, read, { mcpRequestId })
     } catch (error) {
-      log.warn('openDeleteDialog: getSelectionEntries threw, bailing. error={error}', {
+      log.warn('openDeleteDialog: getDeleteSelection threw, bailing. error={error}', {
         error,
       })
       return null
@@ -600,24 +622,28 @@ export function createFileOperationCommands(access: PaneAccess, dialogs: DialogS
       if (pressed.kind === 'none') log.debug('openDeleteDialog: nothing selected or under the cursor, bailing')
       return null
     }
-    const entries = pressed.value
-    if (cursorPath !== undefined && (entries.length !== 1 || entries[0].path !== cursorPath)) {
+    const selection = pressed.value
+    if (cursorPath !== undefined && (selection.paths.length !== 1 || selection.paths[0] !== cursorPath)) {
       // The row under the cursor isn't the item the press was about any more (a watcher moved it): nothing goes.
       log.warn('openDeleteDialog: the cursor row is no longer the item the press named, bailing')
       return null
     }
-    const validEntries = entries.filter((e) => e.name !== '..')
-    if (validEntries.length === 0) {
-      log.warn(
-        'openDeleteDialog: no validEntries after getSelectionEntries (got {count} {entriesNoun}, all filtered as ".." parent), bailing',
-        {
-          count: entries.length,
-          entriesNoun: pluralize(entries.length, 'entry', 'entries'),
-        },
-      )
+    // Backend rows never hold the `..` row (the pane draws it), so every path is a real item.
+    if (selection.paths.length === 0) {
+      log.warn('openDeleteDialog: the selection read named no rows, bailing')
       return null
     }
-    return { validEntries, hasSelection: pressed.onSelection }
+    return {
+      items: {
+        preview: selection.preview.map(deleteSourceItemOf),
+        fileCount: selection.fileCount,
+        folderCount: selection.folderCount,
+        symlinkCount: selection.symlinkCount,
+      },
+      sourcePaths: selection.paths,
+      itemSizes: selection.itemSizes ?? undefined,
+      hasSelection: pressed.onSelection,
+    }
   }
 
   async function showDeleteDialog(args: OpenDeleteDialogArgs): Promise<boolean> {
@@ -660,27 +686,22 @@ export function createFileOperationCommands(access: PaneAccess, dialogs: DialogS
     if (!sourcePaneRef) return false
     const rows = await readDeleteRows(sourcePaneRef, listingId, args)
     if (!rows) return false
-    const { validEntries, hasSelection } = rows
-    log.debug('openDeleteDialog: opening delete confirmation. {count} {entriesNoun}, source {volumeId}', {
-      count: validEntries.length,
-      entriesNoun: pluralize(validEntries.length, 'valid entry', 'valid entries'),
+    const { items, sourcePaths, itemSizes, hasSelection } = rows
+    log.debug('openDeleteDialog: opening delete confirmation. {count} {itemsNoun}, source {volumeId}', {
+      count: sourcePaths.length,
+      itemsNoun: pluralize(sourcePaths.length, 'item', 'items'),
       volumeId: sourceVolId,
     })
 
-    const sourceItems: DeleteSourceItem[] = validEntries.map((e) => ({
-      name: e.name,
-      size: e.size,
-      isDirectory: e.isDirectory,
-      isSymlink: e.isSymlink,
-      recursiveSize: e.recursiveSize,
-      recursiveSizeComplete: e.recursiveSizeComplete,
-      recursiveFileCount: e.recursiveFileCount,
-    }))
-    const sourcePaths = validEntries.map((e) => e.path)
-
     // Before any confirm UI: the person's own home folder, or a folder holding it,
     // is refused in its place, so no Delete button ever shows for it.
-    const homeGuard = { sources: sourcePaths, volumeId: sourceVolId, action: 'delete' as const, mcpRequestId }
+    const homeGuard = {
+      sources: sourcePaths,
+      volumeId: sourceVolId,
+      action: 'delete' as const,
+      mcpRequestId,
+      holdsFolders: items.folderCount > 0,
+    }
     if (!(await passesHomeFolderGuard(dialogs, homeGuard))) return false
 
     const sourceFolderPath = access.getPanePath(sourcePane)
@@ -700,8 +721,9 @@ export function createFileOperationCommands(access: PaneAccess, dialogs: DialogS
 
     dialogs.showDeleteConfirmation({
       sourcePaneSide: sourcePane,
-      sourceItems,
+      items,
       sourcePaths,
+      itemSizes,
       sourceFolderPath,
       isPermanent: permanent || sourceIsArchive || cloud.onlineOnly !== null,
       supportsTrash,
@@ -740,5 +762,20 @@ export function createFileOperationCommands(access: PaneAccess, dialogs: DialogS
     openMoveDialog,
     openCompressDialog,
     openDeleteDialog,
+    openChangeAttributesDialog: (args: OpenChangeAttributesDialogArgs) =>
+      openChangeAttributesDialog(access, dialogs, args),
+  }
+}
+
+/** What the delete dialog shows of one row. */
+function deleteSourceItemOf(entry: FileEntry): DeleteSourceItem {
+  return {
+    name: entry.name,
+    size: entry.size,
+    isDirectory: entry.isDirectory,
+    isSymlink: entry.isSymlink,
+    recursiveSize: entry.recursiveSize,
+    recursiveSizeComplete: entry.recursiveSizeComplete,
+    recursiveFileCount: entry.recursiveFileCount,
   }
 }

@@ -295,6 +295,12 @@ destinations".
      tiny display low-pass to the ETA to prevent flicker. No FE-side math. See BE § "ETA + throughput".
    - Dynamic stage indicator: "Scanning" → "Copying" → "Writing the last piece..." (+ "Removing the originals..." for a
      cross-disk move, § below).
+   - **Starting, then preparing.** Until the start command answers there's no operation to read, so the dialog titles
+     itself "Starting…" over a spinner (`progress.starting`), ❌ never the opening phase's scan of zeros: at 200,000
+     paths the answer takes a moment (#1952). Then a local start reads each source once
+     (`crates/cmdr-operations/src/preflight.rs`) and reports `phase: 'preparing'`, items checked of all of them: the
+     title says "Checking the selected items…" and the shared readout shows the count bar (`progressCountKind` counts
+     items; no bytes, so no size bar).
    - **Flushing phase.** When a `write-progress` event arrives with `phase: 'flushing'`, the dialog title shows
      **"Writing the last piece..."** (exact copy). This is the backend's closing flush (the syncs and the drive's cache
      barrier) over the freshly written destinations — on slow media (USB sticks, SD cards) it's a real multi-second
@@ -315,9 +321,10 @@ destinations".
      source path, running tallies (`bytesFound / filesFound / dirsFound`), FE-computed throughput from `ScanThroughput`
      (`../scan-throughput.ts`), and a spinner. Current directory (`event.currentDir`) renders above the filename so the
      user sees where in the tree the walker is. Title is reframed per operation: "Verifying before copy…", "Counting
-     items to delete…", etc. The backend still emits `expectedFilesTotal` / `expectedBytesTotal` on scan events but the
-     FE ignores them — the bar this used to drive was visually indistinguishable from the destructive-phase bar and read
-     as "already deleting".
+     items to delete…", etc. A small counting bar and a time left join the rate ONLY when the file total is honestly
+     known (`../scan-progress.ts`: the index's `expectedFilesTotal`, else the pane's file count for a selection with no
+     folders), per umbrella #1946's rule: always a count and a rate, a bar and ETA never against a guess. It stays `sm`,
+     under the tallies and the spinner, because an earlier full-size bar here read as "already deleting".
    - Conflict resolution inline (if using `Stop` mode instead of dry-run). The per-file dialog has a 2-column grid: left
      column is the single-file action (`Skip` / `Rename` / `Overwrite`), right column is the apply-to-all variant
      (`Skip all` / `Rename all` / `Overwrite all`). A 4th row holds the two conditional bulk actions
@@ -717,47 +724,59 @@ Frontend handles this by:
 - Showing brief success toast instead
 - Still doing conflict scan upfront in dry-run mode (just `exists()` checks, ~100 ms for 10k files)
 
-### Same-volume move skips the deep scan preview
+### A move that renames skips the deep scan preview
 
-`isSameVolumeMove = activeOperationType === 'move' && sourceVolumeId !== DEFAULT_VOLUME_ID && sourceVolumeId === selectedVolumeId && !renamesCanCopy`
-(derived in `TransferDialog`, no extra prop; rename mode is never it either). For a same-volume move the backend does a
-server-side rename-merge that transfers zero bytes, so the deep recursive scan preview — which exists only to feed the
-Size bar — is pure waste. On a NAS it used to cost 30–40 s of "Verifying before move…" before a 100 ms rename. So:
+`isSameVolumeMove` (derived in `TransferDialog`, no extra prop) is true for a Move whose source and destination volume
+match AND that renames in place, in one of two shapes:
 
-The `DEFAULT_VOLUME_ID` exclusion is load-bearing and mirrors the same guard in `TransferProgressDialog`'s
-`isSameVolumeMove`: a local→local move (root → root) is NOT a server-side rename. The backend's local move path
-**consumes** the preview cache via `config.preview_id`, and the dialog's tallies come from the preview — so cancelling
-it for a local→local move both zeroes the dialog counters and forces a backend re-scan. Local→local keeps the deep
-preview running.
+- **One non-default volume** (one smb2 share, one MTP device), `!renamesCanCopy`: a server-side rename-merge.
+- **The local disk** (`root` → `root`) when the backend says every holding folder shares the destination's filesystem
+  (`transfer-rename-probe.svelte.ts` → `localMoveIsRename`, rule in `crates/cmdr-operations/src/rename_probe.rs`). The
+  local same-filesystem engine (`move_op/same_fs.rs`) builds its tree from the sources and never reads a preview; only
+  `cross_fs.rs` does. A mount under a folder is another filesystem, so a move into one copies and keeps the scan.
 
-**A volume whose renames copy keeps the scan too** (`capabilitiesFor(sourceVolumeId).renamesCanCopy`, S3): its move is a
-server-side copy per object, billed, so the dialog scans for the counts and the S3 cost line, and confirm hands the
-preview id to `move_within_same_volume`, which waits it out through `await_claimed_preview` exactly as for rename mode.
+Either way the deep recursive scan preview, which exists only to feed the Size bar and tallies, is pure waste: it cost
+30–40 s of "Verifying before move…" on a NAS, and 19 s for 200,000 files on the local disk with the move waiting on it
+(#1949). Rename mode is never it (the deep scan runs so the dialog shows the counts, and the backend consumes the
+preview), nor is a volume whose renames copy (S3): its move is billed server-side copying, so the dialog scans for the
+counts and the S3 cost line, and confirm hands the preview id to `move_within_same_volume`, which waits it out through
+`await_claimed_preview` exactly as for rename mode.
+
+❌ Not `TransferProgressDialog`'s `isSameVolumeMove`: that one is about rollback, and keeps `root` out because a local
+rename keeps real rollback (`MoveTransaction`).
+
+**The local probe is a hint, ❌ never the engine's choice.** The backend still picks the engine per source. It's asked
+of the folders HOLDING the sources (one per distinct parent, so 200,000 siblings cross IPC as one path), so a source
+that is itself a mount point reads "rename" here and copies there; that engine finds no preview and walks for itself,
+the fail-closed miss every walker has. Any doubt (unreadable path, timeout at 1.5 s here or 2 s in the backend, no
+engine yet) answers "no", which scans as before. It's asked while both ends are `root` whatever the toggle says (a Copy
+→ Move flip needs no round trip), re-asked debounced as the destination changes (the last answer stays until a newer
+lands), awaited at mount BEFORE `scan.start()` (so a rename never starts a preview it would cancel), and asked afresh at
+confirm, so what a confirm dispatches never rests on an answer for an older path. The backend's `local_move_start` frees
+a preview it was handed anyway when the same probe says rename (`crates/cmdr-operations/src/transfer/DETAILS.md` § "A
+rename never waits on a preview").
 
 The scan-preview machinery (the listeners, `start()` / `cancelPreview()`, the toggle `$effect`, the awaitable
 `scanStarted` promise) lives in **`transfer-scan-state.svelte.ts`** (`createTransferScanState`), and the conflict-check
 machinery in **`transfer-conflict-check.svelte.ts`** (`createTransferConflictCheck`). `TransferDialog` instantiates both
 synchronously during init (so the scan factory's internal `$effect` lands in the component's effect-tracking context,
-the L3 pattern), passes its reactive inputs as getter callbacks, and reads state back through getters. The dialog keeps
-`isSameVolumeMove` as its own `$derived` (it folds in the `DEFAULT_VOLUME_ID` exclusion); the scan factory only reacts
-to the boolean.
+the L3 pattern), passes its reactive inputs as getter callbacks, and reads state back through getters. The scan factory
+only reacts to the `isSameVolumeMove` boolean.
 
-- `onMount` calls `scan.start()`, which starts the deep preview only when NOT a same-volume move.
-- The scan factory's `$effect` keyed on `isSameVolumeMove` handles Copy/Move (or destination-volume) toggles AFTER
-  mount: flipping to a same-volume Move **cancels** the in-flight preview (`cancelPreview()` evicts it without touching
-  the independent conflict check); flipping away (to Copy, or a cross-volume Move) **(re)starts** it (Copy genuinely
-  needs byte totals).
-- `handleConfirm` for a same-volume move dispatches IMMEDIATELY with `previewId = null`, which the backend reads as
-  "this operation has no preview" rather than as a miss, so nothing waits and nothing re-walks. Like every other path,
-  it waits for the conflict check only under the `skip` policy (see below).
-- The cheap top-level conflict check (decoupled from the deep preview) keeps running independently on mount, so a
-  same-volume move still surfaces "N folders will merge" and the file-policy radios. This decoupling is the prerequisite
-  that lets us cancel the deep preview without degrading the conflict UX.
-- Size bar: `bytesTotal = 0` already hides it (`{#if bytesTotal > 0}`), honest for a rename. The progress dialog reads
-  with Files-only progress; the complete toast counts top-level items (a moved folder counts as one item).
-- Pinned by `TransferDialog.test.ts` § "same-volume move scan gating" (no scan started for a same-volume move; the
-  preview starts for a same-volume copy; toggle both directions cancels/restarts; immediate dispatch with
-  `previewId = null`).
+- `onMount` calls `scan.start()`, which starts the deep preview only when NOT a move that renames.
+- The scan factory's `$effect` keyed on `isSameVolumeMove` handles Copy/Move, destination, and probe-answer changes
+  AFTER mount: becoming a rename **cancels** the in-flight preview (`cancelPreview()` evicts it without touching the
+  independent conflict check); leaving it (to Copy, or a move that copies) **(re)starts** it.
+- `handleConfirm` for a rename dispatches IMMEDIATELY with `previewId = null`, which the backend reads as "this
+  operation has no preview" rather than as a miss, so nothing waits and nothing re-walks. Like every other path, it
+  waits for the conflict check only under the `skip` policy (see below).
+- The cheap top-level conflict check (decoupled from the deep preview) keeps running independently on mount, so a rename
+  still surfaces "N folders will merge" and the file-policy radios.
+- Tallies: the selection's own top-level counts (`fileCount` / `folderCount` from the pane); the size stays at the zero
+  bytes a rename moves. The progress dialog reads with Files-only progress; the complete toast counts top-level items.
+- Pinned by `TransferDialog.test.ts` § "same-volume move scan gating" and § "local move that renames in place" (one
+  probe per holding folder, no scan, pane counts, `previewId = null`, a mount under a folder scans, confirm re-asks, a
+  hung probe still scans).
 
 ### The remembered conflict policy
 
@@ -839,29 +858,38 @@ human can't select `skip` while the check is running — the policy radios live 
 preset waits for those radios too. Only a `dialog_confirm` naming `skip_all` can get there first, and it costs that
 operation the head start.
 
-**What still gets awaited on every path:** `scan.scanStarted`. Dropping it is a three-part failure, not a missing id.
-The operation would dispatch with nothing to claim, fall into the backend's miss case, and re-walk the tree CONCURRENTLY
-with the preview this dialog already started — the exact contention the backend's wait exists to prevent, and worst on
-MTP and SMB. The orphaned preview would also have no owner and nothing to cancel it, because the `confirmed` guard keeps
-`handleCancel` away from `freeAndCleanup()`, so its result would sit until a TTL sweep. `DeleteDialog` awaits its own
-`scanStarted` for the same three reasons. The IPC only mints a UUID, registers the preview, and spawns the walk on a
-background thread (`crates/cmdr-operations/src/scan_preview.rs`), so it returns promptly even against a wedged share; it
-is NOT the recursive walk.
+**What still gets awaited on every path:** `scan.scanStarted`, so the backend holds the preview before an operation
+names it. Dispatching sooner, the operation would find nothing to claim, fall into the backend's miss case, and re-walk
+the tree CONCURRENTLY with the preview this dialog already started: the exact contention the backend's wait exists to
+prevent, and worst on MTP and SMB. `DeleteDialog` awaits its own `scanStarted` for the same reason. The IPC registers
+the preview and spawns the walk on a background thread (`crates/cmdr-operations/src/scan_preview.rs`), but it carries
+every source path, so at 200,000 paths it took roughly 4–8 s on a busy machine (2026-12-12 QA, #1946).
 
-**The honest pending state.** `confirmPending` (a `$state`, unlike the plain `confirmed`) disables BOTH footer buttons
+**The preview id is the dialog's own.** `startScan` mints it (`crypto.randomUUID()`) and sets `previewId` BEFORE the
+IPC, so the listeners match the walk's events from the first one (no recovery read after the IPC returns), and a Cancel
+can free the preview by id while the start is still on its way. The backend reads a cancel that beat its start as a
+tombstone, and the late start walks nothing (`ScanPreviews::register_preview`).
+
+**Cancel, ×, and Escape stay live while a confirm is pending.** `handleCancel` sets `cancelled`, frees the preview, and
+closes; the pending confirm wakes from `scanStarted`, sees `cancelled` (or `destroyed`), and dispatches NOTHING. ❌ A
+cancelled confirm never dispatches: that's the data-safety line. Only `dispatched` (set right before `onConfirm`) makes
+`handleCancel` a no-op and teardown keep the preview, because the operation owns it from then on. `confirmed` only stops
+a second confirm and keeps the scan effects from restarting a walk.
+
+**The honest pending state.** `confirmPending` (a `$state`, unlike the plain `confirmed`) disables the confirm buttons
 and renders a decorative `<Spinner size="sm" />` next to the unchanged `confirmLabel` for however long a path does
-await. The spinner carries no `label`, so it's `aria-hidden` and the button's accessible name stays exactly the label —
-deliberately, so the pending state costs no new catalog key, no nine-locale translation, and no a11y assertion.
+await. The spinner carries no `label`, so it's `aria-hidden` and the button's accessible name stays exactly the label:
+the pending state costs no new catalog key and no a11y assertion. Cancel is never disabled by it.
 
-**`handleCancel` returns early when `confirmed`.** Disabling the footer's Cancel is cosmetic, not the protection: the
-`×` in the dialog chrome and the Escape key both reach `ModalDialog`'s `onclose` (= `handleCancel`) whatever the footer
-looks like. Without the guard, closing during an in-flight confirm runs `scan.freeAndCleanup()` and cancels the preview
-out from under the pending `onConfirm` — the progress dialog then opens onto a dead preview. The test drives the `×` for
-exactly that reason; asserting through the disabled Cancel would cover nothing.
+**The conflict check is stopped, not only ignored.** Each check mints an id; `reset()` (the target changed) and
+`cancel()` (teardown) send `cancelConflictCheck(id)`, and the backend's check answers `cancelled` at its next leg and
+stops fanning out source stats (`crates/cmdr-operations/src/conflict_checks.rs`). A closed dialog's 200k-path check used
+to run on for 10.9 s beside the next one.
 
 Pinned by `TransferDialog.test.ts` § "confirm without waiting for the conflict check": a pending check doesn't block a
 `stop`-policy confirm or a same-volume move, `skip` still waits and still forwards the names, the button disables and
-shows a spinner while genuinely pending, and Cancel during a pending confirm frees nothing.
+shows a spinner while genuinely pending, and Cancel, ×, or Escape during a pending confirm closes and dispatches
+nothing.
 
 ### `data-scan-state` marker on the tallies element
 
@@ -871,8 +899,11 @@ signal E2E uses: the shared `expectDialogCounters(tauriPage, …)` helper polls 
 the counter line, so an assertion never fires against a partial in-flight tally.
 
 - `done` → the deep scan finished; the tallies are final. `done` wins over `skipped` (a same-volume COPY still scans).
-- `skipped` → no deep scan runs (a same-volume move renames server-side, zero bytes), so the tallies legitimately stay
-  at 0. The helper only accepts this state when the caller opts in with `allowSkipped`.
+- `skipped` → no deep scan runs (the move renames in place, zero bytes), so the file and folder tallies show the
+  selection's own top-level counts and the size cell HIDES: "0 bytes" would be a number nothing measured (umbrella
+  #1946's honest-progress rule). The helper only accepts this state when the caller opts in with `allowSkipped`, and
+  reads a missing size as `bytes: null`; it finds each cell by `data-stat` (`size`, `files`, `folders`), ❌ never by
+  position.
 - `counting` → a scan is in flight or about to start on mount.
 - `unavailable` → the scan stopped without an answer. The tallies stay on screen as a FLOOR, with the notice below
   saying so; see "When the dialog can't find out".
@@ -884,8 +915,8 @@ Pinned by `TransferDialog.test.ts` § "data-scan-state marker" (counting → don
 
 The conflict check uses a reserved spinner slot beside the file count. It appears only after the actual check has run
 for 100 ms, clears immediately on completion or target changes, and never adds a row or shifts the count. The existing
-checking message labels the spinner for assistive technology; the shared spinner honors reduced motion. The debounce
-before a check starts does not count toward the delay.
+checking message labels the spinner for assistive technology and, as its tooltip, for a sighted person wondering what it
+waits on; the shared spinner honors reduced motion. The debounce before a check starts does not count toward the delay.
 
 ### `data-conflict-state` marker on the dialog body
 
@@ -965,8 +996,10 @@ Two niceties on top:
   before it writes and refuses with the typed `destination_not_writable` error anyway, so an enabled button led only to
   that refusal in an extra dialog. ❗ The gate sits in `confirmFromUser`, ❌ never `handleConfirm`: an MCP confirm goes
   through `handleConfirm` and meets the backend's typed refusal, where a refused confirm would leave its round trip
-  waiting. `unknown` shows nothing and blocks nothing. The phone case this exists for: copying onto a Pixel's `/`
-  surfaced only after confirm, as "Not enough space".
+  waiting. `unknown` shows nothing and blocks nothing. A `queuedKey` Enter (typed while F5/F6 waited, `pane/DETAILS.md`
+  § "A key typed during that wait") awaits the probe's first answer (`whenAnswered`) before it reaches
+  `confirmFromUser`, so the notice stops it too. The phone case this exists for: copying onto a Pixel's `/` surfaced
+  only after confirm, as "Not enough space".
 - **Yellow "this path repeats the place's folder" warning (#164).** The same debounced probe asks `destinationRootEcho`
   (the `destination_root_echo` command over `cmdr_fs::volume::root_echo`, whose rule and why live in
   `crates/cmdr-fs/DETAILS.md` § "`root_anchored`"). On a place rooted at a server folder, `/srv/data/photos` reads two
@@ -1141,10 +1174,11 @@ Pinned by `TransferErrorDialog.typed.test.ts`, `DialogManager.svelte.test.ts`, a
 
 ## Gotchas
 
-- **Always use batch IPC for selection lookups.** `get_selection_snapshot` (paths and counts) and
-  `get_selection_entries` (full `FileEntry` objects) fetch all selected items in a single IPC call, and only while the
-  rows are the revision the pane applied (`pane/DETAILS.md` § Compare directories). Never loop over `getFileAt`
-  per-index; with 50k selected files, per-file IPC takes 5-10 seconds. Batch calls take ~1 ms regardless of count.
+- **Always use batch IPC for selection lookups.** `get_selection_snapshot` (paths and counts), `get_selection_entries`
+  (full `FileEntry` objects), and `get_delete_selection` (F8: paths, counts, and only the dialog's preview rows whole)
+  fetch all selected items in a single IPC call, and only while the rows are the revision the pane applied
+  (`pane/DETAILS.md` § Compare directories). Never loop over `getFileAt` per-index; with 50k selected files, per-file
+  IPC takes 5-10 seconds. Batch calls take ~1 ms regardless of count.
 - **MTP move is interleaved copy + delete per file.** Moves involving MTP volumes copy and then delete each file
   individually (not copy-all-then-delete-all). Minimizes duplicates on partial failure: if it fails mid-way, only the
   current file exists in both places. The progress UI shows three stages (Scanning → Copying → Removing source). If copy
@@ -1490,6 +1524,12 @@ keep their own flows, and a backgrounded operation has no dialog to keep. It app
   (items a move left behind, metadata the destination couldn't keep, Locked items) still raises, and so does the
   durability warning. A trash is still remembered for Edit > Undo trash. The foreground slot stays held until the dialog
   unmounts, so the corner chip doesn't announce it either.
+- **The person can turn the "it worked" toasts off** ("Show a notification when a copy, move, or delete finishes",
+  `behavior.notifications.operationDone`, Settings > Behavior > Notifications). The callers read it and pass it to
+  `planCompletionToasts` as `doneToasts`; off, a plain `success` completion raises nothing, while an `info` (all
+  skipped) or `warn` outcome, one carrying more than the counts, the refused-trash toast, and the durability warning all
+  still raise. A trash is still remembered for Edit > Undo trash. The drag-out bridge (`file-explorer/drag/`) follows
+  the same switch: a clean session takes its in-progress toast down instead of replacing it.
 - **Undo is the operation log's finished-operation rollback, ❌ never a second path** (`transfer-done-undo.svelte.ts`).
   It waits for `write-settled` (journal rows are readable only then), reads the row with `getOperationLogDetail`, offers
   exactly what `rowRollbackAction` admits, asks through `RollbackConfirmDialog` with the variant the JOURNAL's kind

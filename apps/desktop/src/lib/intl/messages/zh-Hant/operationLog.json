@@ -99,6 +99,10 @@
   "@operationLog.tree.statusTagsRestored": {
     "sourceHash": "062e231"
   },
+  "operationLog.tree.statusAttributesRestored": "已回復屬性",
+  "@operationLog.tree.statusAttributesRestored": {
+    "sourceHash": "4eaabad"
+  },
   "operationLog.tree.statusSkipped": "已略過",
   "@operationLog.tree.statusSkipped": {
     "sourceHash": "12698ce"
@@ -287,6 +291,10 @@
   "@operationLog.summary.tag": {
     "sourceHash": "6409218"
   },
+  "operationLog.summary.attributes": "{count, plural, other {已更改 {countText} 個項目的屬性}}",
+  "@operationLog.summary.attributes": {
+    "sourceHash": "51fcd4f"
+  },
   "operationLog.summary.archiveEdit": "已編輯一個封存檔",
   "@operationLog.summary.archiveEdit": {
     "sourceHash": "a1bbfcb"
@@ -391,6 +399,10 @@
   "@operationLog.rollback.rollbackableNoticeTagsBack": {
     "sourceHash": "d45b11b"
   },
+  "operationLog.rollback.rollbackableNoticeAttributesBack": "復原會把所選項目原本的屬性改回去。",
+  "@operationLog.rollback.rollbackableNoticeAttributesBack": {
+    "sourceHash": "33292dc"
+  },
   "operationLog.rollback.refusalAlreadyRollingBack": "這一項已經在復原了。可以在「操作佇列」裡看它的進度。",
   "@operationLog.rollback.refusalAlreadyRollingBack": {
     "sourceHash": "282a49a"
@@ -430,6 +442,10 @@
   "operationLog.rollback.refusalStagedConflictResolved": "這次移動遇到已經被佔走的名稱，問過你要怎麼處理。那個回答已經是結果的一部分了，所以沒有單一的復原方式。",
   "@operationLog.rollback.refusalStagedConflictResolved": {
     "sourceHash": "03ddd6e"
+  },
+  "operationLog.rollback.refusalTrashLocationUnknown": "{platform, select, windows {Windows 沒有說明這些項目被放到資源回收筒的哪個位置，所以 Cmdr 無法把它們放回原處。你還是可以自己從資源回收筒回復這些項目。} other {系統沒有說明這些項目被放到垃圾桶的哪個位置，所以 Cmdr 無法把它們放回原處。你還是可以自己從垃圾桶回復這些項目。}}",
+  "@operationLog.rollback.refusalTrashLocationUnknown": {
+    "sourceHash": "aaeec90"
   },
   "operationLog.rollback.refusalVolumeUnavailable": "請連接這項操作用過的磁碟機，然後再試一次。",
   "@operationLog.rollback.refusalVolumeUnavailable": {

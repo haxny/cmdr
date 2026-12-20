@@ -272,6 +272,8 @@ describe('createPanePointer', () => {
           canTag: true,
           canFavorite: true,
           canShareLink: false,
+          canOpenInNewTab: true,
+          canChangeAttributes: true,
         },
         { countText: '2 items', sizeText: undefined },
         boundCombos,
@@ -303,6 +305,8 @@ describe('createPanePointer', () => {
           canTag: true,
           canFavorite: true,
           canShareLink: false,
+          canOpenInNewTab: true,
+          canChangeAttributes: true,
         },
         { countText: undefined, sizeText: undefined },
         boundCombos,
@@ -366,6 +370,8 @@ describe('createPanePointer', () => {
           canTag: false,
           canFavorite: true,
           canShareLink: false,
+          canOpenInNewTab: true,
+          canChangeAttributes: false,
         },
         { countText: undefined, sizeText: undefined },
         boundCombos,
@@ -393,6 +399,8 @@ describe('createPanePointer', () => {
           // file, so it shares, but it isn't a folder that will still be there next launch.
           canFavorite: false,
           canShareLink: false,
+          canOpenInNewTab: true,
+          canChangeAttributes: false,
         },
         { countText: undefined, sizeText: undefined },
         boundCombos,
@@ -417,6 +425,8 @@ describe('createPanePointer', () => {
           canTag: false,
           canFavorite: false,
           canShareLink: false,
+          canOpenInNewTab: true,
+          canChangeAttributes: false,
         },
         { countText: undefined, sizeText: undefined },
         boundCombos,
@@ -479,6 +489,8 @@ describe('createPanePointer', () => {
         canTag: true,
         canFavorite: true,
         canShareLink: false,
+        canOpenInNewTab: true,
+        canChangeAttributes: true,
       })
       expect(ipc.showFileContextMenu.mock.calls[0][3]).toEqual(['/dir/a.txt', '/dir/b.txt'])
       expect(ipc.showFileContextMenu.mock.calls[0][7]).toEqual({ x: 116, y: 240 })

@@ -6,11 +6,10 @@ use crate::operations_host::{
     refuse_scan_preview_not_installed, wire,
 };
 use cmdr_operations::{
-    ConflictId, ConflictResolution, ConflictResolutionOutcome, HomeFolderAction, LockedSourcesAnswer,
-    LockedSourcesAnswerOutcome, MUTATION_REPLY_DEADLINE, MutationError, MutationReply, MutationSettled,
-    OperationEventSink, ReadOnlySide, ScanPreviewPurpose, ScanPreviewRefusal, ScanPreviewStartResult,
-    ScanPreviewTotals, SourcesGoneAnswerOutcome, TrashRoutingAnswer, WriteOperationConfig, WriteOperationError,
-    WriteOperationStartResult, reply_within, trash_routing_for_selection,
+    ConflictId, ConflictResolution, ConflictResolutionOutcome, LockedSourcesAnswer, LockedSourcesAnswerOutcome,
+    MUTATION_REPLY_DEADLINE, MutationError, MutationReply, MutationSettled, OperationEventSink, ReadOnlySide,
+    ScanPreviewPurpose, ScanPreviewRefusal, ScanPreviewStartResult, SourcesGoneAnswerOutcome, TrashRoutingAnswer,
+    WriteOperationConfig, WriteOperationError, WriteOperationStartResult, reply_within, trash_routing_for_selection,
 };
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -158,14 +157,7 @@ async fn create_directory_replying(
     initiator: Initiator,
     on_settled: impl FnOnce(MutationSettled) + Send + 'static,
 ) -> Result<MutationReply, MutationError> {
-    let engine = operations().map_err(refuse_instant_not_installed)?;
-    let parent = wire_path::start_path(&expand_parent(volume_id.as_deref(), &parent_path))?;
-    reply_within(
-        MUTATION_REPLY_DEADLINE,
-        engine.create_directory_managed(volume_id, parent, name, initiator),
-        on_settled,
-    )
-    .await
+    create_entry_replying(NewEntry::Folder, volume_id, parent_path, name, initiator, on_settled).await
 }
 
 /// Creates an empty file. Same shape as [`create_directory`].
@@ -196,14 +188,40 @@ async fn create_file_replying(
     initiator: Initiator,
     on_settled: impl FnOnce(MutationSettled) + Send + 'static,
 ) -> Result<MutationReply, MutationError> {
+    create_entry_replying(NewEntry::File, volume_id, parent_path, name, initiator, on_settled).await
+}
+
+/// Which create a new-entry command runs.
+#[derive(Clone, Copy)]
+enum NewEntry {
+    Folder,
+    File,
+}
+
+/// The one body behind [`create_directory_replying`] and [`create_file_replying`].
+async fn create_entry_replying(
+    kind: NewEntry,
+    volume_id: Option<String>,
+    parent_path: String,
+    name: String,
+    initiator: Initiator,
+    on_settled: impl FnOnce(MutationSettled) + Send + 'static,
+) -> Result<MutationReply, MutationError> {
     let engine = operations().map_err(refuse_instant_not_installed)?;
     let parent = wire_path::start_path(&expand_parent(volume_id.as_deref(), &parent_path))?;
-    reply_within(
-        MUTATION_REPLY_DEADLINE,
-        engine.create_file_managed(volume_id, parent, name, initiator),
-        on_settled,
-    )
-    .await
+    // Named up front, so a `StillRunning` reply can say which operation to watch and cancel.
+    let operation_id = cmdr_operation_log::new_operation_id();
+    let reply_id = Some(operation_id.as_str().to_owned());
+    match kind {
+        NewEntry::Folder => {
+            let work = engine.create_directory_managed_as(operation_id, volume_id, parent, name, initiator);
+            reply_within(MUTATION_REPLY_DEADLINE, reply_id, work, on_settled).await
+        }
+        NewEntry::File => {
+            let work = engine.create_file_managed_as(operation_id, volume_id, parent, name, initiator);
+            reply_within(MUTATION_REPLY_DEADLINE, reply_id, work, on_settled).await
+        }
+    }
 }
 
 /// Expands tilde for local (`root`) parents only; volume paths are
@@ -252,7 +270,7 @@ fn tilde_expanded_checked(sources: &[String]) -> Result<Vec<AppPathBuf>, WriteOp
 /// on Windows that root is `C:/`, so `/Users/x` is `C:/Users/x`; on macOS and Linux it's `/`,
 /// and the path is the one sent. With no boot volume registered (a test), the text as sent,
 /// tilde expanded. A `..` in it was resolved before this (`wire_path::transfer_destination`).
-fn same_root_destination(text: &str) -> Result<AppPathBuf, WriteOperationError> {
+pub(super) fn same_root_destination(text: &str) -> Result<AppPathBuf, WriteOperationError> {
     same_root_destination_on(get_volume_manager().get(cmdr_fs::volume::DEFAULT_VOLUME_ID), text)
 }
 
@@ -293,12 +311,15 @@ async fn move_files_with(
     config: Option<WriteOperationConfig>,
     initiator: Initiator,
 ) -> Result<WriteOperationStartResult, WriteOperationError> {
+    // From the frontend's "Starting move operation" line to this one is the IPC hop (#1952).
+    let (received, count) = (std::time::Instant::now(), sources.len());
+    log::debug!("move command: received, paths: {count}");
     // Before `install` there is no engine to start on: refuse, never write.
     let engine = operations().map_err(refuse_not_installed)?;
     // The Move dialog's box: a typed `..` resolves where its probes resolve it.
     let destination = wire_path::transfer_destination(cmdr_fs::volume::DEFAULT_VOLUME_ID, destination).await?;
     let (sources, destination, config) = local_transfer_request(&sources, &destination, config)?;
-
+    log::debug!("move command: paths read in {:.1?}", received.elapsed());
     // Same-`root` local move (the FE uses `move_between_volumes` whenever the
     // source and destination volumes differ), so no ejectable volume here.
     let started = engine
@@ -317,6 +338,7 @@ async fn move_files_with(
             None,
         )
         .await;
+    log::debug!("move command: started {:.1?} after receipt", received.elapsed());
     crate::clipboard::cut_paste::claimed_by_start(started, &sources)
 }
 
@@ -361,25 +383,6 @@ async fn delete_files_with(
     engine
         .delete_files_start(events, sources, config, volume_id, initiator, None)
         .await
-}
-
-/// The refusal a delete, move, or rename of `sources` would meet for the person's
-/// own home folder's sake, or `None` when it may go ahead (`cmdr-operations`'
-/// `home_folder.rs`). Asked before a confirm dialog or the rename editor opens,
-/// so no confirm UI ever shows for one the engine would refuse. Cheap: a path
-/// compare plus a few `stat`s. Before `install` there's no engine, so nothing
-/// to refuse with yet; the start itself refuses then. A `..` row refuses.
-#[tauri::command]
-#[specta::specta]
-pub fn check_home_folder_guard(
-    sources: Vec<String>,
-    volume_id: Option<String>,
-    action: HomeFolderAction,
-) -> Option<WriteOperationError> {
-    let engine = operations().ok()?;
-    let volume_id = volume_id.unwrap_or_else(|| "root".to_string());
-    let sources = wire_path::pre_check_paths(&sources, volume_id == "root").map_err(WriteOperationError::from);
-    sources.map_or_else(Some, |sources| engine.home_folder_guard(&volume_id, &sources, action))
 }
 
 /// Moves files to macOS Trash. Same events as `move_files` but with `operationType: trash`.
@@ -440,7 +443,7 @@ pub async fn trash_routing_for_paths(sources: Vec<String>) -> TrashRoutingAnswer
 pub fn cancel_write_operation(operation_id: String, rollback: bool) {
     // Before `install` nothing is registered to cancel.
     if let Ok(engine) = operations() {
-        engine.cancel_write_operation(&OperationId::from(operation_id), rollback);
+        engine.cancel_write_operation(&OperationId::from_wire(operation_id), rollback);
     }
 }
 
@@ -457,6 +460,8 @@ pub fn cancel_write_operation(operation_id: String, rollback: bool) {
 #[specta::specta]
 pub async fn start_scan_preview(
     app: tauri::AppHandle,
+    // The dialog's own, so its Cancel frees the preview before this answers.
+    preview_id: String,
     sources: Vec<String>,
     source_volume_id: Option<String>,
     progress_interval_ms: Option<u64>,
@@ -467,6 +472,7 @@ pub async fn start_scan_preview(
     // (`cmdr_fs::os_junk_files`). `None` (a delete) is `Include`.
     os_junk_files: Option<cmdr_fs::os_junk_files::OsJunkFiles>,
 ) -> Result<ScanPreviewStartResult, ScanPreviewRefusal> {
+    let (received, count) = (std::time::Instant::now(), sources.len()); // after the IPC hop (#1952)
     let volume_id = source_volume_id.unwrap_or_else(|| "root".to_string());
     let is_local = volume_id == "root";
     let sources: Vec<AppPathBuf> = sources // a `..` row (a logged sender bug) has nothing to preview
@@ -479,17 +485,21 @@ pub async fn start_scan_preview(
     let progress_interval = progress_interval_ms.unwrap_or(500);
     let events = Arc::new(TauriScanPreviewSink::new(app));
     let Ok(engine) = operations() else {
-        return Ok(refuse_scan_preview_not_installed(&*events));
+        return Ok(refuse_scan_preview_not_installed(&*events, preview_id));
     };
-    engine.start_scan_preview(
+    let started = engine.start_scan_preview(
         events,
+        preview_id,
         sources,
         source_volume,
         volume_id,
         progress_interval,
         purpose,
         os_junk_files.unwrap_or_default(),
-    )
+    );
+    let took = received.elapsed();
+    log::debug!("scan preview command: started {took:.1?} after receipt, paths: {count}");
+    started
 }
 
 #[tauri::command]
@@ -499,17 +509,6 @@ pub fn cancel_scan_preview(preview_id: String) {
     if let Ok(engine) = operations() {
         engine.cancel_scan_preview(&preview_id);
     }
-}
-
-/// Returns the cached totals from a completed scan preview, or `null` while the
-/// scan is still running / cancelled / errored. The FE uses the presence of a
-/// value both as a "scan done" signal and to repopulate display state when its
-/// listeners missed the events (a watcher-backed oracle can finish before the
-/// FE finishes the `startScanPreview()` IPC round-trip).
-#[tauri::command]
-#[specta::specta]
-pub fn check_scan_preview_status(preview_id: String) -> Option<ScanPreviewTotals> {
-    operations().ok()?.get_scan_preview_totals(&preview_id)
 }
 
 /// In Stop mode, the operation pauses on conflict and waits for this call to
@@ -530,7 +529,12 @@ pub fn resolve_write_conflict(
     apply_to_all: bool,
 ) -> ConflictResolutionOutcome {
     operations().map_or(ConflictResolutionOutcome::UnknownOperation, |engine| {
-        engine.resolve_write_conflict(&OperationId::from(operation_id), conflict_id, resolution, apply_to_all)
+        engine.resolve_write_conflict(
+            &OperationId::from_wire(operation_id),
+            conflict_id,
+            resolution,
+            apply_to_all,
+        )
     })
 }
 
@@ -542,7 +546,7 @@ pub fn resolve_write_conflict(
 #[specta::specta]
 pub fn continue_without_gone_sources(operation_id: String) -> SourcesGoneAnswerOutcome {
     operations().map_or(SourcesGoneAnswerOutcome::UnknownOperation, |engine| {
-        engine.continue_without_gone_sources(&OperationId::from(operation_id))
+        engine.continue_without_gone_sources(&OperationId::from_wire(operation_id))
     })
 }
 
@@ -554,7 +558,7 @@ pub fn continue_without_gone_sources(operation_id: String) -> SourcesGoneAnswerO
 #[specta::specta]
 pub fn answer_locked_sources(operation_id: String, answer: LockedSourcesAnswer) -> LockedSourcesAnswerOutcome {
     operations().map_or(LockedSourcesAnswerOutcome::UnknownOperation, |engine| {
-        engine.answer_locked_sources(&OperationId::from(operation_id), answer)
+        engine.answer_locked_sources(&OperationId::from_wire(operation_id), answer)
     })
 }
 
@@ -571,229 +575,5 @@ mod write_ops_wire_path_test;
 mod write_ops_destination_test;
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use cmdr_fs::app_path;
-    /// [`reject_if_routed_over_a_parent`] for one native path, as a start's typed one.
-    pub(super) fn routed_refusal(path: &std::path::Path, side: ReadOnlySide) -> Result<(), WriteOperationError> {
-        reject_if_routed_over_a_parent(std::iter::once(&cmdr_operations::testing::app_path_of(path)), side)
-    }
-
-    #[test]
-    fn reject_if_routed_over_a_parent_flags_a_path_inside_a_zip() {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let zip = dir.path().join("bundle.zip");
-        // A zip start-of-file signature is enough for the boundary magic check.
-        std::fs::write(&zip, b"PK\x03\x04rest").expect("write zip magic");
-
-        // A path INSIDE the archive is refused with a typed read-only error...
-        let inner = zip.join("inner.txt");
-        let err = routed_refusal(&inner, ReadOnlySide::Source).expect_err("archive-inner path must be refused");
-        assert!(
-            matches!(err, WriteOperationError::ReadOnlyDevice { .. }),
-            "expected ReadOnlyDevice, got {err:?}"
-        );
-
-        // ...while a plain local sibling passes (proves the guard, not a blanket reject).
-        let plain = dir.path().join("plain.txt");
-        assert!(routed_refusal(&plain, ReadOnlySide::Source).is_ok());
-
-        // ...AND the `.zip` FILE ITSELF passes: copying/moving/deleting/trashing a
-        // zip file is a normal file op, not a write INSIDE the archive.
-        assert!(
-            routed_refusal(&zip, ReadOnlySide::Source).is_ok(),
-            "the .zip file itself must not be refused"
-        );
-    }
-
-    /// The git half of the same guard, and the toggle that switches it off: with
-    /// the portal on, `.git/branches/…` has no file for `std::fs` to move; with it
-    /// off, the same path is whatever is on disk and stays an ordinary local write.
-    #[test]
-    fn reject_if_routed_over_a_parent_flags_a_snapshot_path_only_while_the_portal_is_on() {
-        use crate::file_system::git;
-        use cmdr_git::test_fixtures::{Fixture, cleanup, temp_dir};
-
-        let dir = temp_dir("write_ops_guard", "snapshot");
-        let mut fixture = Fixture::init(dir.clone());
-        fixture.commit_file("README.md", b"hello\n", "initial");
-        let snapshot = dir.join(".git/branches/main/README.md");
-
-        git::wiring::set_virtual_portal_enabled(true);
-        let err = routed_refusal(&snapshot, ReadOnlySide::Source).expect_err("a snapshot path must be refused");
-        assert!(
-            matches!(err, WriteOperationError::ReadOnlyDevice { .. }),
-            "expected ReadOnlyDevice, got {err:?}"
-        );
-
-        // The real files under `.git/` are the parent volume's, always writable.
-        assert!(routed_refusal(&dir.join(".git/config"), ReadOnlySide::Source).is_ok());
-
-        git::wiring::set_virtual_portal_enabled(false);
-        assert!(
-            routed_refusal(&snapshot, ReadOnlySide::Source).is_ok(),
-            "with the portal off there is no route to protect"
-        );
-        git::wiring::set_virtual_portal_enabled(true);
-
-        cleanup(&dir);
-    }
-
-    #[tokio::test]
-    async fn scan_preview_routes_an_archive_source_to_the_archive_volume() {
-        use crate::file_system::volume::InMemoryVolume;
-        use crate::file_system::volume::manager::test_support::TestVolumeRegistration;
-
-        let dir = crate::test_support::AppTestDir::new("scan_preview_route");
-        std::fs::write(dir.native().join("bundle.zip"), b"PK\x03\x04rest").expect("write zip magic");
-        let sent = |name: &str| format!("{}/{name}", dir.app_path().wire()); // a row's text, `C:/…` on Windows
-
-        // resolve needs the parent drive registered to build the ArchiveVolume.
-        // The `.zip` is a real temp file, so the parent is LOCAL (std::fs confirm).
-        // The guard puts the previous `"root"` back on drop: under plain
-        // `cargo test` this global is shared, and a leftover `InMemoryVolume`
-        // here fails every real-FS create/paste test that resolves `None` to it.
-        let _root =
-            TestVolumeRegistration::install("root", Arc::new(InMemoryVolume::new("Root").with_local_fs_access()));
-
-        // An archive-inner source resolves to the ArchiveVolume (its root() is the
-        // `.zip`), so the preview scans INSIDE the zip instead of via `std::fs`
-        // (which would find 0 files and stall extract-out).
-        let inner = wire_path::start_path(&sent("bundle.zip/inner.txt")).expect("a row's path");
-        let source = scan_preview_source_volume("root", Some(&inner))
-            .await
-            .expect("an archive source is never refused")
-            .expect("archive source volume");
-        assert_eq!(source.root().wire(), sent("bundle.zip"));
-
-        // A plain local source stays `None` — the `std::fs` fast path.
-        let plain = wire_path::start_path(&sent("plain.txt")).expect("a row's path");
-        assert!(matches!(
-            scan_preview_source_volume("root", Some(&plain)).await,
-            Ok(None)
-        ));
-    }
-
-    /// A share that holds new folders and files for `delay`, with `/docs/taken`
-    /// already there, registered under `volume_id`.
-    async fn register_slowly_creating_volume(volume_id: &str, delay: Duration) {
-        use crate::file_system::volume::InMemoryVolume;
-        use crate::test_support::SlowVolume;
-
-        let inner = InMemoryVolume::new("Slow NAS");
-        inner.create_directory(app_path!("/docs")).await.unwrap();
-        inner.create_directory(app_path!("/docs/taken")).await.unwrap();
-        get_volume_manager().register_if_absent(volume_id, Arc::new(SlowVolume::creating_slowly(inner, delay)));
-    }
-
-    /// An `on_settled` that hands the event to the test, and its receiver.
-    fn settle_channel() -> (
-        impl FnOnce(MutationSettled) + Send + 'static,
-        tokio::sync::oneshot::Receiver<MutationSettled>,
-    ) {
-        let (tx, rx) = tokio::sync::oneshot::channel();
-        (
-            move |settled| {
-                let _ = tx.send(settled);
-            },
-            rx,
-        )
-    }
-
-    /// ERR-AREUV: a new folder on a busy share took 7–12 s, the dialog said it
-    /// timed out, and then the folder appeared. Past the deadline the reply is
-    /// "still running" and the settle says it landed.
-    #[tokio::test(start_paused = true)]
-    async fn a_slow_new_folder_replies_still_running_then_settles_landed() {
-        use cmdr_operations::testing::MutationSettledOutcome;
-
-        let volume_id = "smb-slow-mkdir-test";
-        register_slowly_creating_volume(volume_id, Duration::from_secs(7)).await;
-        let (on_settled, rx) = settle_channel();
-
-        let reply = create_directory_replying(
-            Some(volume_id.to_string()),
-            "/docs".to_string(),
-            "photos".to_string(),
-            Initiator::User,
-            on_settled,
-        )
-        .await;
-
-        let Ok(MutationReply::StillRunning { pending_id }) = reply else {
-            panic!("a 7 s create is still running at the deadline, not refused: {reply:?}");
-        };
-        let settled = rx.await.expect("the create settles");
-        assert_eq!(settled.pending_id, pending_id);
-        assert!(matches!(settled.outcome, MutationSettledOutcome::Landed), "{settled:?}");
-        let volume = get_volume_manager().get(volume_id).expect("registered");
-        assert!(volume.exists(app_path!("/docs/photos")).await);
-    }
-
-    /// The other end a slow create can reach: the volume refuses once it answers,
-    /// and the settle carries that refusal typed, as an in-time reply would.
-    #[tokio::test(start_paused = true)]
-    async fn a_slow_new_file_the_volume_refuses_settles_with_the_typed_reason() {
-        use cmdr_operations::testing::MutationSettledOutcome;
-
-        let volume_id = "smb-slow-mkfile-refused-test";
-        register_slowly_creating_volume(volume_id, Duration::from_secs(7)).await;
-        let (on_settled, rx) = settle_channel();
-
-        let reply = create_file_replying(
-            Some(volume_id.to_string()),
-            "/docs".to_string(),
-            "taken".to_string(),
-            Initiator::User,
-            on_settled,
-        )
-        .await;
-
-        assert!(matches!(reply, Ok(MutationReply::StillRunning { .. })), "{reply:?}");
-        let settled = rx.await.expect("the create settles");
-        assert!(
-            matches!(
-                &settled.outcome,
-                MutationSettledOutcome::Refused {
-                    error: MutationError::AlreadyExists { name }
-                } if name == "taken"
-            ),
-            "{settled:?}"
-        );
-    }
-
-    /// A healthy create answers inside the deadline, and nothing settles later.
-    #[tokio::test(start_paused = true)]
-    async fn a_quick_new_folder_replies_done() {
-        let volume_id = "smb-quick-mkdir-test";
-        register_slowly_creating_volume(volume_id, Duration::from_millis(200)).await;
-        let (on_settled, rx) = settle_channel();
-
-        let reply = create_directory_replying(
-            Some(volume_id.to_string()),
-            "/docs".to_string(),
-            "quick".to_string(),
-            Initiator::User,
-            on_settled,
-        )
-        .await;
-
-        assert_eq!(reply.ok(), Some(MutationReply::Done));
-        assert!(rx.await.is_err(), "an in-time reply never settles");
-    }
-
-    /// A phone unplugged under a search-results pane leaves an id no volume
-    /// answers for. The preview refuses it with a typed reason, ❌ never falls
-    /// back to walking `adb://…` on the Mac: that walk can only fail, and the
-    /// dialog would offer a Retry that never works.
-    #[tokio::test]
-    async fn scan_preview_refuses_a_source_volume_nothing_answers_for() {
-        let source = app_path!("/sdcard/DCIM/Camera/a.jpg").to_owned();
-        let refused = scan_preview_source_volume("an-unplugged-phone", Some(&source)).await;
-        assert!(
-            matches!(&refused, Err(ScanPreviewRefusal::SourceNotConnected { volume_id }) if volume_id == "an-unplugged-phone"),
-            "an unknown source volume is refused, not walked locally; got {:?}",
-            refused.as_ref().map(Option::is_some)
-        );
-    }
-}
+#[path = "write_ops_test.rs"]
+mod tests;

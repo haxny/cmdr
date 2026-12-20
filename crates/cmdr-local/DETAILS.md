@@ -492,11 +492,11 @@ nearly every method and hide which answers are real.
   files and folders: a FILE's read-only attribute is Locked and the hidden attribute is Hidden, read off the source's
   stat (`flags_of`) and put on after the landing in one `SetFileAttributesW` (`add_flags`), the same flags the move's
   Locked question and `clear_blockers` speak. So a copy, and a cross-drive Move anyway, lands a read-only file read-only
-  (#1352), on both engines (the local one reads `CarriedMetadata::of_local_file`, the volume one `apply_metadata`).
-  **Decision**: the attributes ride as user flags, ❌ not as a mode. **Why**: they are what Finder's Hidden and Locked
-  are on macOS, so a copy between the two OSes (over SMB too, `cmdr-smb`'s `user_flags_of`) keeps them by the classes
-  the engine already carries, and a POSIX mode's `0444` has no honest Windows reading for a folder (its read-only bit is
-  Explorer's customization marker). The mode and xattrs stay `NotApplicable`; append-only and no-dump have no attribute.
+  (#1352), on both engines (the local one reads `LocalCarried::read`, the volume one `apply_metadata`). **Decision**:
+  the attributes ride as user flags, ❌ not as a mode. **Why**: they are what Finder's Hidden and Locked are on macOS,
+  so a copy between the two OSes (over SMB too, `cmdr-smb`'s `user_flags_of`) keeps them by the classes the engine
+  already carries, and a POSIX mode's `0444` has no honest Windows reading for a folder (its read-only bit is Explorer's
+  customization marker). The mode and xattrs stay `NotApplicable`; append-only and no-dump have no attribute.
 - **Write access** (`write_access_at`, `src/platform/local_windows/write_access.rs`) asks two things of the nearest
   folder that exists: the volume's `FILE_READ_ONLY_VOLUME` flag (`GetVolumeInformationByHandleW`) and whether the
   folder's DACL grants this process's token `FILE_ADD_FILE` (`AccessCheck`). What the two mean together is
@@ -593,6 +593,20 @@ cross to the OS once per call.
   the dialog every other answer. A name holding escape code points (a literal plane-16 name) is one plain name, checked
   by today's text join.
 
+## The conflict scan
+
+- **Decision**: `scan_for_conflicts` reads the destination folder ONCE (`taken_names.rs`) and stats only the source
+  names whose `name_fold::collision_candidate_key` the folder holds; both siblings do. **Why**: one stat per source made
+  a 200,000-item paste into an EMPTY folder cost 528 ms in a release build (10.5 s in a dev build, David's QA); the read
+  answers it in 12 ms, and a 200,000-entry destination with 100,000 clashes in 489 ms
+  (`crates/cmdr-local/examples/conflict_bench.rs`, macOS 27.2 APFS, 2026-12-13).
+- The candidate key is looser than any filesystem's rule (case with full folds, Unicode and compatibility forms,
+  accents, trailing dots and spaces), and the stat still confirms every hit, so the answer is the per-name probe's on
+  every volume: a case-sensitive APFS keeps `Foo` and `foo` apart because the stat of `Foo` misses. A name with a `~` is
+  always stated (a FAT or NTFS short name resolves but never lists). A folder it can't list (`--x`, a listing that
+  stops) falls back to stating every name; a missing one holds nothing. Pinned by `local_volume_test.rs` § "The conflict
+  scan".
+
 ## Landing a link
 
 `read_link_target` and `create_symlink` are the local half of `Volume`'s link seam, and they store and read a target
@@ -608,6 +622,43 @@ with the preview and `scan_walk`.
 not under the volume's root alone, since a target can leave it. The Windows volume keeps the trait's lexical default on
 purpose: Win32 resolves `..` by text before the disk sees it, junctions and directory symlinks included (ran, the
 app-path plan's review round 3).
+
+## Changing attributes
+
+Both siblings answer "Change attributes" through `attributes.rs`: three `Volume` doors on the blocking pool over
+`cmdr_fs::metadata::{read,write}_local_attributes` (the host syscalls, the step order, the link and identity guards:
+`crates/cmdr-fs/DETAILS.md` § "Changing attributes"), and what a path offers.
+
+- **Decision**: the model is one pure table over the filesystem's RAW type string and the mount's read-only flag
+  (`attributes::model_for`, every OS's table pinned on every OS by `attributes_test.rs`). **Why**:
+  `cmdr_fs::filesystem_kind::FilesystemKind` folds tmpfs, nfs, overlay, and f2fs into `Other`, and the Linux E2E
+  container's `/tmp` is on `overlay`.
+- The table: apfs and hfs offer the mode plus Locked and Hidden on macOS; ext2/3/4, btrfs, xfs, zfs, nfs, nfs4, tmpfs,
+  overlay, and f2fs offer the mode alone (Linux keeps no flag a process sets: `chattr` needs a capability). msdos and
+  exfat on macOS offer Hidden alone (below); vfat, fat, fat32, and exfat on Linux fake one mode for all
+  (`NoPermissionsOnThisFilesystem`); smbfs, smb3, and cifs point at the direct connection (`ThroughOsMount`); a
+  read-only mount, and NTFS on macOS (a read-only driver), offer nothing (`ReadOnlyVolume`); anything else is
+  `UnknownFilesystem`. Windows offers the four DOS attributes on NTFS, ReFS, FAT, FAT32, and exFAT.
+- **Decision**: FAT and exFAT on macOS offer Hidden alone, no mode and no Locked. **Why**: the msdos and exfat drivers
+  map `UF_HIDDEN` to the on-disk DOS hidden attribute (`0x02`) on files and folders, so `lstat` reads it back and the
+  next mount reads it off the directory entry. `uchg` lands as the DOS read-only bit (`0x01`) on a FILE (a write then
+  refuses with `EPERM`), but a FOLDER drops it with `lchflags` answering 0, so offering Locked would report a folder
+  done that isn't (verified on macOS 27.2.1, FSKit `msdos` and `exfat` on `attach_legacy_fat_fixture` images, raw
+  directory entries read off the backing file after `sync`, 2026-12-17). A remount isn't cycled: an FSKit `msdos`
+  unmount once kernel-panicked a Mac, so the on-disk byte stands in for it. Pinned by the hand-run
+  `src/fat_attributes_hand_run.rs` (the lane subtracts it; run command in its header). Offering Locked on files only
+  would need a per-kind flag rule like the DOS read-only one (`AttributeChange::target`).
+- The read-only flag is `statvfs`'s `ST_RDONLY` on Unix (a mounted DMG, the sealed system volume). Windows' probe has no
+  such flag, so a read-only Windows volume offers the attributes and each write meets the refusal, a counted skip.
+- Linux without `/proc/self/fd` (a bare container) answers `NotSupportedHere`: the write goes through it, and ❌ never
+  falls back to a `chmod(path)` that follows links.
+- Pinned by `local_conformance_test.rs` (the shared contract, a link to a folder and to a file) and, on macOS,
+  `local_flags_test.rs` § `change_attributes` (a Locked file takes a chmod through the step order; a decmpfs file reads
+  the same bytes after a Hidden toggle; unmanaged `st_flags` bits survive), and on Windows `local_windows_test.rs` (a
+  bit the change doesn't name survives). A real refusal needs a file someone else owns or `schg`, which a test can't
+  make unprivileged (and the Linux Docker lane runs as root, where nothing refuses), so the refusal cells are
+  `cmdr_fs::metadata`'s `attribute_steps_tests.rs`, over a fake. ❌ Never point a test at a system file: as root, the
+  chmod lands.
 
 ## Testing
 

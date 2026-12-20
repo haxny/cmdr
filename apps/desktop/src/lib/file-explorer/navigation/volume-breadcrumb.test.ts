@@ -96,7 +96,7 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
   getTotalCount: vi.fn().mockResolvedValue(10),
   setListingIncludeHidden: vi
     .fn()
-    .mockResolvedValue({ sequence: 0, totalCount: 10, newCursorIndex: null, newSelectedIndices: null }),
+    .mockResolvedValue({ sequence: 0, totalCount: 10, newCursorIndex: null, newSelection: null }),
   getSyncStatus: vi.fn().mockResolvedValue({ data: {}, timedOut: false }),
   openFile: vi.fn().mockResolvedValue(undefined),
   listen: vi.fn().mockResolvedValue(() => {}),
@@ -139,7 +139,7 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
   onMtpDeviceConnected: vi.fn().mockResolvedValue(() => {}),
   onMtpDeviceDisconnected: vi.fn().mockResolvedValue(() => {}),
   onVolumeSpaceChanged: vi.fn().mockResolvedValue(() => {}),
-  onWriteSourceItemDone: vi.fn().mockResolvedValue(() => {}),
+  onWriteSourceItemsDone: vi.fn().mockResolvedValue(() => {}),
   onDirectoryDiff: vi.fn().mockResolvedValue(() => {}),
   onDirectoryDeleted: vi.fn().mockResolvedValue(() => {}),
   onListingRespelled: vi.fn().mockResolvedValue(() => {}),

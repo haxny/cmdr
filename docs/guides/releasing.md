@@ -780,6 +780,17 @@ once.
   carries no inputs, so `ci.yml` has a `Full run (run_all)` job that runs only with `run_all` on (`if: inputs.run_all`,
   no needs). The gate counts a run only when that job succeeded or hasn't finished, matching it by name
   (`fullRunMarker`): renaming the job means updating that.
+- **Three jobs the nightly keeps, the release gate drops** (David's call, 2026-12-10), keyed on `changes`'
+  `release-gate` output (a `run_all` dispatch, never the `schedule`). `CI OK` and both release tools accept the skips.
+  - **The hosted Finder extension job** (`macos-lane.yml`): the release pipeline's compile jobs build the extension on
+    the same `macos-26` image, and the job hung waiting for a runner until its timeout three times in about 30 runs,
+    stopping `release-finish.sh`.
+  - **The hosted macOS lane's module cycles step**: a drift detector against the Linux `module-cycles` job (which still
+    runs), worth ~5 min on the critical path.
+  - **The Windows lanes** (`desktop-rust-windows`, `desktop-e2e-windows`) while the version being released ships no
+    Windows. `changes` asks `ShippedOSes` through `release-assets ships` for the version in `tauri.conf.json` and sets
+    `windows-lanes=skip`, and `CI OK`'s `lane-markers verify` accepts exactly those skips (`-full-run-skips`). The
+    release that turns Windows on runs them again without any edit here.
 - **Which commit**: R's own full run whenever R has one, so a red or running run on R holds the release however green
   its parent is. R's parent's only when R is the `chore(release)` commit and has no full run at all: the hand-made
   security-only patch release (§ Security-only patch release, step 4).
@@ -840,12 +851,10 @@ tagged. Beyond the version/CHANGELOG checks and `oxfmt --ci`, five are worth kno
   `### Security` line in `[Unreleased]` that lacks an upstream advisory ID or a CVSS v4.0 score, a severity, or the
   affected Cmdr versions. Fix the line per § Writing the CHANGELOG (or move hardening to Changed), then re-run.
 - **The pre-release lane must be green.** Right after that, before any version bump, the script runs
-  `pnpm check --pre-release --ci`: clippy with mimalloc on macOS (`clippy-mimalloc`) and the desktop bundle-size gate
-  (`desktop-bundle-size`, which fails when the frontend grew more than 10% past its baseline). A few minutes, mostly the
-  mimalloc clippy build. Fix a bundle-size failure by shrinking the growth or, if it's intended, refreshing the baseline
-  (delete `scripts/check/checks/desktop-bundle-size-baseline.json`, run `pnpm check desktop-bundle-size`, land it; no
-  need to ask). The same lane runs nightly in `slow-checks.yml`. What's in it and why: `scripts/check/DETAILS.md` §
-  Pre-release lane.
+  `pnpm check --pre-release --ci`: clippy with mimalloc on macOS (`clippy-mimalloc`). A few minutes, mostly its cold
+  clippy build. The desktop bundle size isn't in it: `desktop-bundle-size` is a warn-only gauge, so a bigger bundle
+  never stops a release. The same lane runs nightly in `slow-checks.yml`. What's in it and why:
+  `scripts/check/DETAILS.md` § Pre-release lane.
 - **Visual baselines are auto-refreshed (Docker required).** After the CHANGELOG/roadmap/version are finalized, the
   script runs `apps/website/scripts/update-visual-baselines.sh`, which re-shoots any stale website baseline in a pinned
   Playwright container and folds the result into the release commit. Docker must be running; a stopped Docker aborts the

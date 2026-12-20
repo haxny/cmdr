@@ -33,18 +33,45 @@ compiles and tests alone, `index-crate-isolation` keeps `tauri` out of it, and t
   range grammar.
 - `MediaField::parse` takes the exact name only (case matters, as in every placeholder).
 - `exif.taken` covers videos too: a phone's videos sit beside its photos.
+- `MediaFacts` also holds what no placeholder reads, for the agent's `inspect_file`
+  (`apps/desktop/src-tauri/src/tools/read/inspect/exif.rs` speaks them): `exposure_time`, `f_number`, and `focal_length`
+  as the camera's own rationals (`Ratio`, zero dropped), and `gps` as whole micro-degrees (`GpsPosition`, both
+  coordinates or none, signed by the `Ref`, a zero denominator or a value past the pole dropped). **Decision/Why**:
+  integers keep `MediaFacts` `Eq`, and six decimals is what the rationals carry (about 11 cm). Multi-Rename never reads
+  them: a new placeholder is a `MediaField`, the sheet's own vocabulary.
+
+## Dates in names (`name_date.rs`)
+
+`date_in_name` reads the date a camera, phone, or messaging app writes into a file name, for a caller that can read the
+name but not the bytes (the agent's archive photo dates). A digit run is read whole: eight digits are `YYYYMMDD` (then
+maybe `_` or `-` and six to nine digits, `HHMMSS` plus a phone's milliseconds: `IMG_20261128_143012`,
+`PXL_20261128_143012345`), fourteen are `YYYYMMDDHHMMSS`, anything else is no compact date (a 13-digit Unix-millisecond
+name is an id, not read). A dashed day is `YYYY-MM-DD`, then maybe ` `, `_`, `-`, `T`, or `at` and `HH.MM.SS` with `.`,
+`:`, or `-` (`2026-11-28 14.30.12`, macOS's `Screenshot 2026-11-28 at 14.30.12`). Years outside 1970–2100 are no date.
+**Decision/Why: a day is a `NameDate::Day`, never a midnight `Moment`.** WhatsApp's `IMG-20261128-WA0001` says the day
+only, and a midnight timestamp would claim a time nobody wrote. A day whose time doesn't parse is still that day.
+
+## Media kinds
+
+`media_kind` splits `is_media_name`'s list into `Photo`, `Video`, and `Audio` by `format_of` (Matroska's `.mka` is
+audio). The agent's archive photo dates take photos and videos and skip music.
 
 ## Which files are media
 
 `is_media_name` goes by extension, in any case; a leading dot belongs to the name, as in the mask.
 
-- Photos: jpg, jpeg, heic, heif, tif, tiff, png, webp, dng, cr2, cr3, nef, arw, orf, rw2, raf.
+- Photos and camera RAW: the formats `crates/cmdr-image-formats` marks `exif` (`is_photo_extension`). That table is the
+  one list of pictures every consumer reads; this crate keeps only audio and video (`AUDIO_VIDEO_EXTENSIONS`).
 - Audio: mp3, m4a, m4b, flac, ogg, oga, opus, wav, aif, aiff, ape, wv, mpc, aac.
 - Video: mp4, mov, m4v, 3gp, mkv, webm, mka.
 
-**Decision**: CR3 and RAF are in the list though `kamadak-exif` reads neither (ISOBMFF and Fuji containers). **Why**:
-leaving them out would make such a photo `NotMedia`, which the preview words as "no date taken", a quiet lie. In the
-list, `read_media` answers `NotSupported` without fetching a byte, and the row says it can't read the file.
+**Decision**: a RAW gets the table's `exif` only with a reader that answers it, and every name `is_media_name` counts
+has a reader in `format_of` (`every_media_extension_has_a_reader`, and
+`a_picture_reads_as_a_photo_exactly_when_the_format_table_says_its_exif_is_read`). **Why**: a name counted as media but
+unread would make the preview say "no date taken", a quiet lie. The TIFF-based ones (PEF, SRW, NRW, RWL, 3FR, FFF, SR2,
+SRF, GPR, ERF, DCR, KDC, MEF) needed nothing but the name: the TIFF walk already read them (verified on one raw.pixls.us
+sample each, 2026-12-16). Left out: CRW, MRW, X3F, and old compacts' `.raw` (their own containers, no reader), and IIQ
+and MOS (they parse, but the samples gave no date, so they're unproven).
 
 ## Errors through `Read`
 
@@ -66,11 +93,35 @@ container is broken is `Io` (the row says it can't read it); a refusal comes bac
     (`IHDR` size, `eXIf` block). WebP: RIFF chunks (`VP8X` canvas, `EXIF`, with or without `Exif\0\0`).
   - TIFF and TIFF-based RAW (DNG, CR2, NEF, ARW, ORF, RW2): the first 256 KiB as the block; a value pointing past it is
     skipped. ORF (`IIRO`, `IISR`, `MMOR`) and RW2 (`IIU\0`) differ from TIFF only in their magic, patched to `42`.
-  - HEIF/HEIC/AVIF: `kamadak-exif`'s `read_from_container`, whose ISOBMFF walk seeks.
+  - **Decision**: `read_media` gives an SR2 or MEF no size (by extension: `cmdr-image-formats`' `states_size`
+    capability); the date, camera, and the rest stay. **Why**: each states only a thumbnail's size. The DSC-R1 SR2 marks
+    IFD0 a preview but its EXIF `PixelXDimension` is the preview JPEG's 640×424; the Mamiya ZD MEF's IFD0 is a 144×192
+    RGB thumbnail with `NewSubfileType` 0. The full image sits only in a SubIFD, at the sensor's size with its border
+    (3984×2608 and 4016×5344), and a wrong size in a filename is worse than none. No content rule singles them out:
+    preferring the largest full-size IFD, or IFD0's SubIFDs over IFD0, turns ARW (ILCE-7M3: EXIF 6000×4000, SubIFD
+    6048×4024) and DNG (Leica M10's IFD0 is the raw, its SubIFDs previews) wrong (verified on one raw.pixls.us sample
+    per TIFF-based format, plus Sony A100, A700, and A7 III ARWs, a Pentax K-1 PEF, and a Leica M10 DNG, 2026-12-17).
+    `read_photo` (by content, for `inspect_file`, which shows no size) still reports the thumbnail's.
+  - Canon CR3 (ISOBMFF, major brand `crx `): `moov`'s Canon `uuid` box (`85c0b687-820f-11e0-8111-f4ce462b6a48`) holds
+    `CMT1` (IFD0: make, model, size) and `CMT2` (the EXIF IFD: date, lens, ISO) as separate TIFF blocks. Parsed apart,
+    `CMT2`'s tags come out under IFD0's context, so an EXIF tag is looked up by its number there. Header boxes only;
+    `mdat` is never read (one 64 KiB block on real files).
+  - Fuji RAF: the header's big-endian offsets (preview at byte 84, its directory at 92). The preview JPEG's `APP1` is
+    the EXIF, read by the JPEG walk; the size is the directory's cropped size (`0x0111`: height, width), since the
+    preview's frame and the size its EXIF states are the preview's (EXIF says 4416×2944 on every Fuji sampled). Three or
+    four 64 KiB blocks, the sensor data never.
+  - JPEG XL in its container (`JXL ` signature box): top-level box headers, past the codestream (`jxlc`, `jxlp`). `Exif`
+    holds a four-byte offset to the TIFF header, then the block. `cjxl` stores it Brotli-compressed as `brob` (its first
+    four bytes name the inner box) by default: all three camera JPEGs transcoded by cjxl 0.7 came out that way
+    (2026-12-16). Decoded with `brotli-decompressor`, the decoder `cmdr-archive` already ships, capped at 1 MiB out
+    (`MAX_JXL_EXIF`), so a bomb reads as no EXIF. A bare codestream (`FF 0A`) has nowhere to keep EXIF: a photo with no
+    fields. cjxl 0.7 drops EXIF when it re-encodes pixels (`-j 0`), so such files read empty too.
+  - HEIF/HEIC/AVIF: `kamadak-exif`'s `read_from_container`, whose ISOBMFF walk seeks. AVIF needed only its name
+    (verified on libavif's and nom-exif's EXIF samples and an avifenc'd camera JPEG, 2026-12-16).
   - Fields: `taken` from `DateTimeOriginal`, then `DateTimeDigitized`, then `DateTime`, the camera's wall time as
     written; blank or impossible dates are absent. `focal` rounds `FocalLength`; `orientation` only 1–8; zero ISO or
     size is absent. Size: the container's own (frame header, `IHDR`, `VP8X`) first, then `PixelXDimension`, then IFD0's
-    `ImageWidth` unless `NewSubfileType` marks IFD0 a preview.
+    `ImageWidth` unless `NewSubfileType` marks IFD0 a preview; none for an SR2 or MEF (above).
   - **Decision**: not `read_from_container` for JPEG, PNG, WebP, or TIFF. **Why**: it reads a JPEG's scan, a PNG's
     `IDAT`s, and a whole TIFF through to find the block (kamadak-exif 0.6.1 `jpeg.rs`, `png.rs`, `reader.rs`), so a
     photo without EXIF or any RAW would spend its whole 4 MiB budget and read as `TooLarge`.
@@ -153,7 +204,10 @@ and EBML boxes byte by byte). The `testing` feature publishes it, the way `cmdr-
 Multi-Rename test (`apps/desktop/src-tauri/src/multi_rename/media_real_test.rs`) writes real files the same way; only
 dev-dependencies turn it on.
 
-## Overlap with the agent's EXIF reader
+## The agent reads EXIF through this crate too
 
-`apps/desktop/src-tauri/src/tools/read/inspect/exif.rs` also reads EXIF, but shapes model-facing strings (`1/250 s`);
-this crate answers typed values. They stay separate for now.
+`apps/desktop/src-tauri/src/tools/read/inspect/exif.rs` calls `read_photo` (by content, so a name-less temp reads) and
+only SHAPES the model-facing strings (`1/250 s`, through `kamadak-exif`'s own display of a rebuilt field).
+**Decision/Why (#1924)**: one EXIF reader, so "date taken" means the same thing to Multi-Rename and to the agent, and
+the agent gets the walks that never read pixels, which a bounded prefix of a photo inside an archive needs (a prefix is
+a file that ends early: what lies past it is not found).

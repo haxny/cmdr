@@ -65,6 +65,7 @@ vi.mock('#lib/logging/logger.js', async () => {
 })
 
 import { createFileOperationCommands } from './file-operation-commands'
+import { createPendingPressKeys } from './pending-press-keys'
 import {
   spies,
   buildAccess,
@@ -79,7 +80,11 @@ import {
 const { addToast: addToastSpy, getSnapshot: getSnapshotSpy, trashRoutingForPaths: trashRoutingSpy } = spies
 
 function create(access: ReturnType<typeof buildAccess>, dialogs: DialogsStub) {
-  return createFileOperationCommands(access, dialogs as unknown as Parameters<typeof createFileOperationCommands>[1])
+  return createFileOperationCommands(
+    access,
+    dialogs as unknown as Parameters<typeof createFileOperationCommands>[1],
+    createPendingPressKeys(),
+  )
 }
 
 beforeEach(() => {
@@ -414,10 +419,14 @@ describe('openDeleteDialog on a search-results pane', () => {
     expect(dialogs.showDeleteConfirmation).toHaveBeenCalledTimes(1)
     expect(dialogs.showDeleteConfirmation.mock.calls[0][0]).toMatchObject({
       sourcePaths: ['/real/a.txt', '/real/c.txt'],
-      sourceItems: [
-        { name: 'a.txt', size: 1, isDirectory: false },
-        { name: 'c.txt', size: 3, isDirectory: false },
-      ],
+      items: {
+        preview: [
+          { name: 'a.txt', size: 1, isDirectory: false },
+          { name: 'c.txt', size: 3, isDirectory: false },
+        ],
+        fileCount: 2,
+        folderCount: 0,
+      },
       isFromCursor: false,
     })
   })

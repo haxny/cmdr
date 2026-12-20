@@ -47,6 +47,30 @@
   "@main.dockPinNudge.notAdded": {
     "sourceHash": "0b863ad"
   },
+  "main.functionKeysNudge.title": "¿Usar F1, F2 y las demás como teclas de función de verdad en Cmdr?",
+  "@main.functionKeysNudge.title": {
+    "sourceHash": "e8a33ec"
+  },
+  "main.functionKeysNudge.body": "Ahora mismo cambian el brillo y el volumen, a menos que mantengas pulsada la tecla Fn. Cmdr las usa mucho, así que puede convertirlas en teclas de función mientras estás en Cmdr y dejarlas como estaban cuando cambies a otra app.",
+  "@main.functionKeysNudge.body": {
+    "sourceHash": "6f15c38"
+  },
+  "main.functionKeysNudge.note": "Mantén pulsada la tecla Fn en Cmdr para el brillo y el volumen. Puedes cambiarlo cuando quieras en Ajustes › Atajos de teclado.",
+  "@main.functionKeysNudge.note": {
+    "sourceHash": "979bb48"
+  },
+  "main.functionKeysNudge.decline": "No, gracias",
+  "@main.functionKeysNudge.decline": {
+    "sourceHash": "e1a0936"
+  },
+  "main.functionKeysNudge.accept": "Sí, usar teclas de función",
+  "@main.functionKeysNudge.accept": {
+    "sourceHash": "ce19969"
+  },
+  "main.functionKeysNudge.accepted": "Hecho. Tus teclas de función funcionan como tales mientras estás en Cmdr.",
+  "@main.functionKeysNudge.accepted": {
+    "sourceHash": "c65d152"
+  },
   "main.revealNudge.title": "¿Abrir “Mostrar en el Finder” en Cmdr?",
   "@main.revealNudge.title": {
     "sourceHash": "45a5b47"

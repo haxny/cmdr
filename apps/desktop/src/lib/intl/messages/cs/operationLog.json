@@ -99,6 +99,10 @@
   "@operationLog.tree.statusTagsRestored": {
     "sourceHash": "062e231"
   },
+  "operationLog.tree.statusAttributesRestored": "Atributy obnoveny",
+  "@operationLog.tree.statusAttributesRestored": {
+    "sourceHash": "4eaabad"
+  },
   "operationLog.tree.statusSkipped": "Přeskočeno",
   "@operationLog.tree.statusSkipped": {
     "sourceHash": "12698ce"
@@ -287,6 +291,10 @@
   "@operationLog.summary.tag": {
     "sourceHash": "6409218"
   },
+  "operationLog.summary.attributes": "{count, plural, one {Změněny atributy u {countText} položky} few {Změněny atributy u {countText} položek} many {Změněny atributy u {countText} položky} other {Změněny atributy u {countText} položek}}",
+  "@operationLog.summary.attributes": {
+    "sourceHash": "51fcd4f"
+  },
   "operationLog.summary.archiveEdit": "Upraven archiv",
   "@operationLog.summary.archiveEdit": {
     "sourceHash": "a1bbfcb"
@@ -392,6 +400,10 @@
   "@operationLog.rollback.rollbackableNoticeTagsBack": {
     "sourceHash": "d45b11b"
   },
+  "operationLog.rollback.rollbackableNoticeAttributesBack": "Vrácením změn se vybraným položkám vrátí atributy, které měly dřív.",
+  "@operationLog.rollback.rollbackableNoticeAttributesBack": {
+    "sourceHash": "33292dc"
+  },
   "operationLog.rollback.refusalAlreadyRollingBack": "U této operace se změny už vracejí. Průběh uvidíš ve frontě operací.",
   "@operationLog.rollback.refusalAlreadyRollingBack": {
     "sourceHash": "282a49a"
@@ -431,6 +443,10 @@
   "operationLog.rollback.refusalStagedConflictResolved": "Tento přesun narazil na název, který už byl obsazený, a zeptal se, co s tím. Tahle odpověď je teď součástí výsledku, takže jednoznačná cesta zpět neexistuje.",
   "@operationLog.rollback.refusalStagedConflictResolved": {
     "sourceHash": "03ddd6e"
+  },
+  "operationLog.rollback.refusalTrashLocationUnknown": "{platform, select, windows {Systém Windows nesdělil, kde v koši tyto položky skončily, takže je Cmdr nemůže vrátit zpět. Z koše je ale můžete obnovit sami.} other {Systém nesdělil, kde v koši tyto položky skončily, takže je Cmdr nemůže vrátit zpět. Z koše je ale můžete obnovit sami.}}",
+  "@operationLog.rollback.refusalTrashLocationUnknown": {
+    "sourceHash": "aaeec90"
   },
   "operationLog.rollback.refusalVolumeUnavailable": "Připoj disk, který tato operace používala, a zkus to znovu.",
   "@operationLog.rollback.refusalVolumeUnavailable": {

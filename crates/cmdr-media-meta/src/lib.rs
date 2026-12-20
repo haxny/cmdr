@@ -22,6 +22,7 @@ mod clock;
 mod ebml;
 mod holes;
 mod isobmff;
+mod name_date;
 mod native;
 mod photo;
 mod read;
@@ -34,6 +35,10 @@ mod ebml_test;
 mod holes_test;
 #[cfg(test)]
 mod isobmff_test;
+#[cfg(test)]
+mod name_date_test;
+#[cfg(test)]
+mod photo_sniff_test;
 #[cfg(test)]
 mod photo_test;
 #[cfg(test)]
@@ -48,6 +53,11 @@ pub mod test_fixtures;
 #[cfg(test)]
 mod types_test;
 
-pub use read::{read_media, read_media_from};
+pub use name_date::{NameDate, date_in_name};
+pub use photo::read_photo;
+pub use photo::sniff::{PHOTO_HEAD_LEN, photo_mime};
+pub use read::{MediaKind, media_kind, read_media, read_media_from};
 pub use source::{BlockReader, ByteSource, MAX_FETCHED_BYTES_PER_FILE, VolumeByteSource};
-pub use types::{FieldKind, MediaFacts, MediaField, MediaSource, MediaValue, ReadError, is_media_name};
+pub use types::{
+    FieldKind, GpsPosition, MediaFacts, MediaField, MediaSource, MediaValue, Ratio, ReadError, is_media_name,
+};

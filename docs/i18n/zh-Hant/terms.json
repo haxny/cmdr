@@ -1270,7 +1270,10 @@
     "chosen": "下載",
     "confidence": "high",
     "forms": "the Downloads folder → 下載項目",
-    "sources": "AP-TW (12), AP-HK (11)"
+    "sources": "AP-TW (12), AP-HK (11)",
+    "exceptions": {
+      "fileExplorer.dragOut.downloading": "The items come from a phone or a network server, not the internet: that is the fetch concept (取得), and a USB phone is not a download."
+    }
   },
   "drag": {
     "accept": ["拖", "拖曳", "放開"],
@@ -1460,7 +1463,8 @@
     ],
     "chosen": "解壓縮",
     "confidence": "high",
-    "sources": "MS, TC, DC"
+    "sources": "MS, TC, DC",
+    "note": "Aria pair: `ui.loadingIcon.unpackingArchiveAria` (正在解壓縮封存檔) is the text of `ui.loadingIcon.unpackingArchive` before its colon; reword both together."
   },
   "failed": {
     "accept": ["未完成", "沒有通過", "不行", "連不成"],
@@ -4069,7 +4073,7 @@
     "chosen": "跟隨",
     "confidence": "high",
     "forms": "the mode → 跟隨模式; status-bar hint → {key} 跟隨",
-    "sources": "catalog viewer.toolbar.tail.label / .ariaLabel (跟隨模式); no pile source renders tail -f (TC/DC/AP silent)"
+    "sources": "catalog viewer.toolbar.tail.label and viewer.statusBar.hint.tail; no pile source renders tail -f (TC/DC/AP silent)"
   },
   "tag": {
     "avoid": [
@@ -5150,5 +5154,11 @@
     ],
     "sources": "dark-mode ruling 深色模式 / 淺色模式 (MS zh-Hant TBX); mirrors zh 浅色或深色模式 and the fr/es/hu/ru/sv/nl/uk/vi split from theme",
     "note": "Names both modes so it reads apart from the 主題 picker in the same card."
+  },
+  "cloud": {
+    "chosen": "雲端",
+    "confidence": "high",
+    "forms": "in the cloud → 在雲端 / 存放在雲端; from the cloud → 從雲端",
+    "sources": "macOS zh-TW Finder (在雲端儲存, 雲端儲存空間, 雲端服務); Microsoft TBX 雲端; Dolphin 雲端"
   }
 }

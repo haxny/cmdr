@@ -78,13 +78,18 @@ that isn't there. `superseded` keeps it: the newer request answers for the panel
 
 A file inside a zip opened as a folder (or a blob in a repo's `.git` trees), and a file on a volume whose paths aren't
 OS-visible (a phone over MTP or ADB; an SFTP, S3, or WebDAV server; NFS where not OS-mounted), has no file of its own,
-so `apps/desktop/src-tauri/src/quick_look/platform/macos/preview_target.rs` copies it out through the viewer's
-`materialize_cancellable` (`file_viewer/materialize.rs`, the same pull F3 and `inspect_file` take) and hands the panel
-the copy. Decisions:
+so `apps/desktop/src-tauri/src/quick_look/platform/macos/preview_target.rs` copies it out through the kept copies F3
+shares (`SharedCopies::copy_out`, `apps/desktop/src-tauri/src/file_viewer/DETAILS.md` § "Kept copies": the same locate, stat, and stream F3 and
+`inspect_file` take) and hands the panel the copy. Decisions:
 
 - **The viewer's temp family, reaper, and cleanup**: the copy is a `PreviewTemp` in `.cmdr-viewer-*`, held by the
-  controller (`hold_copy`) while the panel shows it, dropped (and removed) on the next show or on close
-  (`mark_closed`), and reaped at startup after a crash. No second temp lifecycle.
+  controller (`hold_copy`, a lease on the kept copy) while the panel shows it, let go on the next show or on close
+  (`mark_closed`), and reaped at startup after a crash. No second temp family.
+- **Kept two minutes for going back, shared with F3** (`apps/desktop/src-tauri/src/file_viewer/copy_cache.rs`, canonical in
+  `apps/desktop/src-tauri/src/file_viewer/DETAILS.md` § "Kept copies"): letting go of a copy starts its two minutes, a copy on screen never
+  expires, and going back to a file (or F3 on it, or Quick Look on a file F3 just showed) skips the pull while its
+  `SourceStamp` matches. The panel's main-thread ticket check still gates a hit, and Quick Look's own (lower) limit
+  still refuses a big file F3 kept: `copy_out` checks the caller's limit before the cache.
 - **Its own size limit, 50 MB by default** (`apps/desktop/src-tauri/src/quick_look/platform/macos/size_limit.rs`, decimal MB, `advanced.quickLookSizeLimitMb`), far under
   the viewer's 256 MiB: cursor-follow previews whatever the cursor rests on, and a person waits on F3 but not on a
   cursor move. Refused from the declared size (an archive's central directory, a phone's or server's stat) before a
@@ -108,9 +113,11 @@ the copy. Decisions:
 - **The copy-out reads the app path** (`resolve_preview_target` takes `&AppPath`), as F3 does, so a phone's or
   server's path (`mtp://…`), which has no native form, needs none. Only a file the OS opens where it is crosses
   (`to_native`, in `decide`), once, for the panel's NSURL.
-- **The frontend debounces harder for a copy-out** (300 ms against 100 ms, `quick-look-follow.svelte.ts`, keyed on
-  `rowHasFileOnThisMac`), so stepping through a zip or a phone's folder asks for the file the cursor rests on, not
-  every one it passes.
+- **The frontend debounces harder on a phone or server** (300 ms against 100 ms, `quick-look-follow.svelte.ts`,
+  keyed on `rowIsOnPhoneOrServer`), so stepping through a phone's folder asks for the file the cursor rests on, not
+  every one it passes: a superseded pull stops only at its next chunk, and an MTP chunk is up to 8 MiB. A file inside
+  an archive keeps the normal 100 ms: a superseded zip pull stops within one 128 KiB chunk, and key repeat (~83 ms at
+  macOS's default rate) beats 100 ms, so a held arrow still pulls nothing on the way.
 
 ## Coexistence with NSOpenPanel
 
@@ -160,4 +167,4 @@ The state-machine refactor in step 1 is the load-bearing one; the IPC and fronte
 
 External: `objc2`, `objc2-app-kit`, `objc2-foundation`, `objc2-quick-look-ui` (all macOS-only). Internal:
 `tauri::AppHandle`, `crate::file_system::volume::manager::get_volume_manager` (the volume gate in `preview_target`),
-`crate::file_viewer::materialize` (a copied-out file's temp copy).
+`crate::file_viewer::copy_cache` (a copied-out file's kept copy, shared with F3).

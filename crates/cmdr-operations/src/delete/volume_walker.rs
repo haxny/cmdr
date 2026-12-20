@@ -20,7 +20,7 @@ use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::{EntryKind, Volume};
 
 /// Counts each top-level source's entries down as the delete removes them, so
-/// `write-source-item-done` fires once per source, after its LAST entry (a
+/// `source_item_done` fires once per source, after its LAST entry (a
 /// folder's own, which goes after its files). The local walker's
 /// `SourceItemTracker` does the same over its flat file list; this one keys on
 /// the scan's entries, which include the folders.
@@ -714,6 +714,7 @@ pub(super) async fn delete_volume_files_with_progress_probed(
         durability_unconfirmed: None,
         locked_kept: None,
         already_gone: None,
+        attribute_skips: None,
     });
 
     Ok(())

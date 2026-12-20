@@ -767,16 +767,28 @@
   "@errors.listing.archiveUnreadable.suggestion": {
     "sourceHash": "67b7e70"
   },
-  "errors.listing.nestedArchive.title": "Cmdr поки не вміє відкривати архіви всередині архівів",
+  "errors.listing.nestedArchive.title": "Цей архів вкладено надто глибоко",
   "@errors.listing.nestedArchive.title": {
-    "sourceHash": "7ede157"
+    "sourceHash": "559e562"
   },
-  "errors.listing.nestedArchive.explanation": "Цей файл запаковано в інший архів. Cmdr відкриває архіви, що лежать на диску або сервері, а відкривати архіви всередині інших архівів поки що лише в планах.",
+  "errors.listing.nestedArchive.explanation": "Цей файл запаковано в кілька інших архівів. Cmdr відкриває архіви з вкладеністю до чотирьох рівнів, а цей лежить глибше.",
   "@errors.listing.nestedArchive.explanation": {
-    "sourceHash": "e838896"
+    "sourceHash": "e2a90a4"
   },
   "errors.listing.nestedArchive.suggestion": "Скопіюйте його з цього архіву в папку, а тоді відкрийте копію.",
   "@errors.listing.nestedArchive.suggestion": {
+    "sourceHash": "11d55a6"
+  },
+  "errors.listing.nestedArchiveTooLarge.title": "Цей архів завеликий, щоб відкрити його тут",
+  "@errors.listing.nestedArchiveTooLarge.title": {
+    "sourceHash": "fa7fea1"
+  },
+  "errors.listing.nestedArchiveTooLarge.explanation": "Його запаковано в інший архів, тому Cmdr розпаковує його, перш ніж показати вміст, а він більший за місце, яке Cmdr відводить для цього на вашому диску.",
+  "@errors.listing.nestedArchiveTooLarge.explanation": {
+    "sourceHash": "0d28b93"
+  },
+  "errors.listing.nestedArchiveTooLarge.suggestion": "Скопіюйте його з цього архіву в папку, а тоді відкрийте копію.",
+  "@errors.listing.nestedArchiveTooLarge.suggestion": {
     "sourceHash": "11d55a6"
   },
   "errors.listing.missingArchivePart.title": "Бракує частини цього архіву",
@@ -1769,6 +1781,26 @@
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": {
     "sourceHash": "d582f73"
   },
+  "errors.write.trashRefused.message.cloudDriveRefused": "{count, plural, one {Ваше хмарне сховище не дозволило Cmdr перемістити # елемент у Смітник.} few {Ваше хмарне сховище не дозволило Cmdr перемістити # елементи у Смітник.} many {Ваше хмарне сховище не дозволило Cmdr перемістити # елементів у Смітник.} other {Ваше хмарне сховище не дозволило Cmdr перемістити # елемента у Смітник.}}",
+  "@errors.write.trashRefused.message.cloudDriveRefused": {
+    "sourceHash": "97cb345"
+  },
+  "errors.write.trashRefused.message.finderNotAllowed": "{count, plural, one {Cmdr не дозволено просити Finder перемістити # елемент у Смітник.} few {Cmdr не дозволено просити Finder перемістити # елементи у Смітник.} many {Cmdr не дозволено просити Finder перемістити # елементів у Смітник.} other {Cmdr не дозволено просити Finder перемістити # елемента у Смітник.}}",
+  "@errors.write.trashRefused.message.finderNotAllowed": {
+    "sourceHash": "a4b5e7e"
+  },
+  "errors.write.trashRefused.suggestion.cloudDriveRefusedWithKey": "Деякі хмарні сховища, як-от OneDrive, дозволяють переміщати файл у Смітник лише програмі, яка його створила. Ви також можете видалити ці елементи остаточно, натиснувши {deletePermanentlyKey}: хмарне сховище якийсь час зберігає видалені файли, тож їх ще можна повернути.",
+  "@errors.write.trashRefused.suggestion.cloudDriveRefusedWithKey": {
+    "sourceHash": "2a80a9b"
+  },
+  "errors.write.trashRefused.suggestion.cloudDriveRefusedWithoutKey": "Деякі хмарні сховища, як-от OneDrive, дозволяють переміщати файл у Смітник лише програмі, яка його створила. Ви також можете видалити ці елементи командою «Видалити остаточно»: хмарне сховище якийсь час зберігає видалені файли, тож їх ще можна повернути.",
+  "@errors.write.trashRefused.suggestion.cloudDriveRefusedWithoutKey": {
+    "sourceHash": "e77a4b1"
+  },
+  "errors.write.trashRefused.suggestion.finderNotAllowed": "Щоб Cmdr міг звертатися до Finder, увімкніть Finder під Cmdr тут: «Системні параметри > Приватність і безпека > Автоматизація».",
+  "@errors.write.trashRefused.suggestion.finderNotAllowed": {
+    "sourceHash": "b4a3df7"
+  },
   "errors.write.trashRefused.suggestion.inUse": "Закрийте їх у цій програмі, а тоді спробуйте ще раз.",
   "@errors.write.trashRefused.suggestion.inUse": {
     "sourceHash": "5254176"
@@ -2473,9 +2505,13 @@
   "@errors.volume.archiveDamaged": {
     "sourceHash": "a7de585"
   },
-  "errors.volume.nestedArchive": "«{path}» — архів усередині іншого архіву, а такі архіви Cmdr поки не вміє відкривати.",
+  "errors.volume.nestedArchive": "Архів «{path}» вкладено в забагато архівів, тому Cmdr не може його відкрити.",
   "@errors.volume.nestedArchive": {
-    "sourceHash": "d648960"
+    "sourceHash": "6e0afb0"
+  },
+  "errors.volume.nestedArchiveTooLarge": "Архів «{path}» завеликий, щоб відкрити його всередині іншого архіву. Спершу скопіюйте його звідти, а тоді спробуйте ще раз.",
+  "@errors.volume.nestedArchiveTooLarge": {
+    "sourceHash": "71903bb"
   },
   "errors.volume.notADirectory": "За шляхом «{path}» є файл, а там має бути папка.",
   "@errors.volume.notADirectory": {

@@ -45,6 +45,7 @@ use std::thread;
 
 use rusqlite::Connection;
 
+use super::store::attributes_codec;
 use super::store::{
     OperationLogStoreError, build_tree_item_indexes, fold_name, intern_child_dir, intern_dir, open_write_connection,
 };
@@ -57,6 +58,7 @@ use super::types::{
 };
 use cmdr_fs::entry::TagsChange;
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::metadata::AttributesChange;
 use cmdr_fs::volume::NodeIdentity;
 
 /// Bounded channel capacity. Large enough that a burst of per-item records never
@@ -127,6 +129,9 @@ pub struct JournalItem {
     pub dest_identity: Option<NodeIdentity>,
     /// The file's Finder-tags value before and after, for a tag write's row only.
     pub tags: Option<TagsChange>,
+    /// The item's attribute values before and the ones the write LEFT (its re-read), for
+    /// an attributes change's row only.
+    pub attributes: Option<AttributesChange>,
 }
 
 /// The terminal update at finalize. The capture layer computes the
@@ -137,7 +142,7 @@ pub struct JournalItem {
 #[derive(Debug, Clone)]
 pub struct FinalizeOperation {
     /// The operation to finalize.
-    pub op_id: String,
+    pub op_id: OperationId,
     /// How it ended.
     pub execution_status: ExecutionStatus,
     /// Whether it can be rolled back, as the capture layer computed it.
@@ -320,7 +325,7 @@ impl OperationLogWriter {
     /// Record a batch of items for an open operation. Coalesced into one
     /// transaction; a per-row DB error logs and drops that row (never fails the
     /// caller). Blocks briefly under backpressure.
-    pub fn record_items(&self, op_id: &str, items: Vec<JournalItem>) -> Result<(), OperationLogStoreError> {
+    pub fn record_items(&self, op_id: &OperationId, items: Vec<JournalItem>) -> Result<(), OperationLogStoreError> {
         self.send(WriteMessage::RecordItems {
             op_id: op_id.to_string(),
             items,
@@ -346,7 +351,7 @@ impl OperationLogWriter {
     /// the original op when the inverse finalizes.
     pub fn set_rollback_state(
         &self,
-        op_id: &str,
+        op_id: &OperationId,
         state: RollbackState,
         reason: Option<NotRollbackableReason>,
     ) -> Result<(), OperationLogStoreError> {
@@ -364,7 +369,11 @@ impl OperationLogWriter {
     /// gate read), as one compare-and-set on the writer thread. `Ok(true)` means
     /// this call claimed it; `Ok(false)` means another dispatch (or a state change)
     /// got there first, so the caller refuses instead of running a second reversal.
-    pub(crate) fn claim_rollback(&self, op_id: &str, from: RollbackState) -> Result<bool, OperationLogStoreError> {
+    pub(crate) fn claim_rollback(
+        &self,
+        op_id: &OperationId,
+        from: RollbackState,
+    ) -> Result<bool, OperationLogStoreError> {
         let (tx, rx) = mpsc::channel();
         self.send(WriteMessage::ClaimRollback {
             op_id: op_id.to_string(),
@@ -380,7 +389,7 @@ impl OperationLogWriter {
     /// reply (a barrier).
     pub(crate) fn set_item_outcomes(
         &self,
-        op_id: &str,
+        op_id: &OperationId,
         updates: Vec<ItemOutcomeUpdate>,
     ) -> Result<(), OperationLogStoreError> {
         let (tx, rx) = mpsc::channel();
@@ -398,7 +407,7 @@ impl OperationLogWriter {
     /// has ended. Blocks for the reply (a barrier).
     pub(crate) fn end_interrupted(
         &self,
-        op_id: &str,
+        op_id: &OperationId,
         eligibility: Option<(RollbackState, Option<NotRollbackableReason>)>,
     ) -> Result<(), OperationLogStoreError> {
         let (tx, rx) = mpsc::channel();
@@ -658,8 +667,8 @@ fn insert_one_item(
         "INSERT INTO operation_items
             (op_id, seq, entry_type, row_role, source_dir_id, source_name, source_name_folded,
              dest_dir_id, dest_name, dest_name_folded, size, mtime, outcome, overwrote,
-             dest_inode, dest_birth_ns, tags_before, tags_after, self_dir_id)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)",
+             dest_inode, dest_birth_ns, tags_before, tags_after, self_dir_id, attrs_before, attrs_after)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21)",
         rusqlite::params![
             op_id,
             item.seq,
@@ -680,6 +689,8 @@ fn insert_one_item(
             item.tags.as_ref().map(|tags| tags.before.as_slice()),
             item.tags.as_ref().map(|tags| tags.after.as_slice()),
             self_dir_id,
+            item.attributes.map(|change| attributes_codec::encode(&change.before)),
+            item.attributes.map(|change| attributes_codec::encode(&change.after)),
         ],
     )?;
     Ok(RowFacts {

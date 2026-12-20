@@ -98,6 +98,7 @@ describe('operationSummary', () => {
     expect(summaryOf('copy', null, 1)).toBe('Copied 1 item')
     expect(summaryOf('delete', null, 1_234)).toBe('Deleted 1,234 items')
     expect(summaryOf('tag', null, 1)).toBe('Changed the tags on 1 item')
+    expect(summaryOf('attributes', null, 1_234)).toBe('Changed the attributes of 1,234 items')
   })
 
   it('covers every OpKind (no unmapped kind)', () => {
@@ -111,6 +112,7 @@ describe('operationSummary', () => {
       'createFile',
       'archiveEdit',
       'tag',
+      'attributes',
     ]
     for (const kind of kinds) expect(summaryOf(kind, null, 2)).toBeTruthy()
     const subkinds: ArchiveSubkind[] = ['compress', 'edit', 'extract']
@@ -220,6 +222,10 @@ describe('rollbackRefusalNotice', () => {
         'stagedConflictResolved',
         'This move ran into a name that was already taken and asked what to do about it. That answer is part of the result now, so there’s no single way back.',
       ],
+      [
+        'trashLocationUnknown',
+        'The system didn’t say where in the trash these items went, so Cmdr can’t put them back. You can still restore them from the trash yourself.',
+      ],
     ]
     for (const [reason, notice] of cases) {
       expect(tString(rollbackRefusalNotice({ kind: 'notRollbackable', detail: reason }))).toBe(notice)
@@ -235,6 +241,7 @@ describe('rollbackRefusalNotice', () => {
       'journalIncomplete',
       'directoryMerge',
       'stagedConflictResolved',
+      'trashLocationUnknown',
     ]
     for (const reason of reasons) {
       const sentence = tString(rollbackRefusalNotice({ kind: 'notRollbackable', detail: reason })).toLowerCase()
@@ -363,6 +370,7 @@ describe('rowStandingNotice', () => {
       ['trash', 'Rolling back moves the selected items back where they came from.'],
       ['rename', 'Rolling back gives the selected items their old names back.'],
       ['tag', 'Rolling back gives the selected items the tags they had before.'],
+      ['attributes', 'Rolling back gives the selected items the attributes they had before.'],
     ]
     for (const [kind, sentence] of cases) {
       expect(tString(rowStandingNotice('rollbackable', null, kind) as MessageKey)).toBe(sentence)

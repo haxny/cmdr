@@ -11,7 +11,6 @@ import {
 import { forwardIpc, listenEvent, throwIpcError } from './ipc-types'
 import type {
   ScanPreviewStartResult,
-  ScanPreviewTotals,
   WriteOperationConfig,
   WriteOperationError,
   WriteOperationStartResult,
@@ -41,7 +40,7 @@ import type {
   WriteErrorEvent,
   WriteProgressEvent,
   WriteSettledEvent,
-  WriteSourceItemDoneEvent,
+  WriteSourceItemsDoneEvent,
 } from '#lib/ipc/bindings.js'
 
 export type { Event, UnlistenFn }
@@ -61,7 +60,7 @@ export type {
   WriteOperationStartResult,
   WriteProgressEvent,
   WriteSettledEvent,
-  WriteSourceItemDoneEvent,
+  WriteSourceItemsDoneEvent,
   ConflictId,
   ConflictInfo,
   ConflictResolutionOutcome,
@@ -75,7 +74,6 @@ export type {
   ScanPreviewCompleteEvent,
   ScanPreviewErrorEvent,
   ScanPreviewCancelledEvent,
-  ScanPreviewTotals,
   CompressedSizeEstimate,
 }
 
@@ -92,7 +90,10 @@ export type {
  * instead: nothing was walked and no preview exists.
  * `osJunkFiles` is what the transfer will leave out, so the totals match what it writes; a
  * delete passes nothing. */
+/** `previewId` is the caller's own (`crypto.randomUUID()`): it can free the preview by id before
+ *  this answers, and a cancel that beats the start makes the backend walk nothing. */
 export async function startScanPreview(
+  previewId: string,
   sources: string[],
   purpose: ScanPreviewPurpose,
   progressIntervalMs?: number,
@@ -100,6 +101,7 @@ export async function startScanPreview(
   osJunkFiles?: OsJunkFiles,
 ): Promise<ScanPreviewStart> {
   const res = await commands.startScanPreview(
+    previewId,
     sources,
     sourceVolumeId ?? null,
     progressIntervalMs ?? null,
@@ -113,11 +115,6 @@ export async function startScanPreview(
 export type ScanPreviewStart = ScanPreviewStartResult | { refusal: ScanPreviewRefusal }
 
 export const cancelScanPreview = forwardIpc(() => commands.cancelScanPreview)
-
-/** Returns the cached scan-preview totals if the scan has completed; `null` otherwise.
- * Used to recover FE display state when scan events fire before listeners attach
- * (the watcher-backed oracle can finish in ~5 ms, beating the FE round-trip). */
-export const checkScanPreviewStatus = forwardIpc(() => commands.checkScanPreviewStatus)
 
 export const onScanPreviewProgress = listenEvent(() => events.scanPreviewProgress)
 
@@ -190,6 +187,20 @@ export async function checkHomeFolderGuard(
   }
 }
 
+/** Whether a move within the local disk renames in place: the folders holding the
+ *  sources (`sourceFolders`, one per distinct parent, never every source) on the
+ *  destination's filesystem. The Move dialog skips its scan preview on a yes, since the
+ *  rename engine never reads one. A hint, not the engine's choice, and any doubt (a
+ *  throw included) answers `false`, which keeps the scan. The rule is Rust's
+ *  (`crates/cmdr-operations/src/rename_probe.rs`). */
+export async function localMoveIsRename(sourceFolders: string[], destination: string): Promise<boolean> {
+  try {
+    return await commands.localMoveIsRename(sourceFolders, destination)
+  } catch {
+    return false
+  }
+}
+
 export const cancelWriteOperation = forwardIpc(() => commands.cancelWriteOperation)
 
 // ❌ There is deliberately NO wrapper for the cancel-every-operation command.
@@ -257,4 +268,4 @@ export const onWriteConflict = listenEvent(() => events.writeConflict)
 export const onWriteConflictResolved = listenEvent(() => events.writeConflictResolved)
 
 /** Emitted as each top-level source item finishes, for gradual deselection. */
-export const onWriteSourceItemDone = listenEvent(() => events.writeSourceItemDone)
+export const onWriteSourceItemsDone = listenEvent(() => events.writeSourceItemsDone)

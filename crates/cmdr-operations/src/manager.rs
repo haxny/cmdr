@@ -592,13 +592,15 @@ impl OperationManager {
     /// `op.await` guarantees that on drop/unwind; the happy path frees explicitly
     /// then disarms it.
     ///
-    /// No `WriteOperationState` is inserted (instant ops have no
-    /// intent/pause/conflict oneshot). Consequence: `cancel_operation` on an
-    /// instant op is a safe no-op (`cancel_if_queued` is false for a Running op,
-    /// then `cancel_write_operation` finds no state).
+    /// `state` is registered for the op's duration, beside its record: an
+    /// instant op's one volume call waits out a share that drops under it
+    /// (`instant_outage.rs`) with it, so the queue row's Cancel and Pause, and
+    /// the quit's stop, reach that wait. Outside a wait nothing reads it: a
+    /// Cancel can't call back a syscall already sent.
     pub(crate) async fn run_instant<T>(
         self: &Arc<Self>,
         descriptor: OperationDescriptor,
+        state: Arc<WriteOperationState>,
         op: impl Future<Output = T>,
     ) -> T {
         let operation_id = descriptor.operation_id.clone();
@@ -626,6 +628,8 @@ impl OperationManager {
             );
             inner.order.push(operation_id.clone());
         }
+        // Forgotten with the record (`free_and_remove`), whichever way the op ends.
+        self.registry.insert(operation_id.clone(), state);
         self.status.register(operation_id.as_str(), op_type, volume_ids);
         self.emit_changed();
         log::info!(target: "op_manager", "run instant op={operation_id}");
@@ -1022,7 +1026,7 @@ impl OperationManager {
         // is released. A retained failure has neither left, so its row keeps
         // `None` for both.
         for row in rows.iter_mut().filter(|row| row.status != LifecycleStatus::Failed) {
-            if let Some(state) = self.registry.get(&OperationId::from(row.operation_id.as_str())) {
+            if let Some(state) = self.registry.get(&OperationId::from_wire(row.operation_id.as_str())) {
                 row.conflict_policy = state.conflict_policy.current();
             }
             row.started_at = self.status.snapshot(&row.operation_id, None).map(|s| s.started_at);

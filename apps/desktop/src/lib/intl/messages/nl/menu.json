@@ -513,6 +513,10 @@
   "@menu.context.browseInside": {
     "sourceHash": "b6bbb73"
   },
+  "menu.context.openInNewTab": "Open in nieuw tabblad",
+  "@menu.context.openInNewTab": {
+    "sourceHash": "e0af5c0"
+  },
   "menu.context.openInDefaultApp": "Open in standaardapp",
   "@menu.context.openInDefaultApp": {
     "sourceHash": "9e0b4d6"
@@ -617,6 +621,18 @@
   "menu.context.openWithOther": "Andere…",
   "@menu.context.openWithOther": {
     "sourceHash": "1e37529"
+  },
+  "menu.context.openWithPanelTitle": "Kies app",
+  "@menu.context.openWithPanelTitle": {
+    "sourceHash": "8b9b4f5"
+  },
+  "menu.context.openWithPanelMessageFiles": "Kies een app om de geselecteerde bestanden mee te openen",
+  "@menu.context.openWithPanelMessageFiles": {
+    "sourceHash": "5d28da2"
+  },
+  "menu.context.openWithPanelMessageItems": "Kies een app om de geselecteerde onderdelen mee te openen",
+  "@menu.context.openWithPanelMessageItems": {
+    "sourceHash": "5f0d975"
   },
   "menu.context.openWithAlways": "Cmdr-regel voor .{ext}-bestanden",
   "@menu.context.openWithAlways": {
@@ -821,6 +837,10 @@
   "menu.file.editTags": "Edit tags…",
   "@menu.file.editTags": {
     "sourceHash": "ca536ed"
+  },
+  "menu.file.changeAttributes": "Wijzig kenmerken…",
+  "@menu.file.changeAttributes": {
+    "sourceHash": "c7bcb70"
   },
   "menu.file.synchronizeFolders": "Synchroniseer mappen…",
   "@menu.file.synchronizeFolders": {

@@ -57,14 +57,24 @@ use super::transfer::volume::move_file_across_volumes;
 use super::types::{DEFAULT_PROGRESS_INTERVAL_MS, WriteOperationPhase, WriteOperationType, WriteProgressEvent};
 use super::unblocked_removal::{NodeKind, RemovalRefused};
 
+#[path = "rollback/in_place_acts.rs"]
+mod in_place_acts;
+pub(crate) use in_place_acts::notify_modified;
+use in_place_acts::{write_attributes, write_xattr};
+
 /// Map the inverse op's journal kind to the manager's `WriteOperationType` (for
 /// the queue row + busy registration). The inverse kind is only ever delete /
-/// move / rename / tag (see [`inverse_kind`]).
+/// move / rename / tag / attributes (see [`inverse_kind`]).
+///
+/// ❗ Every inverse kind but delete needs its own arm: the fallthrough names a
+/// DELETE, so an attributes undo without one would show in the queue,
+/// `cmdr://state`, and the quit prompt as a delete.
 fn write_op_type(kind: OpKind) -> WriteOperationType {
     match kind {
         OpKind::Move => WriteOperationType::Move,
         OpKind::Rename => WriteOperationType::Rename,
         OpKind::Tag => WriteOperationType::Tag,
+        OpKind::Attributes => WriteOperationType::Attributes,
         // Copy/create/compress undo is a delete; the fallthrough can't be reached
         // for a real inverse kind.
         _ => WriteOperationType::Delete,
@@ -252,10 +262,7 @@ impl RollbackRunner for ReversalRunner {
                         )
                     }
                 }
-                // A tag write's undo: one attribute, atomic per attribute on every
-                // store, verified by the planner to still hold what the write left.
-                // A tag lands with no new size (and on a QNAP no new date), so a re-stat
-                // can't show it: ask the panes showing the file to read its tags again.
+                // The two acts that change an item in place (`rollback/in_place_acts.rs`).
                 InverseAct::WriteXattr {
                     volume_id,
                     volume,
@@ -263,18 +270,15 @@ impl RollbackRunner for ReversalRunner {
                     name,
                     value,
                 } => {
-                    volume.write_xattr(path, name, value).await?;
-                    // The panes showing the file's folder, by its app path, as the listings
-                    // key them.
-                    if let Some(parent) = path.parent() {
-                        self.state.scope().host().listings().row_xattrs_may_have_changed(
-                            volume_id,
-                            parent,
-                            vec![path.to_owned()],
-                        );
-                    }
-                    Ok(())
+                    let listings = self.state.scope().host().listings();
+                    write_xattr(listings, volume.as_ref(), volume_id, path, name, value).await
                 }
+                InverseAct::WriteAttributes {
+                    volume_id,
+                    volume,
+                    path,
+                    target,
+                } => write_attributes(volume.as_ref(), volume_id, path, target).await,
             }
         })
     }
@@ -358,7 +362,7 @@ impl crate::Operations {
         selection: Option<&RollbackSelection>,
         events: Arc<dyn OperationEventSink>,
     ) -> Result<RollbackDispatch, RollbackRefusal> {
-        self.dispatch_inverse(op_id.as_str(), initiator, selection, events, None)
+        self.dispatch_inverse(op_id, initiator, selection, events, None)
     }
 
     /// [`Self::dispatch_rollback`] plus a channel that resolves with the inverse's
@@ -371,7 +375,7 @@ impl crate::Operations {
     /// awaiting it also waits out anything already holding the lane.
     fn dispatch_inverse_reported(
         &self,
-        op_id: &str,
+        op_id: &OperationId,
         initiator: Initiator,
         events: Arc<dyn OperationEventSink>,
     ) -> Result<oneshot::Receiver<RollbackReport>, RollbackRefusal> {
@@ -383,7 +387,7 @@ impl crate::Operations {
 
     fn dispatch_inverse(
         &self,
-        op_id: &str,
+        op_id: &OperationId,
         initiator: Initiator,
         selection: Option<&RollbackSelection>,
         events: Arc<dyn OperationEventSink>,
@@ -397,7 +401,7 @@ impl crate::Operations {
             self.spawn_managed_inverse(&writer, plan, initiator, Arc::clone(&events), report)
         })?;
         Ok(RollbackDispatch {
-            inverse_op_id: plan.inverse_op_id,
+            inverse_op_id: plan.inverse_op_id.to_string(),
         })
     }
 
@@ -417,7 +421,7 @@ impl crate::Operations {
         let original = plan.original.clone();
         // The gate's normalized selection; the engine normalizes it again before it runs.
         let selection = plan.selection.clone();
-        let inverse_op_id = OperationId::from(plan.inverse_op_id.clone());
+        let inverse_op_id = plan.inverse_op_id.clone();
 
         // Resolve the lanes + ejectable volume ids from the volumes the op touches.
         // A missing volume here is the sync spawn failure.
@@ -492,7 +496,7 @@ impl crate::Operations {
                     vm,
                     &writer,
                     &original,
-                    inverse_op_id.as_str(),
+                    &inverse_op_id,
                     initiator,
                     selection.as_ref(),
                     &runner,
@@ -602,7 +606,11 @@ impl crate::Operations {
         let (rows, mut unknown) = self.read_undoable_rows(operation_ids);
 
         for op in undo_order(rows) {
-            let outcome = match self.dispatch_inverse_reported(&op.op_id, initiator, Arc::clone(&events)) {
+            let outcome = match self.dispatch_inverse_reported(
+                &OperationId::from_wire(op.op_id.as_str()),
+                initiator,
+                Arc::clone(&events),
+            ) {
                 // A dropped sender means the inverse task died without reporting (a
                 // panic). The reversal's own journaling is authoritative either way, so
                 // report nothing reversed rather than inventing a tally.
@@ -715,7 +723,9 @@ impl Reversal {
     /// [`Self::on`] with an explicit progress interval.
     pub(crate) fn emitting_every(engine: &super::Operations, tag: &str, progress_interval: Duration) -> Self {
         let state = Arc::new(engine.new_operation_state(progress_interval));
-        engine.registry().insert(tag.into(), Arc::clone(&state));
+        engine
+            .registry()
+            .insert(OperationId::from_wire(tag), Arc::clone(&state));
         Self::running(super::Operations::clone(engine), tag.to_string(), state)
     }
 
@@ -729,7 +739,7 @@ impl Reversal {
         );
         Reversal {
             engine,
-            operation_id: operation_id.into(),
+            operation_id: OperationId::from_wire(operation_id),
             events,
             runner,
         }

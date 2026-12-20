@@ -931,21 +931,21 @@
   },
   "settings.openingFiles.card.enter": "What Enter does",
   "@settings.openingFiles.card.enter": {
-    "description": "Card title in Settings > Behavior > Opening files, above the rows that pick what pressing Enter does on each kind of archive (zip archives, documents and packages, app bundles): browse inside, open, or ask. \"Enter\" is the Return/Enter key; keep it as your locale's keyboards label it.",
+    "description": "Card title in Settings > Behavior > Opening files, above the rows that pick what pressing Enter does on each kind of archive (archives, documents and packages, app bundles): browse inside, open, or ask. \"Enter\" is the Return/Enter key; keep it as your locale's keyboards label it.",
     "screenshot": "settings-behavior-opening-files.png"
   },
-  "settings.archives.zip.label": "Zip archives",
+  "settings.archives.zip.label": "Archives",
   "@settings.archives.zip.label": {
-    "description": "Row label in Settings > Behavior > Opening files for the .zip format. \".zip\" is a file extension; do not translate it.",
+    "description": "Row label in Settings > Behavior > Opening files for every archive format Cmdr browses like a folder (.zip, .7z, .rar, .tar, .tar.gz, and more; the row’s help text lists them). \"Cmdr\" is the product name; do not translate it. The plural noun for archive files in general, not one format.",
     "screenshot": "settings-behavior-opening-files.png"
   },
   "settings.behavior.archiveEnter.zip.keywords": "archive, browse, open, extract, enter, compressed",
   "@settings.behavior.archiveEnter.zip.keywords": {
-    "description": "Search keywords for the “Zip archives” setting (settings.archives.zip.label) in Settings > Behavior > Opening files. What it does: decides whether Enter on a zip file browses inside it like a folder, opens it in another app, or asks. Never shown. Search already matches its label and description, so add OTHER words people might type: synonyms, everyday words, any count, not a 1:1 translation. Comma-separated; no brand names, protocols, or file formats (those match in every language). Chinese, Japanese, Korean: short, common words, since a query must appear unbroken in one keyword, with no typo tolerance."
+    "description": "Search keywords for the “Archives” setting (settings.archives.zip.label) in Settings > Behavior > Opening files. What it does: decides whether Enter on an archive (.zip, .7z, .rar, .tar, …) browses inside it like a folder, opens it in another app, or asks. Never shown. Search already matches its label and description, so add OTHER words people might type: synonyms, everyday words, any count, not a 1:1 translation. Comma-separated; no brand names, protocols, or file formats (those match in every language). Chinese, Japanese, Korean: short, common words, since a query must appear unbroken in one keyword, with no typo tolerance."
   },
   "settings.archives.zip.enterDescription": "What pressing Enter does on an archive: {extensions}.",
   "@settings.archives.zip.enterDescription": {
-    "description": "Help text under the “Zip archives” row (settings.archives.zip.label) in Settings > Behavior > Opening files. \"Enter\" is the Return/Enter key. The list after the colon is generated, so keep {extensions} last or wherever your grammar puts a closing list.",
+    "description": "Help text under the “Archives” row (settings.archives.zip.label) in Settings > Behavior > Opening files. \"Enter\" is the Return/Enter key. The list after the colon is generated, so keep {extensions} last or wherever your grammar puts a closing list.",
     "placeholders": {
       "extensions": "the archive file extensions this row covers, comma-separated, never translated (for example “.zip, .7z, .rar, .tar, .tar.gz, …”, about 30 of them)"
     },
@@ -1732,6 +1732,18 @@
   "settings.behavior.notifications.keepUntilClosed.keywords": "toast, notification, timeout, time, disappear, dismiss, close, keep, accessibility",
   "@settings.behavior.notifications.keepUntilClosed.keywords": {
     "description": "Search keywords for the “Keep notifications until I close them” setting (settings.behavior.notifications.keepUntilClosed.label) in Settings > Behavior > Notifications. What it does: keeps notifications on screen until you close them, instead of fading after a few seconds. Never shown. Search already matches its label and description, so add OTHER words people might type: synonyms, everyday words, any count, not a 1:1 translation. Comma-separated; no brand names, protocols, or file formats (those match in every language). Chinese, Japanese, Korean: short, common words, since a query must appear unbroken in one keyword, with no typo tolerance."
+  },
+  "settings.behavior.notifications.operationDone.label": "Show a notification when a copy, move, or delete finishes",
+  "@settings.behavior.notifications.operationDone.label": {
+    "description": "Label for an on/off switch in Settings > Behavior > Notifications, on the “On-screen notifications” card. When on (the default), Cmdr shows a short message at the top right of its window after a copy, move, or delete finishes, like “Copied 2 files.” or “Moved 1 file to trash”. When off, those “it worked” messages don't appear. “notification” is Cmdr's own small in-window message box, not a system notification."
+  },
+  "settings.behavior.notifications.operationDone.description": "Warnings and anything that needs you still show.",
+  "@settings.behavior.notifications.operationDone.description": {
+    "description": "Short line under the “Show a notification when a copy, move, or delete finishes” switch. Explains that turning the switch off only hides the success messages: warnings, problems, and questions that need the user still appear."
+  },
+  "settings.behavior.notifications.operationDone.keywords": "toast, notification, done, finished, success, complete, copied, moved, deleted, quiet, distracting, hide",
+  "@settings.behavior.notifications.operationDone.keywords": {
+    "description": "Search keywords for the “Show a notification when a copy, move, or delete finishes” setting (settings.behavior.notifications.operationDone.label) in Settings > Behavior > Notifications. What it does: turns the “it worked” messages after a copy, move, or delete on or off. Never shown. Search already matches its label and description, so add OTHER words people might type: synonyms, everyday words, any count, not a 1:1 translation. Comma-separated; no brand names, protocols, or file formats (those match in every language). Chinese, Japanese, Korean: short, common words, since a query must appear unbroken in one keyword, with no typo tolerance."
   },
   "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.label": "Low disk space warning",
   "@settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.label": {
@@ -3285,6 +3297,48 @@
   "@settings.behavior.openRules.keywords": {
     "description": "Search keywords for the \"Apps for file types\" card (settings.openRules.card.title) in Settings > Behavior > Opening files. What it does: picks which app opens files with given extensions whenever Cmdr opens them in an app (Enter on a plain file, double-click, Open in app), over the system's default app. Never shown. Search already matches its title, so add OTHER words people might type: synonyms, everyday words, any count, not a 1:1 translation. Comma-separated; no brand names, protocols, or file formats (those match in every language). Chinese, Japanese, Korean: short, common words, since a query must appear unbroken in one keyword, with no typo tolerance."
   },
+  "settings.sendTo.card.title": "Remembered apps",
+  "@settings.sendTo.card.title": {
+    "description": "Heading of the card in Settings > Behavior > Opening files that lists the apps the file context menu's \"Open with\" submenu remembers: apps the user opened a folder (or a mix of files and folders) with, or picked with \"Other…\", show first in that submenu next time. A noun phrase, not a command: \"remembered\" as in \"the apps Cmdr remembers\". Sits under the \"Apps for file types\" card (settings.openRules.card.title). Sentence case. macOS only for now, so the card is absent on other platforms."
+  },
+  "settings.sendTo.intro": "Apps you open folders with, or pick with Open with → Other…, show first in Open with next time.",
+  "@settings.sendTo.intro": {
+    "description": "Explanation at the top of the \"Remembered apps\" card (settings.sendTo.card.title) in Settings > Behavior > Opening files. \"Open with\" is the file context menu's submenu (menu.context.openWith) and \"Other…\" its last item that opens the system's app picker; use the exact labels your translation of those two menus shows, both times \"Open with\" appears. \"Apps you open folders with\" means apps the user picked in that submenu for a folder (or a selection with a folder in it)."
+  },
+  "settings.sendTo.empty": "No apps yet. Open a folder with an app, or pick one with Open with → Other…, and it shows here.",
+  "@settings.sendTo.empty": {
+    "description": "Shown in Settings > Behavior > Opening files, in the \"Remembered apps\" card (settings.sendTo.card.title) instead of the list when no app is remembered yet. \"Open with\" is the file context menu's submenu (menu.context.openWith) and \"Other…\" its last item that opens the system's app picker; use the exact labels your translation of those two menus shows. \"It\" is the app the user picks. There is no Add button on purpose: apps only come from that menu."
+  },
+  "settings.sendTo.remove": "Remove",
+  "@settings.sendTo.remove": {
+    "description": "Button on each app in Settings > Behavior > Opening files, in the \"Remembered apps\" card (settings.sendTo.card.title). Takes the app out of the list at once; it stops showing first in the Open with submenu, but the app itself stays installed. A verb."
+  },
+  "settings.sendTo.appMissing": "{appName} isn’t installed",
+  "@settings.sendTo.appMissing": {
+    "description": "Warning line under an app in Settings > Behavior > Opening files, in the \"Remembered apps\" card (settings.sendTo.card.title), when the app can't be found anymore (uninstalled or moved). The Open with submenu skips it until it's back. No final period: it sits under the app's name like a status line.",
+    "placeholders": {
+      "appName": "the app's name as macOS shows it, for example VLC (do not translate)"
+    }
+  },
+  "settings.sendTo.appNotChecked": "Cmdr couldn’t check on {appName} in time. Its disk may not be responding.",
+  "@settings.sendTo.appNotChecked": {
+    "description": "Status line under an app in Settings > Behavior > Opening files, in the \"Remembered apps\" card (settings.sendTo.card.title), when Cmdr ran out of time looking for the app, usually because it was saved on an external or network disk that is asleep or not answering. It does NOT mean the app is gone (that is settings.sendTo.appMissing): the line updates by itself once Cmdr hears back. \"Cmdr\" is the product name. Two short sentences; avoid the words \"error\" and \"failed\".",
+    "placeholders": {
+      "appName": "the app's name as macOS shows it, for example VLC (do not translate)"
+    }
+  },
+  "settings.sendTo.announce.removed": "Removed {appName} from remembered apps.",
+  "@settings.sendTo.announce.removed": {
+    "description": "Spoken by screen readers after an app is removed in Settings > Behavior > Opening files, in the \"Remembered apps\" card (settings.sendTo.card.title), since its row disappears. \"Remembered apps\" is the card's title (settings.sendTo.card.title), here mid-sentence; keep it worded the same.",
+    "placeholders": {
+      "appName": "the removed app's name, for example VLC (do not translate)"
+    },
+    "visibility": "screenReader"
+  },
+  "settings.behavior.sendTo.keywords": "open with, send to, other, choose app, recent apps, folder, app list, opening files",
+  "@settings.behavior.sendTo.keywords": {
+    "description": "Search keywords for the \"Remembered apps\" card (settings.sendTo.card.title) in Settings > Behavior > Opening files. What it does: lists the apps the user opened folders with, or picked with Open with > Other…, which show first in that menu next time, and lets them remove one. Never shown. Search already matches its title, so add OTHER words people might type: synonyms, everyday words, any count, not a 1:1 translation. \"Send to\" is what Total Commander calls a similar list; keep an equivalent if your language's file managers have one. Comma-separated; no brand names, protocols, or file formats (those match in every language). Chinese, Japanese, Korean: short, common words, since a query must appear unbroken in one keyword, with no typo tolerance."
+  },
   "settings.revealHandler.description": "When another app runs “Show in Finder”, Cmdr opens that folder with the file under the cursor. Finder stays your default file manager everywhere else.",
   "@settings.revealHandler.description": {
     "description": "Help text under the \"Let other apps show files in Cmdr\" switch in Settings > Behavior > Navigation & file ops. Two sentences: what the switch does, then the honest limit (this does NOT make Cmdr replace Finder; double-clicking a folder still opens Finder). “Show in Finder” is the macOS command name and \"Finder\" the macOS file manager; use your locale's macOS wording for both. \"Cmdr\" is the product name; keep it. \"cursor\" = the highlighted row in a Cmdr file pane.",
@@ -3544,6 +3598,32 @@
   "@settings.behavior.finderExtensionNudgeOfferedAt.description": {
     "description": "Internal, never shown in the UI. Pairs with the Finder menu item offer label.",
     "visibility": "never"
+  },
+  "settings.behavior.functionKeysNudgeOfferedAt.label": "F-keys offer made at",
+  "@settings.behavior.functionKeysNudgeOfferedAt.label": {
+    "description": "Internal, never shown in the UI: records when the one-time offer to make the keyboard's F-keys send F1–F12 while Cmdr is in front was made.",
+    "visibility": "never"
+  },
+  "settings.behavior.functionKeysNudgeOfferedAt.description": "When the one-time offer to use the F-keys as standard keys in Cmdr was made.",
+  "@settings.behavior.functionKeysNudgeOfferedAt.description": {
+    "description": "Internal, never shown in the UI. Pairs with the F-keys offer label.",
+    "visibility": "never"
+  },
+  "settings.keyboard.card.functionKeys": "Function keys",
+  "@settings.keyboard.card.functionKeys": {
+    "description": "Heading of the card holding the F-keys switch at the top of Settings > Keyboard shortcuts (macOS only). \"Function keys\" are the F1–F12 keys along the top of the keyboard; use your language's usual name for them."
+  },
+  "settings.keyboard.standardFunctionKeys.label": "Use F1, F2, and the rest as F-keys in Cmdr",
+  "@settings.keyboard.standardFunctionKeys.label": {
+    "description": "Label of the switch in Settings > Keyboard shortcuts (macOS only) that makes the keyboard's top row send F1–F12 while Cmdr is the app in front, on Macs where those keys control brightness and volume unless Fn is held. \"F1, F2\" are key names and stay as they are; \"F-keys\" means function keys."
+  },
+  "settings.keyboard.standardFunctionKeys.description": "While Cmdr is in front, the top row sends F1–F12, and Fn gives you brightness and volume. Switch to another app and the keys go back to how you set them up.",
+  "@settings.keyboard.standardFunctionKeys.description": {
+    "description": "Helper text under that switch. Two beats: what changes while Cmdr is in front (the keys send F1–F12; holding the Fn key gives the screen brightness and sound volume controls), and that it's temporary (switching to another app restores the person's own setting). \"Fn\" is the key's label and stays verbatim."
+  },
+  "settings.keyboard.standardFunctionKeys.keywords": "function keys, f-keys, fn, media keys, brightness, volume, top row, standard keys",
+  "@settings.keyboard.standardFunctionKeys.keywords": {
+    "description": "Search keywords for the “Use F1, F2, and the rest as F-keys in Cmdr” setting (settings.keyboard.standardFunctionKeys.label) in Settings > Keyboard shortcuts. What it does: makes the keyboard's F1–F12 keys send F-keys instead of brightness and volume while Cmdr is in front. Never shown. Search already matches its label and description, so add OTHER words people might type: synonyms, everyday words, any count, not a 1:1 translation. Comma-separated; no brand names, protocols, or file formats (those match in every language). Chinese, Japanese, Korean: short, common words, since a query must appear unbroken in one keyword, with no typo tolerance."
   },
   "settings.behavior.revealNudgeOfferedAt.label": "Show in Finder offer made at",
   "@settings.behavior.revealNudgeOfferedAt.label": {
@@ -4612,6 +4692,18 @@
   "settings.advanced.card.input": "Input",
   "@settings.advanced.card.input": {
     "description": "Heading of the input card (drag threshold, type-to-jump reset delay) in Settings > Advanced."
+  },
+  "settings.fileOperations.trashThroughFinder.label": "Ask Finder to delete what a cloud drive won’t let Cmdr move to the trash",
+  "@settings.fileOperations.trashThroughFinder.label": {
+    "description": "Settings switch label in Settings > Advanced > File operations. Some cloud drives (OneDrive, for example) don’t let Cmdr move files it didn’t create to the trash. When this is on, Cmdr asks Finder (the macOS file manager) to move them to the trash for it, without asking the person first. Keep “Finder” as is: it’s the name of the macOS app."
+  },
+  "settings.fileOperations.trashThroughFinder.description": "Some cloud drives, like OneDrive, don’t let Cmdr move files it didn’t create to the trash. Cmdr then asks Finder to do it, and with this on, it does so without asking you each time. The first time, macOS asks whether Cmdr may control Finder.",
+  "@settings.fileOperations.trashThroughFinder.description": {
+    "description": "Help text (in an info tip) for the switch that lets Cmdr ask Finder to move to the trash what a cloud drive won’t let Cmdr move itself. “It” in “do it” is moving the files to the trash. The last sentence warns about macOS’s one-time permission question (“Cmdr wants access to control Finder”). Keep “Finder” and “OneDrive” as is."
+  },
+  "settings.fileOperations.trashThroughFinder.keywords": "trash, delete, cloud, refused, permission, automation, fallback",
+  "@settings.fileOperations.trashThroughFinder.keywords": {
+    "description": "Search keywords for the “Ask Finder to delete what a cloud drive won’t let Cmdr move to the trash” setting (settings.fileOperations.trashThroughFinder.label) in Settings > Advanced. What it does: when a cloud drive won’t let Cmdr move a file to the trash, Cmdr asks Finder to do it, without asking first. Never shown. Search already matches its label and description, so add OTHER words people might type: synonyms, everyday words, any count, not a 1:1 translation. Comma-separated; no brand names, protocols, or file formats (those match in every language). Chinese, Japanese, Korean: short, common words, since a query must appear unbroken in one keyword, with no typo tolerance."
   },
   "settings.advanced.card.fileOperations": "File operations",
   "@settings.advanced.card.fileOperations": {

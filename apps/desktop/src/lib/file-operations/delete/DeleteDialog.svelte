@@ -10,7 +10,9 @@
         abbreviatePath,
         getSymlinkNotice,
         MAX_VISIBLE_ITEMS,
+        deleteItemCount,
         type CloudOnlineOnlyExtent,
+        type DeleteItems,
         type DeleteSourceItem,
     } from './delete-dialog-utils'
     import { formatNumber } from '#lib/file-explorer/selection/selection-info-utils.js'
@@ -21,6 +23,8 @@
     import { tooltip } from '#lib/tooltip/tooltip.js'
     import { getAppLogger } from '#lib/logging/logger.js'
     import S3CostLine from '../S3CostLine.svelte'
+    import ScanRateLine from '../ScanRateLine.svelte'
+    import { scanFileTotal } from '../scan-progress'
     import S3VersionsNote from './S3VersionsNote.svelte'
     import { costRequestFor } from '../s3-cost-line'
     import { useShortenMiddle } from '#lib/utils/shorten-middle-action.js'
@@ -37,7 +41,9 @@
     const log = getAppLogger('deleteDialog')
 
     interface Props {
-        sourceItems: DeleteSourceItem[]
+        /** The first items whole, plus counts over all of them: never every item (#1965). */
+        items: DeleteItems
+        /** Every path the delete acts on; `items.preview` lines up with its start. */
         sourcePaths: string[]
         sourceFolderPath: string
         isPermanent: boolean
@@ -79,7 +85,7 @@
     }
 
     const {
-        sourceItems,
+        items,
         sourcePaths,
         sourceFolderPath,
         isPermanent: initialIsPermanent,
@@ -141,12 +147,15 @@
             : null,
     )
 
-    const dialogTitle = $derived(generateDeleteTitle(sourceItems, isFromCursor))
+    const dialogTitle = $derived(generateDeleteTitle(items, isFromCursor))
+    /** The selection's top-level files and real folders, the walk's denominator when no folder is in it. A link to a folder
+     *  counts as a file: the walk counts the link, never descends. */
+    const selectionCounts = $derived({ fileCount: items.fileCount, folderCount: items.folderCount })
     const abbreviatedPath = $derived(abbreviatePath(sourceFolderPath))
-    const symlinkNotice = $derived(getSymlinkNotice(sourceItems))
+    const symlinkNotice = $derived(getSymlinkNotice(items))
 
-    const visibleItems = $derived(sourceItems.slice(0, MAX_VISIBLE_ITEMS))
-    const overflowCount = $derived(Math.max(0, sourceItems.length - MAX_VISIBLE_ITEMS))
+    const visibleItems = $derived(items.preview.slice(0, MAX_VISIBLE_ITEMS))
+    const overflowCount = $derived(Math.max(0, deleteItemCount(items) - visibleItems.length))
 
     const confirmLabel = $derived(
         isPermanent
@@ -162,10 +171,10 @@
         refusalText ? 'delete-refusal-text' : hasWarningBanner ? 'delete-warning-text' : undefined,
     )
 
-    // True once the user confirms. On confirm the delete/trash op (or the
-    // progress dialog) takes over the same scan and consumes the cached result,
-    // so teardown must NOT free it then.
+    // True once a confirm dispatched: the op then consumes the scan, so teardown must NOT free it.
     let confirmed = false
+    /** Backed out (Cancel, ×, Escape), maybe mid-confirm: that confirm then deletes NOTHING. */
+    let cancelled = false
     /** True while a confirm is waiting on the online-only answer below. Shows the
      *  spinner in the confirm button and swallows a second press. */
     let confirming = $state(false)
@@ -230,13 +239,25 @@
         unregisterConfirmer?.()
         // Nothing may await an answer that can no longer arrive.
         scan.settleOnlineOnlyAnswer()
-        // Free the scan preview unless the user confirmed (the op then consumes
-        // the cached result). Regardless of `isScanning`: freeing also evicts the
-        // cached `CachedScanResult`, so a dismiss AFTER the scan completed
-        // doesn't leak the cache until quit.
+        // Free the scan preview unless a confirm dispatched (the op consumes it). Regardless of
+        // `isScanning`: freeing also evicts the cached result, so a late dismiss doesn't leak it.
         if (!confirmed) scan.freePreview()
         cleanup()
     })
+
+    /** A selected folder in a cloud drive: the walk decides trash or delete, and a press before it
+     *  answers must not settle it by luck. `false` stops the confirm: the dialog closed, or the answer
+     *  turned "Move to trash" into the delete nothing undoes, so the dialog is handed back, saying so
+     *  (it stays open, and silence reads as a dead button). Everywhere else it allows at once. */
+    async function onlineOnlyVerdictAllows(mcpRequestId: string | undefined): Promise<boolean> {
+        if (!cloudFolderMayHoldOnlineOnly || routedForOnlineOnly) return true
+        await scan.awaitOnlineOnlyAnswer(mcpRequestId)
+        if (backedOut()) return false
+        if (scan.onlineOnlyFoundByWalk === null) return true
+        confirming = false
+        handedBackForOnlineOnly = true
+        return false
+    }
 
     /** Resolves `true` once the press reached `onConfirm` / `onConfirmInBackground`,
      *  `false` when a guard stopped it (an MCP `dialog_confirm` answers the agent
@@ -249,35 +270,18 @@
         handedBackForOnlineOnly = false
         log.info('Delete confirmed: isPermanent={isPermanent}, items={count}, inBackground={inBackground}', {
             isPermanent,
-            count: sourceItems.length,
+            count: deleteItemCount(items),
             inBackground: startInBackground,
         })
-        // The scan-preview IPC only mints an id and spawns the walk, so it
-        // answers promptly even on a wedged share. See `scan.scanStarted`.
+        // Seconds on a huge selection (the IPC carries every path); Cancel stays live meanwhile.
         await scan.scanStarted
-        // Refused for the home folder's sake: there's nothing to confirm, only Close.
-        if (scan.homeFolderRefusal) {
+        // ❌ Never delete past here after a cancel or a close; a home-folder refusal has only Close.
+        if (backedOut() || scan.homeFolderRefusal) {
             confirming = false
             return false
         }
 
-        if (cloudFolderMayHoldOnlineOnly && !routedForOnlineOnly) {
-            // A selected folder in a cloud drive: the walk decides whether this is
-            // a trash or a delete, and pressing before it answers must not settle
-            // it by luck. Everywhere else this block never runs.
-            await scan.awaitOnlineOnlyAnswer(mcpRequestId)
-            if (destroyed) return false
-            if (scan.onlineOnlyFoundByWalk !== null) {
-                // The answer just turned this button from "Move to trash" into a
-                // permanent delete, and the banner beside it changed too. Hand the
-                // dialog back rather than run the one operation nothing can undo
-                // off a press that meant something else, and say so: the dialog
-                // stays open either way, so silence reads as a dead button.
-                confirming = false
-                handedBackForOnlineOnly = true
-                return false
-            }
-        }
+        if (!(await onlineOnlyVerdictAllows(mcpRequestId))) return false
 
         if (startInBackground) {
             // Asked again after the awaits: Shift could have gone down meanwhile.
@@ -307,9 +311,13 @@
         return (await handleConfirm(options)) ? 'pressed' : 'notStarted'
     })
 
+    const backedOut = (): boolean => cancelled || destroyed // a call: TS can't see an await flip them
+
+    /** Live even while a confirm waits (#1950). Once it dispatched, the op owns the preview. */
     function handleCancel() {
-        // Free the scan preview (cancels an in-flight scan and evicts any cached
-        // result). Regardless of `isScanning`.
+        if (confirmed || cancelled) return
+        cancelled = true
+        // Frees (cancels the walk, evicts any cached result), regardless of `isScanning`.
         scan.freePreview()
         cleanup()
         onCancel()
@@ -448,7 +456,7 @@
                         <span class="item-icon" aria-hidden="true">
                             <Icon name={deletesAsFolder(item) ? 'folder' : 'file'} size={14} />
                         </span>
-                        <!-- `sourcePaths` aligns with `sourceItems`: hovering reveals the row's own path. -->
+                        <!-- `sourcePaths` aligns with `items.preview`: hovering reveals the row's own path. -->
                         <span
                             class="item-name"
                             use:tooltip={{ text: displayPath(sourcePaths[index] ?? item.name), overflowOnly: true }}
@@ -525,22 +533,15 @@
         {/if}
         <S3CostLine request={costRequest} />
 
-        <!-- Throughput -->
-        {#if scan.isScanning && scan.scanRate !== null}
-            <div class="scan-throughput type-fine-print">
-                <span class="scan-throughput-value"
-                    >{tString('fileOperations.shared.fileRate', {
-                        count: scan.scanRate.value,
-                        rateText: scan.scanRate.text,
-                    })}</span
-                >
-                {#if scan.bytesPerSec !== null && scan.bytesPerSec > 0}
-                    <span class="scan-throughput-sep" aria-hidden="true">·</span>
-                    <span class="scan-throughput-value"
-                        ><Trans key="fileOperations.shared.byteRate" snippets={{ size }} /></span
-                    >
-                {/if}
-            </div>
+        <!-- Rate, plus a bar and the time left when the file total is known -->
+        {#if scan.isScanning}
+            <ScanRateLine
+                filesFound={scan.filesFound}
+                filesPerSecond={scan.filesPerSec}
+                bytesPerSecond={scan.bytesPerSec}
+                fileTotal={scanFileTotal({ indexed: scan.expectedFilesTotal, ...selectionCounts })}
+                align="end"
+            />
         {/if}
 
         <!-- Current directory being scanned -->
@@ -590,7 +591,6 @@
     {/snippet}
 </ModalDialog>
 
-{#snippet size(children: import('svelte').Snippet)}<Size bytes={scan.bytesPerSec ?? 0} />{@render children()}{/snippet}
 {#snippet strong(children: import('svelte').Snippet)}<strong>{@render children()}</strong>{/snippet}
 
 <style>
@@ -772,20 +772,6 @@
         align-items: center;
         margin-right: var(--spacing-xs);
         vertical-align: text-bottom;
-    }
-
-    .scan-throughput {
-        display: flex;
-        justify-content: flex-end;
-        gap: var(--spacing-xs);
-    }
-
-    .scan-throughput-value {
-        font-variant-numeric: tabular-nums;
-    }
-
-    .scan-throughput-sep {
-        opacity: 0.6;
     }
 
     .scan-current-dir {

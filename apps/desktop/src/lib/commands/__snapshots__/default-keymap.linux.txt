@@ -79,6 +79,7 @@ nav.down	↓
 nav.open	Enter
 nav.browseInside	Ctrl+PageDown
 nav.openInDefaultApp	Shift+Enter
+nav.openInNewTab	
 nav.parent	Backspace, Alt+↑, Ctrl+PageUp
 nav.home	Home
 nav.end	End
@@ -92,11 +93,11 @@ errorPane.toggleTechnicalDetails	Ctrl+Shift+D
 nav.left	←
 nav.right	→
 nav.firstInFull	←
+nav.lastInFull	→
 file.rename	F2, Shift+F6
-pane.commandLine	Ctrl+L
 pane.quickFilter	Ctrl+S
 file.multiRename	Ctrl+M
-file.editTags	
+file.changeAttributes	Alt+Shift+A
 file.synchronizeFolders	Alt+Shift+F5
 file.view	F3
 file.compareByContent	Shift+F3
@@ -245,25 +246,7 @@ viewer.goForward	Alt+→
 viewer.search	Ctrl+F
 viewer.toggleSearchRegex	Alt+R
 viewer.toggleSearchCase	Alt+C
-tags.close	Escape, Ctrl+W
-tags.switchPane	Tab
-tags.edit	F2, Enter
-tags.editNumber	Shift+F2
-tags.play	F3
-tags.openInPlayer	Shift+F3
-tags.replace	F4
-tags.case	Shift+F4
-tags.format	F5
-tags.cleanUp	Shift+F5
-tags.fromName	F6
-tags.number	F7
-tags.clearField	F8
-tags.removeExtras	Shift+F8
-tags.write	Ctrl+Enter, Ctrl+S
-tags.review	Ctrl+Shift+S
-tags.undo	Ctrl+Z
-tags.redo	Ctrl+Shift+Z
-tags.filter	Ctrl+F
+viewer.toggleSearchHex	Alt+X
 compare.nextChange	Alt+↓
 compare.prevChange	Alt+↑
 compare.toggleIgnoreWhitespace	Alt+W

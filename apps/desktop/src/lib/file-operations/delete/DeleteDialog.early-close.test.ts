@@ -11,11 +11,21 @@
  * whose id only lands after teardown ran.
  */
 
+import { summarizeDeleteItems } from './delete-dialog-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount, tick, unmount } from 'svelte'
 import * as commands from '#lib/tauri-commands/index.js'
 import type { DeleteDialogPropsData } from '#lib/file-explorer/pane/dialogs/dialog-props.js'
 import DeleteDialog from './DeleteDialog.svelte'
+import { pinMintedIds, unpinMintedIds } from '../test-minted-ids'
+
+// The dialog mints its own preview id; the scan events these tests emit name it.
+beforeEach(() => {
+  pinMintedIds('preview-1')
+})
+afterEach(() => {
+  unpinMintedIds()
+})
 
 vi.mock('#lib/tauri-commands/index.js', () => ({
   estimateOperationCost: vi.fn(() => Promise.resolve([])),
@@ -42,13 +52,7 @@ vi.mock('#lib/settings/reactive-settings.svelte.js', () => ({
 /** What `DialogManager` hands the dialog out of its `deleteDialogProps` slot. */
 type DialogData = Pick<
   DeleteDialogPropsData,
-  | 'sourceItems'
-  | 'sourcePaths'
-  | 'sourceFolderPath'
-  | 'isPermanent'
-  | 'supportsTrash'
-  | 'isFromCursor'
-  | 'sourceVolumeId'
+  'items' | 'sourcePaths' | 'sourceFolderPath' | 'isPermanent' | 'supportsTrash' | 'isFromCursor' | 'sourceVolumeId'
 >
 type DialogProps = DialogData & {
   onConfirm: (previewId: string | null, isPermanent: boolean) => void
@@ -56,7 +60,7 @@ type DialogProps = DialogData & {
 }
 
 const dialogData: DialogData = {
-  sourceItems: [{ name: 'a.txt', isDirectory: false, isSymlink: false, size: 12 }],
+  items: summarizeDeleteItems([{ name: 'a.txt', isDirectory: false, isSymlink: false, size: 12 }]),
   sourcePaths: ['/src/a.txt'],
   sourceFolderPath: '/src',
   isPermanent: false,
@@ -89,8 +93,8 @@ function fromParent<K extends keyof DialogData>(key: K): DialogData[K] {
 
 /** Props shaped like `DialogManager`'s: every value is a live getter into the parent's slot. */
 const propsFromParent: DialogProps = {
-  get sourceItems() {
-    return fromParent('sourceItems')
+  get items() {
+    return fromParent('items')
   },
   get sourcePaths() {
     return fromParent('sourcePaths')
@@ -181,19 +185,22 @@ describe('DeleteDialog closed before its scan preview is under way', () => {
     for (const unlisten of unlistens) expect(unlisten).toHaveBeenCalledOnce()
   })
 
-  it('frees a preview whose id only lands after the dialog closed', async () => {
+  it('frees its preview at close and again once the late start lands', async () => {
     const preview = deferred<{ previewId: string }>()
     vi.mocked(commands.startScanPreview).mockReturnValue(preview.promise)
     registrations.resolve(undefined)
     const close = await open()
     await settle()
-    expect(commands.startScanPreview).toHaveBeenCalledWith(['/src/a.txt'], 'delete', 500, 'root')
+    expect(commands.startScanPreview).toHaveBeenCalledWith('preview-1', ['/src/a.txt'], 'delete', 500, 'root')
 
     close()
-    preview.resolve({ previewId: 'preview-late' })
+    // Freed by the dialog's own id at once: the backend tombstones a preview it hasn't seen yet.
+    expect(commands.cancelScanPreview).toHaveBeenCalledWith('preview-1')
+    preview.resolve({ previewId: 'preview-1' })
     await settle()
 
     expect(rejections).toEqual([])
-    expect(commands.cancelScanPreview).toHaveBeenCalledWith('preview-late')
+    // And again once the start lands, which drops the tombstone.
+    expect(commands.cancelScanPreview).toHaveBeenCalledTimes(2)
   })
 })

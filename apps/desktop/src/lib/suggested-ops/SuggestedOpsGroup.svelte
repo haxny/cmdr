@@ -32,8 +32,10 @@
         shownVerb,
     } from './suggested-ops-copy'
     import AgentReason from './AgentReason.svelte'
+    import RejectWithReason from './RejectWithReason.svelte'
     import SizedLabel from './SizedLabel.svelte'
     import SuggestedOpFiles from './SuggestedOpFiles.svelte'
+    import type { RevealSuggestedPath } from './suggested-ops-row-actions'
     import SuggestedServerFacts from './SuggestedServerFacts.svelte'
     import VolumePill from './VolumePill.svelte'
 
@@ -42,9 +44,11 @@
         /** Every group's action-button label right now, so each button is as wide as the widest
          *  and the buttons line up down the dialog. */
         actionLabels: string[]
+        /** Shows a row's file in a pane, handed down from the main window. */
+        revealPath: RevealSuggestedPath
     }
 
-    const { group, actionLabels }: Props = $props()
+    const { group, actionLabels, revealPath }: Props = $props()
 
     const review = $derived(reviewOf(group.groupId))
     const count = $derived(approvableCount(group.groupId))
@@ -194,7 +198,7 @@
                 {@render actions()}
             </div>
         {:else}
-            <SuggestedOpFiles {group} {undoNote} {actions} />
+            <SuggestedOpFiles {group} {undoNote} {actions} {revealPath} />
         {/if}
 
         {#if refusal}
@@ -226,8 +230,12 @@
 {/snippet}
 
 {#snippet actions()}
-    <!-- eslint-disable-next-line cmdr/dialog-buttons-in-footer -- each suggestion's own Reject / approve pair, one per group in the list; the dialog has no footer actions of its own -->
+    <!-- eslint-disable-next-line cmdr/dialog-buttons-in-footer -- each suggestion's own Reject with reason / Reject / approve row, one per group in the list; the dialog has no footer actions of its own -->
     <div class="actions">
+        <!-- A server card takes no typed input (CLAUDE.md), so the reason is a file group's. -->
+        {#if !group.server}
+            <RejectWithReason groupId={group.groupId} disabled={busy} />
+        {/if}
         <Button disabled={busy} onclick={() => void rejectGroup(group.groupId)}>
             {tString('suggestedOps.reject')}
         </Button>

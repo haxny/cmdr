@@ -47,8 +47,8 @@ with `/` under it, so the paths the volume speaks are export-relative. No accoun
   handle cache, the poller, and the error paths keep one `String` per server path, and a listed `caf\xE9.txt` reads,
   renames, and deletes as itself (`fake_volume_test.rs`'s
   `a_name_that_isnt_utf8_is_read_renamed_and_deleted_by_its_own_bytes`). Rejected: `Vec<u8>` server paths, a rewrite of
-  every module for no gain over one decode at the wire. A link target that isn't UTF-8 is still not followed
-  (`follow_link`, pinned by `paths_test.rs`).
+  every module for no gain over one decode at the wire. A link target that isn't UTF-8 is followed by its byte escapes
+  like any name (`follow_link`, pinned by `paths_test.rs`).
 
 ## Connecting
 
@@ -322,6 +322,33 @@ takes the user's name only through the landing rename.
   through a file names the FILE (`NotADirectory`), the thing to move aside.
 - **Metadata caps**: a file's and a folder's mode and a folder's date. No `CREATED` (v3 has none) and no `XATTRS`
   (dropped, ❌ no `._` sidecars), so the copy's loss note names them. `apply_metadata` takes a fresh handle by LOOKUP.
+
+### Changing attributes
+
+`attributes.rs`: the mode, and nothing else (v3 attributes carry no flags or DOS attributes), so
+`uniform_attribute_model` answers `AttributeModel::POSIX`. The shared contract: `crates/cmdr-fs/DETAILS.md` § "Changing
+attributes".
+
+- **Read and write both start with a fresh `LOOKUP`** in the `dir_for_mutation` parent (the export root: its own
+  `GETATTR`). `LOOKUP` doesn't follow the last name, so its `file_type` is the link check, and the handle it answers
+  pins that object: the check and the write hit one node, with no window. `identity` is `(fsid, fileid)`.
+- **The guards and the mode to send are shared** (`AttributeState::mode_to_land`, as SFTP's).
+- **The write is one `SETATTR` carrying the mode alone, guarded by the `ctime` that `LOOKUP` read.** A change landing in
+  between is refused by the server with `NFS3ERR_NOT_SYNC`, which answers `AttributeRefusal::NotTheScannedItem` (the
+  engine counts `Vanished`). The result is the reply's post-op attributes, else a `GETATTR`.
+- **Refusals map by number before the general fold** (`attributes.rs::attribute_refusal`): `errors.rs` folds `NOT_SYNC`
+  into an unclassified `IoError`, and `PERM` into a classless `PermissionDenied` (elsewhere it's also a `secure` export
+  refusing the port). On a `SETATTR`, `PERM` is "not the owner" (RFC 1813), so it carries the host's `EPERM` class and
+  the engine counts `NotOwner` (Windows has no such errno: there it reads as no access). ❌ Not `copy.rs::set_attrs`: it
+  logs and swallows a refusal, since a copy's metadata is best effort.
+- **What knfsd did** (verified on the fixture's knfsd, `conformance_test.rs`'s attributes cells, 2026-12-17): all twelve
+  bits land and read back (`7755`, `000`, `644`); a chmod of the uid-0 `hello.txt` as uid 1000 under `root_squash` is
+  `NFS3ERR_PERM`, mode unchanged; the seeded `link-inside` is refused before anything is sent.
+- `fake_nfs.rs` honors the guard and can change an item just before the next `SETATTR` (`change_before_next_setattr`),
+  so `attributes_test.rs` proves the client sends the `ctime` it read.
+- **`write_attributes` doesn't notify**; the engine's caller does. It runs through the shared lifecycle's
+  `HttpBackend::noting_attribute_write`, which passes the volume's own error through `noting`, so a lost server is still
+  noticed.
 
 ### Polling for changes
 

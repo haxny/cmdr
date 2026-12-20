@@ -100,6 +100,10 @@
   "@operationLog.tree.statusTagsRestored": {
     "sourceHash": "062e231"
   },
+  "operationLog.tree.statusAttributesRestored": "Attribut återställda",
+  "@operationLog.tree.statusAttributesRestored": {
+    "sourceHash": "4eaabad"
+  },
   "operationLog.tree.statusSkipped": "Överhoppad",
   "@operationLog.tree.statusSkipped": {
     "sourceHash": "12698ce"
@@ -289,6 +293,10 @@
   "@operationLog.summary.tag": {
     "sourceHash": "6409218"
   },
+  "operationLog.summary.attributes": "{count, plural, one {Ändrade attributen på {countText} objekt} other {Ändrade attributen på {countText} objekt}}",
+  "@operationLog.summary.attributes": {
+    "sourceHash": "51fcd4f"
+  },
   "operationLog.summary.archiveEdit": "Redigerade ett arkiv",
   "@operationLog.summary.archiveEdit": {
     "sourceHash": "a1bbfcb"
@@ -394,6 +402,10 @@
   "@operationLog.rollback.rollbackableNoticeTagsBack": {
     "sourceHash": "d45b11b"
   },
+  "operationLog.rollback.rollbackableNoticeAttributesBack": "En ångring ger de markerade objekten tillbaka de attribut de hade förut.",
+  "@operationLog.rollback.rollbackableNoticeAttributesBack": {
+    "sourceHash": "33292dc"
+  },
   "operationLog.rollback.refusalAlreadyRollingBack": "Den här ångras redan. Följ den i kön.",
   "@operationLog.rollback.refusalAlreadyRollingBack": {
     "sourceHash": "282a49a"
@@ -433,6 +445,10 @@
   "operationLog.rollback.refusalStagedConflictResolved": "Vid flytten var ett namn redan upptaget på målet, och Cmdr frågade vad som skulle hända med det. Svaret är en del av resultatet nu, så det finns ingen entydig väg tillbaka.",
   "@operationLog.rollback.refusalStagedConflictResolved": {
     "sourceHash": "03ddd6e"
+  },
+  "operationLog.rollback.refusalTrashLocationUnknown": "{platform, select, windows {Windows talade inte om var i Papperskorgen de här objekten hamnade, så Cmdr kan inte lägga tillbaka dem. Du kan fortfarande återställa dem från Papperskorgen själv.} other {Systemet talade inte om var i papperskorgen de här objekten hamnade, så Cmdr kan inte lägga tillbaka dem. Du kan fortfarande återställa dem från papperskorgen själv.}}",
+  "@operationLog.rollback.refusalTrashLocationUnknown": {
+    "sourceHash": "aaeec90"
   },
   "operationLog.rollback.refusalVolumeUnavailable": "Anslut enheten som åtgärden använde och försök igen.",
   "@operationLog.rollback.refusalVolumeUnavailable": {

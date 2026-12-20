@@ -11,6 +11,8 @@
 import type { Initiator, OsJunkFiles, ProgressAtStop } from '#lib/tauri-commands/index.js'
 import type {
   AlreadyGone,
+  AttributeChangeRequest,
+  AttributeSkips,
   AppearedDuringMove,
   MetadataLeftBehind,
   DurabilityUnconfirmed,
@@ -22,7 +24,8 @@ import type {
   LockedContainer,
 } from '#lib/ipc/bindings.js'
 import type { SoftDialogId } from '#lib/ui/dialog-registry.js'
-import type { CloudOnlineOnlyExtent, DeleteSourceItem } from '#lib/file-operations/delete/delete-dialog-utils.js'
+import type { CloudOnlineOnlyExtent, DeleteItems } from '#lib/file-operations/delete/delete-dialog-utils.js'
+import type { OverviewRead } from '#lib/file-operations/attributes/overview-read.js'
 import type { TransferOperationType, ConflictResolution, WriteOperationError } from '../../types'
 import type { DuplicateFollowUp } from '../file-operations/duplicate-rename'
 import type { FilePaneAPI } from '../types'
@@ -166,6 +169,9 @@ export interface TransferCompletePayload {
   /** What a delete or trash found already gone and counted as done. `null` when every item was
    *  there, which is the ordinary case. */
   alreadyGone: AlreadyGone | null
+  /** What a Change attributes run left as it was, per typed reason. `null` on every other ending
+   *  and on a run that changed everything it reached. */
+  attributeSkips: AttributeSkips | null
 }
 
 /**
@@ -240,6 +246,11 @@ export interface TransferProgressPropsData {
    *  archive-password re-dispatch start it the same way again
    *  (`background-operations.svelte.ts`). */
   startInBackground?: boolean
+  /** Trash only: the person's "Ask Finder to delete" for items the cloud drive refused
+   *  (`#lib/file-operations/delete/ask-finder.ts`). */
+  askFinderToTrash?: boolean
+  /** Change attributes only: what the person touched in its dialog. */
+  attributesChange?: AttributeChangeRequest
 }
 
 /**
@@ -382,16 +393,42 @@ export interface UnlockPromptPropsData {
   rejections: number
 }
 
+/**
+ * The Change attributes dialog's opening: how it reads its selection, and the paths and counts its
+ * confirm starts the operation on (read from the same press, at open).
+ */
+export interface AttributesDialogPropsData {
+  /** The pane the items are in. */
+  sourcePaneSide: 'left' | 'right'
+  /** The dialog's read of the selection (`overviewReadForPress`). */
+  read: OverviewRead
+  /** Every top-level path the change acts on: the confirm sends these. */
+  sourcePaths: string[]
+  sourceFolderPath: string
+  sourceVolumeId: string
+  fileCount: number
+  folderCount: number
+  initiator: Initiator
+  /** It opened by itself, so it must arm before a keystroke can touch it (`ModalDialog`). */
+  guard?: boolean
+  /** The change it starts from, set as if clicked (the `change_attributes` tool). */
+  prefill?: AttributeChangeRequest
+}
+
 export interface DeleteDialogPropsData {
   /** The pane these items are in, which an MCP caller names and focus doesn't follow. */
   sourcePaneSide: 'left' | 'right'
-  sourceItems: DeleteSourceItem[]
+  /** What the dialog shows: the first items whole, plus counts over all of them, ❌ never every item (#1965). */
+  items: DeleteItems
+  /** Every path the delete acts on, exactly: the confirm sends these. */
   sourcePaths: string[]
   sourceFolderPath: string
   isPermanent: boolean
   supportsTrash: boolean
   isFromCursor: boolean
   sourceVolumeId: string
+  /** Each item's size aligned with `sourcePaths`, for the trash's byte progress; absent unless every item has one. */
+  itemSizes?: number[]
   /**
    * Source is INSIDE a zip. Deleting an archive entry is permanent (there's no
    * Trash inside a zip), so the dialog forces permanent mode and shows an

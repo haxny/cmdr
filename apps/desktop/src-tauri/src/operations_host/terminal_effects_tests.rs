@@ -71,13 +71,14 @@ impl TerminalEffects for Recorder {
     }
 }
 
-const PROGRESSED: [WriteOperationType; 6] = [
+const PROGRESSED: [WriteOperationType; 7] = [
     WriteOperationType::Copy,
     WriteOperationType::Move,
     WriteOperationType::Delete,
     WriteOperationType::Trash,
     WriteOperationType::ArchiveEdit,
     WriteOperationType::Compress,
+    WriteOperationType::Attributes,
 ];
 
 fn complete_event(operation_id: &str, operation_type: WriteOperationType) -> WriteCompleteEvent {
@@ -94,6 +95,7 @@ fn complete_event(operation_id: &str, operation_type: WriteOperationType) -> Wri
         durability_unconfirmed: None,
         locked_kept: None,
         already_gone: None,
+        attribute_skips: None,
     }
 }
 
@@ -126,6 +128,7 @@ fn complete_fires_its_category_then_the_ring_then_the_emit_for_every_progressed_
         CompletionCategory::Delete,
         CompletionCategory::ArchiveEdit,
         CompletionCategory::ArchiveEdit,
+        CompletionCategory::Attributes,
     ];
     for (operation_type, category) in PROGRESSED.into_iter().zip(expected_category) {
         let fx = Recorder::default();

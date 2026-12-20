@@ -57,13 +57,23 @@ use cmdr_fs::volume::{
     BatchScanResult, CopyScanResult, DirectoryCreation, LaneKey, ListingProgress, LockedContainer, PasswordLocked,
     ScanBoundary, SequentialExtract, SpaceInfo, UnlockOutcome, Volume, VolumeError, VolumeReadStream, WatchCoverage,
 };
+use errors::to_volume_error;
 use paths::{entry_path, root_row_text};
-use streams::{ArchiveSequentialExtract, ArchiveVolumeReadStream, VolumeByteSource};
+use remote_source::VolumeByteSource;
+use streams::{ArchiveSequentialExtract, ArchiveVolumeReadStream};
 
+#[path = "volume_errors.rs"]
+mod errors;
 #[path = "volume_load.rs"]
 mod load;
+#[path = "volume_local_copy.rs"]
+mod local_copy;
+#[path = "volume_password.rs"]
+mod password;
 #[path = "volume_paths.rs"]
 mod paths;
+#[path = "volume_remote_source.rs"]
+mod remote_source;
 #[path = "volume_scan.rs"]
 mod scan;
 #[path = "volume_streams.rs"]
@@ -101,6 +111,11 @@ pub struct ArchiveVolume {
     /// resolve time and threaded into every parse. Also drives the sequential
     /// access class ([`ArchiveFormat::is_sequential`]).
     format: ArchiveFormat,
+    /// Where a self-extracting RAR's archive starts inside its `.exe` (`None` for every
+    /// ordinary archive, which starts at byte 0). Every byte source this volume opens is
+    /// shifted by it ([`ArchiveVolume::shifted`]), so the parser and the entry reads see a
+    /// plain RAR. Always paired with `ArchiveFormat::Rar`, which is read-only.
+    sfx_offset: Option<u64>,
     /// Display name: the archive file's own name.
     name: String,
     /// Parsed-index cache keyed by `(path, size, mtime)`. Shared as `Arc` so the
@@ -128,6 +143,10 @@ pub struct ArchiveVolume {
     /// `start_content_watch` one because that's the shape every backend takes:
     /// the host is a value the app hands down, never a static a backend reaches.
     host: VolumeHost,
+    /// The local copy an archive inside another archive reads through, made on
+    /// first use and held for this volume's life (`volume_local_copy.rs`).
+    /// Async-locked so concurrent reads wait for one unpack, not start two.
+    local_copy: tokio::sync::Mutex<Option<local_copy::LocalCopy>>,
 }
 
 impl ArchiveVolume {
@@ -162,25 +181,29 @@ impl ArchiveVolume {
             archive_path,
             native,
             format,
+            sfx_offset: None,
             name,
             cache: Arc::new(ArchiveIndexCache::new()),
             watch: Mutex::new(None),
             password: Mutex::new(None),
             host,
+            local_copy: tokio::sync::Mutex::new(None),
         }
     }
 
-    /// Stores the password for this archive, overwriting any previous one (so a
-    /// fresh attempt replaces a rejected password). The host reaches it through
-    /// the [`PasswordLocked`] seam after the frontend prompts.
-    pub fn set_password(&self, password: String) {
-        *self.password.lock_ignore_poison() = Some(Zeroizing::new(password));
+    /// Reads this volume's archive from `offset` on: a self-extracting RAR, whose archive
+    /// starts after its `.exe` stub (the host passes what the probe found). The format must
+    /// be [`ArchiveFormat::Rar`], so the volume stays read-only like every RAR.
+    #[must_use]
+    pub fn with_sfx_offset(mut self, offset: u64) -> Self {
+        debug_assert!(self.format == ArchiveFormat::Rar, "only a RAR can be self-extracting");
+        self.sfx_offset = Some(offset);
+        self
     }
 
-    /// Forgets any stored password (the person cancelled the prompt, through the
-    /// [`PasswordLocked`] seam, and the internal wrong-password reset).
-    pub fn clear_password(&self) {
-        *self.password.lock_ignore_poison() = None;
+    /// `source` as this volume's archive: shifted past a self-extracting stub, else as is.
+    pub(super) fn shifted(&self, source: Arc<dyn ArchiveByteSource>) -> Arc<dyn ArchiveByteSource> {
+        shifted_by(self.sfx_offset, source)
     }
 
     /// Drops the parsed index, so the next read re-parses the archive. The host
@@ -189,13 +212,6 @@ impl ArchiveVolume {
     /// whose mtime is whole seconds), and a stale hit would show the old entries.
     pub fn forget_parsed_index(&self) {
         self.cache.clear();
-    }
-
-    /// A cloned snapshot of the stored password to move into the blocking read
-    /// closure. Cloning keeps it `Zeroizing`, so the transient copy is wiped when
-    /// the closure ends.
-    fn password_snapshot(&self) -> Option<Zeroizing<String>> {
-        self.password.lock_ignore_poison().clone()
     }
 
     /// Starts the live content watch on the backing `.zip` so an external edit
@@ -310,8 +326,9 @@ impl ArchiveVolume {
 
     /// Why `inner` didn't list: `NestedArchive` when it is, or goes through, an
     /// archive-named FILE in this archive (its row reads as an archive, so Enter
-    /// lists it, and nested archives aren't browsable yet: getcmdr/cmdr#1549),
-    /// else `NotFound`. Named by the same predicate that marks a row `is_archive`.
+    /// lists it; the host's routing serves nested archives up to
+    /// `MAX_ARCHIVE_NESTING`, getcmdr/cmdr#1549, so one reaching here is one routing
+    /// didn't take, past that cap for one), else `NotFound`. Named by the same predicate that marks a row `is_archive`.
     fn unlistable(&self, index: &ArchiveIndex, inner: &str) -> VolumeError {
         let mut prefix_end = 0;
         for part in inner.split('/') {
@@ -334,7 +351,7 @@ impl ArchiveVolume {
     /// which reports `supports_local_fs_access() = true`). Then the fast local
     /// path applies: `std::fs` stat + a `LocalFileSource` `pread`. Otherwise the
     /// archive is remote-backed (direct SMB / MTP) and every read flows through
-    /// the parent volume's `read_range` (a [`VolumeByteSource`]).
+    /// the parent volume (a [`VolumeByteSource`]).
     fn parent_is_local(&self) -> bool {
         self.parent.supports_local_fs_access()
     }
@@ -357,7 +374,7 @@ impl ArchiveVolume {
         let inner = self.inner_path(path);
         Box::pin(async move {
             let inner = inner?;
-            let (index, source) = self.load().await?;
+            let (index, source, lease) = self.load().await?;
             let password = self.password_snapshot();
             let password = password.as_deref().map(String::as_str);
             // The entry's xattrs ride its stream (`VolumeReadStream::metadata`),
@@ -371,9 +388,13 @@ impl ArchiveVolume {
             // `NeedsPassword`); a WRONG password surfaces later, during streaming
             // (the decrypt/verify runs inside the producer), as the same typed
             // signal — the frontend retries after `unlock_container`.
-            let reader = index
-                .open_read(&inner, source, password, &runtime)
-                .map_err(to_volume_error)?;
+            let reader = match index.open_read(&inner, source, password, &runtime) {
+                Ok(reader) => reader,
+                Err(err) => {
+                    lease.close().await;
+                    return Err(to_volume_error(err));
+                }
+            };
             Ok(Box::new(ArchiveVolumeReadStream {
                 reader,
                 skip_remaining: offset,
@@ -381,29 +402,9 @@ impl ArchiveVolume {
                 modified_at: streams::recorded_date(index.get(&inner).and_then(|node| node.modified)),
                 mode: index.get(&inner).and_then(|node| node.mode),
                 xattrs,
+                lease,
             }) as Box<dyn VolumeReadStream>)
         })
-    }
-}
-
-/// An archive stores the password unchecked: it can only tell a wrong one by
-/// decrypting, which happens on the next read (`NeedsPassword { wrong_attempt:
-/// true }`). It keeps the trait's `remember_password`, which files nothing: an
-/// archive's password lives on this instance only and is never saved anywhere.
-impl PasswordLocked for ArchiveVolume {
-    fn unlock<'a>(
-        &'a self,
-        password: String,
-    ) -> Pin<Box<dyn Future<Output = Result<UnlockOutcome, VolumeError>> + Send + 'a>> {
-        // Inside the future, so a host that drops it unpolled stored nothing.
-        Box::pin(async move {
-            self.set_password(password);
-            Ok(UnlockOutcome::Stored)
-        })
-    }
-
-    fn forget_password(&self) {
-        self.clear_password();
     }
 }
 
@@ -445,7 +446,7 @@ impl Volume for ArchiveVolume {
         let volume_name = self.name.clone();
         Box::pin(async move {
             let inner = inner?;
-            let index = self.index().await?;
+            let index = self.index_reporting(on_progress).await?;
             let nodes = index.list(&inner).ok_or_else(|| self.unlistable(&index, &inner))?;
             let entries: Vec<FileEntry> = nodes
                 .iter()
@@ -644,7 +645,7 @@ impl Volume for ArchiveVolume {
         let archive_path = self.archive_path.clone();
         Box::pin(async move {
             let inner = inner?;
-            let (index, source) = self.load().await?;
+            let (index, source, lease) = self.load().await?;
             // A random-access zip never routes here. A content-encrypted 7z or
             // RAR is decryptable, so the per-archive password is threaded; a
             // plaintext tar ignores it.
@@ -656,10 +657,12 @@ impl Volume for ArchiveVolume {
                 password.as_deref().map(String::as_str),
                 &self.host.runtime(),
             );
-            Ok(
-                Box::new(ArchiveSequentialExtract::new(reader, archive_path, self.format.namer()))
-                    as Box<dyn SequentialExtract>,
-            )
+            Ok(Box::new(ArchiveSequentialExtract::new(
+                reader,
+                archive_path,
+                self.format.namer(),
+                lease,
+            )) as Box<dyn SequentialExtract>)
         })
     }
 
@@ -706,7 +709,7 @@ impl Volume for ArchiveVolume {
             if !carries {
                 return CarriedMetadata::default();
             }
-            let (index, source) = match self.load().await {
+            let (index, source, lease) = match self.load().await {
                 Ok(loaded) => loaded,
                 Err(e) => {
                     log::debug!(
@@ -719,15 +722,17 @@ impl Volume for ArchiveVolume {
                 }
             };
             let password = self.password_snapshot();
+            let xattrs = index
+                .item_xattrs(
+                    &inner,
+                    source,
+                    password.as_deref().map(String::as_str),
+                    &self.host.runtime(),
+                )
+                .await;
+            lease.close().await;
             CarriedMetadata {
-                xattrs: index
-                    .item_xattrs(
-                        &inner,
-                        source,
-                        password.as_deref().map(String::as_str),
-                        &self.host.runtime(),
-                    )
-                    .await,
+                xattrs,
                 ..CarriedMetadata::default()
             }
         })
@@ -745,6 +750,12 @@ impl Volume for ArchiveVolume {
 
     fn as_password_locked(&self) -> Option<&dyn PasswordLocked> {
         Some(self)
+    }
+
+    /// `true`: an entry comes out as a decode stream only, so an archive inside
+    /// this one reads through a local copy (`volume_local_copy.rs`).
+    fn reads_need_a_local_copy(&self) -> bool {
+        true
     }
 
     fn local_path(&self) -> Option<AppPathBuf> {
@@ -807,6 +818,14 @@ impl Volume for ArchiveVolume {
     }
 }
 
+/// `source` read from `offset` on when there is one, else as is.
+pub(super) fn shifted_by(offset: Option<u64>, source: Arc<dyn ArchiveByteSource>) -> Arc<dyn ArchiveByteSource> {
+    match offset {
+        Some(offset) => Arc::new(crate::sfx::OffsetSource::new(source, offset)),
+        None => source,
+    }
+}
+
 /// Runs a blocking archive-parse closure on `runtime`'s blocking pool (the
 /// host's, never an ambient one), mapping a `JoinError` — a PANIC inside the
 /// closure — to a typed [`VolumeError`] instead of `expect`-aborting the whole
@@ -848,63 +867,6 @@ fn with_node_facts(row: FileEntry, node: &ArchiveNode) -> FileEntry {
         permissions: node.mode.unwrap_or(0),
         // The archive listing is complete in one pass — no deferred metadata.
         ..row
-    }
-}
-
-/// Maps the reading core's [`ArchiveError`] onto [`VolumeError`], typed only (no
-/// message-string classification).
-///
-/// The path-shaped errors map to their native `VolumeError` twins so
-/// path-aware callers keep working. Encryption maps to the typed
-/// `NeedsPassword { wrong_attempt }` the frontend prompts on; the rejection
-/// family (not-a-zip / unsupported / too-large) collapses to
-/// `NotSupported`, damaged data to `ArchiveDamaged`, and a faulted byte
-/// source to `IoError`: this is the mid-browse **backstop**. A listing words
-/// all of them as one "damaged archive" copy
-/// (`ListingErrorReason::ArchiveUnreadable`): `ArchiveDamaged` by its type, the
-/// other two from the path at the listing seam (`listing_host/events.rs`). A
-/// copy words `ArchiveDamaged` as its own "this archive entry is damaged".
-fn to_volume_error(err: ArchiveError) -> VolumeError {
-    // EXHAUSTIVE on purpose (no wildcard): a new `ArchiveError` variant must fail
-    // to compile here and force a conscious mapping, rather than silently
-    // defaulting to `NotSupported`. A future non-rejection variant (say a
-    // transient source error once remote-backed archives land) would be
-    // mis-served by a catch-all.
-    // This is the repo's compile-time-tripwire convention (see `analytics.rs`).
-    match err {
-        // Path-shaped errors keep their native `VolumeError` twins so path-aware
-        // callers keep working.
-        ArchiveError::NotFound(path) => VolumeError::NotFound(path),
-        ArchiveError::IsADirectory(path) => VolumeError::IsADirectory(path),
-        // A structurally broken archive or an entry whose bytes don't decode: a
-        // fact about the data, typed so a copy says "damaged" with no Retry and
-        // sends no error report (cmdr-reports#142).
-        ArchiveError::Corrupt(message) => VolumeError::ArchiveDamaged(message.into()),
-        // A live byte-source fault: a serious I/O condition on the path being read.
-        ArchiveError::Io(message) => VolumeError::IoError {
-            message,
-            raw_os_error: None,
-        },
-        // Password-protected: a typed signal the frontend prompts on (distinct
-        // from the rejection family below so it never reads as "damaged"). No
-        // password tried yet vs. a rejected one:
-        ArchiveError::Encrypted => VolumeError::NeedsPassword {
-            container: LockedContainer::Archive,
-            wrong_attempt: false,
-        },
-        ArchiveError::WrongPassword => VolumeError::NeedsPassword {
-            container: LockedContainer::Archive,
-            wrong_attempt: true,
-        },
-        // The rejection family — "this backend can't or won't serve this
-        // archive": not-a-zip, an unsupported codec, or a synthesized tree past
-        // the node-count DoS cap. All collapse to `NotSupported`.
-        // A multi-volume set without one of its parts: typed, naming the part,
-        // so the listing and a copy both say which one to bring back.
-        ArchiveError::MissingVolume(name) => VolumeError::MissingArchivePart(name),
-        ArchiveError::NotAnArchive | ArchiveError::Unsupported(_) | ArchiveError::TooLarge(_) => {
-            VolumeError::NotSupported
-        }
     }
 }
 
@@ -953,5 +915,13 @@ mod volume_rar_password_test;
 mod volume_rar_volumes_test;
 
 #[cfg(test)]
+#[path = "volume_remote_source_test.rs"]
+mod volume_remote_source_test;
+
+#[cfg(test)]
 #[path = "volume_escape_names_test.rs"]
 mod volume_escape_names_test;
+
+#[cfg(test)]
+#[path = "volume_nested_test.rs"]
+mod volume_nested_test;

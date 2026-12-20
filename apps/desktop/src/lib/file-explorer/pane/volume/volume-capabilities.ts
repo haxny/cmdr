@@ -31,6 +31,8 @@
  *   capabilities get folded in. `capabilitiesForPane(volumeId, path)` sits on
  *   top and adds the three routed kinds, which is where the git-portal toggle and
  *   the archive-suffix table are read.
+ * - The per-ROW gates (`rowIsOsVisible`, `rowCanHoldTags`, `rowCanShareLink`, …)
+ *   live in `row-capabilities.ts`, on top of `capabilitiesFor`.
  *
  * ## Per-KIND vs per-VOLUME
  *
@@ -60,11 +62,11 @@
 import type { LocationCategory, VolumeBackendCapabilities, VolumeInfo } from '#lib/file-explorer/types.js'
 import { volumeKindFor } from './volume-tint.svelte'
 import { getVolumes } from '#lib/stores/volume-store.svelte.js'
-import { isVirtualGitPath, virtualGitBoundaryIndex } from '../../git/path-detection'
-import { isVirtualResticPath, resticViewComponentIndex } from '../../restic/path-detection'
+import { virtualGitBoundaryIndex } from '../../git/path-detection'
+import { resticViewComponentIndex } from '../../restic/path-detection'
 import { getShowVirtualGitPortal } from '#lib/settings/reactive-settings.svelte.js'
 import { isPlainFilesystemPath } from '#lib/path/canonical.js'
-import { hasSupportedArchiveExtension, isWritableArchiveName, pathInsideArchive } from './archive-paths'
+import { archiveBoundaryIndex, hasSupportedArchiveExtension, isWritableArchiveName } from './archive-paths'
 import { isShareListLocation } from '#lib/servers/share-list-path.js'
 
 /**
@@ -182,6 +184,13 @@ export interface VolumeCapabilities {
    * snapshot: its rows are real files, each on a drive that answers for itself.
    */
   canStoreXattrs: boolean
+  /**
+   * "Change attributes" can run here, because the backend can change modes, flags, or DOS
+   * attributes (`Volume::supports_attribute_changes`), folded like the others. `false` for the
+   * routed kinds (an archive, the `.git` portal, a restic snapshot) and the search-results
+   * snapshot: the dialog reads ONE pane's rows, and the engine refuses a routed path.
+   */
+  canChangeAttributes: boolean
 }
 
 /**
@@ -205,6 +214,7 @@ const CAPABILITY_TABLE: Readonly<Record<VolumeKind, VolumeCapabilities>> = Objec
     canShareLinks: false,
     renamesCanCopy: false,
     canStoreXattrs: true,
+    canChangeAttributes: true,
   }),
   smb: Object.freeze({
     kind: 'smb',
@@ -220,6 +230,7 @@ const CAPABILITY_TABLE: Readonly<Record<VolumeKind, VolumeCapabilities>> = Objec
     canShareLinks: false,
     renamesCanCopy: false,
     canStoreXattrs: true,
+    canChangeAttributes: true,
   }),
   sftp: Object.freeze({
     // A server: a real backend listing over a session Cmdr owns, with `..` and a
@@ -241,6 +252,7 @@ const CAPABILITY_TABLE: Readonly<Record<VolumeKind, VolumeCapabilities>> = Objec
     canShareLinks: false,
     renamesCanCopy: false,
     canStoreXattrs: false,
+    canChangeAttributes: true,
   }),
   webdav: Object.freeze({
     // The `sftp` row, for the same reasons: a session-backed listing with no OS
@@ -256,6 +268,7 @@ const CAPABILITY_TABLE: Readonly<Record<VolumeKind, VolumeCapabilities>> = Objec
     canShareLinks: false,
     renamesCanCopy: false,
     canStoreXattrs: false,
+    canChangeAttributes: false,
   }),
   s3: Object.freeze({
     // The `webdav` row's shape, plus share links. The backend's published answer
@@ -272,6 +285,7 @@ const CAPABILITY_TABLE: Readonly<Record<VolumeKind, VolumeCapabilities>> = Objec
     canShareLinks: true,
     renamesCanCopy: true,
     canStoreXattrs: false,
+    canChangeAttributes: false,
   }),
   nfs: Object.freeze({
     // The `webdav` row: a session-backed listing with no OS mount behind it. ❗ Not an
@@ -287,6 +301,7 @@ const CAPABILITY_TABLE: Readonly<Record<VolumeKind, VolumeCapabilities>> = Objec
     canShareLinks: false,
     renamesCanCopy: false,
     canStoreXattrs: false,
+    canChangeAttributes: true,
   }),
   mtp: Object.freeze({
     kind: 'mtp',
@@ -301,6 +316,7 @@ const CAPABILITY_TABLE: Readonly<Record<VolumeKind, VolumeCapabilities>> = Objec
     canShareLinks: false,
     renamesCanCopy: false,
     canStoreXattrs: false,
+    canChangeAttributes: false,
   }),
   adb: Object.freeze({
     // Same shape as `mtp`: a device-anchored real listing. The transport differs
@@ -318,6 +334,7 @@ const CAPABILITY_TABLE: Readonly<Record<VolumeKind, VolumeCapabilities>> = Objec
     canShareLinks: false,
     renamesCanCopy: false,
     canStoreXattrs: false,
+    canChangeAttributes: false,
   }),
   network: Object.freeze({
     kind: 'network',
@@ -335,6 +352,7 @@ const CAPABILITY_TABLE: Readonly<Record<VolumeKind, VolumeCapabilities>> = Objec
     canShareLinks: false,
     renamesCanCopy: false,
     canStoreXattrs: false,
+    canChangeAttributes: false,
   }),
   'share-list': Object.freeze({
     kind: 'share-list',
@@ -355,6 +373,7 @@ const CAPABILITY_TABLE: Readonly<Record<VolumeKind, VolumeCapabilities>> = Objec
     canShareLinks: false,
     renamesCanCopy: false,
     canStoreXattrs: false,
+    canChangeAttributes: false,
   }),
   'search-results': Object.freeze({
     kind: 'search-results',
@@ -374,6 +393,7 @@ const CAPABILITY_TABLE: Readonly<Record<VolumeKind, VolumeCapabilities>> = Objec
     canShareLinks: false,
     renamesCanCopy: false,
     canStoreXattrs: true,
+    canChangeAttributes: false,
   }),
   archive: Object.freeze({
     kind: 'archive',
@@ -402,6 +422,7 @@ const CAPABILITY_TABLE: Readonly<Record<VolumeKind, VolumeCapabilities>> = Objec
     canShareLinks: false,
     renamesCanCopy: false,
     canStoreXattrs: false,
+    canChangeAttributes: false,
   }),
   'git-portal': Object.freeze({
     kind: 'git-portal',
@@ -428,6 +449,7 @@ const CAPABILITY_TABLE: Readonly<Record<VolumeKind, VolumeCapabilities>> = Objec
     canShareLinks: false,
     renamesCanCopy: false,
     canStoreXattrs: false,
+    canChangeAttributes: false,
   }),
   restic: Object.freeze({
     kind: 'restic',
@@ -446,6 +468,7 @@ const CAPABILITY_TABLE: Readonly<Record<VolumeKind, VolumeCapabilities>> = Objec
     canShareLinks: false,
     renamesCanCopy: false,
     canStoreXattrs: false,
+    canChangeAttributes: false,
   }),
 })
 
@@ -577,7 +600,8 @@ export function withBackendCapabilities(
     published.canBeIndexed === row.canBeIndexed &&
     published.canShareLinks === row.canShareLinks &&
     published.renamesCanCopy === row.renamesCanCopy &&
-    published.canStoreXattrs === row.canStoreXattrs
+    published.canStoreXattrs === row.canStoreXattrs &&
+    published.canChangeAttributes === row.canChangeAttributes
   ) {
     return row
   }
@@ -589,6 +613,7 @@ export function withBackendCapabilities(
     canShareLinks: published.canShareLinks,
     renamesCanCopy: published.renamesCanCopy,
     canStoreXattrs: published.canStoreXattrs,
+    canChangeAttributes: published.canChangeAttributes,
   })
 }
 
@@ -613,81 +638,6 @@ export function capabilitiesFor(volumeId: string): VolumeCapabilities {
 export function capabilitiesForInfo(info: VolumeInfo): VolumeCapabilities {
   const row = capabilitiesForKind(volumeKindOf(info.id, info.fsType, info.category))
   return withBackendCapabilities(row, info.capabilities)
-}
-
-/**
- * Whether ONE row hands out a path the OS filesystem knows: the gate behind
- * "Share…", which needs a file URL a share service can actually read.
- *
- * Three questions, and each one needs a different input, which is why this can't
- * collapse into a single kind lookup:
- *
- * 1. The VOLUME (`paneRowsAreOsVisible`) rules out phones and the host list.
- * 2. The ROW's path rules out an archive's insides. `capabilitiesForPane` is the
- *    wrong tool here: it uses the WIDE archive check, which would call the `.zip`
- *    file itself unshareable, and sharing a freshly-made archive is the point.
- * 3. The row's path again, for the virtual `.git` portal, and only while the
- *    portal is switched ON (with it off the same path is whatever is on disk),
- *    and for a restic repo's snapshot view (the `Browse snapshots` row itself
- *    included: it has no inode).
- */
-export function rowIsOsVisible(volumeId: string, rowPath: string): boolean {
-  if (!paneRowsAreOsVisible(capabilitiesFor(volumeId).kind)) return false
-  if (pathInsideArchive(rowPath)) return false
-  if (isVirtualResticPath(rowPath)) return false
-  return !rowIsServedByGitPortal(rowPath)
-}
-
-/**
- * Whether ONE row is a file another app on this Mac can open by its path: the gate
- * in front of every hand-off to an outside app (F4's editor, Enter's default app).
- *
- * `rowIsOsVisible` plus the PATH scheme (`isPlainFilesystemPath`), which holds with
- * no volume to ask: a search-results pane's own volume is virtual, and an unplugged
- * phone has left the volume list while its rows still read `adb://…`.
- *
- * ❗ The instant half only. A direct SMB share whose macOS mount went away keeps
- * `/Volumes/…` rows and has no switcher row to classify, so it passes here; the
- * backend's `open_path` asks the volume itself (`file_system/default_app.rs`).
- */
-export function rowHasFileOnThisMac(volumeId: string, rowPath: string): boolean {
-  return isPlainFilesystemPath(rowPath) && rowIsOsVisible(volumeId, rowPath)
-}
-
-/**
- * Whether a tag can be stored on one row, the gate on the context menu's tag colors: the
- * volume has to store xattrs, and the row has to be a real entry on it. Not
- * `rowIsOsVisible`: a tag goes through the volume, so a share whose macOS mount is gone
- * still takes one, and a share reached only through a phone's or server's protocol doesn't.
- */
-export function rowCanHoldTags(volumeId: string, rowPath: string): boolean {
-  if (!capabilitiesFor(volumeId).canStoreXattrs) return false
-  if (pathInsideArchive(rowPath)) return false
-  if (isVirtualResticPath(rowPath)) return false
-  return !rowIsServedByGitPortal(rowPath)
-}
-
-/**
- * Whether the virtual `.git` portal serves ONE row, so it's read-only whatever
- * the pane says. A repo's `.git/` pane is writable, yet its `worktrees` and
- * `branches` rows stand in for git's real folders at the same path: renaming
- * one would rename git's own folder and break every linked worktree. Only while
- * the portal is ON, since with it off the same path is whatever is on disk.
- */
-export function rowIsServedByGitPortal(rowPath: string): boolean {
-  return getShowVirtualGitPortal() && isVirtualGitPath(rowPath)
-}
-
-/**
- * Whether "Copy share link" applies to a row: a FILE (a link names one object),
- * on a volume that mints links, and not inside an archive (an entry in a zip on a
- * bucket isn't an object of its own). The narrow archive check, for the reason
- * `rowIsOsVisible` gives: the `.zip` file itself is an object and shares fine.
- */
-export function rowCanShareLink(volumeId: string, row: { path: string; isDirectory: boolean }): boolean {
-  if (row.isDirectory) return false
-  if (!capabilitiesFor(volumeId).canShareLinks) return false
-  return !pathInsideArchive(row.path)
 }
 
 /**
@@ -736,7 +686,8 @@ export function paneFolderIsPolledForDeletion(volumeId: string, path: string): b
  * The repo folder and its real files keep the drive's row.
  *
  * The three nest both ways (a zip backed up in a snapshot, a repo inside a git
- * snapshot), so the LEFTMOST boundary decides, as in the backend's `resolve`.
+ * snapshot), so the LEFTMOST boundary decides, as in the backend's `resolve`. An
+ * archive inside an archive is read-only (a second archive name past the first).
  * The backend also confirms each boundary and this can't, so a real folder
  * named `photos.zip` or `Browse snapshots` reads as routed here: the accepted
  * lexical edge.
@@ -757,16 +708,43 @@ export function capabilitiesForPane(volumeId: string, path: string | undefined):
 
 /** The row of the leftmost routed boundary in a pane path's components, or `null` when none crosses one. */
 function routedCapabilities(components: readonly string[]): VolumeCapabilities | null {
-  const archiveAt = components.findIndex(hasSupportedArchiveExtension)
+  // The same boundary every pure archive check uses, so a confirmed self-extracting `.exe` counts too.
+  const archiveAt = archiveBoundaryIndex(components)
   const gitAt = getShowVirtualGitPortal() ? virtualGitBoundaryIndex(components) : -1
   const resticAt = resticViewComponentIndex(components)
   const found = [archiveAt, gitAt, resticAt].filter((at) => at !== -1)
   if (found.length === 0) return null
   const first = Math.min(...found)
   if (first === archiveAt) {
-    return isWritableArchiveName(components[archiveAt]) ? CAPABILITY_TABLE.archive : READ_ONLY_ARCHIVE
+    return archiveReadOnlyReasonAt(components, archiveAt) === null ? CAPABILITY_TABLE.archive : READ_ONLY_ARCHIVE
   }
   return first === gitAt ? CAPABILITY_TABLE['git-portal'] : CAPABILITY_TABLE.restic
+}
+
+/**
+ * Why a pane inside an archive takes no writes, so a refusal can say so:
+ * - `nested`: an archive inside an archive, whatever its format. An edit would have to rewrite
+ *   every archive around it (the backend's `RoutedKind::NestedArchive`). Wins over `format`.
+ * - `format`: the archive's format is browse + extract only (tar, 7z, RAR, a document container).
+ */
+export type ArchiveReadOnlyReason = 'nested' | 'format'
+
+/**
+ * The reason a path inside an archive is read-only, or `null` when it's writable or crosses no
+ * archive. The ONE rule behind `READ_ONLY_ARCHIVE`, so a refusal's wording can't drift from the
+ * gate. Meaningful where `capabilitiesForPane` answered the `archive` kind (an archive is the
+ * leftmost routed boundary).
+ */
+export function archiveReadOnlyReason(path: string): ArchiveReadOnlyReason | null {
+  // eslint-disable-next-line cmdr/no-raw-path-arithmetic -- routed boundaries are folder NAMES, as in `capabilitiesForPane`
+  const components = path.split('/')
+  const archiveAt = archiveBoundaryIndex(components)
+  return archiveAt === -1 ? null : archiveReadOnlyReasonAt(components, archiveAt)
+}
+
+function archiveReadOnlyReasonAt(components: readonly string[], archiveAt: number): ArchiveReadOnlyReason | null {
+  if (components.slice(archiveAt + 1).some(hasSupportedArchiveExtension)) return 'nested'
+  return isWritableArchiveName(components[archiveAt]) ? null : 'format'
 }
 
 /**

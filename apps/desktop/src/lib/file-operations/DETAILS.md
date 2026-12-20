@@ -28,6 +28,7 @@ Umbrella-level files:
   alongside the barrel.
 - `TransferProgressReadout.svelte`: the dual-bar readout shared by the progress dialog and the queue rows (§ below).
 - `scan-throughput.ts`: the rolling-window scan-rate estimator (§ below).
+- `scan-progress.ts`: the scan phase's bar and time left, only against an honestly known file total (§ below).
 - `foreground-operation.svelte.ts`: two module-scoped slots naming what the foreground owns — the operation its progress
   dialog is running, and the failure its error dialog is showing — plus the claim marking a dispatch whose operation has
   no name yet, so ambient main-window surfaces stay quiet about all three (§ below).
@@ -67,8 +68,8 @@ Umbrella-level files:
   only if the field still holds it: ❗ the shown `errorMessage` can be about an older text (the debounce hasn't fired,
   or its lookup is still out), so reading it at the press dropped Enter right after fixing a bad name and passed a new
   clash (#1501, `mkdir/NewFolderDialog.enter-during-check.test.ts`).
-- `create-submission.svelte.ts` + `StillCreatingNotice.svelte`: the same two dialogs' submit, from OK to how the create
-  really ended, slow volumes included (§ "Mutation refusals").
+- `create-submission.svelte.ts` + `StillCreatingNotice.svelte` + `create-wait.svelte.ts`: the same two dialogs' submit,
+  from OK to how the create really ended, slow and gone volumes included (§ "Mutation refusals").
 - `cursor-entry.ts`: `getCursorEntry()`, the entry under the pane's cursor through its checked `refreshCursorEntry`
   (`..` reads as none), so the two dialogs' pre-fills (`getInitialFolderName` / `getInitialFileName`) can't drift.
 - `S3CostLine.svelte` + `s3-cost-line.ts`: the list-price cost estimate under the Copy, Move, and Delete dialogs' scan
@@ -140,15 +141,21 @@ technical detail beside it there.)
   becomes Close (closing doesn't stop a write already in flight), with a "Taking long? Send a report" link measured from
   OK (`submittedAt`). A landing closes the dialog like any create; a refusal goes under the name with its report offer.
   Once the dialog is gone, a landing steers nothing (no cursor yank), and a refusal is a persistent toast, the only word
-  the person would otherwise get.
+  the person would otherwise get; a cancel stays quiet.
+- **A volume that's GONE is no slow volume.** The `StillRunning` reply names the create's queue operation
+  (`submission.operationId`); `create-wait.svelte.ts` binds its session and reads the backend's
+  `activity.waitingOn: 'reconnecting'` (`crates/cmdr-operations/DETAILS.md` § "Managed instant ops"). While it holds,
+  the notice says "Waiting for {volume} to come back" with no report offer, and the left button stays Cancel and cancels
+  the wait through the session before closing. Escape still only closes, and the wait carries on (the queue row cancels
+  it too).
 - `mutation-error-messages.test.ts` walks every variant of both enums: exhaustiveness is compiler-enforced, so what it
   catches is a missing catalog key (which renders the key itself) and a message that breaks the error-copy writing
   rules.
 
 ## Archive edits (`archive_edit`)
 
-Copy/move/delete/mkdir/mkfile targeting a path INSIDE a zip run the backend's managed archive-edit op (an O(archive)
-temp+rename rewrite), surfaced through the same transfer/queue UI as any write:
+Copy/move/delete/mkdir/mkfile targeting a path INSIDE a zip run the backend's managed archive-edit op (a temp+rename
+rewrite), surfaced through the same transfer/queue UI as any write:
 
 - **Routing.** Copy always goes through `copyBetweenVolumes` (backend resolves the archive dest), so it needs no
   special-casing. Move has a local same-FS fast-path (`moveFiles`) that would reject an archive-inner path, so
@@ -216,10 +223,10 @@ catalog keys.
   never a speed of the bytes written. The done view ends on `bytesProcessed` alone, since the bar's total was never
   bytes. Backend: `crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "A source of unknown length".
 - **Before the copy, the Copy dialog's scan floors such a size.** Its scan counts a file of unknown length as nothing,
-  so `ScanPreviewCompleteEvent.unknownLengthFiles` (and the recovery path's `ScanPreviewTotals`) says how many there
-  are, and the size stat reads "at least 1.2 GB", or "size unknown" when nothing else has a size
-  (`fileOperations.transferDialog.scanSizeFloor`), ❌ never a plain "0 bytes". A floor, not the readout's `~`: before
-  any byte is read there's nothing to extrapolate from. Pinned by `TransferDialog.test.ts`.
+  so `ScanPreviewCompleteEvent.unknownLengthFiles` says how many there are, and the size stat reads "at least 1.2 GB",
+  or "size unknown" when nothing else has a size (`fileOperations.transferDialog.scanSizeFloor`), ❌ never a plain "0
+  bytes". A floor, not the readout's `~`: before any byte is read there's nothing to extrapolate from. Pinned by
+  `TransferDialog.test.ts`.
 - **"N left" starts the time-left line** ("1,312 files left", or items, by the same noun), opposite the ETA. It shows
   only with a real total and while anything is left, and it shares the line the ETA already reserved, so it costs no
   height on either surface.
@@ -540,10 +547,11 @@ the same on every surface.
   running move share the copy's arm: "this deletes every file the operation has written so far" over a red button, for a
   reversal that takes nothing away, pushes people onto Cancel — which is the choice that actually leaves their files
   split across two folders.
-- `undoByDeleting` / `undoByMovingBack` / `undoByRenamingBack` / `undoByRestoringTags`, for undoing a FINISHED operation
-  from the history dialog. Each names the inverse action, then admits the reversal may come out partial. They mirror the
-  backend's `inverse_kind`; the picker is `rollbackConfirmVariant` in `reversal-wording.ts`, and the reasoning behind
-  the wording is `#lib/operation-log/DETAILS.md` § "Decision: the confirmation is worded by the inverse".
+- `undoByDeleting` / `undoByMovingBack` / `undoByRenamingBack` / `undoByRestoringTags` / `undoByRestoringAttributes`,
+  for undoing a FINISHED operation from the history dialog. Each names the inverse action, then admits the reversal may
+  come out partial. They mirror the backend's `inverse_kind`; the picker is `rollbackConfirmVariant` in
+  `reversal-wording.ts`, and the reasoning behind the wording is `#lib/operation-log/DETAILS.md` § "Decision: the
+  confirmation is worded by the inverse".
 
 **Two pickers, one vocabulary.** `inFlightRollbackVariant(kind)` answers for an operation still running and
 `rollbackConfirmVariant(kind)` for undoing a finished one; both live in `reversal-wording.ts` and the tests pin them to
@@ -679,6 +687,16 @@ number for the user to read, not a forecast. It returns nulls until two samples 
 the window (always keeping the most recent so a long pause still has a baseline), clamps negative rates to zero, and
 resets cleanly between scans.
 
+## `scan-progress.ts`
+
+The progress rule for every wait (umbrella #1946): always a running count and a rate; a bar and an ETA only when the
+total is honestly known, ❌ never a fake bar. `scanFileTotal` is the ONE place that decides the denominator: the index's
+`expectedFilesTotal` (covers folders, `None` unless every source is fully indexed), else the selection's top-level file
+count when it holds no folders (each source is then exactly one file the walk will count), else `null`. `scanProgress`
+turns it into a capped fraction and a whole-second ETA at the `ScanThroughput` rate, dropping the ETA once the walk
+passes the total (junk files or a changed folder can push it over). `ScanPhaseBody` renders both (progress dialog, queue
+row); the setup dialogs feed their own tallies through the same two functions.
+
 ## A dialog's async start can outlive it
 
 `DeleteDialog` and `TransferDialog` (through `transfer/transfer-scan-state.svelte.ts`) start a scan preview on mount:
@@ -710,9 +728,9 @@ unmounts the dialog partway through, and the async function keeps running.
 - **One exception, inside the close's own flush.** Svelte 5.60 re-checks a closing dialog's deriveds for dirtiness in
   the same flush that clears the slot, before the `{#if}` tears the dialog down, so a getter over the null object throws
   synchronously into the pane `DialogBoundary`, which closes every pane dialog, the progress dialog a confirm just
-  opened included. `pane/dialogs/DialogManager.svelte` therefore feeds `TransferDialog` from `shownTransferProps`, the
-  last non-null props, and drops that hold one `setTimeout(0)` after the slot clears. Verified on svelte 5.60.1 and
-  5.60.2 (5.58.0 never re-checked), with the MCP-confirm-while-resolving-home test above and a stack through `batch.js`
-  → `deriveds.js`, 2026-12-07.
+  opened included. `pane/dialogs/DialogManager.svelte` therefore feeds `TransferDialog` through `heldSlot`, the last
+  non-null props (`#lib/ui/DETAILS.md` § "A slot-fed dialog holds its last props"). Verified on svelte 5.60.1 and 5.60.2
+  (5.58.0 never re-checked), with the MCP-confirm-while-resolving-home test above and a stack through `batch.js` →
+  `deriveds.js`, 2026-12-07.
 
 The write config’s optional destination leaf follows `transfer/DETAILS.md` § "Single-item destinations".

@@ -13,7 +13,10 @@
 
 use crate::app_path::{AppPath, AppPathBuf, NotAnAppPath, PathFlavor, PathKind, RelativeAppPath};
 use crate::entry::FileEntry;
-use crate::metadata::{CarriedMetadata, MetadataClasses, MetadataReport, Unblock};
+use crate::metadata::{
+    AttributeModel, AttributeModelAnswer, AttributeRefusal, AttributeState, AttributeWriteError, AttributesUnavailable,
+    CarriedMetadata, MetadataClasses, MetadataReport, Unblock,
+};
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
@@ -1071,6 +1074,28 @@ pub trait Volume: Send + Sync {
         self.on_unmount();
     }
 
+    /// Asked of an instance the registry let go ([`on_unmount`](Self::on_unmount):
+    /// its last mount went away) by a holder still waiting on it, once
+    /// `successor` serves the same lane again (the share was mounted back).
+    /// Answers whether this instance now serves its holders as a SUPERSEDED one
+    /// would ([`on_superseded`](Self::on_superseded)): its id-scoped parts stay
+    /// retired, and [`attempt_reconnect`](Self::attempt_reconnect) dials again,
+    /// on its own credentials, until the last `Arc` drops.
+    ///
+    /// Why the holder keeps this instance instead of switching to `successor`:
+    /// a running operation holds its `Arc`s for its whole run, so carrying on
+    /// means this one serving again; and its own credentials keep the rights the
+    /// work started with (the successor may have signed in as someone else).
+    ///
+    /// The one caller is a transfer's outage wait
+    /// (`crates/cmdr-operations/src/transfer/volume_outage.rs`). ❗ Only a backend
+    /// whose `on_unmount` stops its reconnect for good overrides it (SMB). Default
+    /// `false`: a reconnect that was never stopped needs nothing, and a backend
+    /// with none has nothing to re-arm.
+    fn rejoin_as_superseded(&self, _successor: &dyn Volume) -> bool {
+        false
+    }
+
     /// Tries to rebuild this volume's underlying session in place after a
     /// transient connection loss. Idempotent and expected to be single-flight.
     ///
@@ -1215,6 +1240,89 @@ pub trait Volume: Send + Sync {
         _name: &'a str,
     ) -> Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
         Box::pin(async { Err(VolumeError::NotSupported) })
+    }
+
+    /// The model at every path, where it never varies (SMB, SFTP, NFS): the next two default to it.
+    fn uniform_attribute_model(&self) -> Option<AttributeModel> {
+        None
+    }
+
+    /// Whether a person can change attributes here at all ("Change attributes": the mode,
+    /// macOS's Locked and Hidden, the DOS attributes): a claim about the BACKEND, folded into
+    /// [`capabilities`](Self::capabilities) so the UI greys the command. What one path offers
+    /// is [`attribute_model_at`](Self::attribute_model_at)'s. Default: whether a uniform model
+    /// exists. `crates/cmdr-fs/DETAILS.md` § "Changing attributes".
+    fn supports_attribute_changes(&self) -> bool {
+        self.uniform_attribute_model().is_some()
+    }
+
+    /// What can change on the items at `path`. Per path, because the local root spans
+    /// filesystems (an exFAT stick keeps no modes, an smbfs mount is better reached
+    /// directly); async because the local answer is a `statfs`, which a stalled mount can
+    /// hang: ❌ never call it under a lock. Default: the uniform model, else
+    /// [`Unavailable(NotSupportedHere)`](AttributesUnavailable::NotSupportedHere).
+    fn attribute_model_at<'a>(
+        &'a self,
+        _path: &'a AppPath,
+    ) -> Pin<Box<dyn Future<Output = AttributeModelAnswer> + Send + 'a>> {
+        let model = self.uniform_attribute_model();
+        let unavailable = AttributeModelAnswer::Unavailable(AttributesUnavailable::NotSupportedHere);
+        Box::pin(async move { model.map_or(unavailable, AttributeModelAnswer::Available) })
+    }
+
+    /// What the item at `path` itself wears, ❌ never following a link (a link answers as
+    /// the link, `kind: Symlink`). A missing path is [`VolumeError::NotFound`]. Default
+    /// `NotSupported`.
+    fn read_attributes<'a>(
+        &'a self,
+        path: &'a AppPath,
+    ) -> Pin<Box<dyn Future<Output = Result<AttributeState, VolumeError>> + Send + 'a>> {
+        let _ = path;
+        Box::pin(async { Err(VolumeError::NotSupported) })
+    }
+
+    /// Lands EXACTLY `target`'s mode, flags, and DOS attributes on the item at `path` (the
+    /// classes its model covers; a class it doesn't is a `NotSupported` refusal), and
+    /// answers what the item reads afterwards, which can differ from `target` (a kernel
+    /// drops setgid on a group the owner isn't in).
+    ///
+    /// ❗ The contract:
+    /// - Never through a link: a link at `path` refuses with [`AttributeRefusal::Link`].
+    /// - When `target.identity` and the item's both say which node they are and differ, it
+    ///   refuses with [`AttributeRefusal::NotTheScannedItem`].
+    /// - A write is several steps (unlock, chmod, relock). A refused step puts back what the
+    ///   earlier ones changed; when that's refused too, the error's `resulted` holds what the
+    ///   item reads, so the caller journals it. `resulted: None` means untouched.
+    /// - It doesn't tell the listings: the caller calls [`notify_mutation`](Self::notify_mutation)
+    ///   (`Modified`) after a write that changed anything.
+    ///
+    /// Held to it by `conformance::attributes` (every implementing backend). Default
+    /// `NotSupported`, untouched.
+    fn write_attributes<'a>(
+        &'a self,
+        path: &'a AppPath,
+        target: &'a AttributeState,
+    ) -> Pin<Box<dyn Future<Output = Result<AttributeState, AttributeWriteError>> + Send + 'a>> {
+        let _ = (path, target);
+        Box::pin(async {
+            Err(AttributeWriteError::untouched(AttributeRefusal::Volume(
+                VolumeError::NotSupported,
+            )))
+        })
+    }
+
+    /// Whether the folder at `path` is where this volume crosses onto another drive or
+    /// server it reaches THROUGH that folder: an SMB share's DFS link to another share. A
+    /// walk that must stay on one drive (Change attributes) counts it as another drive and
+    /// never enters it. Not for the local disk's mount points, which the mount table answers
+    /// (`cmdr-operations`'s `mount_boundary`). Default `Ok(false)`: a backend with no such
+    /// crossing.
+    fn leads_to_another_drive<'a>(
+        &'a self,
+        path: &'a AppPath,
+    ) -> Pin<Box<dyn Future<Output = Result<bool, VolumeError>> + Send + 'a>> {
+        let _ = path;
+        Box::pin(async { Ok(false) })
     }
 
     /// Whether moving one of this volume's paths to the Trash can land it in a
@@ -1420,6 +1528,7 @@ pub trait Volume: Send + Sync {
             renames_can_copy: self.renames_can_copy(),
             has_os_mount_fallback: self.backend_kind().has_os_mount_fallback(),
             can_store_xattrs: self.supports_xattrs(),
+            can_change_attributes: self.supports_attribute_changes(),
         }
     }
 
@@ -2038,6 +2147,19 @@ pub trait Volume: Send + Sync {
         })
     }
 
+    /// Whether a file on this volume has to be copied to the local disk before
+    /// something can read it by position: its entries come out as streams only,
+    /// and replaying a stream from the start for every seek would cost a
+    /// decode per read. An archive answers `true`, so an archive inside it
+    /// unpacks to a local copy (`VolumeHost::scratch`) before it parses.
+    ///
+    /// Default `false`: a backend that has no positioned reads either leaves
+    /// [`read_range`](Self::read_range) unanswered, and an archive on it reads
+    /// as unreadable rather than costing a full copy per browse.
+    fn reads_need_a_local_copy(&self) -> bool {
+        false
+    }
+
     /// Reads a bounded byte range `[offset, offset + len)` of `path`, returning
     /// the bytes actually read.
     ///
@@ -2545,6 +2667,45 @@ pub trait Volume: Send + Sync {
     fn may_copy_on_server_from(&self, source: &dyn Volume) -> bool {
         self.supports_copy_within() && std::ptr::addr_eq(self as *const Self, source as *const dyn Volume)
     }
+
+    /// Whether [`write_at_offset`](Self::write_at_offset) is implemented here.
+    /// Default `false`. A claim about the BACKEND, asked before any work that
+    /// only pays off with it (a remote zip edit's server-side copy).
+    fn supports_write_at_offset(&self) -> bool {
+        false
+    }
+
+    /// Overwrites the existing FILE `target` from byte `at` on with `stream`'s
+    /// bytes, keeping every byte before `at`. A remote zip edit that only adds
+    /// copies the archive on the server ([`copy_within`](Self::copy_within)),
+    /// then writes just its new tail with this (SMB: a writer opened at an
+    /// offset), so the unchanged bytes never cross the network.
+    ///
+    /// Contract:
+    ///
+    /// - **Only into a temp the caller just made** (a staged write's): it may
+    ///   create a `target` that's gone, so the caller checks the temp first.
+    /// - ❗ **Nothing past the last written byte is cut.** The caller's write
+    ///   reaches at least the file's old end (an archive's new tail always
+    ///   does), or it leaves stale bytes behind.
+    /// - **Streamed, never whole-buffered**, like
+    ///   [`write_from_stream`](Self::write_from_stream).
+    /// - `on_progress` gets the bytes written so far (from `at`); a
+    ///   `ControlFlow::Break` stops the write with [`VolumeError::Cancelled`],
+    ///   the partial left for the caller to abandon.
+    ///
+    /// Returns the bytes written. Default `NotSupported`, which a caller
+    /// treats as "upload the whole file instead".
+    fn write_at_offset<'a>(
+        &'a self,
+        target: &'a AppPath,
+        at: u64,
+        stream: Box<dyn VolumeReadStream>,
+        on_progress: &'a (dyn Fn(u64) -> std::ops::ControlFlow<()> + Sync),
+    ) -> Pin<Box<dyn Future<Output = Result<u64, VolumeError>> + Send + 'a>> {
+        let _ = (target, at, stream, on_progress);
+        Box::pin(async { Err(VolumeError::NotSupported) })
+    }
 }
 
 /// Anchors a caller-supplied path at `root`, giving the absolute, root-anchored
@@ -2686,6 +2847,7 @@ mod ids;
 mod in_memory;
 pub mod link_walk;
 pub mod listing_progress;
+mod listing_tally;
 pub mod liveness;
 mod locked_container;
 pub mod mkdir_all;
@@ -2759,7 +2921,8 @@ pub use source_version::{HttpEntityVersion, SourceVersion};
 pub use supported_dates::SupportedDates;
 // The app-path schemes live beside the translation they feed; re-exported here
 // so callers keep `volume::sftp_app_root` and friends.
-pub use in_memory::{HeldAt, InMemoryContent, InMemoryVolume, SubtreeTotals};
+pub use in_memory::{AttributeWriteLie, HeldAt, InMemoryContent, InMemoryVolume, RandomReaderLog, SubtreeTotals};
+pub use listing_tally::{ListingPhase, ListingProgress};
 pub use locked_container::LockedContainer;
 pub use mkdir_all::{LeadsTo, MadeDirectories, MakesDirectories};
 pub use node_identity::NodeIdentity;
@@ -2794,6 +2957,8 @@ mod connection_cell_test;
 mod connection_reporter_test;
 #[cfg(test)]
 mod entry_kind_test;
+#[cfg(test)]
+mod in_memory_attributes_test;
 #[cfg(test)]
 mod in_memory_dates_test;
 #[cfg(test)]

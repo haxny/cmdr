@@ -36,6 +36,14 @@
   "@askCmdr.thinking": {
     "sourceHash": "a02f1ce"
   },
+  "askCmdr.copyMessage.prompt": "Zkopírovat vaši zprávu jako Markdown",
+  "@askCmdr.copyMessage.prompt": {
+    "sourceHash": "5f80622"
+  },
+  "askCmdr.copyMessage.reply": "Zkopírovat tuto odpověď jako Markdown",
+  "@askCmdr.copyMessage.reply": {
+    "sourceHash": "26b34ef"
+  },
   "askCmdr.stalled": "Trvá to déle než obvykle. Můžeš dál čekat, nebo to zastavit.",
   "@askCmdr.stalled": {
     "sourceHash": "c171aab"
@@ -1694,6 +1702,18 @@
   "@askCmdr.tool.compress.tried": {
     "sourceHash": "05ee679"
   },
+  "askCmdr.tool.changeAttributes.doing": "Otevírá se dialog změny atributů",
+  "@askCmdr.tool.changeAttributes.doing": {
+    "sourceHash": "399541d"
+  },
+  "askCmdr.tool.changeAttributes.done": "Otevřen dialog změny atributů",
+  "@askCmdr.tool.changeAttributes.done": {
+    "sourceHash": "c7d7a7e"
+  },
+  "askCmdr.tool.changeAttributes.tried": "Pokus o otevření dialogu změny atributů",
+  "@askCmdr.tool.changeAttributes.tried": {
+    "sourceHash": "6c5e472"
+  },
   "askCmdr.tool.compareFolders.doing": "Porovnávají se dva stromy složek",
   "@askCmdr.tool.compareFolders.doing": {
     "sourceHash": "f8f196a"
@@ -1701,6 +1721,14 @@
   "askCmdr.tool.compareFolders.done": "Porovnány dva stromy složek",
   "@askCmdr.tool.compareFolders.done": {
     "sourceHash": "45d5aee"
+  },
+  "askCmdr.tool.findCopies.doing": "Kontroluje se, zda existují přesné kopie",
+  "@askCmdr.tool.findCopies.doing": {
+    "sourceHash": "40876d6"
+  },
+  "askCmdr.tool.findCopies.done": "Zkontrolováno, zda existují přesné kopie",
+  "@askCmdr.tool.findCopies.done": {
+    "sourceHash": "855447d"
   },
   "askCmdr.tool.proposeSync.doing": "Otevírá se dialog synchronizace složek",
   "@askCmdr.tool.proposeSync.doing": {

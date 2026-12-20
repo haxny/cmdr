@@ -65,7 +65,7 @@ Pre-flight scans reuse cached listings when the source volume reports `WatchCove
   carries, and `OverwriteSmaller`/`Older` `Skip`. ❌ Never reduce a conditional before it. What ARRIVES is the caller's
   word (`IncomingItem`).
 - **Emit through `OperationEventSink`** (spawns: `src/host/`); `write-settled` fires once, AFTER the terminal event. A
-  cross-FS move speaks TWICE per source on `write-source-item-done`, so the LAST wins.
+  cross-FS move speaks TWICE per source on `source_item_done`, so the LAST wins.
 - **EVERY local write lands via `overwrite::stage_and_land_file`** (temp+rename, rename-aside when replacing); announce
   each destination BEFORE the syscall: the writers take it as `host::Announced` (a rename's SOURCE too, by hand).
   Leftovers carry a KIND (❌ only a `temp` goes on sight); ❌ only the installed engine's `claim_ledger` opens the
@@ -174,8 +174,10 @@ The full top-level inventory is here:
   interleavings (Shuttle)"), `human_wait.rs` (how long a person, or a volume that left, has kept the operation waiting),
   `metadata_losses.rs` (per-class counts of the metadata a destination couldn't keep, for the completion's note:
   `src/transfer/volume/DETAILS.md` § "Copies keep the source's metadata"), `mount_boundary.rs` (where a delete's walk
-  stops: `src/delete/DETAILS.md` § "A mount is a wall"), `home_folder.rs` (the home folder no delete, trash, move, or
-  rename touches: `src/delete/DETAILS.md` § "The home folder stays"), `archive_edit/` (the zip-edit driver).
+  stops: `src/delete/DETAILS.md` § "A mount is a wall"; a Change attributes walk steps around one instead),
+  `home_folder.rs` (the home folder no delete, trash, move, or rename touches: `src/delete/DETAILS.md` § "The home
+  folder stays"), `archive_edit/` (the zip-edit driver), `attributes/` (Change attributes, the recursive mode, flags,
+  and DOS change: `src/attributes/DETAILS.md`).
 - The in-flight ledgers and what reverses them: `ledger.rs` (`CopyTransaction` and `WrittenFile`, the vocabulary of what
   an operation currently has at the destination, plus the `Drop` panic net) and `reversal.rs` (the policy over it: the
   recheck before each destructive act, and `ReversalTally`), plus `unblocked_removal.rs` (the one removal every reversal
@@ -204,10 +206,10 @@ The full top-level inventory is here:
   checkpoints, and the authoritative-listing fast path. It names no operation type. `scan.rs` turns a local walk into
   totals (`scan_sources`); `scan_oracle.rs` totals one subtree on any volume (`scan_subtree_with_oracle`).
   `scan_source_tracker.rs` is the per-TOP-LEVEL-source bookkeeping over a flat result (`SourceItemTracker`,
-  `FileVerdict`, `top_level_source_path`), which is what makes `write-source-item-done` fire once per source rather than
-  once per file. `scan_dry_run.rs` is the preview that writes nothing. They're flat siblings rather than a `scan/`
-  directory, matching `scan_preview.rs` / `scan_cache.rs` / `scan_bridge.rs` / `scan_watchdog.rs` — and because
-  `pub(super)` here means "visible to `cmdr-operations`", which a directory would silently narrow.
+  `FileVerdict`, `top_level_source_path`), which is what makes `source_item_done` fire once per source rather than once
+  per file. `scan_dry_run.rs` is the preview that writes nothing. They're flat siblings rather than a `scan/` directory,
+  matching `scan_preview.rs` / `scan_cache.rs` / `scan_bridge.rs` / `scan_watchdog.rs` — and because `pub(super)` here
+  means "visible to `cmdr-operations`", which a directory would silently narrow.
 
   The one thing the walk carries for a caller that isn't a write operation: `WalkContext::online_only`, an
   `OnlineOnlyWatch` the delete confirmation's preview arms when its sources reach into a cloud drive. It answers whether
@@ -234,20 +236,23 @@ The full top-level inventory is here:
   once (`stored_key`, the store's one crossing) and hand `per_path` back keyed by the caller's own values, by position;
   so a local walk's preview still serves a volume copy off the local disk), `scan_bridge.rs` (the scan-progress seam the
   drivers feed, and `ScanPause`, the park that lets a walk honor its owner's Pause), `scan_watchdog.rs` (the inactivity
-  bound on a preview), `compress_estimate.rs`. A preview walks for a `ScanPreviewPurpose`: a `Transfer` walk also builds
-  the operation's live tree and `CachedScanResult` carries it to the operation the way it carries `per_path`, a
-  `Compress` walk samples the size estimate, and a `Delete` walk keeps totals only. `transfer_tree/` is that tree (its
-  own `CLAUDE.md`), installed on `WriteOperationState::transfer_tree` once a copy's, move's, or compress's scan is done;
-  `tree_view.rs` answers `get_transfer_tree_view` from it, and from `finished_trees.rs` once the operation settled (kept
-  until its dialog releases it, or a TTL). Conflicts and overwrite: `conflict.rs` (policy), `conflict_preflight.rs` (the
-  transfer dialog's BEFORE-the-write check, § "The pre-flight conflict check"), `unique_name.rs` (the ` (N)` namer),
+  bound on a preview), `compress_estimate.rs`, `rename_probe.rs` (whether a local move renames in place, so no preview
+  is walked or waited on for it; `src/transfer/DETAILS.md` § "A rename never waits on a preview"). A preview walks for a
+  `ScanPreviewPurpose`: a `Transfer` walk also builds the operation's live tree and `CachedScanResult` carries it to the
+  operation the way it carries `per_path`, a `Compress` walk samples the size estimate, and a `Delete` walk keeps totals
+  only. `transfer_tree/` is that tree (its own `CLAUDE.md`), installed on `WriteOperationState::transfer_tree` once a
+  copy's, move's, or compress's scan is done; `tree_view.rs` answers `get_transfer_tree_view` from it, and from
+  `finished_trees.rs` once the operation settled (kept until its dialog releases it, or a TTL). Conflicts and overwrite:
+  `conflict.rs` (policy), `conflict_preflight.rs` (the transfer dialog's BEFORE-the-write check, § "The pre-flight
+  conflict check") with `conflict_checks.rs` (its cancel registry), `unique_name.rs` (the ` (N)` namer),
   `placed_entries.rs` (what the operation placed itself, which no later item of it replaces: `src/transfer/DETAILS.md` §
   "An item the batch itself placed"), `conflict_slot.rs` (the one-answer-wins slot behind `resolve_write_conflict`),
   `conflict_policy_cell.rs` (the policy a running copy or move reports, § "The live policy and the start time a row
   reports"), `overwrite.rs` (tests in `overwrite_tests.rs`), `look_alike.rs` (a name a byte-exact volume holds in
   another Unicode spelling, and where a new folder, file, or rename target goes; § "Look-alike names"). Cancellation and
   durability: `cancellable.rs`, `rollback.rs`, `durability.rs`. `rollback.rs` wears two hats: the history dialog's
-  reversal, and the executor the operation-log engine injects. `dispatch_rollback` takes the Operation log tree's
+  reversal, and the executor the operation-log engine injects (its two in-place acts, a tag undo's xattr write and an
+  attributes undo, in `rollback/in_place_acts.rs`). `dispatch_rollback` takes the Operation log tree's
   `RollbackSelection` (`None` = the whole operation, which MCP and undo always pass) and hands it to the log's gate and
   its executor, which normalize it and only drop rows from the stream (`crates/cmdr-operation-log/DETAILS.md` § "The
   selection").
@@ -257,7 +262,8 @@ The full top-level inventory is here:
   builders), `host/` (the seams the app answers, § "The engine's host"), `error_classification.rs`, `transfer_sides.rs`
   (the two volumes a transfer runs between, the mount-table question, and the one boundary that words a stop; tests in
   `transfer_sides_tests.rs`), `target_names.rs` (the new NAME a renamed source takes in a move, § "Renames that run as
-  moves"), `mutation_error.rs` (the typed refusal an instant mutation returns), `name_rules.rs` (which names a folder's
+  moves"), `mutation_error.rs` (the typed refusal an instant mutation returns), `instant_outage.rs` (an instant op's
+  wait for a share that drops under its call, § "Managed instant ops"), `name_rules.rs` (which names a folder's
   filesystem takes, and the create and rename check by it, § "Names the destination takes"), `mutation_reply.rs` (its
   reply within the deadline, and the late settle, § "A slow instant mutation says it is still running"), `validation.rs`
   (+ `validation_path_length.rs`, the path and name length limits), `leaf_validation.rs` (the one check of a transfer's
@@ -278,20 +284,21 @@ The full top-level inventory is here:
   (paste-as-file's numbered create), `routing.rs` (the one routing every cross-volume transfer takes:
   `start_volume_{copy,move,compress}`, plus `start_rename_by_move`; `routing/retry.rs` is the Retry recipe a copy or
   move leaves with the manager), `routed_writes.rs` (the refusal every drive-only entry point asks first for an in-zip
-  or `.git/<category>/` path, `host/DETAILS.md`). `source_binding.rs` is the optional set of sources an op may touch
-  (keyed, as `TransferLeaves::per_source` is, by the source's app path through `source_keys.rs`), `target_binding.rs`
-  its twin for the landings (§ "Binding the targets"), and `synchronize.rs` + `synchronize/` the synchronize run (§
-  "Synchronize"; `src/state/child.rs` is the per-part state it runs each driver on). `queued_sources.rs` is the check an
-  op that waited in the queue runs on its sources when admitted, parking on `sources_gone_slot.rs` (a leaf the state
-  owns, like `outage_slot.rs`). Layering, so the three stay out of a cycle: `source_binding` → `queued_sources` →
-  `state` → `sources_gone_slot`, and the empty batch's terminal shape is `WriteCompleteEvent::all_skipped` in `types`.
-  `locked_sources.rs` is a move's question about Locked items and the plan its answer makes, parking on
-  `locked_sources_slot.rs` the same way (§ "Moving Locked items"). `refused_name.rs` is a transfer's question about a
-  name the destination refuses, asked through the conflict slot (§ "A name the destination refuses"); its "Skip all"
-  latch is `refused_names_latch.rs`, a leaf the state owns. Fixtures: `testing/` (an engine a test owns, and what test
-  cells outside the engine reach beyond its public list) and `test_support.rs` (the placeholder conflict, the
-  park-window wait, and the queued-operation fixture). Every backend's cells through this pipeline live app-side, in
-  `operations_host/backend_suites/`, because they need the app around the engine
+  or `.git/<category>/` path, `host/DETAILS.md`). `preflight.rs` is the start's one read of each top-level source (§
+  "One read of each source"), and `start_clock.rs` its stage-by-stage `debug` timing. `source_binding.rs` is the
+  optional set of sources an op may touch (keyed, as `TransferLeaves::per_source` is, by the source's app path through
+  `source_keys.rs`), `target_binding.rs` its twin for the landings (§ "Binding the targets"), and `synchronize.rs` +
+  `synchronize/` the synchronize run (§ "Synchronize"; `src/state/child.rs` is the per-part state it runs each driver
+  on). `queued_sources.rs` is the check an op that waited in the queue runs on its sources when admitted, parking on
+  `sources_gone_slot.rs` (a leaf the state owns, like `outage_slot.rs`). Layering, so the three stay out of a cycle:
+  `source_binding` → `queued_sources` → `state` → `sources_gone_slot`, and the empty batch's terminal shape is
+  `WriteCompleteEvent::all_skipped` in `types`. `locked_sources.rs` is a move's question about Locked items and the plan
+  its answer makes, parking on `locked_sources_slot.rs` the same way (§ "Moving Locked items"). `refused_name.rs` is a
+  transfer's question about a name the destination refuses, asked through the conflict slot (§ "A name the destination
+  refuses"); its "Skip all" latch is `refused_names_latch.rs`, a leaf the state owns. Fixtures: `testing/` (an engine a
+  test owns, and what test cells outside the engine reach beyond its public list) and `test_support.rs` (the placeholder
+  conflict, the park-window wait, and the queued-operation fixture). Every backend's cells through this pipeline live
+  app-side, in `operations_host/backend_suites/`, because they need the app around the engine
   (`apps/desktop/src-tauri/src/operations_host/DETAILS.md` § "Backend suites"). `testing/bench.rs` is the Criterion
   bench's door in: thin wrappers over six entry points, each with a no-op sink and an unregistered state on an engine
   the bench owns (`crates/cmdr-operations/benches/transfer_benchmarks.rs`; `docs/tooling/testing.md` § `criterion`). The
@@ -362,8 +369,8 @@ decisions"; the estimator in § "ETA + throughput"; `WriteSettledGuard` in § "S
   case- or normalization-only difference is the destination filesystem's call, and refusing it here would block a
   legitimate transfer onto a case-sensitive volume. (Two sources differing only in Unicode form onto a share that
   composes new names both want the one composed name; the second one's landing refuses the occupied name with
-  `DestinationExists`, never overwrites it.) Runs right after `validate_sources` in both `copy_files_start` and
-  `local_move_start`. Pinned by
+  `DestinationExists`, never overwrites it.) Runs right after the existence check (`preflight::refuse_missing`) in both
+  `copy_files_start` and `local_move_start`. Pinned by
   `validation_integration_test.rs::{two_sources_landing_under_one_name_are_refused, sources_sharing_a_name_named_apart_are_allowed, sources_differing_only_in_case_are_allowed, distinct_source_names_are_allowed}`.
 - **A source list that names one path twice acts on it once** (`wire_paths::distinct_sources`: first appearance and
   order kept). An app's drag list can repeat a path (wry hands the pasteboard's list on verbatim; a mail app's drop
@@ -886,15 +893,19 @@ there (`state_tests.rs` § "two stops racing on one intent").
 
 **Scan preview state.** `Operations::start_scan_preview` registers one entry in its engine's `ScanPreviews`
 (`scan_cache_previews.rs`, a child of `scan_cache.rs`) and spawns a walk that holds the engine until it settles. The
-entry is either in flight or settled, and a settled one carries WHY: complete (with its `CachedScanResult`), errored
-(with its message), or cancelled. `copy_files_start` / `delete_files_start` consume a completed result via `preview_id`
-in `WriteOperationConfig`, skipping a redundant scan. An entry is freed by three paths: (1)
-`take_cached_scan_result(preview_id, sources)` at op start (the consume path), (2) `cancel_scan_preview(preview_id)` on
-dialog teardown — it sets the in-flight cancel flag AND drops the entry, so a dialog dismissed after the scan completed
-doesn't leak the result — and (3) a TTL safety net: `settle_preview` first evicts settled, UNCLAIMED entries older than
-`SCAN_RESULT_TTL` (5 min). The TTL is a backstop for a caller that forgets both (1) and (2); the pure
-`expired_scan_result_ids` helper is unit-tested. A `CachedScanResult` can hold tens of thousands of `FileInfo`, so none
-of these paths is optional.
+`preview_id` is the CALLER's: the dialog mints it before it asks, so its Cancel can free the preview while the start's
+IPC (every source path, seconds at 200k files) is still on its way. A cancel for an id nothing registered leaves a
+tombstone (`cancel_unregistered`, a settled `Cancelled` entry the TTL ages out), and the late start's `register_preview`
+refuses it and walks nothing. `register_preview` also refuses an id that's already live, ❌ never overwriting a running
+walk's entry. The entry is either in flight or settled, and a settled one carries WHY: complete (with its
+`CachedScanResult`), errored (with its message), or cancelled. `copy_files_start` / `delete_files_start` consume a
+completed result via `preview_id` in `WriteOperationConfig`, skipping a redundant scan. An entry is freed by three
+paths: (1) `take_cached_scan_result(preview_id, sources)` at op start (the consume path), (2)
+`cancel_scan_preview(preview_id)` on dialog teardown — it sets the in-flight cancel flag AND drops the entry, so a
+dialog dismissed after the scan completed doesn't leak the result — and (3) a TTL safety net: `settle_preview` first
+evicts settled, UNCLAIMED entries older than `SCAN_RESULT_TTL` (5 min). The TTL is a backstop for a caller that forgets
+both (1) and (2); the pure `expired_scan_result_ids` helper is unit-tested. A `CachedScanResult` can hold tens of
+thousands of `FileInfo`, so none of these paths is optional.
 
 **The cache is bound to its request, and says so when it's incoherent.** A `preview_id` proves the frontend once asked
 for a scan. It proves nothing about WHICH scan, and three of the six consumers act on the cached file list without ever
@@ -974,8 +985,7 @@ predicts the zip's output size, shown live-ish in the dialog beside the scanned 
   **level-6** bytes, bucketed by each file's sampled compressibility class. The frontend re-scales to the user's
   selected deflate level via a baked per-class curve (`compress-estimate-scaling.ts`) with no re-scan, so moving the
   level slider updates the shown number arithmetically. Level 6 is the reference (shown value = sum of subtotals). It
-  rides `scan-preview-complete` (and the `get_scan_preview_totals` recovery path) only; while scanning the dialog shows
-  a loading affordance.
+  rides `scan-preview-complete` only; while scanning the dialog shows a loading affordance.
 - Parameters (window, budget, tiny threshold, extension table, level curve) and their measured accuracy/cost:
   `docs/notes/compress-size-estimate-spike.md`.
 
@@ -1084,9 +1094,37 @@ the blocking file while creating a CHILD's parent, so it maps the file back to t
 drive index like any folder side. Pinned end to end per engine and shape in `transfer/conflict_prompt_sides_tests.rs`.
 
 **Validation runs inside `spawn_blocking`.** The `*_files_start` functions return an `operationId` immediately, before
-any filesystem I/O. Validation (`validate_sources`, `validate_destination_writable`, etc.) runs inside the handler
+any filesystem I/O. Validation (the pre-flight pass, `validate_destination_writable`, etc.) runs inside the handler
 closure on the blocking thread pool. This keeps the Tauri IPC handler non-blocking, so the frontend can always open the
 progress dialog and offer cancel, even if a network mount is stalled.
+
+## One read of each source (`preflight.rs`)
+
+A local copy, move, delete, or trash reads each top-level source ONCE, first thing in its handler, and every pre-flight
+question takes its answer from that read (`SourceEntry`: the `lstat`, or why it failed): existence (`refuse_missing`),
+gone versus unreadable (`already_gone`), real folder or link, the device (`shares_filesystem`, the destination read
+once), the destination-inside-source guard (`validate_destination_not_inside_sources`), and a move's Locked flags
+(`cmdr_fs::metadata::removal_lock_of`, so only the ACL is a second syscall). A move asks its two extras in the same pass
+(`src/transfer/move_op/preflight.rs`: the self-landing probe and the lock). A folder holding 256+ of the sources has its
+entries' ACL presence read in ONE `getattrlistbulk` pass first (`cmdr_fs::metadata::FolderAcls`, capped at eight entries
+per source so a few items in a huge folder ask one by one, and stopped by a cancel between batches), so a source that
+wears no ACL costs no ACL read: at 200,000 sources that read was ~30% of the pass (#1968).
+
+- **Why**: at 200,000 sources a move ran seven such passes, each 2–4 s, with no cancel check and no event, so the dialog
+  sat on zeros and a Cancel took ~13–25 s to land. One pass now takes ~3 s and a Cancel ~3 ms
+  (`docs/notes/move-start-200k-2026-12-13.md`).
+- **It's cancellable and it reports**: `Preflight` checks `stop_or_park_sync` every 64 sources (a stop emits the op's
+  own `write-cancelled`: nothing was touched) and emits `Preparing`, sources checked of all of them, on the progress
+  interval. The rename loop reports its own count (`Copying`, items) the same way.
+- **❌ No second per-source pass before the work**: a new pre-flight question takes its answer from the `SourceEntry`,
+  or joins the pass. The work itself still re-reads each item right before acting on it (the ledger's identity and the
+  journal row's size and mtime): that's a fresh answer the pass can't give, and an undo or a cancel's reversal checks
+  the landed item against it. A same-disk move asks nothing else per item: its rename refuses an occupied name itself
+  (`transfer/DETAILS.md` § "A move's landings refuse an occupied name").
+- **The destination-inside-source guard asks file identity, on every OS**: each existing level of the canonical
+  destination is read for its id, and a source folder is inside exactly when its id is one of them. It sees through a
+  link, a firmlink, and a Windows share beside its drive (#1639), and costs a file source nothing; a folder whose
+  filesystem gives no id falls back to comparing canonical paths.
 
 **`start_write_operation` emits `write-error` for handler errors.** The spawn wrapper matches on the handler's `Result`:
 `Ok(Ok(()))` and `Ok(Err(Cancelled))` are no-ops (handlers already emitted the right events), `Ok(Err(e))` emits
@@ -1194,12 +1232,12 @@ format, with the host's path API limit and, on Windows, never weaker than Win32'
 - **A transfer keeps its sources' names, and warns about them upfront.** The scan preview's walk counts the names
   Windows can't use (`src/scan_preview/name_tally.rs`: three counters and a few examples per class, ❌ never a list, so
   a million names cost three counters; the local walk counts over the file list it already holds after the walk, the
-  volume walk through its `ScanRecorder`, which forwards to the tree's). The tally rides `ScanPreviewCompleteEvent` and
-  `ScanPreviewTotals`, destination-blind; the dialog reads it against the destination's rules. A subtree the volume walk
-  counts without listing (the fresh-listing oracle) contributes only its own name: an undercount, never an invention. A
-  name the destination's rules REFUSE is refused per item before any write (§ "A name the destination refuses", "Refused
-  by the rules"); the transfer's own pre-check otherwise refuses only a name past every filesystem's limit
-  (`over_every_name_limit`) or a local path past the host's.
+  volume walk through its `ScanRecorder`, which forwards to the tree's). The tally rides `ScanPreviewCompleteEvent` only
+  (the preview cache keeps no copy), destination-blind; the dialog reads it against the destination's rules. A subtree
+  the volume walk counts without listing (the fresh-listing oracle) contributes only its own name: an undercount, never
+  an invention. A name the destination's rules REFUSE is refused per item before any write (§ "A name the destination
+  refuses", "Refused by the rules"); the transfer's own pre-check otherwise refuses only a name past every filesystem's
+  limit (`over_every_name_limit`) or a local path past the host's.
 - **❌ Not `supports_local_fs_access`** for "probe this path": it defaults to `true`, so an in-memory or demo volume
   would statfs a path that isn't there (and a paused-clock test times out on the blocking hop). `local_path` says it.
 
@@ -1473,12 +1511,12 @@ the optional seams), what each seam's contract is, and where Cmdr answers it: `s
 
 ## The public surface is capped
 
-`index-crate-isolation` holds this crate to 99 root promises, 61 `Operations` methods, one public module (`host`), and
+`index-crate-isolation` holds this crate to 104 root promises, 63 `Operations` methods, one public module (`host`), and
 25 public items inside it (`scripts/check/checks/index-crate-isolation-ceilings.go`). The numbers are exactly what the
 crate exposes, measured with no headroom, so an addition has to be argued for. Everything counted exists for a named
 caller.
 
-Root promises (99), by who needs them:
+Root promises (104), by who needs them:
 
 - **The handle** (3): `Operations`, `OperationsBuilder` (from `Operations::builder`), and `AlreadyClaimed` (a second
   `claim_ledger`'s refusal).
@@ -1505,15 +1543,22 @@ Root promises (99), by who needs them:
   `SyncStarted` (the run's id and its parts' ids, for an undo of the whole run). One run is one managed operation over
   two folders, which no existing start can be: several starts would be several queue rows, pauses, and cancels, and
   couldn't order deletes before copies or re-check each item right before it acts (§ "Synchronize").
-- **Engine-free helpers the IPC edge asks** (8): `trash_routing_for_selection` and its `TrashRoutingAnswer` (F8's
+- **Changing attributes** (4): what `start_change_attributes` takes, `AttributesConfig` and `AttributesInside` (which
+  items inside the selected folders the change reaches), and the dialog's read before it, `AttributesSummary` with a
+  `BitSummary` per attribute (`attributes_summary`'s answer, which `get_attributes_summary` passes through). One
+  recursive, journaled operation with its own scan and access-ordered write (`src/attributes/DETAILS.md`); the per-bit
+  change itself is `cmdr_fs::metadata::AttributeChange`, so it costs no promise here.
+- **Engine-free helpers the IPC edge asks** (9): `trash_routing_for_selection` and its `TrashRoutingAnswer` (F8's
   trash-or-delete question), `trash_dir_for_path`, `move_to_trash_sync` (the bare, unjournaled trash move, for the
   open-with reaper's changed copies, which no undo should list; a second objc trash call app-side would fork the refusal
   classification), `held_in_another_spelling` (`destination_exists`'s look-alike half), `same_local_file` (rename's
-  case-only check), `resolve_dest_path` (anchoring a volume-relative destination), and `LandingClash`, the typed answer
-  of `TransferLeaves::check_landings`: the start's per-source name rules, asked AHEAD by the agent's proposal so a bad
-  name refuses while the model can still fix the call. The alternative was a second copy of the rules app-side, which is
-  how a proposal and the start would come to disagree; the function itself is an associated fn on the already-public
-  `TransferLeaves`, so it costs no promise.
+  case-only check), `resolve_dest_path` (anchoring a volume-relative destination), `local_move_is_rename` (the Move
+  dialog's "does this local move rename?", the same probe `local_move_start` asks, so the dialog and the engine never
+  disagree on which moves skip the scan; `src/transfer/DETAILS.md` § "A rename never waits on a preview"), and
+  `LandingClash`, the typed answer of `TransferLeaves::check_landings`: the start's per-source name rules, asked AHEAD
+  by the agent's proposal so a bad name refuses while the model can still fix the call. The alternative was a second
+  copy of the rules app-side, which is how a proposal and the start would come to disagree; the function itself is an
+  associated fn on the already-public `TransferLeaves`, so it costs no promise.
 - **The wire vocabulary** (44): the payloads, configs, and typed outcomes from `types` that cross IPC unchanged
   (`WriteOperationConfig`, `VolumeCopyConfig`, `WriteOperationError`, the `Write*Event` and `ScanPreview*Event`
   payloads, `ConflictResolution`, `LifecycleStatus`, `OperationStatus`, …). The Locked-items question added three (its
@@ -1530,7 +1575,7 @@ Root promises (99), by who needs them:
   is generated from them, so none can go private without the frontend losing a type.
 - **`host`** (1): the public module below.
 
-`Operations` methods (61), grouped by caller below. The two `testing`-gated ones (`render_live_transfer_dump` and
+`Operations` methods (63), grouped by caller below. The two `testing`-gated ones (`render_live_transfer_dump` and
 `route_archive_copy_into`) count apart. Each IPC command, MCP tool, and quit step is a one-line pass-through, so the
 verbs read one-to-one:
 
@@ -1539,20 +1584,21 @@ verbs read one-to-one:
   `abort_all_write_operations`, and `flush_in_flight_temps`.
 - **Starting an operation**: `move_files_start`, `delete_files_start`, `trash_files_start`, `start_volume_copy`,
   `start_volume_move`, `start_volume_compress`, `start_rename_by_move`, `start_renames`, `start_sync`,
-  `dispatch_rollback`, `undo_operations`, and `trash_single_journaled` (the single-item trash command in
-  `commands/rename.rs`).
+  `start_change_attributes`, `dispatch_rollback`, `undo_operations`, and `trash_single_journaled` (the single-item trash
+  command in `commands/rename.rs`).
 - **Instant mutations**: `create_directory_managed`, `create_file_managed`, `create_numbered_file` (macOS paste as
   file), `rename_managed`, `check_rename_validity_impl` (priced app-side into the wire answer), and
   `check_rename_permission_for_volume`.
 - **Previews and pre-flight**: `start_scan_preview`, `cancel_scan_preview`, `get_scan_preview_totals`,
   `cached_cost_facts`, `scan_volume_for_conflicts_within`, the agent bridge's `resolve_source_volume` and
-  `unregistered_source_error`, and `home_folder_guard`: whether a delete, move, or rename would be refused for the
-  person's own home folder, asked BEFORE its confirm dialog or the rename editor renders (`home_folder.rs`). No verb
-  answers that without starting something, and a frontend copy of the rule would drift from what MCP meets. And
-  `name_rules_at`: which names a folder's filesystem takes (`name_rules.rs`), the one resolver behind the engine's own
-  create and rename refusals, which the rename editor's and New folder's keystroke hints (`get_name_rules`),
-  Multi-Rename's preview, and the MCP `multi_rename` tool ask too, so a share's `CON` can't read fine in the field and
-  then be refused on Enter.
+  `unregistered_source_error`, `attributes_summary` (the Change attributes dialog's read of the selection: the volumes,
+  routes, and home-folder rule it needs are engine-side; `src/attributes/DETAILS.md`), and `home_folder_guard`: whether
+  a delete, move, or rename would be refused for the person's own home folder, asked BEFORE its confirm dialog or the
+  rename editor renders (`home_folder.rs`). No verb answers that without starting something, and a frontend copy of the
+  rule would drift from what MCP meets. And `name_rules_at`: which names a folder's filesystem takes (`name_rules.rs`),
+  the one resolver behind the engine's own create and rename refusals, which the rename editor's and New folder's
+  keystroke hints (`get_name_rules`), Multi-Rename's preview, and the MCP `multi_rename` tool ask too, so a share's
+  `CON` can't read fine in the field and then be refused on Enter.
 - **The queue and one operation's controls**: `list_operations`, `latest_operation_progress`, `get_operation_status`,
   `operations_need_volume`, `cancel_operation`, `cancel_operations`, `cancel_write_operation`, `pause_operation`,
   `resume_operation`, `pause_all`, `resume_all`, `move_queued_operation`, `place_queued_operation`,
@@ -1608,8 +1654,10 @@ the host's test surface, never a promise to a shipped build.
   (`{ operations: OperationSnapshot[] }`), NOT 200 ms progress. See [Operation manager](#operation-manager).
 - **`write-locked-sources`**: A move found Locked items in what it moves and waits for an answer before any byte moves.
   See [Moving Locked items](#moving-locked-items).
-- **`write-source-item-done`**: A top-level source item is finished with, and how (for gradual deselection). Every
-  transfer engine reports it, the volume ones included. See [Per-source outcomes](#per-source-outcomes).
+- **`write-source-items-done`**: Top-level source items are finished with, and how (for gradual deselection and the
+  search-snapshot purge). Every engine emits one `source_item_done` per item (`OperationEventSink`), the volume ones
+  included; the app's sink sends them a frame's worth per event (`apps/desktop/src-tauri/src/operations_host/DETAILS.md`
+  § "Batched per-item events"). See [Per-source outcomes](#per-source-outcomes).
 - **`dry-run-complete`**: `config.dry_run == true` (returns `DryRunResult`)
 - **`scan-preview-progress`**: During `start_scan_preview`
 - **`scan-preview-complete`**: Preview scan finished
@@ -1905,8 +1953,10 @@ running operation is an UNDO of a finished one, of THIS kind".
 
 **Why the ORIGINAL kind and not the inverse.** `write_op_type(inverse_kind(kind))` is what the op RUNS as, and it can't
 say what the user gets: `Move` covers both undoing a move and undoing a trash, and `Delete` covers undoing a copy, a new
-file or folder, and a compress. The frontend feeds `reverses` to the same `OpKind` → variant map that worded the
-confirmation the user just answered, so the running bar cannot promise something different from the question
+file or folder, and a compress. ❗ `write_op_type` falls through to `Delete`, so every inverse kind that isn't a removal
+has its own arm (`Tag`, `Attributes`), or its undo would show in the queue, `cmdr://state`, and the quit prompt as a
+delete (pinned by `rollback/runner_tests.rs`). The frontend feeds `reverses` to the same `OpKind` → variant map that
+worded the confirmation the user just answered, so the running bar cannot promise something different from the question
 (`apps/desktop/src/lib/file-operations/DETAILS.md` § "The running reversal is named from the SAME variant").
 
 **Why not a phase.** `WriteOperationPhase::RollingBack` is NOT the signal: a cancelled copy cleaning up its own partials
@@ -1962,7 +2012,9 @@ Every construction site states its own verdict (a struct literal, so a new spawn
   temp+rename rewrites). **`ArchiveMoveOut`**: the archive drops entries only after every one extracted.
 - **`NothingToPutBack`**: delete and trash. **`InstantChange`**: rename, bulk rename, new file/folder. **`IsReversal`**:
   the operation-log rollback's own inverse op (rolling back a rollback would re-apply what the person just undid).
-  **`Settled`**: a retained failure row.
+  **`Settled`**: a retained failure row. **`AttributeChange`**: a change of attributes (mode, flags, DOS): a cancel
+  stops before the next item and keeps what changed, and History undoes each item exactly
+  (`crates/cmdr-operation-log/DETAILS.md` § "An attributes change restores the exact prior state").
 
 **Decision**: a reason, not a bool. **Why**: the disabled Rollback button explains itself, and with only a bool the
 frontend had one sentence for every blocked case, so a move from the Mac to a NAS was told Rollback "is not available
@@ -2092,9 +2144,9 @@ write-op test passes through the manager path unchanged.
 ### Managed instant ops (`run_instant`)
 
 Rename, make-folder, and make-file (`WriteOperationType::Rename` / `CreateFolder` / `CreateFile`) are **scan-free,
-near-instant, result-returning** metadata ops. They flow through `OperationManager::run_instant(descriptor, op)` instead
-of `spawn_managed`, so the "every write op goes through `spawn_managed`" framing above applies only to the streaming
-transfer/delete ops.
+near-instant, result-returning** metadata ops. They flow through `OperationManager::run_instant(descriptor, state, op)`
+instead of `spawn_managed`, so the "every write op goes through `spawn_managed`" framing above applies only to the
+streaming transfer/delete ops.
 
 - **No lane, no admission queue — deliberate.** `run_instant` registers a `Running` record and marks its volumes busy,
   but reserves NO lane and runs NO admission pass. Lanes exist to stop two big _transfers_ thrashing one device; a
@@ -2106,9 +2158,9 @@ transfer/delete ops.
 - **Runs inline and returns the op's result.** Unlike the fire-and-forget spawn path, `run_instant` awaits `op` inline
   and returns its `T` to the caller. The inline-rename editor and the new-file/new-folder dialogs need the result
   synchronously (new path for cursor placement / editor-open; conflict/timeout/success for the rename flow). The command
-  layer wraps `run_instant` in its own IPC timeout; nothing inside spawns. Instant ops emit no `write-progress` /
-  `write-complete` / `write-error` (the command return is the result channel) and no completion analytics (explicit
-  no-op arms in `analytics::emit_completion_analytics`).
+  layer wraps `run_instant` in its own IPC timeout; nothing inside spawns. Instant ops emit no `write-complete` /
+  `write-error` (the command return is the result channel) and no completion analytics (explicit no-op arms in
+  `analytics::emit_completion_analytics`). Their only `write-progress` is the outage wait's (next bullet).
 - **RAII cleanup on drop/panic is mandatory, not happy-path only.** The command wraps `run_instant` in a
   `tokio::time::timeout`, so a slow op that exceeds it makes the timeout **drop the `run_instant` future
   mid-`op.await`**; the async volume path can also panic. Either exit MUST still free the record AND unregister the busy
@@ -2118,9 +2170,22 @@ transfer/delete ops.
   happy path calls `free_and_remove` + `emit_changed` explicitly, then `guard.disarm()`s so the Drop is a no-op. No
   admission pass on completion (instant ops reserve no lanes, so nothing waits on them). Pinned by
   `manager::tests::run_instant_releases_busy_and_record_when_{dropped_midflight,op_panics}`.
-- **No `WriteOperationState`.** Instant ops have no intent/pause/conflict oneshot, so `run_instant` inserts none.
-  Consequence: `cancel_operation` on an instant op is a safe no-op — `cancel_if_queued` is false for a Running op, then
-  `cancel_write_operation` finds no state. Acceptable: instant ops finish before a human can cancel.
+- **A state, for the outage wait alone.** An instant op has no driver, but its one volume call waits out a share that
+  drops under it (`instant_outage.rs`, #571), and that wait reads its budget, Cancel, and Pause from a
+  `WriteOperationState` (`Operations::instant_state`). `run_instant` registers it beside the record and the registry
+  forgets it with the record, so the queue row's Cancel, a Pause, and the quit's stop reach the wait. Outside a wait
+  nothing reads it: a Cancel can't call back a syscall already sent. A wait can last the outage budget (15 minutes);
+  past the reply deadline the person already reads "still working" (§ "A slow instant mutation says it is still
+  running").
+- **The wait says so, under an id the caller named.** No transfer probe speaks for an instant op, so the managed op
+  hands `ride_out_drops` an `OutageAnnounce` (`instant_outage::instant_announce`, over the host's operation sink): the
+  wait's start goes out as a `write-progress` with phase `InstantChange`, zero totals, and the activity `Reconnecting`
+  naming the volume, and its end as one with no activity. The command layer mints the operation id up front
+  (`create_directory_managed_as` / `create_file_managed_as` / `rename_managed_as`; the plain names mint their own), and
+  `reply_within` puts it on the `StillRunning` reply, so the new-entry dialog binds that operation's session to show the
+  wait and cancel it, and the queue row shows the wait line (`apps/desktop/src/lib/file-operations/DETAILS.md` §
+  "Mutation refusals"). A routed start (into an archive, a copying rename) runs under an id of its own; the named one
+  then never speaks, and the dialog reads it as only slow.
 - **Queue surfacing.** They appear as a `Running` snapshot row that goes away almost immediately (the store prunes
   terminal/removed rows). A ~50 ms local rename may never render before it's pruned; a slow MTP rename shows a label +
   spinner with no progress bar (`fraction` is null). Local `root` ops cause NO busy-set churn (`root` is excluded), so
@@ -2353,32 +2418,49 @@ a set number of milliseconds. Per-test rather than per-process, so one spec's wi
 Distinct from `conflict.rs` (which resolves a clash a write has already hit) and from `scan.rs` / `scan_preview.rs`
 (which size a transfer rather than check for collisions).
 
+**A check the dialog no longer wants stops.** The dialog mints a check id; the command holds a
+`ConflictCheckRegistration` (`conflict_checks.rs`) for the run and passes its token in, and `cancel_conflict_check`
+(dialog closed, or target changed) cancels it. Every leg races the token (`unless_cancelled`, biased to the cancel) and
+the source-stat fan-out stops pulling new paths, answering `VolumeScanError::Cancelled`; a leg already talking to a
+device finishes detached, as on a timeout. A cancel that beats its check leaves a cancelled token the check picks up on
+arrival. A closed dialog's 200k-path check used to run on for 10.9 s beside the next one (dev log, 2026-12-12, #1950).
+
 **One budget for every leg, not one per leg.** Two volume resolves (a `.zip`-crossing path probes the network), the
 source batch stat, and the destination scan can each reach a device that has stopped answering, and each takes what's
 LEFT of `deadline` rather than a fresh timeout, because four legs with their own timeouts add up to a promise nobody
 wrote down.
 
+**The destination answers first, by name; the source is read only for what collided.** A backend matches names alone (an
+item's kind and size only ride into its collision), so the check scans the destination with the caller's name-only
+items, then reads the source side of each COLLISION (`correct_source_sides`). A paste into a folder holding none of its
+names reads no source at all: 200,000 items into an empty folder answer in 175 ms in a release build, where stating
+every source first took 2.6 s and the 20-clash case 19.5 s (`crates/cmdr-operations/examples/conflict_check_bench.rs`,
+macOS 27.2 APFS, 2026-12-13, no pane holding the source).
+
 **The optional source-stat leg gets a sub-budget, never the whole deadline.** When `source_volume_id` + `source_paths`
-are supplied, `stat_source_paths` resolves each item's real `is_directory` + size. A watched pane listing answers first
-(`Listings::authoritative_listing`, one lookup per parent folder), because a paste's sources almost always sit in a
-folder a pane shows and a stat isn't always cheap: MTP lists the whole parent per stat, so 16 concurrent stats of a
-101-photo paste queued sixteen 818-entry listings of `/DCIM/Camera` (`ERR-44S2Q`). The rest take one
-`Volume::get_metadata` per top-level path, `SOURCE_STAT_CONCURRENCY` (16) in flight, strictly O(top-level items) and
-never a subtree walk. ❌ Don't swap this back to `scan_for_copy_batch`: a batch of exactly one path takes a fast path
-straight into `scan_recursive` on SMB and SFTP, so a single directory source would walk its whole subtree (a 119k-file
-folder ate the entire 30 s check budget, `ERR-AYVM4`). This leg runs on `deadline.fraction(SOURCE_STAT_BUDGET_DIVISOR)`
-(3, so it gets 10 s of a 30 s budget) because its failure is non-fatal — a fallback to the FE's name-only items — while
-the destination scan after it is not: sharing one deadline would let a wedged source spend everything, so the
-destination scan then fails instantly and the user reads a timeout blamed on a device the check never asked.
-`merge_source_types_from_stats` folds the stats over the name-only placeholders so dir-vs-dir collisions classify as
-silent merges; back-compatible when the caller omits the source volume. For a single named transfer it binds the
-destination-name hint to the explicit original source path, taking type and size from that source's stat; batch hints
-match by basename. The destination leaf contract: `src/transfer/DETAILS.md` § "Named destinations".
+are supplied and something collided, `stat_source_paths` resolves each colliding source's real `is_directory` + size. A
+watched pane listing answers first (`Listings::authoritative_listing`, one lookup per parent folder), because a paste's
+sources almost always sit in a folder a pane shows and a stat isn't always cheap: MTP lists the whole parent per stat,
+so 16 concurrent stats of a 101-photo paste queued sixteen 818-entry listings of `/DCIM/Camera` (`ERR-44S2Q`). The rest
+take one `Volume::get_metadata` per top-level path, `SOURCE_STAT_CONCURRENCY` (16) in flight, strictly O(top-level
+items) and never a subtree walk. ❌ Don't swap this back to `scan_for_copy_batch`: a batch of exactly one path takes a
+fast path straight into `scan_recursive` on SMB and SFTP, so a single directory source would walk its whole subtree (a
+119k-file folder ate the entire 30 s check budget, `ERR-AYVM4`). This leg runs on
+`deadline.fraction(SOURCE_STAT_BUDGET_DIVISOR)` (3, so it gets 10 s of a 30 s budget) because its failure is non-fatal —
+a fallback to the FE's name-only items — while the destination scan is not: sharing one deadline would let a wedged
+source spend everything (when it ran first, the destination scan then failed instantly and the user read a timeout
+blamed on a device the check never asked). `merge_source_sides_from_stats` folds the stats over each collision's source
+side so dir-vs-dir collisions classify as silent merges; back-compatible when the caller omits the source volume. For a
+single named transfer it binds the destination-name hint to the explicit original source path, taking type and size from
+that source's stat; batch hints match by basename. The destination leaf contract: `src/transfer/DETAILS.md` § "Named
+destinations".
 
 **`drop_self_collisions` removes the collisions naming a source itself**, so a same-folder paste (a duplicate, which
 both engines auto-rename silently instead of asking about) doesn't announce every item as its own conflict. It answers
-with `transfer_would_land_on_its_source`, the engines' own predicate, which is what keeps the dialog and the write
-agreeing about which clashes are real (canonical: `src/transfer/DETAILS.md` § "Self-collision (duplicating in place)").
+with `routing::landings_on_a_source`, the engines' own predicate batched by hashing each side's identity once (❌ never
+pairing every source with every clash: 20 clashes against 200,000 sources took 19.5 s, 100,000 never finished), off the
+async workers, which is what keeps the dialog and the write agreeing about which clashes are real (canonical:
+`src/transfer/DETAILS.md` § "Self-collision (duplicating in place)").
 
 ## Routing a transfer
 
@@ -2526,7 +2608,7 @@ reached it; a caller that binds the native engines adds the gate there first.
 - **All-or-nothing, like sources**: a clash at a landing the binding doesn't name is unverifiable and skips.
 - **A skip keeps its typed reason** (`SkipReason::TargetChanged`, or `UnverifiablePrecondition` for an unnamed or
   unreadable landing) in the binding, keyed by landing, so the operation that owns it can put the reason on the item's
-  `write-source-item-done` (`skip_reason`). The reason vocabulary is the rollback's `SkipReason`, extended, ❌ never a
+  `source_item_done` (`skip_reason`). The reason vocabulary is the rollback's `SkipReason`, extended, ❌ never a
   parallel enum: a person meets one set of "why we left it" answers. The source binding's own skip reports `Drift`.
 - **Dir onto dir never reaches the gate**: it merges without a clash (`transfer/volume/CLAUDE.md`), and every clash
   inside the merge is at a landing the binding doesn't name, so it skips. Whoever holds a folder to `Absent` re-checks
@@ -2692,12 +2774,12 @@ then stopped in Phase 4 with every original kept: the files in both places and a
 
 - **Asked once, before any byte moves.** Each engine classifies what it will take away
   (`cmdr_fs::metadata:: removal_lock`): same-drive, the sources plus, for a folder that MERGES, each child the merge
-  renames on its own (`LockedScan::of_renames`; a folder that lands by one rename carries its contents untouched, so
-  nothing inside it is asked about); cross-drive, every scanned item (`of_paths` over the scan result, a cached
-  preview's included); cross-volume, a local walk of the source trees on the engine's blocking pool
-  (`plan_locked_on_volume`), since the copy's walk lists through the `Volume` and carries no flags. Only a source with a
-  `Volume::local_path` can wear Locked; any other plans nothing. Cost: an `lstat` plus one ACL read per item, beside a
-  copy that already reads every file's ACL.
+  renames on its own (`LockedScan::of_rename_sources`, the sources' own flags off the start's one read; a folder that
+  lands by one rename carries its contents untouched, so nothing inside it is asked about); cross-drive, every scanned
+  item (`of_paths` over the scan result, a cached preview's included); cross-volume, a local walk of the source trees on
+  the engine's blocking pool (`plan_locked_on_volume`), since the copy's walk lists through the `Volume` and carries no
+  flags. Only a source with a `Volume::local_path` can wear Locked; any other plans nothing. Cost: an `lstat` plus one
+  ACL read per item, beside a copy that already reads every file's ACL.
 - **Some Locked: it asks.** `write-locked-sources` (the honest `locked_count`, the first few paths), the move parked on
   `state.locked_sources` (`locked_sources_slot.rs`) with the `LockedQuestion` human-wait clock open and announced like a
   conflict. `answer_locked_sources` resumes it with `MoveAnyway` or `Skip`; cancel is the ordinary cancel path, which
@@ -2797,7 +2879,7 @@ including the move keeping each skipped source), plus `transfer/copy/copy_tests.
 
 ## Per-source outcomes
 
-`write-source-item-done` carries a `SourceItemOutcome` (`Done` / `Skipped` / `Failed`) beside `source_removed`, and a
+`source_item_done` carries a `SourceItemOutcome` (`Done` / `Skipped` / `Failed`) beside `source_removed`, and a
 `skip_reason` (the rollback's `SkipReason` vocabulary) where a re-check right before acting held the item back: the
 source binding's `Drift`, and a synchronize run's `Drift`, `TargetChanged`, or `UnverifiablePrecondition`. `None` for
 every other skip.
@@ -2880,8 +2962,9 @@ names the `agent` module at all. The crate boundary holds it: `cmdr-operations` 
 
 ## Archive edits
 
-Editing a `.zip` (mkdir/mkfile/rename/delete inside, or copy/move INTO one) is an O(archive) temp+rename rewrite that
-runs as a managed op, driven by the `archive_edit/` module: `src/archive_edit/CLAUDE.md` and its `DETAILS.md`.
+Editing a `.zip` (mkdir/mkfile/rename/delete inside, or copy/move INTO one) is a temp+rename rewrite (O(archive), or
+O(added) for an add) that runs as a managed op, driven by the `archive_edit/` module: `src/archive_edit/CLAUDE.md` and
+its `DETAILS.md`.
 
 ## Busy-volumes set
 

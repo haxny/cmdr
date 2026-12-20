@@ -13,6 +13,7 @@
     import TransferProgressReadout from '../TransferProgressReadout.svelte'
     import RollbackConfirmDialog from '../RollbackConfirmDialog.svelte'
     import ScanPhaseBody from '../transfer/ScanPhaseBody.svelte'
+    import { scanFileTotal } from '../scan-progress'
     import { stallIncidentFor, stallNoticeFor, waitLineFor } from '../transfer/transfer-stall'
     import { bindOperationSession } from '../operation-session/bind-operation-session.svelte'
     import {
@@ -282,6 +283,13 @@
     /** The same wait line the dialog shows while bytes are on their way but none
      *  has landed. */
     const waitLine = $derived(waitLineFor(progress?.activity))
+    /** The volume an instant op (rename, new folder, new file) is waiting to come
+     *  back, or `null`. It has no readout to carry the wait line, and its only
+     *  progress events are the backend's word that the wait started and ended
+     *  (`crates/cmdr-operations/src/instant_outage.rs`). */
+    const instantWaitingFor = $derived(
+        isInstantOperation(snapshot.operationType) && waitLine?.kind === 'reconnecting' ? waitLine.volumeName : null,
+    )
 
     /** Speed and ETA come from the session, which drops the two RATES while a
      *  person is deciding (a pause, an unanswered clash: nothing is moving, so
@@ -688,7 +696,19 @@
                 currentFile={progress.currentFile == null ? null : withoutEscapes(progress.currentFile)}
                 paused={isPaused}
                 {waitLine}
+                fileTotal={scanFileTotal({ indexed: progress.expectedFilesTotal ?? null })}
+                countsItems={snapshot.operationType === 'attributes'}
             />
+        </div>
+    {/if}
+
+    <!-- Second line for an instant op waiting for its volume: the same words a
+         copy's readout shows in its time line. -->
+    {#if instantWaitingFor !== null && (isRunning || isPaused)}
+        <div class="readout-cell" role="gridcell">
+            <p class="instant-wait type-small-note" role="status">
+                {tString('fileOperations.transferProgress.waitingForVolume', { volume: instantWaitingFor })}
+            </p>
         </div>
     {/if}
 
@@ -741,6 +761,10 @@
 </div>
 
 <style>
+    .instant-wait {
+        margin: 0;
+    }
+
     .queue-row {
         display: grid;
         /* One row of chrome (select, type, summary, status, actions) with the

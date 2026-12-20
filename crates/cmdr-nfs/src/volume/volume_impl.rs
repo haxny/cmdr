@@ -10,7 +10,9 @@ use std::pin::Pin;
 use std::time::Duration;
 
 use cmdr_fs::entry::FileEntry;
-use cmdr_fs::metadata::{CarriedMetadata, MetadataCaps, MetadataReport};
+use cmdr_fs::metadata::{
+    AttributeModel, AttributeState, AttributeWriteError, CarriedMetadata, MetadataCaps, MetadataReport,
+};
 use cmdr_fs::volume::http_session::HttpBackend;
 use cmdr_fs::volume::{
     BackendKind, BatchScanResult, ConnectionState, CopyScanResult, DirectoryCreation, EntryKind, LaneKey,
@@ -255,6 +257,30 @@ impl Volume for NfsVolume {
         modified: Option<std::time::SystemTime>,
     ) -> Pin<Box<dyn Future<Output = MetadataReport> + Send + 'a>> {
         Box::pin(async move { self.apply_metadata_impl(path, carried, modified).await })
+    }
+
+    /// The mode alone: NFSv3 attributes carry no flags or DOS attributes (`attributes.rs`,
+    /// `DETAILS.md` § "Changing attributes").
+    fn uniform_attribute_model(&self) -> Option<AttributeModel> {
+        Some(AttributeModel::POSIX)
+    }
+
+    fn read_attributes<'a>(
+        &'a self,
+        path: &'a AppPath,
+    ) -> Pin<Box<dyn Future<Output = Result<AttributeState, VolumeError>> + Send + 'a>> {
+        Box::pin(async move { self.noting(self.read_attributes_impl(path)).await })
+    }
+
+    fn write_attributes<'a>(
+        &'a self,
+        path: &'a AppPath,
+        target: &'a AttributeState,
+    ) -> Pin<Box<dyn Future<Output = Result<AttributeState, AttributeWriteError>> + Send + 'a>> {
+        Box::pin(
+            self.inner
+                .noting_attribute_write(self.write_attributes_impl(path, target)),
+        )
     }
 
     fn notify_mutation<'a>(

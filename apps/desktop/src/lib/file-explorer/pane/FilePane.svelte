@@ -13,6 +13,8 @@
     } from '../types'
     import {
         getArchiveSetFirstPart,
+        probeSfxArchive,
+        cancelSfxProbe,
         getHomeFolder,
         refreshListingIndexSizes,
         type ListingIndexSizesChanged,
@@ -39,14 +41,14 @@
     import SelectionInfo from '../selection/SelectionInfo.svelte'
     import LoadingIcon from '#lib/ui/LoadingIcon.svelte'
     import { createGitBrowserSync } from '../git/git-browser-sync.svelte'
-    import { createListingLoader } from './listing/listing-loader'
+    import { createListingLoader, type PaneStall } from './listing/listing-loader'
     import { createListingPresentation } from './listing/listing-presentation.svelte'
     import { createSmbViewState } from './connect/smb-view-state.svelte'
     import { createVolumeSpace } from './volume/volume-space.svelte'
     import SmbLinkConsentDialog from '../network/SmbLinkConsentDialog.svelte'
     import ErrorPane from './alt-views/ErrorPane.svelte'
     import ListingStalledView from './alt-views/ListingStalledView.svelte'
-    import type { ListingPhase, NfsMountSource, StalledOn } from '#lib/ipc/bindings.js'
+    import type { ListingPhase, NfsMountSource, PaneSelection } from '#lib/ipc/bindings.js'
     import VolumeUnreachableBanner from './alt-views/VolumeUnreachableBanner.svelte'
     import SearchResultsView from './search-results/SearchResultsView.svelte'
     import type {
@@ -75,7 +77,7 @@
     import { createPaneMcpSync, paneListingOf } from './mcp/pane-mcp-sync.svelte'
     import { initListingDiffSync } from './listing/listing-diff-sync.svelte'
     import { createPaneRowState } from './listing/pane-row-state'
-    import { toBackendIndices, toFrontendIndices } from './sorting/sorting-handlers'
+    import { toBackendSelection, toFrontendSelection } from '../selection/backend-selection'
     import { createRenameState } from '../rename/rename-state.svelte'
     import { type ListingDirectorySortMode } from '#lib/settings/index.js'
     import { tString } from '#lib/intl/messages.svelte.js'
@@ -105,6 +107,7 @@
     import { type CanonicalPath, parentOf, toCanonical } from '#lib/path/canonical.js'
     import { getVolumes as getStoreVolumes } from '#lib/stores/volume-store.svelte.js'
     import type { UnreachableState } from '../tabs/tab-types'
+    import { folderTabLocation, type FolderTabRequest } from '../tabs/open-folder-in-tab'
     import {
         getSpaceCalculatesFolderSize,
         getTypeToJumpMode,
@@ -175,6 +178,8 @@
          * no `volumePath` (the switch arm resolves it via `getVolumePathById`).
          */
         onGoToLocation?: (location: Location) => void
+        /** Open a folder row in a new tab of this pane (its right-click menu, a middle click; #160). */
+        onOpenInNewTab?: (request: FolderTabRequest) => void
         onSortChange?: (column: SortColumn) => void
         /** Opens the header's Sort by popup over this pane: at `anchor`, or at the pointer when `null`. */
         onSortMenu?: (anchor: MenuAnchor | null) => Promise<void>
@@ -242,6 +247,7 @@
         onCursorReading,
         onVolumeChange,
         onGoToLocation,
+        onOpenInNewTab,
         onSortChange,
         onSortMenu,
         onRequestFocus,
@@ -847,7 +853,8 @@
     }
 
     export function isLoading(): boolean {
-        return loading
+        // An `.exe` probe counts: Esc (routed by `isLoading`) is how a person stops it.
+        return loading || activation.isProbing()
     }
 
     export function isStalled(): boolean {
@@ -1083,9 +1090,14 @@
         totalCount = result.totalCount
         hiddenCount = result.hiddenCount
         effectiveSortBy = result.effectiveSortBy
-        if (result.newSelectedIndices !== null) selection.setSelectedIndices(toFrontendIndices(result.newSelectedIndices, hasParent))
+        if (result.newSelection !== null) selection.setMirrorSelection(toFrontendSelection(result.newSelection, hasParent))
         cursorIndex = result.newCursorIndex === null ? trailing.cursorAcrossRebuild({ cursorIndex, previousEntryRows }) : result.newCursorIndex + (hasParent ? 1 : 0)
         return () => { void setCursorIndex(cursorIndex); refreshView() }
+    }
+
+    // noinspection JSUnusedGlobalSymbols -- Used dynamically
+    export function getMirrorSelection(): PaneSelection {
+        return selection.getMirrorSelection()
     }
 
     // noinspection JSUnusedGlobalSymbols -- Used dynamically
@@ -1441,7 +1453,7 @@
     let openingFolder = $state(false)
     // What the folder waits on once its volume stopped answering mid-read, else `null`;
     // the load stays in flight (`listing-loader.ts`)
-    let stalled = $state<StalledOn | null>(null)
+    let stalled = $state<PaneStall | null>(null)
     // Loading progress state for streaming
     let loadingCount = $state<number | undefined>(undefined)
     // What the listing does before its first entry (a backup's index load), else `null`
@@ -1483,7 +1495,7 @@
         getVolumeName: () => volumeName,
         getCursorIndex: () => cursorIndex,
         getViewMode: () => viewMode,
-        getSelectedIndices: () => selection.getSelectedIndices(),
+        getSelection: () => selection.getMirrorSelection(),
         getSortBy: () => sortBy,
         getSortOrder: () => sortOrder,
         getShowHiddenFiles: () => showHiddenFiles,
@@ -1518,9 +1530,9 @@
      * synchronously the moment the user opens the submenu, so it has to already be
      * there; see `apps/desktop/src-tauri/src/services_menu/CLAUDE.md`.
      *
-     * The payload is BUILT here, on the timer, not in the trigger: a held ⇧↓ across
-     * a 500k-row folder would otherwise copy the whole index array per keystroke.
-     * Same reason `syncPaneStateToMcp` reads its indices inside its own debounce.
+     * The payload is BUILT here, on the timer, not in the trigger, and in the mirror's
+     * shorter shape: ⌘A over a 500k-row folder, plus any rows taken out since, is a
+     * range and its exceptions, never the whole index array (#1969).
      */
     const debouncedServicesSelection = createDebounce(() => {
         const cursorEntry = selectionInfo.entry
@@ -1530,7 +1542,7 @@
                 // `..` points at the PARENT folder, which is not what the user has
                 // under the cursor in any sense a service should act on.
                 cursorPath: cursorEntry && cursorEntry.name !== '..' ? cursorEntry.path : null,
-                selectedIndices: selection.getSelectedIndices(),
+                selection: selection.getMirrorSelection(),
                 rows: isSearchResultsView
                     ? { kind: 'snapshot', pathAt: (index) => searchSnapshot?.entries[index]?.path }
                     : { kind: 'listing', listingId, includeHidden, hasParent, sequence: rowState.getSequence() },
@@ -1607,6 +1619,7 @@
     // Handle cancellation during loading (called from DualPaneExplorer on ESC)
     // noinspection JSUnusedGlobalSymbols -- Used dynamically
     export function handleCancelLoading() {
+        if (activation.cancelProbe()) return
         loader.handleCancelLoading()
     }
 
@@ -1671,6 +1684,8 @@
         },
         onGoToLocation: (location) => onGoToLocation?.(location),
         findArchiveSetFirstPart: (name) => getArchiveSetFirstPart(listingId, name, includeHidden),
+        probeSfxArchive: ({ path, probeId }) => probeSfxArchive(volumeId, path, probeId),
+        cancelSfxProbe: (probeId) => { void cancelSfxProbe(probeId) },
     })
     // `..` out of a server's top folder goes where Go to parent does there; a share on a
     // server's share list mounts.
@@ -1769,6 +1784,25 @@
         if (!isSearchResultsView && trailing.isUnderCursor()) return
         const entry = entryForTool()
         if (entry) await activation.openInDefaultApp(entry)
+    }
+
+    /**
+     * Open a folder row in a new tab of this pane: in front for the right-click menu (the cursor
+     * row, `nav.openInNewTab`), behind for a middle click. Anything that isn't a folder a tab can
+     * show does nothing (`folderTabLocation`).
+     */
+    async function openFolderInNewTab(entry: FileEntry, background: boolean): Promise<void> {
+        const location = await folderTabLocation(entry, { volumeId, isSearchResults: isSearchResultsView })
+        if (!location) return
+        onOpenInNewTab?.({ location, background, cursorFilename: background ? null : entry.name })
+    }
+
+    /** The cursor's folder in a new tab, switched to (the palette and the right-click menu). */
+    // noinspection JSUnusedGlobalSymbols -- Used dynamically by DualPaneExplorer
+    export async function openCursorFolderInNewTab(): Promise<void> {
+        if (!isSearchResultsView && trailing.isUnderCursor()) return
+        const entry = entryForTool()
+        if (entry) await openFolderInNewTab(entry, false)
     }
 
     /** What opening the cursor's entry would do. */
@@ -1899,9 +1933,8 @@
                 listingId,
                 includeHidden,
                 rowState,
-                getSortState: () => ({ cursorFilename: selectionInfo.entry?.name,
-                    backendSelectedIndices: toBackendIndices(selection.getSelectedIndices(), hasParent),
-                    allSelected: isAllSelected(), hasParent }),
+                getSortState: () => ({ cursorFilename: selectionInfo.entry?.name, hasParent,
+                    backendSelection: toBackendSelection(selection.getMirrorSelection(), hasParent) }),
                 applyResult: applyRowResult,
             })
         }
@@ -2003,6 +2036,7 @@
         getSearchSnapshot: () => searchSnapshot,
         getSelectedIndices: () => Array.from(selection.selectedIndices),
         getSelectionSize: () => selection.selectedIndices.size,
+        getMirrorSelection: () => selection.getMirrorSelection(),
         syncMcp: () => {
             debouncedSyncMcp.call()
         },
@@ -2022,7 +2056,7 @@
     })
 
     // File-watcher sync: directory-diff reconciliation (cursor + selection),
-    // write-source-item-done gradual deselection, and directory-deleted fallback.
+    // write-source-items-done gradual deselection, and directory-deleted fallback.
     // Registered once during init; deps pass reactive reads via getters and the
     // few mutations back via setters/callbacks (see `listing-diff-sync.svelte.ts`).
     initListingDiffSync({
@@ -2285,6 +2319,7 @@
                 onCursorRowLanded={locationAnnouncer.cursorRowLanded}
                 selectedIndices={selection.selectedIndices}
                 onNavigate={(entry: FileEntry) => { void handleNavigate(entry) }}
+                onMiddleClick={(entry: FileEntry) => void openFolderInNewTab(entry, true)}
                 onSelect={({ index, shiftKey, toggle }: SelectPayload) => {
                     // Reuse the regular pane's click semantics so shift-range
                     // and cmd-toggle behave identically. The snapshot pane has
@@ -2298,7 +2333,8 @@
         {:else if loading && stalled !== null}
             <ListingStalledView
                 folderPath={currentPath}
-                stalledOn={stalled}
+                stalledOn={stalled.stalledOn}
+                cloudDownload={stalled.cloudDownload}
                 onRetry={() => navigateToPath(currentPath)}
                 onGoBack={() => { loader.handleCancelLoading() }}
             />
@@ -2370,6 +2406,7 @@
                 onSelect={handleSelect}
                 onNavigate={handleNavigate}
                 onContextMenu={handleContextMenu}
+                onMiddleClick={(entry: FileEntry) => void openFolderInNewTab(entry, true)}
                 onSyncStatusRequest={overlays.fetchSyncStatusForPaths}
                 onIndexStatusRequest={overlays.fetchIndexStatusForPaths}
                 onFolderCoverageRequest={overlays.fetchFolderCoverageForPaths}
@@ -2428,6 +2465,7 @@
                 onSelect={handleSelect}
                 onNavigate={handleNavigate}
                 onContextMenu={handleContextMenu}
+                onMiddleClick={(entry: FileEntry) => void openFolderInNewTab(entry, true)}
                 onSyncStatusRequest={overlays.fetchSyncStatusForPaths}
                 onIndexStatusRequest={overlays.fetchIndexStatusForPaths}
                 onFolderCoverageRequest={overlays.fetchFolderCoverageForPaths}

@@ -382,7 +382,7 @@
   },
   "menu.view.askCmdr": "Ask Cmdr",
   "@menu.view.askCmdr": {
-    "description": "VERB phrase (imperative). Opens the built-in AI assistant panel, where the user types a request in their own words (⌥⌘A). ❗ \"Cmdr\" is the product name and must stay verbatim with its capital C. \"Ask\" is the verb, addressed to the app."
+    "description": "VERB phrase (imperative). Opens the built-in AI assistant panel, where the user types a request in their own words (F10, or ⌥⌘A). ❗ \"Cmdr\" is the product name and must stay verbatim with its capital C. \"Ask\" is the verb, addressed to the app."
   },
   "menu.sort.name": "Name",
   "@menu.sort.name": {
@@ -557,6 +557,10 @@
   "@menu.context.browseInside": {
     "description": "VERB (imperative). A right-click menu item, right under Open, shown only on an archive or document package (like a .zip or .docx): steps inside it and lists its contents like a folder, whatever the Enter key is set to do. Same words as the command (commands.navBrowseInside.label)."
   },
+  "menu.context.openInNewTab": "Open in new tab",
+  "@menu.context.openInNewTab": {
+    "description": "VERB (imperative). A right-click menu item, first in the menu, shown only on a folder: opens that folder in a new tab of the same pane and switches to it. Same words as the command (commands.navOpenInNewTab.label)."
+  },
   "menu.context.openInDefaultApp": "Open in default app",
   "@menu.context.openInDefaultApp": {
     "description": "VERB (imperative). A right-click menu item, right under Open, shown only on an archive or document package (like a .zip or .docx) that none of the user's own Cmdr rules covers: opens it in the app the system uses for that kind of file, whatever the Enter key is set to do. When a rule covers the type, menu.context.openInRuleApp names the rule's app in its place."
@@ -672,6 +676,18 @@
   "menu.context.openWithOther": "Other…",
   "@menu.context.openWithOther": {
     "description": "Last entry of the \"Open with\" submenu: opens a file picker so the user can choose an app that isn't listed. \"Other\" means another application. Use the exact word your macOS Finder uses in the same position. The trailing … is U+2026 and must stay."
+  },
+  "menu.context.openWithPanelTitle": "Choose an app",
+  "@menu.context.openWithPanelTitle": {
+    "description": "Title of the macOS file picker that opens from \"Open with\" → \"Other…\" (menu.context.openWithOther): the user picks an app (from the Applications folder) to open the right-clicked items with. VERB phrase (imperative), sentence case, no trailing punctuation. \"App\" means application."
+  },
+  "menu.context.openWithPanelMessageFiles": "Pick an app to open the selected files",
+  "@menu.context.openWithPanelMessageFiles": {
+    "description": "One-line message at the top of the macOS file picker titled by menu.context.openWithPanelTitle, shown when every right-clicked item is a file. The user picks an app (from the Applications folder) that the files then open in. VERB phrase (imperative), sentence case, no full stop. The sibling menu.context.openWithPanelMessageItems is shown instead when a folder is among them."
+  },
+  "menu.context.openWithPanelMessageItems": "Pick an app to open the selected items",
+  "@menu.context.openWithPanelMessageItems": {
+    "description": "One-line message at the top of the macOS file picker titled by menu.context.openWithPanelTitle, shown when a folder is among the right-clicked items, so \"items\" means files and folders together (use the word your language uses for that, not a file-only word). The user picks an app (from the Applications folder) that the items then open in, and the app is remembered at the top of \"Open with\" next time. VERB phrase (imperative), sentence case, no full stop."
   },
   "menu.context.openWithAlways": "Cmdr rule for .{ext} files",
   "@menu.context.openWithAlways": {
@@ -909,6 +925,10 @@
   "menu.file.editTags": "Edit tags…",
   "@menu.file.editTags": {
     "description": "File menu item (Cmd+Shift+E): opens the selected audio files' tags (artist, album, title, track numbers, cover) in a window of their own. Does nothing unless the opt-in tag editor setting is on. The ellipsis says it opens a window."
+  },
+  "menu.file.changeAttributes": "Change attributes…",
+  "@menu.file.changeAttributes": {
+    "description": "File menu and right-click menu item (Control+A on a Mac): opens a dialog to change the selected items’ permissions (read, write, execute), macOS Locked and Hidden, or Windows attributes, like Total Commander’s “Change attributes”. The ellipsis says it opens a dialog."
   },
   "menu.file.synchronizeFolders": "Synchronize folders…",
   "@menu.file.synchronizeFolders": {

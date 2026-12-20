@@ -31,8 +31,8 @@ design came from `docs/specs/rar-read-plan.md`, since wiped).
   first part when the folder holds it, else the part as a plain file.
 - **A missing later part fails the whole listing** (`MissingVolume`), never a partial one: a file's header sits in the
   part where the file starts, so a partial list would silently omit files.
-- **Out of scope**: SFX `.exe` archives (routing would need a magic scan of every `.exe`, the signature up to ~1 MB in;
-  #1591), RAR 1.4 (its `RE~^` signature doesn't confirm, so Enter opens it with the default app), RAR 1.5 data
+- **SFX `.exe` archives** open through a probe, not by name (`../../../DETAILS.md` § "Self-extracting RAR"). **Out of
+  scope**: RAR 1.4 (its `RE~^` signature doesn't confirm, so Enter opens it with the default app), RAR 1.5 data
   (compcol's `rar1` isn't license-clean), and the ARM filter (compcol lacks it; #1593).
 - **The user sees generic copy for named refusals**: `volume.rs::to_volume_error` collapses `Unsupported` and `TooLarge`
   into `NotSupported`, so `Unsupported("RAR 7 large dictionary")` and the caps' names are log text. ❌ Don't promise
@@ -153,11 +153,11 @@ From RARLAB's RAR 2.x–4.x technote (`technote.txt` in the RAR 4 distributions)
   it's `Unsupported`. A name that can't number its parts (no digits, or no name: a parse told none) is `Unsupported`.
 - **The sibling seam is the byte source itself**: `ArchiveByteSource::sibling(name)` opens the file beside it, `None`
   when it isn't there, an error for anything else (so a dropped SMB session never reads as a missing part). The volume
-  layer's sources answer it (`volume_streams.rs`: `LocalArchiveFile` by app-path arithmetic crossing to native once,
-  `VolumeByteSource` through the parent's `get_metadata` and `read_range`; `TailCachedSource` passes it through), so
-  every place a source already travels (the parse, `open_read`, the one-pass extract, `item_xattrs`) carries it with no
-  signature change. ❌ No part's source is cached in the index: it outlives reads, so a read opens the parts its
-  segments need, one at a time (`volumes::Parts`), and drops them with it.
+  layer's sources answer it (`volume_streams.rs`' `LocalArchiveFile` by app-path arithmetic crossing to native once,
+  `volume_remote_source.rs`' `VolumeByteSource` through the parent's `get_metadata`, then a handle of the part's own;
+  `TailCachedSource` passes it through), so every place a source already travels (the parse, `open_read`, the one-pass
+  extract, `item_xattrs`) carries it with no signature change. ❌ No part's source is cached in the index: it outlives
+  reads, so a read opens the parts its segments need, one at a time (`volumes::Parts`), and drops them with it.
 - **The walk** (`walk::walk`): the first part's main header has the volume flag and its end header (RAR 5 flag 0x1, RAR
   4 `ENDARC_NEXT_VOLUME`) says another part follows; with no end header, a file left split does. Each later part must be
   the same RAR version, carry the volume flag, and sit where it says (RAR 5's volume number, required; RAR 4's end-block

@@ -122,7 +122,7 @@ oem_cp = "2.1.2"
 # (via `lzma-rust2`); `bzip2`/`deflate`/`ppmd` add the other common 7z codecs.
 # `aes256` decrypts a password-protected 7z. This crate reads 7z only; the
 # encoder (`compress`) is `cmdr-operations`' fresh 7z writer's, and fixtures'.
-sevenz-rust2 = { version = "0.27.0", default-features = false, features = [
+sevenz-rust2 = { version = "0.28.0", default-features = false, features = [
   "aes256",
   "bzip2",
   "deflate",
@@ -166,7 +166,7 @@ xattr = "1"
 # wasm helper module only with `compress`, and its AES needs the browser's
 # randomness (`aes256_wasm`). `crates/cmdr-fs/DETAILS.md` § "The browser build".
 [target.'cfg(target_family = "wasm")'.dependencies]
-sevenz-rust2 = { version = "0.27.0", default-features = false, features = ["compress", "aes256_wasm"] }
+sevenz-rust2 = { version = "0.28.0", default-features = false, features = ["compress", "aes256_wasm"] }
 
 [dev-dependencies]
 # Depending on ourselves turns the `testing` feature on for every DEV target and
@@ -185,6 +185,9 @@ tempfile = "3"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 # Unique fixture paths under the system temp dir.
 uuid = { version = "1.29.3", features = ["v4"] }
+# `examples/zip_on_smb_bench.rs`: a real `SmbVolume` parent for the zip-on-SMB
+# extraction bench (`docs/notes/performance/zip-on-smb-extraction-bench.md`).
+cmdr-smb = { path = "../cmdr-smb" }
 # The zstd ENCODER for `.tar.zst` and raw zstd-entry fixtures. It's the C libzstd,
 # so it stays dev-only: every shipped zstd decode (tar and zip) is `ruzstd`, and
 # `cargo tree -p cmdr-archive -e normal -i zstd-sys` finds nothing.
@@ -208,3 +211,8 @@ serde_json = "1"
 # The Finder-tag half of the metadata-preservation tests. Unix-only: `xattr`
 # doesn't build for Windows.
 xattr = "1"
+
+[target.'cfg(windows)'.dev-dependencies]
+# `FSCTL_SET_SPARSE` for the tail tests' >4 GB end-record files: NTFS files aren't
+# sparse by default, so a write past 4 GB would zero-fill the gap and time out.
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_IO", "Win32_System_Ioctl"] }

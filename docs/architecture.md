@@ -54,6 +54,9 @@ All under `apps/desktop/src/lib/`.
 - `file-operations/delete/`: F8 / Shift+F8 delete + trash confirmation dialog and pure utilities
 - `file-operations/mkdir/`: F7 new-folder dialog with AI folder-name suggestions
 - `file-operations/mkfile/`: Shift+F4 new-file dialog
+- `file-operations/attributes/`: Change attributes (⌃A): permissions, macOS Locked and Hidden, DOS attributes, recursive
+  and undoable; the operation is `crates/cmdr-operations/src/attributes/`, the MCP tool `change_attributes`. See
+  `apps/desktop/src/lib/file-operations/attributes/CLAUDE.md`
 - `file-operations/operation-session/`: The window's event fan-out (seven broadcast write streams demultiplexed per
   `operationId`, with a bounded holding area for operations no session has claimed yet) and the refcounted session
   registry that gives every view of one operation the same derived read state (the smoothed ETA and the scan rates) and
@@ -148,6 +151,9 @@ All under `apps/desktop/src/lib/`.
 - `reveal/`: macOS-only. How "Reveal in Cmdr" reaches a person: the once-per-install offer to catch "Show in Finder",
   and the once-ever notice the first time one lands. The machine-facing half is `src-tauri/src/reveal/`. See
   `apps/desktop/src/lib/reveal/CLAUDE.md`
+- `function-keys/`: macOS-only. The once-per-install "use F1, F2, and the rest as F-keys in Cmdr?" offer on a Mac whose
+  F-row sends media keys, and its two analytics events. The switch is a row on Settings › Keyboard shortcuts; the
+  keyboard-facing half is `src-tauri/src/fkey_mode/`. See `apps/desktop/src/lib/function-keys/CLAUDE.md`
 - `cli-command/`: macOS-only. The app menu's "Install “cmdr” command" toggle and its palette twin: what a click does and
   the toast after it. The machine-facing half is `src-tauri/src/cli/`. See `apps/desktop/src/lib/cli-command/CLAUDE.md`
 - `context-menu/`: Windows' in-page right-click menus (`contextMenus: 'inPage'`): the window's one menu, the fork every
@@ -425,6 +431,9 @@ All under `apps/desktop/src-tauri/src/`.
 - `dock/`: macOS-only. Whether Cmdr may be offered a place in the Dock, whether it's already there, and putting it in as
   the leftmost app tile: `com.apple.dock`'s `persistent-apps` through CFPreferences, then a Dock restart. See
   `apps/desktop/src-tauri/src/dock/CLAUDE.md`
+- `fkey_mode/`: macOS-only in effect. Standard F-keys while Cmdr is the active app: switches IOKit's live `HIDFKeyMode`
+  on activation and back on deactivation, quit, or crash (a guard process plus a next-launch restore). See
+  `apps/desktop/src-tauri/src/fkey_mode/CLAUDE.md`
 - `dock/menu/`: macOS-only. The Dock tile's right-click menu (four commands, then the bookmarks and open tabs), built as
   a raw `NSMenu` from an `applicationDockMenu:` we add to tao's app delegate. Runs inside an AppKit callback, so it may
   neither panic nor block. See `apps/desktop/src-tauri/src/dock/menu/CLAUDE.md`
@@ -471,15 +480,16 @@ All under `apps/desktop/src-tauri/src/`.
 
 All under `crates/`, alongside the four apps. `cmdr-fs`, `cmdr-index`, `cmdr-archive`, `cmdr-smb`, `cmdr-sftp`,
 `cmdr-webdav`, `cmdr-s3`, `cmdr-nfs`, `cmdr-adb`, `cmdr-mtp`, `cmdr-git`, `cmdr-restic`, `cmdr-http`, `cmdr-listing`,
-`cmdr-collation`, `cmdr-sort`, `cmdr-brief-columns`, `cmdr-local`, `cmdr-media-meta`, `cmdr-menu`, `cmdr-operation-log`,
-`cmdr-operations`, `cmdr-recents`, `cmdr-presets`, `cmdr-search`, `cmdr-viewer`, `cmdr-multi-rename`, `cmdr-sync`,
-`cmdr-platform-cfg`, `cmdr-about`, `cmdr-theme`, `cmdr-update-trust`, and `cmdr-update-manifest` carry no `tauri`
-dependency and no reach into the app, and neither do `cmdr-demo` and the two dev CLIs; `index-crate-isolation` enforces
-that against the `cargo metadata` graph, and caps the public surface of `cmdr-index`, `cmdr-archive`, `cmdr-smb`,
-`cmdr-sftp`, `cmdr-webdav`, `cmdr-s3`, `cmdr-nfs`, `cmdr-mtp`, `cmdr-git`, `cmdr-restic`, `cmdr-listing`,
-`cmdr-collation`, `cmdr-sort`, `cmdr-brief-columns`, `cmdr-local`, `cmdr-operation-log`, `cmdr-operations`,
-`cmdr-recents`, `cmdr-presets`, `cmdr-search`, `cmdr-multi-rename`, `cmdr-sync`, `cmdr-platform-cfg`, `cmdr-about`,
-`cmdr-theme`, and `cmdr-update-manifest` at the numbers their audits landed on. The vendored fork is an ordinary member.
+`cmdr-collation`, `cmdr-sort`, `cmdr-image-formats`, `cmdr-brief-columns`, `cmdr-local`, `cmdr-media-meta`, `cmdr-menu`,
+`cmdr-operation-log`, `cmdr-operations`, `cmdr-recents`, `cmdr-presets`, `cmdr-search`, `cmdr-viewer`,
+`cmdr-multi-rename`, `cmdr-sync`, `cmdr-platform-cfg`, `cmdr-about`, `cmdr-theme`, `cmdr-update-trust`, and
+`cmdr-update-manifest` carry no `tauri` dependency and no reach into the app, and neither do `cmdr-demo` and the two dev
+CLIs; `index-crate-isolation` enforces that against the `cargo metadata` graph, and caps the public surface of
+`cmdr-index`, `cmdr-archive`, `cmdr-smb`, `cmdr-sftp`, `cmdr-webdav`, `cmdr-s3`, `cmdr-nfs`, `cmdr-mtp`, `cmdr-git`,
+`cmdr-restic`, `cmdr-listing`, `cmdr-collation`, `cmdr-sort`, `cmdr-image-formats`, `cmdr-brief-columns`, `cmdr-local`,
+`cmdr-operation-log`, `cmdr-operations`, `cmdr-recents`, `cmdr-presets`, `cmdr-search`, `cmdr-multi-rename`,
+`cmdr-sync`, `cmdr-platform-cfg`, `cmdr-about`, `cmdr-theme`, and `cmdr-update-manifest` at the numbers their audits
+landed on. The vendored fork is an ordinary member.
 
 - `crates/cmdr-fs/`: the filesystem vocabulary and host primitives every layer speaks in — the `Volume` trait and its
   data types, `FileEntry`, typed error classification (`ListingError` / `ListingErrorReason` / `ErrorCategory`, errno →
@@ -521,6 +531,9 @@ that against the `cargo metadata` graph, and caps the public surface of `cmdr-in
 - `crates/cmdr-sort/`: what a pane asks to sort by (`SortColumn`, `SortOrder`, `DirectorySortMode`), vocabulary only.
   Below the listing engine, which re-exports it beside the comparator, so the menu names a sort without linking the
   engine. See `crates/cmdr-sort/CLAUDE.md`
+- `crates/cmdr-image-formats/`: the one image-format table (every picture and camera RAW extension, with what
+  Multi-Rename and `inspect_file`, the image index, and About each do with it). A dependency-free leaf every consumer
+  reads. See `crates/cmdr-image-formats/CLAUDE.md`
 - `crates/cmdr-brief-columns/`: Brief mode's column widths: the font metrics store (per-code-point widths the frontend
   measured) and each column's widest name over a pane's rows. Hosted by the app (`font_metrics/`, which persists the
   store) and the browser demo. See `crates/cmdr-brief-columns/CLAUDE.md`

@@ -767,16 +767,28 @@
   "@errors.listing.archiveUnreadable.suggestion": {
     "sourceHash": "67b7e70"
   },
-  "errors.listing.nestedArchive.title": "Cmdr 還無法開啟封存檔裡的封存檔",
+  "errors.listing.nestedArchive.title": "這個封存檔的巢狀層級太深",
   "@errors.listing.nestedArchive.title": {
-    "sourceHash": "7ede157"
+    "sourceHash": "559e562"
   },
-  "errors.listing.nestedArchive.explanation": "這個檔案包在另一個封存檔裡。Cmdr 能開啟磁碟機或伺服器上的封存檔，開啟封存檔裡的封存檔還在計畫中。",
+  "errors.listing.nestedArchive.explanation": "這個檔案包在好幾個封存檔裡。Cmdr 最多能開啟四層巢狀的封存檔，而這個檔案在更深的地方。",
   "@errors.listing.nestedArchive.explanation": {
-    "sourceHash": "e838896"
+    "sourceHash": "e2a90a4"
   },
   "errors.listing.nestedArchive.suggestion": "先把它從這個封存檔複製到一個資料夾，再開啟這份副本。",
   "@errors.listing.nestedArchive.suggestion": {
+    "sourceHash": "11d55a6"
+  },
+  "errors.listing.nestedArchiveTooLarge.title": "這個封存檔太大，無法在這裡開啟",
+  "@errors.listing.nestedArchiveTooLarge.title": {
+    "sourceHash": "fa7fea1"
+  },
+  "errors.listing.nestedArchiveTooLarge.explanation": "它包在另一個封存檔裡，所以 Cmdr 要先把它解壓縮出來才能顯示裡面的內容，但它比 Cmdr 在你的磁碟上為此保留的空間還大。",
+  "@errors.listing.nestedArchiveTooLarge.explanation": {
+    "sourceHash": "0d28b93"
+  },
+  "errors.listing.nestedArchiveTooLarge.suggestion": "先把它從這個封存檔複製到一個資料夾，再開啟這份副本。",
+  "@errors.listing.nestedArchiveTooLarge.suggestion": {
     "sourceHash": "11d55a6"
   },
   "errors.listing.missingArchivePart.title": "這個封存檔缺少一個分卷",
@@ -1769,6 +1781,26 @@
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": {
     "sourceHash": "d582f73"
   },
+  "errors.write.trashRefused.message.cloudDriveRefused": "{count, plural, other {你的雲端硬碟不讓 Cmdr 把 # 個項目移至垃圾桶。}}",
+  "@errors.write.trashRefused.message.cloudDriveRefused": {
+    "sourceHash": "97cb345"
+  },
+  "errors.write.trashRefused.message.finderNotAllowed": "{count, plural, other {Cmdr 沒有權限請 Finder 把 # 個項目移至垃圾桶。}}",
+  "@errors.write.trashRefused.message.finderNotAllowed": {
+    "sourceHash": "a4b5e7e"
+  },
+  "errors.write.trashRefused.suggestion.cloudDriveRefusedWithKey": "有些雲端硬碟，像是 OneDrive，只讓建立檔案的那個 App 把檔案移至垃圾桶。你也可以用 {deletePermanentlyKey} 把這些項目永久刪除：雲端硬碟會把刪除的檔案保留一段時間，所以你還是可以救回來。",
+  "@errors.write.trashRefused.suggestion.cloudDriveRefusedWithKey": {
+    "sourceHash": "2a80a9b"
+  },
+  "errors.write.trashRefused.suggestion.cloudDriveRefusedWithoutKey": "有些雲端硬碟，像是 OneDrive，只讓建立檔案的那個 App 把檔案移至垃圾桶。你也可以用「永久刪除」指令把這些項目刪除：雲端硬碟會把刪除的檔案保留一段時間，所以你還是可以救回來。",
+  "@errors.write.trashRefused.suggestion.cloudDriveRefusedWithoutKey": {
+    "sourceHash": "e77a4b1"
+  },
+  "errors.write.trashRefused.suggestion.finderNotAllowed": "若要讓 Cmdr 能請 Finder 幫忙，請在「系統設定 > 隱私權與安全性 > 自動化」中開啟 Cmdr 底下的 Finder。",
+  "@errors.write.trashRefused.suggestion.finderNotAllowed": {
+    "sourceHash": "b4a3df7"
+  },
   "errors.write.trashRefused.suggestion.inUse": "請在那個 App 裡關掉它們，然後再試一次。",
   "@errors.write.trashRefused.suggestion.inUse": {
     "sourceHash": "5254176"
@@ -2473,9 +2505,13 @@
   "@errors.volume.archiveDamaged": {
     "sourceHash": "a7de585"
   },
-  "errors.volume.nestedArchive": "「{path}」是包在另一個封存檔裡的封存檔，Cmdr 還無法開啟這類封存檔。",
+  "errors.volume.nestedArchive": "「{path}」包在太多層封存檔裡，Cmdr 無法開啟。",
   "@errors.volume.nestedArchive": {
-    "sourceHash": "d648960"
+    "sourceHash": "6e0afb0"
+  },
+  "errors.volume.nestedArchiveTooLarge": "「{path}」太大，無法在另一個封存檔裡開啟。請先把它複製出來，再試一次。",
+  "@errors.volume.nestedArchiveTooLarge": {
+    "sourceHash": "71903bb"
   },
   "errors.volume.notADirectory": "「{path}」是個檔案，但那裡需要一個資料夾。",
   "@errors.volume.notADirectory": {

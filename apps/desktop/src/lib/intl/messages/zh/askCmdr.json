@@ -36,6 +36,14 @@
   "@askCmdr.thinking": {
     "sourceHash": "a02f1ce"
   },
+  "askCmdr.copyMessage.prompt": "以 Markdown 格式拷贝你的消息",
+  "@askCmdr.copyMessage.prompt": {
+    "sourceHash": "5f80622"
+  },
+  "askCmdr.copyMessage.reply": "以 Markdown 格式拷贝这条回复",
+  "@askCmdr.copyMessage.reply": {
+    "sourceHash": "26b34ef"
+  },
   "askCmdr.stalled": "这次花的时间比平时长。你可以继续等待，也可以停止。",
   "@askCmdr.stalled": {
     "sourceHash": "c171aab"
@@ -1693,6 +1701,18 @@
   "@askCmdr.tool.compress.tried": {
     "sourceHash": "05ee679"
   },
+  "askCmdr.tool.changeAttributes.doing": "正在打开“更改属性”对话框",
+  "@askCmdr.tool.changeAttributes.doing": {
+    "sourceHash": "399541d"
+  },
+  "askCmdr.tool.changeAttributes.done": "已打开“更改属性”对话框",
+  "@askCmdr.tool.changeAttributes.done": {
+    "sourceHash": "c7d7a7e"
+  },
+  "askCmdr.tool.changeAttributes.tried": "尝试打开“更改属性”对话框",
+  "@askCmdr.tool.changeAttributes.tried": {
+    "sourceHash": "6c5e472"
+  },
   "askCmdr.tool.compareFolders.doing": "正在比较两个文件夹树",
   "@askCmdr.tool.compareFolders.doing": {
     "sourceHash": "f8f196a"
@@ -1700,6 +1720,14 @@
   "askCmdr.tool.compareFolders.done": "已比较两个文件夹树",
   "@askCmdr.tool.compareFolders.done": {
     "sourceHash": "45d5aee"
+  },
+  "askCmdr.tool.findCopies.doing": "正在检查是否有完全相同的副本",
+  "@askCmdr.tool.findCopies.doing": {
+    "sourceHash": "40876d6"
+  },
+  "askCmdr.tool.findCopies.done": "已检查是否有完全相同的副本",
+  "@askCmdr.tool.findCopies.done": {
+    "sourceHash": "855447d"
   },
   "askCmdr.tool.proposeSync.doing": "正在打开“同步文件夹”对话框",
   "@askCmdr.tool.proposeSync.doing": {

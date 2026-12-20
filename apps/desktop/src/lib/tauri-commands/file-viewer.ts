@@ -6,6 +6,10 @@ import type { Window } from '@tauri-apps/api/window'
 import {
   commands,
   events,
+  type ByteQuery,
+  type ByteQueryProblem,
+  type ByteSearchPoll,
+  type ByteSearchStart,
   type ChunkEnd,
   type FileEncoding,
   type LineChunk,
@@ -19,6 +23,7 @@ import {
   type SearchPollResult,
   type SearchStatus as ViewerSearchStatus,
   type TotalRows,
+  type ViewerCloudDownload,
   type ViewerContentKind,
   type ViewerError,
   type ViewerPullProgress,
@@ -28,6 +33,10 @@ import { forwardIpc, throwIpcError, unwrapIpc, unwrapVoidIpc } from './ipc-types
 import { popContextMenu } from './in-page-menus'
 
 export type {
+  ByteQuery,
+  ByteQueryProblem,
+  ByteSearchPoll,
+  ByteSearchStart,
   ChunkEnd,
   FileEncoding,
   LineChunk,
@@ -37,6 +46,7 @@ export type {
   SavedAs,
   SearchPollResult,
   TotalRows,
+  ViewerCloudDownload,
   ViewerContentKind,
   ViewerError,
   ViewerPullProgress,
@@ -57,6 +67,20 @@ export function onViewerPullProgress(
   handler: (progress: ViewerPullProgress) => void,
 ): Promise<UnlistenFn> {
   return events.viewerPullProgress(window).listen((event) => {
+    handler(event.payload)
+  })
+}
+
+/**
+ * Listens for `viewer-cloud-download` on ONE viewer window: its file is only in the cloud,
+ * so the open waits, with no deadline, while the provider downloads it (getcmdr/cmdr#1934).
+ * Heard once, as the wait starts; `provider` names who holds the file, or is `null`.
+ */
+export function onViewerCloudDownload(
+  window: Window,
+  handler: (news: ViewerCloudDownload) => void,
+): Promise<UnlistenFn> {
+  return events.viewerCloudDownload(window).listen((event) => {
     handler(event.payload)
   })
 }
@@ -221,6 +245,16 @@ export const viewerSearchPoll = unwrapIpc(() => commands.viewerSearchPoll)
 
 /** Cancels an ongoing search. */
 export const viewerSearchCancel = unwrapVoidIpc(() => commands.viewerSearchCancel)
+
+/**
+ * Starts a search of the session's original bytes (the Hex and Binary views), canceling
+ * its earlier search of either kind. A query that can't be searched for answers `refused`
+ * with its typed problem. Stop it with `viewerSearchCancel`.
+ */
+export const viewerByteSearchStart = unwrapIpc(() => commands.viewerByteSearchStart, throwViewerError)
+
+/** Polls a byte search: its status and the match offsets found since `sinceIndex`. */
+export const viewerByteSearchPoll = unwrapIpc(() => commands.viewerByteSearchPoll, throwViewerError)
 
 /** Gets the current status of a viewer session (backend type, indexing state). */
 export const viewerGetStatus = unwrapIpc(() => commands.viewerGetStatus)

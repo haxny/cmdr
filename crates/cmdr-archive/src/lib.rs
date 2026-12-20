@@ -80,6 +80,7 @@ mod apple_double;
 mod boundary_on_parent;
 mod host_fs;
 mod mutation;
+mod sfx;
 #[cfg(test)]
 mod testing;
 

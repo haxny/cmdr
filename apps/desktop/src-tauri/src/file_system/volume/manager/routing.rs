@@ -23,7 +23,8 @@ use std::collections::VecDeque;
 /// network, and deliberately permissive, because
 /// [`VolumeManager::resolve`] is the authoritative answer.
 ///
-/// True for a non-empty archive-inner path, anything inside a repo's virtual
+/// True for a non-empty archive-inner path (an `.exe` counts, as a possible
+/// self-extracting RAR), anything inside a repo's virtual
 /// `.git` trees while the portal is switched on, and any path at or under a
 /// `Browse snapshots` component (a real non-repo folder of that name too: the
 /// restic half is a candidate the hub confirms). ❗ The `.zip` FILE itself is NOT
@@ -41,8 +42,10 @@ use std::collections::VecDeque;
 /// before any volume has been resolved. Keeping them apart is what lets this one
 /// stay lexical.
 pub fn app_path_routes_over_its_parent(path: &AppPath) -> bool {
+    // The sfx-inclusive split, like `boundaries`: a path inside an `.exe` has no file of its own
+    // either (it can only be an SFX entry), and `resolve` probes before it routes.
     let inside_an_archive =
-        cmdr_fs::archive_format::archive_boundary_candidate_at(path).is_some_and(|(_zip, inner)| !inner.is_empty());
+        cmdr_fs::archive_format::sfx_boundary_candidate_at(path).is_some_and(|(_zip, inner)| !inner.is_empty());
     inside_an_archive
         || crate::file_system::git::wiring::portal_serves(path)
         || path
@@ -85,7 +88,9 @@ fn boundaries(path: &AppPath) -> Vec<Boundary> {
     for repo_root in cmdr_fs::restic_view::restic_route_candidates(path) {
         found.push((repo_root.names().count(), Boundary::Restic(repo_root.to_owned())));
     }
-    if let Some((archive, _inner)) = cmdr_fs::archive_format::archive_boundary_candidate_at(path) {
+    // The sfx-inclusive split: an `.exe` may hold a RAR. `resolve_archive` decides, without
+    // I/O unless the path is genuinely inside one.
+    if let Some((archive, _inner)) = cmdr_fs::archive_format::sfx_boundary_candidate_at(path) {
         found.push((archive.names().count().saturating_sub(1), Boundary::Archive));
     }
     // Two boundaries can't share a component: each is a different name.
@@ -162,7 +167,14 @@ impl VolumeManager {
                     if let Some(kind) = answer.unconfirmed {
                         undecided.get_or_insert(kind);
                     }
-                    Some(answer).filter(ResolvedVolume::is_routed)
+                    if answer.is_routed() {
+                        Some(
+                            self.resolve_nested_archives(volume_id, answer, path, archive_root)
+                                .await,
+                        )
+                    } else {
+                        None
+                    }
                 }
             };
             if let Some(routed) = routed {
@@ -193,9 +205,16 @@ impl VolumeManager {
             return routed;
         };
         let view_id = super::restic_routing::restic_volume_id(volume_id, repo_root);
-        self.resolve_archive_in_snapshot(&view_id, view, path, archive_root)
+        match self
+            .resolve_archive_in_snapshot(&view_id, view, path, archive_root)
             .await
-            .unwrap_or(routed)
+        {
+            Some(archive) => {
+                self.resolve_nested_archives(&view_id, archive, path, archive_root)
+                    .await
+            }
+            None => routed,
+        }
     }
 
     /// Sync sibling of [`resolve`](Self::resolve), with the same leftmost order,

@@ -156,10 +156,14 @@ pub fn compute_eligibility(
         ),
         // Restore-from-trash / rename-back / remove-if-net-new: the precondition
         // is rechecked at rollback time, so these open rollbackable.
-        // A tag write's undo rechecks that each file still carries what the write left.
-        OpKind::Trash | OpKind::Rename | OpKind::CreateFolder | OpKind::CreateFile | OpKind::Tag => {
-            (RollbackState::Rollbackable, None)
-        }
+        // A tag write's undo rechecks that each file still carries what the write left, and
+        // an attributes change's that each item still reads the values the change left.
+        OpKind::Trash
+        | OpKind::Rename
+        | OpKind::CreateFolder
+        | OpKind::CreateFile
+        | OpKind::Tag
+        | OpKind::Attributes => (RollbackState::Rollbackable, None),
         OpKind::ArchiveEdit => match archive_subkind {
             // Compress: deleting the archive is safe only if it was net-new (an
             // overwrite discarded the prior bytes). The rollback rechecks the
@@ -352,7 +356,7 @@ impl OperationJournal for WriterJournal {
         // writer backpressure, and holding the per-op map lock across that would
         // serialize unrelated ops.
         if let Some(batch) = batch
-            && let Err(e) = self.writer.record_items(op_id.as_str(), batch)
+            && let Err(e) = self.writer.record_items(op_id, batch)
         {
             log::warn!(target: "operation_log", "journal record_items failed: {e}");
         }
@@ -389,7 +393,7 @@ impl OperationJournal for WriterJournal {
         // Flush the buffered tail BEFORE finalize so the writer commits every
         // record before it counts rows (messages are processed in FIFO order).
         if !accum.buffer.is_empty()
-            && let Err(e) = self.writer.record_items(op_id.as_str(), accum.buffer)
+            && let Err(e) = self.writer.record_items(op_id, accum.buffer)
         {
             log::warn!(target: "operation_log", "journal finalize flush failed: {e}");
         }
@@ -403,7 +407,7 @@ impl OperationJournal for WriterJournal {
         };
 
         let finalize = FinalizeOperation {
-            op_id: op_id.to_string(),
+            op_id: op_id.clone(),
             execution_status: inputs.execution_status,
             rollback_state: state,
             not_rollbackable_reason: reason,

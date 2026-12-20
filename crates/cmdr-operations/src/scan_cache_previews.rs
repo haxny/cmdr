@@ -171,17 +171,70 @@ impl ScanPreviews {
 }
 
 impl ScanPreviews {
-    /// Registers a preview as in flight. Called by `start_scan_preview` before it
-    /// spawns the walk, so a cancel or a claim arriving immediately after finds an
-    /// entry.
-    pub(crate) fn register_preview(&self, preview_id: String, state: Arc<ScanPreviewState>) {
-        self.write().insert(
-            preview_id,
+    /// Registers a preview as in flight, and says whether it did. Called by
+    /// `start_scan_preview` before it spawns the walk, so a cancel or a claim
+    /// arriving immediately after finds an entry.
+    ///
+    /// The id is the frontend's (it mints it, so a dialog can cancel before the
+    /// start's IPC returns). A cancel that beat the start left a tombstone
+    /// (`cancel_unregistered`), so `false` here means "cancelled before it
+    /// started: walk nothing". An id that's already live is refused the same way,
+    /// ❌ never overwritten: that would orphan a running walk.
+    pub(crate) fn register_preview(&self, preview_id: String, state: Arc<ScanPreviewState>) -> bool {
+        let mut previews = self.write();
+        prune_expired(&mut previews);
+        match previews.entry(preview_id) {
+            std::collections::hash_map::Entry::Occupied(occupied) => {
+                let cancelled_early = matches!(
+                    occupied.get().phase,
+                    PreviewPhase::Settled {
+                        outcome: ScanOutcome::Cancelled,
+                        ..
+                    }
+                );
+                if !cancelled_early {
+                    log::warn!(
+                        target: "cmdr_operations",
+                        "scan preview {} is already registered; the second start walks nothing",
+                        // allowed-log-private: a preview id is a UUID the dialog minted, not the user's.
+                        occupied.key()
+                    );
+                }
+                false
+            }
+            std::collections::hash_map::Entry::Vacant(vacant) => {
+                vacant.insert(PreviewEntry {
+                    phase: PreviewPhase::InFlight(state),
+                    claim: None,
+                });
+                true
+            }
+        }
+    }
+
+    /// Leaves a "cancelled before it started" tombstone for an id nothing has
+    /// registered, so a start arriving after its own cancel walks nothing
+    /// (`register_preview`). A settled `Cancelled` entry with no result, so it
+    /// ages out under `SCAN_RESULT_TTL` like any other, and a later
+    /// `release_preview` drops it. Returns `false` when the id already has an
+    /// entry (the caller cancels that one instead).
+    pub(crate) fn cancel_unregistered(&self, preview_id: &str) -> bool {
+        let mut previews = self.write();
+        if previews.contains_key(preview_id) {
+            return false;
+        }
+        previews.insert(
+            preview_id.to_string(),
             PreviewEntry {
-                phase: PreviewPhase::InFlight(state),
+                phase: PreviewPhase::Settled {
+                    outcome: ScanOutcome::Cancelled,
+                    result: None,
+                    settled_at: crate::rt::now(),
+                },
                 claim: None,
             },
         );
+        true
     }
 
     /// The in-flight state for `preview_id` (its cancel flag and progress
@@ -479,10 +532,10 @@ impl ScanPreviews {
         if !same_path_set(&cached.sources, requested_sources) {
             log::warn!(
                 target: "cmdr_operations",
-                "scan preview {} describes {:?}, but the operation asked for {:?}; ignoring the cache and rescanning",
+                "scan preview {} describes {}, but the operation asked for {}; ignoring the cache and rescanning",
                 preview_id,
-                cached.sources.iter().map(LogPrivate::path).collect::<Vec<_>>(),
-                requested_sources.iter().map(LogPrivate::path).collect::<Vec<_>>()
+                LogPrivate::path_list(&cached.sources),
+                LogPrivate::path_list(requested_sources)
             );
             return None;
         }
@@ -587,8 +640,8 @@ impl ScanPreviews {
     }
 
     /// Reads the cached totals for `preview_id` without consuming the entry. Keeps
-    /// the lock and the map behind the module wall for `get_scan_preview_totals`,
-    /// the compress dialog's size estimate.
+    /// the lock and the map behind the module wall for `get_scan_preview_totals`.
+    #[cfg(any(test, feature = "testing"))]
     pub(crate) fn cached_scan_totals(&self, preview_id: &str) -> Option<super::super::types::ScanPreviewTotals> {
         let previews = self.read();
         let PreviewPhase::Settled {
@@ -602,9 +655,6 @@ impl ScanPreviews {
             dirs_total: cached.dirs.len(),
             bytes_total: cached.total_bytes,
             dedup_bytes_total: cached.dedup_bytes,
-            estimated_compressed_bytes: cached.estimated_compressed_bytes.clone(),
-            name_portability: cached.name_portability().cloned(),
-            unknown_length_files: cached.unknown_length_files(),
         })
     }
 
@@ -632,12 +682,9 @@ impl ScanPreviews {
             total_bytes,
             dedup_bytes: total_bytes,
             per_path: Vec::new(),
-            estimated_compressed_bytes: None,
             scanned_files: None,
             tree: None,
             os_junk: OsJunkFiles::Include,
-            name_portability: None,
-            unknown_length_files: 0,
         };
         self.write().insert(
             preview_id,

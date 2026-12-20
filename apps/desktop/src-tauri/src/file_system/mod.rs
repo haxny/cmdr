@@ -1,5 +1,10 @@
 //! File system module - operations, watchers, volumes, and providers.
 
+pub mod archive_scratch;
+pub mod attributes_change;
+#[cfg(test)]
+mod attributes_change_test;
+pub mod attributes_overview;
 pub mod backend_settings;
 pub mod cloud_actions;
 /// Ungated: `open_path` answers with its error type on every platform.
@@ -25,6 +30,9 @@ pub mod open_with;
 /// Asking macOS which visible dotted folders are packages.
 pub(crate) mod packages;
 pub mod restic;
+/// "Send to": the apps "Open with" remembers for folders and mixed selections. Ungated, like the
+/// open rules: the wire types cross IPC on every platform; only macOS's menu fills it.
+pub mod send_to;
 #[cfg(target_os = "macos")]
 pub mod share;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
@@ -341,6 +349,7 @@ pub fn upgrade_existing_smb_mounts() {
                 &info.share,
                 &mount_path,
                 info.port,
+                info.username.as_deref(),
                 crate::network::os_mount_notice::FallbackNotice::StayQuiet,
                 crate::network::smb_server_address::CredentialLookup::SessionOnly,
             )

@@ -1,6 +1,6 @@
 [package]
 name = "cmdr"
-version = "0.64.0"
+version = "0.65.0"
 description = "A blazing fast, keyboard-driven, two-pane file manager built, Rust, Tauri, and ❤️"
 authors = ["David Veszelovszki <david@getcmdr.com>"]
 edition = "2024"
@@ -59,7 +59,7 @@ cmdr-platform-cfg = { path = "../../../crates/cmdr-platform-cfg" }
 
 # `build.rs` reads the `tauri build --config` override's identifier (`src/bundle_identity.rs`).
 serde_json = "1"
-tauri-build = { version = "2.8", features = [] }
+tauri-build = { version = "2.8.1", features = [] }
 
 [dependencies]
 # Filesystem vocabulary and host primitives shared across the workspace: the
@@ -168,6 +168,9 @@ cmdr-recents = { path = "../../../crates/cmdr-recents" }
 cmdr-media-meta = { path = "../../../crates/cmdr-media-meta" }
 # The tag engine; Multi-Rename shares its diacritics table, and the tag editor drives it.
 cmdr-tags = { path = "../../../crates/cmdr-tags", features = ["specta"] }
+# The one image-format table: `inspect_file` leaves out the size of a RAW that states
+# only a thumbnail's (`states_size`).
+cmdr-image-formats = { path = "../../../crates/cmdr-image-formats" }
 # The menu bar as data (items, accelerators, label keys), its enabled-state fold,
 # and what a click asks for, shared with the browser demo. `menu/` builds the
 # native menus from it.
@@ -175,7 +178,7 @@ cmdr-menu = { path = "../../../crates/cmdr-menu" }
 # `latest.json`'s reader, shared with the release gate (`cmdr-check-update-manifest`) so a
 # manifest the app can't read never ships. `updater/manifest.rs` re-exports it.
 cmdr-update-manifest = { path = "../../../crates/cmdr-update-manifest" }
-tauri = { version = "2.13", features = ["macos-private-api"] }
+tauri = { version = "2.13.1", features = ["macos-private-api"] }
 tauri-plugin-opener = "2"
 tauri-plugin-mcp-bridge = "0.13"
 tauri-plugin-store = "2"
@@ -191,7 +194,6 @@ tauri-plugin-notification = "2.8.1"
 # (Accessibility/Input Monitoring not required). Pinned at 2.4.1.
 tauri-plugin-global-shortcut = "=2.4.1"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
 thiserror.workspace = true
 notify = "8"
 dirs = "7"
@@ -263,7 +265,7 @@ reqwest = { version = "0.13", features = ["cookies", "json", "rustls", "stream",
 # The one door every HTTP client is built through: proxy routing the way macOS decides it.
 cmdr-http = { path = "../../../crates/cmdr-http" }
 # MCP server. `rmcp` is the official Rust SDK; ❌ never its `local` feature (its handlers would stop being `Send`).
-rmcp = { version = "=3.12.1", default-features = false, features = ["server", "transport-streamable-http-server"] }
+rmcp = { version = "=3.13.0", default-features = false, features = ["server", "transport-streamable-http-server"] }
 axum = "0.8"
 tokio = { version = "1", features = ["rt-multi-thread", "net", "time", "sync", "macros", "process"] }
 futures-util = "0.3"
@@ -610,8 +612,10 @@ dispatch2 = { version = "0.3.1", default-features = false, features = ["std"] }
 # Which PHYSICAL disk a volume sits on (`eject/disk_target.rs`): an APFS volume's whole disk is the
 # synthesized container, so the eject walks IOKit's `IOService` plane up to the hardware and back
 # down for every container on it. Already in the lockfile through the objc2 family, same 0.3 family;
-# `libc` carries the `IOKitLib` surface, and the registry walk needs nothing else.
-objc2-io-kit = { version = "0.3.2", default-features = false, features = ["std", "libc"] }
+# `libc` carries the `IOKitLib` surface, and the registry walk needs nothing else. `hidsystem` adds
+# the HID system's parameter calls for standard F-keys while Cmdr is active (`fkey_mode/`); its two
+# CoreFoundation features are already on above.
+objc2-io-kit = { version = "0.3.2", default-features = false, features = ["std", "libc", "hidsystem"] }
 
 
 [dev-dependencies]
@@ -632,7 +636,7 @@ tauri = { version = "2", features = ["test"] }
 # and which a parser test has no use for. With it on, this dev-dependency ADDS two packages.
 # ❗ The minor must match Tauri's own `muda` requirement, or cargo resolves a SECOND muda just for
 # this test and the parser under test is no longer the one the app ships.
-muda = { version = "0.22", default-features = false }
+muda = { version = "0.22.2", default-features = false }
 # `Bytes`, the chunk type the MTP upload cells feed a fake source stream with.
 # Dev-only now: the production upload path moved into `cmdr-mtp`, which declares
 # its own copy.

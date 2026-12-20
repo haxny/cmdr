@@ -639,7 +639,7 @@
     "sources": "catalog (settings.ai.provider.opt.cloud)"
   },
   "cloud-provider": {
-    "accept": ["cloudmap", "cloudservice", "Cloudkoppeling", "cloudopslag"],
+    "accept": ["cloudmap", "cloudservice", "Cloudkoppeling", "cloudopslag", "clouddienst"],
     "chosen": "cloudprovider",
     "confidence": "high",
     "forms": "your cloud provider → je cloudprovider; cloud folders → cloudmappen; cloud mount → Cloudkoppeling; provider app names (Dropbox, Google Drive, OneDrive, iCloud Drive, macFUSE) stay verbatim",
@@ -1317,7 +1317,8 @@
     "accept": ["pak", "uitgepakt"],
     "chosen": "uitpakken",
     "confidence": "high",
-    "sources": "Double Commander (Bestanden uitpakken), MS (extract → uitpakken)"
+    "sources": "Double Commander (Bestanden uitpakken), MS (extract → uitpakken)",
+    "note": "Aria pair: `ui.loadingIcon.unpackingArchiveAria` (Archief uitpakken) is the text of `ui.loadingIcon.unpackingArchive` before its colon; reword both together."
   },
   "failed": {
     "accept": ["niet", "mis"],
@@ -3559,7 +3560,7 @@
   "tail": {
     "chosen": "Tail",
     "confidence": "tentative",
-    "forms": "kept verbatim; aria and tooltip explain it (volg bestandswijzigingen)",
+    "forms": "kept verbatim (also the button's accessible name); the tooltip explains it (volg bestandswijzigingen)",
     "sources": "technical term, no Dutch equivalent"
   },
   "tamper": {
@@ -4710,5 +4711,30 @@
     "accept": ["Platte tekst"],
     "confidence": "high",
     "sources": "macOS Finder (Plain Text → Platte tekst); Dolphin, Double Commander (Platte tekst)"
+  },
+  "cloud": {
+    "chosen": "cloud",
+    "confidence": "high",
+    "forms": "in the cloud → in de cloud; from the cloud → uit de cloud; compounds close up (cloudopslag, cloudmappen)",
+    "avoid": [
+      {
+        "form": "wolk",
+        "why": "Dolphin's folder-colour label only; macOS and Microsoft say cloud"
+      }
+    ],
+    "sources": "macOS Finder (Cloudopslag, cloudvoorziening); Microsoft TBX cloud; GNOME cloudaccounts"
+  },
+  "attribute": {
+    "chosen": "kenmerk",
+    "confidence": "high",
+    "accept": ["kenmerken", "bestandskenmerk", "Wijzig kenmerken"],
+    "forms": "pl. kenmerken; the command and dialog → Wijzig kenmerken (… van {phrase}); progress Bezig met kenmerken wijzigen; undo Bezig met (oude) kenmerken terugzetten; the Windows section label → Kenmerken (checkboxes Alleen-lezen, Verborgen, Systeem, Archief)",
+    "avoid": [
+      {
+        "form": "attribuut",
+        "why": "Tier-3 only (Double Commander); macOS says Wijzig kenmerken and Microsoft's TBX gives kenmerk"
+      }
+    ],
+    "sources": "nl/macOS/AppKit/Undo.json (Change Attributes → Wijzig kenmerken); nl/microsoft-terminology/DUTCH.tbx (attribute → kenmerk); catalog errors.listing.attributeNotFound.* already kenmerk; Double Commander Wijzig attributen (Tier 3)"
   }
 }

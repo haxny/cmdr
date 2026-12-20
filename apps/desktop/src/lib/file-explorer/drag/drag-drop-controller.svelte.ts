@@ -23,6 +23,7 @@ import {
 } from './drag-drop'
 import { resolveDropTarget } from './drop-target-hit-testing'
 import { isInvalidSelfDescendantDrop } from './drop-target-validation'
+import { pathCrossesArchiveBoundary, pathInsideArchive } from '../pane/volume/archive-paths'
 import { isForcedCopyDrag, pickDropOperation, type ModifierState } from './drop-operation'
 import { reportDropReceived, type DropOutcome } from './drag-analytics'
 import { askDropChoice } from '#lib/context-menu/window-context-menu.js'
@@ -499,9 +500,10 @@ export function createDragDropController(deps: DragDropControllerDeps) {
 
     const canDrop = canDropOnResolvedTarget(resolved, isInvalidSelfDrop, modifiers)
     const targetName = resolveTargetDisplayName(resolved, dropTargetFolderPath)
+    // The same source `handleDrop` reads, so the label can only promise what the drop runs.
     const operation = pickDropOperation({
-      sourcePath: currentDragSourcePaths[0] ?? null,
-      targetPath: effectiveTarget,
+      ...dropSource(getIsDraggingFromSelf() ? consumableSelfDragIdentity() : undefined, currentDragSourcePaths),
+      ...dropTarget(effectiveTarget),
       volumes: access.getVolumes(),
       modifiers,
     })
@@ -551,8 +553,8 @@ export function createDragDropController(deps: DragDropControllerDeps) {
     // operation, and the same-pane verdict, match what we actually run.
     const modifiers = getModifierState()
     const operation = pickDropOperation({
-      sourcePath: operationSourcePath(recordedIdentity, paths),
-      targetPath: effectiveTarget,
+      ...dropSource(recordedIdentity, paths),
+      ...dropTarget(effectiveTarget),
       volumes: access.getVolumes(),
       modifiers,
     })
@@ -639,6 +641,32 @@ export function createDragDropController(deps: DragDropControllerDeps) {
     promiseDrops.dropped(
       resolved ? { pane: resolved.paneId, folderPath: resolved.type === 'folder' ? resolved.path : undefined } : null,
     )
+  }
+
+  /**
+   * What `pickDropOperation` reads of the drag's source, for the overlay and the drop alike: the
+   * path that names its volume ([`operationSourcePath`]), and whether an item sits inside an
+   * archive, judged by the recorded paths of a self-drag (a pasteboard path of an archive entry
+   * names no archive).
+   */
+  function dropSource(
+    recordedIdentity: SelfDragIdentity | undefined,
+    paths: string[],
+  ): { sourcePath: string | null; sourceInsideArchive: boolean } {
+    const sourcePaths = recordedIdentity?.sourcePaths ?? paths
+    return {
+      sourcePath: operationSourcePath(recordedIdentity, paths),
+      sourceInsideArchive: sourcePaths.some(pathInsideArchive),
+    }
+  }
+
+  /**
+   * What `pickDropOperation` reads of the drop's target: its path, and whether it lands in an
+   * archive, onto the archive's own row or anywhere inside it (the wide check, since a drop onto
+   * `backup.zip` adds to it).
+   */
+  function dropTarget(targetPath: string | null): { targetPath: string | null; targetInsideArchive: boolean } {
+    return { targetPath, targetInsideArchive: targetPath !== null && pathCrossesArchiveBoundary(targetPath) }
   }
 
   /**

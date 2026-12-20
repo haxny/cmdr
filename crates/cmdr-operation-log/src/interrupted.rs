@@ -32,7 +32,7 @@ pub(crate) fn end_interrupted_on_open(writer: &OperationLogWriter) {
     };
     for op in stale {
         let eligibility = interrupted_eligibility(&op, || any_row_overwrote(&conn, &op.op_id));
-        if let Err(e) = writer.end_interrupted(&op.op_id, eligibility) {
+        if let Err(e) = writer.end_interrupted(&op.operation_id(), eligibility) {
             log::warn!(target: "operation_log", "interrupted ops: ending {} failed: {e}", op.op_id);
         } else {
             log::info!(target: "operation_log", "interrupted ops: {} ended ⇒ {eligibility:?}", op.op_id);
@@ -74,9 +74,14 @@ fn interrupted_eligibility(
             }
         },
         OpKind::Move | OpKind::ArchiveEdit => refused(NotRollbackableReason::JournalIncomplete),
-        OpKind::Trash | OpKind::Rename | OpKind::CreateFolder | OpKind::CreateFile | OpKind::Tag => {
-            Some((RollbackState::Rollbackable, None))
-        }
+        // An attributes change journals each item right after its write, so a crash
+        // leaves exactly the items it changed, each undoable on its own.
+        OpKind::Trash
+        | OpKind::Rename
+        | OpKind::CreateFolder
+        | OpKind::CreateFile
+        | OpKind::Tag
+        | OpKind::Attributes => Some((RollbackState::Rollbackable, None)),
     }
 }
 

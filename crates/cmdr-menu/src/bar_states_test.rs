@@ -12,16 +12,20 @@ use crate::bar::every_entry;
 use crate::spec::{EntryKind, Platform};
 
 /// The four input sets, in the table's column order.
-fn scenarios<'a>(dialog: &'a HashSet<String>, nothing: &'a HashSet<String>) -> [MenuItemInputs<'a>; 4] {
+fn scenarios<'a>(
+    dialog: &'a HashSet<String>,
+    nothing: &'a HashSet<String>,
+    on_a_phone: &'a HashSet<String>,
+) -> [MenuItemInputs<'a>; 4] {
     let explorer = MenuItemInputs {
         explorer_menu_active: true,
         tags_window_active: false,
         file_operations_blocked: false,
-        open_terminal_here_enabled: true,
         reopen_closed_tab_enabled: true,
         edit_tags_enabled: true,
         undo_trash_available: true,
         refused: nothing,
+        unavailable_here: nothing,
     };
     [
         explorer,
@@ -35,7 +39,7 @@ fn scenarios<'a>(dialog: &'a HashSet<String>, nothing: &'a HashSet<String>) -> [
             ..explorer
         },
         MenuItemInputs {
-            open_terminal_here_enabled: false,
+            unavailable_here: on_a_phone,
             reopen_closed_tab_enabled: false,
             undo_trash_available: false,
             ..explorer
@@ -94,7 +98,11 @@ fn command(entry: &EntryKind) -> String {
 fn render(platform: Platform) -> String {
     let refusals = dialog_refusals();
     let nothing = HashSet::new();
-    let inputs = scenarios(&refusals, &nothing);
+    let on_a_phone: HashSet<String> = ["file.openTerminalHere", "file.changeAttributes"]
+        .iter()
+        .map(|id| (*id).to_string())
+        .collect();
+    let inputs = scenarios(&refusals, &nothing, &on_a_phone);
     let mut out = String::new();
     for entry in every_entry(platform) {
         let verdicts: Vec<&str> = inputs
@@ -147,6 +155,7 @@ file_delete file.delete@file 1 0 0 1
 file_delete_permanently file.deletePermanently@file 1 0 0 1
 rename file.rename@file 1 0 0 1
 multi_rename file.multiRename@file 1 0 1 1
+change_attributes file.changeAttributes@file 1 0 1 0
 edit_tags file.editTags@file 1 0 1 1
 synchronize_folders file.synchronizeFolders@file 1 0 1 1
 show_in_finder file.showInFinder@file 1 0 1 1
@@ -243,6 +252,7 @@ file_delete file.delete@file 1 0 0 1
 file_delete_permanently file.deletePermanently@file 1 0 0 1
 rename file.rename@file 1 0 0 1
 multi_rename file.multiRename@file 1 0 1 1
+change_attributes file.changeAttributes@file 1 0 1 0
 edit_tags file.editTags@file 1 0 1 1
 synchronize_folders file.synchronizeFolders@file 1 0 1 1
 show_in_finder file.showInFinder@file 1 0 1 1
@@ -346,6 +356,7 @@ file_delete file.delete@file 1 0 0 1
 file_delete_permanently file.deletePermanently@file 1 0 0 1
 rename file.rename@file 1 0 0 1
 multi_rename file.multiRename@file 1 0 1 1
+change_attributes file.changeAttributes@file 1 0 1 0
 edit_tags file.editTags@file 1 0 1 1
 synchronize_folders file.synchronizeFolders@file 1 0 1 1
 show_in_finder file.showInFinder@file 1 0 1 1

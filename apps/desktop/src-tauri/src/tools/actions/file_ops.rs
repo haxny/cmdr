@@ -64,7 +64,7 @@ async fn fresh_pane_state<R: Runtime>(
 /// selection the operation falls back to the cursor file — except when the cursor is on the parent
 /// entry (`..`), which the FE silently skips. When the cursor is outside the loaded window we can't
 /// inspect the entry, so we let the FE decide (it has the full listing).
-async fn check_operation_has_target<R: Runtime>(
+pub(super) async fn check_operation_has_target<R: Runtime>(
     app: &AppHandle<R>,
     params: &Value,
     verb: &str,
@@ -115,7 +115,7 @@ pub(super) fn empty_operation_error(
     if state.path.is_empty() {
         return None; // No state push has landed yet; the FE is the authority.
     }
-    if !state.selected_indices.is_empty() {
+    if !state.selection.is_empty() {
         return None;
     }
     let window_index = state.cursor_index.checked_sub(state.loaded_start);

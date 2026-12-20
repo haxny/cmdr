@@ -12,6 +12,7 @@ counterpart: `crates/cmdr-operations/src/delete/CLAUDE.md`.
 - **TrashCompleteToastContent.svelte** + **trash-undo.ts** (journal rollback, worded; `edit.undoTrash`) +
   **go-to-trash.ts** (toast button + `file.goToTrash`).
 - **already-gone-toast.ts** + **AlreadyGoneToastContent.svelte**: the note for items already gone. DETAILS § Edge cases.
+- **ask-finder.ts** + **AskFinderOffer.svelte** + **TrashRefusedToastContent.svelte**: "Ask Finder to delete" (#164).
 
 ## Must-knows
 
@@ -32,8 +33,7 @@ counterpart: `crates/cmdr-operations/src/delete/CLAUDE.md`.
   `supportsTrash`. ❌ That rule is Rust's (`delete/cloud_trash.rs`); an answer that never lands keeps the trash. A
   FOLDER's verdict arrives MID-SCAN (`cloudFolderMayHoldOnlineOnly` → `onlineOnlyFound`), always as `'mixed'`: the
   dialog flips live, and a confirm pressed first WAITS, then hands the dialog back, saying so. DETAILS § Cloud storage.
-- **Confirm AWAITS the `startScanPreview` IPC**, so `onConfirm` never dispatches a null `previewId`: that leaves an
-  ownerless concurrent walk nothing can cancel.
+- **Confirm AWAITS `startScanPreview`**; Cancel stays live, and ❌ a cancelled confirm never deletes. DETAILS.
 - **A permanent delete waits for the WALK in the BACKEND** (`scan_bridge::await_claimed_preview`), consuming the cached
   result. **Trash is the one operation that doesn't wait**: `trashItemAtURL` is atomic per top-level item, so
   `trash_files_start` frees the preview outright, and the FE renders no bar from the scan's expected totals. DETAILS §
@@ -47,7 +47,7 @@ counterpart: `crates/cmdr-operations/src/delete/CLAUDE.md`.
   must stay reachable.
 - **The trash is PER VOLUME** (`get_trash_dir`). Reveal through `revealFileInBestPane`: a trashed dotfile with hidden
   files off makes `moveCursor` throw. DETAILS § Undo and go-to-trash.
-- **`TransferProgressDialog` is shared** (`operationType: 'delete' | 'trash'`), and stays visible ≥400 ms.
+- **`TransferProgressDialog` is shared** (`'delete' | 'trash'`), visible ≥400 ms.
 - **After delete, the cursor keeps its row**, or its index (clamped) once the row is gone
   (`pane/listing/listing-diff-sync.svelte.ts`). Selection clears; both panes refresh.
 

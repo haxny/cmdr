@@ -9,12 +9,12 @@ use lofty::tag::{Accessor, ItemKey, Tag};
 
 use crate::clock::{ToLocal, system_local};
 use crate::source::{BlockReader, ByteSource};
-use crate::types::{MediaFacts, ReadError};
+use crate::types::{MediaFacts, ReadError, is_photo_extension};
 use crate::{ebml, holes, isobmff, native, photo};
 
 /// Which reader a file's extension sends it to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Format {
+pub(crate) enum Format {
     /// EXIF, through our container walks and `kamadak-exif`.
     Photo,
     /// Tags, through `lofty`.
@@ -25,16 +25,14 @@ enum Format {
     Matroska,
 }
 
-/// The reader for `file_name`, or `None` for a file no reader takes (CR3 and RAF
-/// among them: `is_media_name` counts them, so they read as `NotSupported`).
-fn format_of(file_name: &str) -> Option<Format> {
-    let extension = match file_name.rfind('.') {
-        Some(dot) if dot > 0 => file_name[dot + 1..].to_ascii_lowercase(),
-        _ => return None,
-    };
+/// The reader for `file_name`, or `None` for a file no reader takes. ❗ Every
+/// extension `is_media_name` counts has a reader here, which a test holds.
+pub(crate) fn format_of(file_name: &str) -> Option<Format> {
+    let extension = extension_of(file_name)?;
+    if is_photo_extension(&extension) {
+        return Some(Format::Photo);
+    }
     let format = match extension.as_str() {
-        "jpg" | "jpeg" | "heic" | "heif" | "tif" | "tiff" | "png" | "webp" | "dng" | "cr2" | "nef" | "arw" | "orf"
-        | "rw2" => Format::Photo,
         "mp3" | "m4a" | "m4b" | "flac" | "ogg" | "oga" | "opus" | "wav" | "aif" | "aiff" | "ape" | "wv" | "mpc"
         | "aac" => Format::Audio,
         "mp4" | "mov" | "m4v" | "3gp" => Format::Mp4Video,
@@ -42,6 +40,40 @@ fn format_of(file_name: &str) -> Option<Format> {
         _ => return None,
     };
     Some(format)
+}
+
+/// `file_name`'s extension in lowercase, or `None` for a name without one (a
+/// leading dot belongs to the name).
+fn extension_of(file_name: &str) -> Option<String> {
+    match file_name.rfind('.') {
+        Some(dot) if dot > 0 => Some(file_name[dot + 1..].to_ascii_lowercase()),
+        _ => None,
+    }
+}
+
+/// What a file is, by its name: the split a caller needs to treat photos,
+/// videos, and music apart (an archive's photo dates read photos and videos).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MediaKind {
+    /// A still image: EXIF.
+    Photo,
+    /// A movie: a capture date in its container.
+    Video,
+    /// Music or another sound: tags.
+    Audio,
+}
+
+/// The kind of media `file_name` names by its extension, in any case, or `None`
+/// for a name [`is_media_name`](crate::is_media_name) doesn't count.
+pub fn media_kind(file_name: &str) -> Option<MediaKind> {
+    Some(match format_of(file_name)? {
+        Format::Photo => MediaKind::Photo,
+        Format::Audio => MediaKind::Audio,
+        Format::Mp4Video => MediaKind::Video,
+        // Matroska's audio-only twin shares the container.
+        Format::Matroska if file_name.to_ascii_lowercase().ends_with(".mka") => MediaKind::Audio,
+        Format::Matroska => MediaKind::Video,
+    })
 }
 
 /// Every field `file_name`'s bytes in `reader` carry. Dispatches by extension
@@ -76,7 +108,20 @@ pub(crate) fn read_media_in<R: Read + Seek>(
     to_local: ToLocal<'_>,
 ) -> Result<MediaFacts, ReadError> {
     match format_of(file_name).ok_or(ReadError::NotSupported)? {
-        Format::Photo => photo::read_photo(reader),
+        Format::Photo => {
+            let mut facts = photo::read_photo(reader)?;
+            // A RAW whose only stated size is a thumbnail's (SR2, MEF) states none: a
+            // wrong size in a filename is worse than none. The image-format table's
+            // `states_size` (`DETAILS.md` § The readers).
+            let states_size = extension_of(file_name)
+                .and_then(|ext| cmdr_image_formats::image_format(&ext))
+                .is_none_or(|format| format.states_size);
+            if !states_size {
+                facts.width = None;
+                facts.height = None;
+            }
+            Ok(facts)
+        }
         Format::Audio => read_tags(reader, file_name),
         Format::Mp4Video => {
             let mut facts = isobmff::read_video(reader, to_local).map_err(ReadError::from_io)?;

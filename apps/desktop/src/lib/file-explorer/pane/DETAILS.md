@@ -568,15 +568,19 @@ It renders `viewMode: 'full'` regardless of the pane's own view mode, because `S
 It also passes the reactive display binding for `nav.parent`; `SelectionInfo` renders that beside the localized “Show in
 folder” footer hint, so a shortcut rebind updates the clue without remounting the pane.
 
-**Volume capabilities (`volume-capabilities.ts`).** Guard logic branches on a `VolumeCapabilities` record, ❌ never on a
-volume-id string. The record has two halves, and which half answers is the whole design:
+**Volume capabilities (`volume-capabilities.ts`; the per-ROW gates in `row-capabilities.ts`).** Guard logic branches on
+a `VolumeCapabilities` record, ❌ never on a volume-id string. The record has two halves, and which half answers is the
+whole design:
 
 - **Rust answers "what can it do."** `Volume::capabilities()` publishes `backendCanWrite`, `canExport`, `canShareLinks`,
-  `canBeIndexed`, `renamesCanCopy`, and `canStoreXattrs` per volume; they ride on `VolumeInfo.capabilities` and land on
-  the record under `canWrite` / `canBeSource` and their own names via `withBackendCapabilities`. `renamesCanCopy` (S3)
-  makes the Move dialog scan a same-volume move (`file-operations/transfer/DETAILS.md`). `canShareLinks` gates "Copy
-  share link" (S3): the context menu asks `rowCanShareLink` (a file, not inside an archive), the palette asks it through
-  `capabilitiesForPane` for the focused pane. `canBeIndexed` gates the switcher's index affordances
+  `canBeIndexed`, `renamesCanCopy`, `canStoreXattrs`, and `canChangeAttributes` per volume; they ride on
+  `VolumeInfo.capabilities` and land on the record under `canWrite` / `canBeSource` and their own names via
+  `withBackendCapabilities`. `renamesCanCopy` (S3) makes the Move dialog scan a same-volume move
+  (`file-operations/transfer/DETAILS.md`). `canShareLinks` gates "Copy share link" (S3): the context menu asks
+  `rowCanShareLink` (a file, not inside an archive), the palette asks it through `capabilitiesForPane` for the focused
+  pane. `canChangeAttributes` gates Change attributes the same two ways (`rowCanChangeAttributes` per row; the File menu
+  item and the palette row per focused pane, through `volume/focused-pane-availability.svelte.ts`, the ONE rule per
+  place-gated command, which also greys Open terminal here). `canBeIndexed` gates the switcher's index affordances
   (`navigation/drive-index-manager.svelte.ts::isDriveRow`), and its per-kind default carries real weight for a phone,
   whose row is clicked before it's dialed and so before any backend has published. Canonical:
   `apps/desktop/src-tauri/src/file_system/volume/DETAILS.md` § "Trait capability model".
@@ -753,8 +757,10 @@ There's no Search-specific capabilities shim — `lib/search/capabilities.ts` ke
 
 - **Transfer / delete** (`file-operation-commands.ts`): source routing (snapshot builder) off `!hasBackendListing`.
   `readOnlyRefusal` turns rename / mkdir / mkfile / delete away up front on a read-only routed pane, worded per kind
-  (`fileExplorer.readOnly.archive*` for tar/7z, `fileExplorer.readOnly.gitPortal*` for a snapshot). The destination
-  guards (search-results dest-paste block off `!canWrite` scoped to the `search-results` kind so the toast wording stays
+  (`fileExplorer.readOnly.archive*` for tar/7z, `nestedArchive*` for an archive inside an archive, a zip in a zip too,
+  `fileExplorer.readOnly.gitPortal*` for a snapshot). The archive pair is picked by `readOnlyArchiveAlert`, off the
+  typed `archiveReadOnlyReason` (`volume-capabilities.ts`), the same rule that gates the pane. The destination guards
+  (search-results dest-paste block off `!canWrite` scoped to the `search-results` kind so the toast wording stays
   correct; the same two routed alerts; the `mountIsReadOnly` alert per-`VolumeInfo`) live in `transfer-entry.ts`'s
   `checkTransferDestinationGuard` so F5/F6, drag-and-drop, AND paste run the identical chain — see
   `file-operations/transfer/CLAUDE.md` § "One transfer entry seam". The `search-results://` URL parses stay (namespace
@@ -976,7 +982,9 @@ flows, `NewFolderDialog`) stay unforced on purpose: they fire after every transf
 MTP folder costs ~17 s. Rationale lives with `refresh_listing` in `src-tauri/src/commands/file_system/listing.rs`.
 
 Same-folder copies top up both pane listings: the focused source pane needs the duplicate's row for inline rename, even
-when its watcher has not delivered the write. Cross-folder copies top up only the destination.
+when its watcher has not delivered the write. Cross-folder copies top up only the destination. A cancel that processed
+no file tops up no source folder (`sourceUnchanged`): nothing left it, and a local re-read is a full listing (6 s at
+200,000 entries, #1978). A move still tops up its destination.
 
 **Explorer store (`explorer-state.svelte.ts`).** Module store owning the dual-pane navigation + UI-chrome state that
 `DualPaneExplorer` used to trap in component closures: `focusedPane`, `leftPaneWidthPercent`, `railFocused`, and the two
@@ -1404,7 +1412,7 @@ array instead, `snapshot-selection-sync.svelte.ts` above. Two consequences, both
 
 **❌ No dialog handler purges a search snapshot, in either family.** A dialog holds what the operation was ASKED to do,
 and the purge needs what it DID; a snapshot also outlives every pane and dialog, in every window. So it is a
-window-level subscription to the per-path `write-source-item-done` stream, `#lib/search/snapshot-purge.ts`, and an
+window-level subscription to the per-path `write-source-items-done` stream, `#lib/search/snapshot-purge.ts`, and an
 adopted view's snapshots stay correct without the view knowing anything. Why that stream and not `directory-diff` or a
 fatter completion event: `#lib/search/DETAILS.md` § "Cross-snapshot purge". Both families are pinned against reaching
 for the store in `dialog-state.foreground.svelte.test.ts`.
@@ -1804,12 +1812,19 @@ subscriber. Two behaviors the fold preserves byte-for-byte:
 
 When a listing's volume goes quiet mid-read (a NAS whose server stopped answering), the backend emits `listing-stalled`
 after 8 s and keeps the listing alive, retrying on its own (`crates/cmdr-listing/DETAILS.md` § "Stalled listings").
-`listing-loader.ts` turns that into the pane's `stalled` state (the event's `stalledOn`, `null` when not stalled), and
-`FilePane` renders `ListingStalledView` in place of the spinner: the folder, a sentence saying the server isn't
-answering, the drive isn't, or (for `unknown`) "the server or drive", Try again (a fresh `navigateToPath` of the same
-folder), and Go back (the same step as Esc, so § "Escape during a load" decides where). The load stays in flight
-underneath: the listing lands through the ordinary handlers, and any progress, read-complete, complete, error, or cancel
-for that load clears it, as does the next `loadDirectory`.
+`listing-loader.ts` turns that into the pane's `stalled` state (a `PaneStall`: the event's `stalledOn` and
+`cloudDownload`, `null` when not stalled), and `FilePane` renders `ListingStalledView` in place of the spinner: the
+folder, a sentence saying the server isn't answering, the drive isn't, or (for `unknown`) "the server or drive", Try
+again (a fresh `navigateToPath` of the same folder), and Go back (the same step as Esc, so § "Escape during a load"
+decides where). The load stays in flight underneath: the listing lands through the ordinary handlers, and any progress,
+read-complete, complete, error, or cancel for that load clears it, as does the next `loadDirectory`.
+
+- **A listing inside a cloud-only archive gets its own wording, after 1 s, and no Try again** (getcmdr/cmdr#1934). The
+  event's `cloudDownload` names the archive's file, its provider, and its size, and `ListingStalledView` says
+  "Downloading backup.zip from OneDrive" and "It's only in the cloud, so it downloads first (2.4 GB)…", the viewer's
+  words. Try again would only stack another blocked read on the file, so it's hidden; Go back leaves the download
+  running (`crates/cmdr-listing/DETAILS.md` § "Stalled listings"), so the archive opens at once when reopened after it's
+  down.
 
 - **A load that ends never renders as an empty list.** An error event shows the error screen (`showListingError`); a
   cancel goes back. Both push to MCP, and `cmdr://state` carries `listing: loading | stalled | error` (from
@@ -1981,9 +1996,8 @@ survive the rebuild on the Rust side, so they aren't in that list.
   `pane-row-state.ts` tokens plus backend revision validation (see Compare directories below).
 - **Parent offset.** When `hasParent`, frontend cursor index = backend index + 1. `toFrontendIndices` applies this; the
   type-to-jump match callback applies it manually. Forgetting it lands the cursor one row off on every match.
-- **Selection's `SvelteSet` requires mutations, not reassignment.** `selectionState.selectedIndices.add(i)` works;
-  `state.selectedIndices = new SvelteSet([i])` breaks reactivity. The header comment in `selection-state.svelte.ts` pins
-  this.
+- **Selection writes go through the gestures** (`selection-state.svelte.ts`), one reactive write each; `selectedIndices`
+  is read-only. `../DETAILS.md` § Selection store.
 - **Volume tint old-WebKit branch.** On Safari < 16.2 (macOS 12), `color-mix()` doesn't parse, so `volume-tint` reads
   live CSS vars via `getComputedStyle` and mixes in sRGB. A reactive `mediaTick` re-fires `$derived` callers when
   `prefers-color-scheme` flips or the `<html>` class list changes (Increase contrast); without it, dark-mode swaps
@@ -2017,8 +2031,9 @@ routing happens backend-side in `VolumeManager::resolve(volume_id, path)`.
 
 - **TWO path predicates, and picking the wrong one is a real bug** (`archive-paths.ts`), mirroring the backend's own
   pair in `crates/cmdr-archive/src/boundary.rs`:
-  - `pathCrossesArchiveBoundary(path)` — AT or inside an archive (any component carries a supported suffix). The
-    ENTER-IT question, for sites reading a PANE path: capability rows, the git-repo lookup, disk space, the terminal
+  - `pathCrossesArchiveBoundary(path)` — AT or inside an archive (any component carries a supported suffix, or is an
+    `.exe` the backend confirmed as a self-extracting RAR: `crates/cmdr-archive/DETAILS.md` § "Self-extracting RAR").
+    The ENTER-IT question, for sites reading a PANE path: capability rows, the git-repo lookup, disk space, the terminal
     target, the Enter policy's already-inside check.
   - `pathInsideArchive(path)` — strictly inside (a non-empty inner path). The OPERATE-ON question, for sites acting on a
     path: Quick Look cursor-follow's longer debounce (an inner entry is copied out to preview), `isVolumeMove`, the
@@ -2063,8 +2078,8 @@ routing happens backend-side in `VolumeManager::resolve(volume_id, path)`.
   be rewritten in place — the write guards (`file-operation-commands.ts` `readOnlyRefusal`, `transfer-entry.ts`
   `checkTransferDestinationGuard`) still fall through to the per-volume `mountIsReadOnly` refusal for that case. The
   backend `ReadOnlyDevice` rejection is the safety net behind them.
-- **Edits are managed ops, not instant.** A zip mutation is an O(archive) temp+rename rewrite, so mkdir/mkfile/rename
-  inside a zip return an OPERATION handle, not a landed path, and copy/move into or out of a zip route through
+- **Edits are managed ops, not instant.** A zip mutation is a temp+rename rewrite, so mkdir/mkfile/rename inside a zip
+  return an OPERATION handle, not a landed path, and copy/move into or out of a zip route through
   `copyBetweenVolumes`/`moveBetweenVolumes` (never the local `moveFiles` fast-path — `transfer/transfer-dispatch.ts`'s
   `isVolumeMove` asks the DESTINATION the wide question and each SOURCE the narrow one; see § "Destination wide, source
   narrow" below for why that asymmetry is load-bearing). The cursor lands on the new/renamed entry when the backing
@@ -2117,9 +2132,9 @@ is derived from the PATH while all I/O routing happens in `VolumeManager::resolv
   are not portal paths, so they stay editable, renamable, and deletable. That's a constraint the backend defends too; ❌
   don't widen the predicate to "any `.git` segment".
 - **A `.git/` pane is writable, but its six category ROWS are the portal's** (`rowIsServedByGitPortal`, in
-  `volume-capabilities.ts`). `worktrees` and `branches` stand in for git's real folders at the same path, so renaming
-  the row would rename git's own folder and break every linked worktree (#529). F2 refuses it with the portal alert
-  (`file-operation-commands.ts::startRename`), and `rename-flow.svelte.ts::activateRename`, which every activation
+  `volume/row-capabilities.ts`). `worktrees` and `branches` stand in for git's real folders at the same path, so
+  renaming the row would rename git's own folder and break every linked worktree (#529). F2 refuses it with the portal
+  alert (`file-operation-commands.ts::startRename`), and `rename-flow.svelte.ts::activateRename`, which every activation
   passes (click-to-rename, a chained step, the Move dialog's in-place rename), refuses it again with the portal message
   as a toast. Multi-rename can't see its rows synchronously, so its Start refuses in the backend
   (`apps/desktop/src-tauri/src/multi_rename/app_host.rs`'s `rename_place`, `ReadOnly`).
@@ -2320,6 +2335,19 @@ open in the default app, or ask. The decision is a pure function; the UI is a sm
   bound. Installs from before the split are carried over by settings migration 5 (`settings/settings-store.ts`), which
   unpacks the old `behavior.archiveEnterBehavior` JSON blob into the three keys and deletes it.
 
+### The openable badge
+
+`opening/openable-badge.ts` marks, on the file icon, what Cmdr opens as a folder, by the same classes as Settings >
+Opening files' rows: `archive` (the Archives row's `isArchive`, plus an `.exe` in `confirmed-sfx-archives`) and
+`package` ("Documents and packages", `ooxml`). Bundles get none: they're folders already.
+
+- **Decision: no listing-time probe for `.exe`.** Telling a self-extracting RAR from a program reads up to 1 MiB, so an
+  `.exe` gets its badge only after Enter's probe (or a listing into it) confirmed it this session.
+- **The tooltip names the key that opens it as a folder NOW**: Enter when `resolveActivation` says `browse` (the row set
+  to Browse, or a pane already inside an archive) or the entry is a confirmed `.exe` (Enter probes, then browses,
+  whatever the Archives row says), else Browse inside's key (⌘↓), which always browses; the other key when the first is
+  unbound, else the command's name. Search-results panes aren't modeled (Enter browses there too, so ⌘↓ is still true).
+
 ## Compare directories (⇧F2)
 
 `selection.compareDirectories*` (⇧F2 and two variants) is Total Commander's "Compare directories":
@@ -2351,12 +2379,24 @@ is worded per mode and promises no more than that.
   `FilePane`'s `$effect` calls `recheck` when loading, the listing, an operation snapshot, a pending rename cursor, or
   hidden visibility changes). A view generation that moves during the build means a rebuild over the same listing. All
   of it fits one `ROW_SETTLE_BUDGET_MS` (3 s). A budget run out, a selection that vanished, or a different listing ends
-  in `announceRowsStillSettling` (`operation-start-gate.ts`): an info toast, plus a failed round-trip for MCP. A press
-  on a selection never falls through to the cursor row. The silent return this replaced was the top Linux E2E flake (12
-  of 17 retry-rescued flakes in 109 CI runs, #557). The refusal's log line names what held the rows
-  (`PaneRowState.unsettledBy`: `loading`, `viewChange`, `asyncWork`, `operation`, `diffGap`, …), because ERR-VC6Q7's
-  five refused F6 presses came with an idle backend and nothing said which condition never cleared. Duplicate,
-  Multi-rename, and the selected-paths read still return quietly on unsettled rows.
+  in `announceRowsStillSettling` (`operation-start-gate.ts`): a toast, plus a failed round-trip for MCP. Its words
+  follow what held the rows: real churn (or rows that moved) reads "still updating" as an info toast; anything else
+  means the pane never got ready, so a warn toast says to reopen the folder, which resets the row state (ERR-MESYQ
+  called "still updating" on two idle two-file folders inappropriate). A press on a selection never falls through to the
+  cursor row. The silent return this replaced was the top Linux E2E flake (12 of 17 retry-rescued flakes in 109 CI runs,
+  #557). The refusal's log line names what held the rows (`PaneRowState.unsettledBy`: `loading`, `viewChange`,
+  `asyncWork`, `operation`, `diffGap`, …), because ERR-VC6Q7's five refused F6 presses came with an idle backend and
+  nothing said which condition never cleared. Duplicate, Multi-rename, and the selected-paths read still return quietly
+  on unsettled rows.
+- **A key typed during that wait goes to the dialog, ❌ never to the pane.** "F6, Enter" is Total Commander muscle
+  memory, and ERR-MESYQ's Enter landed while F6 waited, so the pane OPENED the selected files. Now
+  `file-operations/pending-press-keys.ts` holds a bare Enter or Escape for a person's waiting press (not an agent's, and
+  not a guarded one): `key-dispatch.ts` hands it there first and claims it, so neither the pane nor the global
+  `nav.open` sees it. At most one key; Escape beats Enter whichever came first. The opener takes the key only past the
+  home-folder guard, so it can't answer that alert, and drops it when no dialog opens. `TransferDialog` acts on
+  `queuedKey` at mount: Escape closes it before the scan starts; Enter waits for the destination check's first answer
+  (`whenAnswered`), then goes the way a person's Enter does, so a folder that takes no writes stops it at the red
+  notice. One `PendingPressKeys` per explorer, made in `DualPaneExplorer` and handed to both sides.
 - **Async continuations are not row installations.** Operation name and pending rename lookups hold async-work leases,
   capture listing/generation/revision/work tokens, and validate the backend revision before writing. Compare selections,
   clearing an operation snapshot, reconfiguration, and disposal invalidate old work. Pending rename still allows the
@@ -2370,7 +2410,7 @@ is worded per mode and promises no more than that.
   row) through `readPressedRows` within the press's `ROW_SETTLE_BUDGET_MS` (`TransferContext.deadline`), and a refusal
   fails an MCP F5/F6 round-trip (`TransferContext.mcpRequestId`). The caller also rejects replaced/navigated panes.
 - **Every read of a selection is revision-checked; there's no unchecked read by row number.** F5/F6, F8 / ⇧F8
-  (`getSelectionEntries`), ⌘C / ⌘X, a selection drag, the context menu, tags, and copy-path all read the press through
+  (`getDeleteSelection`), ⌘C / ⌘X, a selection drag, the context menu, tags, and copy-path all read the press through
   ONE helper, `pressed-rows.ts::readPressedRows`; Services resolves through `Listings::selection_snapshot` in Rust. Why:
   a watcher insert above the selection reaches the backend before the pane hears the diff, and the old row numbers then
   name the neighbor, so a delete, cut, or drag acts on a file nobody picked. Commands on the CURSOR row read through its
@@ -2546,10 +2586,13 @@ The same flag gates the context menu's `Services` submenu, which asks the same q
 service takes file URLs too): `src-tauri/src/menu/DETAILS.md` § "Services in the right-click menu".
 `PaneContextMenuFacts.canTag`, the Finder tag colors, is `rowCanHoldTags`: the volume's `canStoreXattrs` plus the same
 row checks, ❌ not `rowIsOsVisible` (a tag goes through the volume, so a share whose mount is gone still takes one).
-Why: `src-tauri/src/file_system/DETAILS.md` § "Finder tags".
+Why: `src-tauri/src/file_system/DETAILS.md` § "Finder tags". `PaneContextMenuFacts.canChangeAttributes`, the "Change
+attributes…" row, is `rowCanChangeAttributes`: the volume's `canChangeAttributes` plus the same row checks (a `.zip`
+FILE stays offered, what's inside it doesn't). The search-results snapshot and the Search dialog leave it out: the
+dialog reads one pane's selection.
 
 A share service takes file URLs, so the question is whether the right-clicked ROW has a real file behind it, and it
-needs three inputs rather than one kind lookup (`rowIsOsVisible` in `volume-capabilities.ts`):
+needs three inputs rather than one kind lookup (`rowIsOsVisible` in `volume/row-capabilities.ts`):
 
 1. The VOLUME's kind, via the pure `paneRowsAreOsVisible`: `local`, `smb`, and `search-results` yes; `mtp`, `adb`,
    `network`, `archive`, `git-portal` no.
@@ -2581,7 +2624,12 @@ What this directory owns is the payload, built by the pure `services-selection.t
   keystroke. The search-results snapshot is the exception: its rows live here, so they travel as paths, resolved through
   a `pathAt` accessor so the cost is per SELECTED row rather than per row.
 - **The payload is built inside the debounce, not at the trigger**, so the index-array copy happens on the timer.
-  `syncPaneStateToMcp` reads its indices the same way and for the same reason.
+  `syncPaneStateToMcp` reads its selection the same way and for the same reason, and ships it as a `PaneSelection`
+  (`IndexSelection.toMirror`: a range minus exceptions, or the rows, whichever is shorter), so a ⌘A over 200k rows costs
+  a few numbers per push. Rust readers ask `len` / `contains` / `iter_within` and never expand it
+  (`crates/cmdr-listing/src/pane_selection.rs`). The Services push and the stats IPC send the same shape in backend rows
+  (`apps/desktop/src/lib/file-explorer/selection/backend-selection.ts`, `toBackendSelection`), so ⌘A plus a deselection
+  stays a few numbers there too (#1969).
 - **The trigger is `createSelectionState`'s `onChanged`**, which fires once per real mutation. ❌ Not a `$effect` on
   `selectedIndices.size`: a gesture that swaps WHICH rows are selected without changing HOW MANY would push nothing, and
   a service would then act on the previous set. Everything else the payload reads (focus, cursor entry, listing id,

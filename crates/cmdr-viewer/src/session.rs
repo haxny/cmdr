@@ -38,7 +38,8 @@ use super::row_text::RowText;
 use super::row_walk::SearchScan;
 use super::search_matcher::{Matcher, SearchMode};
 use super::session_store::{
-    BackendType, SearchState, SearchStatus, ViewerOpenResult, ViewerSession, ViewerSessionInit, generate_session_id,
+    BackendType, SearchHits, SearchState, SearchStatus, ViewerOpenResult, ViewerSession, ViewerSessionInit,
+    generate_session_id,
 };
 use super::source::{OpenedFile, read_head};
 #[cfg(not(target_family = "wasm"))]
@@ -238,8 +239,8 @@ impl Viewer {
     }
 
     /// The temp copy of `path` on `volume_id` that `window_label`'s current session holds,
-    /// if it holds one. Scoped to the window on purpose: another window on the same file
-    /// pulls its own copy, and a fresh open re-pulls, so only a view switch skips the pull.
+    /// if it holds one. Scoped to the window on purpose: any other open asks the host's
+    /// `pulls`, which may hand back a copy it kept (the app's kept copies) or pull afresh.
     fn reusable_temp(&self, window_label: &str, path: &AppPath, volume_id: &str) -> Option<Arc<PreviewTemp>> {
         if window_label.is_empty() {
             return None;
@@ -673,7 +674,7 @@ impl Viewer {
                 let status: Arc<Mutex<SearchStatus>> = Arc::new(Mutex::new(SearchStatus::InvalidQuery { message }));
                 let search_state = SearchState {
                     cancel: cancel.clone(),
-                    matches: matches.clone(),
+                    hits: SearchHits::Rows(matches.clone()),
                     bytes_scanned: bytes_scanned.clone(),
                     status,
                 };
@@ -692,7 +693,7 @@ impl Viewer {
 
         let search_state = SearchState {
             cancel: cancel.clone(),
-            matches: matches.clone(),
+            hits: SearchHits::Rows(matches.clone()),
             bytes_scanned: bytes_scanned.clone(),
             status: status.clone(),
         };
@@ -895,8 +896,14 @@ impl Viewer {
 
         let total_bytes = session.load_backend().total_bytes();
 
+        // No search, or the Hex and Binary views' byte search (`byte_search_poll` reads that):
+        // nothing for the text view.
         match &session.search {
-            None => Ok(SearchPollResult {
+            None
+            | Some(SearchState {
+                hits: SearchHits::Bytes(_),
+                ..
+            }) => Ok(SearchPollResult {
                 status: SearchStatus::Idle,
                 new_matches: Vec::new(),
                 total_match_count: 0,
@@ -904,9 +911,14 @@ impl Viewer {
                 bytes_scanned: 0,
                 match_limit_reached: false,
             }),
-            Some(search) => {
+            Some(
+                search @ SearchState {
+                    hits: SearchHits::Rows(matches),
+                    ..
+                },
+            ) => {
                 let status = search.status.lock_ignore_poison().clone();
-                let matches = search.matches.lock_ignore_poison();
+                let matches = matches.lock_ignore_poison();
                 let total_match_count = matches.len();
                 let new_matches = if since_index < matches.len() {
                     matches[since_index..].to_vec()

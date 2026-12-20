@@ -1037,7 +1037,7 @@
   },
   "create": {
     "chosen": "létrehozás",
-    "accept": ["létrehoz", "létrejö", "létrehozott", "létrehozta", "hozz létre"],
+    "accept": ["létrehoz", "létrejö", "létrehozott", "létrehozta", "hozz létre", "hozott létre"],
     "forms": "Create folder → Mappa létrehozása; the folder was created → a mappa létrejött",
     "confidence": "high",
     "sources": "Nautilus (… létrehozása); catalog",
@@ -1489,7 +1489,8 @@
     "accept": ["kicsomagol", "csomagolta ki", "csomagold ki"],
     "forms": "Extracted an archive → Archívum kicsomagolása",
     "confidence": "high",
-    "sources": "Total Commander (Fájl kicsomagolása, Kicsomagolás:)"
+    "sources": "Total Commander (Fájl kicsomagolása, Kicsomagolás:)",
+    "note": "Aria pair: `ui.loadingIcon.unpackingArchiveAria` (Archívum kicsomagolása) is the text of `ui.loadingIcon.unpackingArchive` before its colon; reword both together."
   },
   "failed": {
     "chosen": "nem sikerült",
@@ -3795,7 +3796,7 @@
   },
   "stop": {
     "chosen": "Leállítás",
-    "accept": ["leállít", "leáll", "megáll", "állítsd le", "abbahagy", "véget ér", "áll meg", "félbe"],
+    "accept": ["leállít", "leáll", "megáll", "állítsd le", "abbahagy", "véget ér", "áll meg", "félbe", "állítja le"],
     "forms": "stopping a search, a local server, or the assistant → Leállítás; Stop, and delete … → Leállítás, és …; You stopped this search → Leállítottad ezt a keresést; Cmdr stopped this at your request → A Cmdr a kérésedre leállította ezt a műveletet; a stalled transfer → megállt",
     "avoid": [
       {
@@ -4898,5 +4899,18 @@
     "forms": "isn't plain text → nem egyszerű szöveg",
     "confidence": "high",
     "sources": "hu/macOS/Finder/LocalizableMerged.json (Plain Text → Egyszerű szöveg); MS TBX (plain text → egyszerű szöveg); Double Commander (Egyszerű szöveg); catalog settings.theme.problem.notText"
+  },
+  "cloud": {
+    "chosen": "felhő",
+    "confidence": "high",
+    "forms": "in the cloud → a felhőben; from the cloud → a felhőből; compounds close up (Felhőtárhely, felhős mappák)",
+    "sources": "macOS Finder (a felhőben tárolja, Felhőtárhely, Felhőalapú szolgáltatás); Microsoft TBX felhő; GNOME felhőfiók"
+  },
+  "attribute": {
+    "chosen": "attribútum",
+    "accept": ["attribútum"],
+    "forms": "Change attributes (the dialog, command, and menu item) → Attribútumok módosítása(…); a named dialog → az Attribútumok módosítása párbeszédablak; possessive → {countText} elem attribútumai / attribútumainak módosítása; the Windows attribute checkboxes → Csak olvasható, Rejtett, Rendszer, Archív (tentative: Double Commander's set-file-properties dialog; the pile has no Microsoft label for the archive attribute)",
+    "confidence": "high",
+    "sources": "macOS AppKit Undo.json (Change Attributes → Attribútumok módosítása); ms TBX (attribute, the file sense → attribútum); Double Commander (Change attributes → Attribútumok módosítása, Attributes → Attribútumok)"
   }
 }

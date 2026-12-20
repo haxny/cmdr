@@ -63,6 +63,16 @@ export const fileListCommands: CommandSource[] = [
     whileDialogOpen: BLOCKED_BY_DIALOGS,
   },
   {
+    id: 'nav.openInNewTab',
+    nameKey: 'commands.navOpenInNewTab.label',
+    descriptionKey: 'commands.navOpenInNewTab.description',
+    scope: 'Main window/File list',
+    showInPalette: true,
+    // No default key: a middle click on a folder and the folder's right-click menu are its gestures.
+    shortcuts: sameOnAll(),
+    whileDialogOpen: BLOCKED_BY_DIALOGS,
+  },
+  {
     id: 'nav.parent',
     nameKey: 'commands.navParent.label',
     scope: 'Main window/File list',
@@ -257,6 +267,21 @@ export const fileListCommands: CommandSource[] = [
     descriptionKey: 'commands.fileEditTags.description',
     keywords: ['audio tags', 'id3 tags', 'mp3 tags', 'audiobook tags'],
     paletteCondition: 'tagEditorOn',
+  },
+  {
+    // Total Commander's Change attributes (Alt+A there, the menu's accelerator). ⌃A on macOS, like ⌃M;
+    // off macOS Alt+Shift+A: Ctrl+Alt is AltGr on many layouts, and Ctrl+Shift+A is Deselect all.
+    // ⌃A is Cocoa's line start in a text field, so it stays a file-list key, ❌ never a dialog one.
+    id: 'file.changeAttributes',
+    nameKey: 'commands.fileChangeAttributes.label',
+    scope: 'Main window/File list',
+    showInPalette: true,
+    shortcuts: { macos: ['⌃A'], windows: ['Alt+Shift+A'], linux: ['Alt+Shift+A'] },
+    whileDialogOpen: BLOCKED_BY_DIALOGS,
+    // Like its greyed-out File menu item: not offered where the focused pane's place keeps nothing to change.
+    paletteCondition: 'focusedPaneChangesAttributes',
+    descriptionKey: 'commands.fileChangeAttributes.description',
+    keywords: ['permissions', 'chmod', 'file mode', 'read only', 'hidden', 'lock', 'attributes'],
   },
   {
     // Total Commander's Synchronize dirs. ⌥⇧F5 everywhere, beside F5 (copy), which is what a sync

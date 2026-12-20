@@ -8,8 +8,12 @@ Depth and rationale. `CLAUDE.md` holds the must-knows; the flow and edge-case ca
    Immediately"). Total Commander users add Shift to the key they trash with.
 2. **Command**: `file.delete` or `file.deletePermanently` in `command-registry.ts`, handled in `+page.svelte`.
 3. **Selection**: `DualPaneExplorer.openDeleteDialog({ permanent })` builds props from selection or cursor item (same
-   pattern as copy/move). Looks up `supportsTrash` from the source volume's `VolumeInfo`.
-4. **Dialog**: `DeleteDialog` opens with the file list; scan preview starts in the background via `startScanPreview()`.
+   pattern as copy/move). Looks up `supportsTrash` from the source volume's `VolumeInfo`. A listing pane reads it in ONE
+   revision-checked `getDeleteSelection`: every path (`sourcePaths`, exactly what the confirm deletes), the counts and
+   per-item sizes, and only `MAX_VISIBLE_ITEMS` entries whole (`DeleteItems.preview`). The dialog lists 10 and counts
+   the rest, so it never holds every item: F8 on 200k rows used to read and ship 200k whole entries first (#1965).
+4. **Dialog**: `DeleteDialog` opens with the preview list plus "and N more"; scan preview starts in the background via
+   `startScanPreview()`.
 5. **Confirm**: `DeleteDialog` passes back the active `isPermanent` (from the switch);
    `dialog-state.svelte.ts::handleDeleteConfirm(previewId, isPermanent)` transitions to `TransferProgressDialog` with
    `operationType: 'trash'` or `'delete'`.
@@ -77,6 +81,9 @@ Deleting, trashing, moving, or renaming the person's own home folder, or a folde
   editor (`rename-flow.svelte.ts`'s `activateWhenNotHome`, which waits for the answer; a file opens at once). Refused,
   the error dialog opens in the confirm dialog's place (`DialogState.showHomeFolderRefusal`), or an MCP request gets a
   typed `homeFolder` refusal. So the confirm view never renders, and no Enter can act before the answer.
+- **Files alone skip the question** (`holdsFolders: false`): a file is never the home folder, and a symlink to it isn't
+  refused either. Only the openers whose rows carry real kinds pass it (the listing and search-results delete and move
+  openers); a drop's kinds can be unknown, so it always asks. At 200,000 files the question cost seconds (#1948).
 - **The words** are `errors.write.homeFolder*` (one family per action: `homeFolder` for delete, `homeFolderMove`,
   `homeFolderRename`), built by `homeFolderMessage` (`../transfer/transfer-error-messages.ts`), the same the error
   dialog shows when a start skipped every dialog (MCP, an AI suggestion). The path renders in `<code>`, escaped. An
@@ -102,11 +109,16 @@ tallies and throughput, `scanStarted`, and the online-only answer (`onlineOnlyFo
 `transfer-scan-state.svelte.ts` shape. `DeleteDialog` keeps `handleConfirm`, Shift-hold, and the `confirmed` flag, so
 only the dialog decides whether teardown frees the preview (`scan.freePreview()`).
 
-**Why confirm awaits `startScanPreview`.** Three reasons, all the same shape as `TransferDialog`'s own `scanStarted`
-await. A null `previewId` gives the operation nothing to claim, so it re-walks the tree concurrently with the walk the
-preview's `startScan` already began; that orphan has no owner and nothing to cancel it, because teardown's cleanup is
-gated on `!confirmed`. The IPC itself only mints an id and spawns the walk, so it answers promptly even on a wedged
-share, which is what makes awaiting it safe.
+**Why confirm awaits `startScanPreview`.** The same shape as `TransferDialog`'s own `scanStarted` await: an operation
+dispatched before the backend holds the preview finds nothing to claim, so it re-walks the tree concurrently with the
+walk `startScan` already began. The preview id is the dialog's own (`crypto.randomUUID()`, minted before the IPC), so
+the listeners match the walk from its first event.
+
+**Cancel, ×, and Escape stay live while a confirm waits** (#1950). The IPC carries every source path, so a huge
+selection takes seconds. `handleCancel` sets `cancelled`, frees the preview by its id (the backend tombstones one it
+hasn't registered yet), and closes; the waiting confirm sees `cancelled` or `destroyed` and deletes NOTHING. Only once
+`confirmed` (set right before `onConfirm`) does `handleCancel` do nothing. Pinned by
+`DeleteDialog.cancel-pending.svelte.test.ts`.
 
 **A walk that stopped says so** (`countStopped`, #1358). A scan error (the watchdog's timeout included) or a refusal
 other than the home folder's leaves the tallies short of the selection. With nothing counted, the dialog shows
@@ -124,8 +136,8 @@ async start can outlive it".
 **Who consumes the walk.** A permanent delete waits for it in the BACKEND (`scan_bridge::await_claimed_preview`) and
 consumes the cached result rather than re-walking. Trash consumes nothing: `trashItemAtURL` is atomic per top-level
 item, so `trash_files_start` frees the preview outright rather than leaving an ownerless walk running. Scan events still
-carry index-derived `expectedFilesTotal` / `expectedBytesTotal`, but the frontend renders no progress bar from them: it
-read as "already deleting" while the scan was still counting.
+carry index-derived `expectedFilesTotal` / `expectedBytesTotal`; the scan phase turns a known total into a small
+counting bar and a time left (`../scan-progress.ts`), never a write-phase-sized bar, which read as "already deleting".
 
 ## Edge cases
 
@@ -148,6 +160,20 @@ read as "already deleting" while the scan was still counting.
   the error dialog's own wording (`composeTrashRefusedToast` in `transfer-complete-toast.ts`), so the partial ending
   can't drift from the total one. It rides a toast of its own because the completion sentences carry no terminal
   punctuation to append to, and no locale would agree on which mark to add.
+- **A cloud drive refused the trash** (cmdr-reports#164; backend `delete/DETAILS.md` § "A cloud drive refuses the
+  trash"): OneDrive refuses Cmdr's trash for files Cmdr didn't create, and the backend tries its own fallback first.
+  What still stays comes back with `finderMayTrash` (the error's, or the partial completion's `refused`). Where the
+  `askFinderToTrash` capability is on, the error dialog renders `AskFinderOffer.svelte` under the message, and a partial
+  ending raises `TrashRefusedToastContent.svelte` (persistent, since it carries a choice) in place of the plain refusal
+  toast, even beside a progress dialog kept open on its done state (which can't offer it). The click is "Ask Finder to
+  delete" plus "Always do this" (`fileOperations.trashThroughFinder`, also in Settings > Advanced > File operations): a
+  new trash of exactly those paths with `askFinderToTrash: true` (the dialog through `handleTransferErrorAskFinder`, the
+  toast through `askFinderAfterPartialTrash`, in the background while the progress slot is taken). A trash this window
+  only ADOPTED offers the same toast (`trash-refused-toast.ts` is the one raise), and its click starts the trash in the
+  background from the items' own folder (`askFinderWithoutBirth`), since an adopted view has no birth context. In the
+  dialog, "Ask Finder to delete" is the one primary action and Close goes secondary; Enter still closes. Every other
+  trash start sends the setting's value (`ask-finder.ts::mayAskFinderUnprompted`). The deliberate click is what makes
+  macOS's one-time "control Finder" prompt expected. ❌ The copy never sends anyone to Finder themselves: Cmdr does it.
 - **Items already gone** (another app moved or deleted them, often while the pane still showed them; ERR-X84HN): the
   backend counts them as done and completes, with `alreadyGone` (`{ itemCount, totalCount, name }`) on the completion
   (backend `delete/DETAILS.md` § "An item that's already gone is done"). The frontend raises a five-second `info` note
@@ -263,8 +289,10 @@ in the right trash, only the cursor didn't land.
 folder to fall back to and no business acting on panes it didn't aim. It reports the trash and stops there; the undo
 stays reachable from the operation that started it.
 
-**Platform reality.** Linux's trash backend surfaces no in-trash location, so neither action has anything to work with
-there; both degrade to their fallbacks rather than being gated on the platform.
+**Platform reality.** Linux has no single trash per volume before an item lands (`get_trash_dir` answers none there), so
+`goToTrash` has nothing to open; the toast's `goToTrashedItems` lands on the recorded in-trash item when Linux's arm
+read it back (`crates/cmdr-operations/src/delete/DETAILS.md` § "Linux: the XDG trash"). Both degrade to their fallbacks
+rather than being gated on the platform.
 
 ## Cloud storage: when a trash opens the delete dialog
 

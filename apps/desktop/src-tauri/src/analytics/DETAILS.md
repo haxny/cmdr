@@ -237,6 +237,7 @@ Backend events fire at success chokepoints; frontend events ride `track_event`.
   `item_count` bucket, `had_conflicts` bool (proxied from `files_skipped > 0`); never names/paths.
 - `delete_used` (backend, same function): `trashed` bool, `item_count` bucket.
 - `archive_edit_completed` (backend, same function): `item_count` bucket.
+- `attributes_changed` (backend, same function): `item_count` bucket (items handled, folders included), `skip_reasons` (the `AttributeSkips` kinds that occurred, e.g. `["not_owner", "link"]`, never a count or a path).
 - `rename_used` / `folder_created` / `file_created` (backend, `apps/desktop/src-tauri/src/operations_host/events.rs`, from the
   `InstantMutationFact` the `rename_managed` / `create_directory_managed` / `create_file_managed` wrappers report): `initiator` (the `Initiator` token:
   `user` / `ai_client` / `agent` / `agent_edited`), `target` (`volume` / `archive`), `outcome` (`done` / `failed`);
@@ -325,7 +326,7 @@ Backend events fire at success chokepoints; frontend events ride `track_event`.
   shape should be refused. Never the folder or a name.
 - `tab_opened` / `tab_closed` / `tab_switched` / `tab_pin_toggled` / `tab_moved` (frontend,
   `file-explorer/tabs/tab-analytics.ts`, called from `file-explorer/tabs/tab-operations.ts`): `source` (`new` /
-  `reopened`, or `single` / `others` on a close), `outcome` (`opened` / `atCap` / `nothingToReopen`; `closed` /
+  `reopened` / `folder`, or `single` / `others` on a close), `outcome` (`opened` / `atCap` / `nothingToReopen`; `closed` /
   `cancelled` / `lastTab`), `open_tabs`, a `pinned` bool on the close and the pin toggle, and `method` (`cycle` /
   `pick`) on the switch. A move (a tab drag, or the MCP `tab` tool) carries `scope` (`samePane` / `otherPane`),
   `outcome` (`moved`, or the refusal: `pinned` / `onlyTab` / `atCap`), and the `open_tabs` of the pane the tab was
@@ -389,7 +390,7 @@ Backend events fire at success chokepoints; frontend events ride `track_event`.
   `stopped` / `failed` / `closed_early` / `unavailable`), `verdict_why` (the `VerdictUnavailable` kind or the
   `VerdictProblem` token, `other` for a failed ending with no problem token, or `none`), `verdict_trust` (the
   `ModelTrust` token of the model that wrote a planned take: `trusted` / `oftenWrong` / `untested`, or `none`), `action` (the `AboutAction` type, `goTo` for a row that took the pane somewhere,
-  or `none`), and `continued` bool. ❌ Never a path, name, URL, app, or the AI take's text. One event at the close,
+  `changeAttributes` for the Permissions line, or `none`), and `continued` bool. ❌ Never a path, name, URL, app, or the AI take's text. One event at the close,
   because only then is it known whether the take finished and what the person did next; `verdict_trust` is what says
   how many takes come from a model Cmdr can't vouch for.
 - `error_encountered` (backend, `apps/desktop/src-tauri/src/listing_host/events.rs`, the `AppHandle` wire's `emit_error`): `category` enum (from the
@@ -413,6 +414,12 @@ Backend events fire at success chokepoints; frontend events ride `track_event`.
   `preferencesUnreadable` / `writeRejected` / `dockNotRestarted` / `timedOut`). ❌ Never a message string
   (`error-string-match`). `dockNotRestarted` counts here even though the tile IS stored: the person didn't get what
   they asked for on the spot.
+- `function_keys_offered` (frontend, `#lib/function-keys/function-keys-nudge.ts` `offerStandardFunctionKeys`): no props,
+  once per install at most, as the "use F1, F2, and the rest as F-keys in Cmdr?" toast goes up, on a Mac whose F-row
+  sends media keys. Its count against installs on macOS is roughly the share of people whose F-keys didn't reach Cmdr.
+  macOS-only.
+- `function_keys_answered` (frontend, `#lib/function-keys/function-keys-nudge-answer.ts`): `answer` (`yes` / `no` /
+  `dismissed`), the same three-way split as `dock_pin_answered`. `yes` turns `keyboard.standardFunctionKeys` on.
 - `finder_extension_offered` (frontend, `#lib/reveal/finder-extension-nudge.ts`): no props, once per install at most, as
   the toast goes up. macOS-only.
 - `finder_extension_answered` (frontend, `#lib/reveal/finder-extension-nudge-answer.ts`): `answer` (`yes` / `no` /

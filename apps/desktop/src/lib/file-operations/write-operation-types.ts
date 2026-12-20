@@ -10,6 +10,7 @@
 
 import type {
   ArchiveNameRefusal,
+  AttributesUnavailable,
   FilesystemKind,
   HomeFolderAction,
   HomeFolderRelation,
@@ -31,7 +32,8 @@ import type {
  *  (the managed instant ops `rename` / `create_folder` / `create_file`, plus
  *  `archive_edit` — the zip mutation op — included). `tag` reaches the queue only as
  *  the reversal of a Finder-tag change; the change itself is instant. `sync` is one
- *  synchronize run (copies, deletes, trashes, and set-asides between two folders). */
+ *  synchronize run (copies, deletes, trashes, and set-asides between two folders).
+ *  `attributes` changes items' mode, macOS Locked and Hidden, or DOS attributes in place. */
 export type WriteOperationType =
   | 'copy'
   | 'move'
@@ -44,16 +46,27 @@ export type WriteOperationType =
   | 'compress'
   | 'tag'
   | 'sync'
+  | 'attributes'
 
 /** Transfer-style operations that share the progress UI. `archive_edit` (a zip
  *  temp+rename rewrite) reports progress like a transfer, so it rides this set.
  *  `compress` packs sources into a NEW zip with distinct backend identity and
  *  phase-specific source/output byte progress. `sync` is a synchronize run: it reports
- *  progress like a copy, over both folders. */
-export type TransferOperationType = 'copy' | 'move' | 'delete' | 'trash' | 'archive_edit' | 'compress' | 'sync'
+ *  progress like a copy, over both folders. `attributes` changes items in place, items counted (folders
+ *  included) and no bytes. */
+export type TransferOperationType =
+  | 'copy'
+  | 'move'
+  | 'delete'
+  | 'trash'
+  | 'archive_edit'
+  | 'compress'
+  | 'sync'
+  | 'attributes'
 
 /** Phase of a write operation. */
 export type WriteOperationPhase =
+  | 'preparing'
   | 'scanning'
   | 'copying'
   | 'compressing'
@@ -64,6 +77,8 @@ export type WriteOperationPhase =
   | 'trashing'
   | 'rolling_back'
   | 'flushing'
+  | 'instant_change'
+  | 'changing_attributes'
 
 /** How to handle conflicts when destination files already exist. */
 export type ConflictResolution = 'stop' | 'skip' | 'overwrite' | 'rename' | 'overwrite_smaller' | 'overwrite_older'
@@ -91,6 +106,9 @@ export interface WriteOperationConfig {
   sourceKinds?: ItemKinds
   /** Whether the transfer leaves OS junk files (`cmdr_fs::os_junk_files`) out of its destination. */
   osJunkFiles?: OsJunkFiles
+  /** Trash only: a cloud-drive item every in-process route refused may go through Finder
+   *  (`../delete/ask-finder.ts`, cmdr-reports#164). */
+  askFinderToTrash?: boolean
 }
 
 /** Result of starting a write operation. */
@@ -102,7 +120,7 @@ export interface WriteOperationStartResult {
 }
 
 // The write-operations event payload types (`WriteProgressEvent`,
-// `WriteCompleteEvent`, `WriteErrorEvent`, `WriteSourceItemDoneEvent`,
+// `WriteCompleteEvent`, `WriteErrorEvent`, `WriteSourceItemsDoneEvent`,
 // `WriteCancelledEvent`, `WriteSettledEvent`, `WriteConflictEvent`,
 // `ScanProgressEvent`, `ConflictInfo`, `DryRunResult`) plus the scan-preview
 // event payloads (`ScanPreviewProgressEvent` / `Complete` / `Error` /
@@ -283,6 +301,8 @@ export type WriteOperationError =
   | { type: 'move_not_confirmed'; path: string; errno: number | null; volumeName: string | null }
   | { type: 'read_only_device'; path: string; deviceName: string | null; side: ReadOnlySide }
   | { type: 'destination_not_writable'; path: string; reason: UnwritableReason }
+  // A Change attributes start named an item where nothing can change; `reason` says why.
+  | { type: 'attributes_unavailable'; path: string; reason: AttributesUnavailable }
   | { type: 'file_locked'; path: string }
   | { type: 'trash_not_supported'; path: string }
   | { type: 'connection_interrupted'; path: string }
@@ -367,7 +387,8 @@ export type WriteOperationError =
   // and the Full Disk Access offer must not attach to one. See
   // `crates/cmdr-operations/src/delete/cloud_trash.rs`.
   // `codes` is the OS's error-code chains (`NSCocoaErrorDomain 513 < …`), for logs and the
-  // technical details; `null` where the platform gives none.
+  // technical details; `null` where the platform gives none. `finderMayTrash` is the refused
+  // items Finder may still take (`../delete/ask-finder.ts`, cmdr-reports#164).
   | {
       type: 'trash_refused'
       itemCount: number
@@ -375,6 +396,7 @@ export type WriteOperationError =
       codes?: string | null
       message: string
       onlineOnly?: boolean
+      finderMayTrash?: string[]
     }
   | { type: 'io_error'; path: string; message: string }
   // Reading a source inside a locked archive or restic repo; `container` says

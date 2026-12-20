@@ -36,6 +36,14 @@
   "@askCmdr.thinking": {
     "sourceHash": "a02f1ce"
   },
+  "askCmdr.copyMessage.prompt": "Az üzeneted másolása Markdown formátumban",
+  "@askCmdr.copyMessage.prompt": {
+    "sourceHash": "5f80622"
+  },
+  "askCmdr.copyMessage.reply": "A válasz másolása Markdown formátumban",
+  "@askCmdr.copyMessage.reply": {
+    "sourceHash": "26b34ef"
+  },
   "askCmdr.stalled": "Ez a szokásosnál tovább tart. Várhatsz még, vagy leállíthatod.",
   "@askCmdr.stalled": {
     "sourceHash": "c171aab"
@@ -1695,6 +1703,18 @@
   "@askCmdr.tool.compress.tried": {
     "sourceHash": "05ee679"
   },
+  "askCmdr.tool.changeAttributes.doing": "Az Attribútumok módosítása párbeszédablak megnyitása",
+  "@askCmdr.tool.changeAttributes.doing": {
+    "sourceHash": "399541d"
+  },
+  "askCmdr.tool.changeAttributes.done": "Az Attribútumok módosítása párbeszédablak megnyitva",
+  "@askCmdr.tool.changeAttributes.done": {
+    "sourceHash": "c7d7a7e"
+  },
+  "askCmdr.tool.changeAttributes.tried": "Megpróbálta megnyitni az Attribútumok módosítása párbeszédablakot",
+  "@askCmdr.tool.changeAttributes.tried": {
+    "sourceHash": "6c5e472"
+  },
   "askCmdr.tool.compareFolders.doing": "Két mappaszerkezet összehasonlítása",
   "@askCmdr.tool.compareFolders.doing": {
     "sourceHash": "f8f196a"
@@ -1702,6 +1722,14 @@
   "askCmdr.tool.compareFolders.done": "Két mappaszerkezet összehasonlítva",
   "@askCmdr.tool.compareFolders.done": {
     "sourceHash": "45d5aee"
+  },
+  "askCmdr.tool.findCopies.doing": "Pontos másolatok keresése",
+  "@askCmdr.tool.findCopies.doing": {
+    "sourceHash": "40876d6"
+  },
+  "askCmdr.tool.findCopies.done": "Pontos másolatok keresése kész",
+  "@askCmdr.tool.findCopies.done": {
+    "sourceHash": "855447d"
   },
   "askCmdr.tool.proposeSync.doing": "A Mappák szinkronizálása párbeszédablak megnyitása",
   "@askCmdr.tool.proposeSync.doing": {

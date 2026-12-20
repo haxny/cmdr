@@ -6,6 +6,7 @@
 //! `journal_capture_tests.rs` and `journal_capture_volume_tests.rs`.
 
 use cmdr_fs::app_path;
+use cmdr_operation_log::types::OperationId;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -107,7 +108,14 @@ fn a_folder_copy_journals_leaves_across_and_its_folders_in_place_on_the_dest_sid
     std::fs::create_dir_all(&dst).expect("mk dst");
 
     let st = state(&engine);
-    journal::open_local_op(st.scope(), "op", OpKind::Copy, Initiator::User, 0, Some("root"));
+    journal::open_local_op(
+        st.scope(),
+        &OperationId::from_wire("op"),
+        OpKind::Copy,
+        Initiator::User,
+        0,
+        Some("root"),
+    );
     copy_files_with_progress_inner(
         &CollectorEventSink::new(),
         "op",
@@ -162,7 +170,14 @@ fn a_copy_journals_no_row_for_a_file_it_skipped_or_a_folder_it_found() {
     std::fs::write(dst.join("src/a.txt"), b"already here").expect("blocker");
 
     let st = state(&engine);
-    journal::open_local_op(st.scope(), "op", OpKind::Copy, Initiator::User, 0, Some("root"));
+    journal::open_local_op(
+        st.scope(),
+        &OperationId::from_wire("op"),
+        OpKind::Copy,
+        Initiator::User,
+        0,
+        Some("root"),
+    );
     copy_files_with_progress_inner(
         &CollectorEventSink::new(),
         "op",
@@ -221,7 +236,7 @@ async fn a_cross_volume_folder_move_journals_like_a_copy() {
     );
     journal::open_volume_op(
         st.scope(),
-        "op",
+        &OperationId::from_wire("op"),
         OpKind::Move,
         Initiator::User,
         "smb-src",
@@ -293,7 +308,7 @@ async fn a_same_volume_move_journals_a_backslash_name_as_one_name() {
     );
     journal::open_volume_op(
         st.scope(),
-        "op",
+        &OperationId::from_wire("op"),
         OpKind::Move,
         Initiator::User,
         "smb-v",
@@ -329,7 +344,14 @@ fn a_folder_delete_journals_one_row_per_leaf_at_its_original_path() {
     let src = source_tree(&root);
 
     let st = state(&engine);
-    journal::open_local_op(st.scope(), "op", OpKind::Delete, Initiator::User, 0, None);
+    journal::open_local_op(
+        st.scope(),
+        &OperationId::from_wire("op"),
+        OpKind::Delete,
+        Initiator::User,
+        0,
+        None,
+    );
     delete_files_with_progress_inner(
         &CollectorEventSink::new(),
         "op",
@@ -397,7 +419,14 @@ fn a_search_leaf_with_no_known_landing_is_recorded_source_only() {
         .collect();
 
     let st = state(&engine);
-    journal::open_local_op(st.scope(), "op", OpKind::Trash, Initiator::User, 0, None);
+    journal::open_local_op(
+        st.scope(),
+        &OperationId::from_wire("op"),
+        OpKind::Trash,
+        Initiator::User,
+        0,
+        None,
+    );
     crate::journal_search::persist_and_note(
         st.scope(),
         "root",
@@ -427,6 +456,39 @@ fn a_search_leaf_with_no_known_landing_is_recorded_source_only() {
     );
 }
 
+/// A trashed item the OS didn't report an in-trash location for (Linux's XDG trash when
+/// the layout doesn't show it) leaves the whole op not rollbackable, with a reason the
+/// Operation log can say, ❌ never a Roll back that can only skip it (#1737).
+#[test]
+fn a_trash_with_no_known_landing_is_not_rollbackable() {
+    use cmdr_operation_log::store::read_operation;
+    use cmdr_operation_log::types::{NotRollbackableReason, RollbackState};
+
+    let (engine, log) = journaled();
+    let (_keep, root) = work();
+    let src = root.join("gone.txt");
+
+    let st = state(&engine);
+    journal::open_local_op(
+        st.scope(),
+        &OperationId::from_wire("op"),
+        OpKind::Trash,
+        Initiator::User,
+        1,
+        None,
+    );
+    journal::record_trashed(st.scope(), EntryType::File, &src, None, Some(1), None);
+    journal::finalize_op(st.scope(), OpKind::Trash, ExecutionStatus::Done);
+
+    let conn = open_read_connection(log.db()).expect("read conn");
+    let op = read_operation(&conn, "op").expect("read").expect("row");
+    assert_eq!(op.rollback_state, RollbackState::NotRollbackable);
+    assert_eq!(
+        op.not_rollbackable_reason,
+        Some(NotRollbackableReason::TrashLocationUnknown)
+    );
+}
+
 /// A volume item's `search_only` leaves join under its app paths by the app path's join, so
 /// a share's leaves journal as the share spells them on every host (the index hands each
 /// leaf's path as native names); a leaf no app path names is dropped, ❌ never written as a
@@ -452,7 +514,15 @@ fn a_volume_items_search_leaves_join_under_its_app_paths() {
     .collect();
 
     let st = state(&engine);
-    journal::open_volume_op(st.scope(), "op", OpKind::Move, Initiator::User, "share", None, 1);
+    journal::open_volume_op(
+        st.scope(),
+        &OperationId::from_wire("op"),
+        OpKind::Move,
+        Initiator::User,
+        "share",
+        None,
+        1,
+    );
     crate::journal_search::persist_and_note_at(
         st.scope(),
         "share",
@@ -537,7 +607,14 @@ mod folder_units {
 
         canned_leaves();
         let st = state(&engine);
-        journal::open_local_op(st.scope(), "op", OpKind::Move, Initiator::User, 0, Some("root"));
+        journal::open_local_op(
+            st.scope(),
+            &OperationId::from_wire("op"),
+            OpKind::Move,
+            Initiator::User,
+            0,
+            Some("root"),
+        );
         move_files_with_progress_inner(
             &CollectorEventSink::new(),
             "op",
@@ -599,8 +676,22 @@ mod folder_units {
         canned_leaves();
         let _cleanup = crate::testing::TrashCleanup::of(std::slice::from_ref(&src));
         let st = state(&engine);
-        journal::open_local_op(st.scope(), "op", OpKind::Trash, Initiator::User, 0, None);
-        let _ = trash_files_with_progress(&CollectorEventSink::new(), "op", &st, std::slice::from_ref(&src), None);
+        journal::open_local_op(
+            st.scope(),
+            &OperationId::from_wire("op"),
+            OpKind::Trash,
+            Initiator::User,
+            0,
+            None,
+        );
+        let _ = trash_files_with_progress(
+            &CollectorEventSink::new(),
+            "op",
+            &st,
+            std::slice::from_ref(&src),
+            None,
+            crate::delete::trash::FinderFallback::Off,
+        );
         journal::finalize_op(st.scope(), OpKind::Trash, ExecutionStatus::Done);
         crate::journal_search::test_hook::clear();
 

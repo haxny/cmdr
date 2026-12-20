@@ -69,6 +69,10 @@ token_enum! {
         /// Finder color tags changed on a set of files. Each row carries the file's
         /// tag value before and after, so the undo writes the prior one back.
         Tag => "tag",
+        /// Attributes changed on a set of items (mode, macOS Locked and Hidden, DOS
+        /// attributes). Each row carries the item's values before and the ones the write
+        /// left, so the undo writes the prior ones back.
+        Attributes => "attributes",
     }
 }
 
@@ -145,6 +149,10 @@ token_enum! {
         /// its rows were already journaled against the staging area — so the
         /// recorded destinations aren't where the files landed.
         StagedConflictResolved => "staged_conflict_resolved",
+        /// A trash whose in-trash location the OS didn't report (Linux's XDG
+        /// trash when the layout doesn't show it unambiguously), so there's
+        /// nowhere recorded to restore it from.
+        TrashLocationUnknown => "trash_location_unknown",
     }
 }
 
@@ -271,7 +279,7 @@ token_enum! {
         /// A synchronize run left the item alone because its DESTINATION isn't what the
         /// person reviewed: something appeared where nothing was, or the file there changed
         /// or became a folder (`cmdr_operations`' target binding). Only a sync's
-        /// `write-source-item-done` carries it; no rollback stores it.
+        /// `source_item_done` carries it; no rollback stores it.
         TargetChanged => "target_changed",
     }
 }
@@ -291,25 +299,24 @@ token_enum! {
 /// key. The journal's API takes this, so an id can't be swapped with a volume
 /// id or a path where both are strings; a plain `String` only crosses IPC and
 /// sits in the store's rows.
+///
+/// Two doors in, both named: [`new_operation_id`](crate::new_operation_id) mints
+/// one, and [`OperationId::from_wire`] adopts text that already IS an op id (an
+/// IPC argument, a store row, an event's field). ❌ No blanket `From<String>`:
+/// that would let a volume id or a path become an op id by `.into()`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct OperationId(String);
 
 impl OperationId {
+    /// An op id that arrives as text: an IPC argument, a store row, or an
+    /// event's field. Never a fresh id (that's [`new_operation_id`](crate::new_operation_id)).
+    pub fn from_wire(id: impl Into<String>) -> Self {
+        Self(id.into())
+    }
+
     /// The id as text, for the store, a log line, or the wire.
     pub fn as_str(&self) -> &str {
         &self.0
-    }
-}
-
-impl From<String> for OperationId {
-    fn from(id: String) -> Self {
-        Self(id)
-    }
-}
-
-impl From<&str> for OperationId {
-    fn from(id: &str) -> Self {
-        Self(id.to_string())
     }
 }
 
@@ -361,7 +368,8 @@ mod tests {
                 CreateFolder,
                 CreateFile,
                 ArchiveEdit,
-                Tag
+                Tag,
+                Attributes
             ]
         );
         check!(ArchiveSubkind, [Compress, Edit, Extract]);

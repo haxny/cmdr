@@ -29,11 +29,17 @@ import {
   setForegroundFailureId,
 } from '#lib/file-operations/foreground-operation.svelte.js'
 import { addToast, type NonErrorToastLevel } from '#lib/ui/toast/index.js'
+import { getSetting } from '#lib/settings/index.js'
 import { dismissQueueHandoffToast } from '#lib/file-operations/queue/queue-handoff-toast.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { planCompletionToasts } from '#lib/file-operations/transfer/transfer-complete-toast.js'
 import TrashCompleteToastContent from '#lib/file-operations/delete/TrashCompleteToastContent.svelte'
+import { raiseTrashRefusedToast } from '#lib/file-operations/delete/trash-refused-toast.js'
+import { offersAskFinder } from '#lib/file-operations/delete/ask-finder.js'
+import AttributesCompleteToastContent from '#lib/file-operations/attributes/AttributesCompleteToastContent.svelte'
+import { attributesCompleteToastId } from '#lib/file-operations/attributes/attributes-undo.js'
 import { maybeShowAlreadyGoneToast } from '#lib/file-operations/delete/already-gone-toast.js'
+import { deleteItemCount } from '#lib/file-operations/delete/delete-dialog-utils.js'
 import { isOperationLogRecording } from '#lib/operation-log/recording.js'
 import {
   rememberTrashForUndo,
@@ -47,6 +53,7 @@ import { transferOpLabel } from '../file-operations/transfer-op-label'
 import { createTransferPaneEffects } from '../file-operations/transfer-pane-effects'
 import { createAdoptedOperation } from '../file-operations/adopted-operation.svelte'
 import { createUnlockFlow, containerName } from './unlock-flow.svelte'
+import { createAttributesDialog } from './attributes-dialog.svelte'
 import {
   createBackgroundOperations,
   type ArchiveNeedsPasswordError,
@@ -62,6 +69,7 @@ import type { TransferOperationType, WriteOperationError } from '../../types'
 import type {
   AdoptedOperationData,
   AlertDialogPropsData,
+  AttributesDialogPropsData,
   DeleteDialogPropsData,
   DialogStateDeps,
   ConfirmOrigin,
@@ -77,12 +85,15 @@ import type {
   BrowseUnlockRequest,
 } from './dialog-props'
 import type { ProgressAtStop } from '#lib/tauri-commands/index.js'
+import type { AttributeChangeRequest, TrashRefusedItems } from '#lib/ipc/bindings.js'
 import { isAnySoftDialogOpen } from '#lib/ui/open-dialogs.svelte.js'
 import { announceOperationBlocked } from '../file-operations/operation-start-gate'
 import type { SoftDialogId } from '#lib/ui/dialog-registry.js'
 import { formatByteSize } from '#lib/units/index.js'
 import { pluralize } from '#lib/utils/pluralize.js'
-import { joinPath } from '#lib/path/grammar.js'
+import { shownName } from '#lib/path/escape.js'
+import { joinPath, lastName, parentOrRoot } from '#lib/path/grammar.js'
+import { DEFAULT_VOLUME_ID } from '#lib/tauri-commands/storage.js'
 
 const log = getAppLogger('fileExplorer')
 
@@ -105,15 +116,35 @@ export function retryPropsFrom(props: TransferProgressPropsData): TransferProgre
   return { ...props, previewId: null, preKnownConflicts: undefined, mcpRequestId: undefined, initiator: 'user' }
 }
 
+/** A trash of `paths` (the items a cloud drive refused) allowed to ask Finder, from the props of
+ *  the trash that was refused: same pane and folder, none of its per-item sizes or counts. */
+export function askFinderPropsFrom(props: TransferProgressPropsData, paths: string[]): TransferProgressPropsData {
+  return {
+    ...props,
+    operationType: 'trash',
+    sourcePaths: paths,
+    previewId: null,
+    itemSizes: undefined,
+    fileCount: undefined,
+    folderCount: undefined,
+    mcpRequestId: undefined,
+    initiator: 'user',
+    askFinderToTrash: true,
+  }
+}
+
 /** Whether `props` is a compress that carries a zip password (which no re-dispatch may take along). */
 function holdsCompressPassword(props: TransferProgressPropsData): boolean {
   return props.operationType === 'compress' && props.compressPassword !== undefined
 }
 
 export function createDialogState(deps: DialogStateDeps) {
+  // Every `*Props` slot is `$state.raw`: each is replaced whole, never mutated, and a
+  // deep proxy over a 200,000-path `sourcePaths` (or `sourceItems`) proxies every entry
+  // (the likely ~1.9 s before the transfer dialog painted, #1948).
   // Transfer dialog state (copy/move)
   let showTransferDialog = $state(false)
-  let transferDialogProps = $state<TransferDialogPropsData | null>(null)
+  let transferDialogProps = $state.raw<TransferDialogPropsData | null>(null)
 
   // The progress dialog's BIRTH slot: what this window started, and what it may
   // therefore do to its panes afterwards. The adopted slot is a different
@@ -122,30 +153,30 @@ export function createDialogState(deps: DialogStateDeps) {
   // submit re-dispatches from — a wrong write against the user's files.
   // `DETAILS.md` § "Birth context".
   let showTransferProgressDialog = $state(false)
-  let transferProgressProps = $state<TransferProgressPropsData | null>(null)
+  let transferProgressProps = $state.raw<TransferProgressPropsData | null>(null)
   /** A finished duplicate's rename editor, held while its progress dialog stays
    *  open on the done state; opened once that closes. */
   let renameAfterDone: (() => void) | null = null
 
   // New folder dialog state
   let showNewFolderDialog = $state(false)
-  let newFolderDialogProps = $state<NewFolderDialogPropsData | null>(null)
+  let newFolderDialogProps = $state.raw<NewFolderDialogPropsData | null>(null)
 
   // New file dialog state
   let showNewFileDialog = $state(false)
-  let newFileDialogProps = $state<NewFileDialogPropsData | null>(null)
+  let newFileDialogProps = $state.raw<NewFileDialogPropsData | null>(null)
 
   // Alert dialog state
   let showAlertDialog = $state(false)
-  let alertDialogProps = $state<AlertDialogPropsData | null>(null)
+  let alertDialogProps = $state.raw<AlertDialogPropsData | null>(null)
 
   // Transfer error dialog state
   let showTransferErrorDialog = $state(false)
-  let transferErrorProps = $state<TransferErrorPropsData | null>(null)
+  let transferErrorProps = $state.raw<TransferErrorPropsData | null>(null)
 
   // Delete dialog state
   let showDeleteDialog = $state(false)
-  let deleteDialogProps = $state<DeleteDialogPropsData | null>(null)
+  let deleteDialogProps = $state.raw<DeleteDialogPropsData | null>(null)
 
   const paneEffects = createTransferPaneEffects(deps, () => transferProgressProps)
 
@@ -170,7 +201,8 @@ export function createDialogState(deps: DialogStateDeps) {
       showAlertDialog ||
       showTransferErrorDialog ||
       unlockFlow.showDialog ||
-      showDeleteDialog
+      showDeleteDialog ||
+      attributesDialog.props !== null
     )
   }
 
@@ -226,10 +258,30 @@ export function createDialogState(deps: DialogStateDeps) {
     durabilityMessage: string | null,
     sourceFolderPath: string | undefined,
     trashed: TrashedItems,
+    askFinder: (() => void) | null = null,
   ): void {
     // A job that ran in the background still has "Sent to the background" up,
     // stale now: this toast takes its place (a no-op for a foreground one).
     if (settledOperationId) dismissQueueHandoffToast(settledOperationId)
+    raiseOutcomeToast(op, settledOperationId, message, level, sourceFolderPath, trashed)
+    // Last, so it lands newest.
+    if (refusedMessage !== null) raiseTrashRefusedToast(refusedMessage, askFinder)
+    // Stays until closed: the files landed, but they may not survive the drive going away, and
+    // that's worth reading in full.
+    if (durabilityMessage !== null) {
+      addToast(durabilityMessage, { level: 'warn', dismissal: 'persistent' })
+    }
+  }
+
+  /** The outcome's own toast: a trash's and an attributes change's carry Undo, any other is plain. */
+  function raiseOutcomeToast(
+    op: TransferOperationType,
+    settledOperationId: string | null,
+    message: string | null,
+    level: NonErrorToastLevel,
+    sourceFolderPath: string | undefined,
+    trashed: TrashedItems,
+  ): void {
     if (op === 'trash' && settledOperationId) {
       // With the operation log off, the trash was never journaled: no Undo, and nothing for Edit > Undo trash.
       const undoable = isOperationLogRecording()
@@ -253,17 +305,16 @@ export function createDialogState(deps: DialogStateDeps) {
           },
         })
       }
+    } else if (op === 'attributes' && settledOperationId && message !== null) {
+      // Undo on the toast, as a trash has: the run is reversible, and History is far away.
+      addToast(AttributesCompleteToastContent, {
+        id: attributesCompleteToastId(settledOperationId),
+        level,
+        timeoutMs: 10000,
+        props: { message, operationId: settledOperationId, undoable: isOperationLogRecording() },
+      })
     } else if (message !== null) {
       addToast(message, { level, timeoutMs: 7000 })
-    }
-    // Last, so it lands newest. 10s to match the trash toast it stands beside.
-    if (refusedMessage !== null) {
-      addToast(refusedMessage, { level: 'warn', timeoutMs: 10000 })
-    }
-    // Stays until closed: the files landed, but they may not survive the drive going away, and
-    // that's worth reading in full.
-    if (durabilityMessage !== null) {
-      addToast(durabilityMessage, { level: 'warn', dismissal: 'persistent' })
     }
   }
 
@@ -282,6 +333,7 @@ export function createDialogState(deps: DialogStateDeps) {
       lockedKept,
       durabilityUnconfirmed,
       alreadyGone,
+      attributeSkips,
     }: TransferCompletePayload,
     settledOperationId: string | null,
     view: CompletionView = { keptOpen: false },
@@ -320,8 +372,10 @@ export function createDialogState(deps: DialogStateDeps) {
         refused,
         durabilityUnconfirmed,
         alreadyGone,
+        attributeSkips,
+        onlyName: props?.sourcePaths.length === 1 ? shownName(lastName(props.sourcePaths[0])) : undefined,
       },
-      view.keptOpen,
+      { keptOpen: view.keptOpen, doneToasts: getSetting('behavior.notifications.operationDone') },
     )
     raiseCompletionToasts(
       op,
@@ -335,6 +389,7 @@ export function createDialogState(deps: DialogStateDeps) {
         sourcePaths: props?.sourcePaths ?? [],
         itemCount: filesProcessed,
       },
+      askFinderAction(props, refused),
     )
     // Last, so it lands newest: the items a delete or trash found already gone.
     maybeShowAlreadyGoneToast(alreadyGone)
@@ -374,6 +429,49 @@ export function createDialogState(deps: DialogStateDeps) {
     }
     showTransferErrorDialog = false
     transferErrorProps = null
+  }
+
+  /** The partly refused trash's "Ask Finder to delete", or `null` where it has nothing to offer. */
+  function askFinderAction(
+    props: TransferProgressPropsData | null,
+    refused: TrashRefusedItems | null | undefined,
+  ): (() => void) | null {
+    const paths = refused?.finderMayTrash ?? []
+    if (props === null || !offersAskFinder(paths)) return null
+    return () => {
+      askFinderAfterPartialTrash(askFinderPropsFrom(props, paths))
+    }
+  }
+
+  /** "Ask Finder to delete" for a trash this window didn't start (an adopted one): no birth
+   *  context to start from, so a background trash of `paths` from their own folder, which needs
+   *  no progress slot and touches no birth state. */
+  function askFinderWithoutBirth(paths: string[]): void {
+    const folder = parentOrRoot(paths[0] ?? '/')
+    askFinderAfterPartialTrash({
+      operationType: 'trash',
+      sourcePaths: paths,
+      sourceFolderPath: folder,
+      // The pane showing that folder, if one does, is the one whose rows the trash takes.
+      sourcePaneSide: deps.getRightPaneRef()?.getCurrentPath() === folder ? 'right' : 'left',
+      previewId: null,
+      sourceVolumeId: DEFAULT_VOLUME_ID,
+      initiator: 'user',
+      duplicateFollowUp: 'nothing',
+      startInBackground: true,
+      askFinderToTrash: true,
+    })
+  }
+
+  /** "Ask Finder to delete" from a partly refused trash's toast. With the progress dialog still
+   *  up (kept open on its done state), it runs in the background, which needs no slot. */
+  function askFinderAfterPartialTrash(props: TransferProgressPropsData): void {
+    log.info('trash asked Finder from the refusal toast')
+    if (props.startInBackground || progressSlotHolder() !== null) {
+      void background.start({ ...props, startInBackground: true })
+    } else {
+      startBirthOperation(props)
+    }
   }
 
   /** Starts `retry` as a NEW operation through the same start every operation
@@ -541,6 +639,7 @@ export function createDialogState(deps: DialogStateDeps) {
       }
       openTransferError(operationType, error, failedOperationId, progressAtStop)
     },
+    askFinder: askFinderWithoutBirth,
     onRefocus: deps.onRefocus,
   })
 
@@ -576,25 +675,18 @@ export function createDialogState(deps: DialogStateDeps) {
     origin: ConfirmOrigin | undefined,
   ): TransferProgressPropsData | null {
     if (!deleteDialogProps) return null
-    // Collect per-item sizes for trash progress if available.
-    // Group A wire-format: IPC sends `null` for absent sizes, so reject both null and undefined.
-    const sizes = deleteDialogProps.sourceItems
-      .map((item) => (item.isDirectory ? item.recursiveSize : item.size))
-      .filter((s): s is number => s != null)
-    const itemSizes = sizes.length === deleteDialogProps.sourceItems.length ? sizes : undefined
-    // The split the queue row names ("2 folders and 1 file"), when every path has its item.
-    const items = deleteDialogProps.sourceItems
+    const { items, sourcePaths, itemSizes: sizes } = deleteDialogProps
+    // Per-item sizes for the trash's byte progress, only when they pair with every path by position.
+    const itemSizes = sizes?.length === sourcePaths.length ? sizes : undefined
+    // The split the queue row names ("2 folders and 1 file"), when the counts cover every path.
     const counts =
-      items.length === deleteDialogProps.sourcePaths.length
-        ? {
-            folderCount: items.filter((item) => item.isDirectory).length,
-            fileCount: items.filter((item) => !item.isDirectory).length,
-          }
+      deleteItemCount(items) === sourcePaths.length
+        ? { folderCount: items.folderCount, fileCount: items.fileCount }
         : {}
     return {
       ...counts,
       operationType,
-      sourcePaths: deleteDialogProps.sourcePaths,
+      sourcePaths,
       sourceFolderPath: deleteDialogProps.sourceFolderPath,
       sourcePaneSide: deleteDialogProps.sourcePaneSide,
       previewId,
@@ -606,6 +698,8 @@ export function createDialogState(deps: DialogStateDeps) {
       duplicateFollowUp: 'nothing',
     }
   }
+
+  const attributesDialog = createAttributesDialog({ startBirthOperation, onRefocus: deps.onRefocus })
 
   const programmaticConfirm = createProgrammaticConfirm({
     isTransferDialogOpen: () => showTransferDialog && transferDialogProps !== null,
@@ -671,6 +765,9 @@ export function createDialogState(deps: DialogStateDeps) {
     get deleteDialogProps() {
       return deleteDialogProps
     },
+    get attributesDialogProps() {
+      return attributesDialog.props
+    },
 
     // --- Methods to open dialogs (called from DualPaneExplorer) ---
 
@@ -725,6 +822,19 @@ export function createDialogState(deps: DialogStateDeps) {
       const skipped = deps.skipsConfirmations() ? skippedDeleteConfirmation(props) : null
       if (skipped) state.handleDeleteConfirm(skipped.previewId, skipped.isPermanent)
       else showDeleteDialog = true
+    },
+
+    /** Opens the Change attributes dialog (`attributes-dialog.svelte.ts`). */
+    showChangeAttributes(props: AttributesDialogPropsData) {
+      attributesDialog.show(props)
+    },
+
+    handleAttributesConfirm(change: AttributeChangeRequest) {
+      attributesDialog.confirm(change)
+    },
+
+    handleAttributesCancel() {
+      attributesDialog.cancel()
     },
 
     /** Raises the browse-time password prompt (a listing of a header-encrypted
@@ -948,7 +1058,8 @@ export function createDialogState(deps: DialogStateDeps) {
         filesNoun: pluralize(filesProcessed, 'file'),
       })
 
-      paneEffects.refreshPanesAfterTransfer()
+      // A cancel that processed no file took nothing out of the source: no re-read there.
+      paneEffects.refreshPanesAfterTransfer({ sourceUnchanged: filesProcessed === 0 })
       paneEffects.adjustSelectionAfterCancel(op)
 
       showTransferProgressDialog = false
@@ -1032,6 +1143,15 @@ export function createDialogState(deps: DialogStateDeps) {
     handleTransferErrorCopyAnyway() {
       const retry = transferErrorProps?.retry ?? null
       startAgainFromErrorDialog(retry && { ...retry, spaceShortfall: 'proceed' }, 'started anyway')
+    },
+
+    /** The error dialog's "Ask Finder to delete" after a cloud drive refused the trash: a new
+     *  trash of exactly the items it kept, allowed to ask Finder (`ask-finder.ts`). */
+    handleTransferErrorAskFinder() {
+      const retry = transferErrorProps?.retry ?? null
+      const error = transferErrorProps?.error
+      const paths = error?.type === 'trash_refused' ? (error.finderMayTrash ?? []) : []
+      startAgainFromErrorDialog(retry && askFinderPropsFrom(retry, paths), 'asked Finder')
     },
 
     handleNewFolderCreated(folderName: string) {
@@ -1129,6 +1249,7 @@ export function createDialogState(deps: DialogStateDeps) {
         deleteDialogProps = null
         deps.onRefocus()
       }
+      if (attributesDialog.close()) deps.onRefocus()
     },
 
     /**
@@ -1159,11 +1280,18 @@ export function createDialogState(deps: DialogStateDeps) {
       unlockFlow.forget()
       showDeleteDialog = false
       deleteDialogProps = null
+      attributesDialog.close()
       deps.onRefocus()
     },
 
     isConfirmationDialogOpen(): boolean {
-      return showNewFolderDialog || showNewFileDialog || showTransferDialog || showDeleteDialog
+      return (
+        showNewFolderDialog ||
+        showNewFileDialog ||
+        showTransferDialog ||
+        showDeleteDialog ||
+        attributesDialog.props !== null
+      )
     },
 
     /** Whether any transfer/delete-related dialog is open (used by canSwapPanes). */

@@ -787,9 +787,9 @@
   "@settings.openingFiles.card.enter": {
     "sourceHash": "44afc6a"
   },
-  "settings.archives.zip.label": "Arquivos zip",
+  "settings.archives.zip.label": "Arquivos compactados",
   "@settings.archives.zip.label": {
-    "sourceHash": "ec0fd54"
+    "sourceHash": "e404aa8"
   },
   "settings.behavior.archiveEnter.zip.keywords": "arquivo compactado, compactado, comprimido, navegar, abrir, extrair, descompactar, entrar",
   "@settings.behavior.archiveEnter.zip.keywords": {
@@ -1371,6 +1371,18 @@
   "settings.behavior.notifications.keepUntilClosed.keywords": "aviso, notificação, tempo limite, tempo, sumir, desaparecer, dispensar, fechar, manter, acessibilidade",
   "@settings.behavior.notifications.keepUntilClosed.keywords": {
     "sourceHash": "f681b77"
+  },
+  "settings.behavior.notifications.operationDone.label": "Mostrar uma notificação quando uma cópia, movimentação ou apagamento terminar",
+  "@settings.behavior.notifications.operationDone.label": {
+    "sourceHash": "e85d98c"
+  },
+  "settings.behavior.notifications.operationDone.description": "Avisos e tudo o que precisa de você continuam aparecendo.",
+  "@settings.behavior.notifications.operationDone.description": {
+    "sourceHash": "f6c2070"
+  },
+  "settings.behavior.notifications.operationDone.keywords": "aviso, mensagem, pronto, concluído, terminado, sucesso, copiado, movido, apagado, silêncio, distração, incômodo, ocultar, esconder",
+  "@settings.behavior.notifications.operationDone.keywords": {
+    "sourceHash": "bd0596e"
   },
   "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.label": "Aviso de pouco espaço em disco",
   "@settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.label": {
@@ -2639,6 +2651,38 @@
   "@settings.behavior.openRules.keywords": {
     "sourceHash": "e9c33dd"
   },
+  "settings.sendTo.card.title": "Apps lembrados",
+  "@settings.sendTo.card.title": {
+    "sourceHash": "ca58816"
+  },
+  "settings.sendTo.intro": "Os apps com que você abre pastas, ou que escolhe em “Abrir com → Outro…”, aparecem primeiro em “Abrir com” da próxima vez.",
+  "@settings.sendTo.intro": {
+    "sourceHash": "1aecfdc"
+  },
+  "settings.sendTo.empty": "Nenhum app ainda. Abra uma pasta com um app, ou escolha um em “Abrir com → Outro…”, e ele aparece aqui.",
+  "@settings.sendTo.empty": {
+    "sourceHash": "8674a8b"
+  },
+  "settings.sendTo.remove": "Remover",
+  "@settings.sendTo.remove": {
+    "sourceHash": "c3812fc"
+  },
+  "settings.sendTo.appMissing": "O app {appName} não está instalado",
+  "@settings.sendTo.appMissing": {
+    "sourceHash": "9cf5112"
+  },
+  "settings.sendTo.appNotChecked": "O Cmdr não conseguiu verificar o app {appName} a tempo. O disco dele pode não estar respondendo.",
+  "@settings.sendTo.appNotChecked": {
+    "sourceHash": "e5950ee"
+  },
+  "settings.sendTo.announce.removed": "O app {appName} foi removido dos apps lembrados.",
+  "@settings.sendTo.announce.removed": {
+    "sourceHash": "1f8b9a3"
+  },
+  "settings.behavior.sendTo.keywords": "abrir com, enviar para, outro, escolher app, apps recentes, pasta, lista de apps, abrir arquivos",
+  "@settings.behavior.sendTo.keywords": {
+    "sourceHash": "e8a203c"
+  },
   "settings.revealHandler.description": "Quando outro app executa “Mostrar no Finder”, o Cmdr abre essa pasta com o arquivo sob o cursor. No resto, o Finder continua sendo seu gerenciador de arquivos padrão.",
   "@settings.revealHandler.description": {
     "sourceHash": "9522e41"
@@ -2838,6 +2882,30 @@
   "settings.behavior.finderExtensionNudgeOfferedAt.description": "Quando a oferta única de adicionar “Abrir no Cmdr” ao menu de contexto do Finder foi feita.",
   "@settings.behavior.finderExtensionNudgeOfferedAt.description": {
     "sourceHash": "18bb28e"
+  },
+  "settings.behavior.functionKeysNudgeOfferedAt.label": "Data da oferta das teclas de função",
+  "@settings.behavior.functionKeysNudgeOfferedAt.label": {
+    "sourceHash": "60908b9"
+  },
+  "settings.behavior.functionKeysNudgeOfferedAt.description": "Quando a oferta única de usar as teclas de função como teclas padrão no Cmdr foi feita.",
+  "@settings.behavior.functionKeysNudgeOfferedAt.description": {
+    "sourceHash": "d468613"
+  },
+  "settings.keyboard.card.functionKeys": "Teclas de função",
+  "@settings.keyboard.card.functionKeys": {
+    "sourceHash": "f69e00d"
+  },
+  "settings.keyboard.standardFunctionKeys.label": "Usar F1, F2 e as demais como teclas de função no Cmdr",
+  "@settings.keyboard.standardFunctionKeys.label": {
+    "sourceHash": "42a6d45"
+  },
+  "settings.keyboard.standardFunctionKeys.description": "Enquanto o Cmdr está em primeiro plano, a fileira de cima envia F1–F12, e a tecla Fn controla o brilho e o volume. Ao mudar para outro app, as teclas voltam a funcionar como você configurou.",
+  "@settings.keyboard.standardFunctionKeys.description": {
+    "sourceHash": "550048d"
+  },
+  "settings.keyboard.standardFunctionKeys.keywords": "teclas de função, teclas F, Fn, teclas de mídia, brilho, volume, fileira de cima, teclas padrão, teclado",
+  "@settings.keyboard.standardFunctionKeys.keywords": {
+    "sourceHash": "977e6f9"
   },
   "settings.behavior.revealNudgeOfferedAt.label": "Data da oferta do “Mostrar no Finder”",
   "@settings.behavior.revealNudgeOfferedAt.label": {
@@ -3624,6 +3692,18 @@
   "settings.advanced.card.input": "Entrada",
   "@settings.advanced.card.input": {
     "sourceHash": "36ecb4f"
+  },
+  "settings.fileOperations.trashThroughFinder.label": "Pedir ao Finder para apagar o que um serviço de nuvem não deixa o Cmdr mover para o Lixo",
+  "@settings.fileOperations.trashThroughFinder.label": {
+    "sourceHash": "1ed9645"
+  },
+  "settings.fileOperations.trashThroughFinder.description": "Alguns serviços de nuvem, como o OneDrive, não deixam o Cmdr mover para o Lixo arquivos que ele não criou. O Cmdr então pede isso ao Finder e, com esta opção ativada, sem perguntar a você toda vez. Na primeira vez, o macOS pergunta se o Cmdr pode controlar o Finder.",
+  "@settings.fileOperations.trashThroughFinder.description": {
+    "sourceHash": "f655db3"
+  },
+  "settings.fileOperations.trashThroughFinder.keywords": "lixo, lixeira, apagar, remover, nuvem, recusado, permissão, automação, alternativa",
+  "@settings.fileOperations.trashThroughFinder.keywords": {
+    "sourceHash": "9d4f1cc"
   },
   "settings.advanced.card.fileOperations": "Operações de arquivo",
   "@settings.advanced.card.fileOperations": {

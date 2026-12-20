@@ -144,6 +144,7 @@ export const EXEMPT_IDS = [
   'viewer.search',
   'viewer.toggleSearchRegex',
   'viewer.toggleSearchCase',
+  'viewer.toggleSearchHex',
   'errorPane.toggleTechnicalDetails',
   'viewer.toggleWordWrap',
   'viewer.toggleTail',
@@ -228,6 +229,7 @@ export function makeExplorerSpy(): Record<string, ReturnType<typeof vi.fn>> {
     'openContextMenuAtCursor',
     'browseInsideItemUnderCursor',
     'openItemUnderCursorInDefaultApp',
+    'openFolderUnderCursorInNewTab',
     'moveCursor',
     'scrollTo',
     'showServersInFocusedPane',
@@ -252,6 +254,7 @@ export function makeExplorerSpy(): Record<string, ReturnType<typeof vi.fn>> {
     'openNewFolderDialog',
     'openNewFileDialog',
     'openDeleteDialog',
+    'openChangeAttributesDialog',
     'confirmDialog',
     'handleSelectionAction',
     'handleMcpSelect',
@@ -325,6 +328,12 @@ export const DELEGATE_ROWS: DelegateRow[] = [
     id: 'file.multiRename',
     expect: (_e, d) => {
       expect(d.showMultiRename).toHaveBeenCalledOnce()
+    },
+  },
+  {
+    id: 'file.changeAttributes',
+    expect: (e) => {
+      expect(e.openChangeAttributesDialog).toHaveBeenCalledOnce()
     },
   },
   {
@@ -526,6 +535,12 @@ export const DELEGATE_ROWS: DelegateRow[] = [
     id: 'nav.openInDefaultApp',
     expect: (e) => {
       expect(e.openItemUnderCursorInDefaultApp).toHaveBeenCalledOnce()
+    },
+  },
+  {
+    id: 'nav.openInNewTab',
+    expect: (e) => {
+      expect(e.openFolderUnderCursorInNewTab).toHaveBeenCalledOnce()
     },
   },
   {

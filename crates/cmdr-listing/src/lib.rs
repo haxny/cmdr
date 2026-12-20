@@ -54,6 +54,7 @@ mod mutate;
 mod name_filter;
 mod operations;
 mod orphan_reaper;
+mod pane_selection;
 mod patch_log;
 mod path_index;
 mod pipeline;
@@ -63,6 +64,7 @@ mod refresh;
 mod reread;
 mod rt;
 mod search_rows;
+mod selection_remap;
 mod settle;
 mod sorting;
 mod stall;
@@ -82,7 +84,10 @@ pub use foreign_path::{entries_as_stored, stored_spellings};
 pub use fuzzy_jump::FuzzyJumpError;
 pub use index_sizes::IndexSizes;
 pub use listing_id::ListingId;
-pub use operations::{ListingLookupError, PaneMarks, ResortResult, RowBeside, RowSpan, SelectionSnapshot};
+pub use operations::{
+    DeleteSelection, ListingLookupError, PaneMarks, ResortResult, RowBeside, RowSpan, SelectionSnapshot,
+};
+pub use pane_selection::PaneSelection;
 pub use quick_filter::{NameFilterResult, OnNoMatch};
 pub use reread::{ReadTicket, RefreshOutcome};
 // The sort vocabulary is `cmdr-sort`'s; re-exported so a host names a sort and
@@ -333,6 +338,8 @@ mod read_generation_test;
 mod reread_patch_race_test;
 #[cfg(test)]
 mod row_beside_test;
+#[cfg(test)]
+mod selection_remap_test;
 #[cfg(test)]
 mod selection_test;
 #[cfg(test)]

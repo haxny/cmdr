@@ -152,9 +152,9 @@ The method names below are `Listings`'; the app's IPC commands of the old names 
    observers, and reports `finished(Complete)`.
 3. The pane reads visible rows on demand (`file_range`), batch-resolves names to rows (`find_file_indices`, selection
    adjustment during operations), and batch-reads selections only under the revision guard (`selection_snapshot` /
-   `selection_entries` / `selection_names`: transfer dialogs, delete, drag, clipboard, the context menu, Services,
-   multi-rename). There's no unchecked read by row number on purpose: a watcher insert renumbers rows, and an old
-   selection read against the new rows names the neighbor.
+   `selection_entries` / `selection_names` / `delete_selection`: transfer dialogs, delete, drag, clipboard, the context
+   menu, Services, multi-rename). There's no unchecked read by row number on purpose: a watcher insert renumbers rows,
+   and an old selection read against the new rows names the neighbor.
 4. `end(id)` removes the listing from the cache and drops its pending diffs, then tells the observers.
 
 Both ends tell the observers (`host/observers.rs`), the seam for subsystems that keep something alive while a pane is
@@ -595,7 +595,7 @@ at `i` GOES. Applying the un-inverted permutation scrambles the whole listing wi
 
 ## The public surface is capped
 
-`index-crate-isolation` holds this crate to 41 root promises, 48 `Listings` methods, one public module (`host`), and 20
+`index-crate-isolation` holds this crate to 43 root promises, 49 `Listings` methods, one public module (`host`), and 20
 public items inside it. The numbers are exactly what the crate exposes, with no headroom, so an addition has to be
 argued for. Everything counted exists for a named caller:
 
@@ -603,14 +603,21 @@ argued for. Everything counted exists for a named caller:
   are two of the 48 methods), `ListingId`, `ListingRequest`, and the `host` module.
 - **Named arguments** (root): `PaneMarks` (a pane's cursor and selection, for `resort`, `set_include_hidden`, and
   `set_name_filter_guarded`), `RowSpan` (`file_range`'s start and count), and `OnNoMatch` (the quick filter's refusal).
-  Each replaces a confusable positional `usize` or `bool` pair; the IPC commands keep their wire params and build them
-  at the boundary, so `bindings.ts` doesn't move.
+  `PaneSelection` (the 43rd root promise, #1969) is a pane's selection as rows or "every row in a range except these",
+  in the sender's row numbers: `stats` and `PaneMarks` take it, `ResortResult::new_selection` answers with it, and the
+  app's pane-state mirror and Services push carry it, so ⌘A plus a deselection travels as a range and its exceptions,
+  never 200k indices. It lives here rather than in the app so the stats tally walks the range without the app expanding
+  it. Each replaces a confusable positional `usize` or `bool` pair; the IPC commands build them at the boundary from
+  their wire params (a `selection: PaneSelection` for the re-sort and the hidden toggle).
 - **A pane opening, reading, and closing a listing** (the IPC pass-throughs in `commands/file_system/listing.rs`): the
-  `start` / `cancel` / `end` / `keep_alive` methods, the 13 row-space reads (`file_range` through `with_rows`, plus
+  `start` / `cancel` / `end` / `keep_alive` methods, the 14 row-space reads (`file_range` through `with_rows`, plus
   `compare_directories` and `fuzzy_find_first_match`), the five pane settings (`resort`, `set_include_hidden`,
   `set_name_filter_guarded`, `scratch_visibility`, `set_scratch_visibility`), and every type they answer in:
   `VisibleRows`, `ListingStats`, `ResortResult`, `RowBeside`, `SelectionSnapshot`, `NameFilterResult`,
-  `ListingLookupError`, `FuzzyJumpError`, `CompareDirectoriesMode` / `Error` / `Result`, `StalledOn`.
+  `ListingLookupError`, `FuzzyJumpError`, `CompareDirectoriesMode` / `Error` / `Result`, `StalledOn`. `delete_selection`
+  with `DeleteSelection` (the 49th method, 42nd root promise) is F8's read (#1965); it doesn't fold into
+  `selection_snapshot`, whose counts call a link to a folder a folder and whose transfers would pay for a preview and
+  sizes they never show.
 - **Change intake** (the app's composer, the watcher, git wiring, the index-size worker): `directory_changed`,
   `observe_children`, `refresh` / `begin_read` / `refresh_from_entries` with `RefreshOutcome` and `ReadTicket`,
   `refresh_archive_listings`, `respell_on_volume`, `apply_row_facts` with `RowFacts`, `update_index_sizes` /
@@ -978,17 +985,30 @@ count for that transition. A 50 ms window coalesces transport without flattening
 out of order; clients chain batches by revision rather than treating an event's changes as one transition.
 
 `resort_listing` accepts a final `expected_sequence: Option<u64>` and returns `ResortResult` with `sequence`,
-`totalCount`, `effectiveSortBy`, `newCursorIndex`, and `newSelectedIndices`. It refuses stale revisions before
-interpreting selected rows, commits a revision even for identical ordering, and discards queued old-space batches under
-the cache write lock. Already drained batches retain their older stamps, so the client can discard them.
+`totalCount`, `effectiveSortBy`, `newCursorIndex`, and `newSelection`. It refuses stale revisions before interpreting
+selected rows, commits a revision even for identical ordering, and discards queued old-space batches under the cache
+write lock. Already drained batches retain their older stamps, so the client can discard them.
 `set_listing_include_hidden` takes the expected revision plus optional cursor and selection, remaps exact surviving
 identities from the OLD visibility to the NEW visibility, and returns the same result. An unchanged setting does not
 allocate a revision.
+
+Both carry the selection as a `PaneSelection` and follow its SHORTER list (`selection_remap.rs`, #1972): for a range
+they track only the rows it leaves out and answer `Range { 0, len, except }`, so ⌘A plus one deselection costs one
+exception each way. A re-sort carries names (the entries move; the last row holding a name wins, the lossy twins of
+`non_utf8_names_test.rs`); the hidden toggle carries entry indices (`VisibleRows::entry_index_at`), since both views
+hold the same entries and one contains the other, so a row only the new view shows is unselected. Every answer goes
+through `PaneSelection::compact`, which picks the shape the frontend's `toMirror` would. The quick filter still expands
+a range to names: a filter change can show rows the pane didn't, so "all except" doesn't carry over.
 
 `get_selection_snapshot(listing_id, include_hidden, selected_indices, expected_sequence)` consumes backend-space rows
 under one reconciled read lock, returning `{ paths, fileCount, folderCount }`. Revision or visibility mismatch and
 invalid rows return typed `ListingLookupError::Changed` (`type: "changed"`); a missing listing remains `Gone`. This
 guards row-to-path consumption, not subsequent filesystem operations.
+
+`get_delete_selection(..., preview_limit)` reads under the same guard for the delete dialog: every selected path (what
+the delete removes), the counts (a link to a folder counts as a file, since only the link goes), per-item sizes for the
+trash's byte progress (`None` when any row has none), and only the first `preview_limit` entries whole. A whole entry is
+~10× a path on the wire and the dialog lists 10, so F8 on 200k rows ships 200k paths, not 200k entries (#1965).
 
 Ending a listing drops the queue under the cache write lock. The app's E2E `flush_all_watchers` helper also drains
 queues through `Listings::flush_pending_diffs` (the `playwright-e2e` feature) without waiting for the transport window.
@@ -1139,9 +1159,35 @@ never a thread. That leaves a stalled listing's two reads plus a user's Retry ro
 back, and caps what mashing Retry or opening one folder after another can pin. A read's slot lives in its own task, so
 it frees when the KERNEL lets go, however long after its listing moved on.
 
+**A read inside an archive counts against the archive, not its drive** (`stall::gate_key_for`). It blocks on that one
+file, never on the drive: a large cloud-only zip's first read waits while its provider downloads the whole file, for
+minutes. Counted against the drive, a few tries into such a zip held every other folder on the drive behind the gate, Go
+back included, until the download ended (getcmdr/cmdr#1934, a tester's OneDrive backup zip, 2026-12-12). Its own key
+(the drive's id plus the archive's root) still caps the threads tries into that one zip can pin. Pinned by
+`stall_test.rs`' `reads_stuck_inside_an_archive_never_hold_the_drives_other_folders`.
+
+**A listing inside a cloud-only archive says so at once, and keeps one read** (getcmdr/cmdr#1934). Its first read waits
+while the provider downloads the archive's whole file, minutes for a large one, so nothing is stuck. Before the read
+starts, `stalled_on::cloud_file_behind` splits the archive off the app path
+(`cmdr_fs::cloud_files::online_only_file_behind`, crossing at `native_of`) and asks the host its size
+(`MountTable::online_only_size`, one `stat` of the archive's own file, metadata only so asking downloads nothing,
+off-thread and bounded at 500 ms) whether an `Archive` backend's file is only in the cloud. If it is,
+`read_until_answered`:
+
+- reports the stall after `CLOUD_DOWNLOAD_NOTICE_AFTER` (1 s, the viewer's `PULL_BAR_DELAY_MS`) instead of
+  `stall_after`, and the report (`ListingEvents::stalled`'s `cloud_file`) carries the file and its size, which the host
+  words as "Downloading backup.zip from OneDrive";
+- starts no probe and asks no retry: one read waits out the download, and the provider's late refusal (offline, signed
+  out) is the answer, ❌ never a stale one to ask again, which would block on the file anew. The pane hides Try again
+  for the same reason. A cancel (Go back) detaches the read, which runs on, so the provider keeps downloading and the
+  archive opens at once later.
+- Pinned by `stall_test.rs`' `a_listing_inside_a_cloud_only_zip_says_it_is_downloading_within_a_second` and
+  `a_cloud_download_keeps_one_read_and_answers_its_providers_refusal`.
+
 **What it's stalled on (`stalled_on.rs`).** The event carries `stalled_on: StalledOn` (`server` / `drive` / `unknown`),
 which picks the screen's wording, so it says "server" or "drive" only when the mount proves it and keeps the combined
-line otherwise. Classified once per listing, at its first stall:
+line otherwise. A cloud download rides beside it (above) and the pane says that instead. Classified once per listing, at
+its first stall:
 
 - **Direct backends name themselves**: SMB direct, SFTP, and WebDAV are `server`; MTP and ADB are `unknown` (a USB cable
   for one, a cable or Wi-Fi for the other, so neither word fits both).

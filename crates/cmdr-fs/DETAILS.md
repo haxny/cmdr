@@ -85,7 +85,9 @@ the next section.
   `src/sqlite_util/thread_conn_cache.rs` is the per-thread read-connection cache and its retirement, re-exported from
   it.
 - `metadata/`: what a copy puts on the item it wrote beyond the bytes, and clearing what makes Cmdr's own items refuse a
-  rename or an unlink. § "`metadata`: what a copy keeps, and when it goes on".
+  rename or an unlink. § "`metadata`: what a copy keeps, and when it goes on". Also "Change attributes": the vocabulary
+  (`attributes.rs`), the step order (`attribute_steps.rs`), and the host's read and write (`local_attributes.rs`). §
+  "Changing attributes".
 - `private_file/`: files only the current user can open, private from the call that creates them (`create_new`,
   `write_atomically`, and `is_private_to_current_user` for tests). The OS split is `src/private_file/platform/`. §
   "Private files".
@@ -99,6 +101,9 @@ the next section.
   file (with the `fsync` fallback a Samba mount needs). The OS split is `src/durable/platform/` (one sync reaches the
   platter on Linux, Windows, and wasm, so the barrier is nothing there). The rule and its measurements:
   `crates/cmdr-operations/src/transfer/DETAILS.md` § Durability.
+- `clone_file/`: `clone_writable`, a writable copy-on-write clone of one file (APFS `clonefile`), or `None` where the
+  filesystem can't or the file carries flags or an ACL, for the zip writer's lean append. The OS split is
+  `src/clone_file/platform/`.
 - `deadline/`: the timeouts and budgets every blocking wait goes through (`Deadline`, `BlockingBudget`, the detaching
   `timeout_detached_*` / `race_detached` helpers, `TimedOut`, `DeadlineError`), shared by the app's IPC commands and the
   subsystems under them. Must-knows in `src/deadline/CLAUDE.md`.
@@ -120,12 +125,18 @@ the next section.
   OS error code means, per OS, so nothing above it compares an errno: § "OS error classes"), `restic_view.rs` (the
   `Browse snapshots` name and the lexical split of a path at it, here so the listing engine and the write guards ask it
   without linking `rustic_core`; `cmdr-restic` confirms), `benchmark.rs` (the env-gated `[TIMELINE]` stderr events,
-  `docs/guides/benchmarking-file-loading.md`), `cloud_provider.rs` (macOS: which cloud provider owns a path, and what it
-  can do; pure path rules, its module docs say why it's a type), `cloud_files.rs` (Windows' Cloud Files placeholder
-  state, off an item's attributes and reparse tag, never by opening it; the rule is pure and pinned on every OS),
-  `validation.rs` (`NameRules`, which names a destination's filesystem takes and which it warns about, § "Name rules",
-  with `validation/platform/` for how this host's drivers write a Windows-format disk; the name and path-length limits
-  in each filesystem's unit; `ValidationError`, the typed refusal a rename's validity check carries over IPC, and
+  `docs/guides/benchmarking-file-loading.md`), `finder_automation.rs` (what macOS stored about Cmdr controlling Finder,
+  read without prompting, for Get Info and the trash's Finder route; `Unknown` off macOS), `cloud_provider.rs` (macOS:
+  which cloud provider owns a path, and what it can do; pure path rules, its module docs say why it's a type),
+  `cloud_files.rs` (Windows' Cloud Files placeholder state, off an item's attributes and reparse tag, never by opening
+  it; the rule is pure and pinned on every OS; and `is_online_only_at`, the one cross-OS "would reading this download
+  it?" check, `SF_DATALESS` on macOS, metadata only; `online_only_file_behind`, which file a read of an app path
+  downloads first, its own or its archive's, with its size (split off the app path, so a Windows native path inside a
+  zip finds its archive too, and crossed to native through the caller's own door, which it takes as an argument); and
+  `CloudDownload`, the facts the viewer's and a pane's download waits both show, getcmdr/cmdr#1934), `validation.rs`
+  (`NameRules`, which names a destination's filesystem takes and which it warns about, § "Name rules", with
+  `validation/platform/` for how this host's drivers write a Windows-format disk; the name and path-length limits in
+  each filesystem's unit; `ValidationError`, the typed refusal a rename's validity check carries over IPC, and
   `PortabilityWarning`, the typed warning; and `validate_plain_leaf`, the stricter check for a name somebody else chose
   for the user: no edge whitespace, control character, or invisible bidi, zero-width, or format character, so the name a
   review shows is the name that lands; a transfer's per-source names go through it), `firmlinks.rs` (`normalize_path`;
@@ -253,8 +264,8 @@ the decisions it rests on, and how it's kept that way (§ "Keeping it that way")
   reading stored or wire text read an escape-range code point as LITERAL, so a name holding one written out by `as_str`
   read back as a path naming no file (the AI-suggestions preflight called such a file gone). The operation log still
   reads its pre-flip rows that way (`from_literal_store`, its escape mark). Pinned by `src/app_path/text_test.rs` in
-  both modes (`text_in` / `from_text_in` take the mode). The serde pair is the same pair (Wire, below). `to_text`
-  answers a `Result` that never errs.
+  both modes (`text_in` / `from_text_in` take the mode). The serde pair is the same pair (Wire, below). `to_text` is
+  infallible: every value has text.
 - **`ESCAPES_LIVE` is one-way** (Decision/Why, David 2026-12-07): ❌ never ship a build with it `false` after one with
   it `true` without first giving every store below its own mark. What each store does with text from the other side:
   - **The operation log** stamps `escape_mark_last_literal_op_id` once, at its first live open, and reads rows at or
@@ -591,9 +602,9 @@ halves, and the checks are tripwires and meters on top.
   open, as far as a line scan can see. Native text stays off it two ways, each per site, ❌ never a path-wide exemption:
   a native PATH arriving as text crosses a named door (`cmdr_fs::native_text`: `os_path`, `os_path_buf`, `env_path`, or
   the app's `src/native_text.rs`), and text that's native or no path at all takes `// allowed-native-text: <reason>` (an
-  unused one fails). Its `stdJoin` budget meters the write engine's untyped `std::path` joins of a name onto a folder
-  (on Windows `/share` joined with a name gives `/share\name`, one name to a POSIX volume); a native local join takes
-  `// allowed-std-join: <reason>`.
+  unused one fails). Its `stdJoin` budget, empty since every remaining site was typed or reasoned native, refuses the
+  write engine's untyped `std::path` joins of a name onto a folder (on Windows `/share` joined with a name gives
+  `/share\name`, one name to a POSIX volume); a native local join takes `// allowed-std-join: <reason>`.
 - **`app-path-native-crossing`, the meter**: every call of a native door (`to_native`, `to_native_plain`,
   `to_native_row`, `native_if_any`, `from_native`, `from_native_row`) in production code outside this module counts per
   file, on a ratchet that only shrinks, so a new crossing is a reviewed decision.
@@ -1131,10 +1142,26 @@ macOS 27.0, APFS, with a C helper replaying each syscall sequence, 2026-10-11).
   on reach the server at the handle's real close, and the server stamps that as the mtime (verified against the Docker
   Samba share, macOS 27.0, 2026-10-11). The chunked arm's own comment has the detail.
 - **`CarriedMetadata` holds no mtime or atime**: a stream's `modified_at` is the one source of mtime, and the dates
-  travel beside it in `StagedTimes`. `of_local_file` reads a source off the handle and `fstat` the copy already holds
-  (one `flistxattr` for a file without xattrs), `of_local_dir` a folder's by path, `of_local_link` a link's own. It
-  skips `com.apple.provenance` (the kernel ignores a write of it: verified on macOS 27.0 with `xattr -w`, 2026-10-11)
+  travel beside it in `StagedTimes`. `of_local_file_wanting` reads a source off the handle and `fstat` the copy already
+  holds (one `flistxattr` for a file without xattrs), `of_local_dir` a folder's by path, `of_local_link` a link's own.
+  It skips `com.apple.provenance` (the kernel ignores a write of it: verified on macOS 27.0 with `xattr -w`, 2026-10-11)
   and on Linux carries `user.*` only. Its `flags` go on after landing, through `LandedMetadata::with_flags`.
+- **A copy onto local disk streams a large resource fork; it never holds it whole** (#410). `LocalCarried::read` (the
+  chunked copy, the Linux copy, the archive rebuild) reads every xattr whole except a `com.apple.ResourceFork` past
+  `FORK_STREAM_THRESHOLD` (16 MiB, the archive codec's sidecar cap), which it measures and leaves at the source;
+  `apply_staged_local` streams it in the xattr step, 1 MiB at a time from the source's fd to the staged item, through
+  the position `fgetxattr` / `fsetxattr` take for the fork alone (verified on macOS 26.5, APFS: a 40 MiB fork copied
+  byte-identical in 1 MiB slices, 2026-12-15). A refused or unreadable slice removes what landed, since a fork cut short
+  is worse than none, and answers `Refused`. A fork past 4 GiB (the position is 32 bits) is `Refused` with a `warn!`. ❌
+  Never a cap that drops the fork: that trades a memory cost for lost data. A destination that needs every xattr's bytes
+  in hand (a share, an archive) still reads the fork whole through `of_local_file_wanting`; streaming it there waits on
+  a destination that can write in slices (SMB named streams).
+  - **Gotcha/Why the fork is never read through the `xattr` crate**: the crate reads into a 4 KiB buffer and grows it
+    only on `ERANGE`, but macOS answers a short buffer on the fork with its first bytes, so the crate hands back 4 KiB
+    of any larger fork as all of it (verified on macOS 26.5, APFS, a 100,000-byte fork read back 4,096, 2026-12-15).
+    Every local read measures the fork and reads it in slices (`platform/macos.rs`' `read_fork`), and the test fixture's
+    `xattrs` reads it the same way (`resource_fork`). Pinned by `metadata/tests.rs` and
+    `crates/cmdr-operations/src/transfer/metadata_fork_tests.rs`.
 - **Rename-blockers go on the LANDED item.** `uchg`/`uappnd` on an item refuses `rename(2)` with `EPERM`, a
   `deny delete` ACL with `EACCES`. So `LandedMetadata` (a folder's mode, the ACL, then the user flags) is applied after
   the landing rename, flags last because `uchg` also refuses a later `chmod` and ACL write. `apply_landed` ADDS flags to
@@ -1149,6 +1176,17 @@ macOS 27.0, APFS, with a C helper replaying each syscall sequence, 2026-10-11).
   away, so it can ask the person before any byte moves (`crates/cmdr-operations/DETAILS.md` § "Moving Locked items"). On
   Windows the three answer for a FILE's read-only attribute (Locked; `add_flags` puts it back), and a folder's read-only
   bit, Explorer's customization marker, is never a lock.
+- **`removal_lock_of` answers off an `lstat` the caller already holds**, so a pass over 200,000 sources stats each once
+  (#1952): the flags come with the stat, and only an item whose flags don't decide pays the ACL read (`exacl::getfacl`,
+  three syscalls on macOS). **`FolderAcls` drops that read too** (#1968): one `getattrlistbulk` pass over the folder
+  asks each entry for `ATTR_CMN_EXTENDED_SECURITY` alone, and only an entry that wears an ACL is read with `exacl` (its
+  deny entries decide). An entry the bulk read didn't see (an errored record, or name bytes that differ from the
+  caller's) takes `removal_lock_of`'s own read, ❌ never a guess of Free: a missed lock meets `rename(2)`'s refusal
+  mid-move instead of the question before it. `read` takes an entry cap (a caller passes a multiple of the items it asks
+  about, so a few items in a huge folder never list all of it) and a stop check between batches; it's `None` off macOS,
+  where no ACL makes a lock. A file with no ACL reads with no extended security, and one with any ACL (an inherit-only
+  one included) with some (verified on macOS 27.2 APFS,
+  `metadata/tests.rs::a_folder_read_in_bulk_sees_each_acl_and_agrees_with_the_one_by_one_answer`, 2026-12-13).
 - **Windows' flags are two attributes** (`src/metadata/platform/windows_attributes.rs`, pure arithmetic every OS's tests
   pin): a FILE's read-only attribute is Locked and the hidden attribute is Hidden, on files and folders. `flags_of`
   reads them off the source's stat, so a copy carries them like Finder's (#1352), and `add_flags` adds them in one
@@ -1505,6 +1543,8 @@ The layout rules, each one a bug a hand-rolled parser had:
   `OBJTYPE` nobody knows which group was packed, so neither is decoded (and a request with a group attribute always asks
   for the type).
 - **An errored record decodes its name and error only**: what else it packs is unspecified.
+- **`Attr::ExtendedSecurity` decodes its length only** (`extended_security_len`): the `kauth_filesec` bytes stay in the
+  buffer, since its one caller (`metadata::FolderAcls`) only asks whether an entry wears an ACL.
 - **Every read is a bounds-checked `from_ne_bytes`**: the kernel packs to 4 bytes, so no aligned cast, no panicking
   index. A record whose length is under the 24-byte header or past the buffer, whose name points outside it, or whose
   implied slots run past it is a `BadRecord`, and a bulk caller distrusts the rest of that buffer.
@@ -1590,8 +1630,9 @@ three stores' schema-mismatch wipes call it too.
 - **What spelling a NEW name takes, and whether a look-alike needs a listing to find.** The trait names both facts
   (`Volume::composes_new_names`, read through the provided `spell_new_name`;
   `Volume::matches_names_in_any_unicode_form`), `name_fold` holds the two comparisons (`composed`,
-  `differ_only_in_form`), and the app decides which writes create a name and which address an existing entry
-  (`crates/cmdr-operations/DETAILS.md` § "Look-alike names").
+  `differ_only_in_form`) plus `collision_candidate_key`, a deliberately loose filter whose hits a caller confirms on the
+  volume (the local conflict scan, `crates/cmdr-local/DETAILS.md` § "The conflict scan"), and the app decides which
+  writes create a name and which address an existing entry (`crates/cmdr-operations/DETAILS.md` § "Look-alike names").
 - **`icons/per_path.rs`'s custom-folder-icon half**, the NSWorkspace fetch, and the icon disk cache.
 - **The scratch-visibility settings** (`advanced.showStagingTempFiles`, `advanced.showSafeSaveFiles`) and the listing
   read-path filter over them. "Is this ours, and does a live operation own it?" is vocabulary; "does the user see it?"
@@ -1626,6 +1667,8 @@ both sides read (`LogKind`, `CLOSER`, `RESERVED`, and `markers`, the lexer).
   anything `AsRef<OsStr>` and borrows it. `{}` writes opener + the value's `{:?}` body + closer; `{:?}` the same inside
   quotes, so a site keeps its key AND its format spec (`path={:?}` stays `{:?}`) and a reader with no span pass still
   sees a keyed field. Use the neutral kind when the site doesn't know; never guess.
+- **A list of paths logs as `LogPrivate::path_list(&paths)`**: the count and the first `LOGGED_PATHS` (3), each a marked
+  path, never every element (a 200,000-file move's start line was 16 MB and took 945 ms, #1977).
 - **Wrap a whole value**: build the joined path and wrap that, never one side of `"{}/{}"`.
 - **Decision: the body goes through `<str as Debug>` itself**, via a `fmt::Write` adapter that drops the outer quotes
   (`DebugBody`), never `str::escape_debug`, which leaves a grapheme-extend char raw after the first char: an NFD name
@@ -1814,6 +1857,13 @@ implement; the default `copy_on_server` calls it, so they need nothing more than
 overrides `copy_on_server` too, keeping the default's gate, only so a pause reaches its slice checkpoints
 (`crates/cmdr-smb/DETAILS.md` § "Server-side copy (copychunk)").
 
+**`Volume::write_at_offset(target, at, stream, on_progress)`** overwrites a file from byte `at` on, keeping the bytes
+before it, so a caller can build a file on the server from a `copy_within` copy plus a new tail: a remote zip edit that
+only added uploads just its tail this way (`crates/cmdr-operations/src/archive_edit/DETAILS.md` § "Remote edit: the lean
+commit"). `supports_write_at_offset` says whether to try, before any copy is made. Only into a temp the caller just
+made, and ❗ nothing past the last written byte is cut, so the write must reach the old end. Default `NotSupported`; SMB
+implements it (`crates/cmdr-smb/src/volume/write_at.rs`), and `InMemoryVolume` with `with_write_at_offset`.
+
 **`Volume::rename_work(path)`** answers whether renaming one ENTRY is one call (`RenameWork::OneCall`, the default, with
 no I/O) or a copy plus a delete (`CopyThenDelete`: an object store's folder or big file). Every `rename` caller asks it
 first and sends a copying entry through the transfer engine; ❌ never inferred from a backend kind, because the answer
@@ -1883,6 +1933,84 @@ tags, so FinderInfo and copy-preserving can use them later. The default is unsup
   keeps the default, and an archive, the `.git` portal, and a restic view can't hold one by design.
 - `conformance::assert_xattrs_keep_their_promises` holds the contract, under a plain name a server deletes as told; a
   Finder tag on a QNAP isn't one (`Volume::remove_xattr`).
+
+## Changing attributes
+
+"Change attributes" (TC's dialog: the mode, macOS's Locked and Hidden, the four DOS attributes) speaks the vocabulary in
+`src/metadata/attributes.rs`: `AttributeModel` (what a path offers), `AttributeState` (what an item wears),
+`AttributeChange` (per bit `Keep | On | Off`, plus smart execute), and `AttributeWriteError`. Four `Volume` methods
+answer it: `supports_attribute_changes` (folded into `capabilities().can_change_attributes`), `attribute_model_at`,
+`read_attributes`, and `write_attributes`. A backend whose model never varies by path (SMB, SFTP, NFS) answers
+`uniform_attribute_model` instead of the first two, whose defaults read it, so the capability and the model can't
+disagree. Decision/Why:
+
+- **The model is per PATH, the capability per BACKEND.** The predicate greys the command; the model is async like
+  `supported_dates`, because the local root spans filesystems (an exFAT stick keeps no modes, an smbfs mount is better
+  reached directly). `cmdr-local`'s classifier takes the RAW fs type, ❌ never `FilesystemKind` (it folds tmpfs, nfs,
+  and overlay into `Other`): `crates/cmdr-local/DETAILS.md` § "Changing attributes".
+- **Each write lands an EXACT target**, computed per item by `AttributeChange::target` from that item's own state. A
+  delta sent to the backend would make "what changed" unknowable for the undo; an exact target makes the journal's
+  before/after the truth. Only touched bits move, so a 644 and a 600 file keep their difference under `g-r`. Smart
+  execute sets an `x` bit on folders always and on files that already have one; the DOS read-only bit never changes on a
+  folder (Explorer's customization marker); a link's target is its own state. An overlapping set and clear is
+  unrepresentable: the fields are private and every builder keeps the two halves apart.
+- **The answer is a re-read**, not the target: a kernel drops setgid on a group the owner isn't in. A caller compares
+  the two to tell "not fully applied".
+- **The step order is one pure function** (`src/metadata/attribute_steps.rs`) over a syscall seam, so the refusal cells
+  run without root. `uchg` and `uappnd` refuse a `chmod` with `EPERM` even for the owner, so a mode write on an item
+  wearing either unlocks first, chmods, then sets the target's flags (relocking). A refused step puts back what the
+  earlier ones changed, newest first; a refused put-back that leaves the item changed reports `resulted: Some(state)` so
+  the caller journals what's really there. `None` means untouched, judged by the item's re-read: a later put-back can
+  repair an earlier refused one (the unlock's own put-back restores the flags a refused relock left off), and a `Some`
+  equal to the start would journal a row that changed nothing. Properties over a fault-injecting fake (any refusal at
+  any call): `attribute_steps_tests.rs::properties`; the target arithmetic's: `attributes_properties_test.rs`.
+- **Never through a link.** A write at a link refuses as `AttributeRefusal::Link`. macOS writes with
+  `fchmodat(…, AT_SYMLINK_NOFOLLOW)` and `lchflags`. Linux opens `O_PATH | O_NOFOLLOW` and chmods `/proc/self/fd/<n>`
+  (what glibc 2.32+ does inside `fchmodat`; our floor is 2.31, where that call answers `ENOTSUP` for every path); its
+  `fstat` is the identity and link check, so all three hit one inode. No `/proc` is `NotSupported`, ❌ never a
+  `chmod(path)` fallback. `std::fs::set_permissions` follows links: ❌ never on a path that may be one.
+- **The item written is the item read**: a target carries `identity` (a `FileId`), and a write whose identity differs
+  from the item's refuses as `NotTheScannedItem`.
+- **One set of guards before any step**: `AttributeState::refusal_before_writing(target, model)` on the item just read
+  refuses, untouched, a link, another node, and a class the model doesn't cover (`NotSupported`). Every backend calls
+  it: the local disk's `local_attributes.rs::write_through` against what its OS writes, the others against their model.
+  The mode-only backends (SFTP, NFS) call it through `AttributeState::mode_to_land`, which also answers the masked mode
+  to send, or `None` when the item already wears it.
+- **A remote write's typed refusal still feeds the connection lifecycle**: `AttributeWriteError::volume_error` is the
+  server's own answer inside it (`None` for a link or a swapped item, which the backend decided), what `noting` reads.
+  `HttpBackend::noting_attribute_write` (NFS) wraps a typed write in `noting` with it; SFTP reads it in its own.
+- **Flags are a read-modify-write of the four `UserFlags` bits** (`platform/macos.rs::set_user_flags`). `st_flags` also
+  holds `UF_COMPRESSED` (clearing it leaves a decmpfs file reading as empty), `UF_TRACKED`, `UF_DATAVAULT`, and the
+  `SF_*` bits. Pinned in `cmdr-local`'s `local_flags_test.rs` on a `ditto --noclone --hfsCompression` file (without
+  `--noclone`, ditto clones on APFS and compresses nothing; verified on macOS 27.2, 2026-12-17).
+- **The Windows word keeps what it doesn't name** (`platform/windows_attributes.rs::attributes_with_dos`): the four
+  replaced, `TEMPORARY` / `OFFLINE` / `NOT_CONTENT_INDEXED` kept, `NORMAL` for an empty word, and the OneDrive pin bits
+  (`PINNED`, `UNPINNED`) sent back as the item wears them, since `SetFileAttributesW` may honor them and a word without
+  the pin could let OneDrive dehydrate the file. ❗ Unverified on a real OneDrive (CI has none): hand check in
+  `docs/notes/windows-port/attributes-onedrive-pin-check.md`.
+- **`system_locked` (`schg`, `sappnd`) and `has_acl` are read-only facts.** Only root clears the first; ACLs are noted,
+  never edited. `EPERM` alone is ambiguous (not the owner, or a lock), so a caller classifies a refusal from the item's
+  READ state, ❌ never the errno alone.
+- **A leading dot is not `UF_HIDDEN`**: clearing Hidden on `.foo` leaves it hidden by name. The state reports the flag.
+- **What the journal keeps is `AttributeValues`** (mode, flags, DOS: the part a write lands, never kind, ACL, system
+  lock, or identity), paired as `AttributesChange { before, after }`, `after` being the write's re-read. The undo
+  compares a live `read_attributes(…).values()` to `after` and writes `live.with_values(before)`, so its target carries
+  the item's identity: `crates/cmdr-operation-log/DETAILS.md` § "An attributes change restores the exact prior state".
+- **`leads_to_another_drive(path)`** says a folder is where the volume crosses onto another drive or server it reaches
+  through it (SMB's DFS link). A walk that must stay on one drive counts it and never enters; the local disk's mount
+  points stay the mount table's. `InMemoryVolume::with_another_drive_at` stands one in.
+- **A remote write whose reply never comes is reported untouched** (`resulted: None`), though the server may have
+  applied it. A lost reply is a transport fault, which fails the engine's whole operation, so the person sees it; the
+  journal can't record a state nobody read.
+- **`write_attributes` doesn't tell the listings; its caller does** (`notify_mutation` with `Modified`), whether the
+  write landed or refused midway with `resulted: Some`. One rule for every backend, so no caller has to know which ones
+  notify (SMB's arm writes through `set_basic_info_quietly` for that reason).
+- **Who answers**: `LocalPosixVolume` and `LocalWindowsVolume` (`cmdr_fs::metadata::{read,write}_local_attributes` on
+  the blocking pool), `SftpVolume` (the mode: `crates/cmdr-sftp/DETAILS.md` § "Changing attributes"), `NfsVolume` (the
+  mode, guarded: `crates/cmdr-nfs/DETAILS.md` § "Changing attributes"), `SmbVolume` (the four DOS attributes:
+  `crates/cmdr-smb/DETAILS.md` § "Changing attributes"), and `InMemoryVolume` (the reference: every class, with knobs
+  below). `conformance::attributes` holds them: an exact round trip, untouched bits kept per item, a link refused with
+  its target untouched, a missing path `NotFound`, and another node's target refused.
 
 ## `InMemoryVolume` honors the contracts data safety leans on
 
@@ -1993,6 +2121,12 @@ the app path's own arithmetic, ❌ never relative text or a `..` (a typed path r
   `Volume::supported_dates` doesn't claim (§ "Which dates each volume lists"). Run by EVERY backend, read-only ones
   included (git, restic, archive); the in-memory double runs it honest, narrowed (`with_supported_dates`), and lying
   (`with_dates_claimed_as`), to show it catches a claim that drifted from the mapping.
+- `assert_attributes_round_trip`, `assert_a_change_keeps_each_items_other_bits`,
+  `assert_attributes_never_follow_a_link`, `assert_attributes_of_a_missing_path_are_not_found`, and
+  `assert_a_write_refuses_a_different_item` (`src/volume/conformance/attributes.rs`): "Change attributes" lands exact
+  targets, keeps each item's untouched bits, never reaches through a link, and never lands one node's target on another
+  (§ "Changing attributes"). Run by local (macOS, Linux, Windows), the Docker-gated SFTP, NFS, and SMB backends, and the
+  in-memory double; each bit flipped is chosen from the model the path offers.
 
 `InMemoryVolume`, `LocalPosixVolume`, `AdbVolume`, and the Docker-gated `SmbVolume`, `SftpVolume`, and `WebdavVolume`
 run every one (InMemory's writability cell sits in `capabilities_test.rs`, next to the predicate it speaks for).
@@ -2123,6 +2257,13 @@ models something a real backend genuinely does:
   in-memory read otherwise completes without ever yielding, so a whole file lands inside one poll and a test that has to
   CATCH a transfer mid-file (a cancel that must leave no partial, a pause that must park mid-stream) is racing something
   that never gives it a turn.
+
+- **`with_attribute_model_under(path, answer)`** and **`set_attribute_write_lie(path, lie)`**: a subtree offering less
+  ("Change attributes" model, an exFAT stick or a POSIX-only mount; a write there refuses what it doesn't cover), and an
+  attribute write that's refused (`Refuse`), refused midway with the mode already landed (`RefuseAfterTheMode`, so
+  `resulted: Some`), or lands with bits dropped (`DropsModeBits`, setgid). The engine's skip and journal paths stand on
+  them. Every path otherwise answers `REFERENCE_ATTRIBUTE_MODEL` (every class); the mode is the listing's `permissions`,
+  so `0` reads as mode `000`.
 
 A fault the caller wants to arm on a call COUNT rather than on a path belongs one layer up, in the app's `FaultyVolume`
 wrapper (`crates/cmdr-operations/src/transfer/volume/faulty_volume_test_support.rs`): it wraps any volume and fails the
@@ -2408,7 +2549,9 @@ would drift apart.
 
 ❌ Never a physical disk, and never a new FAT or exFAT image: an FSKit `msdos` unmount kernel-panicked a Mac
 (`crates/cmdr-index/src/indexing/tests/CLAUDE.md`). `CreateFs::LegacyFat32` / `LegacyExFat` exist only for the hand-run
-`external_drive_fixture`, through `DiskImage::attach_legacy_fat_fixture`.
+modules the `disk-images` lane subtracts (`diskImageHandRunTestAtoms`: `cmdr-index`'s `external_drive_fixture` and
+`cmdr-local`'s `fat_attributes_hand_run`), through `DiskImage::attach_legacy_fat_fixture`, one attach and one detach per
+test.
 
 - **The session.** `DiskImageSession::acquire()` takes an exclusive `flock` on `$TMPDIR/cmdr-disk-image-tests.lock` and
   hands back an `Arc`; every `DiskImage` holds a clone, so no image exists without the lock. The lock sits on its own

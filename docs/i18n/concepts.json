@@ -311,7 +311,14 @@
     "distinct": ["archive-chat", "app-bundle"],
     "en": "archive",
     "match": ["archive", "archives", "zip archive", "zip archives"],
-    "notMatch": ["photo archive", "archive chat"],
+    "notMatch": [
+      "photo archive",
+      "archive chat",
+      {
+        "key": "fileOperations.attributes.archive",
+        "why": "The Windows Archive file attribute checkbox (changed since the last backup), not a zip, tar, or 7z file; languages name it with an adjective or Windows' own phrase."
+      }
+    ],
     "sense": "A zip, tar, or 7z file that Cmdr can browse like a folder, create, or edit."
   },
   "archive-chat": {
@@ -341,7 +348,9 @@
       "asks you to",
       "ask for it",
       "settings ask for",
-      "ask an administrator"
+      "ask an administrator",
+      "ask finder",
+      "asks finder"
     ],
     "sense": "A setting option meaning \"ask me every time\"."
   },
@@ -820,7 +829,9 @@
       "cloud services",
       "cloud storage",
       "managed by a cloud provider",
-      "sync app"
+      "sync app",
+      "cloud drive",
+      "cloud drives"
     ],
     "sense": "A file-sync service (iCloud Drive, Dropbox, Google Drive) whose folders Cmdr shows.",
     "notMatch": ["google cloud storage", "cloud storage settings"]
@@ -1292,7 +1303,9 @@
       "startup disk",
       "disk utility",
       "on disk",
-      "on-disk"
+      "on-disk",
+      "cloud drive",
+      "cloud drives"
     ],
     "sense": "A storage device or its volume (internal disk, USB drive, SD card)."
   },
@@ -1664,7 +1677,13 @@
   "function-key-bar": {
     "en": "function key bar",
     "match": ["function key bar", "function keys"],
-    "sense": "The row of F-key command buttons at the bottom of the window."
+    "sense": "The row of F-key command buttons at the bottom of the window.",
+    "notMatch": [
+      {
+        "key": "settings.keyboard.card.functionKeys",
+        "why": "names the physical F1–F12 keys on the keyboard (the Settings card about what they send), not the bar of F-key command buttons"
+      }
+    ]
   },
   "generate": {
     "distinct": ["create"],
@@ -1790,7 +1809,8 @@
       {
         "key": "aboutThis.removal.toolSettings",
         "why": "settings returning to their defaults, not pane-history navigation"
-      }
+      },
+      "keys go back"
     ],
     "sense": "Navigating backward or forward in a pane's history."
   },
@@ -1831,6 +1851,14 @@
       {
         "key": "aboutThis.ownerPlace.groupContainers",
         "why": "the literal macOS Library folder name Group Containers, kept as the system names it"
+      },
+      {
+        "key": "fileOperations.attributes.group",
+        "why": "The POSIX group that owns an item (the unix-group sense), a permissions-grid row heading."
+      },
+      {
+        "key": "fileOperations.attributes.ownerAndGroup",
+        "why": "The POSIX group that owns the items (the unix-group sense), beside their owner."
       }
     ],
     "sense": "A labelled group of rows or items (the volume switcher's Network group, a tool group in an Ask Cmdr answer)."
@@ -2194,7 +2222,7 @@
     "distinct": ["threshold"],
     "en": "level",
     "match": ["level", "levels"],
-    "notMatch": ["top level", "top-level", "hardware-level"],
+    "notMatch": ["top level", "top-level", "hardware-level", "levels deep"],
     "sense": "A step on a graded setting (compression level, zoom level, log level)."
   },
   "license": {
@@ -2266,6 +2294,18 @@
       {
         "key": "errors.write.linksNeedDeveloperMode.suggestion",
         "why": "\"the link\" here is the symbolic link the message names (the symlink concept)"
+      },
+      {
+        "key": "fileOperations.attributes.skipped.link",
+        "why": "\"link\" here is a symbolic link Change attributes never follows (the symlink concept), shortened in prose."
+      },
+      {
+        "key": "fileOperations.attributes.links",
+        "why": "\"links\" here are symbolic links (the symlink concept), shortened in a label."
+      },
+      {
+        "key": "fileOperations.attributes.onlyLinks",
+        "why": "\"links\" here are symbolic links (the symlink concept), shortened in prose."
       }
     ],
     "note": "The DFS sense (a folder in an SMB share that points to another server: `*.linkTargetUnreachable`, `*.linkNeedsConsent`, the SMB link sign-ins) shares the word: Windows and Samba call it a DFS link. A filesystem symlink is the `symlink` concept.",
@@ -3084,7 +3124,17 @@
     "distinct": ["undo", "rollback"],
     "en": "Put back",
     "match": ["put back", "puts back", "putting back", "put them back"],
-    "sense": "Returning trashed items, or old filenames, to where they were."
+    "sense": "Returning trashed items, or old filenames, to where they were.",
+    "notMatch": [
+      {
+        "key": "fileOperations.attributes.undone",
+        "why": "Old attributes restored in place on the same items (the tags-rollback sense), nothing returns from the Trash or to an old name."
+      },
+      {
+        "key": "fileOperations.attributes.undoUnavailable",
+        "why": "Old attributes restored in place on the same items (the tags-rollback sense), nothing returns from the Trash or to an old name."
+      }
+    ]
   },
   "query": {
     "distinct": ["search"],
@@ -3142,7 +3192,13 @@
     "distinct": ["locked"],
     "en": "read-only",
     "match": ["read-only", "read only"],
-    "sense": "A volume, device, or archive that can be read but not changed."
+    "sense": "A volume, device, or archive that can be read but not changed.",
+    "notMatch": [
+      {
+        "key": "fileOperations.attributes.readOnly",
+        "why": "The Read-only file attribute checkbox in Change attributes, quoted in File Explorer's own word, which differs from the read-only state of a drive in several languages (cs Jen pro čtení vs Jen ke čtení)."
+      }
+    ]
   },
   "ready": {
     "en": "ready",
@@ -3521,7 +3577,7 @@
     "distinct": ["line"],
     "en": "row",
     "match": ["row", "rows"],
-    "notMatch": ["in a row", "the row of", "a row of"],
+    "notMatch": ["in a row", "the row of", "a row of", "top row"],
     "sense": "A row in the file list, a queue, or a table."
   },
   "run": {
@@ -3677,7 +3733,8 @@
       {
         "key": "suggestedOps.destinationLandsOn",
         "why": "“A link sends the files to another drive” means the symlink leads them there, not sending a report or data to the developer or an AI provider"
-      }
+      },
+      "top row sends"
     ],
     "sense": "Sending a report, feedback, or data to the developer or an AI provider."
   },
@@ -3711,7 +3768,11 @@
       "desktop’s keyboard settings",
       "a higher setting",
       "windows settings",
-      "developer settings"
+      "developer settings",
+      {
+        "key": "fileOperations.attributes.skipped.notFullyApplied",
+        "why": "\"some settings\" are the permission and attribute bits a drive refused to change, not Cmdr's Settings window."
+      }
     ],
     "sense": "Cmdr's Settings window and its sections."
   },
@@ -4397,7 +4458,11 @@
       "unlock the device",
       "phone is unlocked",
       "cable and unlock it",
-      "unlock your phone"
+      "unlock your phone",
+      {
+        "key": "fileOperations.attributes.systemLocked",
+        "why": "Clearing a macOS system lock flag (schg, sappnd) that only an administrator can clear: the locked sense, no password involved."
+      }
     ],
     "sense": "Opening something password-protected with its password: an archive, a restic backup, or the Keychain or a keyring."
   },
@@ -4529,7 +4594,8 @@
     "distinct": ["drive", "network-share"],
     "en": "volume",
     "match": ["volume", "volumes"],
-    "sense": "A mounted file system as macOS lists it."
+    "sense": "A mounted file system as macOS lists it.",
+    "notMatch": ["brightness and volume"]
   },
   "volume-switcher": {
     "distinct": ["app-switcher"],
@@ -4850,5 +4916,12 @@
     "sense": "Cmdr's light, dark, or follow-the-system appearance setting (Settings > Appearance > Colors and formats, the Theme card's “Light or dark mode” row).",
     "distinct": ["theme", "appearance", "dark-mode"],
     "note": "A color theme can carry light colors, dark colors, or both, and this switch picks which side shows, so the two must read apart in one card: name the two modes (fr Mode clair ou sombre) or use the OS's light/dark appearance word (de Erscheinungsbild). Where that OS word equals the Appearance section's name (es Apariencia), name the modes instead, so the row isn't named like its own section."
+  },
+  "cloud": {
+    "en": "the cloud",
+    "match": ["the cloud"],
+    "notMatch": ["the cloud ai"],
+    "distinct": ["cloud-ai", "cloud-provider"],
+    "sense": "Online storage a cloud service (iCloud Drive, OneDrive, Dropbox) keeps a file in, as in a file that's only in the cloud and downloads from it."
   }
 }

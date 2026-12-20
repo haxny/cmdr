@@ -240,14 +240,16 @@ appended step). The shape and its non-obvious choices (the fourth, `operation_tr
   `cmdr_fs::volume::NodeIdentity` the item landed as at its dest, both set or both NULL, the inode bit-cast to a signed
   integer; a trash writes it, and a copy or move onto a local disk (§ "A landed item must still be the node that
   landed"). The nullable `tags_before` + `tags_after` BLOB pair (v5) is a tag write's Finder-tags value around the
-  write, both set or both NULL, only on a `tag` op's rows (§ "A tag write restores the exact prior value"). Directories
-  the op created are **first-class `dir` rows** sequenced after their contents, so a `seq DESC` rollback removes files
-  before the dirs that held them. Names are indexed folded (search) and, unlike dirs, **not interned** — a b-tree
-  handles the massive duplication across a large op fine, and names must stay directly queryable. The nullable
-  `self_dir_id` (v6) is a DIR row's own folder on the op's tree axis (§ "Tree summary"). Indexes: `(op_id, seq)`,
-  `(source_name_folded)`, partial `(dest_name_folded)`, and `(op_id, source_dir_id, source_name_folded)` plus partial
-  `(op_id, dest_dir_id, dest_name_folded)`, which serve "this folder's files of this op, in name order" and which the
-  writer builds after open, outside the ladder (§ "Tree summary").
+  write, both set or both NULL, only on a `tag` op's rows (§ "A tag write restores the exact prior value"). The nullable
+  `attrs_before` + `attrs_after` TEXT pair (v7) is an attributes change's values, same rules (§ "An attributes change
+  restores the exact prior state"). Directories the op created are **first-class `dir` rows** sequenced after their
+  contents, so a `seq DESC` rollback removes files before the dirs that held them. Names are indexed folded (search)
+  and, unlike dirs, **not interned** — a b-tree handles the massive duplication across a large op fine, and names must
+  stay directly queryable. The nullable `self_dir_id` (v6) is a DIR row's own folder on the op's tree axis (§ "Tree
+  summary"). Indexes: `(op_id, seq)`, `(source_name_folded)`, partial `(dest_name_folded)`, and
+  `(op_id, source_dir_id, source_name_folded)` plus partial `(op_id, dest_dir_id, dest_name_folded)`, which serve "this
+  folder's files of this op, in name order" and which the writer builds after open, outside the ladder (§ "Tree
+  summary").
 
 ## The writer (`writer.rs`)
 
@@ -333,10 +335,12 @@ it in the operation's scope (`OpScope`, `crates/cmdr-operations/src/scope.rs`) f
   yet (`zip_edit_unsupported`). `execution_status` is deliberately NOT an input — a failed/canceled op stays
   rollbackable for what it reached.
 - **A driver's note beats the rule, `note_not_rollbackable`** — some reasons aren't derivable from the item rows at all,
-  so the DRIVER states them and `finalize` takes the note over `compute_eligibility`. Both of today's reasons are
-  move-shaped: `directory_merge` and `staged_conflict_resolved` (see §§ "Why a directory merge isn't reversible" and "A
-  staged write records where the file will LIVE"). First note wins, and it's op-wide, like every other eligibility
-  input: one merged item makes the whole operation unreversible.
+  so the DRIVER states them and `finalize` takes the note over `compute_eligibility`. Two are move-shaped:
+  `directory_merge` and `staged_conflict_resolved` (see §§ "Why a directory merge isn't reversible" and "A staged write
+  records where the file will LIVE"). The third, `trash_location_unknown`, is a trash row with no in-trash location to
+  restore from (`cmdr-operations` `journal::record_trashed`; Linux's XDG trash when the layout doesn't show it). First
+  note wins, and it's op-wide, like every other eligibility input: one merged item makes the whole operation
+  unreversible.
 - **Completeness, `apply_completeness`** — the per-`row_role` issued-vs-written check. The `WriterJournal` accumulates
   the count of `record_item` calls it ISSUED per role; `finalize` compares them to the writer's durable counts and, on a
   shortfall, downgrades: a missing `rollback_unit` row ⇒ `not_rollbackable(journal_incomplete)` (a lossy journal must
@@ -345,7 +349,12 @@ it in the operation's scope (`OpScope`, `crates/cmdr-operations/src/scope.rs`) f
   only on a real drop, so it's rare.
 
 The `WriterJournal` also **batches** rows (a per-op buffer flushed at `RECORD_BATCH` or finalize, so a huge op coalesces
-into batched writer transactions) and **auto-assigns `seq`** in recording order, so record points never track it.
+into batched writer transactions) and **auto-assigns `seq`** in recording order, so record points never track it. A row
+costs the op a buffer push, never a transaction: at 200,000 moved items the journal was ~1.6% of the rename loop's
+thread, the rest the writer's own (`docs/notes/move-start-200k-2026-12-13.md`, #1968). **A crash mid-batch loses the
+unsent tail and nothing else**: the next launch finds whole committed batches only, and ends the op as rollbackable as
+missing rows allow (§ "Operations a crash interrupted": a move never, a plain copy for what it kept). Pinned by
+`capture/tests.rs::a_crash_mid_batch_keeps_whole_batches_and_no_move_claims_a_rollback`.
 
 ### Why a reader waits for `write-settled`
 
@@ -881,9 +890,48 @@ Pinned by `crates/cmdr-operations/src/rollback/planner_tests/tag_tests.rs` (rest
 the undo refused a rollback of its own, a row with no values) and `tags_journal_test.rs` beside the app's writer (exact
 bytes off a real disk, the initiator).
 
+### An attributes change restores the exact prior state
+
+"Change attributes" (#2055) changes items' mode, macOS Locked and Hidden, or DOS attributes in place, recursively if
+asked, as an `attributes` op: one `rollback_unit` row per item it changed, file or folder, carrying the values before
+and the values the write LEFT (`cmdr_fs::metadata::AttributesChange`, its re-read, which may differ from the target: a
+kernel drops setgid on a group the owner isn't in). Columns `attrs_before` + `attrs_after`, schema v7. An item the
+change left as it was journals nothing.
+
+- **Stable, readable text, spelled in ONE place** (`src/store/attributes_codec.rs`): JSON with named fields and bits,
+  `{"mode":493,"flags":["locked"],"dos":["readOnly"]}`, so `sqlite3` reads a row as is. The names are durable, like a
+  token. Decoding is STRICT: an unknown field or name, a missing field, a repeated name, a mode past `0o7777`, or one
+  column NULL reads the row's change as `None` (logged), and the undo skips that row `Failed`, ❌ never a guess.
+- **The recheck is exact on every class the row records** (mode, flags, DOS) and on the kind: the item must still read
+  `after` and still be a file (or a folder) as recorded, never a link. Anything else is `Drift` and the item keeps what
+  it has. Reading `before` already is credited (`AlreadyGone`); gone is `Vanished`. The target is the live read with
+  `before` in it, so it carries the item's identity and the volume refuses a node swapped in since
+  (`ActRefusal::NotTheCheckedItem` ⇒ `Drift`). A refusal on an item wearing `schg` / `sappnd` is `Locked`; the rest is
+  `Failed`. Act: `InverseAct::WriteAttributes`; the executor notifies the item's folder (`Modified`), since a write
+  doesn't (`crates/cmdr-fs/DETAILS.md` § "Changing attributes").
+- **The order is the forward walk's, reversed** (Decision/Why). The walk orders each folder's write against its contents
+  by whether its owner can enter it (`crates/cmdr-operations/src/attributes/DETAILS.md` § "Access order"), journaling
+  each item right after its write, so `seq` is write order. The undo streams `seq DESC`, which gives a revoked folder
+  its access back before its contents and takes a granted one's away after them. ❗ So this kind's folder rows stay in
+  the stream: every other kind holds folders back for a deepest-first sweep after the files (§ "Streaming + ordering"),
+  which here would restore a `000` folder AFTER the items it locks away, skipping each as `Failed`.
+  `action_table.rs::sweeps_folders_last` decides it per kind, exhaustively. No kind-specific sort: the journal's order
+  IS the plan.
+- **No redo.** Its inverse is an `attributes` op whose rows hold the values swapped (what it wrote over what it found),
+  as a record only: an undo is never rolled back (§ "No rollback of a rollback"), so the swap is never checked. A
+  reversal's write that lands something other than `before` (setgid dropped again) still counts reversed.
+- **An interrupted change stays rollbackable** (`interrupted.rs`): each item journals right after its write, so a crash
+  leaves exactly the items it changed.
+
+Pinned by `crates/cmdr-operations/src/rollback/planner_tests/attributes_tests.rs` (exact restore, a mode or a flag
+changed since, gone, already back, a folder where a file was, a row with no values, a Locked file, no redo, and both
+access orders against a volume that enforces folder access), `src/store/attributes_codec_tests.rs` (the spelling, strict
+decoding, and properties: every value round-trips, and generated text decodes exactly as a strict reference reads it),
+`writer/tests.rs` (round trip, a damaged column), and `store/tests.rs` (the v6→v7 step).
+
 ### Per-kind inverse table
 
-The op kind + item entry-type map to one of four inverse actions (`inverse_action`); `item_action` adds the
+The op kind + item entry-type map to one of six inverse actions (`inverse_action`); `item_action` adds the
 created-in-place override below and is the ONE per-item decision: the reversal acts on it and the dispatch summary
 (`summarize_inverse`) names it, so the queue row can't say "move back" for a folder the reversal removes:
 
@@ -908,6 +956,9 @@ created-in-place override below and is the ONE per-item decision: the reversal a
   A cross-volume restore of a DIRECTORY row is refused: those are recorded per leaf, so one is a journal-shape bug.
 - **tag** → `RestoreTags` (write the file's prior Finder-tags value back, only while it still holds the value the write
   left, § "A tag write restores the exact prior value"). Its inverse is a `tag` op too, rows swapped.
+- **attributes** → `RestoreAttributes` (write the item's prior mode, flags, and DOS attributes back, only while it still
+  reads the values the change left, § "An attributes change restores the exact prior state"). Its inverse is an
+  `attributes` op, rows swapped.
 - **delete** → refused op-level (a permanent delete can't be restored).
 
 ### No rollback of a rollback
@@ -949,9 +1000,11 @@ cursor, `before_seq` = the smallest seq of the prior page), so a 1M-item op neve
 leaves are excluded (they're for search, never reversal). Removal happens in two phases matching
 `CopyTransaction::rollback`: all **files** first (streamed), then the buffered **created-dir** rows deepest-path-first —
 a dir removes only once its contents are gone, and pure `seq DESC` would hit a deep dir before the files it holds. Dirs
-are a small fraction of an op (interning shares them), so buffering just the dir rows stays bounded. The sweep waits for
-the LAST page, never per page. Pinned by `crates/cmdr-operations/src/rollback/planner_tests/dir_sweep_tests.rs` (folder
-rows streamed before every file, shallow first, a file inside on the second page).
+are a small fraction of an op (interning shares them), so buffering just the dir rows stays bounded. An `attributes`
+op's folder rows stay in the `seq DESC` stream instead (`sweeps_folders_last`, § "An attributes change restores the
+exact prior state"). The sweep waits for the LAST page, never per page. Pinned by
+`crates/cmdr-operations/src/rollback/planner_tests/dir_sweep_tests.rs` (folder rows streamed before every file, shallow
+first, a file inside on the second page).
 
 A trashed or same-FS-moved folder is ONE DIR `rollback_unit`, so it's reversed in the sweep too, and a big trash can put
 100,000 of them there. So the sweep owes each item what the file loop does: it parks on a pause BEFORE the item is
@@ -1643,7 +1696,11 @@ caller. By module:
 - **`writer`** and **`capture`**: the writer thread and the journal the write engine records through.
 - **`types`**: the typed classification tokens, which cross IPC, and `OperationId` (with its `as_str`, and a
   `Borrow<str>` so an id-keyed map answers a wire row's text), which the journal API and the write engine's public verbs
-  take: `OpenOperation`, the `OperationJournal` seam, and `OpJournal::op_id`.
+  take: `OpenOperation`, the `OperationJournal` seam, `OpJournal::op_id`, the writer's verbs (`record_items`,
+  `FinalizeOperation`, `set_rollback_state`, and the rest), and the rollback entry points with `InversePlan`. Two named
+  doors in: `new_operation_id()` mints one, `OperationId::from_wire` adopts text that already is one (an IPC argument, a
+  row, an event's field). No blanket `From<String>`, so a volume id can't become an op id by `.into()`. Store rows and
+  `OperationRow` (a wire type) stay text.
 - **`rollback`**: the planner (`check_rollbackable`, `rollback_operation` and `execute_rollback` with their
   `_with_selection` twins and `SelectionRefusal`, `undo_order`, the reconcile), its `RollbackRunner` / `VolumeLookup`
   seams, and the fail-safe verdicts the engine's in-flight reversals share (`verify_snapshot`, `SnapshotVerdict`,
