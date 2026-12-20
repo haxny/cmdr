@@ -155,10 +155,6 @@
   "@stateRecovery.smbLinkConsents.title": {
     "sourceHash": "2e0f9fd"
   },
-  "stateRecovery.syncProfiles.title": "Cmdr couldn’t read your saved synchronization profiles, so the list starts empty",
-  "@stateRecovery.syncProfiles.title": {
-    "sourceHash": "1a0cafa"
-  },
   "stateRecovery.unsaved.favorites.title": "Cmdr kon je wijziging aan je favorieten niet bewaren",
   "@stateRecovery.unsaved.favorites.title": {
     "sourceHash": "deec3f4"

@@ -26,7 +26,6 @@ vi.mock('#lib/ipc/bindings.js', () => ({
     setCoverFromPath: vi.fn(),
     previewTagsFromNames: vi.fn(),
     getTagFieldValues: vi.fn(),
-    previewCzechEncoding: vi.fn(),
     tagTrackAudioUrl: vi.fn(),
     releaseTagTrackAudio: vi.fn(),
     openTagsInPlayer: vi.fn(),
@@ -49,7 +48,6 @@ import {
   openTagEditor,
   chooseTagPlayer,
   openTagsInPlayer,
-  previewCzechEncoding,
   previewTagsFromNames,
   releaseTagTrackAudio,
   runTagTextTool,
@@ -400,19 +398,5 @@ describe('tagPlayerChoices and chooseTagPlayer', () => {
     expect(await chooseTagPlayer()).toEqual({ ok: true, value: picked })
     vi.mocked(commands.chooseTagPlayer).mockResolvedValueOnce({ status: 'ok', data: null })
     expect(await chooseTagPlayer()).toEqual({ ok: true, value: null })
-  })
-})
-
-describe('previewCzechEncoding', () => {
-  it('asks for the fields and scope, and answers the rows', async () => {
-    const rows = [{ path: '/a.mp3', fileName: 'a.mp3', field: 'title', before: 'Uèeò', after: 'Učeň', ticked: true }]
-    vi.mocked(commands.previewCzechEncoding).mockResolvedValue({ status: 'ok', data: rows } as never)
-    expect(await previewCzechEncoding('s1', ['title'], ['/a.mp3'])).toEqual({ ok: true, value: rows })
-    expect(commands.previewCzechEncoding).toHaveBeenCalledWith('s1', ['title'], ['/a.mp3'])
-  })
-
-  it('answers a refusal as it is', async () => {
-    vi.mocked(commands.previewCzechEncoding).mockResolvedValue({ status: 'error', error: noSession } as never)
-    expect(await previewCzechEncoding('s1', ['title'])).toEqual({ ok: false, error: noSession })
   })
 })

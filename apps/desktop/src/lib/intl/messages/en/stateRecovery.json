@@ -170,10 +170,6 @@
   "@stateRecovery.smbLinkConsents.title": {
     "description": "Headline of a notice shown once: Cmdr remembers which other servers the person let links in SMB shares sign in to, and that file couldn’t be read. \"SMB\" is a protocol name; \"Cmdr\" the product name. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast)."
   },
-  "stateRecovery.syncProfiles.title": "Cmdr couldn’t read your saved synchronization profiles, so the list starts empty",
-  "@stateRecovery.syncProfiles.title": {
-    "description": "Headline of a notice shown once: the file holding the person's saved profiles for Synchronize folders (the feature that makes two folders match) was damaged, so no profiles are saved now. \"Cmdr\" is the product name. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window."
-  },
   "stateRecovery.unsaved.favorites.title": "Cmdr couldn’t save your change to your favorites",
   "@stateRecovery.unsaved.favorites.title": {
     "description": "Headline of a notice shown right after the person changed their favorite folders (added, renamed, reordered, or removed one, or changed a favorite's shortcut letter) and Cmdr couldn't write that change to its file on disk. The change still shows in Cmdr for now, but would be gone after quitting unless saved. \"Cmdr\" is the product name. Use the same word for \"favorites\" as the app's favorites menu. Sentence case, no full stop. Avoid the words \"error\" and \"failed\". Pop-up notice (toast) in the corner of Cmdr's main window."

@@ -6,7 +6,6 @@ A tag session per Multi-Rename session: the supported audio files' tags, as on d
 ## Module map
 
 - `remote.rs` / `remote_write.rs` files on a volume without `std::fs`; `session_layout.rs` where a session's files are; `session.rs` the store (`SESSIONS`), `open` / `edit` / `tool` / `changes` / `close`; `error.rs` `TagEditorError`.
-- `czech_encoding.rs` the Czech encoding repair (`fix_czech`) and its preview.
 - `field_values.rs` each scoped track's values of one field (read-only; per-file copy of a «multiple values» row).
 - `sort.rs` the track order (`TrackSort`): reorders only the rename session's names via `set_order`, never a file or an
   edit; opens in disc/track order (file name when no track has a number), once.

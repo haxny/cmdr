@@ -244,11 +244,6 @@ tags… (`file.editTags`, ⌘⇧E) over the focused pane's selection, or the Mul
   inserts one at the caret. Switching to regex mode swaps a stock text for the last regex taken, else a sample
   (`patternForMode`), never the user's own text. A multi-value field's match splits on ";" like typed text
   (`cmdr_tags::tools::from_file_name`).
-- **Fix Czech encoding** (`EncodingFixDialog.svelte`, hosted by `TagToolDialogs` from Clean up's "Fix Czech encoding…"):
-  previews on open what `previewCzechEncoding` finds in all text fields or the cursor field, with a tick per row (the
-  backend's `ticked`: a lone changed character starts unticked); Fix sends the previewed scope and the ticked rows as
-  `fixCzechEncoding { only }`. A change of the checked tracks (`scopeKey`) or of the fields makes the preview stale and
-  Fix waits for "Preview again".
 - **Several values in one box**: a multi-value field's text splits on ";" with any spaces (`MULTI_SPLIT`,
   `parseFieldText`), and its editor says under the box how many values it reads (`valueCountHint`, `TagValueEditor`'s
   `hintOf`) or how to add one. Format field on a multi-value field (backend `text_tools.rs`) copies a lone

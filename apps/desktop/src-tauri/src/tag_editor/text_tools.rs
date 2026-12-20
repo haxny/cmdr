@@ -13,7 +13,6 @@ use cmdr_tags::{FileTags, TagField};
 use serde::{Deserialize, Serialize};
 use unicode_normalization::UnicodeNormalization;
 
-use super::czech_encoding::{EncodingFixPick, fix_czech};
 use super::session::{TagEditorError, edit_scoped};
 use super::view::TagEditorView;
 use crate::multi_rename::mask::{Mask, NumberWidth, RowFacts, RowMedia};
@@ -145,13 +144,6 @@ pub enum TagTextTool {
         remove_diacritics: bool,
         normalize_unicode: bool,
     },
-    /// Repairs Czech text saved as Windows-1250 and read as Windows-1252 (`czech_encoding::fix_czech`) in each listed
-    /// field. `only` names the previewed rows to apply (what the user left ticked); `None` applies every row the
-    /// preview lists. Everything else, and every value the repair doesn't accept, is untouched.
-    FixCzechEncoding {
-        fields: Vec<TagField>,
-        only: Option<Vec<EncodingFixPick>>,
-    },
 }
 
 /// Runs `tool` over the readable tracks at `scope` (every one for `None`).
@@ -224,43 +216,7 @@ pub fn run(session_id: &str, tool: TagTextTool, scope: Option<Vec<String>>) -> R
             let repaired = cmdr_tags::tools::fix_mojibake(before, &mojibake_fields);
             Ok(map_values(&repaired, &fields, clean))
         }),
-        TagTextTool::FixCzechEncoding { fields, only } => edit_scoped(session_id, scope, move |paths, before, _| {
-            Ok(fix_czech_values(paths, before, &fields, only.as_deref()))
-        }),
     }
-}
-
-/// `files` with the Czech encoding repair applied to each value of `fields` that `only` allows (`None`: all).
-fn fix_czech_values(
-    paths: &[PathBuf],
-    files: &[FileTags],
-    fields: &[TagField],
-    only: Option<&[EncodingFixPick]>,
-) -> Vec<FileTags> {
-    paths
-        .iter()
-        .zip(files)
-        .map(|(path, file)| {
-            let path_text = path.to_string_lossy();
-            let mut out = file.clone();
-            for field in fields {
-                let Some(values) = out.fields.get_mut(field) else {
-                    continue;
-                };
-                for value in values.iter_mut() {
-                    let picked = only.is_none_or(|picks| {
-                        picks
-                            .iter()
-                            .any(|pick| pick.path == path_text && pick.field == *field && pick.before == *value)
-                    });
-                    if let Some(fixed) = fix_czech(value).filter(|_| picked) {
-                        *value = fixed;
-                    }
-                }
-            }
-            out
-        })
-        .collect()
 }
 
 /// `files` with `clean` applied to each value of `fields`.

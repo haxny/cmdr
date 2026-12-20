@@ -12,7 +12,6 @@ import {
   type CoverChoice,
   type FileChangeView,
   type LastTagApply,
-  type EncodingFixRow,
   type NamePattern,
   type NamePreviewRow,
   type PathValues,
@@ -42,7 +41,6 @@ import {
 } from '#lib/ipc/bindings.js'
 
 export type {
-  EncodingFixRow,
   AppChoice,
   ApplyRequest,
   LastTagApply,
@@ -193,18 +191,6 @@ export async function previewTagsFromNames(
   scope: string[] | null = null,
 ): Promise<TagEditorResult<NamePreviewRow[]>> {
   return result(await commands.previewTagsFromNames(sessionId, pattern, scope))
-}
-
-/**
- * The text values Czech encoding repair would change in `fields` of `scope` (or of every file when `null`), changing
- * nothing; each row says whether it starts ticked in the preview.
- */
-export async function previewCzechEncoding(
-  sessionId: string,
-  fields: TagField[],
-  scope: string[] | null = null,
-): Promise<TagEditorResult<EncodingFixRow[]>> {
-  return result(await commands.previewCzechEncoding(sessionId, fields, scope))
 }
 
 /**

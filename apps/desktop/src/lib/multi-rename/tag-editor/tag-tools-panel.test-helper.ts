@@ -2,13 +2,13 @@
 
 import { vi } from 'vitest'
 import type { TagEditorView } from '#lib/ipc/bindings.js'
-import type { EncodingFixRow, NamePreviewRow } from '#lib/tauri-commands/index.js'
+import type { NamePreviewRow } from '#lib/tauri-commands/index.js'
 import type { TagEditorState, TagStateError, TagStateResult } from './tag-editor-state.svelte'
 import type { RunScoped } from './tag-tools'
 
 export const SCOPE = ['/b/01.mp3', '/b/02.mp3']
 
-export function fakeTags(rows: NamePreviewRow[] = [], czech: EncodingFixRow[] = []) {
+export function fakeTags(rows: NamePreviewRow[] = []) {
   const tags = {
     error: null as TagStateError | null,
     view: null as TagEditorView | null,
@@ -17,9 +17,6 @@ export function fakeTags(rows: NamePreviewRow[] = [], czech: EncodingFixRow[] = 
     tool: vi.fn<TagEditorState['tool']>(() => Promise.resolve()),
     previewFromNames: vi.fn<TagEditorState['previewFromNames']>((): Promise<TagStateResult<NamePreviewRow[]>> =>
       Promise.resolve({ ok: true, value: rows }),
-    ),
-    previewCzechEncoding: vi.fn<TagEditorState['previewCzechEncoding']>((): Promise<TagStateResult<EncodingFixRow[]>> =>
-      Promise.resolve({ ok: true, value: czech }),
     ),
   }
   return tags

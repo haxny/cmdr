@@ -4129,14 +4129,6 @@
     "description": "The dialog’s cancel button. Nothing is sent, and it will ask again next time.",
     "screenshot": "smb-link-consent-default.png"
   },
-  "fileExplorer.openRules.appMissing": "{appName} isn't installed anymore, so {fileName} opened in the default app. You can change this in Settings › Open rules.",
-  "@fileExplorer.openRules.appMissing": {
-    "description": "Toast shown (once per file type per session) when the user pinned an app for a file type (an open rule) but that app was uninstalled or moved, so the file opened in the system default app instead. \"Settings › Open rules\" names the settings page where the rule can be changed; translate it the same way as that page's title.",
-    "placeholders": {
-      "appName": "the missing app's bundle id or file name without .app, for example com.example.pdfcraft or PDFCraft (do not translate)",
-      "fileName": "the file's name, for example report.pdf (do not translate)"
-    }
-  },
   "fileExplorer.quickFilter.committedHint": "Filter kept. Esc clears it.",
   "@fileExplorer.quickFilter.committedHint": {
     "description": "Tooltip and screen-reader text of the \"Filter: …\" badge after the first Esc. The pane still shows only the matching files so the person can select among them (Space, Insert), and the badge no longer takes typing. A second Esc clears the filter and shows every file again."

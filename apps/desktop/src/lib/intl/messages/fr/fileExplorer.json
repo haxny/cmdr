@@ -2606,10 +2606,6 @@
   "@fileExplorer.smbLinkConsent.notNow": {
     "sourceHash": "a0e63d7"
   },
-  "fileExplorer.openRules.appMissing": "{appName} isn't installed anymore, so {fileName} opened in the default app. You can change this in Settings › Open rules.",
-  "@fileExplorer.openRules.appMissing": {
-    "sourceHash": "9406abd"
-  },
   "fileExplorer.quickFilter.committedHint": "Filter kept. Esc clears it.",
   "@fileExplorer.quickFilter.committedHint": {
     "sourceHash": "bc0a152"

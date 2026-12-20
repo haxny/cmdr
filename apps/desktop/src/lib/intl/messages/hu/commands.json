@@ -584,14 +584,6 @@
   "@commands.fileEditTags.description": {
     "sourceHash": "9db7159"
   },
-  "commands.syncOpenDialog.label": "Synchronize folders…",
-  "@commands.syncOpenDialog.label": {
-    "sourceHash": "6afcd31"
-  },
-  "commands.syncOpenDialog.description": "Compares two folders on any two volumes, shows what differs, and makes them match after you review every change",
-  "@commands.syncOpenDialog.description": {
-    "sourceHash": "a48da49"
-  },
   "commands.tagsClose.label": "Close the Tags window",
   "@commands.tagsClose.label": {
     "sourceHash": "cff7a3c"
@@ -1643,10 +1635,6 @@
   "commands.handler.viewDebugLog.unavailable": "Nem sikerült megnyitni a hibakeresési naplót. Próbáld újra.",
   "@commands.handler.viewDebugLog.unavailable": {
     "sourceHash": "794a5b3"
-  },
-  "commands.syncOpenProfiles.label": "Synchronize folders: profiles…",
-  "@commands.syncOpenProfiles.label": {
-    "sourceHash": "0d69ae6"
   },
   "commands.compareNextChange.label": "Ugrás a következő változásra",
   "@commands.compareNextChange.label": {

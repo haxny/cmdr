@@ -106,13 +106,5 @@
   "commands.editUndoTrash.many": "{platform, select, windows {Undo delete of {countText} {count, plural, one {item} other {items}}} other {Undo move to Bin of {countText} {count, plural, one {item} other {items}}}}",
   "@commands.editUndoTrash.many": {
     "sourceHash": "39a5bbe"
-  },
-  "commands.syncOpenDialog.label": "Synchronise folders…",
-  "@commands.syncOpenDialog.label": {
-    "sourceHash": "6afcd31"
-  },
-  "commands.syncOpenProfiles.label": "Synchronise folders: profiles…",
-  "@commands.syncOpenProfiles.label": {
-    "sourceHash": "0d69ae6"
   }
 }
