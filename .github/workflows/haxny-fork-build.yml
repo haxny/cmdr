@@ -196,10 +196,6 @@ jobs:
       - name: Keep only the pinned Rust toolchain
         uses: ./.github/actions/pinned-rust-toolchain
 
-      # A no-op on Apple Silicon runners; on an Intel one the DMG is cross-compiled.
-      - name: Add the Apple Silicon target
-        run: rustup target add aarch64-apple-darwin
-
       - name: Cache Rust build
         uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
