@@ -81,21 +81,22 @@ jobs:
           TAG: ${{ steps.tag.outputs.tag }}
         run: git fetch --no-tags "https://github.com/$UPSTREAM_REPO.git" "refs/tags/$TAG:refs/tags/$TAG"
 
-      - name: Skip when haxny-build already has it
+      - name: Skip when this tag already has a release
         id: contained
         env:
+          GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.tag.outputs.tag }}
           FORCE: ${{ inputs.force || false }}
         run: |
           set -euo pipefail
-          if git merge-base --is-ancestor "refs/tags/$TAG" HEAD; then
-            if [ "$FORCE" = true ]; then
-              echo "haxny-build already contains $TAG; building anyway (force)."
-              echo "build=true" >> "$GITHUB_OUTPUT"
-            else
-              echo "haxny-build already contains $TAG; nothing to do."
-              echo "build=false" >> "$GITHUB_OUTPUT"
-            fi
+          # "Merged" isn't "done": a tag merged by hand, or merged by a run whose build never
+          # finished (no macOS runner, a failing test), still has no DMG. Only a published release
+          # for the tag ends the daily retries.
+          released="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName \
+            --jq "[.[] | select(.tagName | startswith(\"haxny-$TAG-\"))] | length")"
+          if git merge-base --is-ancestor "refs/tags/$TAG" HEAD && [ "$released" != 0 ] && [ "$FORCE" != true ]; then
+            echo "$TAG is merged and released; nothing to do."
+            echo "build=false" >> "$GITHUB_OUTPUT"
           else
             echo "build=true" >> "$GITHUB_OUTPUT"
           fi
