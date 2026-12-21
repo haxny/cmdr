@@ -72,10 +72,18 @@ impl MediaLookup for MediaByName<'_> {
 fn run(spec: &MultiRenameSpec, folder: &[FileEntry], media: &MediaByName<'_>) -> Vec<(String, RowStatus)> {
     let compiled = Compiled::new(spec).expect("a valid spec");
     let rows: Vec<(usize, &FileEntry)> = folder.iter().enumerate().collect();
-    preview(&compiled, dir(), NameRules::POSIX, &rows, folder, &NameEdits::default(), media)
-        .into_iter()
-        .map(|p| (p.new_name, p.status))
-        .collect()
+    preview(
+        &compiled,
+        dir(),
+        NameRules::POSIX,
+        &rows,
+        folder,
+        &NameEdits::default(),
+        media,
+    )
+    .into_iter()
+    .map(|p| (p.new_name, p.status))
+    .collect()
 }
 
 #[test]

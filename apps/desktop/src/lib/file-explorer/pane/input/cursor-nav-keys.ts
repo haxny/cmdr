@@ -56,12 +56,7 @@ function isCursorKey(event: KeyboardEvent): boolean {
 }
 
 /** The cursor commands that point down the list (Brief: right is further down too). */
-const forwardCommands = [
-  'nav.down',
-  'nav.right',
-  'nav.end',
-  'nav.pageDown',
-] as const satisfies readonly CommandId[]
+const forwardCommands = ['nav.down', 'nav.right', 'nav.end', 'nav.pageDown'] as const satisfies readonly CommandId[]
 
 /**
  * Which way a cursor key points, from its command: a press clamped at a list end leaves

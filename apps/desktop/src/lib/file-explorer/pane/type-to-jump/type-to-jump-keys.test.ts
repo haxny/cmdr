@@ -18,13 +18,7 @@ beforeEach(() => {
 })
 
 /** The target with its spies as plain `vi.fn()` properties (not `TypingKeyTarget` methods), so asserting on one isn't an unbound method. */
-function pane(
-  mode: 'jump' | 'filter',
-  active = false,
-  renaming = false,
-  typingLive = false,
-  committed = false,
-) {
+function pane(mode: 'jump' | 'filter', active = false, renaming = false, typingLive = false, committed = false) {
   let backspaceHoldClaimed = false
   const target = {
     isFilterTypingLive: () => typingLive,
