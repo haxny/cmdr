@@ -2,7 +2,7 @@ name: haxny fork build
 
 # The haxny fork's own build: merges an upstream vdavid/cmdr release tag into `haxny-build`,
 # regenerates what a merge leaves stale, runs a test subset aimed at the fork's own features,
-# builds an ad-hoc signed DMG under the fork's identity ("Cmdr haxny", `com.haxny.cmdr`, so it runs
+# builds an ad-hoc signed DMG under the fork's identity ("cmdr_hxn", `com.haxny.cmdr`, so it runs
 # beside official Cmdr), pushes `haxny-build`, and publishes a release with the DMG.
 #
 # ❗ GitHub runs `schedule` (and lists `workflow_dispatch`) only from the DEFAULT branch's copy of
@@ -293,7 +293,7 @@ jobs:
         run: |
           set -euo pipefail
           bundle=target/aarch64-apple-darwin/release/bundle
-          app="$bundle/macos/Cmdr haxny.app"
+          app="$bundle/macos/cmdr_hxn.app"
           id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist")"
           short="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")"
           echo "Bundle: $id $short"
@@ -342,9 +342,9 @@ jobs:
           set -euo pipefail
           sha="$(git rev-parse HEAD)"
           {
-            echo "Cmdr haxny $FORK_VERSION: upstream [$TAG](https://github.com/$UPSTREAM_REPO/releases/tag/$TAG) merged into \`$BUILD_BRANCH\` at \`${sha:0:12}\`."
+            echo "cmdr_hxn $FORK_VERSION: upstream [$TAG](https://github.com/$UPSTREAM_REPO/releases/tag/$TAG) merged into \`$BUILD_BRANCH\` at \`${sha:0:12}\`."
             echo
-            echo "Apple Silicon only, ad-hoc signed (not notarized): on first launch, right-click the app and choose Open, or run \`xattr -dr com.apple.quarantine \"/Applications/Cmdr haxny.app\"\`."
+            echo "Apple Silicon only, ad-hoc signed (not notarized): on first launch, right-click the app and choose Open, or run \`xattr -dr com.apple.quarantine \"/Applications/cmdr_hxn.app\"\`."
             echo "Runs beside official Cmdr with its own settings and data (\`~/Library/Application Support/com.haxny.cmdr\`). It never updates itself; install the next release by hand."
             echo
             echo "SHA-256:"
@@ -355,4 +355,4 @@ jobs:
           } > notes.md
           gh release create "$RELEASE" "$DMG" "$DMG.sha256" \
             --repo "$GITHUB_REPOSITORY" --target "$sha" \
-            --title "Cmdr haxny $FORK_VERSION" --notes-file notes.md
+            --title "cmdr_hxn $FORK_VERSION" --notes-file notes.md

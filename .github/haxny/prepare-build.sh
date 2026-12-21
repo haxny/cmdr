@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Writes the build config for one haxny fork build: `build.conf.json` (the fork's identity) plus
-# the fork version in the bundle, and a copy of the app's Info.plist that names the app "Cmdr haxny"
+# the fork version in the bundle, and a copy of the app's Info.plist that names the app "cmdr_hxn"
 # in the menu bar and shows the fork version in Finder.
 #
 # Usage: .github/haxny/prepare-build.sh <fork-version> <out-config.json>

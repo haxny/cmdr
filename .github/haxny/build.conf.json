@@ -1,10 +1,10 @@
 {
-  "productName": "Cmdr haxny",
+  "productName": "cmdr_hxn",
   "identifier": "com.haxny.cmdr",
   "bundle": {
     "createUpdaterArtifacts": false,
     "macOS": {
-      "bundleName": "Cmdr haxny",
+      "bundleName": "cmdr_hxn",
       "signingIdentity": "-"
     }
   }
