@@ -331,7 +331,7 @@ async fn results_refuse_typed_with_nowhere_to_write() {
 #[tokio::test(flavor = "multi_thread")]
 async fn presets_seed_once_and_edit_in_memory() {
     let (demo, _) = demo();
-    let seeds = json!({ "seeds": [{ "name": "Date and time", "spec": spec("[Y-M-D]") }] });
+    let seeds = json!({ "seeds": [{ "name": "Date and time", "version": 1, "spec": spec("[Y-M-D]") }] });
     let first = call(&demo, "get_multi_rename_presets", seeds.clone()).await;
     assert_eq!(first.as_array().expect("a list").len(), 1);
     let seeded = first[0]["id"].clone();
