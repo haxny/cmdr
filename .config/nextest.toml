@@ -107,7 +107,9 @@ nextcloud-fixture = { max-threads = 1 }
 # build. On the shared GitHub macOS runners it lands at 6–9 s, so the global 8 s cap killed two fork builds
 # (runs 41258709708, 41322272975) though it passes in ~1 s locally. Making it smaller would drop the
 # re-encode coverage it exists for.
-filter = 'test(tag_editor::cover_near_test::)'
+# `cover_test` does the same work on pasted images (an oversized TIFF took over 8 s on an Intel runner, run
+# 50950232516).
+filter = 'test(tag_editor::cover_near_test::) | test(tag_editor::cover_test::)'
 slow-timeout = { period = "30s", terminate-after = 1 }
 
 [[profile.default.overrides]]
