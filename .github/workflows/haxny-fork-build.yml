@@ -279,7 +279,8 @@ jobs:
         working-directory: ./apps/desktop
 
       - name: Vitest (Multi-Rename and the locale catalogs)
-        run: pnpm exec vitest run src/lib/multi-rename src/lib/intl
+        # A hosted Intel runner is slow enough to push a passing dialog test past the 5 s default.
+        run: pnpm exec vitest run src/lib/multi-rename src/lib/intl --testTimeout=30000
         working-directory: ./apps/desktop
 
       - name: Rust tests (Tags window, Multi-Rename, tag crate, bundle identity)
