@@ -145,7 +145,7 @@ describe('TagsContent words a refused list or write once', () => {
   })
 })
 
-describe('TagsContent words a refused write at once (⌘⏎) once, in the status line', () => {
+describe('TagsContent words a refused write at once (⌘⏎) once, in a dialog that stays', () => {
   it.each([
     [{ kind: 'readOnly' }, 'Tags can’t be written for these files here.'],
     [{ kind: 'taskFailed' }, 'The write stopped before it finished, so some files may not have their new tags.'],
@@ -155,9 +155,8 @@ describe('TagsContent words a refused write at once (⌘⏎) once, in the status
 
     await barKey('Write')
 
-    expect(document.querySelector('[role="dialog"]')).toBeNull()
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain(reason)
     expect(timesShown(root, reason)).toBe(1)
-    expect(root.querySelector('.status')?.textContent).toContain(reason)
     expect(root.textContent).not.toContain(EDIT_FAILED)
   })
 
@@ -168,6 +167,6 @@ describe('TagsContent words a refused write at once (⌘⏎) once, in the status
     await barKey('Write')
 
     expect(ipc.applyTags).not.toHaveBeenCalled()
-    expect(root.querySelector('.status')?.textContent).toContain('Cmdr couldn’t check what will change.')
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain('Cmdr couldn’t check what will change.')
   })
 })

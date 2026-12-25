@@ -445,7 +445,7 @@
     })
 
     /** A dialog is over the panes: the cover section takes no paste or drop meanwhile. */
-    const dialogOpen = $derived(tool !== null || writeMode !== null || viewing !== null || writeNow.dropChoice !== null)
+    const dialogOpen = $derived(tool !== null || writeMode !== null || viewing !== null || writeNow.dropChoice !== null || writeNow.failure !== null)
 
     /** The bar's commands that can act now (`enabledTagsCommands`). */
     const enabledCommands = $derived(enabledTagsCommands(tags.view))
@@ -767,6 +767,32 @@
     </ModalDialog>
 {/if}
 
+{#if writeNow.failure !== null && writeNow.dropChoice === null}
+    <ModalDialog
+        titleId="tag-write-failed-title"
+        containerStyle="width: 520px; max-width: 90vw"
+        growDownward
+        onclose={() => { writeNow.dismissFailure() }}
+    >
+        {#snippet title()}{tString('multiRename.tags.writeFailed.title')}{/snippet}
+        <div class="write-failed" role="alert">
+            {#each writeNow.failure as part, index (index)}
+                <p>{tString(part.key, part.params)}</p>
+            {/each}
+            <p>{tString('multiRename.tags.writeFailed.kept')}</p>
+            <div class="write-failed-actions">
+                <Button onclick={() => void writeNow.writeAtOnce()}>{tString('multiRename.tags.writeFailed.retry')}</Button>
+                <Button onclick={() => { writeNow.dismissFailure(); openReview() }}>
+                    {tString('multiRename.tags.writeFailed.show')}
+                </Button>
+                <Button variant="primary" onclick={() => { writeNow.dismissFailure() }}>
+                    {tString('multiRename.tags.writeFailed.close')}
+                </Button>
+            </div>
+        </div>
+    </ModalDialog>
+{/if}
+
 {#snippet line(key: MessageKey, role: 'status' | 'alert')}
     <!-- eslint-disable-next-line @typescript-eslint/no-confusing-void-expression -- Svelte {@render} syntax -->
     {@render textLine(tString(key), role)}
@@ -889,6 +915,24 @@
         padding: 0 var(--spacing-md);
         overflow: hidden;
         font-size: var(--font-size-sm); /* allowed-typography: Tags editor compact text, kept hand-rolled until it moves to .type-* classes */
+    }
+
+    .write-failed {
+        display: flex;
+        flex-direction: column;
+        gap: var(--spacing-sm);
+        padding: var(--spacing-sm);
+        overflow-wrap: anywhere;
+    }
+
+    .write-failed p {
+        margin: 0;
+    }
+
+    .write-failed-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--spacing-xs);
     }
 
     .notice {

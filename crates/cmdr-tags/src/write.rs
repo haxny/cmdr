@@ -161,9 +161,9 @@ fn write_with(
         AudioFormat::Mp3 => {
             let file = match MpegFile::read_from(&mut source, parse) {
                 Ok(file) => file,
-                // The one damage repaired here, not refused: nothing is lost (`url_frames`).
+                // The one damage repaired here, not refused: nothing is lost (`mp3_repair`).
                 Err(error) => {
-                    let head = crate::url_frames::repaired_head(path).ok_or_else(|| parse_error(error))?;
+                    let head = crate::mp3_repair::repaired_head(&mut source).ok_or_else(|| parse_error(error))?;
                     MpegFile::read_from(&mut Cursor::new(head), write_parse_options(format)).map_err(parse_error)?
                 }
             };
@@ -428,7 +428,17 @@ fn save<T: TagExt>(
     tag.save_to(out, options).map_err(write_error)?;
     let unparseable = |e: TagError| TagError::Write(format!("the written file doesn't parse: {e}"));
     out.rewind()?;
-    let (written, written_raw) = read_both_from(out, format, write_parse_options(format)).map_err(unparseable)?;
+    let (written, written_raw) = match read_both_from(out, format, write_parse_options(format)) {
+        Ok(read) => read,
+        // The damage the write worked around is still in the file (`mp3_repair`), so the check works around it too.
+        Err(error) => {
+            let head = (format == AudioFormat::Mp3)
+                .then(|| crate::mp3_repair::repaired_head(out))
+                .flatten()
+                .ok_or_else(|| unparseable(error))?;
+            read_both_from(&mut Cursor::new(head), format, write_parse_options(format)).map_err(unparseable)?
+        }
+    };
     let differs: Vec<&str> = [
         ("fields", written.fields != expected.fields),
         ("cover", written.cover != expected.cover),

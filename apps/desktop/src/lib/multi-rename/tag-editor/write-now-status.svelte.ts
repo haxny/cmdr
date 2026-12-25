@@ -57,6 +57,12 @@ export interface WriteNowStatus {
   /** The last write's summary while the view it left is shown and for 10 s, else `null`. */
   readonly shownSummary: WriteSummary | null
   readonly dropChoice: DropChoice | null
+  /**
+   * What a write that left files unwritten said, kept until dismissed: the status line's summary goes after 10 s, and
+   * a failure the person didn't happen to read then would look like a write that went through.
+   */
+  readonly failure: SummaryPart[] | null
+  dismissFailure(): void
   writeAtOnce(): Promise<void>
   /** "Skip these files": the would-drop files stay as they are, counted as not written. */
   skipDropped(choice: DropChoice): void
@@ -71,6 +77,7 @@ export function createWriteNowStatus(deps: WriteNowDeps): WriteNowStatus {
   let writingNow = $state(false)
   let summary = $state.raw<(WriteSummary & { view: TagEditorView | null }) | null>(null)
   let dropChoice = $state.raw<DropChoice | null>(null)
+  let failure = $state.raw<SummaryPart[] | null>(null)
   let summaryTimer: ReturnType<typeof setTimeout> | undefined
 
   function showSummary(parts: SummaryPart[], role: 'status' | 'alert' = 'status'): void {
@@ -146,17 +153,24 @@ export function createWriteNowStatus(deps: WriteNowDeps): WriteNowStatus {
     showSummary(parts, after.length > 0 || reasons.length > 0 || changed.length > 0 ? 'alert' : 'status')
   }
 
+  /** Files the app couldn't write stay on screen until dismissed; files the person skipped don't. */
+  function keepUpIfFailed(failed: number): void {
+    if (failed > 0) failure = summary?.parts ?? null
+  }
+
   /** The summary of every apply of one press (the first, and a "Write anyway"), each file once. */
   function showOutcome(reports: TagApplyReport[], after: SummaryPart[] = []): void {
     const outcome = outcomeOf(reports)
     const { written, notWritten } = countsOf(outcome)
     showDone(written, notWritten, after, outcome.failed, outcome.changedOnDisk.length, outcome.repairedCovers)
+    keepUpIfFailed(outcome.failed.length + outcome.changedOnDisk.length)
   }
 
   function answerWrite(res: WriteNowResult): void {
     switch (res.kind) {
       case 'done':
         showDone(res.written, res.failed + res.changedOnDisk, [], res.failures, res.changedOnDisk, res.repairedCovers)
+        keepUpIfFailed(res.failed + res.changedOnDisk)
         break
       case 'wouldDrop':
         dropChoice = {
@@ -170,11 +184,13 @@ export function createWriteNowStatus(deps: WriteNowDeps): WriteNowStatus {
       case 'refused': {
         const { noneWritten, reason } = refusalOf(res.error.kind)
         const parts: SummaryPart[] = [{ key: reason }]
-        showSummary(noneWritten ? [{ key: 'multiRename.tags.write.refused' }, ...parts] : parts, 'alert')
+        failure = noneWritten ? [{ key: 'multiRename.tags.write.refused' }, ...parts] : parts
+        showSummary(failure, 'alert')
         break
       }
       case 'listFailed':
-        showSummary([{ key: 'multiRename.tags.write.listFailed' }], 'alert')
+        failure = [{ key: 'multiRename.tags.write.listFailed' }]
+        showSummary(failure, 'alert')
         break
       case 'reviewFirst':
         // A removal or a side-file replacement is written only from the list that names it; it continues any apply.
@@ -200,15 +216,23 @@ export function createWriteNowStatus(deps: WriteNowDeps): WriteNowStatus {
       return writingNow
     },
     get shownSummary() {
-      return summary !== null && summary.view === tags.view ? summary : null
+      // While the failure dialog is up it says this, so the status line waits and nothing is said twice.
+      return failure === null && summary !== null && summary.view === tags.view ? summary : null
     },
     get dropChoice() {
       return dropChoice
+    },
+    get failure() {
+      return failure
+    },
+    dismissFailure() {
+      failure = null
     },
     async writeAtOnce() {
       if (writingNow || tags.writing) return
       writingNow = true
       summary = null
+      failure = null
       try {
         // A paste or a box's commit pressed just before goes out first, so the write's list holds it.
         const res: WriteNowResult = (await deps.editsSent())

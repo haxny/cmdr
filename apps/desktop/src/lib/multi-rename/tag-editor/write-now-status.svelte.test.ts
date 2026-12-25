@@ -13,6 +13,7 @@ async function summaryAfter(res: WriteNowResult) {
     editsSent: () => Promise.resolve(true),
   })
   await status.writeAtOnce()
+  status.dismissFailure()
   const summary = status.shownSummary
   status.destroy()
   return summary
@@ -90,5 +91,35 @@ describe('write at once, files changed on disk', () => {
     })
     expect(summary?.role).toBe('status')
     expect(summary?.parts.map((part) => part.key)).not.toContain('multiRename.tags.write.changedOnDiskSummary')
+  })
+})
+
+describe('write at once, a failure stays on screen', () => {
+  async function failureAfter(res: WriteNowResult) {
+    const tags = { view: null, writing: false, writeNow: vi.fn().mockResolvedValue(res) } as unknown as TagEditorState
+    const status = createWriteNowStatus({
+      tags,
+      stopPlayer: vi.fn(),
+      openReview: vi.fn(),
+      say: vi.fn(),
+      editsSent: () => Promise.resolve(true),
+    })
+    await status.writeAtOnce()
+    return status
+  }
+  const done = { kind: 'done' as const, repairedCovers: 0, changedOnDisk: 0, failures: [] }
+
+  it('keeps unwritten files up, past the summary’s 10 s, until dismissed', async () => {
+    vi.useFakeTimers()
+    const status = await failureAfter({ ...done, written: 0, failed: 11 })
+    vi.advanceTimersByTime(60_000)
+    expect(status.failure?.map((part) => part.key)).toEqual(['multiRename.tags.write.doneWithProblems'])
+    status.dismissFailure()
+    expect(status.failure).toBeNull()
+    vi.useRealTimers()
+  })
+
+  it('raises nothing when every file was written', async () => {
+    expect((await failureAfter({ ...done, written: 3, failed: 0 })).failure).toBeNull()
   })
 })

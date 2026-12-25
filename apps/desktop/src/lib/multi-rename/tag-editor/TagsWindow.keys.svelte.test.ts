@@ -863,12 +863,12 @@ describe('⌘⏎ and ⌘S write at once', () => {
     expect(statusLine()).toContain('0 files written, 1 not written. Review changes (⇧⌘S) shows which.')
   })
 
-  it('a refused write shows the worded reason in the status line', async () => {
+  it('a refused write says the worded reason in a dialog that stays', async () => {
     ipc.applyTags.mockResolvedValue({ ok: false, error: { kind: 'notOpen' } })
     await mountWindow()
     await key('Enter', { metaKey: true, code: 'Enter' })
-    expect(statusLine()).toContain('No file was written.')
-    expect(statusLine()).toContain('The tags aren’t open any more.')
+    expect(dialog()?.textContent).toContain('No file was written.')
+    expect(dialog()?.textContent).toContain('The tags aren’t open any more.')
   })
 
   it('a write that would remove a field opens the list instead, says why, and writes nothing', async () => {

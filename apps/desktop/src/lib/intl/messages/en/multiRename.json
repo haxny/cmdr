@@ -3400,5 +3400,25 @@
   "multiRename.tags.editor.valueCount": "{count, plural, one {# value} other {# values}}: {list}",
   "@multiRename.tags.editor.valueCount": {
     "description": "Line under the box when you edit a field that can hold several values (Artist, Composer, Performer, Genre) in the tag editor window, once the text holds more than one. {count} is how many values the text splits into, {list} the values themselves separated by a middle dot."
+  },
+  "multiRename.tags.writeFailed.title": "Some files weren’t written",
+  "@multiRename.tags.writeFailed.title": {
+    "description": "Title of the dialog shown after writing tags left files unwritten."
+  },
+  "multiRename.tags.writeFailed.kept": "Your edits are kept: they’re saved on this computer, and Cmdr offers them again the next time you open these files.",
+  "@multiRename.tags.writeFailed.kept": {
+    "description": "Dialog text reassuring that unwritten tag edits aren’t lost."
+  },
+  "multiRename.tags.writeFailed.retry": "Try again",
+  "@multiRename.tags.writeFailed.retry": {
+    "description": "Button writing the unwritten tag edits once more."
+  },
+  "multiRename.tags.writeFailed.show": "Show the files",
+  "@multiRename.tags.writeFailed.show": {
+    "description": "Button listing the files and changes still to be written."
+  },
+  "multiRename.tags.writeFailed.close": "Close",
+  "@multiRename.tags.writeFailed.close": {
+    "description": "Button closing the dialog."
   }
 }

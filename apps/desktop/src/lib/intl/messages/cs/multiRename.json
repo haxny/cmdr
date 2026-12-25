@@ -2744,5 +2744,25 @@
   },
   "@multiRename.tags.drafts.discard": {
     "sourceHash": "cb12323"
+  },
+  "multiRename.tags.writeFailed.title": "Některé soubory se nezapsaly",
+  "@multiRename.tags.writeFailed.title": {
+    "sourceHash": "afa85fa"
+  },
+  "multiRename.tags.writeFailed.kept": "O úpravy nepřijdeš: jsou uložené v tomto počítači a Cmdr je nabídne, až tyto soubory znovu otevřeš.",
+  "@multiRename.tags.writeFailed.kept": {
+    "sourceHash": "afa85fa"
+  },
+  "multiRename.tags.writeFailed.retry": "Zkusit znovu",
+  "@multiRename.tags.writeFailed.retry": {
+    "sourceHash": "afa85fa"
+  },
+  "multiRename.tags.writeFailed.show": "Zobrazit soubory",
+  "@multiRename.tags.writeFailed.show": {
+    "sourceHash": "afa85fa"
+  },
+  "multiRename.tags.writeFailed.close": "Zavřít",
+  "@multiRename.tags.writeFailed.close": {
+    "sourceHash": "afa85fa"
   }
 }

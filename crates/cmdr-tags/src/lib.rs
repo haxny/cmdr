@@ -41,7 +41,12 @@ mod fingerprint_test;
 #[cfg(test)]
 mod format_test;
 #[cfg(test)]
+mod id3v1_year_test;
+#[cfg(test)]
 mod mojibake_test;
+mod mp3_repair;
+#[cfg(test)]
+mod mp3_repair_url_test;
 #[cfg(test)]
 mod name_pattern_test;
 #[cfg(test)]
@@ -66,9 +71,6 @@ mod tools_test;
 mod undo_seal_test;
 #[cfg(test)]
 mod undo_test;
-mod url_frames;
-#[cfg(test)]
-mod url_frames_test;
 #[cfg(test)]
 mod write_cover_test;
 #[cfg(test)]
